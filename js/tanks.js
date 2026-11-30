@@ -58,12 +58,28 @@ export function battle(fx, cfg) {
       }
       if (sandOn) for (let k = 0; k < 400; k++) if (slumpPass(3, false) < 0.05) break;   // Startgelände ruhig legen
     }   // Karten sind für 1200×696 gebaut und werden skaliert   // Karten sind für 1200×696 gebaut und werden skaliert
-    const gAt = (px) => ground[clamp(Math.round(px), 0, TW - 1)];
+    // ---------- Körner-Sand (wie ein Sandbox-Spiel): jede Zelle GC×GC px ist ein Korn ----------
+    const GC = 3, GW = Math.ceil(TW / GC), GH = Math.ceil((TH + 40) / GC), G = new Uint8Array(GW * GH), GV = new Uint8Array(GW * GH), gTop = new Int16Array(GW).fill(GH);
+    const CHK = 8, NCH = Math.ceil(GW / CHK), gAct = new Uint8Array(NCH), gNext = new Uint8Array(NCH);
+    let grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null;
+    const gAt = (px) => { const g = ground[clamp(Math.round(px), 0, TW - 1)]; if (!grainsOn) return g; const t = gTop[clamp(Math.floor(px / GC), 0, GW - 1)] * GC; return t < g ? t : g; };
     const hasCave = (i) => cBot[i] > cTop[i] + 1;
-    // fester Boden an (px, py)?
-    const solidAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return py >= ground[i] && !(hasCave(i) && py > cTop[i] && py < cBot[i]); };
+    // fester Fels an (px, py)?
+    const rockAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return py >= ground[i] && !(hasCave(i) && py > cTop[i] && py < cBot[i]); };
+    const grainAt = (px, py) => { if (!grainsOn || py < 0) return false; const gy = Math.floor(py / GC); return gy < GH && G[gy * GW + clamp(Math.floor(px / GC), 0, GW - 1)] > 0; };
+    // fester Boden an (px, py)? (Fels oder Sandkorn)
+    const solidAt = (px, py) => rockAt(px, py) || grainAt(px, py);
     // Boden unter einem Ding, das bei Höhe py ist (Oberfläche oder Höhlenboden)
-    const floorAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return hasCave(i) && py >= cTop[i] + 2 ? cBot[i] : ground[i]; };
+    const rockFloor = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return hasCave(i) && py >= cTop[i] + 2 ? cBot[i] : ground[i]; };
+    const floorAt = (px, py) => {
+      const f = rockFloor(px, py); if (!grainsOn) return f;
+      const gx = clamp(Math.floor(px / GC), 0, GW - 1), tp = gTop[gx]; if (tp >= GH) return f;
+      const ty = tp * GC; if (ty >= py - GC) return ty < f ? ty : f;
+      let gy = Math.max(0, Math.floor(py / GC));
+      if (gy < GH && G[gy * GW + gx]) { while (gy > 0 && G[(gy - 1) * GW + gx]) gy--; return Math.min(f, gy * GC); }
+      for (gy++; gy < GH && gy * GC < f; gy++) if (G[gy * GW + gx]) return gy * GC;
+      return f;
+    };
     const tgAt = (t, px) => floorAt(px, t.y - 3);
     // Boden unter der ganzen Kette: Löcher, die schmaler als die Kette sind, werden überfahren
     const trackAt = (t, px = t.x) => { const w = 14 * t.scale; let g = Infinity; for (let k = -w; k <= w; k += w / 2) g = Math.min(g, tgAt(t, px + k)); return g; };
@@ -273,13 +289,14 @@ export function battle(fx, cfg) {
       });
       deathOrder = (S0.deathOrder || []).map((i) => T[i]).filter(Boolean);
     }
+    if (S0 && S0.grains) { sBot.fill(0); sandOn = false; grainsDecode(S0.grains, OFF - S0.OFF); grainsInit(false); } else { convertSand(); grainsInit(!S0); }
     // ---------- Spiel speichern (Platz für ein laufendes Spiel) ----------
     const canSave = !cfg.duel && !cfg.noSave;
     function snapshot() {
       const r1 = (v) => Math.round(v * 10) / 10;
       return {
         v: 1, time: Date.now(), ctx: cfg.saveCtx || null, cfg: { players: cfg.players, mode: mode.id, map: map.id, weather: cfg.weather, opts: O },
-        OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), sBot: sandOn ? Array.from(sBot, r1) : null, waterY: waterY === Infinity ? null : waterY - OFF, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
+        OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), sBot: sandOn ? Array.from(sBot, r1) : null, grains: grainsOn ? grainsEncode() : null, waterY: waterY === Infinity ? null : waterY - OFF, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
         turn, turnsDone, wind, shots, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
         crates: crates.filter((c) => !c.fall && !c.gone), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
         trees: trees.map((tr) => ({ x: tr.x, o: tr.o.i, left: tr.left, grow: tr.grow })), deathOrder: deathOrder.map((t) => t.i),
@@ -586,7 +603,7 @@ export function battle(fx, cfg) {
         if (b.T < c.st) { open++; continue; }
         if (!c.started) { c.started = true; if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; } if (c.g1 < c.g0) sBot[c.i] = 0; }
         const k = clamp((b.T - c.st) / 0.3, 0, 1), e = k * k * (3 - 2 * k);
-        ground[c.i] = c.g0 + (c.g1 - c.g0) * e; front = c;
+        ground[c.i] = c.g0 + (c.g1 - c.g0) * e; front = c; if (grainsOn) gNext[Math.floor(c.i / GC / CHK)] = 1;
         if (k >= 1) c.done = true; else open++;
         if (R() < 0.04) parts.push({ x: c.i, y: ground[c.i], vx: (R() - 0.5) * 80, vy: -60 - R() * 80, t: 0, life: 0.7, kind: 'chunk', r: 1.5 + R() * 2, rot: R() * 6, c: map.soil[1] });
       }
@@ -726,6 +743,7 @@ export function battle(fx, cfg) {
         ground[i] = Math.min(FLOOR, ground[i]);
       }
       if (sandOn) sandSupport(Math.max(0, Math.floor(cx - r)), Math.min(TW, Math.ceil(cx + r)) - 1);
+      if (grainsOn) grainCarve(cx, cy, r);
     }
     // ---------- Sand ----------
     // Sand ohne Halt darunter fällt als Block nach unten (Panzer darauf fahren mit)
@@ -763,6 +781,7 @@ export function battle(fx, cfg) {
     }
     const sandCol = () => (dark ? ['#a8925e', '#8a7444', '#c2ab74'] : ['#f0d991', '#dcbd6e', '#e6c97a']);
     function sandStep(dt) {
+      if (grainsOn) grainStep(dt);
       if (!sandOn) return;
       sandMoved = slumpPass(90 * dt, true) + slumpPass(90 * dt, true);
       if (!fallCols.size) return;
@@ -809,6 +828,137 @@ export function battle(fx, cfg) {
       };
       for (const i of cols) { const lst = run[run.length - 1]; if (run.length && (i !== lst + 1 || Math.abs(fY[i] - fY[lst]) > 10)) flush(); run.push(i); }
       flush(); x.restore();
+    }
+    // ---------- Körner-Sand: Simulation ----------
+    function gFree(gx, gy) { return gx >= 0 && gx < GW && gy < GH && !G[gy * GW + gx] && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
+    function gWakeCol(gx) { const c = Math.floor(gx / CHK); for (let k = c - 1; k <= c + 1; k++) if (k >= 0 && k < NCH) gNext[k] = 1; };
+    function gWake(px0, px1) { for (let c = Math.max(0, Math.floor(px0 / GC / CHK) - 1); c <= Math.min(NCH - 1, Math.floor(px1 / GC / CHK) + 1); c++) gNext[c] = gAct[c] = Math.max(gAct[c], 1); }
+    function gMark(gx, gy) { const d = gDirty; if (!d) gDirty = [gx, gx, gy, gy]; else { if (gx < d[0]) d[0] = gx; if (gx > d[1]) d[1] = gx; if (gy < d[2]) d[2] = gy; if (gy > d[3]) d[3] = gy; } }
+    function gTopCol(gx) { let gy = 0; while (gy < GH && !G[gy * GW + gx]) gy++; gTop[gx] = gy; }
+    function gHash(gx, gy) { let h = Math.imul(gx, 374761393) + Math.imul(gy, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return ((h >>> 0) % 4) + 1; }
+    // Sand aus der alten Schicht (ground..sBot) in Körner umwandeln; der Fels beginnt dann bei sBot
+    function convertSand() {
+      let any = false;
+      for (let gx = 0; gx < GW; gx++) {
+        const i = Math.min(TW - 1, gx * GC + 1); if (!(sBot[i] > ground[i] + 1)) continue;
+        for (let gy = Math.ceil(ground[i] / GC); gy * GC + 1.5 < sBot[i] && gy < GH; gy++) { G[gy * GW + gx] = gHash(gx, gy); any = true; }
+      }
+      for (let i = 0; i < TW; i++) if (sBot[i] > ground[i]) ground[i] = sBot[i];
+      sBot.fill(0); sandOn = false;
+      if (any) grainsOn = true;
+      return any;
+    }
+    function grainTick() {
+      gMoves = 0; gFlip ^= 1;
+      const wy = waterY, flt = !!map.float;
+      for (let c = 0; c < NCH;) {
+        if (!gAct[c]) { c++; continue; }
+        let c1 = c; while (c1 + 1 < NCH && gAct[c1 + 1]) c1++;
+        const x0 = c * CHK, x1 = Math.min(GW - 1, (c1 + 1) * CHK - 1); let top = GH;
+        for (let gx = x0; gx <= x1; gx++) if (gTop[gx] < top) top = gTop[gx];
+        for (let gy = GH - 1; gy >= top; gy--) {
+          const row = gy * GW, fw = (gy + gFlip) & 1, py = gy * GC + 1.5;
+          for (let n = 0; n <= x1 - x0; n++) {
+            const gx = fw ? x0 + n : x1 - n, id = row + gx, v = G[id]; if (!v) continue;
+            const px = gx * GC + 1.5;
+            if (rockAt(px, py)) {   // in Fels geraten (Bau): nach oben schieben
+              let ny = gy - 1; while (ny >= 0 && (G[ny * GW + gx] || rockAt(px, ny * GC + 1.5))) ny--;
+              G[id] = 0; GV[id] = 0; if (ny >= 0) { G[ny * GW + gx] = v; gMark(gx, ny); }
+              gMark(gx, gy); gWakeCol(gx); gMoves++; continue;
+            }
+            const wet = py > wy;
+            if (gy + 1 >= GH) { if (flt) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gMoves++; } continue; }
+            if (wet && Math.random() < 0.5) { if (gFree(gx, gy + 1)) gNext[Math.floor(gx / CHK)] = 1; continue; }
+            const steps = wet ? 1 : 1 + (GV[id] >> 4); let ny = gy;
+            for (let k = 0; k < steps; k++) { if (ny + 1 < GH && gFree(gx, ny + 1)) ny++; else break; }
+            let nx = gx;
+            if (ny === gy) {
+              GV[id] = 0;
+              const d = Math.random() < 0.5 ? -1 : 1;
+              if (gFree(gx + d, gy + 1) && gFree(gx + d, gy)) { nx = gx + d; ny = gy + 1; }
+              else if (gFree(gx - d, gy + 1) && gFree(gx - d, gy)) { nx = gx - d; ny = gy + 1; }
+              else continue;
+            }
+            const nid = ny * GW + nx;
+            G[nid] = v; GV[nid] = Math.min(63, GV[id] + 1); G[id] = 0; GV[id] = 0;
+            if (!wet && ny * GC + 1.5 > wy && !gQuiet) { gDisp++; if (Math.random() < 0.06) { splashW(nx * GC, 1.5); parts.push({ x: nx * GC, y: wy, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 140, t: 0, life: 0.7, kind: 'drop', c: '#7fc0ff', r: 1.8 }); } if (Math.random() < 0.02) parts.push({ x: nx * GC, y: wy + 8, vx: (Math.random() - 0.5) * 10, vy: 12, t: 0, life: 2, kind: 'murk', r: 5 + Math.random() * 5 }); }
+            gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); gMoves++;
+          }
+        }
+        for (let gx = Math.max(0, x0 - 1); gx <= Math.min(GW - 1, x1 + 1); gx++) gTopCol(gx);
+        c = c1 + 1;
+      }
+      for (let k = 0; k < NCH; k++) { gAct[k] = gNext[k] ? 3 : gAct[k] > 0 ? gAct[k] - 1 : 0; gNext[k] = 0; }
+      if (gDisp > 0 && waterY < TH) { waterY = Math.max(OFF + THL * 0.35, waterY - gDisp * GC * GC * 2 / TW); gDisp = 0; }
+    }
+    function grainStep(dt) {
+      gParts = 0; for (const q of parts) if (q.kind === 'grain') gParts++;
+      gAcc = Math.min(gAcc + dt, 0.1); let ticks = 0, mv = 0;
+      while (gAcc >= 1 / 60) { gAcc -= 1 / 60; grainTick(); mv += gMoves; ticks++; }
+      if (ticks) sandMoved = mv > 2 || gParts > 0 ? mv + gParts + 1 : 0;
+    }
+    // Explosion: Körner im Kreis fliegen weg, darüber liegender Sand rutscht nach
+    function grainCarve(cx, cy, r) {
+      const a = Math.max(0, Math.floor((cx - r) / GC)), b = Math.min(GW - 1, Math.floor((cx + r) / GC)), y0 = Math.max(0, Math.floor((cy - r) / GC)), y1 = Math.min(GH - 1, Math.floor((cy + r) / GC));
+      let cap = Math.min(170, 30 + r * 3);
+      for (let gx = a; gx <= b; gx++) {
+        if (gTop[gx] > y1) continue;
+        for (let gy = Math.max(y0, gTop[gx]); gy <= y1; gy++) {
+          const id = gy * GW + gx, v = G[id]; if (!v) continue;
+          const px = gx * GC + 1.5, py = gy * GC + 1.5, dx = px - cx, dy = py - cy, d2 = dx * dx + dy * dy; if (d2 > r * r) continue;
+          G[id] = 0; GV[id] = 0; gMark(gx, gy);
+          if (cap > 0 && Math.random() < 0.7) { cap--; gParts++; const d = Math.sqrt(d2) || 1, sp = 160 + Math.random() * 300; parts.push({ x: px, y: py, vx: dx / d * sp * 0.8 + (Math.random() - 0.5) * 60, vy: Math.min(-80, dy / d * sp) - 120 - Math.random() * 160, t: 0, life: 6, kind: 'grain', v }); }
+        }
+        gTopCol(gx);
+      }
+      gWake(cx - r - 12, cx + r + 12);
+    }
+    // gelandetes Korn wieder ablegen (auf dem nächsten freien Platz darüber)
+    function placeGrain(px, py, v) {
+      const gx = clamp(Math.floor(px / GC), 0, GW - 1); let gy = clamp(Math.floor(py / GC), 0, GH - 1);
+      while (gy >= 0 && (G[gy * GW + gx] || rockAt(gx * GC + 1.5, gy * GC + 1.5))) gy--;
+      if (gy < 0) return;
+      G[gy * GW + gx] = v; if (gy < gTop[gx]) gTop[gx] = gy; gMark(gx, gy); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+    }
+    // ---------- Körner-Sand: Zeichnen (ein Pixel je Korn, scharf hochskaliert) ----------
+    function gPalette() {
+      const base = dark ? ['#b49a62', '#a88d55', '#bfa56c', '#9c834d'] : ['#f0d68e', '#e7c97c', '#f5dfa0', '#ddbd6c'];
+      const sh = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (c) => Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k); return [f(n >> 16), f((n >> 8) & 255), f(n & 255)]; };
+      const toU = ([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
+      const out = new Uint32Array(24);
+      base.forEach((c, k) => { out[k] = toU(sh(c, 0)); out[4 + k] = toU(sh(c, dark ? 0.14 : 0.3)); out[8 + k] = toU(sh(c, -0.12)); out[12 + k] = toU(sh(c, -0.08)); out[16 + k] = toU(sh(c, -0.22)); out[20 + k] = toU(sh(c, -0.36)); });
+      return out;
+    }
+    function gPaint(a0, a1, b0, b1) {
+      if (!gCan) { gCan = document.createElement('canvas'); gCan.width = GW; gCan.height = GH; gCtx = gCan.getContext('2d'); gPal = gPalette(); }
+      a0 = Math.max(0, a0); a1 = Math.min(GW - 1, a1); b0 = Math.max(0, b0); b1 = Math.min(GH - 1, b1); if (a1 < a0 || b1 < b0) return;
+      const w = a1 - a0 + 1, h = b1 - b0 + 1, img = gCtx.createImageData(w, h), u = new Uint32Array(img.data.buffer), wy = waterY;
+      for (let gy = b0; gy <= b1; gy++) {
+        const row = gy * GW, o = (gy - b0) * w, wet = gy * GC > wy ? 16 : 0;
+        for (let gx = a0; gx <= a1; gx++) {
+          const v = G[row + gx]; if (!v) continue;
+          const up = gy > 0 && G[row - GW + gx], side = (gx > 0 && !G[row + gx - 1] && gy > 0 && !G[row - GW + gx - 1]) || (gx < GW - 1 && !G[row + gx + 1] && gy > 0 && !G[row - GW + gx + 1]);
+          const deep = up && gy > 3 && G[row - 3 * GW + gx];
+          const k = !up ? 4 : side ? 8 : deep && gHash(gy, gx) === 1 ? 12 : 0;
+          u[o + gx - a0] = gPal[(wet ? (k === 8 ? 20 : 16) : k) + v - 1];
+        }
+      }
+      gCtx.putImageData(img, a0, b0);
+    }
+    function drawGrains() {
+      if (!grainsOn) return;
+      if (!gCan || (waterY < TH && Math.abs(waterY - (gPaintWY ?? waterY)) > GC)) { gDirty = null; gPaintWY = waterY; gPaint(0, GW - 1, 0, GH - 1); }
+      if (gDirty) { const d = gDirty; gDirty = null; gPaint(d[0] - 1, d[1] + 1, d[2] - 1, d[3] + 3); }
+      const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
+      x.save(); x.imageSmoothingEnabled = false; x.drawImage(gCan, a, 0, b - a, GH, a * GC, 2.5, (b - a) * GC, GH * GC); x.drawImage(gCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC); x.restore();   // zweimal: deckt die Felskante unter dem Sand ab
+    }
+    function grainsEncode() { const out = []; let v = G[0], n = 0; for (let k = 0; k < G.length; k++) { if (G[k] === v) n++; else { out.push(v, n); v = G[k]; n = 1; } } out.push(v, n); return out; }
+    function grainsDecode(a, dy) { G.fill(0); GV.fill(0); const sh = Math.round(dy / GC) * GW; let k = 0; for (let j = 0; j + 1 < a.length; j += 2) { const v = a[j], n = a[j + 1]; if (v) for (let q = 0; q < n; q++) { const id = k + q + sh; if (id >= 0 && id < G.length) G[id] = v; } k += n; } }
+    function grainsInit(settle) {
+      for (let gx = 0; gx < GW; gx++) gTopCol(gx);
+      grainsOn = G.some((v) => v > 0); if (!grainsOn) return;
+      if (settle) { gQuiet = true; gAct.fill(3); for (let k = 0; k < 400; k++) { grainTick(); if (!gMoves) break; } gDisp = 0; gQuiet = false; }
+      gAct.fill(0); gDirty = null; gCan = null;
     }
     // ---------- Wellen auf dem Wasser (Federkette) ----------
     const WS = 10, WN = Math.ceil(TW / WS) + 2, wH = new Float32Array(WN), wV = new Float32Array(WN); let wAcc = 0;
@@ -1631,6 +1781,7 @@ export function battle(fx, cfg) {
         else if (q.kind === 'spark') { x.strokeStyle = q.c; x.globalAlpha = a; x.lineWidth = q.r; x.beginPath(); x.moveTo(q.x, q.y); x.lineTo(q.x - q.vx * 0.03, q.y - q.vy * 0.03); x.stroke(); x.globalAlpha = 1; }
         else if (q.kind === 'ember') { const h2 = 1 - a; x.fillStyle = `rgb(255,${220 - 150 * h2 | 0},${90 - 80 * h2 | 0})`; x.globalAlpha = a; x.beginPath(); x.arc(q.x, q.y, q.r * (0.6 + a * 0.6), 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
         else if (q.kind === 'bubble') { x.strokeStyle = dark ? `rgba(200,230,255,${a})` : `rgba(255,255,255,${a})`; x.lineWidth = 1.4; x.beginPath(); x.arc(q.x, q.y, q.r, 0, Math.PI * 2); x.stroke(); }
+        else if (q.kind === 'grain') { if (!gPal) gPal = gPalette(); const c = gPal[4 + q.v - 1]; x.fillStyle = `rgb(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255})`; x.fillRect(q.x - GC / 2, q.y - GC / 2, GC, GC); }
         else if (q.kind === 'drop') { x.fillStyle = q.c; x.globalAlpha = a; x.beginPath(); x.arc(q.x, q.y, q.r, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
         else { x.save(); x.translate(q.x, q.y); x.rotate(q.rot); x.globalAlpha = Math.min(1, a * 2); x.fillStyle = dark ? shade(q.c.startsWith('#') ? q.c : '#888888', -0.4) : q.c; x.fillRect(-q.r, -q.r, q.r * 2, q.r * 2); x.strokeStyle = ink; x.lineWidth = 0.8; x.strokeRect(-q.r, -q.r, q.r * 2, q.r * 2); x.restore(); }
       }
@@ -1713,7 +1864,7 @@ export function battle(fx, cfg) {
         t.pitchV = ((t.pitchV || 0) + (-140 * (t.pitch || 0) - 10 * (t.pitchV || 0)) * dt); t.pitch = clamp((t.pitch || 0) + t.pitchV * dt, -3, 3);
         if (Math.abs(t.slide) > 1) { const nx = clamp(t.x + t.slide * dt, 26, TW - 26), up = tgAt(t, t.x) - driveAt(t, nx); if (up > 14) t.slide = 0; else { t.x = nx; t.roll += t.slide * dt * 0.3; } t.slide *= Math.pow(0.04, dt); if (R() < 0.5) parts.push({ x: t.x, y: t.y, vx: -t.slide * 0.1, vy: -20, t: 0, life: 0.5, kind: 'dust', r: 4 }); }
         const g = trackAt(t);
-        if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; } t.fallFrom = Math.min(t.fallFrom, t.y); t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
+        if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; if (grainsOn) for (let d = 2; d < 16; d += GC) if (grainAt(t.x, t.y + d)) { t.sandRide = true; break; } } t.fallFrom = Math.min(t.fallFrom, t.y); t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
         else {
           if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead && !t.sandRide) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.bobV = (t.bobV || 0) + Math.min(60, (t.vy || 0) * 0.08); t.fallFrom = null; t.vy = 0; t.sandRide = false; }
           t.y = g;
@@ -1755,7 +1906,7 @@ export function battle(fx, cfg) {
       for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
-      parts.forEach((q) => { q.t += dt; if (q.kind === 'smoke' || q.kind === 'dust' || q.kind === 'bubble' || q.kind === 'murk') { q.x += q.vx * dt + (q.kind === 'bubble' ? Math.sin(q.t * 9 + q.r) * 0.4 : 0); q.y += q.vy * dt; } else { q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.kind === 'chunk') { q.rot += dt * 6; const g = gAt(q.x); if (q.y > g) { q.y = g; q.vy *= -0.3; q.vx *= 0.5; } } } });
+      parts.forEach((q) => { q.t += dt; if (q.kind === 'smoke' || q.kind === 'dust' || q.kind === 'bubble' || q.kind === 'murk') { q.x += q.vx * dt + (q.kind === 'bubble' ? Math.sin(q.t * 9 + q.r) * 0.4 : 0); q.y += q.vy * dt; } else { q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.kind === 'chunk') { q.rot += dt * 6; const g = gAt(q.x); if (q.y > g) { q.y = g; q.vy *= -0.3; q.vx *= 0.5; } } else if (q.kind === 'grain') { if (q.x < 0 || q.x >= TW || q.y > GH * GC) { q.t = q.life; gParts--; } else if (q.vy > 0 && solidAt(q.x, q.y)) { placeGrain(q.x, q.y - 1, q.v); q.t = q.life; gParts--; } else if (q.t > q.life - 0.05) { placeGrain(q.x, q.y, q.v); gParts--; } } } });
       parts = parts.filter((q) => q.t < q.life); if (parts.length > 700) parts.splice(0, parts.length - 700);
       pops.forEach((q) => { q.t += dt; }); pops = pops.filter((q) => q.t < 1.6);
       beams.forEach((b) => { b.t += dt; }); beams = beams.filter((b) => b.t < 0.6);
@@ -1782,6 +1933,7 @@ export function battle(fx, cfg) {
       if (hill) { const hy = gAt(hill.x); x.fillStyle = 'rgba(242,182,50,.16)'; x.fillRect(hill.x - hill.w / 2, 0, hill.w, TH); x.strokeStyle = '#e0a106'; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(hill.x - hill.w / 2, 0); x.lineTo(hill.x - hill.w / 2, TH); x.moveTo(hill.x + hill.w / 2, 0); x.lineTo(hill.x + hill.w / 2, TH); x.stroke(); x.setLineDash([]); drawCrown(x, hill.x, hy - 110 + Math.sin(hill.t * 2) * 6, 1.2); }
       drawGround();
       drawFallingSand();
+      drawGrains();
       drawProps(tm);
       drawSnow(tm);
       for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
@@ -1857,6 +2009,7 @@ export function battle(fx, cfg) {
       const step = Math.max(2, Math.round(TW / m.w));
       x.fillStyle = dark ? shade(map.soil[1], -0.4) : map.soil[1];
       for (let i = 0; i < TW; i += step) { const g = Math.min(TH, ground[i]), cv = hasCave(i), b = cv ? Math.min(TH, cTop[i]) : TH; if (b > g) x.fillRect(m.x + i * k, m.y + g * sk, step * k + 0.6, (b - g) * sk); if (cv && cBot[i] < TH) x.fillRect(m.x + i * k, m.y + cBot[i] * sk, step * k + 0.6, (TH - cBot[i]) * sk); }
+      if (grainsOn) { x.fillStyle = dark ? '#a88d55' : '#e7c97c'; for (let i = 0; i < TW; i += step) { const tp = gTop[Math.floor(i / GC)] * GC, g = ground[i]; if (tp < g && tp < TH) x.fillRect(m.x + i * k, m.y + tp * sk, step * k + 0.6, (Math.min(g, TH) - tp) * sk); } }
       if (hazardY() < TH) { x.fillStyle = lavaY < TH ? 'rgba(255,90,20,.7)' : 'rgba(70,150,235,.6)'; x.fillRect(m.x, m.y + hazardY() * sk, m.w, m.h); }
       T.forEach((t) => { if (t.dead) return; x.fillStyle = t.p.color; x.strokeStyle = ink; x.lineWidth = 1; x.beginPath(); x.arc(m.x + t.x * k, m.y + Math.min(t.y, TH - 4) * sk - 2, t === cur() ? 4.5 : 3.2, 0, Math.PI * 2); x.fill(); x.stroke(); });
       for (const q of shells) if (!q.dead) { x.fillStyle = ink; x.fillRect(m.x + q.x * k - 1.5, m.y + clamp(q.y, 0, TH) * sk - 1.5, 3, 3); }
@@ -1879,7 +2032,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, sBot, fallCols, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
