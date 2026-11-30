@@ -85,10 +85,10 @@ export const MAPS = [
   { id: 'canyon', name: 'Schlucht', d: 'Hohe Kanten, tiefer Graben', sky: ['#ffd9a8', '#fff1dc'], skyD: ['#2b1d18', '#3d2a22'], top: '#c9772e', soil: ['#e8a86a', '#b8673a'], hill: '#e0a77a', weather: 'clear',
     gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1), w = 120 + R() * 60; return (i) => { const d = Math.abs(i - c); return TH * 0.42 + (d < w ? (TH * 0.42) * (1 - (d / w) ** 3) : 0) - 10 * S(i / 40) + (d >= w ? 6 * S(i / 13) : 0); }; } },
   { id: 'islands', name: 'Inselkette', d: 'Inseln im Wasser. Im Wasser verliert man Leben, wer untergeht, ist raus', sky: ['#bfe6ff', '#effaff'], skyD: ['#13263a', '#1f3346'], top: '#e9d08a', soil: ['#f0dfb0', '#d1b56f'], hill: '#9fd3c7', weather: 'rain', water: 0.74,
-    gen: (R, TW, TH) => { const n = 4 + ((R() * 2) | 0), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); return (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); } },
+    gen: (R, TW, TH) => { const n = Math.round((4 + ((R() * 2) | 0)) * TW / 1200), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); return (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); } },
   { id: 'skyisles', name: 'Himmelsinseln', d: 'Schwebende Inseln über dem Meer. Das Wasser steigt jede Runde, wer runterfällt, geht unter', sky: ['#cfe9ff', '#f4fbff'], skyD: ['#132238', '#1f3550'], top: '#5fae4a', soil: ['#d9c49a', '#a88a5c'], hill: '#b9dcef', weather: 'clear', water: 0.93, rise: 0.045, float: true,
     gen: (R, TW, TH) => {
-      const n = 5, sea = TH * 0.965;
+      const n = Math.max(5, Math.round(5 * TW / 1200)), sea = TH * 0.965;
       const is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, y: TH * (0.36 + R() * 0.26), hw: 78 + R() * 34, th: 80 + R() * 40, p: R() * 6 }));
       const at = (i) => is.find((q) => Math.abs(i - q.x) < q.hw);
       const f = (i) => { const q = at(i); if (!q) return sea; const u = (i - q.x) / q.hw; return q.y - 16 * (1 - u * u) + 5 * S(i / 17 + q.p); };
@@ -144,6 +144,7 @@ export const MODE = Object.fromEntries(MODES.map((m) => [m.id, m]));
 
 // ---------- Optionen ----------
 export const OPTS = [
+  { id: 'size', name: 'Kartengröße', vals: [[1, 'Normal'], [1.8, 'Groß'], [2.6, 'Riesig']], def: 1 },
   { id: 'hp', name: 'Leben', vals: [[60, '60'], [100, '100'], [150, '150'], [200, '200']], def: 100 },
   { id: 'rounds', name: 'Runden (Punkte-Modi)', vals: [[5, '5'], [8, '8'], [12, '12'], [16, '16']], def: 8 },
   { id: 'wind', name: 'Wind', vals: [[0, 'Aus'], [1, 'Normal'], [2, 'Stark'], [3, 'Wild']], def: 1 },

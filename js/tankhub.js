@@ -92,6 +92,8 @@ export function tankHub(openFx, players, me) {
       h('span.tkmodeic', null, icon(m.ic)), h('span.tkmodetx', null, h('b', { text: m.name }), h('small', { text: m.d })), m.own ? h('em.tknew', { text: 'Neu' }) : null))));
     } else if (id === 'map') {
       head('Welche Karte?', 'Fertige Karten oder eine eigene malen.');
+      { const o = OPTS.find((q) => q.id === 'size'); body.append(h('div.tkopts', null, h('div.tkoptrow', null, h('span.tkoptlab', { text: 'Kartengröße' }), h('div.tkoptvals', null, ...o.vals.map(([v, l]) => h('button' + (lob.opts.size === v ? '.on' : ''), { text: l, on: { click: () => { lob.opts.size = v; saveLob(); render(); } } })))))); }
+      if (lob.opts.size > 1) body.append(h('p.tksizehint', { text: 'Große Karten sind breiter als der Bildschirm: Die Kamera fährt mit. Zum Umsehen unten die Übersicht antippen oder mit zwei Fingern ziehen. Es gibt mehr Sprit.' }));
     // Karten
     body.append(h('h3.tksec', { text: 'Fertige Karten' }), h('div.tkmaps', null,
       mapCard({ id: 'random', name: 'Zufall', d: 'Jedes Mal eine andere Karte' }),
@@ -122,7 +124,7 @@ export function tankHub(openFx, players, me) {
     [...OPTS].sort((a, b) => (b.id === 'ff') - (a.id === 'ff')).forEach((o) => {
       if (o.id === 'rounds' && mode.kind !== 'score') return;
       if (o.id === 'ff' && !mode.teams && !mode.coop) return;
-      if (o.id === 'cpu') return;
+      if (o.id === 'cpu' || o.id === 'size') return;
       opt.append(h('div.tkoptrow', null, h('span.tkoptlab', { text: o.name }), h('div.tkoptvals', null, ...o.vals.map(([v, l]) => h('button' + (lob.opts[o.id] === v ? '.on' : ''), { text: l, on: { click: () => { lob.opts[o.id] = v; saveLob(); render(); } } })))));
     });
     body.append(opt, h('button.tkoptreset', { text: 'Optionen zurücksetzen', on: { click: () => { lob.opts = defOpts(); saveLob(); render(); } } }));
@@ -133,10 +135,10 @@ export function tankHub(openFx, players, me) {
         row(0, 'Spieler', lob.roster.map((r) => r.name).join(', ') + (mode.coop ? ' + Riesenpanzer' : '')),
         row(1, 'Spielart', kindName()),
         row(2, 'Modus', mode.name),
-        row(3, 'Karte', mapName()),
+        row(3, 'Karte', mapName() + (lob.opts.size > 1 ? ` · ${lob.opts.size >= 2.6 ? 'Riesig' : 'Groß'}` : '')),
         row(4, 'Wetter', WEATHER.find((w) => w.id === lob.weather).name),
         mode.teams || mode.coop ? row(5, 'Team-Schaden', lob.opts.ff ? 'An' : 'Aus') : null,
-        row(5, 'Regeln', OPTS.filter((o) => o.id !== 'cpu' && lob.opts[o.id] !== o.def).length ? `${OPTS.filter((o) => o.id !== 'cpu' && lob.opts[o.id] !== o.def).length} geändert` : 'Standard')));
+        row(5, 'Regeln', OPTS.filter((o) => o.id !== 'cpu' && o.id !== 'size' && lob.opts[o.id] !== o.def).length ? `${OPTS.filter((o) => o.id !== 'cpu' && o.id !== 'size' && lob.opts[o.id] !== o.def).length} geändert` : 'Standard')));
     }
     // Leiste unten
     const last = step === STEPS.length - 1;
