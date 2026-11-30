@@ -2,9 +2,9 @@
 // Unaufdringlich: korrigiert nur, wenn es sehr sicher ist, und zeigt dann kurz "Rückgängig".
 // Bei unsicheren Wörtern erscheinen nur Vorschläge zum Antippen.
 import { h, icon } from './ui.js';
-import { loadSpell, spellReady, known, skip, suggest, addUserWord, learnFix, forgetFix, LANG_NAME } from './lang.js';
+import { loadSpell, loadLex, spellReady, known, skip, suggest, addUserWord, learnFix, forgetFix, translateDeEn, LANG_NAME } from './lang.js';
 
-const DEF = { de: 'auto', en: 'auto', other: 'off' };
+const DEF = { de: 'auto', en: 'auto', other: 'off', trans: 'off' }; // trans: im Englischen deutsche Wörter übersetzen
 export function acCfg() { try { return { ...DEF, ...JSON.parse(localStorage.getItem('acCfg') || '{}') }; } catch (e) { return { ...DEF }; } }
 export function setAcCfg(c) { try { localStorage.setItem('acCfg', JSON.stringify({ ...acCfg(), ...c })); } catch (e) { /* egal */ } window.dispatchEvent(new Event('accfg')); }
 export const MODES = [['off', 'Aus'], ['hint', 'Nur Vorschläge'], ['auto', 'Automatisch']];
@@ -106,7 +106,8 @@ function checkRange(el, l, from, to) {
   while (s > 0 && /[\p{L}'-]/u.test(text[s - 1])) s--;
   const seg = text.slice(s, to);
   const re = /[\p{L}][\p{L}'-]*/gu;
-  let m, last = null;
+  const trans = l === 'en' && acCfg().trans === 'on';
+  let m, last = null, de = null;
   while ((m = re.exec(seg))) {
     let w = m[0].replace(/['-]+$/, '');
     const i = s + m.index;
@@ -114,15 +115,31 @@ function checkRange(el, l, from, to) {
     const before = text.slice(0, i).replace(/[\s"„“»«'(]+$/, '');
     const start = !before || /[.!?:\n]$/.test(before);
     if (skip(w) || known(sp, w, start)) continue;
-    if (other && !sp.lower.has(w.toLowerCase()) && known(other, w, true)) continue; // Wort der anderen Sprache: in Ruhe lassen
+    if (other && !sp.lower.has(w.toLowerCase()) && known(other, w, true)) { if (trans) de = { w, i, start }; continue; } // Wort der anderen Sprache: in Ruhe lassen (oder übersetzen)
     last = { w, i, start };
   }
+  if (de && (!last || de.i > last.i)) { translateWord(el, de); return; }
   if (!last) return;
   const res = suggest(sp, last.w, { start: last.start });
   if (!res.list.length) return;
   if (res.auto && modeOf(l) === 'auto') {
     if (replaceAt(el, last.i, last.w, res.auto)) offerFix(el, l, last.w, last.i, res.auto);
   } else offerSugg(el, l, last.w, last.i, res.list.map((x) => x.w));
+}
+
+// Deutsches Wort im Englischen -> direkt übersetzen (Rückgängig + andere Bedeutungen zum Antippen)
+async function translateWord(el, t) {
+  const r = await translateDeEn(t.w).catch(() => null);
+  if (!r || !r.list.length) return;
+  let en = r.list[0];
+  if (t.start) en = en.charAt(0).toUpperCase() + en.slice(1);
+  if (!replaceAt(el, t.i, t.w, en)) return;
+  let cur = en;
+  showBar(el, [
+    h('span.acmsg', null, h('span.acflag', { text: 'DE→EN' }), h('s', { text: t.w }), ' ', h('b', { text: en }), r.base ? h('small', { text: `(von ${r.base})` }) : null),
+    ...r.list.slice(1, 3).map((alt) => chipBtn(alt, '', () => { if (replaceAt(el, t.i, cur, alt)) cur = alt; hideBar(); })),
+    chipBtn('Rückgängig', '.ghost', () => { replaceAt(el, t.i, cur, t.w); hideBar(); }),
+  ], 6000);
 }
 
 let inited = false;
@@ -133,6 +150,7 @@ export function initAutocorrect() {
     if (!l) return;
     loadSpell(l).catch(() => {});
     loadSpell(l === 'de' ? 'en' : 'de').catch(() => {});             // für "Wort der anderen Sprache"
+    if (l === 'en' && acCfg().trans === 'on') loadLex('de').catch(() => {});
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
