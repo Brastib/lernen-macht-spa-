@@ -11,7 +11,7 @@ export const WEAPONS = [
   { id: 'three', name: 'Dreier', k: 'std', split: 3, pows: [0.9, 1, 1.1], spread: 0, r: 28, dmg: 22, n: 3, g: 'multi3', c: '#4f7cff', d: 'Drei Kugeln mit weniger, gleicher und mehr Kraft. Trifft auch, wenn die Kraft nicht ganz stimmt.' },
   { id: 'five', name: 'Schrot', k: 'shot', split: 5, spread: 0.1, r: 20, dmg: 15, n: 3, g: 'multi5', c: '#2f6fd6', d: 'Fünf schnelle Kugeln fast ohne Bogen und Wind. Aus der Nähe stark, auf Entfernung schwach.' },
   { id: 'big', name: 'Riesenknall', k: 'std', r: 75, dmg: 45, n: 2, g: 'big', c: '#e0483e', d: 'Großer Krater: reißt Deckung weg und lässt Panzer abstürzen.' },
-  { id: 'nuke', name: 'Tintenfass', op: true, k: 'std', r: 165, dmg: 50, n: 0, g: 'nuke', c: '#3d3dbd', d: 'Der größte Krater im Spiel. Trifft alle in einem riesigen Kreis.' },
+  { id: 'nuke', name: 'Tintenfass', op: true, k: 'std', r: 165, dmg: 70, n: 0, g: 'nuke', c: '#3d3dbd', d: 'Der größte Krater im Spiel. Trifft alle in einem riesigen Kreis.' },
   { id: 'roll', name: 'Rollbombe', k: 'roll', r: 44, dmg: 40, n: 2, g: 'roll', c: '#e08a1e', d: 'Rollt oben am Boden entlang, bergab immer schneller, und knallt, wenn sie an einen Panzer stößt.' },
   { id: 'hop', name: 'Sprungfeder', k: 'bounce', hops: 1, spring: 620, r: 70, dmg: 18, n: 2, g: 'bounce', c: '#2fbf71', d: 'Landet mit einem Federsprung und schleudert alle Panzer in der Nähe hoch und zur Seite. Gut gegen Gegner an Abgrund, Wasser oder Lava.' },
   { id: 'rubber', name: 'Gummiball', k: 'bounce', hops: 5, every: true, r: 22, dmg: 12, n: 2, g: 'bounce2', c: '#ff7ac8', d: 'Knallt bei jedem Aufprall ein bisschen, fünfmal.' },
@@ -23,7 +23,7 @@ export const WEAPONS = [
   { id: 'erase', name: 'Radierer', k: 'erase', r: 80, rows: 4, bw: 15, dmg: 0, dmgHit: 8, dmgMax: 32, n: 2, g: 'erase', c: '#ff9fb0', d: 'Ein Radiergummi radiert im Zickzack Linie für Linie weg. Wen er erwischt, der verliert Leben (höchstens 32), und Panzer können abstürzen.' },
   { id: 'dirt', name: 'Erdhügel', k: 'dirt', r: 62, dmg: 0, n: 2, g: 'dirt', c: '#9a6b2f', d: 'Schüttet einen Hügel auf. Gut zum Einbuddeln.' },
   { id: 'wall', name: 'Erdmauer', k: 'wall', r: 18, dmg: 0, n: 2, g: 'wall', c: '#7a5a35', d: 'Baut eine hohe Mauer als Deckung.' },
-  { id: 'fire', name: 'Tintenfeuer', k: 'fire', drops: 16, r: 24, dmg: 10, burnCap: 26, n: 2, g: 'fire', c: '#ff7a1a', d: 'Brennende Tinte, die den Hang hinunterläuft. Brennt höchstens 26 Schaden pro Panzer.' },
+  { id: 'fire', name: 'Tintenfeuer', k: 'flamer', r: 24, dmg: 45, burnCap: 12, n: 2, g: 'fire', c: '#ff7a1a', d: 'Flammenwerfer für den Nahkampf: speit 1,5 Sekunden lang Feuer in Zielrichtung. Die Kraft bestimmt die Reichweite (bis etwa 320). Aus der Nähe sehr stark (bis 45), die Flammen bleiben am Boden liegen und kriechen den Hang hinunter.' },
   { id: 'laser', name: 'Lineal-Laser', k: 'beam', r: 18, dmg: 36, n: 2, g: 'laser', c: '#e0483e', d: 'Schnurgerade, ohne Wind und Schwerkraft, und geht durch jedes Gelände. Trifft jeden Panzer auf der Linie.' },
   { id: 'seek', name: 'Spürnase', k: 'seek', r: 36, dmg: 34, n: 2, g: 'seek', c: '#2fbf71', d: 'Bleibt oben kurz stehen, peilt den nächsten Gegner an und stürzt sich im geraden Sturzflug auf ihn. Mauern halten sie auf.' },
   { id: 'air', name: 'Luftpost', k: 'air', sub: 6, r: 32, dmg: 22, n: 1, g: 'air', c: '#4f7cff', d: 'Markiert eine Stelle, dann fallen sechs Bomben vom Himmel.' },
@@ -43,15 +43,17 @@ export const WEAPONS = [
   { id: 'ink', name: 'Kleckser', k: 'std', poison: 3, r: 36, dmg: 16, n: 2, g: 'ink', c: '#3d3dbd', d: 'Tintenklecks: danach 3 Züge lang je 8 Schaden.' },
   { id: 'drill', name: 'Bohrer', k: 'drill', len: 120, r: 46, dmg: 44, n: 2, g: 'drill', c: '#5b6475', d: 'Bohrt sich nach unten und sprengt von unten.' },
   { id: 'magnet', name: 'Magnetkugel', k: 'magnet', r: 34, dmg: 26, n: 2, g: 'magnet', c: '#e0483e', d: 'Bleibt liegen, zieht eine Sekunde lang alle Panzer in der Nähe zu sich, zum Beispiel in ein Loch, und knallt dann.' },
-  // ---- OP-Waffen: nur aus goldenen Kisten. Höchstens 50 Schaden pro Panzer und Schuss ----
-  { id: 'comet', name: 'Kometenschauer', op: true, k: 'air', sub: 9, wide: 440, r: 46, dmg: 22, n: 0, g: 'comet', c: '#ff7a1a', d: 'Neun Kometen schlagen in einem breiten Streifen ein.' },
-  { id: 'hole', name: 'Schwarzes Loch', op: true, k: 'hole', r: 105, dmg: 50, n: 0, g: 'hole', c: '#3a2a6b', d: 'Saugt alle Panzer in der Nähe zur Mitte und reißt einen tiefen Krater.' },
-  { id: 'chain', name: 'Kettenblitz', op: true, k: 'chain', r: 40, dmg: 40, n: 0, g: 'chain', c: '#f2b632', d: 'Ein Blitz, der zu jedem Gegner weiterspringt.' },
-  { id: 'dragon', name: 'Drachenatem', op: true, k: 'dragon', r: 40, dmg: 32, n: 0, g: 'dragon', c: '#e0483e', d: 'Feuersäulen auf jedem Gegner, die danach weiterbrennen.' },
-  { id: 'rift', name: 'Erdspalte', op: true, k: 'rift', r: 240, dmg: 36, n: 0, g: 'rift', c: '#7a5a35', d: 'Reißt eine tiefe Spalte auf. Wer darauf steht, stürzt hinein.' },
-  { id: 'swarm', name: 'Raketenschwarm', op: true, k: 'swarm', r: 36, dmg: 42, n: 0, g: 'swarm', c: '#2fbf71', d: 'Auf jeden Gegner stürzt eine Suchrakete vom Himmel.' },
-  { id: 'orbital', name: 'Himmelsstrahl', op: true, k: 'orbital', r: 80, dmg: 50, n: 0, g: 'orbital', c: '#21b8c9', d: 'Ein riesiger Strahl von oben, durch alles hindurch.' },
+  { id: 'sandstorm', name: 'Sandsturm', k: 'sandstorm', r: 22, dmg: 14, n: 2, g: 'sandstorm', c: '#d9a441', d: 'Kleiner Knall, dann weht ein Sandsturm über die Stelle: schüttet echten Sand auf, begräbt Löcher und schleift alle in der Nähe ab (höchstens 12 extra).' },
+  // ---- OP-Waffen: nur aus goldenen Kisten. Höchstens 70 Schaden pro Panzer und Schuss ----
+  { id: 'comet', name: 'Kometenschauer', op: true, k: 'air', sub: 9, wide: 440, r: 46, dmg: 28, n: 0, g: 'comet', c: '#ff7a1a', d: 'Neun Kometen schlagen in einem breiten Streifen ein.' },
+  { id: 'hole', name: 'Schwarzes Loch', op: true, k: 'hole', r: 105, dmg: 65, n: 0, g: 'hole', c: '#3a2a6b', d: 'Saugt alle Panzer in der Nähe zur Mitte und reißt einen tiefen Krater.' },
+  { id: 'chain', name: 'Kettenblitz', op: true, k: 'chain', r: 40, dmg: 50, n: 0, g: 'chain', c: '#f2b632', d: 'Ein Blitz, der zu jedem Gegner weiterspringt.' },
+  { id: 'dragon', name: 'Drachenatem', op: true, k: 'dragon', r: 40, dmg: 42, n: 0, g: 'dragon', c: '#e0483e', d: 'Feuersäulen auf jedem Gegner, die danach weiterbrennen.' },
+  { id: 'rift', name: 'Erdspalte', op: true, k: 'rift', r: 240, dmg: 48, n: 0, g: 'rift', c: '#7a5a35', d: 'Reißt eine tiefe Spalte auf. Wer darauf steht, stürzt hinein.' },
+  { id: 'swarm', name: 'Raketenschwarm', op: true, k: 'swarm', r: 36, dmg: 55, n: 0, g: 'swarm', c: '#2fbf71', d: 'Auf jeden Gegner stürzt eine Suchrakete vom Himmel.' },
+  { id: 'orbital', name: 'Himmelsstrahl', op: true, k: 'orbital', r: 80, dmg: 70, n: 0, g: 'orbital', c: '#21b8c9', d: 'Ein riesiger Strahl von oben, durch alles hindurch.' },
   { id: 'healrain', name: 'Heilregen', op: true, heal: true, k: 'healall', dmg: -50, r: 0, n: 0, g: 'healrain', c: '#2fbf71', d: 'Dein ganzes Team bekommt +50 Leben und einen Schild.' },
+  { id: 'tornado', name: 'Sandtornado', op: true, k: 'tornado', r: 46, dmg: 26, n: 0, g: 'tornado', c: '#f0b44a', d: 'Ein Wirbelsturm aus Sand jagt den nächsten Gegner, saugt Sand und Panzer hoch, gräbt sich in den Boden und wirft überall Sand aus.' },
   { id: 'tree', name: 'Lebensbaum', op: true, heal: true, k: 'tree', dmg: -20, r: 200, n: 0, g: 'tree', c: '#3f9a4b', d: 'Pflanzt einen Baum: +20 Leben jetzt, dann 3 Züge lang +10 für dein Team in der Nähe.' },
 ];
 export const W = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
@@ -59,7 +61,7 @@ export const OP_IDS = WEAPONS.filter((w) => w.op).map((w) => w.id);
 export const NORMAL_IDS = WEAPONS.filter((w) => !w.op).map((w) => w.id);
 // Epische Kisten: zwei davon (keine OP-Waffen)
 export const STRONG_IDS = ['big', 'cluster', 'mirv', 'timer', 'drill', 'ring', 'bolt', 'air', 'seek', 'fire', 'leech', 'saw', 'magnet', 'rain'];
-export const OP_MAX = 50;
+export const OP_MAX = 70;
 export const SHOT_MAX = 60;   // mehr Schaden macht kein normaler Schuss an einem Panzer
 export const CLASSIC = ['ball', 'three', 'big', 'roll', 'dirt', 'hop', 'cluster', 'erase'];
 
@@ -140,6 +142,7 @@ export const MODES = [
   { id: 'crates', name: 'Kisten-Rausch', ic: 'boxes', kind: 'score', own: true, d: 'Viele Kisten. Jede Kiste gibt 30 Punkte und Beute.' },
   { id: 'glass', name: 'Glaskanone', ic: 'bolt', kind: 'surv', own: true, d: 'Alle haben nur 40 Leben, Waffen machen doppelt Schaden.' },
   { id: 'boss', name: 'Riesenpanzer', ic: 'shield', kind: 'surv', own: true, coop: true, d: 'Alle zusammen gegen einen riesigen Computer-Panzer.' },
+  { id: 'legend', name: 'Nur Legendär', ic: 'star', kind: 'surv', own: true, d: 'Alle haben nur die Kugel und die legendären Waffen, je zwei Stück. Großes Chaos!' },
   { id: 'targets', name: 'Zielscheiben', ic: 'target', kind: 'solo', own: true, d: 'Allein: Triff alle Zielscheiben mit möglichst wenig Schüssen.' },
 ];
 export const MODE = Object.fromEntries(MODES.map((m) => [m.id, m]));

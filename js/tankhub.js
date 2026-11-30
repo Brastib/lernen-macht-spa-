@@ -438,7 +438,7 @@ export function tankHub(openFx, players, me) {
     body.append(h('h3.tksec', { text: 'Kisten' }), h('div.tkarms', null,
       h('div.tkarm', null, h('span.tkexic.tkcrate', null, icon('boxes')), h('div.tkarmtx', null, h('b', { text: 'Nachschub-Kiste' }), h('small', { text: 'Leben, ein Extra oder Munition für eine Waffe.' }))),
       h('div.tkarm.epic', null, h('span.tkexic.tkcrate', null, icon('boxes')), h('div.tkarmtx', null, h('b', { text: 'Epische Kiste (lila)' }), h('small', { text: 'Zwei starke Waffen, aber keine OP-Waffe.' }))),
-      h('div.tkarm.op', null, h('span.tkexic.tkcrate', null, icon('star')), h('div.tkarmtx', null, h('b', { text: 'Goldene Kiste' }), h('small', { text: 'Eine von 10 OP-Waffen. Selten! Höchstens 50 Schaden pro Panzer.' })))));
+      h('div.tkarm.op', null, h('span.tkexic.tkcrate', null, icon('star')), h('div.tkarmtx', null, h('b', { text: 'Goldene Kiste' }), h('small', { text: 'Eine von 11 OP-Waffen. Selten! Höchstens 70 Schaden pro Panzer.' })))));
     body.append(h('h3.tksec', { text: 'OP-Waffen (nur aus goldenen Kisten)' }), h('div.tkarms', null, ...WEAPONS.filter((w) => w.op).map(card)));
     body.append(h('h3.tksec', { text: 'Extras' }), h('div.tkarms', null, ...EXTRAS.map((e) => h('div.tkarm', null, h('span.tkexic', null, icon(e.ic)), h('div.tkarmtx', null, h('b', { text: e.name }), h('small', { text: e.d }))))));
   }
