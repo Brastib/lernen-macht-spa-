@@ -51,7 +51,7 @@ export function battle(fx, cfg) {
     const FLOOR = map.float ? TH + 40 : TH - 6;
     // Sand: oberste Schicht einer Spalte von ground bis sBot (sBot <= ground: kein Sand). Sand rutscht und fällt.
     const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
-    let sandOn = false, sandMoved = 0, sandFlip = 0;
+    let sandOn = false, sandMoved = 0, sandFlip = 0, flyT = 0, softT = 0;
     { const f = map.gen(R, Math.round(1200 * SIZE), 696), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
       for (let i = 0; i < TW; i++) {
         const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
@@ -643,7 +643,6 @@ export function battle(fx, cfg) {
     let paint = null;
     function startPaint(t) {
       if (phase !== 'aim' || over || t.bt === turnsDone || build || paint) return;
-      if (inCave(t)) { pop(t.x, t.y - 70, 'Im Tunnel können die Zwerge nicht bauen', ink); return; }
       const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
       const cx = cv.getContext('2d'), img = cx.createImageData(PW, PH);
       paint = { t, cx0: t.x, cy0: t.y - 20 * t.scale, m: new Uint8Array(PW * PH), mode: 'dig', size: 1, dig: 0, fill: 0, undo: [], cv, cx, img, u: new Uint32Array(img.data.buffer), ptr: null, cur: null, stroke: null, dirty: true };
@@ -715,7 +714,8 @@ export function battle(fx, cfg) {
       phase = 'aim'; t.bt = turnsDone;
       const n = cols.length, dur = clamp(n / 22, 1.4, 4.2), dir = Math.sign(cols[cols.length - 1].gx * PM - t.x) || 1;
       cols.forEach((c, k) => { c.st = 0.9 + (k / n) * dur; c.i = c.gx * PM + PM / 2; c.ops = true; });
-      build = { t, kind: 'paint', cols, T: 0, dur, fx: t.x, dir, dw: [0, 1, 2].map((k) => ({ x: t.x + (k - 1) * 4, y: t.y - 24 * t.scale, vx: (k - 1) * 70 + dir * 50, vy: -280 - k * 20, ph: 'jump', face: dir, sw: k * 2.1, off: 10 + k * 13, hop: 0 })) };
+      const cave = inCave(t);
+      build = { t, kind: 'paint', cols, T: 0, dur, fx: t.x, dir, lad: [], plats: [], dw: [0, 1, 2].map((k) => ({ x: t.x + (k - 1) * 4, y: t.y - 24 * t.scale, vx: (k - 1) * (cave ? 30 : 70) + dir * 50, vy: cave ? -110 - k * 10 : -280 - k * 20, ph: 'jump', face: dir, sw: k * 2.1, off: 10 + k * 13, hop: 0 })) };
       phase = 'build'; syncCtrl(); pop(t.x, t.y - 70, 'Zwerge legen los!', t.p.color);
     }
     // Erde in einer Spalte von top bis bot aufschütten
@@ -764,11 +764,12 @@ export function battle(fx, cfg) {
     }
     function buildStep(dt) {
       const b = build; if (!b) return;
-      b.T += dt; let front = null, open = 0;
+      b.T += dt; let front = null, open = 0, ci = -1;
       for (const c of b.cols) {
-        if (c.done) { front = c; continue; }
+        ci++;
+        if (c.done) { front = c; b.fi = ci; continue; }
         if (b.T < c.st) { open++; continue; }
-        if (c.ops) { paintCol(c); c.done = true; front = c; continue; }
+        if (c.ops) { paintCol(c); c.done = true; front = c; b.fi = ci; continue; }
         if (!c.started) {
           c.started = true; if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } if (c.g1 < c.g0) sBot[c.i] = 0;
           // neuer Weg liegt in einem alten Hohlraum (alte Brücke, Inselunterseite): darunter eine feste Decke lassen, sonst fällt man durch
@@ -790,6 +791,7 @@ export function battle(fx, cfg) {
           continue;
         }
         if (d.ph === 'gone') continue;
+        if (b.kind === 'paint') { paintDw(b, d, b.dw.indexOf(d), dt, all); continue; }
         const goal = all ? t.x + (d.off - 22) * 0.6 : b.fx - b.dir * d.off;
         const dx = goal - d.x, sp = 150;
         let stuck = false;
@@ -801,12 +803,66 @@ export function battle(fx, cfg) {
       }
       if ((all && b.dw.every((d) => d.ph === 'gone')) || b.T > b.dur + 9) {
         for (const c of b.cols) { if (c.ops) { if (!c.done) paintCol(c); continue; } if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } ground[c.i] = c.g1; }
+        if (b.lad && (b.lad.length || b.plats.length)) ladFx = { lad: b.lad, plats: b.plats, t: 1.6 };
         build = null; liftTanks();
         if (!over) { phase = 'aim'; pop(t.x, t.y - 70, 'Fertig gebaut!', t.p.color); syncCtrl(); if (b.after) later(b.after, 300); }
       }
     }
+    // Zwerge beim Selbst-Malen: laufen zur Arbeitsstelle, bauen Leitern und Pixel-Plattformen, wenn es nach oben geht
+    let ladFx = null;
+    function dwSupport(b, px, py) { let f = floorAt(px, py - 12); for (const q of b.plats) if (Math.abs(px - q.x) < 11 && q.y >= py - 14 && q.y < f) f = q.y; return f; }
+    function dwLadder(b, d, top) {
+      top = Math.round(top); if (d.y - top < 10) return false;
+      for (let y = d.y - 6; y > top - 14; y -= 4) if (solidAt(d.x, y)) return false;   // Schacht muss frei sein
+      const L = { x: Math.round(d.x), y0: d.y, y1: top, k: 0 }; b.lad.push(L); d.climb = L; return true;
+    }
+    function paintDw(b, d, k, dt, all) {
+      const t = b.t;
+      if (d.climb) {   // Leiter: erst bauen, dann hochklettern, oben eine Plattform legen
+        const L = d.climb; d.x = L.x; L.k = Math.min(1, L.k + dt * 2.6);
+        if (L.k < 1) { d.work = true; d.sw += dt * 13; return; }
+        d.work = false; d.y = Math.max(L.y1, d.y - 140 * dt); d.walk = (d.walk || 0) + dt * 10;
+        if (d.y <= L.y1 + 0.5) { d.climb = null; if (!solidAt(L.x, L.y1 + 3)) b.plats.push({ x: L.x, y: L.y1 }); }
+        return;
+      }
+      let tx, ty;
+      if (all) { tx = t.x + (d.off - 22) * 0.6; ty = t.y; }
+      else { const c = b.cols[Math.max(0, (b.fi ?? 0) - k * 3)], r = c.runs[0]; tx = c.i + (k - 1) * 3; ty = r[2]; }   // unter der Stelle stehen: abbauen von unten, bauen von unten
+      let sup = dwSupport(b, d.x, d.y); if (sup < d.y - 14) sup = d.y;   // steckt in frisch gebauter Erde: nicht nach oben springen
+      if (d.y < sup - 1) { d.vy = (d.vy || 0) + 900 * dt; d.y = Math.min(sup, d.y + d.vy * dt); return; }   // fällt
+      d.vy = 0; d.y = sup;
+      if (d.y > hazardY() - 6 || d.y > TH) { d.x = t.x; d.y = trackAt(t); return; }
+      const dx = tx - d.x;
+      if (Math.abs(dx) > 4) {
+        const nx = d.x + clamp(dx, -150 * dt, 150 * dt), fn = dwSupport(b, nx, d.y); d.face = Math.sign(dx);
+        if (fn < d.y - 14) { if (!dwLadder(b, d, fn)) { d.work = !all; if (all) { d.ph = 'in'; d.vx = (t.x - d.x) * 2.5; d.vy = -200; } } }
+        else if (fn > hazardY() - 6) { d.work = !all; }
+        else { d.x = nx; d.walk = (d.walk || 0) + dt * 14; d.work = false; }
+      } else if (d.y - ty > 14 && dwLadder(b, d, ty)) { /* klettert */ }
+      else { d.work = !all; if (all && Math.abs(t.x - d.x) < 26) { d.ph = 'in'; d.vx = (t.x - d.x) * 2.5; d.vy = inCave(t) ? -120 : -230; } }
+      if (d.work) { d.sw += dt * 13; if (R() < 0.06) parts.push({ x: d.x + d.face * 8, y: d.y - 4, vx: d.face * (20 + R() * 60), vy: -60 - R() * 60, t: 0, life: 0.5, kind: 'dust', r: 2.5 }); }
+    }
+    // Leitern und Plattformen im Pixel-Look
+    function drawLadders(lad, plats, a) {
+      if (!lad.length && !plats.length) return;
+      x.save(); x.globalAlpha = a; const wd = dark ? '#a0703a' : '#c08a48', wl = dark ? '#c9955a' : '#e0b070', dk = dark ? '#4a2f14' : '#6b4520';
+      for (const L of lad) {
+        const top = L.y0 - (L.y0 - L.y1) * L.k, x0 = L.x - 6, h2 = L.y0 - top;
+        x.fillStyle = dk; x.fillRect(x0 - 1, top - 1, 4, h2 + 1); x.fillRect(x0 + 9, top - 1, 4, h2 + 1);
+        x.fillStyle = wd; x.fillRect(x0, top, 2, h2); x.fillRect(x0 + 10, top, 2, h2);
+        for (let y = L.y0 - 4; y > top; y -= 6) { x.fillStyle = dk; x.fillRect(x0 + 1, y - 1, 10, 3); x.fillStyle = wl; x.fillRect(x0 + 2, y - 1, 8, 2); }
+      }
+      for (const q of plats) {
+        x.fillStyle = dk; x.fillRect(q.x - 12, q.y - 1, 24, 6);
+        for (let k = 0; k < 4; k++) { x.fillStyle = k % 2 ? wd : wl; x.fillRect(q.x - 11 + k * 6, q.y, 5, 4); }
+        x.fillStyle = dk; x.fillRect(q.x - 9, q.y + 5, 2, 4); x.fillRect(q.x + 7, q.y + 5, 2, 4);
+      }
+      x.restore();
+    }
     function drawDwarves(tm) {
+      if (ladFx) { ladFx.t -= 1 / 60; if (ladFx.t <= 0) ladFx = null; else drawLadders(ladFx.lad, ladFx.plats, Math.min(1, ladFx.t)); }
       if (!build) return; const col = build.t.p.color;
+      if (build.lad) drawLadders(build.lad, build.plats, 1);
       for (const d of build.dw) {
         if (d.ph === 'gone') continue;
         x.save(); x.translate(d.x, d.y); x.scale(d.face || 1, 1); x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = ink; x.lineWidth = 1.5;
@@ -1277,7 +1333,7 @@ export function battle(fx, cfg) {
       else if (w.k === 'volley') { for (let k = 0; k < w.shots; k++) { const vv = v; shells.push(mk(mx, my, Math.cos(a) * vv, -Math.sin(a) * vv, w, t, { wait: k * 0.2 })); } }
       else if (w.split) { for (let k = 0; k < w.split; k++) { const d = (k - (w.split - 1) / 2) * w.spread, vv = v * (w.pows ? w.pows[k] : 1); shells.push(mk(mx, my, Math.cos(a + d) * vv, -Math.sin(a + d) * vv, w, t, { wait: w.pows ? k * 0.12 : 0 })); } }
       else shells.push(mk(mx, my, Math.cos(a) * v, -Math.sin(a) * v, w, t));
-      phase = 'fly'; settleT = 0; syncCtrl();
+      phase = 'fly'; settleT = 0; flyT = 0; softT = 0; syncCtrl();
     }
     // Tintenfeuer = Flammenwerfer: Reichweite hängt von der Kraft ab (ca. 100 bis 320 px)
     function flameRange(t, pow = t.pow) { return (100 + pow * 2.2) * Math.max(1, t.scale * 0.9); }
@@ -2153,7 +2209,13 @@ export function battle(fx, cfg) {
         for (const s of shells) { for (let k = 0; k < 4; k++) stepShell(s, dt / 4); if (!s.dead && !(s.wait > 0) && R() < 0.3) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 10, vy: -8, t: 0, life: 0.7, kind: 'smoke', r: s.sub ? 2.5 : 4 }); if (!s.dead && !(s.wait > 0) && R() < 0.45) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 70 - s.vx * 0.05, vy: (R() - 0.5) * 70 - s.vy * 0.05, t: 0, life: 0.35 + R() * 0.35, kind: 'spark', c: s.w.c, r: 1.4 }); if (!s.dead && !(s.wait > 0)) { s.trail.push([s.x, s.y]); if (s.trail.length > 36) s.trail.shift(); } }
         shells = shells.filter((s) => !s.dead || s.trail.length > 1);
         shells.forEach((s) => { if (s.dead) s.trail.shift(); });
-        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || giants.length || fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
+        // Warten, bis alles ruhig ist. Rieselnder Sand, fliegende Körner und rutschende Panzer halten den Zug höchstens 2,5 s auf
+        // (Sand läuft danach einfach weiter), alles zusammen höchstens 15 s.
+        flyT += dt;
+        const hard = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || giants.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
+        const soft = fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => Math.abs(t.slide) > 1);
+        if (hard) softT = 0; else softT += dt;
+        const busy = flyT < 15 && (hard || (soft && softT < 2.5));
         if (!busy) { settleT += dt; if (settleT > 0.55) { phase = 'settle'; shells = []; later(nextTurn, 350); } } else settleT = 0;
       }
       // Panzer fallen / rutschen
@@ -2445,7 +2507,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
