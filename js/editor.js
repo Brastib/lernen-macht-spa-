@@ -1081,6 +1081,7 @@ function openText(x, y, preset = null) {
   ta.setAttribute('autocapitalize', 'sentences');
   ta.setAttribute('aria-label', 'Text');
   ta.spellcheck = false;
+  ta.dataset.aclang = 'auto'; // Autokorrektur nach Fach (Deutsch/Englisch), siehe autocorrect.js
   ta.addEventListener('input', growText);
   ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); commitText(); } });
   textEd = { st, isNew, ta, before: { text: st.text, color: st.color, size: st.size, lh: st.lh } };

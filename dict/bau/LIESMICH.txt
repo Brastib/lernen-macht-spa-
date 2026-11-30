@@ -1,0 +1,1 @@
+Bau-Skripte (Python): pip install wordfreq spylls pyphen; npm-Pakete nach /tmp/dl entpacken (siehe LIZENZEN.txt). Erst spell.py de / spell.py en, dann lex.py; danach packt der Schritt in der Thread-Doku die Dateien nach dict/.

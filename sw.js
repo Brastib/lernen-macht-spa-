@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v126';
+const VERSION = 'v127';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -44,6 +44,7 @@ const FILES = [
   './js/chem.js', './js/alkname.js', './js/alkane.js', './js/vocabscan.js', './js/vocabparse.js',
   './js/lab.js', './js/plan.js', './js/speech.js', './js/calc2.js', './js/markcards.js', './js/organize.js', './js/plane.js', './js/planeworld.js', './js/games.js', './js/profiles.js', './js/gpaint.js', './js/arena.js', './js/weapons.js', './js/quiz.js', './js/stack.js', './js/chess.js', './js/wall.js', './js/runner.js', './js/pgames.js', './js/sketch.js', './js/rtgames.js', './js/hsgames.js', './js/p4a.js', './js/tanks.js', './js/tankdata.js', './js/tankhub.js', './js/tankedit.js', './js/p4b.js', './js/p5.js', './js/p6a.js', './js/p6b.js', './js/p6c.js', './js/hub.js', './js/shipart.js', './js/p7a.js', './js/p7b.js', './js/p7c.js', './js/p7d.js', './js/p8.js', './js/p9.js', './js/gaps.js', './js/autocards.js', './js/localai.js', './js/visionai.js', './js/mathgen.js', './js/morework.js', './js/myhand.js', './js/bigboy.js', './js/bbdata.js', './js/bbnlu.js', './js/topics.js',
   './js/kit.js', './js/physik.js', './js/nav.js', './js/talk.js', './talk.css',
+  './js/lang.js', './js/dict.js', './js/autocorrect.js', './dict.css',
   './vendor/fengari-web.js',
   './vendor/pdf.min.js',
   './vendor/pdf.worker.min.js',
@@ -59,7 +60,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -80,6 +81,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // Wörterbücher verwaltet js/lang.js selbst im Speicher 'lernapp-dict' (bleibt über Updates erhalten)
+  if (url.pathname.includes('/dict/')) return;
   // Erinnerung für den iPad-Kalender: die App legt die .ics-Datei in die Adresse, wir liefern sie als echte Kalenderdatei aus
   if (url.pathname.includes('/kalender/') && url.searchParams.get('d')) {
     try {
