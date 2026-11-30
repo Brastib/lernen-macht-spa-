@@ -84,7 +84,21 @@ async function close() {
   rememberView();
   if (split) withPane(1 - pane, () => { saves.push(flushSave()); rememberView(); });
   await Promise.all(saves);
-  const closed = usedSplit ? null : page;   // null: Bibliothek erneuert alle Vorschaubilder
+  // A4-Seiten: Beim Verlassen wird jedes Blatt mit Inhalt eine eigene Seite (direkt dahinter im Heft)
+  let splitDone = false, made = 0;
+  try {
+    const { splitPage } = await import('./sheetsplit.js');
+    const jobs = [[page, strokes]];
+    if (split) withPane(1 - pane, () => jobs.push([page, strokes]));
+    for (const [pg, list] of jobs) {
+      if (!pg || !isSheets(pg) || sheetCountOf(pageHeight(pg)) < 2) continue;
+      busy(true, 'Blätter werden zu einzelnen Seiten …');
+      made += await splitPage(pg, list); splitDone = true;
+    }
+  } catch (err) { console.warn(err); toast('Aufteilen in einzelne Seiten hat nicht geklappt: ' + err.message, 4000); }
+  busy(false);
+  if (made) toast(made === 1 ? 'Das zweite Blatt ist jetzt eine eigene Seite im Heft.' : `Die Blätter sind jetzt ${made + 1} einzelne Seiten im Heft.`, 3000);
+  const closed = usedSplit || splitDone ? null : page;   // null: Bibliothek erneuert alle Vorschaubilder
   if (split) endSplit(false);
   if (LP.on) lpShow(false);
   import('./fcalc.js').then((m) => m.hideFloatCalc());
