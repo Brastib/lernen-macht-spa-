@@ -13,17 +13,17 @@ export const WEAPONS = [
   { id: 'big', name: 'Riesenknall', k: 'std', r: 75, dmg: 45, n: 2, g: 'big', c: '#e0483e', d: 'Großer Krater: reißt Deckung weg und lässt Panzer abstürzen.' },
   { id: 'nuke', name: 'Tintenfass', op: true, k: 'std', r: 165, dmg: 50, n: 0, g: 'nuke', c: '#3d3dbd', d: 'Der größte Krater im Spiel. Trifft alle in einem riesigen Kreis.' },
   { id: 'roll', name: 'Rollbombe', k: 'roll', r: 44, dmg: 40, n: 2, g: 'roll', c: '#e08a1e', d: 'Rollt am Boden weiter, bis sie an einen Panzer stößt.' },
-  { id: 'hop', name: 'Hüpfball', k: 'bounce', hops: 3, r: 42, dmg: 40, n: 2, g: 'bounce', c: '#2fbf71', d: 'Springt dreimal auf, dann knallt es.' },
+  { id: 'hop', name: 'Sprungfeder', k: 'bounce', hops: 1, spring: 620, r: 70, dmg: 18, n: 2, g: 'bounce', c: '#2fbf71', d: 'Landet mit einem Federsprung und schleudert alle Panzer in der Nähe hoch und zur Seite. Gut gegen Gegner an Abgrund, Wasser oder Lava.' },
   { id: 'rubber', name: 'Gummiball', k: 'bounce', hops: 5, every: true, r: 22, dmg: 12, n: 2, g: 'bounce2', c: '#ff7ac8', d: 'Knallt bei jedem Aufprall ein bisschen, fünfmal.' },
-  { id: 'cluster', name: 'Streubombe', k: 'cluster', sub: 6, r: 30, dmg: 18, n: 2, g: 'cluster', c: '#a46bff', d: 'Platzt beim Aufprall in sechs kleine Bomben.' },
+  { id: 'cluster', name: 'Dominoknall', k: 'cluster', steps: 3, gap: 36, r: 30, dmg: 16, n: 2, g: 'cluster', c: '#a46bff', d: 'Der Knall läuft wie Dominosteine nach links und rechts über den Boden und gräbt einen Graben. Trifft Panzer, die nebeneinander stehen.' },
   { id: 'mirv', name: 'Sternregen', k: 'apex', sub: 5, r: 30, dmg: 22, n: 2, g: 'star', c: '#f2b632', d: 'Teilt sich am höchsten Punkt in fünf Sterne.' },
   { id: 'confetti', name: 'Konfetti', k: 'std', split: 10, spread: 0.16, r: 30, dmg: 5, n: 2, g: 'confetti', c: '#ff6b5a', d: 'Zehn Krümel, die viele Löcher reißen. Zerlegt Hügel, Mauern und Deckung.' },
   { id: 'volley', name: 'Salve', k: 'volley', shots: 5, deep: true, r: 26, dmg: 9, n: 2, g: 'volley', c: '#21b8c9', d: 'Fünf Schüsse genau auf dieselbe Stelle. Gräbt ein tiefes Loch, der Gegner stürzt hinein.' },
   { id: 'mole', name: 'Wühler', k: 'mole', len: 170, r: 40, dmg: 38, n: 2, g: 'mole', c: '#8a6a3a', d: 'Gräbt sich unter Mauern und Hügeln durch und knallt am ersten Panzer.' },
-  { id: 'erase', name: 'Radierer', k: 'erase', r: 95, dmg: 0, n: 2, g: 'erase', c: '#ff9fb0', d: 'Radiert ein großes Loch, macht keinen Schaden. Panzer können abstürzen.' },
+  { id: 'erase', name: 'Radierer', k: 'erase', r: 80, rows: 4, bw: 15, dmg: 0, dmgHit: 8, dmgMax: 32, n: 2, g: 'erase', c: '#ff9fb0', d: 'Ein Radiergummi radiert im Zickzack Linie für Linie weg. Wen er erwischt, der verliert Leben (höchstens 32), und Panzer können abstürzen.' },
   { id: 'dirt', name: 'Erdhügel', k: 'dirt', r: 62, dmg: 0, n: 2, g: 'dirt', c: '#9a6b2f', d: 'Schüttet einen Hügel auf. Gut zum Einbuddeln.' },
   { id: 'wall', name: 'Erdmauer', k: 'wall', r: 18, dmg: 0, n: 2, g: 'wall', c: '#7a5a35', d: 'Baut eine hohe Mauer als Deckung.' },
-  { id: 'fire', name: 'Tintenfeuer', k: 'fire', drops: 16, r: 24, dmg: 10, n: 2, g: 'fire', c: '#ff7a1a', d: 'Brennende Tinte, die den Hang hinunterläuft.' },
+  { id: 'fire', name: 'Tintenfeuer', k: 'fire', drops: 16, r: 24, dmg: 10, burnCap: 26, n: 2, g: 'fire', c: '#ff7a1a', d: 'Brennende Tinte, die den Hang hinunterläuft. Brennt höchstens 26 Schaden pro Panzer.' },
   { id: 'laser', name: 'Lineal-Laser', k: 'beam', r: 18, dmg: 36, n: 2, g: 'laser', c: '#e0483e', d: 'Schnurgerade, ohne Wind und ohne Schwerkraft. Zum Zielen bei Sturm.' },
   { id: 'seek', name: 'Spürnase', k: 'seek', r: 36, dmg: 34, n: 2, g: 'seek', c: '#2fbf71', d: 'Sucht sich im Sinkflug den nächsten Gegner.' },
   { id: 'air', name: 'Luftpost', k: 'air', sub: 6, r: 32, dmg: 22, n: 1, g: 'air', c: '#4f7cff', d: 'Markiert eine Stelle, dann fallen sechs Bomben vom Himmel.' },
@@ -60,6 +60,7 @@ export const NORMAL_IDS = WEAPONS.filter((w) => !w.op).map((w) => w.id);
 // Epische Kisten: zwei davon (keine OP-Waffen)
 export const STRONG_IDS = ['big', 'cluster', 'mirv', 'timer', 'drill', 'ring', 'bolt', 'air', 'seek', 'fire', 'leech', 'saw', 'magnet', 'rain'];
 export const OP_MAX = 50;
+export const SHOT_MAX = 60;   // mehr Schaden macht kein normaler Schuss an einem Panzer
 export const CLASSIC = ['ball', 'three', 'big', 'roll', 'dirt', 'hop', 'cluster', 'erase'];
 
 // ---------- Extras (ein Extra pro Zug) ----------
@@ -84,7 +85,16 @@ export const MAPS = [
   { id: 'canyon', name: 'Schlucht', d: 'Hohe Kanten, tiefer Graben', sky: ['#ffd9a8', '#fff1dc'], skyD: ['#2b1d18', '#3d2a22'], top: '#c9772e', soil: ['#e8a86a', '#b8673a'], hill: '#e0a77a', weather: 'clear',
     gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1), w = 120 + R() * 60; return (i) => { const d = Math.abs(i - c); return TH * 0.42 + (d < w ? (TH * 0.42) * (1 - (d / w) ** 3) : 0) - 10 * S(i / 40) + (d >= w ? 6 * S(i / 13) : 0); }; } },
   { id: 'islands', name: 'Inselkette', d: 'Inseln im Wasser. Im Wasser verliert man Leben, wer untergeht, ist raus', sky: ['#bfe6ff', '#effaff'], skyD: ['#13263a', '#1f3346'], top: '#e9d08a', soil: ['#f0dfb0', '#d1b56f'], hill: '#9fd3c7', weather: 'rain', water: 0.74,
-    gen: (R, TW, TH) => { const n = 4 + ((R() * 2) | 0), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); return (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); } },
+    gen: (R, TW, TH) => { const n = Math.round((4 + ((R() * 2) | 0)) * TW / 1200), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); return (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); } },
+  { id: 'skyisles', name: 'Himmelsinseln', d: 'Schwebende Inseln über dem Meer. Das Wasser steigt jede Runde, wer runterfällt, geht unter', sky: ['#cfe9ff', '#f4fbff'], skyD: ['#132238', '#1f3550'], top: '#5fae4a', soil: ['#d9c49a', '#a88a5c'], hill: '#b9dcef', weather: 'clear', water: 0.93, rise: 0.045, float: true,
+    gen: (R, TW, TH) => {
+      const n = Math.max(5, Math.round(5 * TW / 1200)), sea = TH * 0.965;
+      const is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, y: TH * (0.36 + R() * 0.26), hw: 78 + R() * 34, th: 80 + R() * 40, p: R() * 6 }));
+      const at = (i) => is.find((q) => Math.abs(i - q.x) < q.hw);
+      const f = (i) => { const q = at(i); if (!q) return sea; const u = (i - q.x) / q.hw; return q.y - 16 * (1 - u * u) + 5 * S(i / 17 + q.p); };
+      f.cave = (i) => { const q = at(i); if (!q) return null; const u = (i - q.x) / q.hw; return [q.y + q.th * Math.pow(1 - u * u, 0.7) + 6 * S(i / 11 + q.p), sea]; };
+      return f;
+    } },
   { id: 'moon', name: 'Mondkrater', d: 'Wenig Schwerkraft, kein Wind, viele Krater', sky: ['#20243a', '#3b4064'], skyD: ['#0b0d18', '#1a1d2e'], top: '#c9ccd6', soil: ['#a7abb8', '#7c8090'], hill: '#4a4f6a', weather: 'clear', grav: 0.55, wind: 0, night: true,
     gen: (R, TW, TH) => { const cr = Array.from({ length: 7 }, () => ({ x: R() * TW, r: 40 + R() * 90, d: 20 + R() * 50 })); return (i) => { let y = TH * 0.64 - 40 * S(i / TW * 5 + 1); for (const c of cr) { const u = (i - c.x) / c.r; if (Math.abs(u) < 1) y += c.d * (1 - u * u); else if (Math.abs(u) < 1.35) y -= c.d * 0.35 * (1.35 - Math.abs(u)) / 0.35; } return y; }; } },
   { id: 'steps', name: 'Treppenland', d: 'Stufen und Plateaus', sky: ['#d6e7ff', '#f6f8ff'], skyD: ['#1a2236', '#283048'], top: '#5c9e3f', soil: ['#d8c39a', '#a98a5b'], hill: '#b5c9a0', weather: 'clear',
@@ -134,6 +144,7 @@ export const MODE = Object.fromEntries(MODES.map((m) => [m.id, m]));
 
 // ---------- Optionen ----------
 export const OPTS = [
+  { id: 'size', name: 'Kartengröße', vals: [[1, 'Normal'], [1.8, 'Groß'], [2.6, 'Riesig']], def: 1 },
   { id: 'hp', name: 'Leben', vals: [[60, '60'], [100, '100'], [150, '150'], [200, '200']], def: 100 },
   { id: 'rounds', name: 'Runden (Punkte-Modi)', vals: [[5, '5'], [8, '8'], [12, '12'], [16, '16']], def: 8 },
   { id: 'wind', name: 'Wind', vals: [[0, 'Aus'], [1, 'Normal'], [2, 'Stark'], [3, 'Wild']], def: 1 },
@@ -160,7 +171,7 @@ export const UPGRADES = [
   { id: 'scope', name: 'Zielfernrohr', ic: 'eye', d: ['Längere Zielhilfe', 'Noch länger', 'Fast die ganze Bahn'] },
   { id: 'tools', name: 'Werkzeugkiste', ic: 'heart', d: ['+1 Reparieren', 'Reparieren heilt 40', '+1 Reparieren'] },
   { id: 'magnet', name: 'Kisten-Greifer', ic: 'magnet', d: ['Kisten von weiter weg', 'Noch weiter', 'Kisten geben doppelt'] },
-  { id: 'ammo', name: 'Munitionslager', ic: 'stack', d: ['+1 Riesenknall', '+1 Streubombe', '+1 Tintenfass'] },
+  { id: 'ammo', name: 'Munitionslager', ic: 'stack', d: ['+1 Riesenknall', '+1 Dominoknall', '+1 Tintenfass'] },
 ];
 export const UPCOST = [1, 2, 3];
 export const BODIES = [

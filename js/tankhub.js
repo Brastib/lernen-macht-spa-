@@ -92,6 +92,8 @@ export function tankHub(openFx, players, me) {
       h('span.tkmodeic', null, icon(m.ic)), h('span.tkmodetx', null, h('b', { text: m.name }), h('small', { text: m.d })), m.own ? h('em.tknew', { text: 'Neu' }) : null))));
     } else if (id === 'map') {
       head('Welche Karte?', 'Fertige Karten oder eine eigene malen.');
+      { const o = OPTS.find((q) => q.id === 'size'); body.append(h('div.tkopts', null, h('div.tkoptrow', null, h('span.tkoptlab', { text: 'Kartengröße' }), h('div.tkoptvals', null, ...o.vals.map(([v, l]) => h('button' + (lob.opts.size === v ? '.on' : ''), { text: l, on: { click: () => { lob.opts.size = v; saveLob(); render(); } } })))))); }
+      if (lob.opts.size > 1) body.append(h('p.tksizehint', { text: 'Große Karten sind breiter als der Bildschirm: Die Kamera fährt mit. Zum Umsehen unten die Übersicht antippen oder mit zwei Fingern ziehen. Es gibt mehr Sprit.' }));
     // Karten
     body.append(h('h3.tksec', { text: 'Fertige Karten' }), h('div.tkmaps', null,
       mapCard({ id: 'random', name: 'Zufall', d: 'Jedes Mal eine andere Karte' }),
@@ -122,7 +124,7 @@ export function tankHub(openFx, players, me) {
     [...OPTS].sort((a, b) => (b.id === 'ff') - (a.id === 'ff')).forEach((o) => {
       if (o.id === 'rounds' && mode.kind !== 'score') return;
       if (o.id === 'ff' && !mode.teams && !mode.coop) return;
-      if (o.id === 'cpu') return;
+      if (o.id === 'cpu' || o.id === 'size') return;
       opt.append(h('div.tkoptrow', null, h('span.tkoptlab', { text: o.name }), h('div.tkoptvals', null, ...o.vals.map(([v, l]) => h('button' + (lob.opts[o.id] === v ? '.on' : ''), { text: l, on: { click: () => { lob.opts[o.id] = v; saveLob(); render(); } } })))));
     });
     body.append(opt, h('button.tkoptreset', { text: 'Optionen zurücksetzen', on: { click: () => { lob.opts = defOpts(); saveLob(); render(); } } }));
@@ -133,10 +135,10 @@ export function tankHub(openFx, players, me) {
         row(0, 'Spieler', lob.roster.map((r) => r.name).join(', ') + (mode.coop ? ' + Riesenpanzer' : '')),
         row(1, 'Spielart', kindName()),
         row(2, 'Modus', mode.name),
-        row(3, 'Karte', mapName()),
+        row(3, 'Karte', mapName() + (lob.opts.size > 1 ? ` · ${lob.opts.size >= 2.6 ? 'Riesig' : 'Groß'}` : '')),
         row(4, 'Wetter', WEATHER.find((w) => w.id === lob.weather).name),
         mode.teams || mode.coop ? row(5, 'Team-Schaden', lob.opts.ff ? 'An' : 'Aus') : null,
-        row(5, 'Regeln', OPTS.filter((o) => o.id !== 'cpu' && lob.opts[o.id] !== o.def).length ? `${OPTS.filter((o) => o.id !== 'cpu' && lob.opts[o.id] !== o.def).length} geändert` : 'Standard')));
+        row(5, 'Regeln', OPTS.filter((o) => o.id !== 'cpu' && o.id !== 'size' && lob.opts[o.id] !== o.def).length ? `${OPTS.filter((o) => o.id !== 'cpu' && o.id !== 'size' && lob.opts[o.id] !== o.def).length} geändert` : 'Standard')));
     }
     // Leiste unten
     const last = step === STEPS.length - 1;
@@ -459,6 +461,12 @@ function drawMapPreview(cv, m) {
   x.beginPath(); x.moveTo(0, Ht); for (let i = 0; i <= TW; i += 10) x.lineTo(i * s, Math.max(14, Math.min(TH - 24, f(i))) * s); x.lineTo(Wd, Ht); x.closePath();
   const g2 = x.createLinearGradient(0, Ht * 0.3, 0, Ht); g2.addColorStop(0, m.soil[0]); g2.addColorStop(1, m.soil[1]); x.fillStyle = g2; x.fill();
   x.strokeStyle = m.top === '#ffffff' && !dark ? '#c4dff0' : m.top; x.lineWidth = 3; x.stroke(); x.strokeStyle = ink; x.lineWidth = 1.2; x.stroke();
+  if (f.cave) {   // schwebende Inseln: Luft unter den Inseln
+    let run = null; const segs = [];
+    for (let i = 0; i <= TW; i += 5) { const c = i < TW ? f.cave(i) : null; if (c && !run) run = [[i, c]]; else if (c) run.push([i, c]); else if (run) { segs.push(run); run = null; } }
+    x.fillStyle = gr; x.strokeStyle = ink; x.lineWidth = 1.2;
+    for (const sg of segs) { x.beginPath(); sg.forEach(([i, c], k) => (k ? x.lineTo(i * s, c[0] * s) : x.moveTo(i * s, c[0] * s))); for (let k = sg.length - 1; k >= 0; k--) x.lineTo(sg[k][0] * s, Ht + 2); x.closePath(); x.fill(); x.beginPath(); sg.forEach(([i, c], k) => (k ? x.lineTo(i * s, c[0] * s) : x.moveTo(i * s, c[0] * s))); x.stroke(); }
+  }
   if (m.water) { x.fillStyle = 'rgba(70,150,235,.55)'; x.fillRect(0, TH * m.water * s, Wd, Ht); }
   if (m.lava) { x.fillStyle = 'rgba(255,90,20,.8)'; x.fillRect(0, TH * m.lava * s, Wd, Ht); }
 }

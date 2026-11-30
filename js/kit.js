@@ -3,7 +3,7 @@ import { $, h, icon, toast, sheet } from './ui.js';
 import { sciCalc, numText } from './scicalc.js';
 export { de };
 
-export const TABS = [['calc', 'Rechner', 'calc', 'Wissenschaftlich, Grad und Bogenmaß'], ['plot', 'Funktionen', 'graph', 'Graphen live zeichnen, Nullstellen, Schnittpunkte'], ['focus', 'Fokus-Timer', 'clock', 'Konzentriert lernen mit Pausen'], ['phys', 'Physik', 'phys', 'Formeln umstellen, Einheiten wie N in kg·m/s²'], ['units', 'Einheiten', 'ruler2', 'Länge, Masse, Zeit, Temperatur …'], ['chem', 'Chemie', 'atom', 'Periodensystem, Atommodelle, Labor'], ['formulas', 'Formeln', 'sigma', 'Mathe, Physik, Chemie']];
+export const TABS = [['calc', 'Rechner', 'calc', 'Wissenschaftlich, Grad und Bogenmaß'], ['plot', 'Funktionen', 'graph', 'Graphen live zeichnen, Nullstellen, Schnittpunkte'], ['focus', 'Fokus-Timer', 'clock', 'Konzentriert lernen mit Pausen'], ['phys', 'Physik', 'phys', 'Formeln umstellen, Einheiten wie N in kg·m/s²'], ['units', 'Einheiten', 'ruler2', 'Länge, Masse, Zeit, Temperatur …'], ['chem', 'Chemie', 'atom', 'Periodensystem, Atommodelle, Labor'], ['formulas', 'Formeln', 'sigma', 'Mathe, Physik, Chemie'], ['dict', 'Wörterbuch', 'abc', 'Deutsch und Englisch: Rechtschreibung, Bedeutung, Autokorrektur']];
 const store = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* egal */ } } };
 // Zahl als Text: 2,5 · sehr groß/klein als 6,674·10⁻¹¹
 const de = (n, sig = 10) => numText(n, sig);
@@ -27,6 +27,7 @@ export async function renderKit(ctx, tab = 'calc') {
   else if (tab === 'units') unitsWidget(body);
   else if (tab === 'phys') import('./physik.js').then((m) => m.physWidget(body));
   else if (tab === 'pse' || tab === 'chem') import('./chem.js').then((m) => m.chemWidget(body));
+  else if (tab === 'dict') import('./dict.js').then((m) => m.dictWidget(body));
   else formulasWidget(body, ctx);
 }
 

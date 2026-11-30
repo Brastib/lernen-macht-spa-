@@ -6,6 +6,33 @@ export const PAGE_W = 1000;
 export const A4_H = Math.round(PAGE_W * 297 / 210);
 const MM = PAGE_W / 210;
 
+// ---------- A4-Seiten untereinander (wie Word) ----------
+// Heftseiten im Modus 'a4' bestehen aus echten A4-Blättern, die mit einem schmalen Spalt untereinander liegen.
+// Die Koordinaten laufen durch: Blatt i beginnt bei i * SHEET_P. page.flow = 'a4' | 'endless'.
+// Ohne page.flow: alte, schon verlängerte Seiten bleiben endlos, alles andere ist A4.
+export const SHEET_GAP = 28;
+export const SHEET_P = A4_H + SHEET_GAP;
+export const isSheets = (page) => !!page && page.kind === 'blank' && (page.flow ? page.flow === 'a4' : !(page.h > A4_H));
+export const sheetsHeight = (n) => Math.max(1, n) * SHEET_P - SHEET_GAP;
+export const sheetCountOf = (h) => Math.max(1, Math.ceil((h + SHEET_GAP - 0.5) / SHEET_P));
+export const sheetIndex = (y) => Math.max(0, Math.floor(y / SHEET_P));
+export const sheetTop = (y) => sheetIndex(y) * SHEET_P;
+const TEXT_TOP = 15 * MM, TEXT_BOTTOM = 8 * MM;   // Ränder, wenn Text auf das nächste Blatt umbricht
+// Zeilen eines Textfelds untereinander setzen; bei A4-Seiten springt eine Zeile, die nicht mehr aufs Blatt passt,
+// oben auf das nächste Blatt. Gibt die y-Werte (Oberkante) aller Zeilen und das untere Ende zurück.
+export function flowLines(y, n, lh, flow) {
+  const ys = [];
+  let cy = y;
+  for (let i = 0; i < n; i++) {
+    if (flow) {
+      const t = sheetTop(cy);
+      if (cy + lh > t + A4_H - TEXT_BOTTOM && lh < A4_H / 2) cy = t + SHEET_P + TEXT_TOP;
+    }
+    ys.push(cy); cy += lh;
+  }
+  return { ys, bottom: cy };
+}
+
 export const PAPERS = {
   grid: 'Kariert',
   lined: 'Liniert',
@@ -59,8 +86,10 @@ export function layoutText(text, size, maxW, lh = lineHeight(size)) {
 // Ecken des Textfelds neu berechnen (nach dem Tippen)
 export function fitText(st) {
   const x = st.pts[0], y = st.pts[1];
-  const { w, h } = layoutText(st.text, st.size, textWidthMax(x), lhOf(st));
-  st.pts = [x, y, 0, Math.round((x + Math.max(w, st.size)) * 10) / 10, Math.round((y + h) * 10) / 10, 0];
+  const lh = lhOf(st);
+  const { w, lines } = layoutText(st.text, st.size, textWidthMax(x), lh);
+  const { bottom } = flowLines(y, lines.length, lh, st.flow);
+  st.pts = [x, y, 0, Math.round((x + Math.max(w, st.size)) * 10) / 10, Math.round(bottom * 10) / 10, 0];
 }
 function drawText(ctx, st, s) {
   const x = st.pts[0], y = st.pts[1], lh = lhOf(st);
@@ -69,7 +98,8 @@ function drawText(ctx, st, s) {
   ctx.fillStyle = st.color;
   ctx.font = `${st.size * s}px ${FONT}`;
   ctx.textBaseline = 'middle';
-  lines.forEach((l, i) => ctx.fillText(l, x * s, (y + (i + 0.5) * lh) * s));
+  const { ys } = flowLines(y, lines.length, lh, st.flow);
+  lines.forEach((l, i) => ctx.fillText(l, x * s, (ys[i] + 0.5 * lh) * s));
   ctx.restore();
 }
 
@@ -183,6 +213,35 @@ export function drawPaper(ctx, paper, w, h, s) {
   }
 }
 
+// Hintergrund einer Heftseite: endlos = ein langes Papier, A4 = einzelne Blätter mit Spalt.
+// y0/y1: nur Blätter in diesem Bereich zeichnen. gap: Farbe für den Spalt (null = durchsichtig lassen).
+export function drawPageBg(ctx, page, s, y0 = 0, y1 = Infinity, gap = '#dcdfe6') {
+  const h = pageHeight(page), paper = page.paper || 'blank';
+  if (!isSheets(page)) { drawPaper(ctx, paper, PAGE_W, h, s); return; }
+  const n = sheetCountOf(h);
+  for (let i = 0; i < n; i++) {
+    const t = i * SHEET_P;
+    if (t + SHEET_P < y0 || t > y1) continue;
+    ctx.save(); ctx.translate(0, t * s);
+    ctx.beginPath(); ctx.rect(0, 0, PAGE_W * s, A4_H * s); ctx.clip();
+    drawPaper(ctx, paper, PAGE_W, A4_H, s);
+    ctx.restore();
+    if (i < n - 1 && gap) { ctx.fillStyle = gap; ctx.fillRect(0, (t + A4_H) * s, PAGE_W * s, SHEET_GAP * s); }
+  }
+}
+// Ein Blatt (Nummer i) einer A4-Heftseite als eigenes Bild (für PDF)
+export function renderSheet(page, strokes, widthPx, i) {
+  const s = widthPx / PAGE_W;
+  const c = document.createElement('canvas');
+  c.width = Math.round(widthPx); c.height = Math.round(A4_H * s);
+  const ctx = c.getContext('2d');
+  ctx.translate(0, -i * SHEET_P * s);
+  drawPageBg(ctx, page, s, i * SHEET_P, i * SHEET_P + A4_H, null);
+  ctx.beginPath(); ctx.rect(0, i * SHEET_P * s, PAGE_W * s, A4_H * s); ctx.clip();
+  drawStrokes(ctx, strokes || [], s);
+  return c;
+}
+
 // Ein Strich: { tool: 'pen'|'marker', color, size, pts: [x, y, druck, x, y, druck, ...] }
 // Füllung (Farbeimer): Zeilen-Stücke [y, x0, x1, …] in Seiten-Einheiten, mit „Multiplizieren“ gemalt,
 // damit Linien und Schrift darunter sichtbar bleiben.
@@ -294,13 +353,14 @@ export function renderPage(page, bg, strokes, widthPx) {
   c.height = Math.round(h * s);
   const ctx = c.getContext('2d');
   if (bg) ctx.drawImage(bg, 0, 0, c.width, c.height);
-  else drawPaper(ctx, page.paper || 'blank', PAGE_W, h, s);
+  else drawPageBg(ctx, page, s);
   drawStrokes(ctx, strokes || [], s);
   return c;
 }
 
 export function pageHeight(page) {
-  if (page.kind === 'blank') return Math.max(A4_H, page.h || 0);   // Heftseiten wachsen nach unten (page.h)
+  if (isSheets(page)) return sheetsHeight(sheetCountOf(page.h || 0));   // A4-Blätter untereinander
+  if (page.kind === 'blank') return Math.max(A4_H, page.h || 0);   // endlose Heftseiten wachsen nach unten (page.h)
   return Math.round(PAGE_W * page.height / page.width);
 }
 

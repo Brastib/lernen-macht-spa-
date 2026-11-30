@@ -476,3 +476,10 @@ h2.section {
 .fcalc.placing .fcput { display: none; }
 .fcalc.placing .fchint { display: flex; animation: fcin .16s ease; }
 .edpanes.fcplacing .edscroll { cursor: crosshair; }
+
+/* v120: Heftseite als A4-Blätter untereinander (wie Word). Die Blätter sind eigene Flächen mit Schatten. */
+.edpage.sheets { background: transparent; box-shadow: none; }
+.edpage > .edsheet { position: absolute; left: 0; right: 0; background: #fff; pointer-events: none;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, .08), 0 2px 6px rgba(15, 20, 35, .08), 0 14px 30px -14px rgba(15, 20, 35, .28); }
+.edpage > .edsheetno { position: absolute; right: 10px; margin-bottom: 6px; z-index: 2; pointer-events: none; font-size: 10px; line-height: 1; color: rgba(60, 66, 80, .5); font-variant-numeric: tabular-nums; }
+.edpage > .edsheetno:empty { display: none; }

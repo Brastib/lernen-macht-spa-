@@ -5,7 +5,7 @@
 //   wird als JPEG-Bild in eine A4-Seite gelegt.
 import * as db from './db.js';
 import { compress, makeThumb, looksScanned, cleanCanvas } from './scanner.js';
-import { renderPage, blobToImage } from './paper.js';
+import { renderPage, renderSheet, blobToImage, isSheets, sheetCountOf, pageHeight } from './paper.js';
 
 let libPromise = null;
 function loadScript(src) {
@@ -79,6 +79,17 @@ export async function exportPdf(pages, onProgress = () => {}) {
     const blob = p.kind === 'blank' ? null : await db.getImage(p.id);
     const bg = blob ? await blobToImage(blob) : null;
     const strokes = await db.getInk(p.id);
+    if (isSheets(p)) {
+      // A4-Seiten: jedes Blatt wird eine eigene PDF-Seite
+      const n = sheetCountOf(pageHeight(p));
+      for (let k = 0; k < n; k++) {
+        const c = renderSheet(p, strokes, 1240, k);
+        const jpg = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+        imgs.push({ bytes: new Uint8Array(await jpg.arrayBuffer()), w: c.width, h: c.height });
+        c.width = c.height = 1;
+      }
+      continue;
+    }
     const c = renderPage(p, bg, strokes, 1240);   // ca. 150 dpi auf A4
     const jpg = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
     imgs.push({ bytes: new Uint8Array(await jpg.arrayBuffer()), w: c.width, h: c.height });

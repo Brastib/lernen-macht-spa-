@@ -2,7 +2,7 @@
 // Quer (breiter Bildschirm): Doppelseite, erste Seite allein rechts wie ein Buchdeckel.
 // Hoch: eine Seite.
 import * as db from './db.js';
-import { renderPage, blobToImage, PAGE_W, pageHeight, drawPaper, drawStrokes } from './paper.js';
+import { renderPage, blobToImage, PAGE_W, pageHeight, drawPaper, drawPageBg, drawStrokes } from './paper.js';
 import { $, h, icon, sheet, promptSheet, toast, menu, busy, zoomBar } from './ui.js';
 
 let pages = [], spreads = [], si = 0, selected = 0, title = '', onEdit = null, onMarks = null;
@@ -385,7 +385,7 @@ async function drawSharp(tok) {
     ctx.fillRect(0, 0, PAGE_W * s, j.H * s);
     ctx.imageSmoothingQuality = 'high';
     if (d.bg) ctx.drawImage(d.bg, 0, 0, PAGE_W * s, j.H * s);
-    else drawPaper(ctx, j.p.paper || 'blank', PAGE_W, j.H, s);
+    else drawPageBg(ctx, j.p, s);
     drawStrokes(ctx, d.strokes, s);
     ctx.restore();
   });

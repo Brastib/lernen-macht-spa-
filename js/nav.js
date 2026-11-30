@@ -1,6 +1,7 @@
 // Übersicht: Bereiche auf der Startseite, Schnellzugriff, Funktions-Suche und Spiele-Kategorien.
 import { h, icon, sheet } from './ui.js';
 import { TABS as KIT_TABS } from './kit.js';
+import { listProfiles, avatar } from './profiles.js';
 
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -45,8 +46,10 @@ export function features(a) {
     { id: 'grades', area: 'Planer', name: 'Noten', ic: 'homework', kw: 'schnitt zeugnis notenrechner', run: () => a.go({ view: 'grades' }) },
     { id: 'reminders', area: 'Planer', name: 'Erinnerungen', ic: 'clock', kw: 'wecker termin nicht vergessen', run: () => a.go({ view: 'reminders' }) },
     a.sphOn ? { id: 'messages', area: 'Planer', name: 'Nachrichten', ic: 'inbox', kw: 'schulportal post', run: () => a.go({ view: 'messages' }) } : null,
-    ...KIT_TABS.map(([k, l, ic, sub]) => ({ id: 'kit-' + k, area: 'Werkzeuge', name: l, ic, kw: sub, run: () => a.go({ view: 'kit', tab: k }) })),
+    ...KIT_TABS.map(([k, l, ic, sub]) => ({ id: 'kit-' + k, area: 'Werkzeuge', name: l, ic, kw: sub + (k === 'dict' ? ' duden nachschlagen rechtschreibung silben synonyme vokabel übersetzen' : ''), run: () => { if (k === 'dict') { try { localStorage.setItem('dictMode', '"look"'); } catch (e) { /* egal */ } } a.go({ view: 'kit', tab: k }); } })),
     { id: 'alkane', area: 'Werkzeuge', name: 'Alkane benennen', ic: 'atom', kw: 'chemie iupac nomenklatur verzweigt methyl ethyl kette organik', run: () => { try { localStorage.setItem('chemSec', 'alk'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'chem' }); } },
+    { id: 'dictcheck', area: 'Werkzeuge', name: 'Text prüfen', ic: 'search', kw: 'rechtschreibung fehler duden deutsch englisch spelling korrektur', run: () => { try { localStorage.setItem('dictMode', '"check"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
+    { id: 'autocorrect', area: 'Einstellungen', name: 'Autokorrektur', ic: 'check', kw: 'rechtschreibung korrektur ausschalten einschalten deutsch englisch duden', run: () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
     { id: 'code', area: 'Werkzeuge', name: 'Programmieren', ic: 'code', kw: 'code python lua web', run: () => a.go({ view: 'code' }) },
     { id: 'games', area: 'Spiele', name: 'Alle Spiele', ic: 'game', kw: 'games spielen pause turnier', run: () => a.go({ view: 'games' }) },
     { id: 'backup', area: 'Einstellungen', name: 'Sicherung', ic: 'save', kw: 'backup speichern wiederherstellen', run: a.backup },
@@ -131,6 +134,56 @@ const GAME_CAT = {
   'Strichkampf': 'kampf', 'Tischtennis': 'kampf', 'Lufthockey': 'kampf', 'Papierpanzer': 'kampf', 'Kritzelkick': 'kampf', 'Bombenlabyrinth': 'kampf', 'Kissenschlacht': 'kampf', 'Sternenduell': 'kampf', 'Burgwache': 'kampf', 'Radierer-Rabatz': 'kampf',
   'Quiz': 'denken', 'Malraten': 'malen', 'Stirnraten': 'malen', 'Wort-Verbot': 'malen', 'Kritzel-Würfel': 'malen', 'Kritzel-Stille-Post': 'malen',
 };
+// ---------- Wer spielt? (filtert die Spiele nach Spielerzahl) ----------
+// gWho = { ids: [Profil-IDs], guests: Zahl }. n = alle zusammen, 0 = kein Filter.
+export function whoPlays() {
+  const w = store.get('gWho', null) || {};
+  const known = listProfiles().map((p) => p.id);
+  const ids = (Array.isArray(w.ids) ? w.ids : []).filter((id) => known.includes(id)).slice(0, 8);
+  const guests = Math.max(0, Math.min(8 - ids.length, w.guests | 0));
+  return { ids, guests, n: ids.length + guests };
+}
+function whoSheet() {
+  const w0 = whoPlays();
+  let ids = [...w0.ids], guests = w0.guests;
+  return sheet('Wer spielt?', (body, close) => {
+    const ps = listProfiles();
+    const info = h('p.dlgtext');
+    const pick = h('div.pfpick.whopick');
+    const cnt = h('div.gseg.whoseg');
+    const gv = h('b.whogv');
+    const minus = h('button.whostep', { 'aria-label': 'Ein Gast weniger', on: { click: () => { guests = Math.max(0, guests - 1); draw(); } } }, h('span', { text: '−' }));
+    const plus = h('button.whostep', { 'aria-label': 'Ein Gast mehr', on: { click: () => { if (ids.length + guests < 8) guests++; draw(); } } }, h('span', { text: '+' }));
+    const draw = () => {
+      const n = ids.length + guests;
+      info.textContent = n ? `${n} Spieler: Es werden nur Spiele gezeigt, die genau so viele spielen können.` : 'Tippe an, wer mitspielt, oder wähle nur die Anzahl. Dann siehst du nur Spiele, die mit so vielen gehen.';
+      pick.replaceChildren(...ps.map((p) => {
+        const on = ids.includes(p.id);
+        return h('button.pfpk' + (on ? '.on' : ''), { style: { '--pc': p.color }, 'aria-pressed': on ? 'true' : 'false', on: { click: () => {
+          if (on) ids = ids.filter((x) => x !== p.id);
+          else if (ids.length + guests < 8) ids.push(p.id);
+          else if (guests > 0) { guests--; ids.push(p.id); }
+          draw();
+        } } }, avatar(p), h('b', { text: p.name }), on ? h('span.pfno', { text: String(ids.indexOf(p.id) + 1) }) : null);
+      }));
+      pick.hidden = !ps.length;
+      gv.textContent = String(guests);
+      minus.disabled = guests <= 0; plus.disabled = n >= 8;
+      cnt.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8].map((k) => h('button' + (k === n ? '.on' : ''), { text: String(k), on: { click: () => {
+        if (k < ids.length) { ids = ids.slice(0, k); guests = 0; } else guests = k - ids.length;
+        draw();
+      } } })));
+    };
+    draw();
+    body.append(info,
+      ps.length ? h('p.glabel', { text: 'Profile' }) : null, pick,
+      h('div.whoguest', null, h('span', null, h('b', { text: 'Gäste ohne Profil' }), h('small', { text: 'Spielen mit, werden aber nicht gespeichert' })), h('div.whostepper', null, minus, gv, plus)),
+      h('p.glabel', { text: 'Anzahl' }), cnt,
+      h('div.dlgactions', null,
+        h('button.btn', { text: 'Alle Spiele zeigen', on: { click: () => { store.set('gWho', null); close(true); } } }),
+        h('button.btn.primary', { text: 'Fertig', on: { click: () => { store.set('gWho', ids.length + guests ? { ids, guests } : null); close(true); } } })));
+  }, { wide: true });
+}
 const tileName = (t) => (t.querySelector('b')?.textContent || '').trim();
 export const recentGames = () => store.get('gRecent', []);
 
@@ -161,6 +214,7 @@ export function enhanceGames(view, launch) {
       const name = tileName(t);
       t.dataset.gname = name;
       t.dataset.gcat = GAME_CAT[name] || 'sonst';
+      if (!t.dataset.min) { t.dataset.min = '1'; t.dataset.max = '8'; }
       tiles.push(t);
     }
   }
@@ -185,25 +239,44 @@ export function enhanceGames(view, launch) {
   const chips = h('div.gcats');
   const empty = h('p.calm.gempty', { text: 'Kein Spiel passt dazu.', hidden: true });
   const recentWrap = h('div.gsec.grecent');
+  const fits = (el, n) => !n || (+el.dataset.min <= n && n <= +el.dataset.max);
   const apply = () => {
     const q = norm(input.value.trim());
     const rec = recentGames();
-    const filtering = !!q || cat !== 'alle';
+    const who = whoPlays(), n = who.n;
+    const filtering = !!q || cat !== 'alle' || !!n;
     let shown = 0;
     for (const t of tiles) {
       const sec = t.closest('.gsec')?.querySelector('h2.section')?.textContent || '';
       const ok = (!q || norm(t.dataset.gname + ' ' + (t.querySelector('small')?.textContent || '')).includes(q))
-        && (cat === 'alle' || (cat === 'zuletzt' ? rec.includes(t.dataset.gname + '|' + sec) : t.dataset.gcat === cat));
+        && (cat === 'alle' || (cat === 'zuletzt' ? rec.includes(t.dataset.gname + '|' + sec) : t.dataset.gcat === cat))
+        && fits(t, n) && !(t.dataset.onlywho && !n);
       t.hidden = !ok;
       if (ok) shown++;
     }
     for (const s of secs) {
+      const hd = s.querySelector('h2.section');
       if (s.classList.contains('gamesec')) s.hidden = ![...s.querySelectorAll('.ptile[data-gname]')].some((t) => !t.hidden);
+      else if (n && !q && cat === 'alle' && hd?.dataset.min) s.hidden = !fits(hd, n);
       else s.hidden = filtering;
+      if (!s.hidden && hd?.dataset.min) shown++;
     }
     recentWrap.hidden = filtering || !recentWrap.childElementCount;
     empty.hidden = shown > 0;
+    empty.textContent = n && !q && cat === 'alle' ? `Für ${n} Spieler gibt es hier kein Spiel.` : 'Kein Spiel passt dazu.';
     for (const b of chips.children) b.classList.toggle('on', b.dataset.cat === cat);
+    drawWho(who);
+  };
+  // Knopf „Wer spielt?“: zeigt die Auswahl und öffnet das Blatt
+  const whoBtn = h('button.btn.gwho', { on: { click: async () => { if (await whoSheet()) apply(); } } });
+  const whoClear = h('button.gwhox', { 'aria-label': 'Alle Spiele zeigen', title: 'Alle Spiele zeigen', on: { click: () => { store.set('gWho', null); apply(); } } }, icon('close'));
+  const drawWho = (w) => {
+    const ps = listProfiles();
+    const avs = w.ids.slice(0, 3).map((id) => ps.find((p) => p.id === id)).filter(Boolean).map((p) => avatar(p, 'small'));
+    whoBtn.classList.toggle('on', !!w.n);
+    whoBtn.replaceChildren(...(w.n ? [h('span.whoavs', null, ...avs, w.guests && avs.length < 3 ? h('span.pfav.small.whoguestav', null, icon('user')) : null)] : [icon('user')]),
+      h('span', { text: w.n ? `${w.n} Spieler` : 'Wer spielt?' }));
+    whoClear.hidden = !w.n;
   };
   for (const [k, l] of CATS) chips.append(h('button.gcat', { 'data-cat': k, text: l, on: { click: () => { cat = k; store.set('gCat', k); apply(); } } }));
   input.addEventListener('input', apply);
@@ -226,7 +299,7 @@ export function enhanceGames(view, launch) {
       return c;
     })));
   }
-  view.prepend(h('div.gfilter', null, h('div.gfindrow', null, input, sizeBtn), chips), empty, recentWrap);
+  view.prepend(h('div.gfilter', null, h('div.gfindrow', null, input, h('div.gwhowrap', null, whoBtn, whoClear), sizeBtn), chips), empty, recentWrap);
   apply();
   markLast();
 
