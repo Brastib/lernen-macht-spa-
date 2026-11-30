@@ -55,6 +55,9 @@ export const WEAPONS = [
   { id: 'mega', cls: 1, name: 'Fette Rakete', k: 'std', mega: true, r: 120, dmg: 60, n: 0, g: 'mega', c: '#ff5a3c', d: 'Jede zweite Runde eine: riesige Explosion und riesiger Krater, fliegt aber nicht genau dorthin, wo du zielst.' },
   { id: 'rail', cls: 1, name: 'Präzisionsgewehr', k: 'snipe', nowind: true, nograv: true, spd: 2.2, far: true, r: 16, dmg: 26, bonus: 18, n: Infinity, g: 'rail', c: '#26262b', d: 'Schnurgerader Schuss ohne Bogen und Wind. Berge halten ihn auf: gut hinstellen! Direkter Treffer macht extra Schaden, je weiter weg, desto mehr.' },
   { id: 'grenade', cls: 1, name: 'Granate', k: 'timer', fuse: 2, r: 46, dmg: 30, n: Infinity, g: 'timer', c: '#5b7a3a', d: 'Hüpft und knallt nach 2 Sekunden. Für die Runden zwischen den Fetten Raketen.' },
+  { id: 'mortar', cls: 1, name: 'Mörser bauen', k: 'turret', r: 0, dmg: 0, n: 3, g: 'mortar', c: '#5b6475', d: 'Stellt dort, wo der Schuss landet, einen Mörser auf. Er schießt am Ende jedes deiner Züge von selbst auf den nächsten Gegner. Höchstens 3, Explosionen machen ihn kaputt.' },
+  { id: 'smooth', cls: 1, name: 'Glätten', k: 'smooth', r: 230, dmg: 0, n: Infinity, g: 'smooth', c: '#8a6a3a', d: 'Die Zwerge ebnen das Gelände rund um die Einschlagstelle: Hügel weg, Löcher zu.' },
+  { id: 'fortify', cls: 1, name: 'Festigen', k: 'fortify', r: 130, dmg: 0, n: Infinity, g: 'fortify', c: '#8a8f98', d: 'Macht den Boden rund um die Einschlagstelle zu Stein. Stein hält Explosionen viel besser aus.' },
   { id: 'revive', cls: 1, name: 'Hochholen', k: 'revive', r: 0, dmg: 0, n: 2, g: 'cross', c: '#e0483e', d: 'Holt einen ausgeschiedenen Mitspieler mit 50 Leben zurück, neben dir. Zweimal pro Spiel.' },
   // ---- OP-Waffen: nur aus goldenen Kisten. Höchstens 70 Schaden pro Panzer und Schuss ----
   { id: 'comet', name: 'Kometenschauer', op: true, k: 'air', sub: 9, wide: 440, r: 46, dmg: 28, n: 0, g: 'comet', c: '#ff7a1a', d: 'Neun Kometen schlagen in einem breiten Streifen ein.' },
@@ -86,6 +89,8 @@ export const CLASSES = [
   { id: 'assassin', name: 'Assassine', short: 'Assassine', shots: 4, base: 'stab', ars: ['stab', 'dash', 'fire', 'saw', 'push'], gold: ['dragon', 'chain'], d: '4 Aktionen pro Zug im Nahkampf. Einmal pro Zug Sprint: blitzschnell quer über die Karte.' },
   { id: 'rocket', name: 'Raketenwerfer', short: 'Raketen', shots: 1, base: 'rocket', ars: ['rocket', 'mega', 'grenade', 'mine', 'big'], gold: ['nuke', 'comet', 'swarm'], d: 'Fette Explosionen. Jede zweite Runde eine Fette Rakete mit riesigem Schaden, aber ungenau. Dazwischen Minen und Granaten.' },
   { id: 'sniper', name: 'Sniper', short: 'Sniper', shots: 1, base: 'rail', ars: ['rail', 'snipe', 'dirt'], gold: ['orbital', 'chain'], d: '1 schnurgerader Schuss pro Zug, ohne Bogen und Wind. Berge halten ihn auf, also gut hinstellen. Je weiter weg, desto mehr Schaden.' },
+  { id: 'engineer', name: 'Engineer', short: 'Engineer', shots: 2, base: 'ball', ars: ['ball', 'mortar', 'big', 'wall', 'dirt'], gold: ['comet', 'swarm'], d: '2 Aktionen pro Zug. Baut Mörser, die jeden Zug von selbst schießen. Bau-Zwerge bauen mehr als beim Medic, wahlweise aus Stein oder Stahl (weniger, hält aber viel mehr aus).' },
+  { id: 'dwarf', name: 'Zwerg', short: 'Zwerg', shots: 2, base: 'ball', ars: ['ball', 'smooth', 'fortify', 'dirt', 'wall'], gold: ['quake', 'tree'], d: '2 Aktionen pro Zug, Bau-Zwerge bei jeder Aktion. Kann Gelände glätten, Boden zu Stein festigen und einen festen Steinweg zum Boss bauen.' },
 ];
 export const CLS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
