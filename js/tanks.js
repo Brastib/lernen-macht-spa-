@@ -914,7 +914,7 @@ export function battle(fx, cfg) {
       if (o) dmg *= o.dmgMul;
       if (mode.id === 'glass') dmg *= 2;
       // Deckel pro Schuss und Panzer: OP-Waffen höchstens OP_MAX, alle anderen höchstens SHOT_MAX (kein Ein-Schuss-Sieg bei 100 Leben)
-      if (w && !w.heal) { const e = shotHits.get(t) || { u: 0, cap: SHOT_MAX }; if (w.op) e.cap = Math.min(e.cap, OP_MAX); dmg = Math.min(dmg, e.cap - e.u); if (dmg <= 0) return 0; e.u += Math.round(dmg); shotHits.set(t, e); }
+      if (w && !w.heal) { const e = shotHits.get(t) || { u: 0, cap: SHOT_MAX * (w.boss ? 2 : 1) }; if (w.op) e.cap = Math.min(e.cap, OP_MAX * (w.boss ? 2 : 1)); dmg = Math.min(dmg, e.cap - e.u); if (dmg <= 0) return 0; e.u += Math.round(dmg); shotHits.set(t, e); }
       dmg = Math.round(dmg);
       if (t.shield > 0) { const ab = Math.min(t.shield, dmg); t.shield -= ab; dmg -= ab; if (t.shield <= 0) pop(t.x, t.y - 95, 'Schild kaputt', ink); }
       if (dmg <= 0) return 0;
@@ -1263,7 +1263,10 @@ export function battle(fx, cfg) {
     function debris(cx, cy, n, sp = 1) { for (let k = 0; k < n; k++) parts.push({ x: cx, y: cy, vx: (R() - 0.5) * 420 * sp, vy: -R() * 360 * sp - 60, t: 0, life: 1.2, kind: 'chunk', r: 2 + R() * 4, rot: R() * 6, c: k % 3 ? map.soil[1] : map.top }); }
     function smoke(cx, cy, n) { for (let k = 0; k < n; k++) parts.push({ x: cx + (R() - 0.5) * 30, y: cy + (R() - 0.5) * 20, vx: (R() - 0.5) * 40 + wind * 12, vy: -30 - R() * 40, t: 0, life: 1.4 + R() * 0.8, kind: 'smoke', r: 8 + R() * 10 }); }
     function explode(cx, cy, w, o, opt = {}) {
+      // Riesenpanzer: doppelter Schaden, größerer Krater, richtig fette Explosion
+      if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 2, boss: true };
       const r = w.r;
+      if (w.boss) bossBoom(cx, cy, r);
       if (waterY < TH && r > 0 && cy > waterY - r && cy < waterY + 70) waterBurst(cx, r);
       if (!opt.noCarve && r > 0) carve(cx, cy, r);
       if (w.deep) carve(cx, cy + r * 0.6, r * 0.9);
@@ -1290,6 +1293,20 @@ export function battle(fx, cfg) {
       if (solo) for (const q of targets) if (!q.hit && Math.hypot(q.x - cx, q.y - (q.air ? 0 : 30) - cy) < r + 22) { q.hit = true; pop(q.x, q.y - 60, 'Treffer!', '#2f9e5b'); sparkle(q.x, q.y - 30, '#f2b632'); }
       for (const m of mines) if (!m.gone && Math.abs(m.x - cx) < r + 10 && Math.abs(m.y - cy) < r + 10) { m.gone = true; later(() => explode(m.x, m.y - 4, W.mine, m.o), 120); }
       mines = mines.filter((m) => !m.gone || m.wait);
+    }
+    // Boss-Explosion: Druckwelle, Blitz, starkes Wackeln, viele Pixel-Splitter, Nachbeben-Explosionen drumherum
+    function bossBoom(cx, cy, r) {
+      shake = Math.max(shake, 30); flash = Math.max(flash, 0.45);
+      booms.push({ x: cx, y: cy, r: r * 1.5, t: 0, c: '#ffd25a', ring: true, big: true });
+      for (let k = 0; k < 60; k++) { const a = -Math.PI * R(), sp = 300 + R() * 700; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 100, t: 0, life: 0.8 + R() * 0.9, kind: 'chunk', r: 2 + R() * 4, rot: R() * 6, c: k % 4 ? map.soil[k % 2] : '#3a3f4b' }); }
+      for (let k = 0; k < 40; k++) { const a = R() * Math.PI * 2, sp = 400 + R() * 600; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, t: 0, life: 0.4 + R() * 0.4, kind: 'spark', c: k % 2 ? '#fff1a8' : '#ff8a3c', r: 2 + R() * 1.5 }); }
+      smoke(cx, cy - 10, 10);
+      pendingFx++;
+      for (let k = 0; k < 3; k++) later(() => {
+        const ax = cx + (R() - 0.5) * r * 2.2, ay = Math.min(floorAt(ax, cy - r), cy + 20);
+        booms.push({ x: ax, y: ay, r: r * 0.45, t: 0, c: '#ff8a3c', big: false }); shake = Math.max(shake, 14); debris(ax, ay, 8, 0.8); smoke(ax, ay, 3);
+        if (k === 2) pendingFx--;
+      }, 160 + k * 170);
     }
     function checkMines() {
       for (const m of mines) {
