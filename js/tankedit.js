@@ -4,12 +4,13 @@ import { h, icon, toast, confirmSheet } from './ui.js';
 import { isDark, inkOf } from './sketch.js';
 import { MAP, MAP_THEMES, LIQUIDS, WEATHER, MYMAP_N, flatHeights, loadMyMaps, saveMyMaps } from './tankdata.js';
 
-const MW = 1200, MH = 696, STEP = MW / (MYMAP_N - 1), YMIN = 110, YMAX = 672;
+const SPAWN_MAX = 8, MW = 1200, MH = 696, STEP = MW / (MYMAP_N - 1), YMIN = 110, YMAX = 672;
 const TOOLS = [
   { id: 'draw', name: 'Malen', ic: 'pen', d: 'Bodenlinie direkt malen' },
   { id: 'raise', name: 'Hügel', ic: 'up', d: 'Boden anheben' },
   { id: 'dig', name: 'Graben', ic: 'down', d: 'Boden absenken' },
   { id: 'smooth', name: 'Glätten', ic: 'wind', d: 'Kanten weicher machen' },
+  { id: 'spawn', name: 'Startplatz', ic: 'tank', d: 'Antippen: Startplatz für einen Panzer setzen, nochmal antippen: entfernen (bis 8)' },
 ];
 
 // Gibt die id der gespeicherten Karte zurück, oder null bei Abbruch
@@ -17,6 +18,7 @@ export function editMap(fx, data) {
   return new Promise((resolve) => {
     const all = loadMyMaps();
     const d = data ? JSON.parse(JSON.stringify(data)) : { id: null, name: `Meine Karte ${all.length + 1}`, theme: 'meadow', liquid: 'none', weather: 'clear', h: flatHeights() };
+    if (!Array.isArray(d.spawns)) d.spawns = [];
     let tool = 'draw', size = 60, undo = [], dirty = false, last = null, down = false;
     const dark = isDark(), ink = inkOf(dark);
 
@@ -28,8 +30,8 @@ export function editMap(fx, data) {
     const toolSeg = h('div.gseg.tkedtools');
     const sizeIn = h('input.tkrange', { type: 'range', min: 20, max: 160, step: 5, value: size, 'aria-label': 'Pinselgröße', on: { input: () => { size = +sizeIn.value; } } });
     const sizeBox = h('label.tkedsize', null, h('small', { text: 'Pinsel' }), sizeIn);
-    const undoB = h('button.tkedbtn', { 'aria-label': 'Rückgängig', title: 'Rückgängig', on: { click: () => { if (!undo.length) return; d.h = undo.pop(); dirty = true; draw(); syncUndo(); } } }, icon('undo'));
-    const clearB = h('button.tkedbtn', { 'aria-label': 'Neu anfangen', title: 'Neu anfangen', on: { click: () => { pushUndo(); d.h = flatHeights(); dirty = true; draw(); } } }, icon('trash'));
+    const undoB = h('button.tkedbtn', { 'aria-label': 'Rückgängig', title: 'Rückgängig', on: { click: () => { if (!undo.length) return; const u = undo.pop(); d.h = u.h; d.spawns = u.sp; dirty = true; draw(); syncUndo(); } } }, icon('undo'));
+    const clearB = h('button.tkedbtn', { 'aria-label': 'Neu anfangen', title: 'Neu anfangen', on: { click: () => { pushUndo(); d.h = flatHeights(); d.spawns = []; dirty = true; draw(); } } }, icon('trash'));
     const chipRow = (list, key, label) => h('div.tkedopt', null, h('small', { text: label }), h('div.tkchips', null, ...list.map((o) => {
       const b = h('button.tkchip' + (d[key] === o.id ? '.on' : ''), { on: { click: () => { d[key] = o.id; dirty = true; b.parentNode.querySelectorAll('.tkchip').forEach((q) => q.classList.toggle('on', q === b)); draw(); } } }, h('b', { text: o.name }));
       return b;
@@ -38,7 +40,7 @@ export function editMap(fx, data) {
       chipRow(MAP_THEMES, 'theme', 'Aussehen'),
       chipRow(LIQUIDS, 'liquid', 'Unten'),
       chipRow(WEATHER.filter((w) => w.id !== 'map' && w.id !== 'mixed'), 'weather', 'Wetter auf dieser Karte'));
-    function syncTools() { toolSeg.replaceChildren(...TOOLS.map((t) => h('button' + (t.id === tool ? '.on' : ''), { title: t.d, on: { click: () => { tool = t.id; syncTools(); } } }, icon(t.ic), h('span', { text: t.name })))); sizeBox.classList.toggle('off', tool === 'draw'); }
+    function syncTools() { toolSeg.replaceChildren(...TOOLS.map((t) => h('button' + (t.id === tool ? '.on' : ''), { title: t.d, on: { click: () => { tool = t.id; syncTools(); } } }, icon(t.ic), h('span', { text: t.name })))); sizeBox.classList.toggle('off', tool === 'draw' || tool === 'spawn'); }
     function syncUndo() { undoB.disabled = !undo.length; }
     syncTools(); syncUndo();
 
@@ -46,11 +48,11 @@ export function editMap(fx, data) {
       h('div.tkedbar', null, back, nameIn, save),
       h('div.tkedrow', null, toolSeg, sizeBox, h('div.tkedgap'), undoB, clearB),
       h('div.tkedcvwrap', null, cv),
-      h('p.tkedtip', { text: 'Mit Stift oder Finger von links nach rechts die Bodenlinie malen. Hügel und Graben formen den Boden, Glätten macht ihn weicher.' }),
+      h('p.tkedtip', { text: 'Mit Stift oder Finger von links nach rechts die Bodenlinie malen. Hügel und Graben formen den Boden, Glätten macht ihn weicher. Mit „Startplatz“ legst du fest, wo die Panzer anfangen (ohne Startplätze verteilt das Spiel sie selbst).' }),
       opts);
     fx.stage.replaceChildren(wrap);
 
-    function pushUndo() { undo.push(d.h.slice()); if (undo.length > 30) undo.shift(); syncUndo(); }
+    function pushUndo() { undo.push({ h: d.h.slice(), sp: d.spawns.slice() }); if (undo.length > 30) undo.shift(); syncUndo(); }
     const toMap = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * MW, (e.clientY - r.top) / r.height * MH]; };
     const clampY = (y) => Math.max(YMIN, Math.min(YMAX, y));
     function apply(px, py) {
@@ -70,7 +72,16 @@ export function editMap(fx, data) {
       }
       last = [px, py]; dirty = true;
     }
-    cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); down = true; pushUndo(); last = null; const p = toMap(e); apply(...p); draw(p); });
+    function toggleSpawn(px) {
+      pushUndo();
+      const k = d.spawns.findIndex((sx) => Math.abs(sx - px) < 30);
+      if (k >= 0) d.spawns.splice(k, 1);
+      else if (d.spawns.length >= SPAWN_MAX) toast(`Höchstens ${SPAWN_MAX} Startplätze`);
+      else if (d.spawns.some((sx) => Math.abs(sx - px) < 60)) toast('Zu nah an einem anderen Startplatz');
+      else d.spawns.push(Math.round(Math.max(30, Math.min(MW - 30, px))));
+      d.spawns.sort((a, b) => a - b); dirty = true; draw();
+    }
+    cv.addEventListener('pointerdown', (e) => { e.preventDefault(); if (tool === 'spawn') { toggleSpawn(toMap(e)[0]); return; } cv.setPointerCapture(e.pointerId); down = true; pushUndo(); last = null; const p = toMap(e); apply(...p); draw(p); });
     cv.addEventListener('pointermove', (e) => { const p = toMap(e); if (down) { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const q of evs.length ? evs : [e]) apply(...toMap(q)); } draw(p); });
     const up = () => { down = false; last = null; draw(); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (!down) draw(); });
@@ -91,8 +102,17 @@ export function editMap(fx, data) {
       // Größenvergleich: ein Panzer ist so breit
       x.globalAlpha = 0.55; x.fillStyle = ink; x.font = '600 20px system-ui'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText('Panzer-Größe', 18, 16);
       x.beginPath(); x.roundRect(18, 46, 50, 14, 4); x.arc(43, 46, 11, Math.PI, 0); x.fill(); x.lineWidth = 5; x.strokeStyle = ink; x.beginPath(); x.moveTo(43, 38); x.lineTo(66, 24); x.stroke(); x.globalAlpha = 1;
+      // Startplätze
+      const hAt = (px) => { const f = px / STEP, a = Math.max(0, Math.min(MYMAP_N - 1, Math.floor(f))), b = Math.min(MYMAP_N - 1, a + 1); return d.h[a] + (d.h[b] - d.h[a]) * (f - a); };
+      d.spawns.forEach((sx, k) => {
+        const gy = hAt(sx); x.save(); x.translate(sx, gy);
+        x.fillStyle = '#4f7cff'; x.strokeStyle = ink; x.lineWidth = 2.5; x.beginPath(); x.roundRect(-22, -14, 44, 12, 4); x.fill(); x.stroke(); x.beginPath(); x.arc(0, -14, 10, Math.PI, 0); x.fill(); x.stroke();
+        x.beginPath(); x.moveTo(0, -24); x.lineTo(0, -64); x.stroke(); x.fillStyle = '#e0483e'; x.beginPath(); x.moveTo(0, -64); x.lineTo(26, -56); x.lineTo(0, -48); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = '#fff'; x.font = '800 13px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(k + 1), 9, -56);
+        x.restore();
+      });
       // Pinsel
-      if (cursor && tool !== 'draw') { x.strokeStyle = tool === 'dig' ? '#e0483e' : tool === 'raise' ? '#2f9e5b' : '#4f7cff'; x.lineWidth = 3; x.setLineDash([8, 8]); x.beginPath(); x.arc(cursor[0], cursor[1], size, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
+      if (cursor && tool !== 'draw' && tool !== 'spawn') { x.strokeStyle = tool === 'dig' ? '#e0483e' : tool === 'raise' ? '#2f9e5b' : '#4f7cff'; x.lineWidth = 3; x.setLineDash([8, 8]); x.beginPath(); x.arc(cursor[0], cursor[1], size, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
     }
     draw();
 
