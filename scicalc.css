@@ -15,25 +15,25 @@
 
 /* Anzeige */
 .nlcd {
-  display: flex; flex-direction: column; min-height: 136px; padding: 7px 14px 10px; border-radius: 14px; outline: none;
+  display: flex; flex-direction: column; height: 168px; padding: 7px 14px 10px; overflow: hidden; border-radius: 14px; outline: none;
   background: linear-gradient(180deg, var(--lcd), color-mix(in srgb, var(--lcd) 90%, #000)); color: var(--lcd-ink);
   box-shadow: inset 0 2px 7px rgba(0, 0, 0, .28), 0 0 0 1.5px rgba(0, 0, 0, .55);
 }
 .nlcd:focus-visible { box-shadow: inset 0 2px 7px rgba(0, 0, 0, .28), 0 0 0 1.5px rgba(0, 0, 0, .55), 0 0 0 3.5px var(--accent); }
 .nind { display: flex; gap: 10px; height: 15px; font: 700 10.5px/15px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .05em; opacity: .7; }
 .nexpr {
-  flex: 1; display: flex; align-items: center; min-height: 60px; padding: 4px 2px; overflow-x: auto; overflow-y: hidden;
+  flex: none; display: flex; align-items: center; height: 82px; padding: 4px 2px; overflow-x: auto; overflow-y: hidden;
   white-space: nowrap; font: 500 27px/1.2 var(--nfont); font-variant-numeric: tabular-nums; scrollbar-width: none; cursor: text; touch-action: pan-x;
 }
 .nexpr::-webkit-scrollbar { display: none; }
 .nexpr[hidden] { display: none; }
-.ntext { margin: 6px 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, .55); color: var(--lcd-ink); font: 500 19px/1.2 ui-monospace, "SF Mono", Menlo, monospace; outline: none; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
+.ntext { margin: 19px 0; height: 44px; flex: none; padding: 0 12px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, .55); color: var(--lcd-ink); font: 500 19px/1.2 ui-monospace, "SF Mono", Menlo, monospace; outline: none; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 .ntext[hidden] { display: none; }
-.nres { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; min-height: 42px; max-width: 100%; font: 650 31px/1.15 var(--nfont); font-variant-numeric: tabular-nums; }
+.nres { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; flex: none; height: 54px; max-width: 100%; overflow: hidden; white-space: nowrap; font: 650 31px/1.15 var(--nfont); font-variant-numeric: tabular-nums; }
 .nres .nout { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .nres .nout::-webkit-scrollbar { display: none; }
-.nalt { margin-top: 2px; font: 500 13px/1.3 var(--font); opacity: .68; }
-.nerr { max-width: 100%; font: 600 14px/1.35 var(--font); color: #9b1414; text-align: right; white-space: normal; }
+.nalt { flex: none; margin-top: 1px; font: 500 13px/1.3 var(--font); opacity: .68; }
+.nerr { max-width: 100%; font: 600 14px/1.3 var(--font); color: #9b1414; text-align: right; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Mathe-Satz */
 .nrow { display: inline-flex; align-items: center; white-space: nowrap; }
@@ -121,10 +121,12 @@ sup .kbox, sub .kbox { width: .7em; height: .8em; }
 
 /* Schwebender Rechner im Editor */
 .fcalc .ndev { gap: 8px; padding: 10px 10px 12px; border-radius: 18px; }
-.fcalc .nlcd { min-height: 98px; padding: 5px 10px 7px; border-radius: 11px; }
-.fcalc .nexpr { min-height: 42px; font-size: 21px; }
-.fcalc .nres { min-height: 30px; font-size: 23px; }
-.fcalc .nerr { font-size: 12.5px; }
+.fcalc .nlcd { height: 126px; padding: 5px 10px 7px; border-radius: 11px; }
+.fcalc .nexpr { height: 56px; font-size: 21px; }
+.fcalc .ntext { margin: 9px 0; height: 38px; font-size: 16px; }
+.fcalc .nres { height: 42px; font-size: 23px; }
+.fcalc .nalt { font-size: 11px; }
+.fcalc .nerr { font-size: 12px; -webkit-line-clamp: 3; }
 .fcalc .nfgrid { gap: 3px 5px; }
 .fcalc .nngrid { gap: 3px 6px; margin-top: 8px; }
 .fcalc .ksh { height: 11px; margin-bottom: 2px; font-size: 9px; line-height: 11px; }
@@ -149,7 +151,10 @@ sup .kbox, sub .kbox { width: .7em; height: .8em; }
   .calc.nc:not(.compact) .npad { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 22px; align-items: start; }
   .calc.nc:not(.compact) .nngrid { margin-top: 0; }
   .calc.nc:not(.compact) .nfgrid { row-gap: 9px; }
-  .calc.nc:not(.compact) .nlcd { min-height: 116px; }
+  .calc.nc:not(.compact) .nlcd { height: 160px; }
+  .calc.nc:not(.compact) .nexpr { height: 78px; }
+  .calc.nc:not(.compact) .nres { height: 50px; }
+  .calc.nc:not(.compact) .ntext { margin: 17px 0; }
   .calc.nc:not(.compact) .nk.xtra { display: flex; }
   .calc.nc:not(.compact) .nfgrid .kl { height: 44px; }
 }
