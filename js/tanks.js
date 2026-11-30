@@ -1178,7 +1178,7 @@ export function battle(fx, cfg) {
         case 'fire': { explode(s.x, s.y, { ...w, dmg: 10 }, o, { direct }); const grp = { cap: w.burnCap || 28, hit: new Map() }; for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: gAt(s.x), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1, grp }); break; }
         case 'heal': heal(s.x, s.y, w); break;
         case 'quake': {
-          booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = 24; carve(s.x, s.y, 26);
+          booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = 24; carve(s.x, s.y, 26); if (grainsOn) gWake(s.x - w.r, s.x + w.r);
           { const a0 = Math.max(0, Math.floor(s.x - w.r)), a1 = Math.min(TW, Math.ceil(s.x + w.r)); for (let pass = 0; pass < 3; pass++) { const src = ground.slice(); for (let i = a0; i < a1; i++) { const f = 1 - Math.abs(i - s.x) / w.r; let m = 0, n = 0; for (let j = i - 40; j <= i + 40; j += 4) { m += src[clamp(j, 0, TW - 1)]; n++; } ground[i] = clamp(src[i] + (m / n - src[i]) * 0.55 * f + 3 * f, OFF + 50, TH - 6); } } liftTanks(); }
           for (const t of T) { if (t.dead) continue; const d = Math.abs(t.x - s.x); if (d < w.r) dealDamage(t, w.dmg * (1 - d / w.r) + 4, o, w); }
           for (let k = 0; k < 30; k++) { const px = s.x + (R() - 0.5) * w.r * 2; parts.push({ x: px, y: gAt(px), vx: (R() - 0.5) * 60, vy: -R() * 200, t: 0, life: 1, kind: 'chunk', r: 2 + R() * 3, rot: 0, c: map.soil[1] }); }
@@ -1213,7 +1213,8 @@ export function battle(fx, cfg) {
         }
         case 'rift': {
           shake = 26; booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c });
-          for (let i = Math.max(0, Math.floor(s.x - w.r)); i < Math.min(TW, Math.ceil(s.x + w.r)); i++) { const u = Math.abs(i - s.x) / w.r, dep = 150 * (1 - u * u) * (0.8 + 0.2 * Math.sin(i / 7)); ground[i] = clamp(ground[i] + dep, OFF + 50, TH - 8); }
+          for (let i = Math.max(0, Math.floor(s.x - w.r)); i < Math.min(TW, Math.ceil(s.x + w.r)); i++) { const u = Math.abs(i - s.x) / w.r, dep = 150 * (1 - u * u) * (0.94 + 0.06 * Math.sin(i / 23)); ground[i] = clamp(ground[i] + dep, OFF + 50, TH - 8); }
+          if (grainsOn) gWake(s.x - w.r - 20, s.x + w.r + 20);   // Sand darüber rutscht in die Spalte
           for (const t of T) if (!t.dead && Math.abs(t.x - s.x) < w.r) dealDamage(t, w.dmg, o, w);
           for (let k = 0; k < 40; k++) { const px = s.x + (R() - 0.5) * w.r * 2; parts.push({ x: px, y: gAt(px), vx: (R() - 0.5) * 80, vy: -R() * 260, t: 0, life: 1.1, kind: 'chunk', r: 2 + R() * 4, rot: 0, c: map.soil[1] }); }
           break;
@@ -1251,7 +1252,7 @@ export function battle(fx, cfg) {
     function treeHeal(tr, amt) {
       for (const t of T) if (!t.dead && tr.o && !isFoe(tr.o, t) && Math.abs(t.x - tr.x) < W.tree.r) { const add = Math.min(t.hpMax - t.hp, amt); if (add > 0) { t.hp += add; dirty = true; pop(t.x, t.y - 70, `+${add}`, '#2f9e5b'); sparkle(t.x, t.y - 20, '#2fbf71'); } }
     }
-    function liftTanks() { T.forEach((t) => { const g = trackAt(t); if (t.y > g) t.y = g; }); crates.forEach((c) => { if (!c.fall) c.y = floorAt(c.x, c.y - 3); }); }
+    function liftTanks() { if (grainsOn) gWake(0, TW); T.forEach((t) => { const g = trackAt(t); if (t.y > g) t.y = g; }); crates.forEach((c) => { if (!c.fall) c.y = floorAt(c.x, c.y - 3); }); }
     const hitTank = (s) => T.find((t) => !t.dead && (t !== s.o || s.age > 0.25) && Math.abs(s.x - t.x) < 26 * t.scale && s.y > t.y - 24 * t.scale && s.y < t.y + 6);
     function stepShell(s, d) {
       if (s.dead) return;
