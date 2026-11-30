@@ -1783,7 +1783,7 @@ export function battle(fx, cfg) {
       if (over) return;
       const t = cur(), foes = T.filter((q) => !q.dead && isFoe(t, q)), mates = T.filter((q) => !q.dead && q !== t && !isFoe(t, q));
       if (solo || !foes.length) { later(shoot, 300); return; }
-      if (t.boss) { t.swarmC = (t.swarmC || 0) + 1; if (t.swarmC % 3 === 0) { later(() => bossSwarm(t), 500); return; } }
+      if (t.boss && !t.bossN) { t.swarmC = (t.swarmC || 0) + 1; if (t.swarmC % 3 === 0) { t.swarmNow = true; later(() => bossSwarm(t), 500); return; } }
       const tgt = foes.map((q) => ({ q, v: Math.abs(q.x - t.x) * 0.6 + q.hp * 1.2 + (mode.id === 'bounty' && leader() === q ? -120 : 0) + R() * 120 })).sort((a, b) => a.v - b.v)[0].q;
       // Waffe wählen
       const attack = avail(t).filter((id) => !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine'].includes(id) && !W[id].heal && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
@@ -1980,27 +1980,27 @@ export function battle(fx, cfg) {
       }
       x.globalAlpha = 1;
     }
+    // Schnee als Pixel-Zellen im selben Raster wie Erde und Sand: pro Spalte ein Stapel weißer Zellen auf dem Boden
     function drawSnow(tm) {
       let any = false; for (let i = 0; i < TW; i += 6) if (snow[i] > 0.6) { any = true; break; }
       if (!any) return;
-      let top = TH; for (let i = 0; i < TW; i += 8) top = Math.min(top, ground[i] - snow[i]);
-      const gr = x.createLinearGradient(0, top, 0, top + 120);
-      gr.addColorStop(0, dark ? '#e9eef7' : '#ffffff'); gr.addColorStop(1, dark ? '#b9c6da' : '#e4edf8');
-      x.beginPath(); x.moveTo(0, ground[0] + 3);
-      for (let i = 0; i < TW; i += 2) x.lineTo(i, ground[i] - snow[i] + (snow[i] > 0.6 ? 0 : 0.6));
-      x.lineTo(TW, ground[TW - 1] - snow[TW - 1]);
-      for (let i = TW - 1; i >= 0; i -= 2) x.lineTo(i, ground[i] + 3);
-      x.closePath(); x.fillStyle = gr; x.fill();
-      // blauer Schatten unten, Tinten-Kante oben
-      x.lineCap = 'round'; x.lineJoin = 'round';
-      x.strokeStyle = dark ? 'rgba(120,150,200,.35)' : 'rgba(140,175,220,.45)'; x.lineWidth = 3; x.beginPath(); let on = false;
-      for (let i = 0; i < TW; i += 3) { if (snow[i] > 2) { const y = ground[i] - 1; on ? x.lineTo(i, y) : x.moveTo(i, y); on = true; } else on = false; } x.stroke();
-      x.strokeStyle = ink; x.globalAlpha = 0.55; x.lineWidth = 2; x.beginPath(); on = false;
-      for (let i = 0; i < TW; i += 3) { if (snow[i] > 0.8) { const y = ground[i] - snow[i]; on ? x.lineTo(i, y) : x.moveTo(i, y); on = true; } else on = false; } x.stroke(); x.globalAlpha = 1;
-      // Glitzern
-      x.fillStyle = '#ffffff';
-      for (let k = 0; k < 26; k++) { const i = (k * 131 + 17) % TW; if (snow[i] < 3) continue; const a = Math.sin(tm / 380 + k * 2.1); if (a < 0.6) continue; const y = ground[i] - snow[i] + 3, s = (a - 0.6) * 9; x.globalAlpha = 0.9; x.fillRect(i - s / 2, y - 0.6, s, 1.2); x.fillRect(i - 0.6, y - s / 2, 1.2, s); }
-      x.globalAlpha = 1;
+      const g0 = Math.max(0, Math.floor((camX - 6) / GC)), g1 = Math.min(GW - 1, Math.ceil((camX + VW + 6) / GC));
+      const cTopC = dark ? '#f1f5fb' : '#ffffff', cMid = dark ? '#d4deec' : '#eef4fb', cLow = dark ? '#a9b8cf' : '#cfdcee', cRim = dark ? '#7f90ab' : '#9fb3cf';
+      for (let gx = g0; gx <= g1; gx++) {
+        const i = clamp(gx * GC + 1, 0, TW - 1), d = snow[i]; if (d < 1.2) continue;
+        const h = Math.max(1, Math.round(d / GC)), gy0 = Math.floor(gAt(i) / GC), px = gx * GC;
+        if (gy0 >= GH) continue;
+        x.fillStyle = cRim; x.fillRect(px, gy0 * GC, GC, GC);   // Schatten am Übergang zum Boden
+        x.fillStyle = cLow; x.fillRect(px, (gy0 - 1) * GC, GC, GC);
+        if (h > 1) { x.fillStyle = cMid; x.fillRect(px, (gy0 - h) * GC, GC, (h - 1) * GC); }
+        x.fillStyle = cTopC; x.fillRect(px, (gy0 - h) * GC, GC, GC);
+      }
+      // Glitzern: einzelne helle Zellen
+      for (let k = 0; k < 26; k++) {
+        const i = (k * 131 + 17) % TW; if (snow[i] < 3 || i < camX || i > camX + VW) continue; const a = Math.sin(tm / 380 + k * 2.1); if (a < 0.75) continue;
+        const gx = Math.floor(i / GC), h = Math.max(1, Math.round(snow[i] / GC)), gy = Math.floor(gAt(i) / GC) - h;
+        x.fillStyle = '#ffffff'; x.globalAlpha = 0.95; x.fillRect(gx * GC - GC, gy * GC, GC * 3, GC); x.fillRect(gx * GC, gy * GC - GC, GC, GC * 3); x.globalAlpha = 1;
+      }
     }
     function drawPools(tm) {
       if (wCan && grainsOn) {   // Wasserzellen (halb durchsichtig) + leuchtende Oberfläche
@@ -2095,6 +2095,9 @@ export function battle(fx, cfg) {
     // Pixel-Ebene: Dinge werden in ein kleines Bild gezeichnet und hart vergrößert (1 Pixel = sc Weltpunkte).
     // Gelände-Dinge wie Erde/Sand (3), Panzer und Zwerge feiner (1,5) für mehr Details.
     const PXL = GC, PXT = 1.5, pxC = {};
+    let pxCam = -1, pxN = 0;
+    // Deko muss jedes Bild neu: fliegende Splitter, fallende Kisten, wachsende Bäume
+    const propsBusy = () => shards.some((q) => !q.stuck) || crates.some((c) => c.vy || c.fall || c.para) || trees.some((t) => t.grow < 1);
     // Explosionen/Rauch: Deckkraft in Stufen und Farben grob gerastert (Pixel-Feuerringe statt weicher Verläufe)
     function pixBand(c, w, hh) {
       const img = c.ctx.getImageData(0, 0, w, hh), u = new Uint32Array(img.data.buffer);
@@ -2117,28 +2120,43 @@ export function battle(fx, cfg) {
       for (let yy = 1; yy < hh - 1; yy++) { const rr = yy * w; for (let xx = 1; xx < w - 1; xx++) { const i = rr + xx; if (m[i]) continue; if (m[i - 1] || m[i + 1] || m[i - w] || m[i + w]) u[i] = OL; } }
       c.ctx.putImageData(img, x0, y0);
     }
-    // box = Weltrechteck [x0, y0, x1, y1], in dem überhaupt etwas gezeichnet wird (spart Rechenzeit)
-    function pix(fn, crisp = true, sc = PXL, box = null) {
-      const w = Math.ceil(VW / sc) + 2, hh = Math.ceil(TH / sc) + 2;
-      let c = pxC[sc];
-      if (!c || c.can.width !== w || c.can.height !== hh) { const can = document.createElement('canvas'); can.width = w; can.height = hh; c = pxC[sc] = { can, ctx: can.getContext('2d', { willReadFrequently: true }), m: null }; }
-      const main = x, cx0 = Math.floor(camX / sc), ctx = c.ctx;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, hh);
-      ctx.setTransform(1 / sc, 0, 0, 1 / sc, -cx0, 0);
+    // box = Weltrechteck [x0, y0, x1, y1]: die Zwischen-Leinwand ist nur so groß wie dieser Bereich (spart viel Rechenzeit).
+    // slot = eigener Speicherplatz; reuse = true → altes Bild nehmen, nicht neu zeichnen (Himmel/Deko zwischendurch).
+    function pix(fn, crisp = true, sc = PXL, box = null, slot = '', reuse = false) {
+      const key = sc + ':' + (slot || crisp);
+      let c = pxC[key];
+      if (reuse && c && c.ok) { x.save(); x.imageSmoothingEnabled = false; x.drawImage(c.can, 0, 0, c.w, c.hh, c.ox * sc, c.oy * sc, c.w * sc, c.hh * sc); x.restore(); return; }
+      let ox, oy, w, hh;
+      if (box) { ox = Math.floor(box[0] / sc) - 2; oy = Math.floor(box[1] / sc) - 2; w = Math.ceil(box[2] / sc) + 2 - ox; hh = Math.ceil(box[3] / sc) + 2 - oy; if (w < 3 || hh < 3) return; }
+      else { ox = Math.floor(camX / sc); oy = 0; w = Math.ceil(VW / sc) + 2; hh = Math.ceil(TH / sc) + 2; }
+      const rd = !!crisp;
+      if (!c || c.can.width < w || c.can.height < hh || c.rd !== rd) {
+        const can = document.createElement('canvas'); can.width = Math.ceil(w / 64) * 64; can.height = Math.ceil(hh / 64) * 64;
+        c = pxC[key] = { can, ctx: can.getContext('2d', rd ? { willReadFrequently: true } : undefined), m: null, rd };
+      }
+      const main = x, ctx = c.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, Math.max(w, c.w || 0), Math.max(hh, c.hh || 0));
+      ctx.setTransform(1 / sc, 0, 0, 1 / sc, -ox, -oy);
       x = ctx; try { fn(); } finally { x = main; }
+      c.ox = ox; c.oy = oy; c.w = w; c.hh = hh; c.ok = true;
       if (crisp === 'band') pixBand(c, w, hh);
       else if (crisp === 'post') { const img = ctx.getImageData(0, 0, w, hh), u = new Uint32Array(img.data.buffer); for (let i = 0; i < u.length; i++) u[i] = (u[i] & 0x00f0f0f0) | 0xff000000; ctx.putImageData(img, 0, 0); }   // Hintergrund: Farbstufen
-      else if (crisp) { let r = [0, 0, w, hh]; if (box) { const a0 = clamp(Math.floor(box[0] / sc) - cx0 - 2, 0, w), b0 = clamp(Math.floor(box[1] / sc) - 2, 0, hh), a1 = clamp(Math.ceil(box[2] / sc) - cx0 + 2, 0, w), b1 = clamp(Math.ceil(box[3] / sc) + 2, 0, hh); r = [a0, b0, a1 - a0, b1 - b0]; } pixCrisp(c, r); }
-      x.save(); x.imageSmoothingEnabled = false; x.drawImage(c.can, cx0 * sc, 0, w * sc, hh * sc); x.restore();
+      else if (crisp) pixCrisp(c, [0, 0, w, hh]);
+      x.save(); x.imageSmoothingEnabled = false; x.drawImage(c.can, 0, 0, w, hh, ox * sc, oy * sc, w * sc, hh * sc); x.restore();
     }
-    // Weltrechteck um alle Panzer und Zwerge
-    function tankBox() {
+    // Weltrechteck um Panzer t (oder null, wenn nicht im Bild)
+    function oneTankBox(t) {
+      const k = t.scale || 1, a = Math.max(camX, t.x - 110 * k), c2 = Math.min(camX + VW, t.x + 110 * k);
+      if (c2 <= a) return null; return [a, Math.max(0, t.y - 150 * k), c2, Math.min(TH, t.y + 60 * k)];
+    }
+    function dwarfBox() {
       let a = Infinity, b = Infinity, c2 = -Infinity, d = -Infinity;
       const add = (px, py, l, t2, r2, bt) => { if (px - l < a) a = px - l; if (py - t2 < b) b = py - t2; if (px + r2 > c2) c2 = px + r2; if (py + bt > d) d = py + bt; };
-      for (const t of T) add(t.x, t.y, 110 * t.scale, 150 * t.scale, 110 * t.scale, 60 * t.scale);
       if (build) { for (const dw of build.dw) add(dw.x, dw.y, 20, 40, 20, 10); for (const L of build.lad || []) add(L.x, L.y1, 20, 10, 20, L.y0 - L.y1 + 10); for (const q of build.plats || []) add(q.x, q.y, 20, 10, 20, 14); }
       if (ladFx) { for (const L of ladFx.lad) add(L.x, L.y1, 20, 10, 20, L.y0 - L.y1 + 10); for (const q of ladFx.plats) add(q.x, q.y, 20, 10, 20, 14); }
-      return [Math.max(camX, a), Math.max(0, b), Math.min(camX + VW, c2), Math.min(TH, d)];
+      if (a === Infinity) return null;
+      a = Math.max(camX, a); c2 = Math.min(camX + VW, c2); if (c2 <= a) return null;
+      return [a, Math.max(0, b), c2, Math.min(TH, d)];
     }
     function drawTag(t, tm) {
       if (t.dead && ((t.liq && t.sinkK > 0.6) || t.burn > 5.6)) return;
@@ -2328,7 +2346,12 @@ export function battle(fx, cfg) {
         const soft = fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => Math.abs(t.slide) > 1);
         if (hard) softT = 0; else softT += dt;
         const busy = flyT < 15 && (hard || (soft && softT < 2.5));
-        if (!busy) { settleT += dt; if (settleT > 0.55) { phase = 'settle'; shells = []; later(nextTurn, 350); } } else settleT = 0;
+        if (!busy) { settleT += dt; if (settleT > 0.55) {
+          const ct = cur();
+          // Riesenpanzer schießt dreimal pro Zug (nicht nach dem Schwarm-Angriff)
+          if (ct.boss && ct.cpu && !ct.dead && !over && !ct.swarmNow && (ct.bossN = (ct.bossN || 0) + 1) < 3) { phase = 'aim'; shells = []; syncCtrl(); pop(ct.x, ct.y - 120, `Noch ${3 - ct.bossN}×!`, '#e0483e'); later(cpuAim, 700); }
+          else { if (ct.boss) { ct.bossN = 0; ct.swarmNow = false; } phase = 'settle'; shells = []; later(nextTurn, 350); }
+        } } else settleT = 0;
       }
       // Panzer fallen / rutschen
       T.forEach((t) => {
@@ -2478,7 +2501,9 @@ export function battle(fx, cfg) {
       const sx = shake ? (R() - 0.5) * shake : 0, sy = shake ? (R() - 0.5) * shake : 0;
       x.setTransform(C.dpr * U, 0, 0, C.dpr * U, C.dpr * (ox + sx - camX * U), C.dpr * (oy + sy));
       x.save(); x.beginPath(); x.rect(camX, 0, VW, TH); x.clip();
-      pix(() => drawSky(tm), 'post', 4);   // Himmel, Berge, Wolken im Pixel-Look
+      // Himmel und Deko ändern sich langsam: nur alle paar Bilder neu pixeln (oder wenn die Kamera wandert)
+      const camMoved = Math.abs(camX - pxCam) > 0.5; pxCam = camX; pxN++;
+      pix(() => drawSky(tm), 'post', 4, null, 'sky', !camMoved && pxN % 6 !== 0);   // Himmel, Berge, Wolken im Pixel-Look
       if (hill) { const hy = gAt(hill.x); x.fillStyle = 'rgba(242,182,50,.16)'; x.fillRect(hill.x - hill.w / 2, 0, hill.w, TH); x.strokeStyle = '#e0a106'; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(hill.x - hill.w / 2, 0); x.lineTo(hill.x - hill.w / 2, TH); x.moveTo(hill.x + hill.w / 2, 0); x.lineTo(hill.x + hill.w / 2, TH); x.stroke(); x.setLineDash([]); drawCrown(x, hill.x, hy - 110 + Math.sin(hill.t * 2) * 6, 1.2); }
       drawGround();
       drawFallingSand();
@@ -2507,9 +2532,10 @@ export function battle(fx, cfg) {
       }
         crates.forEach((c) => drawCrate(c, tm));
         drawShards();
-        drawSnow(tm);
-      });
-      pix(() => { T.forEach((t) => drawTank(t, tm)); drawDwarves(tm); }, true, PXT, tankBox());
+      }, true, PXL, null, 'props', !camMoved && pxN % 3 !== 0 && !propsBusy());
+      drawSnow(tm);
+      T.forEach((t, i) => { const bx = oneTankBox(t); if (bx) pix(() => drawTank(t, tm), true, PXT, bx, 't' + i); else drawTank(t, tm); });
+      { const bx = dwarfBox(); if (bx) pix(() => drawDwarves(tm), true, PXT, bx, 'dw'); else drawDwarves(tm); }
       for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
       if (jets.length) {   // Flammenstrahl: leuchtende Flammenzungen, innen hell, außen rot
         x.save(); x.globalCompositeOperation = 'lighter';
@@ -2525,7 +2551,7 @@ export function battle(fx, cfg) {
       drawPaint(tm);
       drawPools(tm);
       drawHazard(tm);
-      pix(() => shells.forEach((s) => drawShell(s, tm)), false);
+      if (shells.length) pix(() => shells.forEach((s) => drawShell(s, tm)), false);
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
         const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), gy = Math.min(gAt(st.x), TH) - 120;
         x.save(); x.globalAlpha = Math.max(0, a) * 0.55; const gr = x.createRadialGradient(st.x, gy, 20, st.x, gy, 260); gr.addColorStop(0, dark ? 'rgba(200,160,90,.9)' : 'rgba(226,184,96,.85)'); gr.addColorStop(1, 'rgba(226,184,96,0)'); x.fillStyle = gr; x.fillRect(st.x - 260, gy - 260, 520, 520);
@@ -2562,7 +2588,7 @@ export function battle(fx, cfg) {
       }
       for (const b of beams) { const a = 1 - b.t / 0.6; x.strokeStyle = b.c; x.globalAlpha = a * 0.35; x.lineWidth = b.wide ? 90 : 12; x.beginPath(); x.moveTo(b.x0, b.y0); x.lineTo(b.x1, b.y1); x.stroke(); x.globalAlpha = a; x.lineWidth = b.wide ? 26 : 3; x.strokeStyle = '#fff'; x.stroke(); x.globalAlpha = 1; }
       for (const b of bolts) { const a = 1 - b.t / 0.5; x.strokeStyle = '#ffe27a'; x.globalAlpha = a * 0.4; x.lineWidth = 12; x.beginPath(); b.pts.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); x.globalAlpha = a; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.globalAlpha = 1; }
-      pix(() => { booms.forEach(drawBoom); drawParts(); }, booms.length ? 'band' : false);   // Pixel-Explosionen
+      if (booms.length || parts.length) pix(() => { booms.forEach(drawBoom); drawParts(); }, booms.length ? 'band' : false);   // Pixel-Explosionen
       drawWeather(tm, dt);
       drawVignette(x, camX, 0, VW, TH, mood);
       if (legT > 0) { x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = rgba(legC, Math.min(0.14, legT * 0.06)); x.fillRect(camX, 0, VW, TH); x.restore(); }
