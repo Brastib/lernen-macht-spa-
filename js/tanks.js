@@ -479,7 +479,10 @@ export function battle(fx, cfg) {
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
       if (T.some((o) => o !== t && !o.dead && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) return false;
-      const climb = g0 - driveAt(t, nx), slope = climb / Math.abs(nx - t.x);
+      // Steigung über die ganze Kette messen (sonst zieht sich die Kettenspitze an fast senkrechten Wänden hoch)
+      const dA = driveAt(t, nx), climb = Math.max(g0 - dA, g0 - trackAt(t, nx)), slope = climb / Math.abs(nx - t.x);
+      const fw = 14 * t.scale, wall = (tgAt(t, nx + dir * fw * 0.5) - tgAt(t, nx + dir * fw * 1.5)) / fw;   // Hang direkt vor der Kette
+      if (wall > 1.75 && g0 - tgAt(t, nx + dir * fw * 1.5) > 10 && !(t.y > tgAt(t, nx + dir * fw * 1.5) - 2)) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Zu steil!', ink); } return false; }
       if (t.cpu && climb < -90 && tgAt(t, nx) > hazardY() - 30) return false;   // Computer fährt nicht absichtlich in den Abgrund
       if (slope > 2.4 && climb > 5) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Zu steil!', ink); } return false; }
       t.bump = 0;
@@ -1115,11 +1118,18 @@ export function battle(fx, cfg) {
           erasers.push({ pts, k: 0, x: pts[0][0], y: pts[0][1], o, w, hit: new Map(), cd: new Map(), ang: 0 }); break;
         }
         case 'dirt': {
-          for (let i = Math.max(0, Math.floor(s.x - w.r)); i < Math.min(TW, Math.ceil(s.x + w.r)); i++) { const d = Math.sqrt(Math.max(0, w.r * w.r - (i - s.x) ** 2)) * 0.85; ground[i] = Math.max(OFF + 60, Math.min(ground[i], s.y + 6) - d); }
+          const sxi = clamp(Math.round(s.x), 0, TW - 1), inTun = hasCave(sxi) && cBot[sxi] < FLOOR - 1 && s.y > cTop[sxi] + 2 && s.y < cBot[sxi] + 8;
+          for (let i = Math.max(0, Math.floor(s.x - w.r)); i < Math.min(TW, Math.ceil(s.x + w.r)); i++) {
+            const d = Math.sqrt(Math.max(0, w.r * w.r - (i - s.x) ** 2)) * 0.85;
+            if (inTun) { if (hasCave(i)) { cBot[i] = Math.min(cBot[i], s.y + 6) - d; if (cBot[i] - cTop[i] < 6) cTop[i] = cBot[i] = 0; } continue; }   // im Tunnel: Erde füllt den Tunnel auf
+            ground[i] = Math.max(OFF + 60, Math.min(ground[i], s.y + 6) - d);
+          }
           debris(s.x, s.y, 12, 0.6); liftTanks(); break;
         }
         case 'wall': {
-          for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) { const u = Math.abs(i - s.x) / 22, hh = 160 * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3); ground[i] = Math.max(OFF + 50, Math.min(ground[i], gAt(s.x) - hh)); }
+          const sxi = clamp(Math.round(s.x), 0, TW - 1), inTun = hasCave(sxi) && cBot[sxi] < FLOOR - 1 && s.y > cTop[sxi] + 2 && s.y < cBot[sxi] + 8;
+          if (inTun) { for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) if (hasCave(i)) cTop[i] = cBot[i] = 0; }   // im Tunnel: Mauer verschließt den Tunnel
+          else for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) { const u = Math.abs(i - s.x) / 22, hh = 160 * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3); ground[i] = Math.max(OFF + 50, Math.min(ground[i], gAt(s.x) - hh)); }
           debris(s.x, s.y, 12, 0.6); liftTanks(); break;
         }
         case 'fire': { explode(s.x, s.y, { ...w, dmg: 10 }, o, { direct }); const grp = { cap: w.burnCap || 28, hit: new Map() }; for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: gAt(s.x), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1, grp }); break; }
@@ -1492,7 +1502,7 @@ export function battle(fx, cfg) {
     function cavePath(runs = caveRuns()) { const e = map.float ? 2.5 : 0; for (const [a, b] of runs) { x.moveTo(a - e, cT(a)); for (let i = a; i <= b; i += 2) x.lineTo(i, cT(i)); x.lineTo(b + e, cT(b)); x.lineTo(b + e, cBot[b] + e * 4); for (let i = b; i >= a; i -= 2) x.lineTo(i, cBot[i] + e * 4); x.lineTo(a - e, cBot[a] + e * 4); x.closePath(); } }
     // Oberflächenlinie; bei schwebenden Inseln keine senkrechten Striche an den Inselkanten
     // Kante mit Höhle daneben (Inselrand, Bunker-Scharte): Linie unterbrechen, die festen Teile zeichnet drawGround extra
-    const brk = (a, b) => Math.abs(ground[a] - ground[b]) > (map.float ? 50 : 20) && (map.float || hasCave(a) || hasCave(b));
+    const brk = (a, b) => { if (Math.abs(ground[a] - ground[b]) <= (map.float ? 50 : 20)) return false; if (map.float) return true; const lo = Math.max(ground[a], ground[b]) + 2; return (hasCave(a) && cTop[a] < lo) || (hasCave(b) && cTop[b] < lo); };
     function sline(dy, step = 3) { const i0 = Math.max(0, Math.floor((camX - 60) / step) * step), i1 = Math.min(TW, camX + VW + 60); for (let i = i0; i < i1; i += step) { const y = ground[i] + dy; if (i === i0 || brk(i - step, i)) x.moveTo(i, y); else x.lineTo(i, y); } }
     function drawCaves() {
       const runs = caveRuns(); if (!runs.length) return;
