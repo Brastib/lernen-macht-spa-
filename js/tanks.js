@@ -1703,8 +1703,11 @@ export function battle(fx, cfg) {
       // Schatten
       x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.ellipse(0, 4, 32, 5, 0, 0, Math.PI * 2); x.fill();
       if (!t.dead) { x.globalCompositeOperation = 'lighter'; const tg = x.createRadialGradient(0, -8, 4, 0, -8, 46); tg.addColorStop(0, rgba(t.p.color.length === 7 ? t.p.color : '#4f7cff', t === cur() ? 0.42 : 0.24)); tg.addColorStop(1, rgba(t.p.color.length === 7 ? t.p.color : '#4f7cff', 0)); x.fillStyle = tg; x.beginPath(); x.arc(0, -8, 46, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }
-      x.rotate(tilt(t) + (t.pitch || 0) * 0.02); x.translate(0, (t.bob || 0) * 0.7);
-      paintTank(x, { color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.ang - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
+      x.rotate(tilt(t) + (t.pitch || 0) * 0.02 + (t.hurt > 0 ? Math.sin(t.hurt * 30) * 0.05 * t.hurt : 0)); x.translate(0, (t.bob || 0) * 0.7);
+      t.angS = t.angS == null ? t.ang : t.angS + (t.ang - t.angS) * 0.25;   // Rohr schwenkt weich nach
+      { const k2 = t.kick || 0, ra = t.angS * Math.PI / 180; if (k2 > 0) x.translate(-Math.cos(ra) * k2 * k2 * 5, Math.sin(ra) * k2 * k2 * 1.5); }   // Rückstoß: Wanne ruckt nach hinten
+      paintTank(x, { color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
+      if (t.hurt > 0.5 && !t.dead) { x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,240,220,${(t.hurt - 0.5) * 0.9})`; x.beginPath(); x.ellipse(0, -10, 30, 16, 0, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }   // Treffer-Blitz
       if (t.snowCap > 0.6) { const h2 = t.snowCap, tr = t.body === 'dome' ? 15 : t.body === 'heavy' ? 13 : 11, hw = t.body === 'heavy' ? 28 : 25; x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(120,150,190,.8)'; x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, -13 - tr + 1, tr * 0.8, h2 * 0.55, 0, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.ellipse(-hw + 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.ellipse(hw - 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.fill(); }
       x.restore(); x.restore();
       if (t.shield > 0 && !t.dead) { x.save(); x.strokeStyle = t.p.color; x.globalAlpha = 0.5 + Math.sin(tm / 200) * 0.15; x.lineWidth = 3; x.setLineDash([7, 6]); x.beginPath(); x.arc(t.x, t.y - 12 * t.scale, 44 * t.scale, Math.PI * 1.02, Math.PI * 1.98); x.stroke(); x.setLineDash([]); x.fillStyle = t.p.color; x.globalAlpha = 0.07; x.fill(); x.restore(); }
@@ -1906,6 +1909,7 @@ export function battle(fx, cfg) {
           t.y = g;
         }
         t.hurt = Math.max(0, t.hurt - dt * 1.5); t.kick = Math.max(0, (t.kick || 0) - dt * 4);
+        if (!t.dead && !t.liq && R() < dt * (t.driveT > 0 ? 9 : 0.8)) { const back = Math.cos((t.angS ?? t.ang) * Math.PI / 180) >= 0 ? -1 : 1; parts.push({ x: t.x + back * 22 * t.scale, y: t.y - 12 * t.scale, vx: back * (10 + R() * 20) + wind * 3, vy: -18 - R() * 14, t: 0, life: 0.9 + R() * 0.5, kind: 'smoke', r: t.driveT > 0 ? 3.5 : 2.5 }); }   // Auspuff
       });
       // Radierer
       for (const e of erasers) {
@@ -2118,6 +2122,9 @@ export function paintTank(x, s, dark, ink) {
   // Ketten
   const kw = hullW + 6;
   x.fillStyle = dark ? '#2a2e37' : '#4a4d55'; x.beginPath(); x.roundRect(-kw / 2, -3, kw, 11, 5.5); x.fill(); x.stroke();
+  // Kettenglieder laufen mit der Fahrt mit (oben vorwärts, unten rückwärts)
+  { const off = (((s.roll || 0) * 1.2) % 5 + 5) % 5; x.save(); x.beginPath(); x.roundRect(-kw / 2, -3, kw, 11, 5.5); x.clip(); x.strokeStyle = dark ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.35)'; x.lineWidth = 1.4; x.beginPath();
+    for (let k = -kw / 2 - 5 + off; k < kw / 2 + 5; k += 5) { x.moveTo(k, -3); x.lineTo(k, -0.6); x.moveTo(-k, 5.6); x.lineTo(-k, 8); } x.stroke(); x.restore(); }
   x.fillStyle = dark ? '#8a8f98' : '#c9ccd6'; x.lineWidth = 1.3;
   const rr = (s.roll || 0) / 3;
   for (let k = -kw / 2 + 7; k <= kw / 2 - 6; k += (kw - 13) / 4) { x.beginPath(); x.arc(k, 2.5, 3.6, 0, Math.PI * 2); x.fill(); x.stroke(); x.beginPath(); x.moveTo(k, 2.5); x.lineTo(k + Math.cos(rr) * 3.6, 2.5 + Math.sin(rr) * 3.6); x.stroke(); }
