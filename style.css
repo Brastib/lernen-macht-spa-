@@ -3679,3 +3679,20 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .gseg.whoseg { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 @media (max-width: 560px) { .gseg.whoseg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .gwho:not(.on) > span { display: none; } .gwho.on .whoavs { display: none; } .gwho.on { padding-left: 14px; } .gwho.on > span:last-child { display: inline; } }
 .tksizehint { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
+/* Papierpanzer: Bau-Zwerge */
+.tkdwbtn .tkdwicon { width: 22px; height: 22px; flex: none; }
+.tkdwm { position: absolute; right: 10px; bottom: 10px; width: min(360px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0,0,0,.25); z-index: 4; animation: gpop .2s ease; }
+.tkdwm[hidden] { display: none; }
+.tkdwhead { display: flex; align-items: center; gap: 10px; padding: 0 0 4px; }
+.tkdwhead .tkdwicon { width: 34px; height: 34px; flex: none; }
+.tkdwhead > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tkdwhead b { font-size: 15px; }
+.tkdwhead small { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.tkdwx { flex: none; }
+.tkdwopt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: inherit; text-align: left; }
+.tkdwopt:not(:disabled):active { transform: scale(.98); }
+.tkdwopt:disabled { opacity: .55; }
+.tkdwopt .tkdwk { width: 36px; height: 28px; flex: none; }
+.tkdwopt > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tkdwopt b { font-size: 14px; }
+.tkdwopt small { font-size: 12px; color: var(--muted); line-height: 1.3; }

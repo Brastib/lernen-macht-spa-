@@ -314,10 +314,11 @@ export function battle(fx, cfg) {
       weapBtn, exSeg, fireBtn, tip);
     const host = h('div.tkfield.ewfield');
     const panel = h('div.tkwpanel', { hidden: true });
+    const dwm = h('div.tkdwm', { hidden: true });   // Bau-Zwerge: Auftrag wählen
     const wrap = h('div.hswrap.tkwrap', null, hud, host, ctrl);
     fx.stage.append(wrap);
     const C = canvasBox(host), x = C.x;
-    host.append(panel);
+    host.append(panel, dwm);
     let U = 1, ox = 0, oy = 0;
     // Kamera: zeigt einen Ausschnitt der Breite VW, fährt mit Panzer und Geschoss mit. camHold = Nutzer hat selbst verschoben
     let camX = 0, camGoal = 0, camHold = 0, panPtr = null, panLast = 0;
@@ -338,7 +339,9 @@ export function battle(fx, cfg) {
       wName.textContent = w.name; wAmmo.textContent = mode.id === 'lotto' ? 'Lotto-Waffe' : t.ammo[t.w] === Infinity ? 'unbegrenzt' : `noch ${t.ammo[t.w]}`;
       weapBtn.disabled = dis || mode.id === 'lotto';
       exSeg.replaceChildren(...EXTRAS.map((e, k) => h('button.tkex', { disabled: dis || !t.ex[k] || t.usedEx || (e.id === 'fuel' && O.fuel >= 99), title: `${e.name}: ${e.d} (${t.ex[k]})`, 'aria-label': e.name, on: { click: () => useExtra(t, k) } },
-        icon(e.ic), h('span', { text: e.name }), h('em', { text: String(t.ex[k]) }))));
+        icon(e.ic), h('span', { text: e.name }), h('em', { text: String(t.ex[k]) }))),
+        h('button.tkex.tkdwbtn', { disabled: dis || t.bt === turnsDone, title: 'Bau-Zwerge: bauen einen Weg, einen Bunker oder einen Schutzwall (unbegrenzt, einmal pro Zug)', 'aria-label': 'Bau-Zwerge', on: { click: () => toggleDwarfMenu() } }, dwarfIcon(), h('span', { text: 'Bau-Zwerge' }), h('em', { text: '∞' })));
+      if (dis && !dwm.hidden) dwm.hidden = true;
       [angIn, powIn, fireBtn].forEach((el) => { el.disabled = dis; });
       [bL, bR].forEach((el) => { el.disabled = dis || t.fuel <= 0; });
       fuelV.textContent = O.fuel >= 99 ? '∞' : String(Math.max(0, Math.round(t.fuel)));
@@ -427,7 +430,9 @@ export function battle(fx, cfg) {
     fx.signal.addEventListener('abort', () => { cleanup(); if (!resultSent) { resultSent = true; resolve(null); } });
 
     // ---------- Fahren ----------
-    const tilt = (t) => (t.dead ? 0.18 : clamp(Math.atan2(tgAt(t, t.x + 18 * t.scale) - tgAt(t, t.x - 18 * t.scale), 36 * t.scale), -0.55, 0.55));
+    // Neigung aus zwei Messbreiten gemittelt (ruhiger auf holprigem Boden); gezeichnet wird ein weich nachgeführter Wert
+    const tiltRaw = (t) => (t.dead ? 0.18 : clamp((Math.atan2(tgAt(t, t.x + 18 * t.scale) - tgAt(t, t.x - 18 * t.scale), 36 * t.scale) + Math.atan2(tgAt(t, t.x + 10 * t.scale) - tgAt(t, t.x - 10 * t.scale), 20 * t.scale)) / 2, -0.55, 0.55));
+    const tilt = (t) => (t.dead ? 0.18 : t.tiltS ?? tiltRaw(t));
     // Boden zum Fahren: zu niedrige Höhlen sind eine Wand
     const driveAt = (t, px) => { const i = clamp(Math.round(px), 0, TW - 1); if (hasCave(i) && t.y - 3 >= cTop[i] + 2 && cBot[i] - cTop[i] < 26 * t.scale) return ground[i]; return tgAt(t, px); };
     const pivot = (t) => { const a = tilt(t); return [t.x + Math.sin(a) * 16 * t.scale, t.y - Math.cos(a) * 16 * t.scale]; };
@@ -436,7 +441,9 @@ export function battle(fx, cfg) {
     function drive(t, dir, dt) {
       if (t.fuel <= 0 || !dir) return false;
       const g0 = tgAt(t, t.x); if (t.y < g0 - 2) return false;
-      let step = dir * SPEED * dt;
+      // sanft anfahren: Tempo steigt in gut 0,2 s auf volle Fahrt, beim Richtungswechsel neu
+      t.spd = t.spdDir === dir ? Math.min(SPEED, (t.spd || 0) + 280 * dt) : 28; if (t.spdDir !== dir) t.pitchV = (t.pitchV || 0) - dir * 2.2; t.spdDir = dir; t.driveT = 0.12;
+      let step = dir * t.spd * dt;
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
       if (T.some((o) => o !== t && !o.dead && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) return false;
@@ -444,10 +451,12 @@ export function battle(fx, cfg) {
       if (t.cpu && climb < -90 && tgAt(t, nx) > hazardY() - 30) return false;   // Computer fährt nicht absichtlich in den Abgrund
       if (slope > 2.4 && climb > 5) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Zu steil!', ink); } return false; }
       t.bump = 0;
-      if (slope > 0) step *= Math.max(0.5, 1 - slope * 0.3);
+      if (slope > 0) step *= Math.max(0.5, 1 - slope * 0.3); else step *= 1 + Math.min(0.35, -slope * 0.25);   // bergab etwas schneller
       const nx2 = clamp(t.x + step, 26, TW - 26);
       if (O.fuel < 99) t.fuel = Math.max(0, t.fuel - Math.abs(nx2 - t.x) / FUEL_PX * (1 + Math.max(0, slope) * 0.6) * fuelCost(t));
+      const yOld = t.y;
       t.roll += (nx2 - t.x) * 0.3; t.snowCap = Math.max(0, (t.snowCap || 0) - Math.abs(nx2 - t.x) * 0.05); t.x = nx2; const g = tgAt(t, t.x); if (t.y > g || g - t.y < 6) t.y = g;
+      t.bobV = (t.bobV || 0) + clamp(t.y - yOld, -6, 6) * 7;   // Federung: Unebenheiten schaukeln den Aufbau
       if (R() < 0.3) parts.push({ x: t.x - dir * 22, y: t.y - 2, vx: -dir * (20 + R() * 30), vy: -20 - R() * 30, t: 0, life: 0.6, kind: 'dust', r: 3 + R() * 3 });
       pickCrates(t); checkMines();
       return true;
@@ -475,6 +484,141 @@ export function battle(fx, cfg) {
       let cx = 0; for (let k = 0; k < 30; k++) { cx = 80 + R() * (TW - 160); if (T.every((t) => Math.abs(t.x - cx) > 70) && dryAt(cx, 20)) break; }
       crates.push({ x: cx, y: -30, fall: true, kind: tier === 'normal' ? kinds[(R() * kinds.length) | 0] : tier, tier, sway: R() * 6 });
       msg = tier === 'gold' ? 'Goldene Kiste!' : tier === 'epic' ? 'Epische Kiste!' : 'Nachschub-Kiste!'; msgT = tier === 'normal' ? 1.1 : 1.6;
+    }
+    // ---------- Bau-Zwerge ----------
+    function dwarfIcon() {
+      const cv = h('canvas.tkdwicon', { width: 44, height: 44 }), c = cv.getContext('2d');
+      c.scale(2, 2); c.lineJoin = 'round'; c.strokeStyle = ink; c.lineWidth = 1.4;
+      c.fillStyle = '#e0483e'; c.beginPath(); c.moveTo(5, 10); c.lineTo(11, 0.8); c.lineTo(17, 10); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f2c9a0'; c.beginPath(); c.arc(11, 12, 4.4, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(6.5, 13); c.quadraticCurveTo(11, 23, 15.5, 13); c.closePath(); c.fill(); c.stroke();
+      return cv;
+    }
+    function nearCrate(t) { let best = null; for (const c of crates) { if (c.gone) continue; if (!best || Math.abs(c.x - t.x) < Math.abs(best.x - t.x)) best = c; } return best; }
+    function nearFoe(t) { let best = null; for (const o of T) { if (o.dead || !isFoe(t, o)) continue; if (!best || Math.abs(o.x - t.x) < Math.abs(best.x - t.x)) best = o; } return best; }
+    function toggleDwarfMenu(show = dwm.hidden) {
+      const t = cur();
+      if (!show || !canAct()) { dwm.hidden = true; return; }
+      if (!panel.hidden) togglePanel(false);
+      const cr = nearCrate(t);
+      const opt = (kind, title, sub, dis) => h('button.tkdwopt', { disabled: !!dis, on: { click: () => { dwm.hidden = true; startBuild(t, kind); } } }, kindIcon(kind), h('span', null, h('b', { text: title }), h('small', { text: dis || sub })));
+      dwm.replaceChildren(
+        h('div.tkdwhead', null, dwarfIcon(), h('span', null, h('b', { text: 'Bau-Zwerge' }), h('small', { text: 'Drei Zwerge springen raus und bauen. Unbegrenzt, einmal pro Zug, kostet keinen Schuss.' })), h('button.icbtn.tkdwx', { 'aria-label': 'Schließen', on: { click: () => toggleDwarfMenu(false) } }, icon('close'))),
+        opt('path', 'Weg zur Kiste', 'Ebener Weg, Brücke über Lücken, Tunnel durch Berge', cr ? null : 'Gerade liegt keine Kiste auf der Karte'),
+        opt('bunker', 'Bunker', 'Dach und Rückwand, vorne eine Schießscharte'),
+        opt('wall', 'Schutzwall', 'Hohe Mauer zwischen dir und dem nächsten Gegner'));
+      dwm.hidden = false;
+    }
+    function kindIcon(kind) {
+      const cv = h('canvas.tkdwk', { width: 72, height: 56 }), c = cv.getContext('2d'); c.scale(2, 2);
+      const soil = map.soil[0], ln = ink; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ln; c.lineWidth = 1.5; c.fillStyle = soil;
+      if (kind === 'path') { c.beginPath(); c.moveTo(1, 26); c.lineTo(1, 18); c.lineTo(8, 18); c.lineTo(28, 12); c.lineTo(35, 12); c.lineTo(35, 26); c.fill(); c.beginPath(); c.moveTo(1, 18); c.lineTo(8, 18); c.lineTo(28, 12); c.lineTo(35, 12); c.stroke(); c.fillStyle = '#e9b44c'; c.fillRect(27, 5, 7, 6); c.strokeRect(27, 5, 7, 6); }
+      else if (kind === 'bunker') { c.beginPath(); c.moveTo(3, 26); c.lineTo(3, 14); c.quadraticCurveTo(18, 2, 33, 14); c.lineTo(33, 18); c.lineTo(27, 18); c.lineTo(27, 14); c.quadraticCurveTo(18, 8, 9, 14); c.lineTo(9, 26); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#4f7cff'; c.fillRect(13, 20, 10, 5); }
+      else { c.beginPath(); c.moveTo(1, 26); c.lineTo(35, 26); c.stroke(); c.beginPath(); c.moveTo(18, 26); c.lineTo(20, 6); c.quadraticCurveTo(24, 3, 28, 6); c.lineTo(30, 26); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#4f7cff'; c.fillRect(4, 20, 10, 5); }
+      return cv;
+    }
+    let build = null;
+    // plant die Änderungen je Spalte: { i, g1, cave }
+    function planBuild(t, kind) {
+      const S = t.scale, out = [], foe = nearFoe(t), dirF = foe ? Math.sign(foe.x - t.x) || 1 : 1;
+      if (inCave(t)) return { err: 'Im Tunnel können die Zwerge nicht bauen' };
+      if (kind === 'wall') {
+        const cx = t.x + dirF * 78 * S, half = 26 * S, gb = gAt(cx);
+        for (let i = Math.round(cx - half); i <= Math.round(cx + half); i++) { if (i < 2 || i >= TW - 2) continue; const u = Math.abs(i - cx) / half, prof = u < 0.45 ? 1 : Math.cos((u - 0.45) / 0.55 * Math.PI / 2); if (ground[i] >= FLOOR - 1 || ground[i] - gb > 60) continue; const g1 = Math.min(ground[i], gb - 84 * S * prof); if (g1 < ground[i] - 0.5) out.push({ i, g1, cave: null }); }
+        if (!out.length) return { err: 'Hier ist kein Boden für eine Mauer' };
+        return { cols: dirF > 0 ? out : out.reverse(), name: 'Schutzwall' };
+      }
+      if (kind === 'bunker') {
+        const inner = 42 * S, outer = 56 * S, roof = t.y - 78 * S;
+        let castle = false; for (let i = Math.round(t.x - outer); i <= Math.round(t.x + outer); i++) if (i < 0 || i >= TW || hasCave(i) || ground[i] < roof + 20) castle = true;
+        for (let i = Math.round(t.x - outer); i <= Math.round(t.x + outer); i++) {
+          if (i < 1 || i >= TW - 1) continue; const dx = i - t.x, a = Math.abs(dx);
+          if (castle) { if (a > inner && ground[i] < FLOOR - 1 && ground[i] - t.y < 60) { const g1 = Math.min(ground[i], t.y - 82 * S); if (g1 < ground[i] - 0.5) out.push({ i, g1, cave: null }); } continue; }
+          const g1 = roof + (a / outer) ** 2 * 12 * S;
+          let cave = null;
+          if (a <= inner) cave = [g1 + 15 * S, ground[i]];
+          else if (Math.sign(dx) === dirF && ground[i] - 24 * S > g1 + 15 * S + 4) cave = [g1 + 15 * S, ground[i] - 24 * S];
+          out.push({ i, g1: Math.min(g1, ground[i]), cave });
+        }
+        return { cols: out, name: castle ? 'Burgmauern' : 'Bunker' };
+      }
+      const cr = nearCrate(t); if (!cr) return { err: 'Keine Kiste da' };
+      const dir = Math.sign(cr.x - t.x) || 1, x0 = t.x + dir * 22 * S, x1 = Math.abs(cr.x - t.x) > 900 ? t.x + dir * 900 : cr.x, y0 = t.y, y1 = clamp(cr.fall ? floorAt(cr.x, cr.y) : cr.y, t.y - 300, t.y + 300);
+      for (let i = Math.round(x0); dir > 0 ? i <= x1 : i >= x1; i += dir) {
+        if (i < 2 || i >= TW - 2) break;
+        const ly = y0 + (y1 - y0) * ((i - x0) / ((x1 - x0) || 1)), g = ground[i];
+        if (g > ly + 2) { if ((g - ly > 40 || g >= FLOOR - 1) && !hasCave(i)) out.push({ i, g1: ly, cave: [ly + 14, g] }); else out.push({ i, g1: ly, cave: null }); }
+        else if (g < ly - 2) { if (ly - g > 70 && !hasCave(i)) out.push({ i, g1: g, cave: [ly - 46 * S, ly] }); else out.push({ i, g1: ly, cave: null }); }
+      }
+      if (!out.length) return { err: 'Der Weg ist schon frei' };
+      return { cols: out, name: 'Weg zur Kiste' };
+    }
+    function startBuild(t, kind) {
+      if (!canAct() || t.bt === turnsDone || build) return;
+      const pl = planBuild(t, kind);
+      if (pl.err) { pop(t.x, t.y - 70, pl.err, ink); return; }
+      t.bt = turnsDone;
+      const n = pl.cols.length, dur = clamp(n / 70, 1.6, 4.5);
+      pl.cols.forEach((c, k) => { c.g0 = ground[c.i]; c.st = 0.9 + (k / n) * dur; });
+      const dir = Math.sign(pl.cols[0].i - t.x) || 1;
+      build = { t, kind, cols: pl.cols, T: 0, dur, fx: t.x, dir, dw: [0, 1, 2].map((k) => ({ x: t.x + (k - 1) * 4, y: t.y - 24 * t.scale, vx: (k - 1) * 70 + dir * 50, vy: -280 - k * 20, ph: 'jump', face: dir, sw: k * 2.1, off: 10 + k * 13, hop: 0 })) };
+      phase = 'build'; syncCtrl(); pop(t.x, t.y - 70, `${pl.name}: los geht's!`, t.p.color);
+    }
+    function buildStep(dt) {
+      const b = build; if (!b) return;
+      b.T += dt; let front = null, open = 0;
+      for (const c of b.cols) {
+        if (c.done) { front = c; continue; }
+        if (b.T < c.st) { open++; continue; }
+        if (!c.started) { c.started = true; if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; } if (c.g1 < c.g0) sBot[c.i] = 0; }
+        const k = clamp((b.T - c.st) / 0.3, 0, 1), e = k * k * (3 - 2 * k);
+        ground[c.i] = c.g0 + (c.g1 - c.g0) * e; front = c;
+        if (k >= 1) c.done = true; else open++;
+        if (R() < 0.04) parts.push({ x: c.i, y: ground[c.i], vx: (R() - 0.5) * 80, vy: -60 - R() * 80, t: 0, life: 0.7, kind: 'chunk', r: 1.5 + R() * 2, rot: R() * 6, c: map.soil[1] });
+      }
+      if (front) b.fx = front.i;
+      const t = b.t, all = !open;
+      for (const d of b.dw) {
+        if (d.ph === 'jump' || d.ph === 'in') {
+          d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+          if (d.ph === 'in') { if (d.vy > 0 && d.y >= t.y - 20 * t.scale) d.ph = 'gone'; continue; }
+          const fl = floorAt(d.x, d.y - 6); if (d.vy > 0 && d.y >= fl) { d.y = fl; d.ph = 'walk'; }
+          continue;
+        }
+        if (d.ph === 'gone') continue;
+        const goal = all ? t.x + (d.off - 22) * 0.6 : b.fx - b.dir * d.off;
+        const dx = goal - d.x, sp = 150;
+        if (Math.abs(dx) > 3) { d.face = Math.sign(dx); d.x += clamp(dx, -sp * dt, sp * dt); d.walk = (d.walk || 0) + dt * 14; d.work = false; }
+        else { d.work = !all; if (all && Math.abs(t.x - d.x) < 26) { d.ph = 'in'; d.vx = (t.x - d.x) * 2.5; d.vy = -230; continue; } }
+        if (d.work) { d.sw += dt * 13; if (R() < 0.06) parts.push({ x: d.x + d.face * 8, y: d.y - 4, vx: d.face * (20 + R() * 60), vy: -60 - R() * 60, t: 0, life: 0.5, kind: 'dust', r: 2.5 }); }
+        const fl = floorAt(d.x, d.y - 12); d.y += (fl - d.y) * Math.min(1, dt * 16); if (d.y > fl + 40) d.y = fl;
+      }
+      if ((all && b.dw.every((d) => d.ph === 'gone')) || b.T > b.dur + 9) {
+        for (const c of b.cols) { if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; } ground[c.i] = c.g1; }
+        build = null; liftTanks();
+        if (!over) { phase = 'aim'; pop(t.x, t.y - 70, 'Fertig gebaut!', t.p.color); syncCtrl(); }
+      }
+    }
+    function drawDwarves(tm) {
+      if (!build) return; const col = build.t.p.color;
+      for (const d of build.dw) {
+        if (d.ph === 'gone') continue;
+        x.save(); x.translate(d.x, d.y); x.scale(d.face || 1, 1); x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = ink; x.lineWidth = 1.5;
+        const air = d.ph === 'jump' || d.ph === 'in', st = air ? 0.6 : Math.sin(d.walk || 0), bob = air ? 0 : Math.abs(st) * -1.2;
+        // Beine
+        x.beginPath(); x.moveTo(-2, -7 + bob); x.lineTo(-2 - st * 3, 0); x.moveTo(2, -7 + bob); x.lineTo(2 + st * 3, 0); x.stroke();
+        // Werkzeug (Schaufel / Hammer im Wechsel)
+        const sw = d.work ? Math.sin(d.sw) * 0.9 - 0.3 : 0.5;
+        x.save(); x.translate(4, -12 + bob); x.rotate(-sw); x.beginPath(); x.moveTo(0, 0); x.lineTo(10, -4); x.stroke(); x.fillStyle = '#9aa3b2'; x.beginPath(); x.ellipse(11.5, -4.5, 3.2, 2.2, -0.4, 0, Math.PI * 2); x.fill(); x.stroke(); x.restore();
+        // Körper
+        x.fillStyle = col; x.beginPath(); x.roundRect(-5, -16 + bob, 10, 10, 3.5); x.fill(); x.stroke();
+        x.fillStyle = '#6b4a2b'; x.fillRect(-5, -9.5 + bob, 10, 2);
+        // Kopf, Bart, Mütze
+        x.fillStyle = '#f2c9a0'; x.beginPath(); x.arc(0, -20 + bob, 4.4, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(-4.2, -19 + bob); x.quadraticCurveTo(1, -9 + bob, 4.4, -19 + bob); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = shade(col, -0.25); x.beginPath(); x.moveTo(-5, -22.5 + bob); x.quadraticCurveTo(-1, -33 + bob, -5 + Math.sin(tm / 260 + d.sw) * 1.5, -35 + bob); x.quadraticCurveTo(3, -31 + bob, 5, -22.5 + bob); x.closePath(); x.fill(); x.stroke();
+        x.restore();
+      }
     }
     function useExtra(t, k) {
       if (!canAct() || !t.ex[k] || t.usedEx) return;
@@ -1139,9 +1283,12 @@ export function battle(fx, cfg) {
     function groundPath() { x.beginPath(); x.moveTo(-40, TH + 40); x.lineTo(-40, ground[0]); for (let i = 0; i < TW; i += 2) x.lineTo(i, ground[i]); x.lineTo(TW + 40, ground[TW - 1]); x.lineTo(TW + 40, TH + 40); x.closePath(); }
     // Höhlen als Teilpfade (mit evenodd werden sie zu Löchern)
     function caveRuns() { const out = []; let a = -1; for (let i = 0; i <= TW; i++) { const c = i < TW && hasCave(i); if (c && a < 0) a = i; else if (!c && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; }
-    function cavePath(runs = caveRuns()) { const e = map.float ? 2.5 : 0; for (const [a, b] of runs) { x.moveTo(a - e, cTop[a]); for (let i = a; i <= b; i += 2) x.lineTo(i, cTop[i]); x.lineTo(b + e, cTop[b]); x.lineTo(b + e, cBot[b] + e * 4); for (let i = b; i >= a; i -= 2) x.lineTo(i, cBot[i] + e * 4); x.lineTo(a - e, cBot[a] + e * 4); x.closePath(); } }
+    const cT = (i) => Math.max(cTop[i], ground[i]);
+    function cavePath(runs = caveRuns()) { const e = map.float ? 2.5 : 0; for (const [a, b] of runs) { x.moveTo(a - e, cT(a)); for (let i = a; i <= b; i += 2) x.lineTo(i, cT(i)); x.lineTo(b + e, cT(b)); x.lineTo(b + e, cBot[b] + e * 4); for (let i = b; i >= a; i -= 2) x.lineTo(i, cBot[i] + e * 4); x.lineTo(a - e, cBot[a] + e * 4); x.closePath(); } }
     // Oberflächenlinie; bei schwebenden Inseln keine senkrechten Striche an den Inselkanten
-    function sline(dy, step = 3) { for (let i = 0; i < TW; i += step) { const y = ground[i] + dy; if (!i || (map.float && Math.abs(ground[i] - ground[i - step]) > 50)) x.moveTo(i, y); else x.lineTo(i, y); } }
+    // Kante mit Höhle daneben (Inselrand, Bunker-Scharte): Linie unterbrechen, die festen Teile zeichnet drawGround extra
+    const brk = (a, b) => Math.abs(ground[a] - ground[b]) > (map.float ? 50 : 20) && (map.float || hasCave(a) || hasCave(b));
+    function sline(dy, step = 3) { for (let i = 0; i < TW; i += step) { const y = ground[i] + dy; if (!i || brk(i - step, i)) x.moveTo(i, y); else x.lineTo(i, y); } }
     function drawCaves() {
       const runs = caveRuns(); if (!runs.length) return;
       x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
@@ -1149,7 +1296,7 @@ export function battle(fx, cfg) {
         // Rückwand der Höhle: dunkle Erde mit weichem Schatten an der Decke
         x.beginPath(); cavePath(runs); x.fillStyle = dark ? 'rgba(8,6,4,.78)' : shade(map.soil[1], -0.45); x.fill();
         x.save(); x.beginPath(); cavePath(runs); x.clip();
-        x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = 16; x.beginPath(); for (const [a, b] of runs) { x.moveTo(a, cTop[a] + 3); for (let i = a; i <= b; i += 3) x.lineTo(i, cTop[i] + 3); } x.stroke();
+        x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = 16; x.beginPath(); for (const [a, b] of runs) { x.moveTo(a, cT(a) + 3); for (let i = a; i <= b; i += 3) x.lineTo(i, cT(i) + 3); } x.stroke();
         x.strokeStyle = dark ? 'rgba(255,255,255,.05)' : 'rgba(255,240,220,.12)'; x.lineWidth = 1.2; x.beginPath(); for (let d = -TH; d < TW; d += 13) { x.moveTo(d, TH); x.lineTo(d + TH, 0); } x.stroke();
         x.restore();
         x.strokeStyle = ink; x.lineWidth = 2.2; x.beginPath(); cavePath(runs); x.stroke();
@@ -1199,7 +1346,7 @@ export function battle(fx, cfg) {
       // Grashalme
       if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
       x.strokeStyle = ink; x.lineWidth = 2.4; x.beginPath(); sline(0); x.stroke();
-      if (map.float) { x.strokeStyle = ink; x.lineWidth = 2.4; x.beginPath(); for (let i = 3; i < TW; i += 3) if (Math.abs(ground[i] - ground[i - 3]) > 50) { const a = Math.min(ground[i], ground[i - 3]), j = ground[i] < ground[i - 3] ? i : i - 3; if (hasCave(j)) { x.moveTo(i - 1.5, a); x.lineTo(i - 1.5, cTop[j]); } } x.stroke(); }
+      { x.strokeStyle = ink; x.lineWidth = 2.4; x.beginPath(); for (let i = 3; i < TW; i += 3) { if (!brk(i - 3, i)) continue; const a = ground[i - 3], b2 = ground[i], j = a < b2 ? i - 3 : i, lo = Math.max(a, b2), hi = Math.min(a, b2), xx = i - 1.5; if (hasCave(j) && cTop[j] < lo) { x.moveTo(xx, hi); x.lineTo(xx, Math.min(lo, Math.max(hi, cTop[j]))); if (cBot[j] < lo) { x.moveTo(xx, cBot[j]); x.lineTo(xx, lo); } } else { x.moveTo(xx, hi); x.lineTo(xx, lo); } } x.stroke(); }
       if (wetK > 0.05) { x.strokeStyle = `rgba(200,230,255,${0.55 * wetK})`; x.lineWidth = 1.4; x.beginPath(); sline(1.5); x.stroke(); }
     }
     function drawProps(tm) {
@@ -1338,7 +1485,7 @@ export function battle(fx, cfg) {
       x.scale(t.scale, t.scale);
       // Schatten
       x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(0, 4, 32, 5, 0, 0, Math.PI * 2); x.fill();
-      x.rotate(tilt(t));
+      x.rotate(tilt(t) + (t.pitch || 0) * 0.02); x.translate(0, (t.bob || 0) * 0.7);
       paintTank(x, { color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.ang - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
       if (t.snowCap > 0.6) { const h2 = t.snowCap, tr = t.body === 'dome' ? 15 : t.body === 'heavy' ? 13 : 11, hw = t.body === 'heavy' ? 28 : 25; x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(120,150,190,.8)'; x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, -13 - tr + 1, tr * 0.8, h2 * 0.55, 0, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.ellipse(-hw + 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.ellipse(hw - 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.fill(); }
       x.restore(); x.restore();
@@ -1518,11 +1665,15 @@ export function battle(fx, cfg) {
       }
       // Panzer fallen / rutschen
       T.forEach((t) => {
+        t.tiltS = t.tiltS == null ? tiltRaw(t) : t.tiltS + (tiltRaw(t) - t.tiltS) * Math.min(1, dt * 11);
+        if (t.driveT > 0) { t.driveT -= dt; if (t.driveT <= 0) { if (t.spd > 50) t.pitchV = (t.pitchV || 0) + t.spdDir * 2.4; t.spd = 0; t.spdDir = 0; } }
+        t.bobV = ((t.bobV || 0) + (-170 * (t.bob || 0) - 11 * (t.bobV || 0)) * dt); t.bob = clamp((t.bob || 0) + t.bobV * dt, -5, 5);
+        t.pitchV = ((t.pitchV || 0) + (-140 * (t.pitch || 0) - 10 * (t.pitchV || 0)) * dt); t.pitch = clamp((t.pitch || 0) + t.pitchV * dt, -3, 3);
         if (Math.abs(t.slide) > 1) { const nx = clamp(t.x + t.slide * dt, 26, TW - 26), up = tgAt(t, t.x) - driveAt(t, nx); if (up > 14) t.slide = 0; else { t.x = nx; t.roll += t.slide * dt * 0.3; } t.slide *= Math.pow(0.04, dt); if (R() < 0.5) parts.push({ x: t.x, y: t.y, vx: -t.slide * 0.1, vy: -20, t: 0, life: 0.5, kind: 'dust', r: 4 }); }
         const g = tgAt(t, t.x);
         if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; } t.fallFrom = Math.min(t.fallFrom, t.y); t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
         else {
-          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead && !t.sandRide) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.fallFrom = null; t.vy = 0; t.sandRide = false; }
+          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead && !t.sandRide) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.bobV = (t.bobV || 0) + Math.min(60, (t.vy || 0) * 0.08); t.fallFrom = null; t.vy = 0; t.sandRide = false; }
           t.y = g;
         }
         t.hurt = Math.max(0, t.hurt - dt * 1.5); t.kick = Math.max(0, (t.kick || 0) - dt * 4);
@@ -1557,7 +1708,7 @@ export function battle(fx, cfg) {
       flames = flames.filter((f) => f.life > 0);
       checkMines();
       if (!over) waterStep(dt);
-      sandStep(dt); waveStep(dt);
+      sandStep(dt); waveStep(dt); buildStep(dt);
       ripples.forEach((q) => { q.t += dt; }); ripples = ripples.filter((q) => q.t < (q.big ? 1.1 : 0.6));
       for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
@@ -1578,7 +1729,7 @@ export function battle(fx, cfg) {
         // Ziel der Kamera: fliegendes Geschoss, sonst der Panzer, der dran ist
         const sh = shells.find((q) => !q.dead && !(q.wait > 0));
         if (sh) camHold = 0;
-        if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : cur().x; camGoal = camClamp(fx2 - VW / 2); }
+        if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : build ? build.fx : cur().x; camGoal = camClamp(fx2 - VW / 2); }
         camX += (camGoal - camX) * Math.min(1, dt * (sh ? 5 : 3));
       }
       x.fillStyle = dark ? '#151821' : '#f1efe8'; x.fillRect(0, 0, C.cw, C.ch);
@@ -1616,6 +1767,7 @@ export function battle(fx, cfg) {
       crates.forEach((c) => drawCrate(c, tm));
       drawAim(tm);
       T.forEach((t) => drawTank(t, tm));
+      drawDwarves(tm);
       drawPools(tm);
       drawHazard(tm);
       shells.forEach((s) => drawShell(s, tm));
