@@ -193,7 +193,8 @@ export function battle(fx, cfg) {
     else if (O.arsenal === 'few') arsenal = ['ball'];
     else if (O.arsenal === 'deck') { const rest = NORMAL_IDS.filter((id) => id !== 'ball').sort(() => R() - 0.5); arsenal = ['ball', ...rest.slice(0, 9)]; }
     else arsenal = NORMAL_IDS.slice();
-    const ammoOf = (id) => (W[id].n === Infinity || O.ammo >= 99 ? Infinity : W[id].n * O.ammo);
+    if (mode.id === 'legend') arsenal = ['ball', ...OP_IDS];   // Modus „Nur Legendär“: Kugel + alle legendären Waffen
+    const ammoOf = (id) => (W[id].n === Infinity || O.ammo >= 99 ? Infinity : mode.id === 'legend' && W[id].op ? (W[id].heal ? 1 : 2) * O.ammo : W[id].n * O.ammo);
 
     // ---------- Panzer ----------
     const T = cfg.players.map((p, i) => {
@@ -254,7 +255,7 @@ export function battle(fx, cfg) {
     }
 
     // ---------- Zustand ----------
-    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [];
+    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], twisters = [], jets = [];
     if (!solo) turn = (R() * N) | 0;
     if (mode.coop) turn = T.findIndex((t) => !t.boss);
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
@@ -540,7 +541,7 @@ export function battle(fx, cfg) {
       dwm.replaceChildren(
         h('div.tkdwhead', null, dwarfIcon(), h('span', null, h('b', { text: 'Bau-Zwerge' }), h('small', { text: 'Drei Zwerge springen raus und bauen. Unbegrenzt, einmal pro Zug, kostet keinen Schuss.' })), h('button.icbtn.tkdwx', { 'aria-label': 'Schließen', on: { click: () => toggleDwarfMenu(false) } }, icon('close'))),
         opt('path', 'Weg zur Kiste', 'Ebener Weg, Brücke über Lücken, Tunnel durch Berge', cr ? null : 'Gerade liegt keine Kiste auf der Karte'),
-        opt('bunker', 'Bunker', 'In die Erde graben: Grube mit Erdwall vorne, nochmal = tiefer'),
+        opt('bunker', 'Bunker', 'Eingegrabener Bunker mit Erddach und Schießscharte vorne, nochmal = tiefer'),
         opt('wall', 'Schutzwall', 'Hohe Mauer zwischen dir und dem nächsten Gegner'));
       dwm.hidden = false;
     }
@@ -556,7 +557,7 @@ export function battle(fx, cfg) {
     // plant die Änderungen je Spalte: { i, g1, cave }
     function planBuild(t, kind) {
       const S = t.scale, out = [], foe = nearFoe(t), dirF = foe ? Math.sign(foe.x - t.x) || 1 : 1;
-      if (inCave(t)) return { err: 'Im Tunnel können die Zwerge nicht bauen' };
+      if (kind !== 'bunker' && inCave(t)) return { err: 'Im Tunnel können die Zwerge nicht bauen' };
       if (kind === 'wall') {
         const cx = t.x + dirF * 78 * S, half = 26 * S, gb = gAt(cx);
         for (let i = Math.round(cx - half); i <= Math.round(cx + half); i++) { if (i < 2 || i >= TW - 2) continue; const u = Math.abs(i - cx) / half, prof = u < 0.45 ? 1 : Math.cos((u - 0.45) / 0.55 * Math.PI / 2); if (ground[i] >= FLOOR - 1 || ground[i] - gb > 60) continue; const g1 = Math.min(ground[i], gb - 84 * S * prof); if (g1 < ground[i] - 0.5) out.push({ i, g1, cave: null }); }
@@ -564,22 +565,35 @@ export function battle(fx, cfg) {
         return { cols: dirF > 0 ? out : out.reverse(), name: 'Schutzwall' };
       }
       if (kind === 'bunker') {
-        // Zwerge graben eine Stellung nach unten: Grube unter dem Panzer, flache Rampe nach hinten zum Rausfahren, Erdwall vorne.
-        // Nochmal drücken = tiefer graben.
-        const back = -dirF, inner = 24 * S, rampF = 22 * S, rampB = 70 * S, wall = 26 * S, depth = 44 * S;
+        // Zwerge graben einen überdachten Bunker nach unten: Grube unter dem Panzer, Erddach darüber,
+        // vorne eine Schießscharte (Lücke zwischen Dach und Erdwall), hinten eine Rampe zum Rausfahren. Nochmal drücken = tiefer graben.
+        const back = -dirF, inner = 24 * S, rampF = 22 * S, rampB = 70 * S, wall = 22 * S, depth = 44 * S, roofB = inner + 20 * S, head = 46 * S;
+        const own = inCave(t), cx0 = Math.round(t.x);
         let base = t.y + depth;
-        for (let i = Math.round(t.x - inner); i <= Math.round(t.x + inner); i++) if (i >= 0 && i < TW && hasCave(i) && cTop[i] > ground[i]) base = Math.min(base, cTop[i] - ROOF - 6);
+        for (let i = Math.round(t.x - inner); i <= Math.round(t.x + inner); i++) if (i >= 0 && i < TW && hasCave(i) && cTop[i] > t.y + 2) base = Math.min(base, cTop[i] - ROOF - 6);
         base = Math.min(base, FLOOR - 24);
         if (base - t.y < 12) return { err: 'Hier ist der Boden zu dünn zum Graben' };
+        const roofY0 = own && hasCave(cx0) ? ground[cx0] : null;   // schon im Bunker: Dach bleibt, wo es ist
         for (let i = Math.round(t.x - inner - rampB - wall); i <= Math.round(t.x + inner + rampB + wall); i++) {
           if (i < 2 || i >= TW - 2 || ground[i] >= FLOOR - 1) continue;
           const dx = i - t.x, side = Math.sign(dx) || 1, a = Math.abs(dx), ramp = side === back ? rampB : rampF;
+          const inOld = own && hasCave(i) && cTop[i] <= t.y + 2 && cBot[i] > ground[i] + ROOF;   // Spalte gehört zum Bunker, in dem der Panzer steht
+          const top = inOld ? cBot[i] : ground[i];   // Boden, von dem aus gegraben wird
           let g1;
           if (a <= inner) g1 = base;
-          else if (a <= inner + ramp) { const u = (a - inner) / ramp; g1 = base + (ground[i] - base) * (u * u * (3 - 2 * u)); }
-          else if (a <= inner + ramp + wall) { const u = (a - inner - ramp) / wall; g1 = ground[i] - Math.sin(u * Math.PI) * (side === back ? 6 : 18) * S; }
+          else if (a <= inner + ramp) { const u = (a - inner) / ramp; g1 = base + (top - base) * (u * u * (3 - 2 * u)); }
+          else if (a <= inner + ramp + wall) { if (own) continue; const u = (a - inner - ramp) / wall; g1 = ground[i] - Math.sin(u * Math.PI) * (side === back ? 6 : 14) * S; }
           else continue;
-          if (hasCave(i) && cTop[i] > ground[i]) g1 = Math.min(g1, cTop[i] - ROOF - 4);
+          if (inOld) g1 = Math.max(g1, cBot[i]);
+          if (hasCave(i) && !inOld && cTop[i] > ground[i]) g1 = Math.min(g1, cTop[i] - ROOF - 4);
+          // Dach: über der Grube und ein Stück über der hinteren Rampe, vorne offen bis zur Schießscharte
+          const roofed = side === back ? a <= roofB : a <= inner;
+          if (roofed) {
+            const dome = Math.cos(Math.min(1, a / roofB) * Math.PI / 2) * 8 * S;
+            const rTop = inOld ? ground[i] : Math.min(ground[i], (roofY0 ?? base - head - ROOF) - dome);
+            if (g1 - (rTop + ROOF) >= 10) { out.push({ i, g1: rTop, cave: [inOld ? cTop[i] : rTop + ROOF, g1] }); continue; }
+          }
+          if (inOld) { if (g1 > cBot[i] + 0.5) out.push({ i, g1: ground[i], cave: [cTop[i], g1] }); continue; }
           if (Math.abs(g1 - ground[i]) > 0.5) out.push({ i, g1, cave: null });
         }
         if (!out.length) return { err: 'Hier können die Zwerge nicht graben' };
@@ -938,7 +952,19 @@ export function battle(fx, cfg) {
       const gx = clamp(Math.floor(px / GC), 0, GW - 1); let gy = clamp(Math.floor(py / GC), 0, GH - 1);
       while (gy >= 0 && (G[gy * GW + gx] || rockAt(gx * GC + 1.5, gy * GC + 1.5))) gy--;
       if (gy < 0) return;
-      G[gy * GW + gx] = v; if (gy < gTop[gx]) gTop[gx] = gy; gMark(gx, gy); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+      grainsOn = true; G[gy * GW + gx] = v; if (gy < gTop[gx]) gTop[gx] = gy; gMark(gx, gy); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+    }
+    // Sand aus Sturm/Tornado: fliegt als Korn und bleibt als echter Sand liegen
+    function sandSpray(px, py, vx, vy) { if (gParts > 1400) return; gParts++; parts.push({ x: px, y: py, vx, vy, t: 0, life: 6, kind: 'grain', v: 1 + ((Math.random() * 4) | 0) }); }
+    function grainSuck(cx, r, n, tw) {
+      if (!grainsOn) return; const a = Math.max(0, Math.floor((cx - r) / GC)), b = Math.min(GW - 1, Math.floor((cx + r) / GC));
+      for (let k = 0; k < n; k++) {
+        const gx = a + ((Math.random() * (b - a + 1)) | 0), gy = gTop[gx]; if (gy >= GH) continue;
+        const id = gy * GW + gx, v = G[id]; if (!v) { gTopCol(gx); continue; }
+        G[id] = 0; GV[id] = 0; gMark(gx, gy); gTopCol(gx); gParts++;
+        const sp = Math.random() < 0.5 ? -1 : 1; parts.push({ x: gx * GC + 1.5, y: gy * GC - 2, vx: sp * (60 + Math.random() * 220) + tw.vx, vy: -380 - Math.random() * 420, t: 0, life: 6, kind: 'grain', v });
+      }
+      gWake(cx - r - 12, cx + r + 12);
     }
     // ---------- Körner-Sand: Zeichnen (ein Pixel je Korn, scharf hochskaliert) ----------
     function gPalette() {
@@ -1074,10 +1100,19 @@ export function battle(fx, cfg) {
       if (w.op && !w.heal) { legT = 3; legC = w.c.length === 7 ? w.c : '#ffd84d'; legHit = false; shake = Math.max(shake, 10); pop(t.x, t.y - 110, `LEGENDÄR: ${w.name}!`, legC); for (let k = 0; k < 26; k++) { const q = R() * Math.PI * 2, sp = 120 + R() * 260; parts.push({ x: mx, y: my, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp, t: 0, life: 0.5 + R() * 0.4, kind: 'spark', c: k % 2 ? legC : '#ffffff', r: 2 }); } }
       shells = [];
       if (w.k === 'beam') { fireBeam(t, mx, my, a, w); }
+      else if (w.k === 'flamer') { jets.push({ t: 0, life: 1.5, o: t, w, acc: 0, tick: 0, ps: [], hit: new Map(), grp: { cap: w.burnCap || 12, hit: new Map() } }); pop(t.x, t.y - 80, 'Feuer frei!', '#ff7a1a'); }
       else if (w.k === 'volley') { for (let k = 0; k < w.shots; k++) { const vv = v; shells.push(mk(mx, my, Math.cos(a) * vv, -Math.sin(a) * vv, w, t, { wait: k * 0.2 })); } }
       else if (w.split) { for (let k = 0; k < w.split; k++) { const d = (k - (w.split - 1) / 2) * w.spread, vv = v * (w.pows ? w.pows[k] : 1); shells.push(mk(mx, my, Math.cos(a + d) * vv, -Math.sin(a + d) * vv, w, t, { wait: w.pows ? k * 0.12 : 0 })); } }
       else shells.push(mk(mx, my, Math.cos(a) * v, -Math.sin(a) * v, w, t));
       phase = 'fly'; settleT = 0; syncCtrl();
+    }
+    // Tintenfeuer = Flammenwerfer: Reichweite hängt von der Kraft ab (ca. 100 bis 320 px)
+    function flameRange(t, pow = t.pow) { return (100 + pow * 2.2) * Math.max(1, t.scale * 0.9); }
+    const FL_G = 950, FL_LIFE = 0.55;   // brennende Tinte ist flüssig: der Strahl biegt sich nach unten
+    function flamePath(t, ang = t.ang, pow = t.pow) {
+      const a = ang * Math.PI / 180, [mx, my] = muzzle(t, ang), sp = flameRange(t, pow) / 0.42; let x0 = mx, y0 = my, vx = Math.cos(a) * sp, vy = -Math.sin(a) * sp; const pts = [];
+      for (let k = 0; k < FL_LIFE * 60; k++) { const dt = 1 / 60; vx *= Math.pow(0.35, dt); vy = vy * Math.pow(0.35, dt) + FL_G * dt; x0 += vx * dt; y0 += vy * dt; pts.push([x0, y0]); if (solidAt(x0, y0)) break; }
+      return pts;
     }
     function fireBeam(t, mx, my, a, w) {
       // Lineal-Laser: geht durch jedes Gelände und trifft jeden Panzer auf seiner Linie
@@ -1116,6 +1151,14 @@ export function battle(fx, cfg) {
           const pts = [], rows = w.rows || 4, half = w.r, y0 = s.y - 14;
           for (let k = 0; k < rows; k++) { const y = y0 + k * 22, l = k % 2 ? s.x + half : s.x - half, r2 = k % 2 ? s.x - half : s.x + half; pts.push([l, y], [r2, y + 8]); }
           erasers.push({ pts, k: 0, x: pts[0][0], y: pts[0][1], o, w, hit: new Map(), cd: new Map(), ang: 0 }); break;
+        }
+        case 'sandstorm': {   // Sandsturm: kleiner Knall, dann weht eine Sandwolke über die Stelle und schüttet echten Sand aus
+          explode(s.x, s.y, w, o, { direct }); pop(s.x, s.y - 60, 'Sandsturm!', '#d9a441');
+          storms.push({ x: s.x, t: 0, life: 2.2, o, w, acc: 0, hit: new Map(), cd: 0 }); break;
+        }
+        case 'tornado': {   // Sandtornado: wandert zum nächsten Gegner, saugt Sand und Panzer hoch, wirft Sand aus
+          booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = Math.max(shake, 12);
+          twisters.push({ x: s.x, y: gAt(s.x), t: 0, life: 4.6, o, w, acc: 0, dig: 0, cd: new Map(), vx: s.vx >= 0 ? 60 : -60, ang: 0 }); break;
         }
         case 'dirt': {
           const sxi = clamp(Math.round(s.x), 0, TW - 1), inTun = hasCave(sxi) && cBot[sxi] < FLOOR - 1 && s.y > cTop[sxi] + 2 && s.y < cBot[sxi] + 8;
@@ -1438,13 +1481,13 @@ export function battle(fx, cfg) {
       if (solo || !foes.length) { later(shoot, 300); return; }
       const tgt = foes.map((q) => ({ q, v: Math.abs(q.x - t.x) * 0.6 + q.hp * 1.2 + (mode.id === 'bounty' && leader() === q ? -120 : 0) + R() * 120 })).sort((a, b) => a.v - b.v)[0].q;
       // Waffe wählen
-      const attack = avail(t).filter((id) => !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine'].includes(id) && !W[id].heal);
+      const attack = avail(t).filter((id) => !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine'].includes(id) && !W[id].heal && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
       let wid = 'ball';
       if (mode.id === 'lotto') wid = t.lotto;
       else {
         const nice = attack.filter((id) => id !== 'ball' && t.ammo[id] !== Infinity);
         if (nice.length && R() < (t.cpu >= 3 ? 0.75 : 0.55)) { nice.sort((a, b) => (W[b].dmg * (W[b].split || W[b].sub || W[b].shots || 1) ** 0.5) - (W[a].dmg * (W[a].split || W[a].sub || W[a].shots || 1) ** 0.5)); wid = nice[(R() * Math.min(4, nice.length)) | 0]; }
-        const ops = attack.filter((id) => W[id].op); if (ops.length && R() < 0.8) wid = ops[0];
+        const ops = attack.filter((id) => W[id].op); if (ops.length && R() < 0.8) wid = ops[(R() * ops.length) | 0];
         if (t.hp < t.hpMax * 0.4 && t.ammo.heal > 0 && R() < 0.4) wid = 'heal';
         const hops = avail(t).filter((id) => W[id].heal); if (hops.length && t.hp < t.hpMax * 0.5) wid = hops[0];
       }
@@ -1453,6 +1496,10 @@ export function battle(fx, cfg) {
       let best = null;
       const tx = tgt.x, ty = tgt.y - 10;
       if (w.k === 'heal' || w.heal) best = { ang: 90, pow: 18, d: 0 };
+      else if (w.k === 'flamer') {   // Flammenwerfer: Winkel und Kraft so wählen, dass der Strahl den Gegner trifft
+        best = { ang: tx > t.x ? 30 : 150, pow: 50, d: 1e9 };
+        for (let ang = tx > t.x ? 0 : 92; ang <= (tx > t.x ? 88 : 180); ang += 4) for (let pow = 10; pow <= 100; pow += 6) { let d = 1e9; for (const [px, py] of flamePath(t, ang, pow)) d = Math.min(d, Math.hypot(px - tx, py - ty)); if (d < best.d) best = { ang, pow, d }; }
+      }
       else if (w.k === 'beam') { const [px, py] = pivot(t); best = { ang: clamp(Math.atan2(py - ty, tx - px) * 180 / Math.PI, 0, 180), pow: 60, d: 0 }; }
       else {
         const left = tx < t.x;
@@ -1862,6 +1909,7 @@ export function battle(fx, cfg) {
       x.strokeStyle = t.p.color; x.lineWidth = 3; x.setLineDash([6, 8]); x.beginPath(); x.moveTo(mx, my); x.lineTo(mx + Math.cos(a) * L, my - Math.sin(a) * L); x.stroke(); x.setLineDash([]);
       let n = t.scope ? 9999 : (wx === 'fog' ? 0 : [0, 22, 55][O.aim] + [0, 18, 40, 110][t.scopeLv]);
       const w = W[t.w];
+      if (w.k === 'flamer') { const pts = flamePath(t); x.strokeStyle = '#ff7a1a'; x.globalAlpha = 0.18; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); x.moveTo(mx, my); pts.forEach(([px, py]) => x.lineTo(px, py)); x.stroke(); x.globalAlpha = 0.6; x.lineWidth = 2; x.setLineDash([4, 6]); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; return; }
       if (w.k === 'beam') { x.strokeStyle = w.c; x.globalAlpha = 0.3; x.lineWidth = 2; x.setLineDash([4, 6]); x.beginPath(); x.moveTo(mx, my); x.lineTo(mx + Math.cos(a) * 1600, my - Math.sin(a) * 1600); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; return; }
       if (n > 0) {
         const r = sim(t, t.ang, t.pow, w); const pts = r.path.slice(0, n);
@@ -1892,7 +1940,7 @@ export function battle(fx, cfg) {
         for (const s of shells) { for (let k = 0; k < 4; k++) stepShell(s, dt / 4); if (!s.dead && !(s.wait > 0) && R() < 0.3) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 10, vy: -8, t: 0, life: 0.7, kind: 'smoke', r: s.sub ? 2.5 : 4 }); if (!s.dead && !(s.wait > 0) && R() < 0.45) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 70 - s.vx * 0.05, vy: (R() - 0.5) * 70 - s.vy * 0.05, t: 0, life: 0.35 + R() * 0.35, kind: 'spark', c: s.w.c, r: 1.4 }); if (!s.dead && !(s.wait > 0)) { s.trail.push([s.x, s.y]); if (s.trail.length > 36) s.trail.shift(); } }
         shells = shells.filter((s) => !s.dead || s.trail.length > 1);
         shells.forEach((s) => { if (s.dead) s.trail.shift(); });
-        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
+        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
         if (!busy) { settleT += dt; if (settleT > 0.55) { phase = 'settle'; shells = []; later(nextTurn, 350); } } else settleT = 0;
       }
       // Panzer fallen / rutschen
@@ -1931,6 +1979,33 @@ export function battle(fx, cfg) {
         if (e.k >= e.pts.length - 1) e.done = true;
       }
       if (erasers.some((e) => e.done)) { erasers = erasers.filter((e) => !e.done); liftTanks(); }
+      // Sandsturm und Sandtornado
+      for (const st of storms) {
+        st.t += dt; const blow = st.t < st.life - 0.5;
+        if (blow) { st.acc += dt * 330; while (st.acc >= 1) { st.acc--; const px = st.x + (R() - 0.5) * 340 - wind * 14; sandSpray(px, Math.min(gAt(px), TH) - 150 - R() * 170, wind * 26 + (R() - 0.5) * 140, 60 + R() * 90); } }
+        st.cd -= dt;
+        if (blow && st.t > 0.35 && st.cd <= 0) { st.cd = 0.3; for (const t of T) { if (t.dead || Math.abs(t.x - st.x) > 175 || t.y < gAt(st.x) - 260) continue; const u = st.hit.get(t) || 0; if (u >= 12) continue; const d = Math.min(3, 12 - u); st.hit.set(t, u + d); dealDamage(t, d, st.o, st.w); t.hurt = Math.max(t.hurt, 0.4); if (!u) pop(t.x, t.y - 70, 'Sand im Getriebe!', '#c08a2e'); } }
+      }
+      if (storms.some((st) => st.t >= st.life)) storms = storms.filter((st) => st.t < st.life);
+      for (const tw of twisters) {
+        tw.t += dt; tw.ang += dt * 9;
+        const foe = T.filter((q) => !q.dead && tw.o && isFoe(tw.o, q)).sort((a, b) => Math.abs(a.x - tw.x) - Math.abs(b.x - tw.x))[0];
+        if (foe) tw.vx += clamp((foe.x - tw.x) * 3, -420, 420) * dt; tw.vx = clamp(tw.vx * Math.pow(0.6, dt), -150, 150);
+        tw.x = clamp(tw.x + tw.vx * dt, 20, TW - 20); tw.y = Math.min(gAt(tw.x), waterY < TH ? Math.max(waterY, -1e9) : TH);
+        shake = Math.max(shake, 3);
+        // Sand und Erde hochsaugen, Sand oben herausschleudern
+        tw.acc += dt * 110; while (tw.acc >= 1) { tw.acc--; const sp = (R() < 0.5 ? -1 : 1); sandSpray(tw.x + sp * (30 + R() * 40), tw.y - 220 - R() * 70, sp * (120 + R() * 260) + tw.vx, -120 - R() * 200); }
+        grainSuck(tw.x, 26, Math.ceil(dt * 260), tw);
+        tw.dig -= dt; const dk = Math.round(tw.x / 24); if (tw.dig <= 0) { tw.dig = 0.3; tw.dug = tw.dug || new Map(); if (tw.y < TH - 20 && (tw.dug.get(dk) || 0) < 2) { tw.dug.set(dk, (tw.dug.get(dk) || 0) + 1); carve(tw.x, tw.y + 6, 13); for (let k = 0; k < 6; k++) parts.push({ x: tw.x + (R() - 0.5) * 20, y: tw.y, vx: (R() - 0.5) * 200, vy: -200 - R() * 300, t: 0, life: 1.1, kind: 'chunk', r: 2 + R() * 3, rot: 0, c: map.soil[1] }); } }
+        tw.cd.forEach((v, t) => tw.cd.set(t, v - dt));
+        for (const t of T) {
+          if (t.dead || t.boss) continue; const dx = t.x - tw.x; if (Math.abs(dx) > 58 || t.y < tw.y - 300 || t.y > tw.y + 40) continue;
+          if (!((tw.cd.get(t) || 0) > 0)) { tw.cd.set(t, 0.35); dealDamage(t, 11, tw.o, tw.w); if (!tw.cd.has('p' + t.p.name)) { tw.cd.set('p' + t.p.name, 1e9); pop(t.x, t.y - 80, 'Wirbel!', '#e0a106'); } }
+          t.fallFrom = t.fallFrom == null ? t.y - 2 : t.fallFrom; t.y -= 1; t.vy = Math.min(t.vy || 0, -240 - R() * 120); t.slide = tw.vx * 1.4 + (dx > 0 ? -1 : 1) * 160;
+        }
+        if (tw.t >= tw.life) { tw.done = true; explode(tw.x, tw.y - 10, { ...tw.w, k: 'std', r: 46, dmg: tw.w.dmg }, tw.o); for (let k = 0; k < 120; k++) { const a = R() * Math.PI * 2, sp = 150 + R() * 350; sandSpray(tw.x + Math.cos(a) * 20, tw.y - 40 - R() * 200, Math.cos(a) * sp, -Math.abs(Math.sin(a)) * sp); } }
+      }
+      if (twisters.some((tw) => tw.done)) twisters = twisters.filter((tw) => !tw.done);
       // Feuer
       for (const f of flames) {
         f.t += dt; f.life -= dt;
@@ -1939,6 +2014,30 @@ export function battle(fx, cfg) {
         for (const t of T) if (!t.dead && Math.abs(t.x - f.x) < 24 * t.scale && Math.abs(t.y - f.y) < 30) { f.acc = (f.acc || 0) + 10 * dt; if (f.acc >= 1) { let d = Math.floor(f.acc); f.acc -= d; if (f.grp) { const u = f.grp.hit.get(t) || 0; d = Math.min(d, f.grp.cap - u); if (d <= 0) continue; f.grp.hit.set(t, u + d); } dealDamage(t, d, f.o, f.w || null); } }   // Feuer einer Salve: höchstens grp.cap Schaden je Panzer
       }
       flames = flames.filter((f) => f.life > 0);
+      // Flammenwerfer: Flammenstrahl aus dem Rohr, Flammen bleiben am Boden liegen und kriechen den Hang hinunter
+      for (const j of jets) {
+        const t = j.o; j.t += dt; const on = j.t < j.life && !t.dead, R0 = flameRange(t), a = t.ang * Math.PI / 180, [mx, my] = muzzle(t);
+        if (on) { t.kick = Math.max(t.kick || 0, 0.25); j.acc += dt * 110; while (j.acc >= 1) { j.acc--; const d = a + (R() - 0.5) * 0.24, sp = R0 / 0.42 * (0.85 + R() * 0.3); j.ps.push({ x: mx, y: my, vx: Math.cos(d) * sp + wind * 4, vy: -Math.sin(d) * sp, t: 0, life: FL_LIFE - 0.04 + R() * 0.08, s: R() }); } }
+        for (const q of j.ps) {
+          q.t += dt; q.vx *= Math.pow(0.35, dt); q.vy = q.vy * Math.pow(0.35, dt) + FL_G * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+          if (q.y > waterY + 2) { q.t = q.life; parts.push({ x: q.x, y: waterY - 4, vx: 0, vy: -50, t: 0, life: 0.8, kind: 'smoke', r: 5 }); continue; }
+          if (solidAt(q.x, q.y)) { q.t = q.life; if (R() < 0.12 && flames.length < 90) flames.push({ x: q.x, y: floorAt(q.x, q.y - 4), life: (1.6 + R() * 0.8) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o: t, w: j.w, t: 0, dir: q.vx > 0 ? 1 : -1, grp: j.grp }); }
+        }
+        j.ps = j.ps.filter((q) => q.t < q.life);
+        j.tick -= dt;
+        if (j.tick <= 0 && j.ps.length) {
+          j.tick = 0.1;
+          for (const q2 of T) {
+            if (q2 === t || q2.dead) continue; const cx = q2.x, cy = q2.y - 12 * q2.scale, rr = 22 * q2.scale;
+            if (!j.ps.some((q) => Math.abs(q.x - cx) < rr + 4 && q.y > cy - rr - 8 && q.y < q2.y + 10)) continue;
+            const dist = Math.hypot(cx - mx, cy - my), per = dist < 140 ? 4.5 : 4.5 - 3 * Math.min(1, (dist - 140) / 200), u = j.hit.get(q2) || 0, d = Math.min(per, j.w.dmg - u);
+            if (d <= 0) continue; j.hit.set(q2, u + d); const done = dealDamage(q2, d, t, j.w); q2.hurt = Math.max(q2.hurt, 0.5);
+            if (!u && done) pop(q2.x, q2.y - 80, 'Brennt!', '#ff7a1a');
+          }
+        }
+        if (!on && !j.ps.length) j.done = true;
+      }
+      if (jets.some((j) => j.done)) jets = jets.filter((j) => !j.done);
       checkMines();
       if (!over) waterStep(dt);
       sandStep(dt); waveStep(dt); buildStep(dt);
@@ -1962,7 +2061,7 @@ export function battle(fx, cfg) {
         // Ziel der Kamera: fliegendes Geschoss, sonst der Panzer, der dran ist
         const sh = shells.find((q) => !q.dead && !(q.wait > 0));
         if (sh) camHold = 0;
-        if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : build ? build.fx : cur().x; camGoal = camClamp(fx2 - VW / 2); }
+        if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : twisters.length ? twisters[0].x : build ? build.fx : cur().x; camGoal = camClamp(fx2 - VW / 2); }
         camX += (camGoal - camX) * Math.min(1, dt * (sh ? 5 : 3));
       }
       x.fillStyle = dark ? '#151821' : '#f1efe8'; x.fillRect(0, 0, C.cw, C.ch);
@@ -1977,6 +2076,15 @@ export function battle(fx, cfg) {
       drawProps(tm);
       drawSnow(tm);
       for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
+      if (jets.length) {   // Flammenstrahl: leuchtende Flammenzungen, innen hell, außen rot
+        x.save(); x.globalCompositeOperation = 'lighter';
+        for (const j of jets) for (const q of j.ps) {
+          const k = q.t / q.life, r = 4 + k * 16 + q.s * 4, al = (1 - k) * 0.55;
+          x.fillStyle = k < 0.25 ? `rgba(255,214,110,${al})` : k < 0.6 ? `rgba(255,${150 - Math.round(k * 80)},40,${al})` : `rgba(220,60,30,${al * 0.8})`;
+          x.beginPath(); x.arc(q.x, q.y, r, 0, Math.PI * 2); x.fill();
+        }
+        x.restore();
+      }
       for (const m of mines) {
         x.save(); x.translate(m.x, m.y); x.lineCap = 'round';
         x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(0, 1, 13, 3, 0, 0, Math.PI * 2); x.fill();
@@ -2005,6 +2113,25 @@ export function battle(fx, cfg) {
       drawPools(tm);
       drawHazard(tm);
       shells.forEach((s) => drawShell(s, tm));
+      for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
+        const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), gy = Math.min(gAt(st.x), TH) - 120;
+        x.save(); x.globalAlpha = Math.max(0, a) * 0.55; const gr = x.createRadialGradient(st.x, gy, 20, st.x, gy, 260); gr.addColorStop(0, dark ? 'rgba(200,160,90,.9)' : 'rgba(226,184,96,.85)'); gr.addColorStop(1, 'rgba(226,184,96,0)'); x.fillStyle = gr; x.fillRect(st.x - 260, gy - 260, 520, 520);
+        x.globalAlpha = Math.max(0, a) * 0.5; x.strokeStyle = '#f5dfa0'; x.lineWidth = 1.6; x.beginPath();
+        for (let k = 0; k < 22; k++) { const ph = (st.t * (160 + k * 9) + k * 53) % 380, sx = st.x - 190 + ph + wind * 4, sy = gy - 140 + ((k * 37) % 260); x.moveTo(sx, sy); x.lineTo(sx + 26 + (k % 3) * 10, sy + 5); }
+        x.stroke(); x.restore();
+      }
+      for (const tw of twisters) {   // Sandtornado: drehender Trichter mit Leuchten
+        const a = Math.min(1, tw.t / 0.4, (tw.life - tw.t) / 0.4), H = 300;
+        x.save(); x.globalAlpha = Math.max(0, a) * 0.32; const gr = x.createRadialGradient(tw.x, tw.y - 140, 10, tw.x, tw.y - 140, 200); gr.addColorStop(0, 'rgba(240,192,96,.9)'); gr.addColorStop(1, 'rgba(240,192,96,0)'); x.fillStyle = gr; x.fillRect(tw.x - 200, tw.y - 340, 400, 400);
+        for (let k = 0; k <= 18; k++) {
+          const h = k / 18, yy = tw.y - h * H, rw = 10 + h * h * 95 + Math.sin(tw.t * 7 + k) * 3, xx = tw.x + Math.sin(tw.t * 2.6 + h * 4) * h * 26;
+          x.globalAlpha = Math.max(0, a) * (0.35 + 0.4 * (1 - h)); x.strokeStyle = k % 3 ? (dark ? '#c9a35c' : '#d9a441') : '#f5dfa0'; x.lineWidth = 3 + h * 3;
+          x.beginPath(); x.ellipse(xx, yy, rw, 5 + rw * 0.16, 0, tw.ang + k, tw.ang + k + Math.PI * 1.3); x.stroke();
+        }
+        x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.max(0, a) * 0.5; x.strokeStyle = '#ffd84d'; x.lineWidth = 2;
+        for (let k = 0; k < 6; k++) { const h = ((tw.t * 0.9 + k / 6) % 1), yy = tw.y - h * H, rw = 10 + h * h * 95; x.beginPath(); x.ellipse(tw.x + Math.sin(tw.t * 2.6 + h * 4) * h * 26, yy, rw, 4 + rw * 0.15, 0, tw.ang * 1.4 + k, tw.ang * 1.4 + k + 2); x.stroke(); }
+        x.restore();
+      }
       for (const e of erasers) {   // Radiergummi zeichnen
         x.save(); x.translate(e.x, e.y - 6); x.rotate(e.ang * 0.15 - 0.35); x.scale(1.5, 1.5);
         x.fillStyle = '#ff9fb0'; x.strokeStyle = ink; x.lineWidth = 2; x.beginPath(); x.roundRect(-26, -16, 52, 26, 6); x.fill(); x.stroke();
@@ -2074,7 +2201,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { flamePath, launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
@@ -2171,6 +2298,8 @@ export function glyph(c, w, S = 64, dark = isDark()) {
   else if (g === 'laser') { c.strokeStyle = col; c.lineWidth = 4; c.globalAlpha = 0.35; c.beginPath(); c.moveTo(3, 26); c.lineTo(29, 6); c.stroke(); c.globalAlpha = 1; c.lineWidth = 1.6; c.strokeStyle = ink; c.stroke(); c.fillStyle = '#f2d16b'; c.save(); c.translate(9, 22); c.rotate(-0.65); c.fillRect(-6, -2, 12, 4); c.strokeRect(-6, -2, 12, 4); c.restore(); }
   else if (g === 'seek') { ball(12, 18, 6); c.beginPath(); c.moveTo(19, 18); c.quadraticCurveTo(25, 10, 28, 20); c.stroke(); c.beginPath(); c.arc(27, 24, 3.5, 0, Math.PI * 2); c.stroke(); }
   else if (g === 'air') { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(4, 9); c.lineTo(28, 6); c.lineTo(10, 14); c.closePath(); c.fill(); c.stroke(); [10, 17, 24].forEach((a, k) => ball(a, 20 + k * 2, 2.6)); }
+  else if (g === 'sandstorm') { c.fillStyle = col; c.globalAlpha = 0.35; c.beginPath(); c.ellipse(16, 15, 13, 9, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = 2.4; c.beginPath(); [[4, 9, 22], [8, 15, 26], [3, 21, 20]].forEach(([a, b, e]) => { c.moveTo(a, b); c.lineTo(e, b); }); c.stroke(); c.fillStyle = '#b8862e'; [[25, 9], [28, 15], [23, 21], [12, 26], [19, 27]].forEach(([a, b]) => c.fillRect(a, b, 2, 2)); }
+  else if (g === 'tornado') { c.strokeStyle = col; c.lineWidth = 2.6; [[5, 27, 6], [8, 21, 9], [11, 15, 11], [15, 9, 13], [20, 5, 0]].forEach(([y0, yy, rw], k) => { if (!rw) return; c.beginPath(); c.ellipse(16 + (4 - k) * 0.8 - 2, yy, rw, 2.6, 0, 0, Math.PI * 2); c.stroke(); }); c.beginPath(); c.moveTo(16, 24); c.lineTo(14, 29); c.stroke(); c.fillStyle = '#b8862e'; [[4, 26], [27, 24], [6, 12], [28, 10]].forEach(([a, b]) => c.fillRect(a, b, 2, 2)); }
   else if (g === 'quake') { c.beginPath(); c.moveTo(2, 20); for (let k = 0; k < 7; k++) c.lineTo(5 + k * 4, k % 2 ? 14 : 26); c.lineTo(30, 20); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke(); }
   else if (g === 'heal') { c.fillStyle = col; c.beginPath(); c.roundRect(5, 10, 22, 12, 6); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillRect(14.5, 12, 3, 8); c.fillRect(12, 14.5, 8, 3); }
   else if (g === 'mine') { c.fillStyle = ink; c.beginPath(); c.arc(16, 22, 9, Math.PI, 0); c.closePath(); c.fill(); c.fillStyle = '#e0483e'; c.beginPath(); c.arc(16, 11, 2.5, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(3, 22); c.lineTo(29, 22); c.stroke(); }
