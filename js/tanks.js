@@ -356,7 +356,7 @@ export function battle(fx, cfg) {
     const dwm = h('div.tkdwm', { hidden: true });   // Bau-Zwerge: Auftrag wählen
     const wrap = h('div.hswrap.tkwrap', null, hud, host, ctrl);
     fx.stage.append(wrap);
-    const C = canvasBox(host), x = C.x;
+    const C = canvasBox(host); let x = C.x;
     const pbar = h('div.tkpbar', { hidden: true });   // Bau-Zwerge selbst malen: Leiste
     host.append(panel, dwm, pbar);
     let U = 1, ox = 0, oy = 0;
@@ -2029,6 +2029,39 @@ export function battle(fx, cfg) {
       if (t.poison > 0 && !t.dead) { x.fillStyle = '#3d3dbd'; for (let k = 0; k < 3; k++) { x.globalAlpha = 0.5; x.beginPath(); x.arc(t.x - 14 + k * 14, t.y - 34 - ((tm / 15 + k * 20) % 30), 3, 0, Math.PI * 2); x.fill(); } x.globalAlpha = 1; }
       if (t.dead && !t.liq) { if (t.burn > 0) { t.burn -= 1 / 60; if (R() < 0.5) parts.push({ x: t.x + (R() - 0.5) * 26, y: t.y - 16, vx: wind * 6 + (R() - 0.5) * 30, vy: -60 - R() * 70, t: 0, life: 0.5 + R() * 0.4, kind: 'ember', r: 1.5 + R() * 2 }); } if (R() < (t.burn > 0 ? 0.3 : 0.12)) parts.push({ x: t.x + (R() - 0.5) * 20, y: t.y - 18, vx: wind * 10, vy: -30, t: 0, life: 1.6, kind: 'smoke', r: 6 + R() * 6 }); }
     }
+    // Pixel-Ebene: Dinge werden in ein kleines Bild (1 Pixel = PXL Weltpunkte, wie Erde und Sand) gezeichnet
+    // und hart vergrößert. So sehen Panzer, Zwerge, Bäume, Kisten im selben Pixel-Look aus wie das Gelände.
+    const PXL = GC; let pxCan = null, pxCtx = null, pxM = null;
+    // harte Kanten: halb durchsichtige Randpixel weg oder ganz deckend, dazu ein dunkler 1-Pixel-Umriss
+    // Explosionen/Rauch: Deckkraft in Stufen und Farben grob gerastert (Pixel-Feuerringe statt weicher Verläufe)
+    function pixBand(w, hh) {
+      const img = pxCtx.getImageData(0, 0, w, hh), u = new Uint32Array(img.data.buffer);
+      for (let i = 0; i < u.length; i++) {
+        const v = u[i]; if (!v) continue; const a = v >>> 24;
+        if (a < 36) { u[i] = 0; continue; }
+        const na = a < 110 ? 0x70 : a < 190 ? 0xb8 : 0xff;
+        u[i] = (na << 24 | (v & 0xe0e0e0) | 0x101010) >>> 0;
+      }
+      pxCtx.putImageData(img, 0, 0);
+    }
+    function pixCrisp(w, hh) {
+      const img = pxCtx.getImageData(0, 0, w, hh), u = new Uint32Array(img.data.buffer), m = pxM, OL = dark ? 0xff120f0b : 0xff2a211b;
+      let any = false;
+      for (let i = 0; i < u.length; i++) { const a = u[i] >>> 24; if (a < 80) { m[i] = 0; u[i] = 0; } else { m[i] = 1; u[i] |= 0xff000000; any = true; } }
+      if (!any) return;
+      for (let yy = 1; yy < hh - 1; yy++) { const r = yy * w; for (let xx = 1; xx < w - 1; xx++) { const i = r + xx; if (m[i]) continue; if (m[i - 1] || m[i + 1] || m[i - w] || m[i + w]) u[i] = OL; } }
+      pxCtx.putImageData(img, 0, 0);
+    }
+    function pix(fn, crisp = true) {
+      const w = Math.ceil(VW / PXL) + 2, hh = Math.ceil(TH / PXL) + 2;
+      if (!pxCan || pxCan.width !== w || pxCan.height !== hh) { pxCan = document.createElement('canvas'); pxCan.width = w; pxCan.height = hh; pxCtx = pxCan.getContext('2d', { willReadFrequently: true }); pxM = new Uint8Array(w * hh); }
+      const main = x, cx0 = Math.floor(camX / PXL);
+      pxCtx.setTransform(1, 0, 0, 1, 0, 0); pxCtx.clearRect(0, 0, w, hh);
+      pxCtx.setTransform(1 / PXL, 0, 0, 1 / PXL, -cx0, 0);
+      x = pxCtx; try { fn(); } finally { x = main; }
+      if (crisp === 'band') pixBand(w, hh); else if (crisp) pixCrisp(w, hh);
+      x.save(); x.imageSmoothingEnabled = false; x.drawImage(pxCan, cx0 * PXL, 0, w * PXL, hh * PXL); x.restore();
+    }
     function drawTag(t, tm) {
       if (t.dead && ((t.liq && t.sinkK > 0.6) || t.burn > 5.6)) return;
       if (wx === 'fog' && t !== cur() && Math.abs(t.x - cur().x) > 420) return;
@@ -2371,18 +2404,8 @@ export function battle(fx, cfg) {
       drawGround();
       drawFallingSand();
       drawGrains();
-      drawProps(tm);
-      drawSnow(tm);
-      for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
-      if (jets.length) {   // Flammenstrahl: leuchtende Flammenzungen, innen hell, außen rot
-        x.save(); x.globalCompositeOperation = 'lighter';
-        for (const j of jets) for (const q of j.ps) {
-          const k = q.t / q.life, r = 4 + k * 16 + q.s * 4, al = (1 - k) * 0.55;
-          x.fillStyle = k < 0.25 ? `rgba(255,214,110,${al})` : k < 0.6 ? `rgba(255,${150 - Math.round(k * 80)},40,${al})` : `rgba(220,60,30,${al * 0.8})`;
-          x.beginPath(); x.arc(q.x, q.y, r, 0, Math.PI * 2); x.fill();
-        }
-        x.restore();
-      }
+      pix(() => {
+        drawProps(tm);
       for (const m of mines) {
         x.save(); x.translate(m.x, m.y); x.lineCap = 'round';
         x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(0, 1, 13, 3, 0, 0, Math.PI * 2); x.fill();
@@ -2403,14 +2426,26 @@ export function battle(fx, cfg) {
         x.fillStyle = '#ff6b8a'; for (let j = 0; j < tr.left; j++) { x.beginPath(); x.arc(-12 + j * 12 + sw, -70 - (j % 2) * 12, 4, 0, Math.PI * 2); x.fill(); }
         x.restore();
       }
+        crates.forEach((c) => drawCrate(c, tm));
+        drawSnow(tm);
+        T.forEach((t) => drawTank(t, tm)); drawDwarves(tm);
+      });
+      for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
+      if (jets.length) {   // Flammenstrahl: leuchtende Flammenzungen, innen hell, außen rot
+        x.save(); x.globalCompositeOperation = 'lighter';
+        for (const j of jets) for (const q of j.ps) {
+          const k = q.t / q.life, r = 4 + k * 16 + q.s * 4, al = (1 - k) * 0.55;
+          x.fillStyle = k < 0.25 ? `rgba(255,214,110,${al})` : k < 0.6 ? `rgba(255,${150 - Math.round(k * 80)},40,${al})` : `rgba(220,60,30,${al * 0.8})`;
+          x.beginPath(); x.arc(q.x, q.y, r, 0, Math.PI * 2); x.fill();
+        }
+        x.restore();
+      }
       if (solo) for (const q of targets) if (!q.hit) drawTarget(q, tm);
-      crates.forEach((c) => drawCrate(c, tm));
       drawAim(tm);
-      T.forEach((t) => drawTank(t, tm));
-      drawDwarves(tm); drawPaint(tm);
+      drawPaint(tm);
       drawPools(tm);
       drawHazard(tm);
-      shells.forEach((s) => drawShell(s, tm));
+      pix(() => shells.forEach((s) => drawShell(s, tm)), false);
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
         const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), gy = Math.min(gAt(st.x), TH) - 120;
         x.save(); x.globalAlpha = Math.max(0, a) * 0.55; const gr = x.createRadialGradient(st.x, gy, 20, st.x, gy, 260); gr.addColorStop(0, dark ? 'rgba(200,160,90,.9)' : 'rgba(226,184,96,.85)'); gr.addColorStop(1, 'rgba(226,184,96,0)'); x.fillStyle = gr; x.fillRect(st.x - 260, gy - 260, 520, 520);
@@ -2447,8 +2482,7 @@ export function battle(fx, cfg) {
       }
       for (const b of beams) { const a = 1 - b.t / 0.6; x.strokeStyle = b.c; x.globalAlpha = a * 0.35; x.lineWidth = b.wide ? 90 : 12; x.beginPath(); x.moveTo(b.x0, b.y0); x.lineTo(b.x1, b.y1); x.stroke(); x.globalAlpha = a; x.lineWidth = b.wide ? 26 : 3; x.strokeStyle = '#fff'; x.stroke(); x.globalAlpha = 1; }
       for (const b of bolts) { const a = 1 - b.t / 0.5; x.strokeStyle = '#ffe27a'; x.globalAlpha = a * 0.4; x.lineWidth = 12; x.beginPath(); b.pts.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); x.globalAlpha = a; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.globalAlpha = 1; }
-      booms.forEach(drawBoom);
-      drawParts();
+      pix(() => { booms.forEach(drawBoom); drawParts(); }, booms.length ? 'band' : false);   // Pixel-Explosionen
       drawWeather(tm, dt);
       drawVignette(x, camX, 0, VW, TH, mood);
       if (legT > 0) { x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = rgba(legC, Math.min(0.14, legT * 0.06)); x.fillRect(camX, 0, VW, TH); x.restore(); }
