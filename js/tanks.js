@@ -1004,7 +1004,7 @@ export function battle(fx, cfg) {
       if (!gCan || (waterY < TH && Math.abs(waterY - (gPaintWY ?? waterY)) > GC)) { gDirty = null; gPaintWY = waterY; gPaint(0, GW - 1, 0, GH - 1); }
       if (gDirty) { const d = gDirty; gDirty = null; gPaint(d[0] - 1, d[1] + 1, d[2] - 1, d[3] + 3); }
       const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
-      x.save(); x.imageSmoothingEnabled = false; x.drawImage(gCan, a, 0, b - a, GH, a * GC, 2.5, (b - a) * GC, GH * GC); x.drawImage(gCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC); x.restore();   // zweimal: deckt die Felskante unter dem Sand ab
+      x.save(); x.imageSmoothingEnabled = false; x.drawImage(gCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC); x.restore();   // gleiches Raster wie die Pixel-Erde: keine Kante
       // Leuchtkante oben auf dem Sand (wie beim Gelände)
       x.save(); x.globalCompositeOperation = 'lighter'; x.lineJoin = 'round'; x.strokeStyle = rgba(mix('#ffe2a0', mood.rim, 0.3), 0.16); x.lineWidth = 9; x.beginPath(); let pen = false;
       for (let gx = a; gx < b; gx++) { const tp = gTop[gx]; if (tp < GH && tp * GC < ground[Math.min(TW - 1, gx * GC + 1)] - 1) { pen ? x.lineTo(gx * GC + 1.5, tp * GC + 1) : x.moveTo(gx * GC + 1.5, tp * GC + 1); pen = true; } else pen = false; }
@@ -1565,9 +1565,10 @@ export function battle(fx, cfg) {
     // Oberflächenlinie; bei schwebenden Inseln keine senkrechten Striche an den Inselkanten
     // Kante mit Höhle daneben (Inselrand, Bunker-Scharte): Linie unterbrechen, die festen Teile zeichnet drawGround extra
     const brk = (a, b) => { if (Math.abs(ground[a] - ground[b]) <= (map.float ? 50 : 20)) return false; if (map.float) return true; const lo = Math.max(ground[a], ground[b]) + 2; return (hasCave(a) && cTop[a] < lo) || (hasCave(b) && cTop[b] < lo); };
-    function sline(dy, step = 3) { const i0 = Math.max(0, Math.floor((camX - 60) / step) * step), i1 = Math.min(TW, camX + VW + 60); for (let i = i0; i < i1; i += step) { const y = ground[i] + dy; if (i === i0 || brk(i - step, i)) x.moveTo(i, y); else x.lineTo(i, y); } }
+    function sline(dy, step = 3) { const i0 = Math.max(0, Math.floor((camX - 60) / step) * step), i1 = Math.min(TW, camX + VW + 60); let pen = false; for (let i = i0; i < i1; i += step) { const y = ground[i] + dy, gx = Math.floor(i / GC); if (grainsOn && gTop[gx] < GH && gTop[gx] * GC < ground[i] - 1) { pen = false; continue; } if (!pen || brk(i - step, i)) x.moveTo(i, y); else x.lineTo(i, y); pen = true; } }
     function drawCaves() {
       const runs = caveRuns(); if (!runs.length) return;
+      if (!map.float) return;   // Höhlen-Rückwand ist jetzt im Pixel-Bild
       x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
       if (!map.float) {
         // Rückwand der Höhle: dunkle Erde mit weichem Schatten an der Decke
@@ -1585,32 +1586,73 @@ export function battle(fx, cfg) {
       }
       x.restore();
     }
-    function drawGround() {
-      let top = TH; for (let i = 0; i < TW; i += 8) top = Math.min(top, ground[i]);
-      const soil = soilCols;
-      const gr = x.createLinearGradient(0, top, 0, TH); gr.addColorStop(0, soil[0]); gr.addColorStop(0.45, soil[1]); gr.addColorStop(1, soil[2]);
-      x.save(); x.beginPath(); x.rect(-60, -60, TW + 120, TH + 120); cavePath(); x.clip('evenodd');   // Höhlen ausschneiden
-      groundPath(); x.fillStyle = gr; x.fill();
-      x.save(); groundPath(); x.clip();
-      // Schichten
-      x.lineWidth = 2;
-      for (let b = 1; b <= 5; b++) {
-        x.strokeStyle = `rgba(255,255,255,${0.06 - b * 0.008})`; x.beginPath();
-        for (let i = vA(6); i < vB(); i += 6) { const y = ground[i] + b * 36 + Math.sin(i / 47 + b * 2) * 6; i > vA(6) ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke();
+
+    // ---------- Erde als Pixel: Gelände im gleichen Zellen-Raster wie Sand und Wasser (GC px je Zelle) ----------
+    let eCan = null, eCtx = null, eImg = null, eU = null, ePal = null, eSG = null, eST = null, eSB = null, eSC = null;
+    const eCov = (gx, i) => grainsOn && gTop[gx] < GH && gTop[gx] * GC < ground[i] - 1;   // Sand liegt auf der Erde: kein Gras darunter
+    const eHex = (c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+    const eU32 = ([r, g, b], a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    const eMixA = (p, q, t) => p.map((v, k) => Math.round(v + (q[k] - v) * t));
+    function ePalette() {
+      const s0 = eHex(soilCols[0]), s1 = eHex(soilCols[1]), s2 = eHex(soilCols[2]), top = eHex(mix(map.top, mood.rim, 0.25)), rim = eHex(mood.rim), cave = eHex(mix(soilCols[2], '#000000', 0.45));
+      const N = 48, soil = [], shades = [0, 0.05, -0.05, 0.09];
+      for (let k = 0; k < N; k++) { const t = k / (N - 1), c = t < 0.45 ? eMixA(s0, s1, t / 0.45) : eMixA(s1, s2, (t - 0.45) / 0.55); soil.push(c); }
+      const sh = (c, f) => (f >= 0 ? eMixA(c, [255, 255, 255], f) : eMixA(c, [0, 0, 0], -f));
+      return { N, soil: soil.map((c) => shades.map((f) => eU32(sh(c, f)))), band: soil.map((c) => eU32(sh(c, 0.07))), stone: soil.map((c) => eU32(sh(c, -0.16))),
+        top: [0, 0.08, -0.08, 0.14].map((f) => eU32(sh(top, f))), topD: [0, 0.06, -0.06, 0.1].map((f) => eU32(sh(eMixA(top, s0, 0.5), f))),
+        rim, cave: [0, 0.04, -0.06, 0.02].map((f) => eU32(sh(cave, f))), caveTop: eU32(sh(cave, -0.25)) };
+    }
+    function eHash(a, b) { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+    let eTop = 0;
+    function ePaintCol(gx) {
+      const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1), g = ground[i], cv = hasCave(i), P = ePal, fl = !!map.float, cov = eCov(gx, i);
+      const st = stones.filter((q) => Math.abs(q.x - (gx * GC + 1.5)) < 9);
+      for (let gy = 0; gy < GH; gy++) {
+        const py = gy * GC + 1.5, id = gy * GW + gx; let c = 0;
+        if (py >= g) {
+          if (cv && py > cTop[i] && py < cBot[i]) { if (!fl) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
+          else {
+            const d = py - g, hh = eHash(gx, gy), v = hh & 3;
+            if (d < 6 && !cov) c = P.top[v]; else if (d < 9 && !cov) c = P.topD[v];
+            else {
+              const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1);
+              const bd = (d + Math.sin(i / 47 + Math.floor(d / 36) * 2) * 6) % 36;
+              c = bd < 2.5 && d < 200 ? P.band[k] : P.soil[k][v];
+              for (const q of st) { const dx = (gx * GC + 1.5 - q.x) / (q.r * 1.4), dy = (py - (g + q.d)) / q.r; if (dx * dx + dy * dy < 1) { c = P.stone[k]; break; } }
+              if (d < 26) { const f = 0.16 * (1 - d / 26), r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 + (P.rim[0] - r0) * f, g0 + (P.rim[1] - g0) * f, b0 + (P.rim[2] - b0) * f].map(Math.round)); }
+              else if (d > 40 && d < 90) { const f = 1 - 0.09 * Math.sin((d - 40) / 50 * Math.PI), r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 * f, g0 * f, b0 * f].map(Math.round)); }
+            }
+          }
+        }
+        eU[id] = c;
       }
-      // Steinchen
-      x.fillStyle = 'rgba(0,0,0,.16)';
-      for (const s of stones) { const y = ground[clamp(Math.round(s.x), 0, TW - 1)] + s.d; if (y < TH) { x.beginPath(); x.ellipse(s.x, y, s.r * 1.4, s.r, 0, 0, Math.PI * 2); x.fill(); } }
-      // Schraffur
-      // vom Himmel angeleuchtete Oberkante (innen)
-      x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 26; x.beginPath(); sline(13, 4); x.stroke();
-      x.strokeStyle = rgba(mood.sky[2], 0.14); x.lineWidth = 8; x.beginPath(); sline(5, 4); x.stroke();
+    }
+    // jedes Bild: geänderte Spalten neu malen (Krater, Bauen, Beben ...)
+    function eSync() {
+      if (!eCan) {
+        eCan = document.createElement('canvas'); eCan.width = GW; eCan.height = GH; eCtx = eCan.getContext('2d'); eImg = eCtx.createImageData(GW, GH); eU = new Uint32Array(eImg.data.buffer);
+        ePal = ePalette(); eSG = new Float32Array(GW).fill(-1); eST = new Float32Array(GW); eSB = new Float32Array(GW); eSC = new Uint8Array(GW);
+        eTop = TH; for (let i = 0; i < TW; i += 8) eTop = Math.min(eTop, ground[i]);
+      }
+      let a = -1, b = -1;
+      for (let gx = 0; gx < GW; gx++) {
+        const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1);
+        const cov = eCov(gx, i) ? 1 : 0;
+        if (eSG[gx] !== ground[i] || eST[gx] !== cTop[i] || eSB[gx] !== cBot[i] || eSC[gx] !== cov) { eSG[gx] = ground[i]; eST[gx] = cTop[i]; eSB[gx] = cBot[i]; eSC[gx] = cov; ePaintCol(gx); if (a < 0) a = gx; b = gx; }
+      }
+      if (a >= 0) eCtx.putImageData(eImg, 0, 0, a, 0, b - a + 1, GH);
+    }
+    function drawGround() {
+      const soil = soilCols;
+      eSync();
+      { const a0 = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b0 = clamp(Math.ceil((camX + VW) / GC) + 1, a0 + 1, GW); x.save(); x.imageSmoothingEnabled = false; x.drawImage(eCan, a0, 0, b0 - a0, GH, a0 * GC, 0, (b0 - a0) * GC, GH * GC); x.restore(); }
+      x.save(); x.beginPath(); x.rect(-60, -60, TW + 120, TH + 120); cavePath(); x.clip('evenodd');
+      x.save(); groundPath(); x.clip();
       // Brandflecken an Einschlägen
       if (sandOn) drawSandLayer();
       for (const q of scorches) { const g2 = x.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r * 1.35); g2.addColorStop(0, dark ? 'rgba(0,0,0,.45)' : 'rgba(45,28,12,.38)'); g2.addColorStop(0.7, dark ? 'rgba(0,0,0,.18)' : 'rgba(45,28,12,.14)'); g2.addColorStop(1, 'rgba(45,28,12,0)'); x.fillStyle = g2; x.fillRect(q.x - q.r * 1.4, q.y - q.r * 1.4, q.r * 2.8, q.r * 2.8); }
       // Tiefe: weicher Schatten unter der Oberfläche
       x.lineJoin = 'round';
-      [[46, 30, 0.1], [80, 40, 0.08]].forEach(([dy, lw, a]) => { x.strokeStyle = `rgba(0,0,0,${a})`; x.lineWidth = lw; x.beginPath(); for (let i = vA(4); i < vB(); i += 4) (i > vA(4) ? x.lineTo(i, ground[i] + dy) : x.moveTo(i, ground[i] + dy)); x.stroke(); });
       // nasser Boden bei Regen
       if (wetK > 0.01) { x.fillStyle = `rgba(20,35,60,${0.2 * wetK})`; x.fillRect(-40, 0, TW + 80, TH + 40); }
       x.restore(); x.restore();
@@ -1619,13 +1661,9 @@ export function battle(fx, cfg) {
       const topC = mix(map.top, mood.rim, 0.35);
       x.lineCap = 'round'; x.lineJoin = 'round';
       x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(mood.rim, 0.1); x.lineWidth = 22; x.beginPath(); sline(0); x.stroke(); x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 9; x.beginPath(); sline(0); x.stroke(); x.globalCompositeOperation = 'source-over';
-      x.strokeStyle = topC; x.lineWidth = 8; x.beginPath(); sline(4); x.stroke();
       if (sandOn) { x.strokeStyle = sandCol()[2]; x.lineWidth = 9; x.beginPath(); sandRunsLine(4); x.stroke(); }
-      x.strokeStyle = mix(topC, '#000000', 0.25); x.lineWidth = 2; x.globalAlpha = 0.6; x.beginPath(); sline(7.5); x.stroke(); x.globalAlpha = 1;
       // Grashalme
       if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
-      x.strokeStyle = mix(mood.rim, '#ffffff', 0.45); x.lineWidth = 2; x.beginPath(); sline(0.2); x.stroke();
-      { x.strokeStyle = rgba(mix(soil[2], '#000000', 0.4), 0.9); x.lineWidth = 2.4; x.beginPath(); for (let i = 3; i < TW; i += 3) { if (!brk(i - 3, i)) continue; const a = ground[i - 3], b2 = ground[i], j = a < b2 ? i - 3 : i, lo = Math.max(a, b2), hi = Math.min(a, b2), xx = i - 1.5; if (hasCave(j) && cTop[j] < lo) { x.moveTo(xx, hi); x.lineTo(xx, Math.min(lo, Math.max(hi, cTop[j]))); if (cBot[j] < lo) { x.moveTo(xx, cBot[j]); x.lineTo(xx, lo); } } else { x.moveTo(xx, hi); x.lineTo(xx, lo); } } x.stroke(); }
       if (wetK > 0.05) { x.strokeStyle = `rgba(200,230,255,${0.55 * wetK})`; x.lineWidth = 1.4; x.beginPath(); sline(1.5); x.stroke(); }
     }
     function drawProps(tm) {
