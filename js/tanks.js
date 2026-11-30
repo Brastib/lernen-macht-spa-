@@ -3,7 +3,7 @@
 // Gelände geht kaputt, Upgrades aus der Garage. battle() spielt eine Partie, tanks() ist das schnelle Duell für Turnier/Duelle.
 import { h, icon, toast } from './ui.js';
 import { FONT, isDark, inkOf, prect, pcirc, shade, canvasBox, chip, rng } from './sketch.js';
-import { WEAPONS, W, CLASSIC, EXTRAS, MAPS, MAP, MODE, garage, findMap, OP_IDS, NORMAL_IDS, STRONG_IDS, OP_MAX } from './tankdata.js';
+import { WEAPONS, W, CLASSIC, EXTRAS, MAPS, MAP, MODE, garage, findMap, OP_IDS, NORMAL_IDS, STRONG_IDS, OP_MAX, SHOT_MAX } from './tankdata.js';
 
 const GRAV = 420, SPEED = 85, FUEL_PX = 1.7;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -465,7 +465,8 @@ export function battle(fx, cfg) {
       const friendly = o && o !== t && o.team === t.team;
       if (o) dmg *= o.dmgMul;
       if (mode.id === 'glass') dmg *= 2;
-      if (w && w.op) { const used = shotHits.get(t) || 0; dmg = Math.min(dmg, OP_MAX - used); if (dmg <= 0) return 0; shotHits.set(t, used + Math.round(dmg)); }
+      // Deckel pro Schuss und Panzer: OP-Waffen höchstens OP_MAX, alle anderen höchstens SHOT_MAX (kein Ein-Schuss-Sieg bei 100 Leben)
+      if (w && !w.heal) { const e = shotHits.get(t) || { u: 0, cap: SHOT_MAX }; if (w.op) e.cap = Math.min(e.cap, OP_MAX); dmg = Math.min(dmg, e.cap - e.u); if (dmg <= 0) return 0; e.u += Math.round(dmg); shotHits.set(t, e); }
       dmg = Math.round(dmg);
       if (t.shield > 0) { const ab = Math.min(t.shield, dmg); t.shield -= ab; dmg -= ab; if (t.shield <= 0) pop(t.x, t.y - 95, 'Schild kaputt', ink); }
       if (dmg <= 0) return 0;
@@ -533,6 +534,7 @@ export function battle(fx, cfg) {
         let dmg = w.dmg * (1 - d / rr) ** 0.7 + 3;
         if (opt.direct === t) dmg = Math.max(dmg, w.dmg * 0.95) + (w.bonus || 0);
         dealDamage(t, dmg, o, w);
+        if (w.spring && !t.dead && !t.boss) { const dir = Math.sign(t.x - cx) || (R() < 0.5 ? -1 : 1); t.fallFrom = t.y - 2; t.y -= 2; t.vy = -w.spring; t.slide = dir * 300 * (1 - d / rr * 0.5); pop(t.x, t.y - 80, 'Hui!', w.c); }
       }
       crates = crates.filter((c) => { const hit = !c.fall && Math.hypot(c.x - cx, c.y - 12 - cy) < r + 10; if (hit) { debris(c.x, c.y - 12, 8, 0.6); pop(c.x, c.y - 40, 'Kiste kaputt', ink); } return !hit; });
       if (solo) for (const q of targets) if (!q.hit && Math.hypot(q.x - cx, q.y - (q.air ? 0 : 30) - cy) < r + 22) { q.hit = true; pop(q.x, q.y - 60, 'Treffer!', '#2f9e5b'); sparkle(q.x, q.y - 30, '#f2b632'); }
@@ -602,7 +604,7 @@ export function battle(fx, cfg) {
     function impact(s, direct) {
       const w = s.w, o = s.o; s.dead = true;
       switch (w.k) {
-        case 'cluster': explode(s.x, s.y, { ...w, r: 26, dmg: 14 }, o, { direct }); spawnSubs(s, w.sub, { vx: (f) => f * 360 + (R() - 0.5) * 40, vy: () => -240 - R() * 160, y: () => s.y - 8 }); break;
+        case 'cluster': { explode(s.x, s.y, w, o, { direct }); for (let k = 1; k <= w.steps; k++) for (const dir of [-1, 1]) { const px = clamp(s.x + dir * k * w.gap, 10, TW - 10); fxLater(() => explode(px, gAt(px) - 4, { ...w, r: w.r - k * 2 }, o), 170 * k); } break; }   // Dominoknall: läuft links und rechts über den Boden
         case 'air': {
           booms.push({ x: s.x, y: s.y, r: 18, t: 0, c: w.c }); pop(s.x, s.y - 40, w.op ? `${w.name}!` : 'Luftpost!', w.c);
           spawnSubs(s, w.sub, { x: (f) => s.x + f * (w.wide || 230) - wind * 20, y: () => -40, vx: () => wind * 30, vy: () => 60, wait: (k) => 0.5 + k * 0.16 });
@@ -619,7 +621,7 @@ export function battle(fx, cfg) {
           for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) { const u = Math.abs(i - s.x) / 22, hh = 160 * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3); ground[i] = Math.max(OFF + 50, Math.min(ground[i], gAt(s.x) - hh)); }
           debris(s.x, s.y, 12, 0.6); liftTanks(); break;
         }
-        case 'fire': explode(s.x, s.y, { ...w, dmg: 10 }, o, { direct }); for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: gAt(s.x), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1 }); break;
+        case 'fire': { explode(s.x, s.y, { ...w, dmg: 10 }, o, { direct }); const grp = { cap: w.burnCap || 28, hit: new Map() }; for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: gAt(s.x), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1, grp }); break; }
         case 'heal': heal(s.x, s.y, w); break;
         case 'quake': {
           booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = 24; carve(s.x, s.y, 26);
@@ -1306,9 +1308,9 @@ export function battle(fx, cfg) {
       T.forEach((t) => {
         if (Math.abs(t.slide) > 1) { const nx = clamp(t.x + t.slide * dt, 26, TW - 26), up = gAt(t.x) - gAt(nx); if (up > 14) t.slide = 0; else { t.x = nx; t.roll += t.slide * dt * 0.3; } t.slide *= Math.pow(0.04, dt); if (R() < 0.5) parts.push({ x: t.x, y: t.y, vx: -t.slide * 0.1, vy: -20, t: 0, life: 0.5, kind: 'dust', r: 4 }); }
         const g = gAt(t.x);
-        if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; } t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
+        if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; } t.fallFrom = Math.min(t.fallFrom, t.y); t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
         else {
-          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { op: true } : null); } t.fallFrom = null; t.vy = 0; }
+          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.fallFrom = null; t.vy = 0; }
           t.y = g;
         }
         t.hurt = Math.max(0, t.hurt - dt * 1.5); t.kick = Math.max(0, (t.kick || 0) - dt * 4);
@@ -1318,7 +1320,7 @@ export function battle(fx, cfg) {
         f.t += dt; f.life -= dt;
         const l = gAt(f.x - 3), r = gAt(f.x + 3); f.x = clamp(f.x + (l > r ? -1 : r > l ? 1 : f.dir * 0.3) * 40 * dt, 2, TW - 2); f.y = gAt(f.x);
         if (R() < 0.2) parts.push({ x: f.x, y: f.y - 6, vx: wind * 10, vy: -40, t: 0, life: 0.7, kind: 'smoke', r: 3 });
-        for (const t of T) if (!t.dead && Math.abs(t.x - f.x) < 24 * t.scale && Math.abs(t.y - f.y) < 30) { f.acc = (f.acc || 0) + 10 * dt; if (f.acc >= 1) { dealDamage(t, Math.floor(f.acc), f.o, f.w || null); f.acc -= Math.floor(f.acc); } }
+        for (const t of T) if (!t.dead && Math.abs(t.x - f.x) < 24 * t.scale && Math.abs(t.y - f.y) < 30) { f.acc = (f.acc || 0) + 10 * dt; if (f.acc >= 1) { let d = Math.floor(f.acc); f.acc -= d; if (f.grp) { const u = f.grp.hit.get(t) || 0; d = Math.min(d, f.grp.cap - u); if (d <= 0) continue; f.grp.hit.set(t, u + d); } dealDamage(t, d, f.o, f.w || null); } }   // Feuer einer Salve: höchstens grp.cap Schaden je Panzer
       }
       flames = flames.filter((f) => f.life > 0);
       checkMines();
