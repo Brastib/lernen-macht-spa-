@@ -387,6 +387,23 @@ export async function lookup(l, q) {
   }
   return null;
 }
+// Deutsch -> Englisch für den Übersetzen-Modus: { list: ['house', 'building'], noun, base }
+export async function translateDeEn(w) {
+  const hit = await lookup('de', w);
+  if (!hit) return null;
+  const [, , , pos, mean] = hit.entry;
+  const out = [];
+  for (const m of mean) {
+    for (let x of m.split(/[,;]/)) {
+      x = x.replace(/\([^)]*\)|\[[^\]]*\]|…/g, '').replace(/^\s*to\s+/i, '').replace(/^(a|an|the)\s+/i, '').trim();
+      if (!x || x.length > 28 || /^(abbreviation|alternative|plural|inflection|form) /i.test(x) || out.includes(x)) continue;
+      out.push(x);
+    }
+    if (out.length >= 3) break;
+  }
+  return { list: out, noun: pos[0] === 'Nomen' || pos[0] === 'Name', base: hit.from ? hit.key : null };
+}
+
 // Wörter, die so anfangen (zum Durchblättern beim Tippen)
 export function prefixWords(sp, q, n = 8) {
   const lo = q.trim().toLowerCase();

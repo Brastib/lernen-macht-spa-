@@ -166,7 +166,7 @@ const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b,
 export function exact(v) {
   if (Number.isInteger(v) || Math.abs(v) > 1e9 || Math.abs(v) < 1e-6) return null;
   const fr = ratio(v, 10000);
-  if (fr) return fr.d === 1 ? null : { kind: 'frac', n: fr.n, d: fr.d };
+  if (fr) return fr.d === 1 || String(Math.abs(fr.n)).length + String(fr.d).length > 10 ? null : { kind: 'frac', n: fr.n, d: fr.d };
   const sq = ratio(v * v, 1000);
   if (sq && sq.n <= 1e6) {
     let r = sq.n * sq.d, k = 1;                         // √(p/q) = √(p·q) / q
@@ -573,6 +573,7 @@ export function sciCalc(root, { compact = false, focus = true } = {}) {
       resBox.append(renderRow(ex ? exactTree(ex) : decTree(result, eng), null, 'nrow.nout'));
       if (ex) resBox.append(h('span.nalt', { text: '≈ ' + numText(result) }));
     }
+    fitBoxes();
     // Cursor sichtbar halten
     const c = exprBox.querySelector('.ncur');
     if (c) {
@@ -580,6 +581,27 @@ export function sciCalc(root, { compact = false, focus = true } = {}) {
       if (cr.right > er.right - 8) exprBox.scrollLeft += cr.right - er.right + 24;
       else if (cr.left < er.left + 8) exprBox.scrollLeft -= er.left - cr.left + 24;
     } else exprBox.scrollLeft = 0;
+  }
+  // Feste Größe: hohe Rechnungen (Brüche in Brüchen) und lange Ergebnisse werden kleiner geschrieben,
+  // die Anzeige wächst nie – nichts springt beim Tippen.
+  function fitBoxes() {
+    const shrink = (box, el, fitWidth) => {
+      el.style.fontSize = '';
+      if (!el.isConnected || !box.clientHeight) return;
+      for (let f = 1, k = 0; k < 8; k++) {
+        const tooHigh = el.offsetHeight > box.clientHeight - 6;
+        const tooWide = fitWidth && el.scrollWidth > box.clientWidth;
+        if (!tooHigh && !tooWide) break;
+        f *= Math.max(.55, Math.min(tooHigh ? (box.clientHeight - 6) / el.offsetHeight : 1, tooWide ? box.clientWidth / el.scrollWidth : 1)) * .97;
+        if (f < .4) f = .4;
+        el.style.fontSize = f + 'em';
+        if (f === .4) break;
+      }
+    };
+    const main = exprBox.firstElementChild;
+    if (main) shrink(exprBox, main, false);
+    const out = resBox.querySelector('.nout');
+    if (out) shrink(resBox.querySelector('.nalt') ? { clientHeight: resBox.clientHeight - 16, clientWidth: resBox.clientWidth } : resBox, out, true);
   }
   // Antippen setzt den Cursor
   exprBox.addEventListener('pointerdown', (e) => {
