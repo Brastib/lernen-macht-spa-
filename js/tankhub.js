@@ -5,7 +5,7 @@ import { isDark, inkOf, rng } from './sketch.js';
 import { battle, paintTank, glyph } from './tanks.js';
 import { editMap } from './tankedit.js';
 import { recordDuel, recordCpu, recordScore } from './profiles.js';
-import { WEAPONS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
+import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
 
 const TEAM_NAMES = ['Blau', 'Rot', 'Grün', 'Gelb'];
 const TEAM_COL = ['#4f7cff', '#ff6b5a', '#2fbf71', '#f2b632'];
@@ -44,6 +44,11 @@ export function tankHub(openFx, players, me) {
   function go(d, abs) { step = Math.max(0, Math.min(STEPS.length - 1, abs != null ? abs : step + d)); store.set('tkStep', step); render(); fx.stage.scrollTop = 0; }
   const mapName = () => (lob.map === 'random' || !findMap(lob.map) ? 'Zufallskarte' : findMap(lob.map).name);
   const kindName = () => (lob.ranked === false ? 'Freundschaftsspiel' : 'Rangspiel');
+  // Klasse wählen (nur im Bosskampf)
+  function clsBtn(r) {
+    const cl = CLS[r.cls || ''] || CLS[''];
+    return h('button.tkrtype.tkrcls' + (r.cls ? '.on' : ''), { title: cl.d, on: { click: (e) => menu(e.currentTarget, CLASSES.map((c) => ({ label: c.id ? `${c.name}: ${c.shots === 1 ? '1 Aktion' : `${c.shots} Aktionen`}` : c.name, icon: c.id === 'medic' ? 'heart' : c.id === 'sniper' ? 'target' : c.id === 'rocket' ? 'bomb' : c.id === 'assassin' ? 'sword' : c.id ? 'star' : 'game', onClick: () => { r.cls = c.id; saveLob(); render(); } }))) } }, h('span', { text: cl.id ? cl.name : 'Klasse wählen' }), icon('chev-down'));
+  }
   function playTab(body) {
     const mode = MODE[lob.mode] || MODE.ffa;
     const solo = mode.kind === 'solo';
@@ -67,7 +72,7 @@ export function tankHub(openFx, players, me) {
       list.append(h('div.tkrrow', null,
         h('span.gdot', { style: { background: r.color } }), h('b.tkrname', { text: r.name }),
         !r.cpu && Object.values(g.up).some(Boolean) ? h('span.tkuptag', { title: 'Hat Upgrades aus der Garage' }, icon('arup'), h('span', { text: String(Object.values(g.up).reduce((a, b) => a + b, 0)) })) : null,
-        solo ? null : typeBtn,
+        mode.coop ? clsBtn(r) : null, solo ? null : typeBtn,
         lob.roster.length > (solo ? 1 : 2) || (mode.coop && lob.roster.length > 1) ? h('button.icbtn.tkrdel', { 'aria-label': `${r.name} entfernen`, on: { click: () => { lob.roster.splice(k, 1); saveLob(); render(); } } }, icon('close')) : null));
     });
     if (mode.coop) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#e0a106' } }), h('b.tkrname', { text: 'Riesenpanzer' }), h('span.tkrnote', { text: 'Computer, viel Leben, doppelte Munition' })));
@@ -113,6 +118,11 @@ export function tankHub(openFx, players, me) {
     body.append(h('div.tkchips', null, ...WEATHER.map((w) => h('button.tkchip' + (w.id === lob.weather ? '.on' : ''), { title: w.d, on: { click: () => { lob.weather = w.id; saveLob(); go(+1); } } }, h('b', { text: w.name }), h('small', { text: w.d })))));
     } else if (id === 'rules') {
       head('Regeln', 'Alles hat gute Standardwerte. Ändern ist freiwillig.');
+      if (mode.coop) {
+        body.append(h('h3.tksec', { text: 'Klassen' }), h('p.tksizehint', { text: 'Jeder sucht sich eine Klasse aus. Die Klasse bestimmt Waffen und wie viele Aktionen man pro Zug hat. Die Boss-Karte ist deutlich größer.' }));
+        body.append(h('div.tkroster', null, ...lob.roster.map((r) => { const cl = CLS[r.cls || ''] || CLS['']; return h('div.tkrrow.tkclsrow', null, h('span.gdot', { style: { background: r.color } }), h('b.tkrname', { text: r.name }), clsBtn(r), h('span.tkrnote', { text: cl.d })); })));
+        body.append(h('h3.tksec', { text: 'Optionen' }));
+      }
       if (mode.teams) {
         body.append(h('h3.tksec', { text: 'Teams' }));
         body.append(h('div.tkroster', null, ...lob.roster.map((r) => h('div.tkrrow', null, h('span.gdot', { style: { background: r.color } }), h('b.tkrname', { text: r.name }),
@@ -205,7 +215,7 @@ export function tankHub(openFx, players, me) {
     render(); if (!id) fx.stage.scrollTop = scroll;
   }
   function buildCfg(mode, mapId, weather, roster, opts) {
-    const players = roster.map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: r.team ?? 0 }));
+    const players = roster.map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: r.team ?? 0, cls: mode.coop ? r.cls || '' : '' }));
     if (mode.coop) players.push({ name: 'Riesenpanzer', color: '#e0a106', cpu: Math.min(4, (opts.cpu || 2) + 1), boss: true, team: 1 });
     return { players, mode: mode.id, map: mapId, weather, opts };
   }
@@ -428,13 +438,15 @@ export function tankHub(openFx, players, me) {
   // ---------- Waffenbuch ----------
   function armsTab(body) {
     const best = store.get('tkTargetBest', 0);
-    body.append(h('div.ghero.tkligahero', null, h('span.gheroic', null, icon('bomb')), h('div.gherotx', null, h('b', { text: `${WEAPONS.filter((w) => !w.op).length} Waffen, ${WEAPONS.filter((w) => w.op).length} OP-Waffen und ${EXTRAS.length} Extras` }), h('small', { text: `Kisten bringen Nachschub. Ein Extra pro Zug.${best ? ` Zielscheiben-Rekord: ${best} Schüsse.` : ''}` }))));
+    body.append(h('div.ghero.tkligahero', null, h('span.gheroic', null, icon('bomb')), h('div.gherotx', null, h('b', { text: `${WEAPONS.filter((w) => !w.op && !w.cls).length} Waffen, ${CLASSES.length - 1} Klassen, ${WEAPONS.filter((w) => w.op).length} OP-Waffen und ${EXTRAS.length} Extras` }), h('small', { text: `Kisten bringen Nachschub. Ein Extra pro Zug.${best ? ` Zielscheiben-Rekord: ${best} Schüsse.` : ''}` }))));
     const card = (w) => {
       const cv = h('canvas', { width: 96, height: 96 }); glyph(cv.getContext('2d'), w, 96, isDark());
       return h('div.tkarm' + (w.op ? '.op' : ''), null, cv, h('div.tkarmtx', null, h('b', { text: w.name }), h('small', { text: w.d }),
         h('span.tkstats', null, w.dmg > 0 ? h('em', { text: w.op ? `bis ${Math.min(50, w.dmg)} Schaden` : `Schaden ${w.dmg}` }) : w.dmg < 0 ? h('em', { text: `Heilt ${-w.dmg}` }) : null, w.r && !w.heal ? h('em', { text: `Radius ${w.r}` }) : null, h('em', { text: w.op ? 'Goldene Kiste' : w.n === Infinity ? 'immer' : `${w.n}× pro Spiel` }))));
     };
-    body.append(h('div.tkarms', null, ...WEAPONS.filter((w) => !w.op).map(card)));
+    body.append(h('div.tkarms', null, ...WEAPONS.filter((w) => !w.op && !w.cls).map(card)));
+    body.append(h('h3.tksec', { text: 'Klassen (nur im Bosskampf, in den Regeln wählen)' }));
+    for (const c of CLASSES.slice(1)) body.append(h('div.tkclsbook', null, h('b', { text: c.name }), h('small', { text: c.d })), h('div.tkarms', null, ...c.ars.map((id) => card(W[id]))));
     body.append(h('h3.tksec', { text: 'Kisten' }), h('div.tkarms', null,
       h('div.tkarm', null, h('span.tkexic.tkcrate', null, icon('boxes')), h('div.tkarmtx', null, h('b', { text: 'Nachschub-Kiste' }), h('small', { text: 'Leben, ein Extra oder Munition für eine Waffe.' }))),
       h('div.tkarm.epic', null, h('span.tkexic.tkcrate', null, icon('boxes')), h('div.tkarmtx', null, h('b', { text: 'Epische Kiste (lila)' }), h('small', { text: 'Zwei starke Waffen, aber keine OP-Waffe.' }))),
