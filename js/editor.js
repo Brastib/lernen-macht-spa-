@@ -1,6 +1,7 @@
 // Schreib-Ansicht: mit Apple Pencil (oder Finger) auf Blätter und Scans schreiben.
 import * as db from './db.js';
 import { fillHit } from './paper.js';
+import { SHEET_GAP, SHEET_P, isSheets, sheetsHeight, sheetCountOf, sheetIndex, sheetTop, drawPageBg, flowLines } from './paper.js';
 import { PAGE_W, A4_H, drawPaper, drawStroke, drawStrokes, drawMarkerLayer, renderPage, pageHeight, blobToImage, paperLines, fitText, lhOf, lineHeight, textWidthMax, FONT } from './paper.js';
 import { makeTool, drawTool, hitTool, findEdge, snapPoint, niceAngle, niceRadius, magnetTool, TOOL_NAMES, KNOB_OFF, MM } from './tools.js';
 import { menu, sheet, h as el, toast, busy, promptSheet, shareReady, zoomBar } from './ui.js';
@@ -41,7 +42,13 @@ let gridAssist = true;       // Karo-Hilfe: Lineal und gerade Striche rasten an 
 try { const f = localStorage.getItem('fingerDraws'); if (f !== null) fingerDraws = f === '1'; } catch (e) { /* egal */ }
 try { const g = localStorage.getItem('gridAssist'); if (g !== null) gridAssist = g === '1'; } catch (e) { /* egal */ }
 // Linien des Papiers, an denen die Karo-Hilfe einrastet (oder null)
-const assistLines = () => (page && page.kind === 'blank' && gridAssist ? paperLines(page.paper) : null);
+// Bei A4-Seiten beginnen die Linien auf jedem Blatt neu: y = Stelle, um die es geht.
+const assistLines = (y = 0) => (page && page.kind === 'blank' && gridAssist ? sheetLines(paperLines(page.paper), y) : null);
+function sheetLines(L, y) {
+  if (!L || !isSheets(page)) return L;
+  const t = sheetTop(y);
+  return { gx: L.gx, gy: L.gy ? [L.gy[0], L.gy[1] + t] : null };
+}
 
 export async function openEditor(p, { onClose } = {}) {
   if (split) endSplit(false);
@@ -77,7 +84,21 @@ async function close() {
   rememberView();
   if (split) withPane(1 - pane, () => { saves.push(flushSave()); rememberView(); });
   await Promise.all(saves);
-  const closed = usedSplit ? null : page;   // null: Bibliothek erneuert alle Vorschaubilder
+  // A4-Seiten: Beim Verlassen wird jedes Blatt mit Inhalt eine eigene Seite (direkt dahinter im Heft)
+  let splitDone = false, made = 0;
+  try {
+    const { splitPage } = await import('./sheetsplit.js');
+    const jobs = [[page, strokes]];
+    if (split) withPane(1 - pane, () => jobs.push([page, strokes]));
+    for (const [pg, list] of jobs) {
+      if (!pg || !isSheets(pg) || sheetCountOf(pageHeight(pg)) < 2) continue;
+      busy(true, 'Blätter werden zu einzelnen Seiten …');
+      made += await splitPage(pg, list); splitDone = true;
+    }
+  } catch (err) { console.warn(err); toast('Aufteilen in einzelne Seiten hat nicht geklappt: ' + err.message, 4000); }
+  busy(false);
+  if (made) toast(made === 1 ? 'Das zweite Blatt ist jetzt eine eigene Seite im Heft.' : `Die Blätter sind jetzt ${made + 1} einzelne Seiten im Heft.`, 3000);
+  const closed = usedSplit || splitDone ? null : page;   // null: Bibliothek erneuert alle Vorschaubilder
   if (split) endSplit(false);
   if (LP.on) lpShow(false);
   import('./fcalc.js').then((m) => m.hideFloatCalc());
@@ -364,10 +385,64 @@ $('edShare').addEventListener('click', (e) => {
     { label: 'Name und Datum einsetzen', icon: 'text', onClick: stampName },
     { label: 'Namen ändern', icon: 'edit', onClick: () => { try { localStorage.removeItem('myName'); } catch (err) { /* egal */ } stampName(); } },
     { label: 'Stichworte für die Suche …', icon: 'search', onClick: tagsFlow },
+    ...(page && page.kind === 'blank' ? ['sep',
+      { label: (isSheets(page) ? '✓ ' : '') + 'A4-Seiten untereinander', icon: 'page', onClick: () => setFlow('a4') },
+      { label: (!isSheets(page) ? '✓ ' : '') + 'Endlose Seite (ohne Seitenränder)', icon: 'page', onClick: () => setFlow('endless') },
+      ...(isSheets(page) ? [
+        { label: 'Neue A4-Seite unten anhängen', icon: 'plus', onClick: addSheet },
+        ...(sheetCountOf(pageHeight(page)) > 1 ? [{ label: 'Letzte leere Seite entfernen', icon: 'trash', onClick: dropSheet }] : []),
+      ] : [])] : []),
     'sep',
     { label: 'Als Papierflieger falten', icon: 'plane', onClick: planeFlow },
   ]);
 });
+// ---------- A4-Seiten / endlose Seite ----------
+function setFlow(mode) {
+  if (!page || page.kind !== 'blank') return;
+  finishStroke(); commitText();
+  if ((mode === 'a4') === isSheets(page)) return;
+  if (mode === 'a4') {
+    const b = contentBottom();
+    const n = Math.max(1, sheetIndex(b) + 1);
+    // Steht etwas genau im Spalt zwischen zwei Blättern? Dann ehrlich Bescheid sagen.
+    let inGap = false;
+    for (const st of strokes) {
+      const p = st.pts || [];
+      for (let i = 1; i < p.length && !inGap; i += 3) { const r = p[i] - sheetTop(p[i]); if (r > A4_H && st.tool !== 'text') inGap = true; }
+    }
+    setSheets(n);
+    redrawInk(); changed();
+    toast(inGap ? 'Jetzt A4-Seiten. Ein paar Striche liegen genau auf einer Seitengrenze – mit dem Lasso kannst du sie verschieben.' : 'Jetzt A4-Seiten untereinander. Unten kommt automatisch ein neues Blatt dazu.', 4500);
+  } else {
+    page.flow = 'endless';
+    db.updatePage(page.id, { flow: 'endless', h: pageHeight(page) }).catch((e) => console.warn(e));
+    page.h = pageHeight(page);
+    const sc = $('edScroll'), top = sc.scrollTop;
+    layout(true); sc.scrollTop = top;
+    redrawInk(); changed();
+    toast('Jetzt eine endlose Seite ohne Seitenränder.', 3000);
+  }
+  updateToolbar();
+}
+function addSheet() {
+  if (!page || !isSheets(page)) return;
+  finishStroke(); commitText();
+  const n = sheetCountOf(pageHeight(page)) + 1;
+  setSheets(n);
+  const sc = $('edScroll'), pr = $('edPage').getBoundingClientRect(), sr = sc.getBoundingClientRect();
+  const k = pr.width / PAGE_W;
+  sc.scrollTo({ top: sc.scrollTop + (pr.top - sr.top) + (n - 1) * SHEET_P * k - 16, behavior: 'smooth' });
+  toast(`Seite ${n} angehängt.`, 2000);
+}
+function dropSheet() {
+  if (!page || !isSheets(page)) return;
+  finishStroke(); commitText();
+  const n = sheetCountOf(pageHeight(page));
+  if (n < 2) return;
+  if (contentBottom() > (n - 1) * SHEET_P - SHEET_GAP / 2) { toast('Auf der letzten Seite steht noch etwas. Erst löschen, dann geht es.', 3500); return; }
+  setSheets(n - 1);
+  toast('Letzte Seite entfernt.', 2000);
+}
 async function tagsFlow() {
   const pg = page; if (!pg) return;
   const res = await sheet('Stichworte für die Suche', (body, close) => {
@@ -489,6 +564,7 @@ function layout(rerender) {
   const wrap = $('edPage');
   wrap.style.width = cssW + 'px';
   wrap.style.height = cssH + 'px';
+  drawSheetDivs();
   if (!rerender) return;
   for (const id of ['edTpl', 'edSel']) $(id).setAttribute('viewBox', `0 0 ${PAGE_W} ${h}`);
   drawTool($('edTpl'), tpl);
@@ -535,7 +611,7 @@ function renderBand(force) {
   }
   const bctx = $('edBg').getContext('2d');
   if (bg) { bctx.fillStyle = '#fff'; bctx.fillRect(x0 * s, y0 * s, pxW, pxH); bctx.drawImage(bg, 0, 0, PAGE_W * s, h * s); }
-  else drawPaper(bctx, page.paper || 'blank', PAGE_W, h, s);
+  else drawPageBg(bctx, page, s, y0, y1, null);
   redrawInk();
 }
 // Leinwand leeren (unabhängig vom Ausschnitt)
@@ -558,12 +634,20 @@ function contentBottom() {
   for (const st of strokes) {
     const p = st.pts || [];
     for (let i = 1; i < p.length; i += 3) if (p[i] > b) b = p[i];
-    if (st.tool === 'text') b = Math.max(b, (p[1] || 0) + (st.lh || 40) * (String(st.text || '').split('\n').length + 1));
+    if (st.tool === 'text') b = Math.max(b, (p[4] || 0), (p[1] || 0) + (st.lh || 40) * (String(st.text || '').split('\n').length + 1));
   }
   return b;
 }
 function growPage() {
   if (!page || page.kind !== 'blank') return;
+  if (isSheets(page)) {
+    // A4-Seiten: Kommt man unten aufs letzte Blatt, liegt darunter schon ein neues A4-Blatt bereit
+    const H = pageHeight(page), b = contentBottom(), n = sheetCountOf(H);
+    const need = sheetIndex(b) + 1 + (b > sheetTop(b) + A4_H * 0.55 ? 1 : 0);
+    if (need <= n) return;
+    setSheets(need);
+    return;
+  }
   const H = pageHeight(page), b = contentBottom(), step = A4_H / 2;
   if (b < H - A4_H * 0.4) return;
   const nh = Math.ceil((b + A4_H * 0.6) / step) * step;
@@ -574,11 +658,51 @@ function growPage() {
   layout(true);
   sc.scrollTop = top;
 }
+// Anzahl der A4-Blätter setzen (speichert mit), Blatt bleibt an seiner Stelle
+function setSheets(n) {
+  const nh = sheetsHeight(n);
+  page.h = nh; page.flow = 'a4';
+  db.updatePage(page.id, { h: nh, flow: 'a4' }).catch((e) => console.warn(e));
+  const sc = $('edScroll'), top = sc.scrollTop, left = sc.scrollLeft;
+  layout(true);
+  sc.scrollTop = top; sc.scrollLeft = left;
+}
+// Text auf A4-Seiten bricht auf das nächste Blatt um (Merkmal flow am Textfeld, wird mit gespeichert)
+function syncFlow() {
+  if (!page || page.kind !== 'blank') return;
+  const want = isSheets(page) ? 1 : 0;
+  for (const st of strokes) {
+    if (st.tool !== 'text' || (st.flow ? 1 : 0) === want) continue;
+    if (want) st.flow = 1; else delete st.flow;
+    fitText(st); dirty = true;
+  }
+}
+// Blatt-Hintergründe (weiß mit Schatten) für die A4-Ansicht
+function drawSheetDivs() {
+  const wrap = $('edPage');
+  const on = isSheets(page);
+  wrap.classList.toggle('sheets', on);
+  const old = [...wrap.querySelectorAll(':scope > .edsheet')], nos = [...wrap.querySelectorAll(':scope > .edsheetno')];
+  const n = on ? sheetCountOf(pageHeight(page)) : 0, H = pageHeight(page);
+  while (old.length > n) old.pop().remove();
+  while (nos.length > n) nos.pop().remove();
+  for (let i = 0; i < n; i++) {
+    let d = old[i], t = nos[i];
+    if (!d) { d = el('div.edsheet', { 'aria-hidden': 'true' }); wrap.prepend(d); old.push(d); }
+    if (!t) { t = el('span.edsheetno', { 'aria-hidden': 'true' }); wrap.append(t); nos.push(t); }
+    d.style.top = (i * SHEET_P / H * 100) + '%';
+    d.style.height = (A4_H / H * 100) + '%';
+    // Seitenzahl unten rechts auf dem Blatt (nur Anzeige, kommt nicht ins PDF)
+    t.style.bottom = ((H - i * SHEET_P - A4_H) / H * 100) + '%';
+    t.textContent = n > 1 ? `${i + 1} / ${n}` : '';
+  }
+}
 window.addEventListener('resize', () => { if (!page) return; layout(true); if (split) withPane(1 - pane, () => layout(true)); });
 
 const scale = () => band.s || $('edInk').width / PAGE_W;
 
 function redrawInk() {
+  syncFlow();
   const c = $('edInk'), ctx = c.getContext('2d');
   wipe(c);
   const s = scale(), y0 = band.y0, y1 = band.y1, vis = [];
@@ -811,7 +935,7 @@ function moveTpl(e) {
   } else if (d.mode === 'body') {
     tpl.x = d.x0 + (x - d.start[0]);
     tpl.y = d.y0 + (y - d.start[1]);
-    const L = assistLines();
+    const L = assistLines(tpl.y);
     if (L) magnetTool(tpl, L, FANG);
     d.last = [x, y];
   } else if (d.mode === 'knob') {
@@ -861,7 +985,7 @@ function finishStroke() {
 // Fast gerade Striche werden gerade gezogen; waagerecht/senkrecht rasten sie auf die Linie ein,
 // und beim Stift landen die Enden genau auf Karo-Kreuzungen. Handschrift (kurze/krumme Striche) bleibt unverändert.
 function assistStroke(c) {
-  const L = assistLines(), p = c.pts;
+  const p = c.pts, L = assistLines(p[1] || 0);
   if (!L || p.length < 6) return p;
   if (c.snap && c.snap.kind !== 'line') return p;
   const n = p.length / 3;
@@ -938,12 +1062,13 @@ function openText(x, y, preset = null) {
     isNew = true;
     st = { tool: 'text', color, size: SIZES.text[sizeIdx], text: '', pts: [] };
     setTextSize(st, st.size);
-    const L = assistLines(), lh = lhOf(st);
+    const L = assistLines(y), lh = lhOf(st);
     let tx = x - 2, ty = y - lh / 2;
     if (L) {
       // in die Zeile/das Kästchen setzen, auf der getippt wurde
       const [step, start] = L.gy;
       ty = start + Math.floor((y - start) / step) * step;
+      if (ty < sheetTop(y) && isSheets(page)) ty = sheetTop(y);
       if (ty < 0) ty = 0;
       if (L.gx) tx = L.gx[1] + Math.round((x - L.gx[1]) / L.gx[0]) * L.gx[0];
     }
@@ -1087,7 +1212,7 @@ function makeAxes(ax) {
   const y0 = Math.max(8 * MM, Math.min(H - hh - 6 * MM, oy - ax.ymax * unit));
   ox = x0 - ax.xmin * unit; oy = y0 + ax.ymax * unit;
   // Ursprung auf eine Karo-Kreuzung legen
-  const L = assistLines();
+  const L = assistLines(oy);
   if (L && L.gx) ox = L.gx[1] + Math.round((ox - L.gx[1]) / L.gx[0]) * L.gx[0];
   if (L && L.gy) oy = L.gy[1] + Math.round((oy - L.gy[1]) / L.gy[0]) * L.gy[0];
   const axd = { xmin: ax.xmin, xmax: ax.xmax, ymin: ax.ymin, ymax: ax.ymax, unit };
@@ -1359,6 +1484,8 @@ function fillAt(x, y) {
     const sat = Math.max(r, g, b) - Math.min(r, g, b);
     wall[j] = l < 165 || (sat > 90 && l < 225) ? 1 : 0;
   }
+  // A4-Seiten: Der Spalt zwischen den Blättern ist eine Grenze (Farbe läuft nicht aufs nächste Blatt)
+  if (isSheets(page)) for (let t = A4_H; t < H; t += SHEET_P) wall.fill(1, Math.floor(t) * W, Math.min(H, Math.ceil(t + SHEET_GAP)) * W);
   // kleine Lücken in Linien schließen
   const wall2 = wall.slice();
   for (let yy = 1; yy < H - 1; yy++) for (let xx = 1; xx < W - 1; xx++) {
@@ -1804,6 +1931,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pag
 // ---------- Speichern ----------
 function changed() {
   dirty = true;
+  // A4-Seiten: neuer Inhalt unten (eingefügter Text, Verschieben, Rückgängig …) bekommt sofort ein Blatt darunter
+  if (!cur && page && isSheets(page)) growPage();
   lpRefresh();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSave, 900);
@@ -1883,10 +2012,11 @@ const lpGrip = el('button.lupegrip', { type: 'button', title: 'Ziehen, um die Lu
 lpGrip.innerHTML = '<svg class="ic"><use href="#i-loupe"/></svg><span>ziehen</span>';
 lpFrame.append(lpGrip);
 
-function lpLines() {
+function lpLines(y = 0) {
   if (!page || page.kind !== 'blank') return null;
   const L = paperLines(page.paper);
-  return L && L.gy ? L.gy : null;           // [Abstand, Versatz]
+  if (!L || !L.gy) return null;
+  return isSheets(page) ? [L.gy[0], L.gy[1] + sheetTop(y)] : L.gy;   // [Abstand, Versatz]; A4: Linien je Blatt
 }
 // Abstand für „Neue Zeile“
 function lpStep() {
@@ -1896,7 +2026,15 @@ function lpStep() {
 }
 // Rahmen so legen, dass eine Papierlinie auf der Schreiblinie liegt
 function lpSnapY(y) {
-  const g = lpLines();
+  // A4-Seiten: Liegt die Schreiblinie im unteren Rand oder im Spalt, geht es oben auf dem nächsten Blatt weiter
+  if (isSheets(page)) {
+    const base = y + LP.h * LP_BASE, t = sheetTop(base);
+    if (base > t + A4_H - 10 * MM) {
+      if (sheetIndex(base) + 1 >= sheetCountOf(pageHeight(page))) setSheets(sheetIndex(base) + 2);
+      y = t + SHEET_P + 26 * MM - LP.h * LP_BASE;
+    }
+  }
+  const g = lpLines(y + LP.h * LP_BASE);
   if (!g || g[0] <= 3) return y;
   const step = lpStep() > g[0] * 1.5 ? g[0] * 2 : g[0];
   const n = Math.round((y + LP.h * LP_BASE - g[1]) / step);
@@ -1944,7 +2082,7 @@ function lpDrawBg() {
     ctx.drawImage(bg, LP.x * f, LP.y * f, LP.w * f, LP.h * f, 0, 0, c.width, c.height);
   } else {
     ctx.save(); ctx.translate(-LP.x * S, -LP.y * S);
-    drawPaper(ctx, page.paper || 'blank', PAGE_W, H, S);
+    drawPageBg(ctx, page, S, LP.y, LP.y + LP.h);
     ctx.restore();
   }
   // Seitenrand sichtbar machen
