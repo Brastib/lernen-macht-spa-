@@ -62,8 +62,8 @@ export function battle(fx, cfg) {
     }   // Karten sind für 1200×696 gebaut und werden skaliert   // Karten sind für 1200×696 gebaut und werden skaliert
     // ---------- Körner-Sand (wie ein Sandbox-Spiel): jede Zelle GC×GC px ist ein Korn ----------
     const GC = 3, GW = Math.ceil(TW / GC), GH = Math.ceil((TH + 40) / GC), G = new Uint8Array(GW * GH), GV = new Uint8Array(GW * GH), gTop = new Int16Array(GW).fill(GH), wTop = new Int16Array(GW).fill(GH);
-    const WAT = 5;   // Zellwert 5 = Wasser (1-4 = Sandkörner)
-    const isS = (id) => { const v = G[id]; return v > 0 && v < WAT; };
+    const WAT = 5, DIRT = 6;   // Zellwert 5 = Wasser (1-4 = Sandkörner), 6 = von Zwergen gebaute Erde (fällt nicht)
+    const isS = (id) => { const v = G[id]; return v > 0 && v !== WAT; };
     const CHK = 8, NCH = Math.ceil(GW / CHK), gAct = new Uint8Array(NCH), gNext = new Uint8Array(NCH);
     let wTick = 1, rainAcc = 0, evapT = 0, meltAcc = 0, wCan = null, wCtx = null, grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null;
     const gAt = (px) => { const g = ground[clamp(Math.round(px), 0, TW - 1)]; if (!grainsOn) return g; const t = gTop[clamp(Math.floor(px / GC), 0, GW - 1)] * GC; return t < g ? t : g; };
@@ -725,13 +725,14 @@ export function battle(fx, cfg) {
       if (hasCave(i) && top < cBot[i] && bot > cTop[i]) {   // in einen Hohlraum hinein: Hohlraum verkleinern
         if (top <= cTop[i] + 2) cTop[i] = Math.max(cTop[i], bot);
         else if (bot >= cBot[i] - 2) cBot[i] = Math.min(cBot[i], top);
-        else if (top - cTop[i] > cBot[i] - bot) cBot[i] = top; else cTop[i] = bot;
+        else return;   // mitten in der Höhle: das macht das Erd-Raster (keine Säule bis Decke/Boden)
         if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
         return;
       }
       if (bot >= g - 3) { if (top < g) ground[i] = top; return; }   // auf der Oberfläche
-      if (hasCave(i)) { if (g - bot < 40) ground[i] = Math.min(g, top); return; }   // nur eine Höhle je Spalte: kleine Lücke mit auffüllen
-      if (g - bot < 10) { ground[i] = top; return; }
+      if (hasCave(i)) return;   // zweiter Hohlraum in der Spalte: das macht das Erd-Raster
+      if (g - bot < 6) { ground[i] = top; return; }
+      if (bot - top < ROOF + 2) return;   // dünne schwebende Platte: Erd-Raster statt dicker Säule nach unten
       ground[i] = top; cTop[i] = Math.max(bot, top + ROOF); cBot[i] = g; airC[i] = 1;   // schwebend: Luft darunter
       if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
     }
@@ -741,9 +742,10 @@ export function battle(fx, cfg) {
         for (const [m, a, b] of c.runs) { if (m === 1) carveCol(i, a, b); else fillCol(i, a, b); }
       }
       if (sandOn) sandSupport(Math.max(0, c.gx * PM - 1), Math.min(TW - 1, c.gx * PM + PM));
+      if (!grainsOn && c.runs.some((r) => r[0] === 2)) grainsOn = true;   // gebaute Erde liegt im Körner-Raster
       if (grainsOn) {   // Sand und Wasser im Bereich: abgebaut bzw. von Erde ersetzt
         const ga = Math.floor(c.gx * PM / GC), gb = Math.min(GW - 1, Math.floor((c.gx * PM + PM - 1) / GC));
-        for (const [, a, b] of c.runs) for (let gx = ga; gx <= gb; gx++) { for (let gy = Math.max(0, Math.floor(a / GC)); gy <= Math.min(GH - 1, Math.floor((b - 1) / GC)); gy++) { const id = gy * GW + gx; if (G[id]) { G[id] = 0; GV[id] = 0; gMark(gx, gy); } } gTopCol(gx); }
+        for (const [m, a, b] of c.runs) for (let gx = ga; gx <= gb; gx++) { for (let gy = Math.max(0, Math.floor(a / GC)); gy <= Math.min(GH - 1, Math.floor((b - 1) / GC)); gy++) { const id = gy * GW + gx, nv = m === 2 && !rockAt(gx * GC + 1.5, gy * GC + 1.5) ? DIRT : 0; if (G[id] !== nv) { G[id] = nv; GV[id] = 0; gMark(gx, gy); } } gTopCol(gx); }
         gWake(c.gx * PM - 12, c.gx * PM + PM + 12);
       }
       const y = c.runs[0][1], m = c.runs[0][0];
@@ -1097,7 +1099,7 @@ export function battle(fx, cfg) {
         for (let gy = GH - 1; gy >= top; gy--) {
           const row = gy * GW, fw = (gy + gFlip) & 1, py = gy * GC + 1.5;
           for (let n = 0; n <= x1 - x0; n++) {
-            const gx = fw ? x0 + n : x1 - n, id = row + gx, v = G[id]; if (!v) continue;
+            const gx = fw ? x0 + n : x1 - n, id = row + gx, v = G[id]; if (!v || v === DIRT) continue;
             const px = gx * GC + 1.5;
             if (rockAt(px, py)) {   // in Fels geraten (Bau): nach oben schieben
               let ny = gy - 1; while (ny >= 0 && (G[ny * GW + gx] || rockAt(px, ny * GC + 1.5))) ny--;
@@ -1166,6 +1168,7 @@ export function battle(fx, cfg) {
           const id = gy * GW + gx, v = G[id]; if (!v) continue;
           const px = gx * GC + 1.5, py = gy * GC + 1.5, dx = px - cx, dy = py - cy, d2 = dx * dx + dy * dy; if (d2 > r * r) continue;
           G[id] = 0; GV[id] = 0; gMark(gx, gy);
+          if (v === DIRT) { if (cap > 0 && Math.random() < 0.15) { cap--; parts.push({ x: px, y: py, vx: (Math.random() - 0.5) * 200, vy: -120 - Math.random() * 160, t: 0, life: 0.8, kind: 'chunk', r: 1.5 + Math.random() * 2, rot: Math.random() * 6, c: map.soil[1] }); } continue; }
           if (cap > 0 && Math.random() < 0.7) { cap--; gParts++; const d = Math.sqrt(d2) || 1, sp = 160 + Math.random() * 300; parts.push({ x: px, y: py, vx: dx / d * sp * 0.8 + (Math.random() - 0.5) * 60, vy: Math.min(-80, dy / d * sp) - 120 - Math.random() * 160, t: 0, life: 6, kind: 'grain', v }); }
         }
         gTopCol(gx);
@@ -1185,7 +1188,7 @@ export function battle(fx, cfg) {
       if (!grainsOn) return; const a = Math.max(0, Math.floor((cx - r) / GC)), b = Math.min(GW - 1, Math.floor((cx + r) / GC));
       for (let k = 0; k < n; k++) {
         const gx = a + ((Math.random() * (b - a + 1)) | 0), gy = gTop[gx]; if (gy >= GH) continue;
-        const id = gy * GW + gx, v = G[id]; if (!v || v === WAT) { gTopCol(gx); continue; }
+        const id = gy * GW + gx, v = G[id]; if (!v || v === WAT || v === DIRT) { gTopCol(gx); continue; }
         G[id] = 0; GV[id] = 0; gMark(gx, gy); gTopCol(gx); gParts++;
         const sp = Math.random() < 0.5 ? -1 : 1; parts.push({ x: gx * GC + 1.5, y: gy * GC - 2, vx: sp * (60 + Math.random() * 220) + tw.vx, vy: -380 - Math.random() * 420, t: 0, life: 6, kind: 'grain', v });
       }
@@ -1211,6 +1214,7 @@ export function battle(fx, cfg) {
         for (let gx = a0; gx <= a1; gx++) {
           const v = G[row + gx]; if (!v) continue;
           if (v === WAT) { const upw = gy > 0 && G[row - GW + gx], dd = gy - wTop[gx]; wu[o + gx - a0] = !upw ? WC[(gx + (gy >> 1)) % 11 === 0 ? 3 : 0] : dd > 60 ? WC[5] : dd > 24 ? WC[4] : gy > 6 && G[row - 6 * GW + gx] === WAT ? WC[2] : WC[1]; continue; }
+          if (v === DIRT) { const hh = (gx * 7 + gy * 13) & 3, P = ePal || (ePal = ePalette()), upd = gy > 0 && G[row - GW + gx] === DIRT; u[o + gx - a0] = !upd ? P.top[hh] : gy > 1 && G[row - 2 * GW + gx] !== DIRT ? P.topD[hh] : P.soil[Math.min(P.N - 1, 2)][hh]; continue; }
           const up = gy > 0 && G[row - GW + gx], side = (gx > 0 && !G[row + gx - 1] && gy > 0 && !G[row - GW + gx - 1]) || (gx < GW - 1 && !G[row + gx + 1] && gy > 0 && !G[row - GW + gx + 1]);
           const deep = up && gy > 3 && G[row - 3 * GW + gx];
           const k = !up ? 4 : side ? 8 : deep && gHash(gy, gx) === 1 ? 12 : 0;
@@ -1228,7 +1232,7 @@ export function battle(fx, cfg) {
       x.save(); x.imageSmoothingEnabled = false; x.drawImage(gCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC); x.restore();   // gleiches Raster wie die Pixel-Erde: keine Kante
       // Leuchtkante oben auf dem Sand (wie beim Gelände)
       x.save(); x.globalCompositeOperation = 'lighter'; x.lineJoin = 'round'; x.strokeStyle = rgba(mix('#ffe2a0', mood.rim, 0.3), 0.16); x.lineWidth = 9; x.beginPath(); let pen = false;
-      for (let gx = a; gx < b; gx++) { const tp = gTop[gx]; if (tp < GH && tp * GC < ground[Math.min(TW - 1, gx * GC + 1)] - 1) { pen ? x.lineTo(gx * GC + 1.5, tp * GC + 1) : x.moveTo(gx * GC + 1.5, tp * GC + 1); pen = true; } else pen = false; }
+      let lt = -99; for (let gx = a; gx < b; gx++) { const tp = gTop[gx]; if (tp < GH && tp * GC < ground[Math.min(TW - 1, gx * GC + 1)] - 1) { if (Math.abs(tp - lt) > 3) pen = false; lt = tp; pen ? x.lineTo(gx * GC + 1.5, tp * GC + 1) : x.moveTo(gx * GC + 1.5, tp * GC + 1); pen = true; } else pen = false; }
       x.stroke(); x.restore();
     }
     function grainsEncode() { const out = []; let v = G[0], n = 0; for (let k = 0; k < G.length; k++) { if (G[k] === v) n++; else { out.push(v, n); v = G[k]; n = 1; } } out.push(v, n); return out; }
