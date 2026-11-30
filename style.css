@@ -3652,3 +3652,29 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tksavecard .btn { white-space: nowrap; }
 @media (max-width: 640px) { .tksavecard { grid-template-columns: 1fr 1fr; } .tksaveic { display: none; } .tksavetx { grid-column: 1 / -1; } .tksavecard .btn { justify-content: center; } .tksavecard .btn span { display: inline; } }
 .tksavebtn { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Spiele: Wer spielt? (Filter nach Spielerzahl) */
+.gwhowrap { position: relative; flex: none; display: flex; }
+.gwho { flex: none; white-space: nowrap; gap: 8px; }
+.gwho.on { background: var(--ink); color: var(--bg); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .35); padding-right: 40px; }
+.gwho.on .ic { stroke: currentColor; }
+.gwhox { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--bg); background: color-mix(in srgb, var(--bg) 18%, transparent); }
+.gwhox[hidden] { display: none; }
+.gwhox .ic { width: 16px; height: 16px; stroke: currentColor; }
+.whoavs { display: inline-flex; align-items: center; }
+.whoavs .pfav.small { width: 24px; height: 24px; box-shadow: 0 0 0 2px var(--ink); }
+.whoavs .pfav.small + .pfav.small { margin-left: -7px; }
+.whoavs .pfav.small b { font-size: 12px; }
+.whoavs .pfav.small.emo b { font-size: 14px; }
+.whoguestav { background: var(--muted); }
+.whoguestav .ic { width: 14px; height: 14px; stroke: #fff; }
+.whopick[hidden] { display: none; }
+.whoguest { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.whoguest > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.whoguest small { color: var(--muted); font-size: 12.5px; }
+.whostepper { flex: none; display: flex; align-items: center; gap: 4px; }
+.whostep { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 600; line-height: 1; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.whostep:disabled { opacity: .35; }
+.whogv { min-width: 28px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.gseg.whoseg { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+@media (max-width: 560px) { .gseg.whoseg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .gwho:not(.on) > span { display: none; } .gwho.on .whoavs { display: none; } .gwho.on { padding-left: 14px; } .gwho.on > span:last-child { display: inline; } }
