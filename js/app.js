@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '123';   // gleich wie VERSION in sw.js
+const APP_VERSION = '124';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -27,6 +27,8 @@ import { ocrPages, needsOcr, snippet, needsInk, hasInk, readInk, fuzzyFind } fro
 import { renderCodeList } from './code.js';
 import { renderReminders, dueBanner, startReminderWatch, editReminder } from './reminders.js';
 import { AREAS, areaBar, homeTab, features, matchFeatures, quickRow, gameHome } from './nav.js';
+import { initAutocorrect } from './autocorrect.js';
+import { langTools, subjLang, prefetchDicts } from './dict.js';
 
 // ---------- Vorlagen ----------
 const PALETTE = ['#3b6fd8', '#d0493f', '#2f9e8f', '#6c5bd4', '#3f9b4f', '#c0752a', '#2f8fb3', '#b0577a', '#8a6d3b', '#5f6673'];
@@ -101,6 +103,9 @@ async function render() {
   if (nav.view !== 'library') lastView = nav.view;
   setSelecting(false);
   window.scrollTo(0, 0);
+  // Sprache für die Autokorrektur: Fach Deutsch -> deutsch, Fach Englisch -> englisch
+  document.documentElement.dataset.subjlang = subjLang(nav.subject?.name) || '';
+  if (!nav.subject && nav.book?.subjectId) db.listSubjects().then((ss) => { const s = ss.find((x) => x.id === nav.book?.subjectId); if (s) document.documentElement.dataset.subjlang = subjLang(s.name) || ''; }).catch(() => {});
   if (nav.view === 'library') return renderLibrary();
   if (nav.view === 'subject') return renderSubject();
   if (nav.view === 'code') return renderCodeList({ setHeader, btn, go });
@@ -393,6 +398,8 @@ async function renderSubject() {
   const view = $('view');
   view.textContent = '';
   view.append(await subjectSchoolBox(s, { go, after: render }));
+  // Fach Deutsch / Englisch: Wörterbuch, Text prüfen, Autokorrektur
+  if (subjLang(s.name)) view.append(langTools(subjLang(s.name), go));
   // Hausaufgaben
   const openHw = hw.filter((x) => !x.done).sort(sortHw), doneHw = hw.filter((x) => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   if (hw.length || decks.length) {
@@ -1000,6 +1007,8 @@ Promise.resolve(render()).then(() => resumeVplanSetup(render)).catch(() => {});
 // Erinnerungen prüfen, solange die App offen ist (Hinweis + Mitteilung, falls erlaubt)
 focusWatch();
 applyTheme();
+initAutocorrect();
+prefetchDicts();
 startReminderWatch(() => {
   if ((nav.view === 'library' || nav.view === 'reminders') && !document.querySelector('.dlgscrim')) render();
 });
