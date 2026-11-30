@@ -205,6 +205,7 @@ async function settingsPane(root) {
     h('p.calm', { text: 'Wirkt in Textfeldern (auch wenn du mit dem Pencil in ein Textfeld schreibst). Sichere Fehler werden verbessert, kurz siehst du „Rückgängig“. Bei unsicheren Wörtern kommen nur Vorschläge zum Antippen.' }),
     row('Im Fach Deutsch', 'Deutsche Rechtschreibung', 'de', MODES),
     row('Im Fach Englisch', 'Englische Rechtschreibung (britisch und amerikanisch)', 'en', MODES),
+    row('Englisch: Deutsch übersetzen', 'Schreibst du im Fach Englisch ein deutsches Wort, wird es direkt durch das englische ersetzt (mit Rückgängig)', 'trans', [['off', 'Aus'], ['on', 'An']]),
     row('Überall sonst', 'Andere Fächer, Startseite, Hausaufgaben ohne Fach', 'other', [['off', 'Aus'], ['de', 'Deutsch'], ['en', 'Englisch']]),
     h('p.calm.small', { text: 'Bei Lernkarten gilt die Sprache der Kartenseite. Wörter der jeweils anderen Sprache (z. B. deutsche Wörter im Englisch-Heft) werden nie verändert.' })));
   const learned = h('div.dxchips');
@@ -264,10 +265,25 @@ export function langTools(l, go) {
     acTile.querySelector('small').textContent = `${acLabel(l)} · tippen zum ${on ? 'Ausschalten' : 'Einschalten'}`;
   };
   upd();
+  let trTile = null;
+  if (l === 'en') {
+    trTile = tile('swap', 'Deutsch → Englisch', '', () => {
+      setAcCfg({ trans: acCfg().trans === 'on' ? 'off' : 'on' });
+      updTr();
+      toast(acCfg().trans === 'on' ? 'Deutsche Wörter werden jetzt direkt übersetzt' : 'Übersetzen aus');
+    });
+  }
+  const updTr = () => {
+    if (!trTile) return;
+    const on = acCfg().trans === 'on';
+    trTile.classList.toggle('acoff', !on);
+    trTile.querySelector('small').textContent = `${on ? 'An' : 'Aus'} · deutsche Wörter beim Schreiben übersetzen`;
+  };
+  updTr();
   return h('section.subsec', null, h('h2.section', { text: 'Werkzeuge' }), h('div.ptiles', null,
     tile('abc', 'Wörterbuch', l === 'de' ? 'Rechtschreibung, Silben, Synonyme, Englisch' : 'Deutsch, Wortart, Erklärung, Silben', () => open('look')),
     tile('search', 'Text prüfen', l === 'de' ? 'Fehler im Text finden' : 'Spelling im Text finden', () => open('check')),
-    acTile));
+    acTile, trTile));
 }
 
 // Wörterbücher im Hintergrund holen, damit sie offline da sind (einmal, nur mit Internet)
