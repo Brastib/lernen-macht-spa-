@@ -215,10 +215,12 @@ export function profileSheet(id, { onHub } = {}) {
 
 // ---------- Auswahl: Wer spielt mit? ----------
 // Baut die Kachel-Auswahl. Auch im Turnier-Dialog eingebettet.
-export function pickerGrid({ min = 2, max = 2, key = '', onChange, onPick } = {}) {
+export function pickerGrid({ min = 2, max = 2, key = '', onChange, onPick, guests: g0 = 0 } = {}) {
   const guests = [];
   const ids = () => [...listProfiles().map((p) => p.id), ...guests.map((g) => g.id)];
   let sel = (store.get('gPick_' + (key || max), []) || []).filter((id) => ids().includes(id)).slice(0, max);
+  // Gäste aus „Wer spielt?“ gleich mit auswählen
+  for (let i = 0; i < g0 && sel.length < max; i++) { const n = guests.length + 1; const g = { id: 'guest' + n, name: n === 1 ? 'Gast' : `Gast ${n}`, color: '#8a8f98', guest: true }; guests.push(g); sel.push(g.id); }
   const el = h('div.pfpick');
   const all = () => [...listProfiles().map(pub), ...guests];
   const result = () => {
@@ -251,10 +253,10 @@ export function pickerGrid({ min = 2, max = 2, key = '', onChange, onPick } = {}
 }
 
 // Fragt, wer spielt. min/max Spieler; key = eigener Merkplatz für die letzte Auswahl.
-export function pickPlayers({ title = 'Wer spielt?', min = 2, max = 2, key = '', hint } = {}) {
+export function pickPlayers({ title = 'Wer spielt?', min = 2, max = 2, key = '', hint, guests = 0 } = {}) {
   return sheet(title, (body, close) => {
     const go = h('button.btn.primary', { text: 'Los geht’s', on: { click: () => { if (grid.count() < min) return; grid.remember(); close(grid.result()); } } });
-    const grid = pickerGrid({ min, max, key, onPick: (r) => close(r), onChange: (n) => { go.disabled = n < min; } });
+    const grid = pickerGrid({ min, max, key, guests, onPick: (r) => close(r), onChange: (n) => { go.disabled = n < min; } });
     const txt = hint || (max === 1 ? 'Tippe an, wer spielt.' : min === max ? `Tippe ${min} Spieler an. Nummer 1 fängt an.` : `Tippe ${min} bis ${max} Spieler an.`);
     body.append(h('p.glabel', { text: txt }), grid.el, h('div.dlgactions', null, h('button.btn', { text: 'Abbrechen', on: { click: () => close(null) } }), max === 1 ? null : go));
   }, { wide: true });
