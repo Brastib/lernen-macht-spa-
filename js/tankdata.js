@@ -43,6 +43,7 @@ export const WEAPONS = [
   { id: 'ink', name: 'Kleckser', k: 'std', poison: 3, r: 36, dmg: 16, n: 2, g: 'ink', c: '#3d3dbd', d: 'Tintenklecks: danach 3 Züge lang je 8 Schaden.' },
   { id: 'drill', name: 'Bohrer', k: 'drill', len: 120, r: 46, dmg: 44, n: 2, g: 'drill', c: '#5b6475', d: 'Bohrt sich nach unten und sprengt von unten.' },
   { id: 'magnet', name: 'Magnetkugel', k: 'magnet', r: 34, dmg: 26, n: 2, g: 'magnet', c: '#e0483e', d: 'Bleibt liegen, zieht eine Sekunde lang alle Panzer in der Nähe zu sich, zum Beispiel in ein Loch, und knallt dann.' },
+  { id: 'gerase', name: 'Riesen-Radierer', k: 'gerase', r: 0, dmg: 10, n: 1, g: 'gerase', c: '#ff9fb0', d: 'Radiert auf der ganzen Karte alles weg, was höher liegt als die Einschlagstelle: das Gelände wird dort glatt. Alle Panzer auf dieser Höhe bekommen 10 Schaden.' },
   { id: 'sandstorm', name: 'Sandsturm', k: 'sandstorm', r: 22, dmg: 14, n: 2, g: 'sandstorm', c: '#d9a441', d: 'Kleiner Knall, dann weht ein Sandsturm über die Stelle: schüttet echten Sand auf, begräbt Löcher und schleift alle in der Nähe ab (höchstens 12 extra).' },
   // ---- OP-Waffen: nur aus goldenen Kisten. Höchstens 70 Schaden pro Panzer und Schuss ----
   { id: 'comet', name: 'Kometenschauer', op: true, k: 'air', sub: 9, wide: 440, r: 46, dmg: 28, n: 0, g: 'comet', c: '#ff7a1a', d: 'Neun Kometen schlagen in einem breiten Streifen ein.' },

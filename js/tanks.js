@@ -237,7 +237,7 @@ export function battle(fx, cfg) {
     }
 
     // ---------- Zustand ----------
-    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], twisters = [], jets = [];
+    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], twisters = [], jets = [], giants = [];
     if (!solo) turn = (R() * N) | 0;
     if (mode.coop) turn = T.findIndex((t) => !t.boss);
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
@@ -1160,6 +1160,11 @@ export function battle(fx, cfg) {
           for (let k = 0; k < rows; k++) { const y = y0 + k * 22, l = k % 2 ? s.x + half : s.x - half, r2 = k % 2 ? s.x - half : s.x + half; pts.push([l, y], [r2, y + 8]); }
           erasers.push({ pts, k: 0, x: pts[0][0], y: pts[0][1], o, w, hit: new Map(), cd: new Map(), ang: 0 }); break;
         }
+        case 'gerase': {   // Riesen-Radierer: radiert alles Gelände oberhalb der Einschlaghöhe glatt, 10 Schaden für alle auf dieser Höhe
+          const hy = clamp(Math.min(s.y, gAt(s.x)), OFF + 40, TH - 10);
+          booms.push({ x: s.x, y: hy, r: 30, t: 0, c: w.c }); shake = Math.max(shake, 10); pop(s.x, hy - 70, 'Riesen-Radierer!', '#e0577a');
+          giants.push({ x: s.x, h: hy, t: 0, l: s.x, r: s.x, o, w, done: false }); break;
+        }
         case 'sandstorm': {   // Sandsturm: kleiner Knall, dann weht eine Sandwolke über die Stelle und schüttet echten Sand aus
           explode(s.x, s.y, w, o, { direct }); pop(s.x, s.y - 60, 'Sandsturm!', '#d9a441');
           storms.push({ x: s.x, t: 0, life: 2.2, o, w, acc: 0, hit: new Map(), cd: 0 }); break;
@@ -1980,7 +1985,7 @@ export function battle(fx, cfg) {
         for (const s of shells) { for (let k = 0; k < 4; k++) stepShell(s, dt / 4); if (!s.dead && !(s.wait > 0) && R() < 0.3) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 10, vy: -8, t: 0, life: 0.7, kind: 'smoke', r: s.sub ? 2.5 : 4 }); if (!s.dead && !(s.wait > 0) && R() < 0.45) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 70 - s.vx * 0.05, vy: (R() - 0.5) * 70 - s.vy * 0.05, t: 0, life: 0.35 + R() * 0.35, kind: 'spark', c: s.w.c, r: 1.4 }); if (!s.dead && !(s.wait > 0)) { s.trail.push([s.x, s.y]); if (s.trail.length > 36) s.trail.shift(); } }
         shells = shells.filter((s) => !s.dead || s.trail.length > 1);
         shells.forEach((s) => { if (s.dead) s.trail.shift(); });
-        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
+        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || giants.length || fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
         if (!busy) { settleT += dt; if (settleT > 0.55) { phase = 'settle'; shells = []; later(nextTurn, 350); } } else settleT = 0;
       }
       // Panzer fallen / rutschen
@@ -2046,6 +2051,29 @@ export function battle(fx, cfg) {
         if (tw.t >= tw.life) { tw.done = true; explode(tw.x, tw.y - 10, { ...tw.w, k: 'std', r: 46, dmg: tw.w.dmg }, tw.o); for (let k = 0; k < 120; k++) { const a = R() * Math.PI * 2, sp = 150 + R() * 350; sandSpray(tw.x + Math.cos(a) * 20, tw.y - 40 - R() * 200, Math.cos(a) * sp, -Math.abs(Math.sin(a)) * sp); } }
       }
       if (twisters.some((tw) => tw.done)) twisters = twisters.filter((tw) => !tw.done);
+      for (const ge of giants) {
+        ge.t += dt; const sp = 900, nl = Math.max(0, ge.x - ge.t * sp), nr = Math.min(TW - 1, ge.x + ge.t * sp), h = ge.h;
+        const flat = (i) => {
+          if (ground[i] >= h) return;
+          if (hasCave(i) && cTop[i] < h + ROOF) { if (cBot[i] > h) ground[i] = Math.min(cBot[i], FLOOR); else ground[i] = h; cTop[i] = cBot[i] = 0; }
+          else ground[i] = h;
+          if (R() < 0.05) parts.push({ x: i, y: h - 2, vx: (R() - 0.5) * 160, vy: -60 - R() * 140, t: 0, life: 0.8, kind: 'chunk', r: 1.5 + R() * 2.5, rot: 0, c: R() < 0.5 ? '#ff9fb0' : map.soil[1] });
+        };
+        for (let i = Math.floor(nl); i < ge.l; i++) flat(i);
+        for (let i = Math.floor(ge.r); i <= nr; i++) flat(i);
+        if (grainsOn) {   // Sand und Wasser oberhalb der Linie wegradieren
+          const gy1 = Math.floor(h / GC) - 1;
+          for (const [p0, p1] of [[nl, ge.l], [ge.r, nr]]) for (let gx = Math.max(0, Math.floor(p0 / GC)); gx <= Math.min(GW - 1, Math.ceil(p1 / GC)); gx++) { let any = false; for (let gy = 0; gy <= gy1 && gy < GH; gy++) { const id = gy * GW + gx; if (G[id]) { G[id] = 0; GV[id] = 0; any = true; } } if (any) { gMark(gx, 0); gMark(gx, gy1); gTopCol(gx); } }
+          gWake(nl, nr);
+        }
+        ge.l = nl; ge.r = nr;
+        for (const t of T) if (!t.dead && t.x >= nl - 30 && t.x <= nr + 30 && t.y < h - 2) t.sandRide = true;   // sanft absenken, kein Fallschaden
+        if (nl <= 0 && nr >= TW - 1 && !ge.done) {
+          ge.done = true; liftTanks();
+          for (const t of T) { if (t.dead) continue; if (t.y > h - 50 * t.scale && t.y < h + 30) { dealDamage(t, 10, ge.o, ge.w); pop(t.x, t.y - 80, 'Wegradiert!', '#e0577a'); } }
+        }
+      }
+      if (giants.some((ge) => ge.done)) giants = giants.filter((ge) => !ge.done);
       // Feuer
       for (const f of flames) {
         f.t += dt; f.life -= dt;
@@ -2170,6 +2198,14 @@ export function battle(fx, cfg) {
         }
         x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.max(0, a) * 0.5; x.strokeStyle = '#ffd84d'; x.lineWidth = 2;
         for (let k = 0; k < 6; k++) { const h = ((tw.t * 0.9 + k / 6) % 1), yy = tw.y - h * H, rw = 10 + h * h * 95; x.beginPath(); x.ellipse(tw.x + Math.sin(tw.t * 2.6 + h * 4) * h * 26, yy, rw, 4 + rw * 0.15, 0, tw.ang * 1.4 + k, tw.ang * 1.4 + k + 2); x.stroke(); }
+        x.restore();
+      }
+      for (const ge of giants) for (const [ex, dir] of [[ge.l, -1], [ge.r, 1]]) {   // Riesen-Radierer: zwei große Radiergummis laufen nach außen
+        if ((dir < 0 && ge.l <= 0) || (dir > 0 && ge.r >= TW - 1)) continue;
+        x.save(); x.translate(ex, ge.h - 30); x.rotate(dir * 0.12 + Math.sin(ge.t * 30) * 0.03); x.scale(dir * 3, 3);
+        x.fillStyle = '#ff9fb0'; x.strokeStyle = ink; x.lineWidth = 1.2; x.beginPath(); x.roundRect(-26, -16, 52, 26, 6); x.fill(); x.stroke();
+        x.fillStyle = '#4f7cff'; x.beginPath(); x.roundRect(-26, -16, 20, 26, [6, 0, 0, 6]); x.fill(); x.stroke();
+        x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(-2, -11); x.lineTo(20, -11); x.stroke();
         x.restore();
       }
       for (const e of erasers) {   // Radiergummi zeichnen
@@ -2338,6 +2374,7 @@ export function glyph(c, w, S = 64, dark = isDark()) {
   else if (g === 'laser') { c.strokeStyle = col; c.lineWidth = 4; c.globalAlpha = 0.35; c.beginPath(); c.moveTo(3, 26); c.lineTo(29, 6); c.stroke(); c.globalAlpha = 1; c.lineWidth = 1.6; c.strokeStyle = ink; c.stroke(); c.fillStyle = '#f2d16b'; c.save(); c.translate(9, 22); c.rotate(-0.65); c.fillRect(-6, -2, 12, 4); c.strokeRect(-6, -2, 12, 4); c.restore(); }
   else if (g === 'seek') { ball(12, 18, 6); c.beginPath(); c.moveTo(19, 18); c.quadraticCurveTo(25, 10, 28, 20); c.stroke(); c.beginPath(); c.arc(27, 24, 3.5, 0, Math.PI * 2); c.stroke(); }
   else if (g === 'air') { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(4, 9); c.lineTo(28, 6); c.lineTo(10, 14); c.closePath(); c.fill(); c.stroke(); [10, 17, 24].forEach((a, k) => ball(a, 20 + k * 2, 2.6)); }
+  else if (g === 'gerase') { c.save(); c.translate(16, 13); c.rotate(-0.25); c.fillStyle = col; c.fillRect(-13, -6, 16, 12); c.fillStyle = '#4f7cff'; c.fillRect(3, -6, 10, 12); c.strokeRect(-13, -6, 26, 12); c.restore(); c.strokeStyle = col; c.lineWidth = 2.4; c.beginPath(); c.moveTo(2, 27); c.lineTo(30, 27); c.stroke(); }
   else if (g === 'sandstorm') { c.fillStyle = col; c.globalAlpha = 0.35; c.beginPath(); c.ellipse(16, 15, 13, 9, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = 2.4; c.beginPath(); [[4, 9, 22], [8, 15, 26], [3, 21, 20]].forEach(([a, b, e]) => { c.moveTo(a, b); c.lineTo(e, b); }); c.stroke(); c.fillStyle = '#b8862e'; [[25, 9], [28, 15], [23, 21], [12, 26], [19, 27]].forEach(([a, b]) => c.fillRect(a, b, 2, 2)); }
   else if (g === 'tornado') { c.strokeStyle = col; c.lineWidth = 2.6; [[5, 27, 6], [8, 21, 9], [11, 15, 11], [15, 9, 13], [20, 5, 0]].forEach(([y0, yy, rw], k) => { if (!rw) return; c.beginPath(); c.ellipse(16 + (4 - k) * 0.8 - 2, yy, rw, 2.6, 0, 0, Math.PI * 2); c.stroke(); }); c.beginPath(); c.moveTo(16, 24); c.lineTo(14, 29); c.stroke(); c.fillStyle = '#b8862e'; [[4, 26], [27, 24], [6, 12], [28, 10]].forEach(([a, b]) => c.fillRect(a, b, 2, 2)); }
   else if (g === 'quake') { c.beginPath(); c.moveTo(2, 20); for (let k = 0; k < 7; k++) c.lineTo(5 + k * 4, k % 2 ? 14 : 26); c.lineTo(30, 20); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke(); }
