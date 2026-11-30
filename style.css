@@ -3678,3 +3678,4 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .whogv { min-width: 28px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
 .gseg.whoseg { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 @media (max-width: 560px) { .gseg.whoseg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .gwho:not(.on) > span { display: none; } .gwho.on .whoavs { display: none; } .gwho.on { padding-left: 14px; } .gwho.on > span:last-child { display: inline; } }
+.tksizehint { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
