@@ -13,9 +13,9 @@ export const WEAPONS = [
   { id: 'big', name: 'Riesenknall', k: 'std', r: 75, dmg: 45, n: 2, g: 'big', c: '#e0483e', d: 'Großer Krater: reißt Deckung weg und lässt Panzer abstürzen.' },
   { id: 'nuke', name: 'Tintenfass', op: true, k: 'std', r: 165, dmg: 50, n: 0, g: 'nuke', c: '#3d3dbd', d: 'Der größte Krater im Spiel. Trifft alle in einem riesigen Kreis.' },
   { id: 'roll', name: 'Rollbombe', k: 'roll', r: 44, dmg: 40, n: 2, g: 'roll', c: '#e08a1e', d: 'Rollt am Boden weiter, bis sie an einen Panzer stößt.' },
-  { id: 'hop', name: 'Hüpfball', k: 'bounce', hops: 3, r: 42, dmg: 40, n: 2, g: 'bounce', c: '#2fbf71', d: 'Springt dreimal auf, dann knallt es.' },
+  { id: 'hop', name: 'Sprungfeder', k: 'bounce', hops: 1, spring: 620, r: 70, dmg: 18, n: 2, g: 'bounce', c: '#2fbf71', d: 'Landet mit einem Federsprung und schleudert alle Panzer in der Nähe hoch und zur Seite. Gut gegen Gegner an Abgrund, Wasser oder Lava.' },
   { id: 'rubber', name: 'Gummiball', k: 'bounce', hops: 5, every: true, r: 22, dmg: 12, n: 2, g: 'bounce2', c: '#ff7ac8', d: 'Knallt bei jedem Aufprall ein bisschen, fünfmal.' },
-  { id: 'cluster', name: 'Streubombe', k: 'cluster', sub: 6, r: 30, dmg: 18, n: 2, g: 'cluster', c: '#a46bff', d: 'Platzt beim Aufprall in sechs kleine Bomben.' },
+  { id: 'cluster', name: 'Dominoknall', k: 'cluster', steps: 3, gap: 36, r: 30, dmg: 16, n: 2, g: 'cluster', c: '#a46bff', d: 'Der Knall läuft wie Dominosteine nach links und rechts über den Boden und gräbt einen Graben. Trifft Panzer, die nebeneinander stehen.' },
   { id: 'mirv', name: 'Sternregen', k: 'apex', sub: 5, r: 30, dmg: 22, n: 2, g: 'star', c: '#f2b632', d: 'Teilt sich am höchsten Punkt in fünf Sterne.' },
   { id: 'confetti', name: 'Konfetti', k: 'std', split: 10, spread: 0.16, r: 30, dmg: 5, n: 2, g: 'confetti', c: '#ff6b5a', d: 'Zehn Krümel, die viele Löcher reißen. Zerlegt Hügel, Mauern und Deckung.' },
   { id: 'volley', name: 'Salve', k: 'volley', shots: 5, deep: true, r: 26, dmg: 9, n: 2, g: 'volley', c: '#21b8c9', d: 'Fünf Schüsse genau auf dieselbe Stelle. Gräbt ein tiefes Loch, der Gegner stürzt hinein.' },
@@ -23,7 +23,7 @@ export const WEAPONS = [
   { id: 'erase', name: 'Radierer', k: 'erase', r: 95, dmg: 0, n: 2, g: 'erase', c: '#ff9fb0', d: 'Radiert ein großes Loch, macht keinen Schaden. Panzer können abstürzen.' },
   { id: 'dirt', name: 'Erdhügel', k: 'dirt', r: 62, dmg: 0, n: 2, g: 'dirt', c: '#9a6b2f', d: 'Schüttet einen Hügel auf. Gut zum Einbuddeln.' },
   { id: 'wall', name: 'Erdmauer', k: 'wall', r: 18, dmg: 0, n: 2, g: 'wall', c: '#7a5a35', d: 'Baut eine hohe Mauer als Deckung.' },
-  { id: 'fire', name: 'Tintenfeuer', k: 'fire', drops: 16, r: 24, dmg: 10, n: 2, g: 'fire', c: '#ff7a1a', d: 'Brennende Tinte, die den Hang hinunterläuft.' },
+  { id: 'fire', name: 'Tintenfeuer', k: 'fire', drops: 16, r: 24, dmg: 10, burnCap: 26, n: 2, g: 'fire', c: '#ff7a1a', d: 'Brennende Tinte, die den Hang hinunterläuft. Brennt höchstens 26 Schaden pro Panzer.' },
   { id: 'laser', name: 'Lineal-Laser', k: 'beam', r: 18, dmg: 36, n: 2, g: 'laser', c: '#e0483e', d: 'Schnurgerade, ohne Wind und ohne Schwerkraft. Zum Zielen bei Sturm.' },
   { id: 'seek', name: 'Spürnase', k: 'seek', r: 36, dmg: 34, n: 2, g: 'seek', c: '#2fbf71', d: 'Sucht sich im Sinkflug den nächsten Gegner.' },
   { id: 'air', name: 'Luftpost', k: 'air', sub: 6, r: 32, dmg: 22, n: 1, g: 'air', c: '#4f7cff', d: 'Markiert eine Stelle, dann fallen sechs Bomben vom Himmel.' },
@@ -60,6 +60,7 @@ export const NORMAL_IDS = WEAPONS.filter((w) => !w.op).map((w) => w.id);
 // Epische Kisten: zwei davon (keine OP-Waffen)
 export const STRONG_IDS = ['big', 'cluster', 'mirv', 'timer', 'drill', 'ring', 'bolt', 'air', 'seek', 'fire', 'leech', 'saw', 'magnet', 'rain'];
 export const OP_MAX = 50;
+export const SHOT_MAX = 60;   // mehr Schaden macht kein normaler Schuss an einem Panzer
 export const CLASSIC = ['ball', 'three', 'big', 'roll', 'dirt', 'hop', 'cluster', 'erase'];
 
 // ---------- Extras (ein Extra pro Zug) ----------
@@ -160,7 +161,7 @@ export const UPGRADES = [
   { id: 'scope', name: 'Zielfernrohr', ic: 'eye', d: ['Längere Zielhilfe', 'Noch länger', 'Fast die ganze Bahn'] },
   { id: 'tools', name: 'Werkzeugkiste', ic: 'heart', d: ['+1 Reparieren', 'Reparieren heilt 40', '+1 Reparieren'] },
   { id: 'magnet', name: 'Kisten-Greifer', ic: 'magnet', d: ['Kisten von weiter weg', 'Noch weiter', 'Kisten geben doppelt'] },
-  { id: 'ammo', name: 'Munitionslager', ic: 'stack', d: ['+1 Riesenknall', '+1 Streubombe', '+1 Tintenfass'] },
+  { id: 'ammo', name: 'Munitionslager', ic: 'stack', d: ['+1 Riesenknall', '+1 Dominoknall', '+1 Tintenfass'] },
 ];
 export const UPCOST = [1, 2, 3];
 export const BODIES = [
