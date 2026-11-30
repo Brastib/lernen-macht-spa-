@@ -74,8 +74,9 @@ export async function addCardsFlow(deck, after) {
   let added = 0;
   await sheet('Karten hinzufügen', (body, close) => {
     const lang = LANGS[deck.lang] || 'Vorderseite';
-    const f = h('input.field', { type: 'text', id: 'cardFront', placeholder: deck.lang ? `Wort auf ${lang}` : 'Frage', autocomplete: 'off', autocapitalize: 'off' });
-    const b = h('input.field', { type: 'text', id: 'cardBack', placeholder: deck.lang && deck.lang !== 'de-DE' ? 'Deutsch' : 'Antwort', autocomplete: 'off', autocapitalize: 'off' });
+    const acl = (x) => (!x ? 'auto' : x.startsWith('de') ? 'de' : x.startsWith('en') ? 'en' : 'off'); // Autokorrektur je Kartenseite
+    const f = h('input.field', { type: 'text', id: 'cardFront', placeholder: deck.lang ? `Wort auf ${lang}` : 'Frage', autocomplete: 'off', autocapitalize: 'off', 'data-aclang': acl(deck.lang) });
+    const b = h('input.field', { type: 'text', id: 'cardBack', placeholder: deck.lang && deck.lang !== 'de-DE' ? 'Deutsch' : 'Antwort', autocomplete: 'off', autocapitalize: 'off', 'data-aclang': deck.lang && deck.lang !== 'de-DE' ? 'de' : acl(deck.lang) });
     const info = h('p.dlgtext', { text: 'Enter speichert und springt zur nächsten Karte.' });
     const save = async () => {
       const front = f.value.trim(), back = b.value.trim();

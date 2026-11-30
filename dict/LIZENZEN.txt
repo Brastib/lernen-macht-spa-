@@ -1,0 +1,26 @@
+Wörterbuch-Daten der Lern-App (Ordner dict/)
+=============================================
+Das ist KEIN Duden. Die Inhalte des Duden sind urheberrechtlich geschützt.
+Die Dateien hier wurden aus freien Quellen zusammengestellt, gefiltert und umformatiert
+(Bau-Skripte: Wortlisten mit Hunspell geprüft, nach Häufigkeit sortiert).
+
+de-words-*.txt  Deutsche Wortformen mit Häufigkeit
+  - igerman98 / LibreOffice de_DE_frami (Björn Jacke), über npm "dictionary-de": GPL-2.0 oder GPL-3.0
+  - Wort-Häufigkeiten: wordfreq 3.1 (Robyn Speer), Daten CC BY-SA 4.0
+  - Grundformen/Wortarten: @langle/de (aus Wiktionary über kaikki.org), CC BY-SA 4.0
+
+en-words-*.txt  Englische Wortformen (britisch + amerikanisch) mit Häufigkeit
+  - SCOWL / Hunspell en_US + en_GB (Kevin Atkinson u. a.), über npm "dictionary-en", "dictionary-en-gb": MIT/BSD-artig, siehe dort
+  - Wort-Häufigkeiten: wordfreq 3.1, CC BY-SA 4.0
+en-miss-*.json  Typische englische Tippfehler: @cspell/dict-en-common-misspellings, CC BY-SA 4.0
+
+de-lex-*.json   Deutsch: Wortart, Lautschrift, englische Bedeutungen, Grundformen
+  - @langle/de, @langle/de-en (Wiktionary über kaikki.org), CC BY-SA 4.0
+  - Synonyme: OpenThesaurus (Daniel Naber), über npm "germansynonyms": LGPL 2.1+
+  - Silbentrennung: Trennmuster aus LibreOffice über pyphen (LGPL/MPL)
+en-lex-*.json   Englisch: deutsche Bedeutungen, englische Erklärungen
+  - @langle/en-de, @langle/en-defs (Wiktionary über kaikki.org), CC BY-SA 4.0
+  - Silbentrennung: pyphen (en_GB)
+
+CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+Die geänderten Daten stehen unter denselben Bedingungen (Namensnennung, Weitergabe unter gleichen Bedingungen).
