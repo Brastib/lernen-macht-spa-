@@ -45,6 +45,17 @@ export const WEAPONS = [
   { id: 'magnet', name: 'Magnetkugel', k: 'magnet', r: 34, dmg: 26, n: 2, g: 'magnet', c: '#e0483e', d: 'Bleibt liegen, zieht eine Sekunde lang alle Panzer in der Nähe zu sich, zum Beispiel in ein Loch, und knallt dann.' },
   { id: 'gerase', name: 'Riesen-Radierer', k: 'gerase', r: 0, dmg: 10, n: 1, g: 'gerase', c: '#ff9fb0', d: 'Radiert auf der ganzen Karte alles weg, was höher liegt als die Einschlagstelle: das Gelände wird dort glatt. Alle Panzer auf dieser Höhe bekommen 10 Schaden.' },
   { id: 'sandstorm', name: 'Sandsturm', k: 'sandstorm', r: 22, dmg: 14, n: 2, g: 'sandstorm', c: '#d9a441', d: 'Kleiner Knall, dann weht ein Sandsturm über die Stelle: schüttet echten Sand auf, begräbt Löcher und schleift alle in der Nähe ab (höchstens 12 extra).' },
+  // ---- Klassen-Waffen: nur für Panzer mit der passenden Klasse (cls) ----
+  { id: 'pflaster', cls: 1, name: 'Heilpfeil', k: 'heal', team: true, r: 90, dmg: -22, n: Infinity, g: 'cross', c: '#2fbf71', d: 'Heilt dein Team im Umkreis um 22. Gegner bekommen nichts.' },
+  { id: 'mheal', cls: 1, name: 'Sanitäter-Welle', heal: true, k: 'healall', dmg: -18, r: 0, n: 2, g: 'healrain', c: '#2fbf71', d: 'Dein ganzes Team bekommt +18 Leben und einen kleinen Schild, egal wo es steht.' },
+  { id: 'shieldw', cls: 1, name: 'Schildwolke', k: 'shieldz', r: 110, dmg: 0, n: 3, g: 'shieldg', c: '#4f7cff', d: 'Gibt deinem Team im Umkreis einen Schild, der 45 Schaden abfängt.' },
+  { id: 'stab', cls: 1, name: 'Klinge', k: 'stab', r: 14, dmg: 20, reach: 140, n: Infinity, g: 'blade', c: '#8a8f98', d: 'Nahkampf: trifft den nächsten Gegner in Zielrichtung bis etwa 140 weit und stößt ihn weg.' },
+  { id: 'dash', cls: 1, name: 'Sprint', k: 'tele', spd: 1.7, dash: true, r: 0, dmg: 0, n: Infinity, g: 'dash', c: '#a46bff', d: 'Einmal pro Zug: Du springst blitzschnell dorthin, wo der Schuss landet, quer über die Karte.' },
+  { id: 'rocket', cls: 1, name: 'Rakete', k: 'std', r: 52, dmg: 36, n: Infinity, g: 'rocket', c: '#e0483e', d: 'Die Standard-Rakete des Raketenwerfers: großer Knall, großer Krater.' },
+  { id: 'mega', cls: 1, name: 'Fette Rakete', k: 'std', mega: true, r: 120, dmg: 60, n: 0, g: 'mega', c: '#ff5a3c', d: 'Jede zweite Runde eine: riesige Explosion und riesiger Krater, fliegt aber nicht genau dorthin, wo du zielst.' },
+  { id: 'rail', cls: 1, name: 'Präzisionsgewehr', k: 'snipe', nowind: true, nograv: true, spd: 2.2, far: true, r: 16, dmg: 26, bonus: 18, n: Infinity, g: 'rail', c: '#26262b', d: 'Schnurgerader Schuss ohne Bogen und Wind. Berge halten ihn auf: gut hinstellen! Direkter Treffer macht extra Schaden, je weiter weg, desto mehr.' },
+  { id: 'grenade', cls: 1, name: 'Granate', k: 'timer', fuse: 2, r: 46, dmg: 30, n: Infinity, g: 'timer', c: '#5b7a3a', d: 'Hüpft und knallt nach 2 Sekunden. Für die Runden zwischen den Fetten Raketen.' },
+  { id: 'revive', cls: 1, name: 'Hochholen', k: 'revive', r: 0, dmg: 0, n: 2, g: 'cross', c: '#e0483e', d: 'Holt einen ausgeschiedenen Mitspieler mit 50 Leben zurück, neben dir. Zweimal pro Spiel.' },
   // ---- OP-Waffen: nur aus goldenen Kisten. Höchstens 70 Schaden pro Panzer und Schuss ----
   { id: 'comet', name: 'Kometenschauer', op: true, k: 'air', sub: 9, wide: 440, r: 46, dmg: 28, n: 0, g: 'comet', c: '#ff7a1a', d: 'Neun Kometen schlagen in einem breiten Streifen ein.' },
   { id: 'hole', name: 'Schwarzes Loch', op: true, k: 'hole', r: 105, dmg: 65, n: 0, g: 'hole', c: '#3a2a6b', d: 'Saugt alle Panzer in der Nähe zur Mitte und reißt einen tiefen Krater.' },
@@ -59,17 +70,29 @@ export const WEAPONS = [
 ];
 export const W = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 export const OP_IDS = WEAPONS.filter((w) => w.op).map((w) => w.id);
-export const NORMAL_IDS = WEAPONS.filter((w) => !w.op).map((w) => w.id);
+export const NORMAL_IDS = WEAPONS.filter((w) => !w.op && !w.cls).map((w) => w.id);
 // Epische Kisten: zwei davon (keine OP-Waffen)
 export const STRONG_IDS = ['big', 'cluster', 'mirv', 'timer', 'drill', 'ring', 'bolt', 'air', 'seek', 'fire', 'leech', 'saw', 'magnet', 'rain'];
 export const OP_MAX = 70;
 export const SHOT_MAX = 60;   // mehr Schaden macht kein normaler Schuss an einem Panzer
 export const CLASSIC = ['ball', 'three', 'big', 'roll', 'dirt', 'hop', 'cluster', 'erase'];
 
+// ---------- Klassen (nur im Modus Riesenpanzer) ----------
+// shots = Aktionen pro Zug, ars = eigene Waffen, base = Waffe, die nie ausgeht, gold = legendäre Waffen aus goldenen Kisten
+export const CLASSES = [
+  { id: '', name: 'Ohne Klasse', short: '', d: 'Alle Waffen, ein Schuss pro Zug.' },
+  { id: 'medic', name: 'Medic', short: 'Medic', shots: 3, base: 'pflaster', ars: ['pflaster', 'mheal', 'shieldw', 'revive', 'dirt', 'wall'], gold: ['healrain', 'tree'], d: '3 Aktionen pro Zug, nur Heilen und Schützen fürs Team. Kann zweimal jemanden hochholen. Bau-Zwerge haben größere Reichweite.' },
+  { id: 'assault', name: 'Assault', short: 'Assault', shots: 2, base: 'ball', ars: ['ball', 'three', 'five', 'volley', 'mirv', 'cluster', 'confetti', 'leech', 'roll'], gold: ['comet', 'swarm', 'chain'], d: '2 Schüsse pro Zug mit normalen Waffen: Salven, Dreier, Schrot und mehr.' },
+  { id: 'assassin', name: 'Assassine', short: 'Assassine', shots: 4, base: 'stab', ars: ['stab', 'dash', 'fire', 'saw', 'push'], gold: ['dragon', 'chain'], d: '4 Aktionen pro Zug im Nahkampf. Einmal pro Zug Sprint: blitzschnell quer über die Karte.' },
+  { id: 'rocket', name: 'Raketenwerfer', short: 'Raketen', shots: 1, base: 'rocket', ars: ['rocket', 'mega', 'grenade', 'mine', 'big'], gold: ['nuke', 'comet', 'swarm'], d: 'Fette Explosionen. Jede zweite Runde eine Fette Rakete mit riesigem Schaden, aber ungenau. Dazwischen Minen und Granaten.' },
+  { id: 'sniper', name: 'Sniper', short: 'Sniper', shots: 1, base: 'rail', ars: ['rail', 'snipe', 'dirt'], gold: ['orbital', 'chain'], d: '1 schnurgerader Schuss pro Zug, ohne Bogen und Wind. Berge halten ihn auf, also gut hinstellen. Je weiter weg, desto mehr Schaden.' },
+];
+export const CLS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
+
 // ---------- Extras (ein Extra pro Zug) ----------
 export const EXTRAS = [
   { id: 'heal', name: 'Reparieren', ic: 'heart', d: '+30 Leben' },
-  { id: 'shield', name: 'Schild', ic: 'shield', d: 'Fängt 35 Schaden ab' },
+  { id: 'shield', name: 'Schild', ic: 'shield', d: 'Fängt 45 Schaden ab' },
   { id: 'fuel', name: 'Volltanken', ic: 'bolt', d: 'Tank wieder voll' },
   { id: 'chute', name: 'Fallschirm', ic: 'feather', d: 'Kein Sturzschaden bis zum nächsten Zug' },
   { id: 'scope', name: 'Zielhilfe', ic: 'target', d: 'Zeigt diesen Zug die ganze Flugbahn' },
