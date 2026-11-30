@@ -20,7 +20,7 @@ export const WEAPONS = [
   { id: 'confetti', name: 'Konfetti', k: 'std', split: 10, spread: 0.16, r: 30, dmg: 5, n: 2, g: 'confetti', c: '#ff6b5a', d: 'Zehn Krümel, die viele Löcher reißen. Zerlegt Hügel, Mauern und Deckung.' },
   { id: 'volley', name: 'Salve', k: 'volley', shots: 5, deep: true, r: 26, dmg: 9, n: 2, g: 'volley', c: '#21b8c9', d: 'Fünf Schüsse genau auf dieselbe Stelle. Gräbt ein tiefes Loch, der Gegner stürzt hinein.' },
   { id: 'mole', name: 'Wühler', k: 'mole', len: 170, r: 40, dmg: 38, n: 2, g: 'mole', c: '#8a6a3a', d: 'Gräbt sich unter Mauern und Hügeln durch und knallt am ersten Panzer.' },
-  { id: 'erase', name: 'Radierer', k: 'erase', r: 95, dmg: 0, n: 2, g: 'erase', c: '#ff9fb0', d: 'Radiert ein großes Loch, macht keinen Schaden. Panzer können abstürzen.' },
+  { id: 'erase', name: 'Radierer', k: 'erase', r: 80, rows: 4, bw: 15, dmg: 0, dmgHit: 8, dmgMax: 32, n: 2, g: 'erase', c: '#ff9fb0', d: 'Ein Radiergummi radiert im Zickzack Linie für Linie weg. Wen er erwischt, der verliert Leben (höchstens 32), und Panzer können abstürzen.' },
   { id: 'dirt', name: 'Erdhügel', k: 'dirt', r: 62, dmg: 0, n: 2, g: 'dirt', c: '#9a6b2f', d: 'Schüttet einen Hügel auf. Gut zum Einbuddeln.' },
   { id: 'wall', name: 'Erdmauer', k: 'wall', r: 18, dmg: 0, n: 2, g: 'wall', c: '#7a5a35', d: 'Baut eine hohe Mauer als Deckung.' },
   { id: 'fire', name: 'Tintenfeuer', k: 'fire', drops: 16, r: 24, dmg: 10, burnCap: 26, n: 2, g: 'fire', c: '#ff7a1a', d: 'Brennende Tinte, die den Hang hinunterläuft. Brennt höchstens 26 Schaden pro Panzer.' },
@@ -86,6 +86,15 @@ export const MAPS = [
     gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1), w = 120 + R() * 60; return (i) => { const d = Math.abs(i - c); return TH * 0.42 + (d < w ? (TH * 0.42) * (1 - (d / w) ** 3) : 0) - 10 * S(i / 40) + (d >= w ? 6 * S(i / 13) : 0); }; } },
   { id: 'islands', name: 'Inselkette', d: 'Inseln im Wasser. Im Wasser verliert man Leben, wer untergeht, ist raus', sky: ['#bfe6ff', '#effaff'], skyD: ['#13263a', '#1f3346'], top: '#e9d08a', soil: ['#f0dfb0', '#d1b56f'], hill: '#9fd3c7', weather: 'rain', water: 0.74,
     gen: (R, TW, TH) => { const n = 4 + ((R() * 2) | 0), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); return (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); } },
+  { id: 'skyisles', name: 'Himmelsinseln', d: 'Schwebende Inseln über dem Meer. Das Wasser steigt jede Runde, wer runterfällt, geht unter', sky: ['#cfe9ff', '#f4fbff'], skyD: ['#132238', '#1f3550'], top: '#5fae4a', soil: ['#d9c49a', '#a88a5c'], hill: '#b9dcef', weather: 'clear', water: 0.93, rise: 0.045, float: true,
+    gen: (R, TW, TH) => {
+      const n = 5, sea = TH * 0.965;
+      const is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, y: TH * (0.36 + R() * 0.26), hw: 78 + R() * 34, th: 80 + R() * 40, p: R() * 6 }));
+      const at = (i) => is.find((q) => Math.abs(i - q.x) < q.hw);
+      const f = (i) => { const q = at(i); if (!q) return sea; const u = (i - q.x) / q.hw; return q.y - 16 * (1 - u * u) + 5 * S(i / 17 + q.p); };
+      f.cave = (i) => { const q = at(i); if (!q) return null; const u = (i - q.x) / q.hw; return [q.y + q.th * Math.pow(1 - u * u, 0.7) + 6 * S(i / 11 + q.p), sea]; };
+      return f;
+    } },
   { id: 'moon', name: 'Mondkrater', d: 'Wenig Schwerkraft, kein Wind, viele Krater', sky: ['#20243a', '#3b4064'], skyD: ['#0b0d18', '#1a1d2e'], top: '#c9ccd6', soil: ['#a7abb8', '#7c8090'], hill: '#4a4f6a', weather: 'clear', grav: 0.55, wind: 0, night: true,
     gen: (R, TW, TH) => { const cr = Array.from({ length: 7 }, () => ({ x: R() * TW, r: 40 + R() * 90, d: 20 + R() * 50 })); return (i) => { let y = TH * 0.64 - 40 * S(i / TW * 5 + 1); for (const c of cr) { const u = (i - c.x) / c.r; if (Math.abs(u) < 1) y += c.d * (1 - u * u); else if (Math.abs(u) < 1.35) y -= c.d * 0.35 * (1.35 - Math.abs(u)) / 0.35; } return y; }; } },
   { id: 'steps', name: 'Treppenland', d: 'Stufen und Plateaus', sky: ['#d6e7ff', '#f6f8ff'], skyD: ['#1a2236', '#283048'], top: '#5c9e3f', soil: ['#d8c39a', '#a98a5b'], hill: '#b5c9a0', weather: 'clear',
