@@ -3683,6 +3683,25 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkdwbtn .tkdwicon { width: 22px; height: 22px; flex: none; }
 .tkdwm { position: absolute; right: 10px; bottom: 10px; width: min(360px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0,0,0,.25); z-index: 4; animation: gpop .2s ease; }
 .tkdwm[hidden] { display: none; }
+.tkdwm { max-height: calc(100% - 20px); overflow-y: auto; }
+.tkpbar { position: absolute; right: 10px; top: 10px; width: min(400px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0,0,0,.25); z-index: 4; animation: gpop .2s ease; }
+.tkpbar[hidden] { display: none; }
+.tkpbar.left { right: auto; left: 10px; }
+.tkpbtn.tkpsm { flex: .8; }
+.tkprow { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.tkpgrp { flex: 1; min-width: 0; display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.tkpseg { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); background: transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tkpseg.on { background: var(--surface); color: var(--text, inherit); box-shadow: 0 1px 4px rgba(0,0,0,.14), 0 0 0 1px var(--line); }
+.tkpseg.dig.on { color: #e0483e; }
+.tkpseg.fill.on { color: #2f9a4e; }
+.tkpmeter { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; font-size: 12px; }
+.tkpmeter small { color: var(--muted); font-weight: 600; }
+.tkpmeter i { height: 8px; border-radius: 99px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; display: block; }
+.tkpmeter i b { display: block; height: 100%; border-radius: 99px; transition: width .15s ease; }
+.tkpmeter.dig i b { background: #e0483e; }
+.tkpmeter.fill i b { background: #3f9d58; }
+.tkpmeter em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 38px; text-align: right; }
+.tkpbtn { flex: 1; min-width: 0; min-height: 40px; white-space: nowrap; }
 .tkdwhead { display: flex; align-items: center; gap: 10px; padding: 0 0 4px; }
 .tkdwhead .tkdwicon { width: 34px; height: 34px; flex: none; }
 .tkdwhead > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

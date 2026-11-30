@@ -2,6 +2,7 @@
 // Bis zu 8 Panzer (Menschen und Computer), Teams, viele Modi, 12 Karten, Wetter, 36 Waffen, Extras, Kisten, Minen,
 // Gelände geht kaputt, Upgrades aus der Garage. battle() spielt eine Partie, tanks() ist das schnelle Duell für Turnier/Duelle.
 import { h, icon, toast } from './ui.js';
+import { isPalm, pointsOf } from './pen.js';
 import { FONT, isDark, inkOf, prect, pcirc, shade, canvasBox, chip, rng } from './sketch.js';
 import { MOODS, moodOf, mix, rgba, makeSky, cloudSprite, drawMountains, drawVignette } from './tankfx.js';
 import { WEAPONS, W, CLASSIC, EXTRAS, MAPS, MAP, MODE, garage, findMap, OP_IDS, NORMAL_IDS, STRONG_IDS, OP_MAX, SHOT_MAX } from './tankdata.js';
@@ -67,6 +68,7 @@ export function battle(fx, cfg) {
     let wTick = 1, rainAcc = 0, evapT = 0, meltAcc = 0, wCan = null, wCtx = null, grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null;
     const gAt = (px) => { const g = ground[clamp(Math.round(px), 0, TW - 1)]; if (!grainsOn) return g; const t = gTop[clamp(Math.floor(px / GC), 0, GW - 1)] * GC; return t < g ? t : g; };
     const hasCave = (i) => cBot[i] > cTop[i] + 1;
+    const airC = new Uint8Array(TW);   // Hohlraum unter einer Zwergen-Brücke: Luft statt Höhlenwand
     // fester Fels an (px, py)?
     const rockAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return py >= ground[i] && !(hasCave(i) && py > cTop[i] && py < cBot[i]); };
     const grainAt = (px, py) => { if (!grainsOn || py < 0) return false; const gy = Math.floor(py / GC); return gy < GH && isS(gy * GW + clamp(Math.floor(px / GC), 0, GW - 1)); };
@@ -252,6 +254,7 @@ export function battle(fx, cfg) {
     if (S0) {
       const dy = OFF - S0.OFF;
       for (let i = 0; i < TW; i++) ground[i] = clamp((S0.ground[i] ?? ground[i]) + dy, 70 + OFF, FLOOR);
+      if (S0.air) S0.air.forEach((i) => { if (i < TW) airC[i] = 1; });
       if (S0.cTop) { S0.cTop.forEach((v, k) => { if (k < TW) cTop[k] = v ? v + dy : 0; }); S0.cBot.forEach((v, k) => { if (k < TW) cBot[k] = v ? Math.min(FLOOR, v + dy) : 0; }); }
       if (S0.sBot) S0.sBot.forEach((v, k) => { if (k < TW) sBot[k] = v ? v + dy : 0; });
       if (S0.waterY != null && map.water) waterY = S0.waterY + OFF;
@@ -280,7 +283,7 @@ export function battle(fx, cfg) {
       const r1 = (v) => Math.round(v * 10) / 10;
       return {
         v: 1, time: Date.now(), ctx: cfg.saveCtx || null, cfg: { players: cfg.players, mode: mode.id, map: map.id, weather: cfg.weather, opts: O },
-        OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), sBot: sandOn ? Array.from(sBot, r1) : null, grains: grainsOn ? grainsEncode() : null, waterY: waterY === Infinity ? null : waterY - OFF, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
+        OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), air: Array.from(airC).flatMap((v, i) => (v ? [i] : [])), sBot: sandOn ? Array.from(sBot, r1) : null, grains: grainsOn ? grainsEncode() : null, waterY: waterY === Infinity ? null : waterY - OFF, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
         turn, turnsDone, wind, shots, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
         crates: crates.filter((c) => !c.fall && !c.gone), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
         trees: trees.map((tr) => ({ x: tr.x, o: tr.o.i, left: tr.left, grow: tr.grow })), deathOrder: deathOrder.map((t) => t.i),
@@ -333,7 +336,8 @@ export function battle(fx, cfg) {
     const wrap = h('div.hswrap.tkwrap', null, hud, host, ctrl);
     fx.stage.append(wrap);
     const C = canvasBox(host), x = C.x;
-    host.append(panel, dwm);
+    const pbar = h('div.tkpbar', { hidden: true });   // Bau-Zwerge selbst malen: Leiste
+    host.append(panel, dwm, pbar);
     let U = 1, ox = 0, oy = 0;
     // Kamera: zeigt einen Ausschnitt der Breite VW, fährt mit Panzer und Geschoss mit. camHold = Nutzer hat selbst verschoben
     let camX = 0, camGoal = 0, camHold = 0, panPtr = null, panLast = 0;
@@ -362,7 +366,7 @@ export function battle(fx, cfg) {
       fuelV.textContent = O.fuel >= 99 ? '∞' : String(Math.max(0, Math.round(t.fuel)));
       fuelBar.firstChild.style.width = `${clamp(t.fuel / t.fuelMax * 100, 0, 100)}%`;
       ctrl.style.setProperty('--pc', t.p.color);
-      tip.textContent = !human() ? `${t.p.name} (Computer) ist dran …` : phase !== 'aim' ? '' : t.fuel > 0 ? 'Pfeile halten oder Panzer ziehen: fahren. Aufs Feld tippen: zielen.' : 'Sprit leer. Aufs Feld tippen: zielen, dann Feuer!';
+      tip.textContent = !human() ? `${t.p.name} (Computer) ist dran …` : phase === 'paint' ? 'Mit Stift oder Finger malen: Rot wird abgebaut, Grün wird gebaut. Nur im Kreis.' : phase !== 'aim' ? '' : t.fuel > 0 ? 'Pfeile halten oder Panzer ziehen: fahren. Aufs Feld tippen: zielen.' : 'Sprit leer. Aufs Feld tippen: zielen, dann Feuer!';
       const lead = leader();
       plEls.forEach((e, k) => {
         const q = T[k];
@@ -415,6 +419,12 @@ export function battle(fx, cfg) {
     const inMM = (e) => { if (!bigMap) return null; const r = C.cv.getBoundingClientRect(), m = mmRect(), px = e.clientX - r.left, py = e.clientY - r.top; return px >= m.x - 6 && px <= m.x + m.w + 6 && py >= m.y - 8 && py <= m.y + m.h + 8 ? (px - m.x) / m.w : null; };
     const panTo = (f) => { camX = camGoal = camClamp(f * TW - VW / 2); camHold = 1; };
     C.cv.addEventListener('pointerdown', (e) => {
+      if (paint) {   // Zwergen-Auftrag malen (Pencil oder Finger; Handballen zählt nicht)
+        e.preventDefault(); if (paint.ptr != null || isPalm(e) || e.button > 0) return;
+        const mm = inMM(e); if (mm != null) { panPtr = e.pointerId; panTo(mm); try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } return; }
+        paint.ptr = e.pointerId; paint.stroke = []; paint.last = null; paint.fullT = 0; const w0 = toW(e); paint.cur = w0; paintLine(w0[0], w0[1]);
+        try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } return;
+      }
       const mm = inMM(e); if (mm != null) { e.preventDefault(); panPtr = e.pointerId; panTo(mm); try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } return; }
       if (bigMap && (aiming != null || driving != null) && e.pointerId !== aiming && e.pointerId !== driving) { aiming = null; driving = null; dragX = null; panPtr = e.pointerId; panLast = e.clientX; camHold = 1; return; }   // zweiter Finger: Karte verschieben
       if (!canAct()) { if (bigMap) { panPtr = e.pointerId; panLast = e.clientX; camHold = 1; } return; }
@@ -424,9 +434,9 @@ export function battle(fx, cfg) {
       else { aiming = e.pointerId; aimAt([wx2, wy]); }
       try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ }
     });
-    C.cv.addEventListener('pointermove', (e) => { if (panPtr === e.pointerId) { const mm = inMM(e); if (mm != null && panLast === 0) panTo(mm); else { camX = camGoal = camClamp(camX - (e.clientX - panLast) / U); panLast = e.clientX; } return; } if (aiming === e.pointerId) aimAt(toW(e)); else if (driving === e.pointerId) dragX = toW(e)[0]; });
+    C.cv.addEventListener('pointermove', (e) => { if (paint) { if (e.pointerType !== 'touch' || paint.ptr === e.pointerId) paint.cur = toW(e); if (paint.ptr === e.pointerId) { e.preventDefault(); for (const ev of pointsOf(e)) { const w2 = toW(ev); paintLine(w2[0], w2[1]); } } if (panPtr !== e.pointerId) return; } if (panPtr === e.pointerId) { const mm = inMM(e); if (mm != null && panLast === 0) panTo(mm); else { camX = camGoal = camClamp(camX - (e.clientX - panLast) / U); panLast = e.clientX; } return; } if (aiming === e.pointerId) aimAt(toW(e)); else if (driving === e.pointerId) dragX = toW(e)[0]; });
     C.cv.addEventListener('wheel', (e) => { if (!bigMap) return; e.preventDefault(); camX = camGoal = camClamp(camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / U); camHold = 1; }, { passive: false });
-    const endPtr = (e) => { if (panPtr === e.pointerId) { panPtr = null; panLast = 0; } if (aiming === e.pointerId) aiming = null; if (driving === e.pointerId) { driving = null; dragX = null; } };
+    const endPtr = (e) => { if (paint && paint.ptr === e.pointerId) { paint.ptr = null; if (paint.stroke && paint.stroke.length) paint.undo.push(paint.stroke); paint.stroke = null; paint.last = null; if (e.pointerType === 'touch') paint.cur = null; paintBar(); } if (panPtr === e.pointerId) { panPtr = null; panLast = 0; } if (aiming === e.pointerId) aiming = null; if (driving === e.pointerId) { driving = null; dragX = null; } };
     C.cv.addEventListener('pointerup', endPtr); C.cv.addEventListener('pointercancel', endPtr);
     function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy; t.ang = clamp(Math.round(Math.atan2(Math.max(0, dy), dx) * 180 / Math.PI), 0, 180); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
     const onKey = (e) => {
@@ -524,7 +534,8 @@ export function battle(fx, cfg) {
         h('div.tkdwhead', null, dwarfIcon(), h('span', null, h('b', { text: 'Bau-Zwerge' }), h('small', { text: 'Drei Zwerge springen raus und bauen. Unbegrenzt, einmal pro Zug, kostet keinen Schuss.' })), h('button.icbtn.tkdwx', { 'aria-label': 'Schließen', on: { click: () => toggleDwarfMenu(false) } }, icon('close'))),
         opt('path', 'Weg zur Kiste', 'Ebener Weg, Brücke über Lücken, Tunnel durch Berge', cr ? null : 'Gerade liegt keine Kiste auf der Karte'),
         opt('bunker', 'Bunker', 'Eingegrabener Bunker mit Erddach und Schießscharte vorne, nochmal = tiefer'),
-        opt('wall', 'Schutzwall', 'Hohe Mauer zwischen dir und dem nächsten Gegner'));
+        opt('wall', 'Schutzwall', 'Hohe Mauer zwischen dir und dem nächsten Gegner'),
+        h('button.tkdwopt', { on: { click: () => { dwm.hidden = true; startPaint(t); } } }, kindIcon('paint'), h('span', null, h('b', { text: 'Selbst malen' }), h('small', { text: 'Mit Stift oder Finger malen, was die Zwerge abbauen oder bauen. Mittlere Reichweite um deinen Panzer' }))));
       dwm.hidden = false;
     }
     function kindIcon(kind) {
@@ -532,6 +543,7 @@ export function battle(fx, cfg) {
       const soil = map.soil[0], ln = ink; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ln; c.lineWidth = 1.5; c.fillStyle = soil;
       if (kind === 'path') { c.beginPath(); c.moveTo(1, 26); c.lineTo(1, 18); c.lineTo(8, 18); c.lineTo(28, 12); c.lineTo(35, 12); c.lineTo(35, 26); c.fill(); c.beginPath(); c.moveTo(1, 18); c.lineTo(8, 18); c.lineTo(28, 12); c.lineTo(35, 12); c.stroke(); c.fillStyle = '#e9b44c'; c.fillRect(27, 5, 7, 6); c.strokeRect(27, 5, 7, 6); }
       else if (kind === 'bunker') { c.beginPath(); c.moveTo(3, 26); c.lineTo(3, 14); c.quadraticCurveTo(18, 2, 33, 14); c.lineTo(33, 18); c.lineTo(27, 18); c.lineTo(27, 14); c.quadraticCurveTo(18, 8, 9, 14); c.lineTo(9, 26); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#4f7cff'; c.fillRect(13, 20, 10, 5); }
+      else if (kind === 'paint') { c.beginPath(); c.moveTo(1, 26); c.lineTo(1, 16); c.quadraticCurveTo(10, 10, 18, 16); c.lineTo(18, 26); c.closePath(); c.fill(); c.stroke(); c.fillStyle = 'rgba(224,72,62,.55)'; c.beginPath(); c.arc(9, 19, 4.5, 0, 7); c.fill(); c.fillStyle = 'rgba(70,170,90,.6)'; c.beginPath(); c.arc(27, 14, 5, 0, 7); c.fill(); c.save(); c.translate(26, 10); c.rotate(0.6); c.fillStyle = '#e9b44c'; c.fillRect(-2, -12, 4, 10); c.strokeRect(-2, -12, 4, 10); c.restore(); }
       else { c.beginPath(); c.moveTo(1, 26); c.lineTo(35, 26); c.stroke(); c.beginPath(); c.moveTo(18, 26); c.lineTo(20, 6); c.quadraticCurveTo(24, 3, 28, 6); c.lineTo(30, 26); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#4f7cff'; c.fillRect(4, 20, 10, 5); }
       return cv;
     }
@@ -587,7 +599,7 @@ export function battle(fx, cfg) {
       for (let i = Math.round(x0); dir > 0 ? i <= x1 : i >= x1; i += dir) {
         if (i < 2 || i >= TW - 2) break;
         const ly = y0 + (y1 - y0) * ((i - x0) / ((x1 - x0) || 1)), g = ground[i];
-        if (g > ly + 2) { if ((g - ly > 40 || g >= FLOOR - 1) && !hasCave(i)) out.push({ i, g1: ly, cave: [ly + 14, g] }); else out.push({ i, g1: ly, cave: null }); }
+        if (g > ly + 2) { if ((g - ly > 40 || g >= FLOOR - 1) && !hasCave(i)) out.push({ i, g1: ly, cave: [ly + 14, g], air: true }); else out.push({ i, g1: ly, cave: null }); }
         else if (g < ly - 2) { if (ly - g > 70 && !hasCave(i)) out.push({ i, g1: g, cave: [ly - 46 * S, ly] }); else out.push({ i, g1: ly, cave: null }); }
       }
       if (!out.length) return { err: 'Der Weg ist schon frei' };
@@ -604,14 +616,140 @@ export function battle(fx, cfg) {
       build = { t, kind, cols: pl.cols, T: 0, dur, fx: t.x, dir, dw: [0, 1, 2].map((k) => ({ x: t.x + (k - 1) * 4, y: t.y - 24 * t.scale, vx: (k - 1) * 70 + dir * 50, vy: -280 - k * 20, ph: 'jump', face: dir, sw: k * 2.1, off: 10 + k * 13, hop: 0 })) };
       build.after = after; phase = 'build'; syncCtrl(); pop(t.x, t.y - 70, `${pl.name}: los geht's!`, t.p.color); return true;
     }
+    // ---------- Bau-Zwerge: selbst malen (abbauen / bauen) ----------
+    // Raster 4 px: 1 = abbauen, 2 = bauen. Mittlere Reichweite um den Panzer, begrenzte Menge pro Zug.
+    const PM = 4, PW = Math.ceil(TW / PM), PH = Math.ceil(TH / PM), P_RANGE = 300, P_DIG = 2000, P_FILL = 1400, P_SIZES = [10, 18, 30];
+    let paint = null;
+    function startPaint(t) {
+      if (phase !== 'aim' || over || t.bt === turnsDone || build || paint) return;
+      if (inCave(t)) { pop(t.x, t.y - 70, 'Im Tunnel können die Zwerge nicht bauen', ink); return; }
+      const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
+      const cx = cv.getContext('2d'), img = cx.createImageData(PW, PH);
+      paint = { t, cx0: t.x, cy0: t.y - 20 * t.scale, m: new Uint8Array(PW * PH), mode: 'dig', size: 1, dig: 0, fill: 0, undo: [], cv, cx, img, u: new Uint32Array(img.data.buffer), ptr: null, cur: null, stroke: null, dirty: true };
+      phase = 'paint'; dwm.hidden = true; if (!panel.hidden) togglePanel(false); syncCtrl(); paintBar(); paintFocus();
+    }
+    function paintFocus() { if (bigMap && paint) { camGoal = camClamp(paint.cx0 - VW / 2); camHold = 1; } }
+    function paintBar() {
+      const p = paint; if (!p) { pbar.hidden = true; return; }
+      const seg = (on, txt, fn, cls = '') => h('button.tkpseg' + cls + (on ? '.on' : ''), { on: { click: fn } }, h('span', { text: txt }));
+      const meter = (lbl, v, mx, cls) => h('div.tkpmeter' + cls, null, h('small', { text: lbl }), h('i', null, h('b', { style: `width:${Math.round(Math.min(1, v / mx) * 100)}%` })), h('em', { text: `${Math.round(Math.min(1, v / mx) * 100)} %` }));
+      pbar.replaceChildren(
+        h('div.tkprow', null,
+          h('div.tkpgrp', null, seg(p.mode === 'dig', 'Abbauen', () => { p.mode = 'dig'; paintBar(); }, '.dig'), seg(p.mode === 'fill', 'Bauen', () => { p.mode = 'fill'; paintBar(); }, '.fill')),
+          h('div.tkpgrp', null, ...['Fein', 'Mittel', 'Dick'].map((n, k) => seg(p.size === k, n, () => { p.size = k; paintBar(); })))),
+        h('div.tkprow', null, meter('Abbauen', p.dig, P_DIG, '.dig'), meter('Bauen', p.fill, P_FILL, '.fill')),
+        h('div.tkprow', null,
+          h('button.btn.tkpbtn.tkpsm', { disabled: !p.undo.length, on: { click: paintUndo } }, h('span', { text: 'Zurück' })),
+          h('button.btn.tkpbtn.tkpsm', { on: { click: () => paintEnd(false) } }, h('span', { text: 'Abbrechen' })),
+          h('button.btn.primary.tkpbtn', { disabled: !p.dig && !p.fill, on: { click: () => paintEnd(true) } }, h('span', { text: 'Los, Zwerge!' }))));
+      // Leiste auf die Seite, wo der Panzer nicht ist
+      pbar.classList.toggle('left', (p.cx0 - camX) > VW / 2);
+      pbar.hidden = false;
+    }
+    // Punkt malen: markiert Rasterzellen im Pinselkreis (nur in Reichweite, nur bis zur Grenze)
+    function paintDab(wx, wy) {
+      const p = paint, r = P_SIZES[p.size], mode = p.mode === 'dig' ? 1 : 2, st = p.stroke;
+      const a = Math.max(0, Math.floor((wx - r) / PM)), b = Math.min(PW - 1, Math.floor((wx + r) / PM)), c0 = Math.max(1, Math.floor((wy - r) / PM)), c1 = Math.min(PH - 1, Math.floor((wy + r) / PM));
+      const col = mode === 1 ? 0x8c3e48e0 : 0x995aaa46;   // ABGR
+      let full = false;
+      for (let gy = c0; gy <= c1; gy++) for (let gx = a; gx <= b; gx++) {
+        const px = gx * PM + PM / 2, py = gy * PM + PM / 2;
+        if ((px - wx) ** 2 + (py - wy) ** 2 > r * r) continue;
+        if ((px - p.cx0) ** 2 + (py - p.cy0) ** 2 > P_RANGE * P_RANGE) continue;
+        const id = gy * PW + gx; if (p.m[id] === mode) continue;
+        const sol = solidAt(px, py);
+        if (mode === 1 && !sol && p.m[id] !== 2) continue;   // Luft abbauen bringt nichts
+        if (mode === 2 && sol && p.m[id] !== 1) continue;    // schon Erde
+        if (mode === 2 && (T.some((o) => !o.dead && Math.abs(px - o.x) < 26 * o.scale && py > o.y - 40 * o.scale && py < o.y + 3) || crates.some((k) => !k.gone && Math.abs(px - k.x) < 16 && py > k.y - 24 && py < k.y + 2))) continue;   // niemanden einmauern
+        if (mode === 1 ? p.dig >= P_DIG : p.fill >= P_FILL) { full = true; continue; }
+        const old = p.m[id]; if (old === 1) p.dig--; else if (old === 2) p.fill--;
+        p.m[id] = mode; if (mode === 1) p.dig++; else p.fill++;
+        p.u[id] = col; st.push(id, old); p.dirty = p.mDirty = true;
+      }
+      if (full && !p.fullT) { p.fullT = 1; pop(wx, wy - 30, mode === 1 ? 'Genug abgebaut für diesen Zug' : 'Genug gebaut für diesen Zug', ink); }
+    }
+    function paintLine(wx, wy) {
+      const p = paint, l = p.last, r = P_SIZES[p.size];
+      if (l) { const d = Math.hypot(wx - l[0], wy - l[1]), n = Math.max(1, Math.ceil(d / Math.max(3, r * 0.4))); for (let k = 1; k <= n; k++) paintDab(l[0] + (wx - l[0]) * k / n, l[1] + (wy - l[1]) * k / n); }
+      else paintDab(wx, wy);
+      p.last = [wx, wy];
+    }
+    function paintUndo() {
+      const p = paint; if (!p || !p.undo.length) return; const st = p.undo.pop();
+      for (let k = st.length - 2; k >= 0; k -= 2) { const id = st[k], old = st[k + 1], now = p.m[id]; if (now === 1) p.dig--; else if (now === 2) p.fill--; p.m[id] = old; if (old === 1) p.dig++; else if (old === 2) p.fill++; p.u[id] = old === 1 ? 0x8c3e48e0 : old === 2 ? 0x995aaa46 : 0; }
+      p.dirty = true; paintBar();
+    }
+    function paintEnd(go) {
+      const p = paint; if (!p) return; paint = null; pbar.hidden = true;
+      if (!go || over) { phase = 'aim'; syncCtrl(); return; }
+      const t = p.t, cols = [];
+      // Spalten-Aufträge: Abschnitte (oben, unten) zum Abbauen bzw. Bauen
+      for (let gx = 0; gx < PW; gx++) {
+        const runs = []; let rs = -1, rm = 0;
+        for (let gy = 0; gy <= PH; gy++) { const v = gy < PH ? p.m[gy * PW + gx] : 0; if (v !== rm) { if (rm) runs.push([rm, rs * PM, gy * PM]); rm = v; rs = gy; } }
+        if (runs.length) cols.push({ gx, runs, d: Math.abs(gx * PM + PM / 2 - t.x) });
+      }
+      if (!cols.length) { phase = 'aim'; syncCtrl(); return; }
+      cols.sort((q, r2) => q.d - r2.d);
+      phase = 'aim'; t.bt = turnsDone;
+      const n = cols.length, dur = clamp(n / 22, 1.4, 4.2), dir = Math.sign(cols[cols.length - 1].gx * PM - t.x) || 1;
+      cols.forEach((c, k) => { c.st = 0.9 + (k / n) * dur; c.i = c.gx * PM + PM / 2; c.ops = true; });
+      build = { t, kind: 'paint', cols, T: 0, dur, fx: t.x, dir, dw: [0, 1, 2].map((k) => ({ x: t.x + (k - 1) * 4, y: t.y - 24 * t.scale, vx: (k - 1) * 70 + dir * 50, vy: -280 - k * 20, ph: 'jump', face: dir, sw: k * 2.1, off: 10 + k * 13, hop: 0 })) };
+      phase = 'build'; syncCtrl(); pop(t.x, t.y - 70, 'Zwerge legen los!', t.p.color);
+    }
+    // Erde in einer Spalte von top bis bot aufschütten
+    function fillCol(i, top, bot) {
+      top = Math.max(top, 6); if (bot <= top) return;
+      const g = ground[i]; sBot[i] = 0;
+      if (hasCave(i) && top < cBot[i] && bot > cTop[i]) {   // in einen Hohlraum hinein: Hohlraum verkleinern
+        if (top <= cTop[i] + 2) cTop[i] = Math.max(cTop[i], bot);
+        else if (bot >= cBot[i] - 2) cBot[i] = Math.min(cBot[i], top);
+        else if (top - cTop[i] > cBot[i] - bot) cBot[i] = top; else cTop[i] = bot;
+        if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
+        return;
+      }
+      if (bot >= g - 3) { if (top < g) ground[i] = top; return; }   // auf der Oberfläche
+      if (hasCave(i)) { if (g - bot < 40) ground[i] = Math.min(g, top); return; }   // nur eine Höhle je Spalte: kleine Lücke mit auffüllen
+      if (g - bot < 10) { ground[i] = top; return; }
+      ground[i] = top; cTop[i] = Math.max(bot, top + ROOF); cBot[i] = g; airC[i] = 1;   // schwebend: Luft darunter
+      if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
+    }
+    function paintCol(c) {
+      for (let k = 0; k < PM; k++) {
+        const i = c.gx * PM + k; if (i < 1 || i >= TW - 1) continue;
+        for (const [m, a, b] of c.runs) { if (m === 1) carveCol(i, a, b); else fillCol(i, a, b); }
+      }
+      if (sandOn) sandSupport(Math.max(0, c.gx * PM - 1), Math.min(TW - 1, c.gx * PM + PM));
+      if (grainsOn) {   // Sand und Wasser im Bereich: abgebaut bzw. von Erde ersetzt
+        const ga = Math.floor(c.gx * PM / GC), gb = Math.min(GW - 1, Math.floor((c.gx * PM + PM - 1) / GC));
+        for (const [, a, b] of c.runs) for (let gx = ga; gx <= gb; gx++) { for (let gy = Math.max(0, Math.floor(a / GC)); gy <= Math.min(GH - 1, Math.floor((b - 1) / GC)); gy++) { const id = gy * GW + gx; if (G[id]) { G[id] = 0; GV[id] = 0; gMark(gx, gy); } } gTopCol(gx); }
+        gWake(c.gx * PM - 12, c.gx * PM + PM + 12);
+      }
+      const y = c.runs[0][1], m = c.runs[0][0];
+      for (let k = 0; k < 2; k++) parts.push({ x: c.i, y: y + R() * 8, vx: (R() - 0.5) * 90, vy: -70 - R() * 90, t: 0, life: 0.7, kind: 'chunk', r: 1.5 + R() * 2, rot: R() * 6, c: m === 1 ? map.soil[1] : map.soil[0] });
+    }
+    function drawPaint(tm) {
+      const p = paint; if (!p) return;
+      if (p.dirty) { p.cx.putImageData(p.img, 0, 0); p.dirty = false; }
+      if (p.mDirty) { p.mDirty = false; pbar.querySelectorAll('.tkpmeter').forEach((el, k) => { const f = Math.min(1, k ? p.fill / P_FILL : p.dig / P_DIG); el.querySelector('b').style.width = `${Math.round(f * 100)}%`; el.querySelector('em').textContent = `${Math.round(f * 100)} %`; }); }
+      x.save();
+      // Reichweite
+      x.fillStyle = dark ? 'rgba(10,14,24,.35)' : 'rgba(20,30,50,.16)';
+      x.beginPath(); x.rect(camX - 20, -20, VW + 40, TH + 40); x.arc(p.cx0, p.cy0, P_RANGE, 0, Math.PI * 2, true); x.fill('evenodd');
+      x.strokeStyle = p.t.p.color; x.lineWidth = 2.5; x.setLineDash([10, 8]); x.lineDashOffset = -tm / 60; x.beginPath(); x.arc(p.cx0, p.cy0, P_RANGE, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+      x.imageSmoothingEnabled = false; x.drawImage(p.cv, 0, 0, PW * PM, PH * PM); x.imageSmoothingEnabled = true;
+      if (p.cur) { x.strokeStyle = p.mode === 'dig' ? '#e0483e' : '#3f9d58'; x.lineWidth = 2; x.beginPath(); x.arc(p.cur[0], p.cur[1], P_SIZES[p.size], 0, Math.PI * 2); x.stroke(); }
+      x.restore();
+    }
     function buildStep(dt) {
       const b = build; if (!b) return;
       b.T += dt; let front = null, open = 0;
       for (const c of b.cols) {
         if (c.done) { front = c; continue; }
         if (b.T < c.st) { open++; continue; }
+        if (c.ops) { paintCol(c); c.done = true; front = c; continue; }
         if (!c.started) {
-          c.started = true; if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; } if (c.g1 < c.g0) sBot[c.i] = 0;
+          c.started = true; if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } if (c.g1 < c.g0) sBot[c.i] = 0;
           // neuer Weg liegt in einem alten Hohlraum (alte Brücke, Inselunterseite): darunter eine feste Decke lassen, sonst fällt man durch
           else if (!c.cave && hasCave(c.i) && c.g1 > cTop[c.i] - ROOF) { const nt = c.g1 + ROOF; if (nt < cBot[c.i] - 2) cTop[c.i] = nt; else cTop[c.i] = cBot[c.i] = 0; }
         }
@@ -641,7 +779,7 @@ export function battle(fx, cfg) {
         const fl = floorAt(d.x, d.y - 12); d.y += (fl - d.y) * Math.min(1, dt * 16); if (d.y > fl + 40) d.y = fl;
       }
       if ((all && b.dw.every((d) => d.ph === 'gone')) || b.T > b.dur + 9) {
-        for (const c of b.cols) { if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; } ground[c.i] = c.g1; }
+        for (const c of b.cols) { if (c.ops) { if (!c.done) paintCol(c); continue; } if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } ground[c.i] = c.g1; }
         build = null; liftTanks();
         if (!over) { phase = 'aim'; pop(t.x, t.y - 70, 'Fertig gebaut!', t.p.color); syncCtrl(); if (b.after) later(b.after, 300); }
       }
@@ -746,8 +884,16 @@ export function battle(fx, cfg) {
     // Krater: liegt der Kreis ganz unter der Oberfläche, entsteht eine Höhle (die Decke bleibt stehen), sonst ein offener Krater
     function carve(cx, cy, r) {
       for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(TW, Math.ceil(cx + r)); i++) {
-        const d = Math.sqrt(Math.max(0, r * r - (i - cx) ** 2)), top = cy - d, bot = Math.min(FLOOR, cy + d);
-        if (bot <= ground[i]) continue;
+        const d = Math.sqrt(Math.max(0, r * r - (i - cx) ** 2)); carveCol(i, cy - d, cy + d);
+      }
+      if (sandOn) sandSupport(Math.max(0, Math.floor(cx - r)), Math.min(TW, Math.ceil(cx + r)) - 1);
+      if (grainsOn) grainCarve(cx, cy, r);
+    }
+    // eine Spalte von top bis bot ausheben (offen oder als Höhle)
+    function carveCol(i, top, bot) {
+      {
+        bot = Math.min(FLOOR, bot);
+        if (bot <= ground[i]) return;
         const cave = hasCave(i);
         if (top - ground[i] < ROOF) {   // offen
           ground[i] = Math.max(ground[i], bot);
@@ -758,8 +904,6 @@ export function battle(fx, cfg) {
         } else { cTop[i] = top; cBot[i] = bot; }
         ground[i] = Math.min(FLOOR, ground[i]);
       }
-      if (sandOn) sandSupport(Math.max(0, Math.floor(cx - r)), Math.min(TW, Math.ceil(cx + r)) - 1);
-      if (grainsOn) grainCarve(cx, cy, r);
     }
     // ---------- Sand ----------
     // Sand ohne Halt darunter fällt als Block nach unten (Panzer darauf fahren mit)
@@ -1492,8 +1636,10 @@ export function battle(fx, cfg) {
         const box = crates.filter((c) => !c.fall && Math.abs(c.x - t.x) < reach).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0];
         if (box) goal = box.x; else if (R() < 0.45) goal = clamp(t.x + (R() < 0.5 ? -1 : 1) * (30 + R() * 90), 40, TW - 40);
       }
+      // nie ins Wasser (Meer, Pfütze, Tinte, Lava): am letzten trockenen Punkt vor dem Wasser anhalten
+      if (goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; let last = t.x; for (let i = t.x; dir > 0 ? i <= goal : i >= goal; i += dir * 6) { if (!dryAt(i, 10)) { goal = last - dir * 14; break; } last = i; } if (Math.abs(goal - t.x) < 8) goal = null; }
       if (goal == null) { later(cpuAim, 300); return; }
-      cpuDrive = { goal, until: performance.now() + 3500 };
+      cpuDrive = { goal, until: performance.now() + 3500, safe: dryAt(t.x, 10) };
     }
     function cpuAim() {
       if (over) return;
@@ -1615,7 +1761,7 @@ export function battle(fx, cfg) {
       for (let gy = 0; gy < GH; gy++) {
         const py = gy * GC + 1.5, id = gy * GW + gx; let c = 0;
         if (py >= g) {
-          if (cv && py > cTop[i] && py < cBot[i]) { if (!fl) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
+          if (cv && py > cTop[i] && py < cBot[i]) { if (!fl && !airC[i]) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
           else {
             const d = py - g, hh = eHash(gx, gy), v = hh & 3;
             if (d < 6 && !cov) c = P.top[v]; else if (d < 9 && !cov) c = P.topD[v];
@@ -1722,7 +1868,7 @@ export function battle(fx, cfg) {
         const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
         x.save(); x.imageSmoothingEnabled = false; x.drawImage(wCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC);
         x.globalCompositeOperation = 'lighter'; x.strokeStyle = dark ? 'rgba(120,190,255,.35)' : 'rgba(220,240,255,.55)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); let pen = false;
-        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
+        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
         x.stroke(); x.restore();
       }
       for (const q of ripples) { const k = q.t / (q.big ? 1.1 : 0.6), rr = (q.big ? 26 : 9) * (0.3 + k); x.strokeStyle = dark ? 'rgba(200,225,255,.7)' : 'rgba(255,255,255,.85)'; x.globalAlpha = 1 - k; x.lineWidth = q.big ? 2 : 1.2; x.beginPath(); x.ellipse(q.x, q.y, rr, rr * 0.28, 0, 0, Math.PI * 2); x.stroke(); }
@@ -1977,7 +2123,7 @@ export function battle(fx, cfg) {
           if (O.timer && timeLeft > 0) { timeLeft -= dt; timerEl.textContent = `${Math.max(0, Math.ceil(timeLeft))} s`; timerEl.classList.toggle('low', timeLeft < 6); if (timeLeft <= 0) { msg = 'Zeit um!'; msgT = 1; shoot(); } }
         } else if (cpuDrive) {
           const dir = Math.sign(cpuDrive.goal - t.x);
-          if (Math.abs(cpuDrive.goal - t.x) < 4 || !drive(t, dir, dt) || tm > cpuDrive.until) { cpuDrive = null; syncCtrl(); later(cpuAim, 350); }
+          if (Math.abs(cpuDrive.goal - t.x) < 4 || (cpuDrive.safe && !dryAt(t.x + dir * 18 * t.scale, 10)) || !drive(t, dir, dt) || tm > cpuDrive.until) { cpuDrive = null; syncCtrl(); later(cpuAim, 350); }
         }
       }
       // Schüsse
@@ -2177,7 +2323,7 @@ export function battle(fx, cfg) {
       crates.forEach((c) => drawCrate(c, tm));
       drawAim(tm);
       T.forEach((t) => drawTank(t, tm));
-      drawDwarves(tm);
+      drawDwarves(tm); drawPaint(tm);
       drawPools(tm);
       drawHazard(tm);
       shells.forEach((s) => drawShell(s, tm));
@@ -2277,7 +2423,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
