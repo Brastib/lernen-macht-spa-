@@ -85,22 +85,24 @@ export const MAPS = [
   { id: 'canyon', name: 'Schlucht', d: 'Hohe Kanten, tiefer Graben', sky: ['#ffd9a8', '#fff1dc'], skyD: ['#2b1d18', '#3d2a22'], top: '#c9772e', soil: ['#e8a86a', '#b8673a'], hill: '#e0a77a', weather: 'clear',
     gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1), w = 120 + R() * 60; return (i) => { const d = Math.abs(i - c); return TH * 0.42 + (d < w ? (TH * 0.42) * (1 - (d / w) ** 3) : 0) - 10 * S(i / 40) + (d >= w ? 6 * S(i / 13) : 0); }; } },
   { id: 'islands', name: 'Inselkette', d: 'Inseln im Wasser. Im Wasser verliert man Leben, wer untergeht, ist raus', sky: ['#bfe6ff', '#effaff'], skyD: ['#13263a', '#1f3346'], top: '#e9d08a', soil: ['#f0dfb0', '#d1b56f'], hill: '#9fd3c7', weather: 'rain', water: 0.74,
-    gen: (R, TW, TH) => { const n = Math.round((4 + ((R() * 2) | 0)) * TW / 1200), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); return (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); } },
-  { id: 'skyisles', name: 'Himmelsinseln', d: 'Schwebende Inseln über dem Meer. Das Wasser steigt jede Runde, wer runterfällt, geht unter', sky: ['#cfe9ff', '#f4fbff'], skyD: ['#132238', '#1f3550'], top: '#5fae4a', soil: ['#d9c49a', '#a88a5c'], hill: '#b9dcef', weather: 'clear', water: 0.93, rise: 0.045, float: true,
+    gen: (R, TW, TH) => { const n = Math.round((4 + ((R() * 2) | 0)) * TW / 1200), is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 50, h: 190 + R() * 70, w: TW / n * (0.4 + R() * 0.08) })); const f = (i) => TH * 0.92 - Math.max(0, ...is.map((q) => q.h * Math.max(0, 1 - ((i - q.x) / q.w) ** 4))) - 6 * S(i / 27); f.sand = () => 34; return f; } },
+  { id: 'skyisles', name: 'Himmelsinseln', d: 'Inseln schweben frei über dem Meer. Sand rutscht ab, das Wasser steigt jede Runde', sky: ['#cfe9ff', '#f4fbff'], skyD: ['#132238', '#1f3550'], top: '#5fae4a', soil: ['#d9c49a', '#a88a5c'], hill: '#b9dcef', weather: 'clear', water: 0.93, rise: 0.045, float: true,
     gen: (R, TW, TH) => {
       const n = Math.max(5, Math.round(5 * TW / 1200)), sea = TH * 0.965;
-      const is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, y: TH * (0.36 + R() * 0.26), hw: 78 + R() * 34, th: 80 + R() * 40, p: R() * 6 }));
+      const is = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, y: TH * (0.36 + R() * 0.26), hw: 78 + R() * 34, th: 80 + R() * 40, p: R() * 6, sd: k % 2 ? 0 : 26 + R() * 26 }));
       const at = (i) => is.find((q) => Math.abs(i - q.x) < q.hw);
-      const f = (i) => { const q = at(i); if (!q) return sea; const u = (i - q.x) / q.hw; return q.y - 16 * (1 - u * u) + 5 * S(i / 17 + q.p); };
-      f.cave = (i) => { const q = at(i); if (!q) return null; const u = (i - q.x) / q.hw; return [q.y + q.th * Math.pow(1 - u * u, 0.7) + 6 * S(i / 11 + q.p), sea]; };
+      // 9999 = kein Boden: die Inseln hängen an nichts, darunter ist nur Wasser
+      const f = (i) => { const q = at(i); if (!q) return 9999; const u = (i - q.x) / q.hw; return q.y - 16 * (1 - u * u) + 5 * S(i / 17 + q.p); };
+      f.cave = (i) => { const q = at(i); if (!q) return null; const u = (i - q.x) / q.hw; return [q.y + q.th * Math.pow(1 - u * u, 0.7) + 6 * S(i / 11 + q.p), 9999]; };
+      f.sand = (i) => { const q = at(i); if (!q || !q.sd) return 0; const u = Math.abs(i - q.x) / q.hw; return q.sd * Math.min(1, Math.max(0, (0.9 - u) * 4)); };
       return f;
     } },
   { id: 'moon', name: 'Mondkrater', d: 'Wenig Schwerkraft, kein Wind, viele Krater', sky: ['#20243a', '#3b4064'], skyD: ['#0b0d18', '#1a1d2e'], top: '#c9ccd6', soil: ['#a7abb8', '#7c8090'], hill: '#4a4f6a', weather: 'clear', grav: 0.55, wind: 0, night: true,
     gen: (R, TW, TH) => { const cr = Array.from({ length: 7 }, () => ({ x: R() * TW, r: 40 + R() * 90, d: 20 + R() * 50 })); return (i) => { let y = TH * 0.64 - 40 * S(i / TW * 5 + 1); for (const c of cr) { const u = (i - c.x) / c.r; if (Math.abs(u) < 1) y += c.d * (1 - u * u); else if (Math.abs(u) < 1.35) y -= c.d * 0.35 * (1.35 - Math.abs(u)) / 0.35; } return y; }; } },
   { id: 'steps', name: 'Treppenland', d: 'Stufen und Plateaus', sky: ['#d6e7ff', '#f6f8ff'], skyD: ['#1a2236', '#283048'], top: '#5c9e3f', soil: ['#d8c39a', '#a98a5b'], hill: '#b5c9a0', weather: 'clear',
     gen: (R, TW, TH) => { const k = 7 + ((R() * 3) | 0), lv = Array.from({ length: k }, () => TH * (0.38 + R() * 0.34)); return (i) => { const f = i / TW * k, a = Math.floor(f), t = f - a, b = Math.min(k - 1, a + 1), s = t < 0.82 ? 0 : (t - 0.82) / 0.18; return lv[a] + (lv[b] - lv[a]) * s * s * (3 - 2 * s); }; } },
-  { id: 'dunes', name: 'Dünenmeer', d: 'Sand und viel Wind', sky: ['#ffe7b0', '#fff8e1'], skyD: ['#2e2615', '#3d331f'], top: '#e9c46a', soil: ['#f1d79a', '#d4a957'], hill: '#f0cf8a', weather: 'storm', wind: 1.6,
-    gen: (R, TW, TH) => { const p = R() * 6; return (i) => TH * 0.66 - 70 * Math.abs(S(i / 170 + p)) - 30 * S(i / 61 + p * 2) - 20 * S(i / TW * 3); } },
+  { id: 'dunes', name: 'Dünenmeer', d: 'Alles Sand: Krater rutschen zu, viel Wind', sky: ['#ffe7b0', '#fff8e1'], skyD: ['#2e2615', '#3d331f'], top: '#e9c46a', soil: ['#f1d79a', '#d4a957'], hill: '#f0cf8a', weather: 'storm', wind: 1.6,
+    gen: (R, TW, TH) => { const p = R() * 6, f = (i) => TH * 0.66 - 70 * Math.abs(S(i / 170 + p)) - 30 * S(i / 61 + p * 2) - 20 * S(i / TW * 3); f.sand = () => 90; return f; } },
   { id: 'volcano', name: 'Vulkan', d: 'Ein Vulkan in der Mitte, unten tödliche Lava', sky: ['#ffcfb3', '#ffeede'], skyD: ['#2a1414', '#3a1d1a'], top: '#4a3b36', soil: ['#7a5a50', '#4f3a33'], hill: '#c98a7a', weather: 'clear', lava: 0.9,
     gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1); return (i) => { const u = (i - c) / (TW * 0.2); const cone = 300 * Math.max(0, 1 - Math.abs(u)) ** 1.2 - (Math.abs(u) < 0.18 ? 90 * (1 - Math.abs(u) / 0.18) : 0); return TH * 0.86 - cone - 60 * Math.max(0, S(i / TW * Math.PI * 2 + 0.3)) - 12 * S(i / 37); }; } },
   { id: 'glacier', name: 'Gletscher', d: 'Eis und Schnee, Fahren kostet mehr Sprit', sky: ['#dff1ff', '#ffffff'], skyD: ['#16202e', '#24303f'], top: '#ffffff', soil: ['#cfe6f5', '#9cc3dd'], hill: '#c4dff0', weather: 'snow', fuelCost: 1.5,

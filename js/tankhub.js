@@ -458,14 +458,19 @@ function drawMapPreview(cv, m) {
   const TW = 1200, TH = 696, R = rng(7 + m.id.length * 13), f = m.gen(R, TW, TH);
   const sk = dark || m.night ? m.skyD : m.sky, gr = x.createLinearGradient(0, 0, 0, Ht); gr.addColorStop(0, sk[0]); gr.addColorStop(1, sk[1]); x.fillStyle = gr; x.fillRect(0, 0, Wd, Ht);
   const s = Wd / TW;
-  x.beginPath(); x.moveTo(0, Ht); for (let i = 0; i <= TW; i += 10) x.lineTo(i * s, Math.max(14, Math.min(TH - 24, f(i))) * s); x.lineTo(Wd, Ht); x.closePath();
-  const g2 = x.createLinearGradient(0, Ht * 0.3, 0, Ht); g2.addColorStop(0, m.soil[0]); g2.addColorStop(1, m.soil[1]); x.fillStyle = g2; x.fill();
-  x.strokeStyle = m.top === '#ffffff' && !dark ? '#c4dff0' : m.top; x.lineWidth = 3; x.stroke(); x.strokeStyle = ink; x.lineWidth = 1.2; x.stroke();
-  if (f.cave) {   // schwebende Inseln: Luft unter den Inseln
+  const g2 = x.createLinearGradient(0, Ht * 0.3, 0, Ht); g2.addColorStop(0, m.soil[0]); g2.addColorStop(1, m.soil[1]);
+  const topC = m.top === '#ffffff' && !dark ? '#c4dff0' : m.top;
+  if (f.cave) {   // schwebende Inseln: nur die Inseln, ohne Verbindung nach unten
     let run = null; const segs = [];
-    for (let i = 0; i <= TW; i += 5) { const c = i < TW ? f.cave(i) : null; if (c && !run) run = [[i, c]]; else if (c) run.push([i, c]); else if (run) { segs.push(run); run = null; } }
-    x.fillStyle = gr; x.strokeStyle = ink; x.lineWidth = 1.2;
-    for (const sg of segs) { x.beginPath(); sg.forEach(([i, c], k) => (k ? x.lineTo(i * s, c[0] * s) : x.moveTo(i * s, c[0] * s))); for (let k = sg.length - 1; k >= 0; k--) x.lineTo(sg[k][0] * s, Ht + 2); x.closePath(); x.fill(); x.beginPath(); sg.forEach(([i, c], k) => (k ? x.lineTo(i * s, c[0] * s) : x.moveTo(i * s, c[0] * s))); x.stroke(); }
+    for (let i = 0; i <= TW; i += 4) { const c = i < TW ? f.cave(i) : null; if (c && !run) run = [[i, f(i), c[0]]]; else if (c) run.push([i, f(i), c[0]]); else if (run) { segs.push(run); run = null; } }
+    for (const sg of segs) {
+      x.beginPath(); sg.forEach(([i, g], k) => (k ? x.lineTo(i * s, g * s) : x.moveTo(i * s, g * s))); for (let k = sg.length - 1; k >= 0; k--) x.lineTo(sg[k][0] * s, sg[k][2] * s); x.closePath();
+      x.fillStyle = g2; x.fill(); x.strokeStyle = ink; x.lineWidth = 1.1; x.stroke();
+      x.beginPath(); sg.forEach(([i, g], k) => (k ? x.lineTo(i * s, g * s) : x.moveTo(i * s, g * s))); x.strokeStyle = topC; x.lineWidth = 2.5; x.stroke();
+    }
+  } else {
+    x.beginPath(); x.moveTo(0, Ht); for (let i = 0; i <= TW; i += 10) x.lineTo(i * s, Math.max(14, Math.min(TH - 24, f(i))) * s); x.lineTo(Wd, Ht); x.closePath();
+    x.fillStyle = g2; x.fill(); x.strokeStyle = topC; x.lineWidth = 3; x.stroke(); x.strokeStyle = ink; x.lineWidth = 1.2; x.stroke();
   }
   if (m.water) { x.fillStyle = 'rgba(70,150,235,.55)'; x.fillRect(0, TH * m.water * s, Wd, Ht); }
   if (m.lava) { x.fillStyle = 'rgba(255,90,20,.8)'; x.fillRect(0, TH * m.lava * s, Wd, Ht); }

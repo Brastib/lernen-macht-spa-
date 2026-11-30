@@ -45,7 +45,19 @@ export function battle(fx, cfg) {
     // Höhlen/Tunnel: je Spalte ein Luftraum von cTop bis cBot unter der Oberfläche (cBot <= cTop: keine Höhle).
     // Schwebende Inseln sind Spalten mit Höhle bis ganz nach unten.
     const cTop = new Float32Array(TW), cBot = new Float32Array(TW), ROOF = 14;
-    { const f = map.gen(R, Math.round(1200 * SIZE), 696), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696; for (let i = 0; i < TW; i++) { ground[i] = clamp(f(i * sx) * sy + OFF, 70 + OFF, TH - 24); if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = Math.min(TH - 6, c[1] * sy + OFF); } } } }   // Karten sind für 1200×696 gebaut und werden skaliert
+    // FLOOR: tiefster Boden. Bei schwebenden Inseln gibt es unten keinen Boden, nur Wasser (unter dem Bild)
+    const FLOOR = map.float ? TH + 40 : TH - 6;
+    // Sand: oberste Schicht einer Spalte von ground bis sBot (sBot <= ground: kein Sand). Sand rutscht und fällt.
+    const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
+    let sandOn = false, sandMoved = 0, sandFlip = 0;
+    { const f = map.gen(R, Math.round(1200 * SIZE), 696), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
+      for (let i = 0; i < TW; i++) {
+        const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
+        if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); } }
+        if (f.sand) { const d = f.sand(i * sx) * sy; if (d > 1) { sBot[i] = Math.min(ground[i] + d, cBot[i] > cTop[i] + 1 ? cTop[i] - 8 : FLOOR); if (sBot[i] > ground[i] + 1) sandOn = true; } }
+      }
+      if (sandOn) for (let k = 0; k < 400; k++) if (slumpPass(3, false) < 0.05) break;   // Startgelände ruhig legen
+    }   // Karten sind für 1200×696 gebaut und werden skaliert   // Karten sind für 1200×696 gebaut und werden skaliert
     const gAt = (px) => ground[clamp(Math.round(px), 0, TW - 1)];
     const hasCave = (i) => cBot[i] > cTop[i] + 1;
     // fester Boden an (px, py)?
@@ -54,7 +66,7 @@ export function battle(fx, cfg) {
     const floorAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return hasCave(i) && py >= cTop[i] + 2 ? cBot[i] : ground[i]; };
     const tgAt = (t, px) => floorAt(px, t.y - 3);
     const inCave = (t) => t.y > gAt(t.x) + 6;
-    let waterY = map.water ? OFF + THL * map.water : Infinity; const lavaY = map.lava ? OFF + THL * map.lava : Infinity;
+    let waterY = map.water ? OFF + THL * map.water : Infinity, waterVis = null; const lavaY = map.lava ? OFF + THL * map.lava : Infinity;
     let inkY = mode.id === 'ink' ? TH + 10 : Infinity;
     const hazardY = () => Math.min(waterY, lavaY, inkY);
     // ---------- Pfützen (Regen sammelt sich) + Schneedecke ----------
@@ -133,7 +145,7 @@ export function battle(fx, cfg) {
         if (dep < 4) t.wetWarn = false;
         let how = null;
         if (inLava) { how = 'lava'; for (let k = 0; k < 26; k++) parts.push({ x: t.x + (R() - 0.5) * 50, y: lavaY, vx: (R() - 0.5) * 160, vy: -80 - R() * 220, t: 0, life: 0.9, kind: 'spark', c: k % 2 ? '#ffb02e' : '#ff5a14', r: 3 }); smoke(t.x, lavaY - 10, 10); }
-        else if (dep > DROWN * t.scale) { how = inInk ? 'ink' : 'water'; for (let k = 0; k < 18; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - dep, vx: (R() - 0.5) * 80, vy: -60 - R() * 140, t: 0, life: 0.9, kind: 'drop', c: inInk ? '#6a6aff' : '#7fb8ff', r: 2.5 }); }
+        else if (dep > DROWN * t.scale) { how = inInk ? 'ink' : 'water'; if (!inInk) splashW(t.x, 8); for (let k = 0; k < 18; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - dep, vx: (R() - 0.5) * 80, vy: -60 - R() * 140, t: 0, life: 0.9, kind: 'drop', c: inInk ? '#6a6aff' : '#7fb8ff', r: 2.5 }); }
         if (how) {
           pop(t.x, t.y - 90, how === 'lava' ? 'Geschmolzen!' : 'Untergegangen!', how === 'lava' ? '#e0483e' : how === 'ink' ? '#3d3dbd' : '#2f7fd6');
           t.liq = how; t.shield = 0; dealDamage(t, t.hp + 999, null);
@@ -225,8 +237,9 @@ export function battle(fx, cfg) {
     const S0 = cfg.resume;
     if (S0) {
       const dy = OFF - S0.OFF;
-      for (let i = 0; i < TW; i++) ground[i] = clamp((S0.ground[i] ?? ground[i]) + dy, 70 + OFF, TH - 6);
-      if (S0.cTop) { S0.cTop.forEach((v, k) => { if (k < TW) cTop[k] = v ? v + dy : 0; }); S0.cBot.forEach((v, k) => { if (k < TW) cBot[k] = v ? Math.min(TH - 6, v + dy) : 0; }); }
+      for (let i = 0; i < TW; i++) ground[i] = clamp((S0.ground[i] ?? ground[i]) + dy, 70 + OFF, FLOOR);
+      if (S0.cTop) { S0.cTop.forEach((v, k) => { if (k < TW) cTop[k] = v ? v + dy : 0; }); S0.cBot.forEach((v, k) => { if (k < TW) cBot[k] = v ? Math.min(FLOOR, v + dy) : 0; }); }
+      if (S0.sBot) S0.sBot.forEach((v, k) => { if (k < TW) sBot[k] = v ? v + dy : 0; });
       if (S0.waterY != null && map.water) waterY = S0.waterY + OFF;
       if (S0.pool) S0.pool.forEach((v, k) => { if (k < NC) pool[k] = v; });
       if (S0.snow) S0.snow.forEach((v, k) => { if (k < TW) snow[k] = v; });
@@ -252,7 +265,7 @@ export function battle(fx, cfg) {
       const r1 = (v) => Math.round(v * 10) / 10;
       return {
         v: 1, time: Date.now(), ctx: cfg.saveCtx || null, cfg: { players: cfg.players, mode: mode.id, map: map.id, weather: cfg.weather, opts: O },
-        OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), waterY: waterY === Infinity ? null : waterY - OFF, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
+        OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), sBot: sandOn ? Array.from(sBot, r1) : null, waterY: waterY === Infinity ? null : waterY - OFF, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
         turn, turnsDone, wind, shots, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
         crates: crates.filter((c) => !c.fall && !c.gone), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
         trees: trees.map((tr) => ({ x: tr.x, o: tr.o.i, left: tr.left, grow: tr.grow })), deathOrder: deathOrder.map((t) => t.i),
@@ -542,7 +555,7 @@ export function battle(fx, cfg) {
     // Krater: liegt der Kreis ganz unter der Oberfläche, entsteht eine Höhle (die Decke bleibt stehen), sonst ein offener Krater
     function carve(cx, cy, r) {
       for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(TW, Math.ceil(cx + r)); i++) {
-        const d = Math.sqrt(Math.max(0, r * r - (i - cx) ** 2)), top = cy - d, bot = Math.min(TH - 6, cy + d);
+        const d = Math.sqrt(Math.max(0, r * r - (i - cx) ** 2)), top = cy - d, bot = Math.min(FLOOR, cy + d);
         if (bot <= ground[i]) continue;
         const cave = hasCave(i);
         if (top - ground[i] < ROOF) {   // offen
@@ -552,13 +565,119 @@ export function battle(fx, cfg) {
           cTop[i] = Math.min(cTop[i], top); cBot[i] = Math.max(cBot[i], bot);
           if (cTop[i] - ground[i] < ROOF) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; }
         } else { cTop[i] = top; cBot[i] = bot; }
-        ground[i] = Math.min(TH - 6, ground[i]);
+        ground[i] = Math.min(FLOOR, ground[i]);
       }
+      if (sandOn) sandSupport(Math.max(0, Math.floor(cx - r)), Math.min(TW, Math.ceil(cx + r)) - 1);
+    }
+    // ---------- Sand ----------
+    // Sand ohne Halt darunter fällt als Block nach unten (Panzer darauf fahren mit)
+    function sandSupport(a, b) {
+      for (let i = a; i <= b; i++) {
+        if (sBot[i] <= ground[i] + 0.5 || !hasCave(i) || cTop[i] >= sBot[i] - 0.5) continue;
+        const top = ground[i], h = cTop[i] - ground[i], rest = sBot[i] > cBot[i] ? sBot[i] : 0;
+        ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; sBot[i] = rest;
+        if (h > 0.5) startFall(i, top, h, 0);
+        for (const t of T) if (!t.dead && Math.abs(t.x - i) < 20 * t.scale && Math.abs(t.y - top) < 8) t.sandRide = true;
+      }
+    }
+    function startFall(i, top, h, v0) {
+      if (fH[i] > 0) { fH[i] += h; fY[i] = Math.min(fY[i], top); return; }
+      fH[i] = h; fY[i] = top; fV[i] = v0; fS[i] = 0; fallCols.add(i);
+    }
+    // Sand rutscht, bis die Hänge flach genug sind; an Abbruchkanten rieselt er herunter
+    function slumpPass(rate, live) {
+      let moved = 0; const fw = (sandFlip ^= 1);
+      for (let n = 0; n < TW - 1; n++) {
+        const i0 = fw ? n : TW - 2 - n, i1 = i0 + 1;
+        const h = ground[i0] < ground[i1] ? i0 : i1, l = h === i0 ? i1 : i0, diff = ground[l] - ground[h];
+        if (diff <= REP) continue;
+        const av = sBot[h] - ground[h]; if (av <= 0.05 || fH[h] > 0) continue;
+        if (diff > 40) {
+          if (!live) continue;
+          const a = Math.min(av, rate * 0.6, 3); ground[h] += a; startFall(l, ground[h] - a, a, 40); moved += a;
+          if (R() < 0.08) parts.push({ x: l, y: ground[h], vx: (l - h) * 30, vy: 20, t: 0, life: 0.9, kind: 'chunk', r: 1.2 + R() * 1.5, rot: R() * 6, c: sandCol()[0] });
+          continue;
+        }
+        const a = Math.min((diff - REP) / 2, av, rate);
+        ground[h] += a; if (sBot[l] <= ground[l] + 0.05) sBot[l] = ground[l]; ground[l] -= a; moved += a;
+      }
+      return moved;
+    }
+    const sandCol = () => (dark ? ['#a8925e', '#8a7444', '#c2ab74'] : ['#f0d991', '#dcbd6e', '#e6c97a']);
+    function sandStep(dt) {
+      if (!sandOn) return;
+      sandMoved = slumpPass(90 * dt, true) + slumpPass(90 * dt, true);
+      if (!fallCols.size) return;
+      let disp = 0;
+      for (const i of fallCols) {
+        fV[i] += 900 * dt; fY[i] += fV[i] * dt;
+        if (!fS[i] && waterY < TH && fY[i] + fH[i] > waterY) {   // taucht ins Wasser: spritzt und verdrängt Wasser
+          fS[i] = 1; disp += fH[i];
+          if (i % 7 === 0) { splashW(i, Math.min(6, 1 + fH[i] / 8)); for (let k = 0; k < 2; k++) parts.push({ x: i, y: waterY, vx: (R() - 0.5) * 140, vy: -80 - R() * 200, t: 0, life: 0.8, kind: 'drop', c: '#7fc0ff', r: 2.2 }); }
+          if (i % 9 === 0) parts.push({ x: i, y: waterY + 10, vx: (R() - 0.5) * 10, vy: 14 + R() * 10, t: 0, life: 2.2, kind: 'murk', r: 6 + R() * 6 });
+        }
+        if (fY[i] + fH[i] >= ground[i]) {
+          if (ground[i] < FLOOR - 1) { if (sBot[i] <= ground[i] + 0.05) sBot[i] = ground[i]; ground[i] -= fH[i]; if (i % 6 === 0 && fV[i] > 220) parts.push({ x: i, y: ground[i], vx: (R() - 0.5) * 60, vy: -20, t: 0, life: 0.6, kind: 'dust', r: 4 }); }
+          fH[i] = 0; fallCols.delete(i);
+        }
+      }
+      if (disp > 0 && waterY < TH) { waterY = Math.max(OFF + THL * 0.35, waterY - disp * 2.5 / TW); }
+    }
+    function drawSandLayer() {
+      const a0 = Math.max(0, Math.floor(camX) - 4), b0 = Math.min(TW - 1, Math.ceil(camX + VW) + 4), runs = []; let a = -1;
+      for (let i = a0; i <= b0 + 1; i++) { const on = i <= b0 && sBot[i] > ground[i] + 0.6; if (on && a < 0) a = i; else if (!on && a >= 0) { runs.push([a, i - 1]); a = -1; } }
+      if (!runs.length) return;
+      const sc = sandCol();
+      x.beginPath(); for (const [p, q] of runs) { x.moveTo(p, ground[p] - 2); for (let i = p; i <= q; i += 2) x.lineTo(i, ground[i] - 2); x.lineTo(q + 1, ground[q] - 2); x.lineTo(q + 1, sBot[q]); for (let i = q; i >= p; i -= 2) x.lineTo(i, sBot[i]); x.lineTo(p, sBot[p]); x.closePath(); }
+      x.fillStyle = sc[0]; x.fill();
+      x.fillStyle = dark ? 'rgba(255,240,200,.13)' : 'rgba(150,110,40,.22)';
+      for (const [p, q] of runs) for (let i = p - (p % 5); i <= q; i += 5) { if (i < p) continue; const d = sBot[i] - ground[i]; for (let k = 3; k < d; k += 8) { const h = ((i * 92821 + k * 1237) % 997) / 997; x.fillRect(i + h * 4, ground[i] + k + h * 6, 1.6, 1.6); } }
+      x.strokeStyle = dark ? 'rgba(255,240,200,.08)' : 'rgba(170,130,50,.22)'; x.lineWidth = 1.2; x.beginPath();
+      for (const [p, q] of runs) for (const off of [12, 26]) { let pen = false; for (let i = p; i <= q; i += 3) { const y = ground[i] + off + Math.sin(i / 23) * 2; if (y < sBot[i] - 3) { pen ? x.lineTo(i, y) : x.moveTo(i, y); pen = true; } else pen = false; } }
+      x.stroke();
+      x.strokeStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(120,85,30,.4)'; x.lineWidth = 1.5; x.beginPath();
+      for (const [p, q] of runs) { x.moveTo(p, sBot[p]); for (let i = p; i <= q; i += 2) x.lineTo(i, sBot[i]); } x.stroke();
+    }
+    function sandRunsLine(dy) { let pen = false; for (let i = Math.max(0, Math.floor(camX) - 4); i < Math.min(TW, camX + VW + 4); i += 3) { if (sBot[i] > ground[i] + 0.6 && fH[i] === 0) { pen ? x.lineTo(i, ground[i] + dy) : x.moveTo(i, ground[i] + dy); pen = true; } else pen = false; } }
+    function drawFallingSand() {
+      if (!fallCols.size) return;
+      const cols = [...fallCols].sort((p, q) => p - q), sc = sandCol(); let run = [];
+      x.save(); x.fillStyle = sc[0]; x.strokeStyle = ink; x.lineWidth = 1.3; x.lineJoin = 'round';
+      const flush = () => {
+        if (!run.length) return; const e = run[run.length - 1];
+        x.beginPath(); x.moveTo(run[0], fY[run[0]]); for (const i of run) x.lineTo(i, fY[i]); x.lineTo(e + 1.5, fY[e]); x.lineTo(e + 1.5, fY[e] + fH[e]); for (let k = run.length - 1; k >= 0; k--) x.lineTo(run[k], fY[run[k]] + fH[run[k]]); x.closePath(); x.fill();
+        if (run.length > 4) { x.globalAlpha = 0.6; x.stroke(); x.globalAlpha = 1; }
+        run = [];
+      };
+      for (const i of cols) { const lst = run[run.length - 1]; if (run.length && (i !== lst + 1 || Math.abs(fY[i] - fY[lst]) > 10)) flush(); run.push(i); }
+      flush(); x.restore();
+    }
+    // ---------- Wellen auf dem Wasser (Federkette) ----------
+    const WS = 10, WN = Math.ceil(TW / WS) + 2, wH = new Float32Array(WN), wV = new Float32Array(WN); let wAcc = 0;
+    function splashW(px, p) { if (waterY === Infinity) return; const k = clamp(Math.round(px / WS), 1, WN - 2); wV[k] += p; wV[k - 1] += p * 0.5; wV[k + 1] += p * 0.5; }
+    const waveAt = (i) => { const u = clamp(i / WS, 0, WN - 1.001), k = Math.floor(u), f = u - k; return wH[k] * (1 - f) + wH[k + 1] * f; };
+    function waveStep(dt) {
+      if (waterY === Infinity) return;
+      if (waterVis == null) waterVis = waterY;
+      waterVis += (waterY - waterVis) * Math.min(1, dt * 2.2);
+      if (wx === 'storm' && R() < 0.4) splashW(R() * TW, (R() - 0.5) * 1.6);
+      wAcc = Math.min(wAcc + dt, 0.1);
+      while (wAcc >= 1 / 60) {
+        wAcc -= 1 / 60;
+        for (let k = 0; k < WN; k++) { wV[k] += -0.022 * wH[k] - 0.03 * wV[k]; wH[k] = clamp(wH[k] + wV[k], -26, 26); }
+        for (let pss = 0; pss < 3; pss++) for (let k = 1; k < WN; k++) { const d = 0.09 * (wH[k] - wH[k - 1]); wV[k - 1] += d; wV[k] -= d; }
+      }
+    }
+    function waterBurst(cx, r) {
+      splashW(cx, Math.min(14, 3 + r / 6)); const y = waterVis ?? waterY;
+      for (let k = 0; k < Math.min(40, 10 + r / 2); k++) parts.push({ x: cx + (R() - 0.5) * r * 0.8, y, vx: (R() - 0.5) * 240, vy: -160 - R() * 360, t: 0, life: 1.1, kind: 'drop', c: k % 3 ? '#7fc0ff' : '#d8eeff', r: 2 + R() * 2.2 });
+      ripples.push({ x: cx, y, t: 0, big: 1 });
     }
     function debris(cx, cy, n, sp = 1) { for (let k = 0; k < n; k++) parts.push({ x: cx, y: cy, vx: (R() - 0.5) * 420 * sp, vy: -R() * 360 * sp - 60, t: 0, life: 1.2, kind: 'chunk', r: 2 + R() * 4, rot: R() * 6, c: k % 3 ? map.soil[1] : map.top }); }
     function smoke(cx, cy, n) { for (let k = 0; k < n; k++) parts.push({ x: cx + (R() - 0.5) * 30, y: cy + (R() - 0.5) * 20, vx: (R() - 0.5) * 40 + wind * 12, vy: -30 - R() * 40, t: 0, life: 1.4 + R() * 0.8, kind: 'smoke', r: 8 + R() * 10 }); }
     function explode(cx, cy, w, o, opt = {}) {
       const r = w.r;
+      if (waterY < TH && r > 0 && cy > waterY - r && cy < waterY + 70) waterBurst(cx, r);
       if (!opt.noCarve && r > 0) carve(cx, cy, r);
       if (w.deep) carve(cx, cy + r * 0.6, r * 0.9);
       if (w.flood) addWater(cx, w.flood);
@@ -801,7 +920,7 @@ export function battle(fx, cfg) {
       s.x += s.vx * d; s.y += s.vy * d;
       if (w.k === 'timer' && s.age >= w.fuse) { s.dead = true; explode(s.x, Math.min(s.y, floorAt(s.x, s.y - 4)), w, s.o); return; }
       if (s.x < -80 || s.x > TW + 80 || s.y > TH + 60) { s.dead = true; if (w.k === 'ghost' && s.x > 0 && s.x < TW) explode(s.x, gAt(s.x), w, s.o); return; }
-      if (s.y < TH && s.y > hazardY() && !s.splash && s.x > 0 && s.x < TW) { s.splash = true; for (let k = 0; k < 10; k++) parts.push({ x: s.x, y: hazardY(), vx: (R() - 0.5) * 160, vy: -R() * 220, t: 0, life: 0.8, kind: 'drop', c: lavaY < waterY ? '#ff7a1a' : inkY < waterY ? '#3d3dbd' : '#4fa3ff', r: 2.5 }); }
+      if (s.y < TH && s.y > hazardY() && !s.splash && s.x > 0 && s.x < TW) { s.splash = true; if (hazardY() === waterY) { splashW(s.x, 6); ripples.push({ x: s.x, y: waterY, t: 0, big: 1 }); } for (let k = 0; k < 10; k++) parts.push({ x: s.x, y: hazardY(), vx: (R() - 0.5) * 160, vy: -R() * 220, t: 0, life: 0.8, kind: 'drop', c: lavaY < waterY ? '#ff7a1a' : inkY < waterY ? '#3d3dbd' : '#4fa3ff', r: 2.5 }); }
       if (!s.psplash && s.vy > 0 && s.y > poolTop(s.x) && s.y < gAt(s.x)) { s.psplash = true; const py = poolTop(s.x); for (let k = 0; k < 12; k++) parts.push({ x: s.x, y: py, vx: (R() - 0.5) * 180, vy: -R() * 240, t: 0, life: 0.8, kind: 'drop', c: '#6fb0ff', r: 2.3 }); ripples.push({ x: s.x, y: py, t: 0, big: 1 }); }
       if (solo) { const q = targets.find((q2) => !q2.hit && Math.abs(q2.x - s.x) < 22 && (q2.air ? Math.abs(q2.y - s.y) < 22 : s.y > q2.y - 60 && s.y < q2.y)); if (q) { impact(s); return; } }
       const hitT = hitTank(s);
@@ -1062,6 +1181,7 @@ export function battle(fx, cfg) {
       x.strokeStyle = dark ? 'rgba(255,255,255,.05)' : 'rgba(80,50,20,.09)'; x.lineWidth = 1.2; x.beginPath();
       for (let d = -TH; d < TW; d += 11) { x.moveTo(d, TH); x.lineTo(d + TH, 0); } x.stroke();
       // Brandflecken an Einschlägen
+      if (sandOn) drawSandLayer();
       for (const q of scorches) { const g2 = x.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r * 1.35); g2.addColorStop(0, dark ? 'rgba(0,0,0,.45)' : 'rgba(45,28,12,.38)'); g2.addColorStop(0.7, dark ? 'rgba(0,0,0,.18)' : 'rgba(45,28,12,.14)'); g2.addColorStop(1, 'rgba(45,28,12,0)'); x.fillStyle = g2; x.fillRect(q.x - q.r * 1.4, q.y - q.r * 1.4, q.r * 2.8, q.r * 2.8); }
       // Tiefe: weicher Schatten unter der Oberfläche
       x.lineJoin = 'round';
@@ -1074,6 +1194,7 @@ export function battle(fx, cfg) {
       const topC = dark && map.top === '#ffffff' ? '#cfd8e6' : dark ? shade(map.top, -0.1) : map.top;
       x.lineCap = 'round'; x.lineJoin = 'round';
       x.strokeStyle = topC; x.lineWidth = 9; x.beginPath(); sline(4); x.stroke();
+      if (sandOn) { x.strokeStyle = sandCol()[2]; x.lineWidth = 9; x.beginPath(); sandRunsLine(4); x.stroke(); }
       x.strokeStyle = shade(topC.startsWith('#') ? topC : '#888888', 0.35); x.lineWidth = 2.5; x.globalAlpha = 0.7; x.beginPath(); sline(2); x.stroke(); x.globalAlpha = 1;
       // Grashalme
       if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
@@ -1158,13 +1279,27 @@ export function battle(fx, cfg) {
       const line = (f) => { x.beginPath(); for (let i = -40; i <= TW + 40; i += 8) (i > -40 ? x.lineTo(i, f(i)) : x.moveTo(i, f(i))); };
       // Wasser (Meer)
       if (waterY < TH) {
-        const f = surf(waterY, 3.5, 520), gr = x.createLinearGradient(0, waterY - 6, 0, TH);
-        gr.addColorStop(0, dark ? 'rgba(70,150,235,.62)' : 'rgba(110,190,250,.58)'); gr.addColorStop(1, dark ? 'rgba(10,40,110,.92)' : 'rgba(25,85,180,.85)');
-        body(f); x.fillStyle = gr; x.fill();
-        x.save(); body(f); x.clip(); x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 2;
-        for (let k = 0; k < 5; k++) { const yy = waterY + 18 + k * 22; x.beginPath(); for (let i = -40; i <= TW + 40; i += 12) { const y = yy + Math.sin(i / (28 + k * 5) + tm / (700 + k * 90) + k) * 4; i > -40 ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke(); }
+        const wy = waterVis ?? waterY, amb = wx === 'storm' ? 6 : wx === 'rain' || wx === 'thunder' ? 4.5 : 3, wd = clamp(wind / 6, -1.5, 1.5);
+        const f = (i) => wy + Math.sin(i / 40 + tm / 520 * (1 + wd * 0.3)) * amb + Math.sin(i / 17 - tm / 364) * amb * 0.35 + Math.sin(i / 93 + tm / 1300) * amb * 0.6 + waveAt(i);
+        const v0 = Math.floor(camX) - 40, v1 = Math.ceil(camX + VW) + 40;
+        const wbody = () => { x.beginPath(); x.moveTo(v0, TH + 40); for (let i = v0; i <= v1; i += 6) x.lineTo(i, f(i)); x.lineTo(v1, TH + 40); x.closePath(); };
+        const wline = (dy) => { x.beginPath(); for (let i = v0; i <= v1; i += 6) (i > v0 ? x.lineTo(i, f(i) + dy) : x.moveTo(i, f(i) + dy)); };
+        const gr = x.createLinearGradient(0, wy - 8, 0, TH);
+        gr.addColorStop(0, dark ? 'rgba(90,170,245,.6)' : 'rgba(130,205,255,.55)'); gr.addColorStop(0.08, dark ? 'rgba(50,120,215,.7)' : 'rgba(80,165,240,.66)'); gr.addColorStop(1, dark ? 'rgba(8,30,95,.94)' : 'rgba(20,70,165,.88)');
+        wbody(); x.fillStyle = gr; x.fill();
+        x.save(); wbody(); x.clip();
+        // Lichtstrahlen unter Wasser
+        for (let k = 0; k < 6; k++) { const bx = camX + ((k * 263 + tm * 0.012 * (k % 2 ? 1 : -0.6)) % (VW + 240) + VW + 240) % (VW + 240) - 120, al = 0.05 + 0.03 * Math.sin(tm / 900 + k * 1.7); x.fillStyle = `rgba(255,255,255,${al})`; x.beginPath(); x.moveTo(bx, wy - 5); x.lineTo(bx + 34, wy - 5); x.lineTo(bx + 120, TH); x.lineTo(bx + 50, TH); x.closePath(); x.fill(); }
+        x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 2;
+        for (let k = 0; k < 5; k++) { const yy = wy + 18 + k * 22; x.beginPath(); for (let i = v0; i <= v1; i += 12) { const y = yy + Math.sin(i / (28 + k * 5) + tm / (700 + k * 90) + k) * 4 + waveAt(i) * (0.5 - k * 0.08); i > v0 ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke(); }
         x.restore();
-        line(f); x.strokeStyle = dark ? '#a9d3ff' : '#e6f4ff'; x.lineWidth = 3; x.stroke(); line((i) => f(i) + 3); x.strokeStyle = 'rgba(47,127,214,.6)'; x.lineWidth = 1.5; x.stroke();
+        wline(0); x.strokeStyle = dark ? '#a9d3ff' : '#e6f4ff'; x.lineWidth = 3; x.stroke(); wline(3); x.strokeStyle = 'rgba(47,127,214,.6)'; x.lineWidth = 1.5; x.stroke();
+        // Schaumkronen auf hohen Wellen + Glitzern
+        x.fillStyle = 'rgba(255,255,255,.85)';
+        for (let i = v0 - (v0 % 6); i <= v1; i += 6) { const sl = Math.abs(waveAt(i + 6) - waveAt(i - 6)); if (sl > 1.4 || waveAt(i) < -4) { x.globalAlpha = Math.min(1, sl / 4 + 0.2); x.beginPath(); x.arc(i + Math.sin(i + tm / 200) * 2, f(i) - 1, 1.6 + Math.min(2, sl / 3), 0, Math.PI * 2); x.fill(); } }
+        x.globalAlpha = 1; x.strokeStyle = '#ffffff'; x.lineWidth = 1.6; x.lineCap = 'round';
+        for (let k = 0; k < 14; k++) { const gx = camX + ((k * 137 + tm * 0.025 * (wd >= 0 ? 1 : -1)) % VW + VW) % VW, al = 0.45 * Math.max(0, Math.sin(tm / 380 + k * 2.3)); if (al < 0.05) continue; const gy = f(gx) + 6 + (k % 3) * 7; x.globalAlpha = al; x.beginPath(); x.moveTo(gx - 5, gy); x.lineTo(gx + 5, gy); x.stroke(); }
+        x.globalAlpha = 1;
         // Schaum, wo Land ins Wasser geht
         x.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 2; i < TW - 2; i += 6) { const g = ground[i]; if ((ground[i - 2] < waterY) !== (ground[i + 2] < waterY) && Math.abs(g - waterY) < 30) { for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(i + (k - 1) * 5, f(i) + Math.sin(tm / 300 + k + i) * 1.5, 2.2, 0, Math.PI * 2); x.fill(); } } }
       }
@@ -1302,6 +1437,7 @@ export function battle(fx, cfg) {
       for (const q of parts) {
         const a = 1 - q.t / q.life;
         if (q.kind === 'smoke') { x.fillStyle = dark ? `rgba(160,165,180,${0.35 * a})` : `rgba(110,110,115,${0.3 * a})`; x.beginPath(); x.arc(q.x, q.y, q.r * (1 + q.t), 0, Math.PI * 2); x.fill(); }
+        else if (q.kind === 'murk') { x.fillStyle = dark ? `rgba(170,150,100,${0.3 * a})` : `rgba(190,160,90,${0.32 * a})`; x.beginPath(); x.arc(q.x, q.y, q.r * (1 + q.t * 1.2), 0, Math.PI * 2); x.fill(); }
         else if (q.kind === 'dust') { x.fillStyle = dark ? `rgba(200,190,160,${0.4 * a})` : `rgba(150,120,80,${0.35 * a})`; x.beginPath(); x.arc(q.x, q.y, q.r * (1 + q.t), 0, Math.PI * 2); x.fill(); }
         else if (q.kind === 'spark') { x.strokeStyle = q.c; x.globalAlpha = a; x.lineWidth = q.r; x.beginPath(); x.moveTo(q.x, q.y); x.lineTo(q.x - q.vx * 0.03, q.y - q.vy * 0.03); x.stroke(); x.globalAlpha = 1; }
         else if (q.kind === 'ember') { const h2 = 1 - a; x.fillStyle = `rgb(255,${220 - 150 * h2 | 0},${90 - 80 * h2 | 0})`; x.globalAlpha = a; x.beginPath(); x.arc(q.x, q.y, q.r * (0.6 + a * 0.6), 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
@@ -1342,7 +1478,8 @@ export function battle(fx, cfg) {
       const t = cur(); if (!human() || over || phase !== 'aim') return;
       if (t.fuel > 0 && O.fuel < 99) {
         const span = t.fuel * FUEL_PX / fuelCost(t); x.strokeStyle = t.p.color; x.globalAlpha = 0.45; x.lineWidth = 4; x.setLineDash([2, 9]);
-        x.beginPath(); for (let i = Math.max(0, Math.round(t.x - span)); i <= Math.min(TW - 1, Math.round(t.x + span)); i += 4) { const gy = tgAt(t, i) + 14; if (i <= t.x - span + 4 || Math.abs(gy - (x.__ly ?? gy)) > 50) x.moveTo(i, gy); else x.lineTo(i, gy); x.__ly = gy; } x.__ly = undefined; x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
+        const reach = (dir) => { let ly = tgAt(t, t.x) + 14; x.moveTo(t.x, ly); for (let i = Math.round(t.x) + dir * 4; dir > 0 ? i <= Math.min(TW - 1, t.x + span) : i >= Math.max(0, t.x - span); i += dir * 4) { const gy = tgAt(t, i) + 14; if (Math.abs(gy - ly) > 50) break; x.lineTo(i, gy); ly = gy; } };
+        x.beginPath(); reach(1); reach(-1); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
       }
       const a = t.ang * Math.PI / 180, [mx, my] = muzzle(t), L = 30 + t.pow * 1.1;
       x.strokeStyle = t.p.color; x.lineWidth = 3; x.setLineDash([6, 8]); x.beginPath(); x.moveTo(mx, my); x.lineTo(mx + Math.cos(a) * L, my - Math.sin(a) * L); x.stroke(); x.setLineDash([]);
@@ -1376,7 +1513,7 @@ export function battle(fx, cfg) {
         for (const s of shells) { for (let k = 0; k < 4; k++) stepShell(s, dt / 4); if (!s.dead && !(s.wait > 0) && R() < 0.3) parts.push({ x: s.x, y: s.y, vx: (R() - 0.5) * 10, vy: -8, t: 0, life: 0.7, kind: 'smoke', r: s.sub ? 2.5 : 4 }); if (!s.dead && !(s.wait > 0)) { s.trail.push([s.x, s.y]); if (s.trail.length > 36) s.trail.shift(); } }
         shells = shells.filter((s) => !s.dead || s.trail.length > 1);
         shells.forEach((s) => { if (s.dead) s.trail.shift(); });
-        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
+        const busy = shells.some((s) => !s.dead) || pendingFx > 0 || flames.length || erasers.length || fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => t.fallFrom != null || Math.abs(t.slide) > 1) || beams.some((b) => b.t < 0.4);
         if (!busy) { settleT += dt; if (settleT > 0.55) { phase = 'settle'; shells = []; later(nextTurn, 350); } } else settleT = 0;
       }
       // Panzer fallen / rutschen
@@ -1385,7 +1522,7 @@ export function battle(fx, cfg) {
         const g = tgAt(t, t.x);
         if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; } t.fallFrom = Math.min(t.fallFrom, t.y); t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
         else {
-          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.fallFrom = null; t.vy = 0; }
+          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead && !t.sandRide) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.fallFrom = null; t.vy = 0; t.sandRide = false; }
           t.y = g;
         }
         t.hurt = Math.max(0, t.hurt - dt * 1.5); t.kick = Math.max(0, (t.kick || 0) - dt * 4);
@@ -1420,11 +1557,12 @@ export function battle(fx, cfg) {
       flames = flames.filter((f) => f.life > 0);
       checkMines();
       if (!over) waterStep(dt);
+      sandStep(dt); waveStep(dt);
       ripples.forEach((q) => { q.t += dt; }); ripples = ripples.filter((q) => q.t < (q.big ? 1.1 : 0.6));
       for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
-      parts.forEach((q) => { q.t += dt; if (q.kind === 'smoke' || q.kind === 'dust' || q.kind === 'bubble') { q.x += q.vx * dt + (q.kind === 'bubble' ? Math.sin(q.t * 9 + q.r) * 0.4 : 0); q.y += q.vy * dt; } else { q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.kind === 'chunk') { q.rot += dt * 6; const g = gAt(q.x); if (q.y > g) { q.y = g; q.vy *= -0.3; q.vx *= 0.5; } } } });
+      parts.forEach((q) => { q.t += dt; if (q.kind === 'smoke' || q.kind === 'dust' || q.kind === 'bubble' || q.kind === 'murk') { q.x += q.vx * dt + (q.kind === 'bubble' ? Math.sin(q.t * 9 + q.r) * 0.4 : 0); q.y += q.vy * dt; } else { q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.kind === 'chunk') { q.rot += dt * 6; const g = gAt(q.x); if (q.y > g) { q.y = g; q.vy *= -0.3; q.vx *= 0.5; } } } });
       parts = parts.filter((q) => q.t < q.life); if (parts.length > 700) parts.splice(0, parts.length - 700);
       pops.forEach((q) => { q.t += dt; }); pops = pops.filter((q) => q.t < 1.6);
       beams.forEach((b) => { b.t += dt; }); beams = beams.filter((b) => b.t < 0.6);
@@ -1450,6 +1588,7 @@ export function battle(fx, cfg) {
       drawSky(tm);
       if (hill) { const hy = gAt(hill.x); x.fillStyle = 'rgba(242,182,50,.16)'; x.fillRect(hill.x - hill.w / 2, 0, hill.w, TH); x.strokeStyle = '#e0a106'; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(hill.x - hill.w / 2, 0); x.lineTo(hill.x - hill.w / 2, TH); x.moveTo(hill.x + hill.w / 2, 0); x.lineTo(hill.x + hill.w / 2, TH); x.stroke(); x.setLineDash([]); drawCrown(x, hill.x, hy - 110 + Math.sin(hill.t * 2) * 6, 1.2); }
       drawGround();
+      drawFallingSand();
       drawProps(tm);
       drawSnow(tm);
       for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
@@ -1522,8 +1661,8 @@ export function battle(fx, cfg) {
       x.fillStyle = dark ? 'rgba(27,31,40,.82)' : 'rgba(251,250,245,.88)'; x.strokeStyle = ink; x.lineWidth = 1.5; prect(x, m.x - 4, m.y - 4, m.w + 8, m.h + 8, 8, 1); x.fill(); x.stroke();
       x.beginPath(); x.rect(m.x, m.y, m.w, m.h); x.clip();
       const step = Math.max(2, Math.round(TW / m.w));
-      x.fillStyle = dark ? shade(map.soil[1], -0.4) : map.soil[1]; x.beginPath(); x.moveTo(m.x, m.y + m.h);
-      for (let i = 0; i < TW; i += step) x.lineTo(m.x + i * k, m.y + Math.min(TH, ground[i]) * sk); x.lineTo(m.x + m.w, m.y + m.h); x.closePath(); x.fill();
+      x.fillStyle = dark ? shade(map.soil[1], -0.4) : map.soil[1];
+      for (let i = 0; i < TW; i += step) { const g = Math.min(TH, ground[i]), cv = hasCave(i), b = cv ? Math.min(TH, cTop[i]) : TH; if (b > g) x.fillRect(m.x + i * k, m.y + g * sk, step * k + 0.6, (b - g) * sk); if (cv && cBot[i] < TH) x.fillRect(m.x + i * k, m.y + cBot[i] * sk, step * k + 0.6, (TH - cBot[i]) * sk); }
       if (hazardY() < TH) { x.fillStyle = lavaY < TH ? 'rgba(255,90,20,.7)' : 'rgba(70,150,235,.6)'; x.fillRect(m.x, m.y + hazardY() * sk, m.w, m.h); }
       T.forEach((t) => { if (t.dead) return; x.fillStyle = t.p.color; x.strokeStyle = ink; x.lineWidth = 1; x.beginPath(); x.arc(m.x + t.x * k, m.y + Math.min(t.y, TH - 4) * sk - 2, t === cur() ? 4.5 : 3.2, 0, Math.PI * 2); x.fill(); x.stroke(); });
       for (const q of shells) if (!q.dead) { x.fillStyle = ink; x.fillRect(m.x + q.x * k - 1.5, m.y + clamp(q.y, 0, TH) * sk - 1.5, 3, 3); }
@@ -1546,7 +1685,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW };
+    if (typeof window !== 'undefined') window.__tk = { fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, sBot, fallCols, get waterY() { return waterY; } };
     raf = requestAnimationFrame(frame);
   });
 }
