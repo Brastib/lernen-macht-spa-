@@ -31,7 +31,7 @@ export function battle(fx, cfg) {
     const night = !!map.night;
     const scoreMode = mode.kind === 'score', solo = mode.kind === 'solo';
     const N = cfg.players.length;
-    const SIZE = cfg.duel ? 1 : MODE[cfg.mode]?.castle && !(map.wide > 1) ? clamp((+O.size || 1) * 1.6, 1.6, 3) : map.wide > 1 ? clamp(map.wide * (MODE[cfg.mode]?.coop ? 1.1 : 1), 1, 8.8) : MODE[cfg.mode]?.coop ? clamp((+O.size || 1) * 2.2, 2.2, 4.4) : clamp(+O.size || 1, 1, 3);   // Bosskampf: deutlich größere Karte   // Kartengröße: 1 normal, 1.8 groß, 2.6 riesig
+    const SIZE = cfg.duel ? 1 : MODE[cfg.mode]?.ctf && !(map.wide > 1) ? clamp((+O.size || 1) * 1.4, 1.4, 2.6) : MODE[cfg.mode]?.castle && !(map.wide > 1) ? clamp((+O.size || 1) * 1.6, 1.6, 3) : map.wide > 1 ? clamp(map.wide * (MODE[cfg.mode]?.coop ? 1.1 : 1), 1, 8.8) : MODE[cfg.mode]?.coop ? clamp((+O.size || 1) * 2.2, 2.2, 4.4) : clamp(+O.size || 1, 1, 3);   // Bosskampf: deutlich größere Karte   // Kartengröße: 1 normal, 1.8 groß, 2.6 riesig
     const VW = N <= 2 ? 1200 : N <= 4 ? 1500 : 1800, TW = Math.round(VW * SIZE), THL = Math.round(VW * 0.54);
     // Hochkant: mehr Himmel oben, das Gelände bleibt gleich
     const tall = typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.1;
@@ -152,6 +152,7 @@ export function battle(fx, cfg) {
       for (const t of T) {
         if (t.dead) continue;
         if (t.castle) { t.slide = 0; if (t.cx0 != null) t.x = t.cx0; }
+        if (ctf) ctfTouch(t);
         if (wx === 'snow') t.snowCap = Math.min(7, (t.snowCap || 0) + dt * 0.35); else t.snowCap = Math.max(0, (t.snowCap || 0) - dt * 0.5);
         if (t.hurt > 0.9) t.snowCap = 0;
         if (t.fallFrom != null) continue;
@@ -207,7 +208,7 @@ export function battle(fx, cfg) {
       const lv = (k) => up[k] || 0;
       const boss = !!p.boss, egg = boss && !!p.egg;   // Easter Egg: Joel als winziger Riesenpanzer
       const hpMax = p.castle ? Math.round(O.hp * (2.2 + 1.1 * cfg.players.filter((q) => q.team === 1).length)) : (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * ((mode.waves ? cfg.players.filter((q) => !q.foe).length : N) - 1)) * (egg ? 2 : 1) : 1) + [0, 10, 20, 30][lv('armor')];
-      const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]);
+      const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]) * (mode.ctf ? 1.7 : 1);   // Flaggen-Klau: mehr Sprit
       const ammo = {}; arsenal.forEach((id) => { ammo[id] = ammoOf(id) * (boss && ammoOf(id) !== Infinity ? 2 : 1); });
       if (lv('ammo') >= 1 && ammo.big != null) ammo.big += 1;
       if (lv('ammo') >= 2 && ammo.cluster != null) ammo.cluster += 1;
@@ -228,7 +229,8 @@ export function battle(fx, cfg) {
         dead: false, score: 0, kills: 0, dmg: 0, deaths: 0, poison: 0, chute: false, scope: false, usedEx: false, hurt: 0, lost: 0, roll: 0, fallFrom: null, lastBy: null, slide: 0, turns: 0,
       };
     });
-    let castleWalls = [];
+    let castleWalls = [], ctf = null;   // ctf: Flaggen-Klau { base: [x Blau, x Rot], f: [Flagge Blau, Flagge Rot], caps: [0, 0] }
+    const CTF_WIN = 3, CTF_R = 20, CTF_COL = ['#4f7cff', '#e0483e'];
     // Startplätze: gleichmäßig verteilt, auf trockenem Boden
     {
       const order = T.map((_, k) => k).sort(() => R() - 0.5);
@@ -245,9 +247,58 @@ export function battle(fx, cfg) {
       // kein Planieren mehr: der Panzer sucht in der Nähe die flachste Stelle und steht auf dem echten Gelände
       T.forEach((t, k) => { if (fixed.has(t)) { t.y = gAt(t.x); return; } t.x = flatSpot(t.x, 70, t); t.y = gAt(t.x); });
       if (mode.castle && !cfg.resume) castleSetup();
+      if (mode.ctf && !cfg.resume) ctfSetup();
       T.forEach((t) => { const foe = T.filter((o) => o !== t).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0]; t.ang = foe && foe.x < t.x ? 135 : 45; });
     }
     // Burg erobern: Burg auf einer Seite, Steinmauern links und rechts, Verteidiger drinnen, Angreifer auf der anderen Seite
+    function ctfSetup() {
+      const pick = (x0) => { let bx = x0; for (let s2 = 0; s2 < 60 && !dryAt(bx, 30); s2++) bx = x0 + (R() - 0.5) * 240; return clamp(bx, 90, TW - 90); };
+      const base = [pick(TW * 0.07), pick(TW * 0.93)];
+      base.forEach((b) => flat(b, 60));
+      ctf = { base, f: [0, 1].map((tm) => ({ team: tm, x: base[tm], y: gAt(base[tm]), home: true, by: null })), caps: [0, 0] };
+      [0, 1].forEach((tm) => T.filter((t) => t.team === tm).forEach((t, k) => { t.x = flatSpot(clamp(base[tm] + (tm ? -1 : 1) * (70 + 60 * k), 60, TW - 60), 40, t); t.y = gAt(t.x); }));
+    }
+    function ctfGoal(t) {
+      const mine = ctf.f[t.team], theirs = ctf.f[1 - t.team];
+      if (theirs.by === t) return ctf.base[t.team];
+      if (!mine.home && !mine.by) return mine.x;   // eigene Flagge liegt herum: zurückholen
+      if (mine.by && Math.abs(mine.by.x - t.x) < 900 && R() < 0.6) return mine.by.x;   // Dieb jagen
+      if (!theirs.by) return theirs.x;
+      return ctf.base[1 - t.team] + (t.team ? 1 : -1) * 0;
+    }
+    function ctfHome(f) { f.by = null; f.home = true; f.x = ctf.base[f.team]; f.y = gAt(f.x); }
+    function ctfTouch(t) {
+      if (over) return;
+      for (const f of ctf.f) {
+        if (f.by) { if (f.by === t) { f.x = t.x; f.y = t.y; } continue; }
+        if (Math.abs(t.x - f.x) > 34 * t.scale || Math.abs(t.y - f.y) > 60) continue;
+        if (f.team !== t.team) { f.by = t; f.home = false; pop(t.x, t.y - 100, 'Flagge geklaut!', t.p.color); booms.push({ x: f.x, y: f.y - 30, r: 50, t: 0, c: CTF_COL[t.team], ring: true, big: true }); sparkle(t.x, t.y - 30, CTF_COL[t.team]); msg = `${t.p.name} hat die Flagge!`; msgT = 1.6; dirty = true; }
+        else if (!f.home) { ctfHome(f); pop(t.x, t.y - 100, 'Flagge zurück!', t.p.color); sparkle(f.x, f.y - 30, CTF_COL[f.team]); dirty = true; }
+      }
+      const mine = ctf.f[t.team], theirs = ctf.f[1 - t.team];
+      if (theirs.by === t && mine.home && Math.abs(t.x - ctf.base[t.team]) < 55) {
+        ctf.caps[t.team]++; t.score += 1; ctfHome(theirs);
+        msg = `Flagge erobert! Blau ${ctf.caps[0]} : ${ctf.caps[1]} Rot`; msgT = 2.6; shake = Math.max(shake, 16); flash = Math.max(flash, 0.15); dirty = true;
+        pop(t.x, t.y - 110, '+1 Flagge!', CTF_COL[t.team]);
+        if (ctf.caps[t.team] >= CTF_WIN) later(() => { if (!over) finish(); }, 1800);
+        for (let k = 0; k < 8; k++) fxLater(() => { const fx0 = t.x + (R() - 0.5) * 360, fy = t.y - 160 - R() * 200; booms.push({ x: fx0, y: fy, r: 40 + R() * 40, t: 0, c: k % 2 ? CTF_COL[t.team] : '#ffd25a', ring: true, big: true }); for (let j = 0; j < 14; j++) parts.push({ x: fx0, y: fy, vx: (R() - 0.5) * 460, vy: (R() - 0.5) * 460, t: 0, life: 1, kind: 'ember', r: 2 + R() * 2 }); }, 100 + k * 180);
+      }
+    }
+    function drawCtf(tm) {
+      for (let tm2 = 0; tm2 < 2; tm2++) {
+        const bx = ctf.base[tm2], by = gAt(bx), c = CTF_COL[tm2];
+        x.fillStyle = rgba(c, 0.18); x.strokeStyle = rgba(c, 0.8); x.lineWidth = 2; x.beginPath(); x.ellipse(bx, by, 55, 10, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.fillStyle = rgba(c, 0.75); x.font = `800 13px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tm2 ? 'BASIS ROT' : 'BASIS BLAU', bx, by - 86);
+      }
+      for (const f of ctf.f) {
+        if (!f.by) f.y = f.home ? gAt(f.x) : Math.min(f.y + 4, gAt(f.x));
+        const k = f.by ? f.by.scale : 1, px = f.by ? f.x - 36 * k : f.x, d = f.by ? -1 : 1, py = f.by ? f.y - 12 * k : f.y, hgt = f.by ? 92 : 70, wv = Math.sin(tm / 200 + f.team) * 3;
+        x.strokeStyle = ink; x.lineWidth = 2.5; x.beginPath(); x.moveTo(px, py); x.lineTo(px, py - hgt); x.stroke();
+        x.fillStyle = CTF_COL[f.team]; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, py - hgt); x.quadraticCurveTo(px + d * 16, py - hgt + wv, px + d * 32, py - hgt + 4 + wv); x.lineTo(px + d * 30, py - hgt + 18 + wv * 0.5); x.quadraticCurveTo(px + d * 15, py - hgt + 20 + wv, px, py - hgt + 22); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = '#ffffff'; x.beginPath(); x.arc(px + d * 15, py - hgt + 11 + wv * 0.6, 4, 0, Math.PI * 2); x.fill();
+        if (!f.home && !f.by) { x.fillStyle = rgba(CTF_COL[f.team], 0.9); x.font = `700 12px ${FONT}`; x.textAlign = 'center'; x.fillText('Flagge liegt!', px, py - hgt - 12); }
+      }
+    }
     function castleSetup() {
       const cT = T.find((t) => t.castle); if (!cT) return;
       const side = R() < 0.5 ? 1 : -1;
@@ -298,7 +349,7 @@ export function battle(fx, cfg) {
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
     let dirty = false, keyL = 0, keyR = 0, dragX = null, cpuDrive = null, hill = null, deathOrder = [], rainP = [], ripples = [], resultSent = false;
     const NA = Math.max(1, N - T.filter((t) => t.castle).length), CASTLE_R = 10;   // Burg erobern: Burg hat keinen eigenen Zug
-    const totalTurns = scoreMode ? O.rounds * N : solo ? 25 : mode.waves ? 1e9 : mode.castle ? CASTLE_R * NA : 60 * N;
+    const totalTurns = scoreMode ? O.rounds * N : solo ? 25 : mode.waves ? 1e9 : mode.castle ? CASTLE_R * NA : mode.ctf ? CTF_R * N : 60 * N;
     const newWind = () => { const v = (R() * 2 - 1) * windK * (wx === 'storm' ? 2.2 : 1); wind = Math.round(v * 10) / 10; };
     newWind();
     if (mode.id === 'hill') moveHill();
@@ -318,6 +369,7 @@ export function battle(fx, cfg) {
       if (S0.snow) S0.snow.forEach((v, k) => { if (k < TW) snow[k] = v; });
       wetK = S0.wetK || 0; arsenal = S0.arsenal || arsenal; if (S0.wx) wx = S0.wx;
       turn = S0.turn; turnsDone = S0.turnsDone; wind = S0.wind; shots = S0.shots || 0; wave = S0.wave || 0; waveBreak = S0.waveBreak || 0;
+      if (S0.ctf) ctf = { base: S0.ctf.base, caps: S0.ctf.caps, f: S0.ctf.f.map((f) => ({ ...f, y: f.y + OFF, by: f.by >= 0 ? T[f.by] : null })) };
       inkY = S0.inkY == null ? Infinity : S0.inkY + OFF;
       hill = S0.hill || null;
       if (solo && S0.targets) targets = S0.targets.map((q) => ({ ...q, y: q.y + dy }));
@@ -347,7 +399,7 @@ export function battle(fx, cfg) {
       return {
         v: 1, time: Date.now(), ctx: cfg.saveCtx || null, cfg: { players: cfg.players, mode: mode.id, map: map.id, weather: cfg.weather, opts: O },
         OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), air: Array.from(airC).flatMap((v, i) => (v ? [i] : [])), sBot: sandOn ? Array.from(sBot, r1) : null, grains: grainsOn ? grainsEncode() : null, waterY: seaOn ? (seaRef === Infinity ? null : seaRef - OFF) : waterY === Infinity ? null : waterY - OFF, sea: seaOn ? 1 : 0, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
-        turn, turnsDone, wind, shots, wave, waveBreak, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
+        turn, turnsDone, wind, shots, wave, waveBreak, ctf: ctf ? { base: ctf.base, caps: ctf.caps, f: ctf.f.map((f) => ({ team: f.team, x: f.x, y: f.y - OFF, home: f.home, by: f.by ? f.by.i : -1 })) } : null, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
         crates: crates.filter((c) => !c.fall && !c.gone), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
         trees: trees.map((tr) => ({ x: tr.x, o: tr.o.i, left: tr.left, grow: tr.grow })), deathOrder: deathOrder.map((t) => t.i),
         tanks: T.map((t) => ({ x: t.x, y: t.y, ang: t.ang, pow: t.pow, hp: t.hp, hpMax: t.hpMax, fuel: t.fuel, fuelMax: t.fuelMax, shield: t.shield, ex: t.ex, w: t.w, dead: t.dead, off: t.off || 0, score: t.score, kills: t.kills, dmg: t.dmg, deaths: t.deaths, poison: t.poison, liq: t.liq || null, sinkK: t.sinkK || 0, turns: t.turns, lotto: t.lotto || null, deathTurn: t.deathTurn, lastBy: t.lastBy ? t.lastBy.i : null,
@@ -444,8 +496,8 @@ export function battle(fx, cfg) {
         e.sc.hidden = !scoreMode && !solo; e.sc.textContent = solo ? `${shots} Schüsse` : `${Math.round(q.score)}${mode.id === 'bounty' && lead === q ? ' ★' : ''}`;
       });
       infoTop.textContent = mode.name;
-      const roundNo = Math.min(Math.floor(turnsDone / Math.max(1, NA)) + 1, scoreMode ? O.rounds : mode.castle ? CASTLE_R : 999);
-      infoSub.textContent = mode.castle ? `Runde ${roundNo}/${CASTLE_R} · Burg ${Math.max(0, Math.round(T.find((q) => q.castle).hp))} Leben` : mode.waves ? (waveBreak ? `Bau-Pause vor Welle ${wave + 1}` : `Welle ${wave}/${WAVES} · ${T.filter((q) => q.team === 1 && !q.dead).length} Gegner`) : solo ? `${targets.filter((q) => q.hit).length} von ${targets.length} Scheiben · ${wxName()}` : `${map.name} · ${wxName()} · ${scoreMode ? `Runde ${roundNo}/${O.rounds}` : `Runde ${roundNo}`}`;
+      const roundNo = Math.min(Math.floor(turnsDone / Math.max(1, NA)) + 1, scoreMode ? O.rounds : mode.castle ? CASTLE_R : mode.ctf ? CTF_R : 999);
+      infoSub.textContent = ctf ? `Flaggen Blau ${ctf.caps[0]} : ${ctf.caps[1]} Rot · Runde ${roundNo}/${CTF_R}` : mode.castle ? `Runde ${roundNo}/${CASTLE_R} · Burg ${Math.max(0, Math.round(T.find((q) => q.castle).hp))} Leben` : mode.waves ? (waveBreak ? `Bau-Pause vor Welle ${wave + 1}` : `Welle ${wave}/${WAVES} · ${T.filter((q) => q.team === 1 && !q.dead).length} Gegner`) : solo ? `${targets.filter((q) => q.hit).length} von ${targets.length} Scheiben · ${wxName()}` : `${map.name} · ${wxName()} · ${scoreMode ? `Runde ${roundNo}/${O.rounds}` : `Runde ${roundNo}`}`;
       drawWind();
       timerEl.hidden = !(O.timer && human() && phase === 'aim' && !over);
     }
@@ -1025,6 +1077,7 @@ export function battle(fx, cfg) {
       fxLater(() => { booms.push({ x: cx + (R() - 0.5) * 40, y: cy - 20, r: 45 * sc, t: 0 }); shake = Math.max(shake, 7); }, 760);
     }
     function kill(t, o, wasLead) {
+      if (ctf) for (const f of ctf.f) if (f.by === t) { f.by = null; f.x = clamp(t.x, 20, TW - 20); f.y = t.y; pop(t.x, t.y - 120, 'Flagge fällt!', CTF_COL[f.team]); }
       t.dead = true; t.hp = 0; t.deaths++; t.poison = 0; t.deathTurn = turnsDone; deathOrder.push(t);
       if (t.liq) { t.lost = 0; t.hurt = 0; } else tankBlast(t);
       if (o && isFoe(o, t)) { o.kills++; if (scoreMode) addScore(o, 50 * (wasLead ? 2 : 1)); feed.push({ txt: `${o.p.name} erwischt ${t.p.name}`, c: o.p.color, t: 0 }); }
@@ -2062,6 +2115,7 @@ export function battle(fx, cfg) {
       if (solo) return targets.every((q) => q.hit) || shots >= totalTurns;
       if (scoreMode) return turnsDone >= totalTurns;
       if (mode.castle) return T.some((t) => t.castle && t.dead) || turnsDone >= totalTurns;
+      if (ctf) return ctf.caps.some((c) => c >= CTF_WIN) || turnsDone >= totalTurns;
       if (mode.waves) return !T.some((t) => t.team === 0 && !t.dead) || (wave >= WAVES && !waveBreak && !T.some((t) => t.team === 1 && !t.dead));
       return teamsAlive().length <= 1 || turnsDone >= totalTurns;
     }
@@ -2077,7 +2131,7 @@ export function battle(fx, cfg) {
       if (endCheck()) return finish();
       // nächster Spieler
       let k = turn;
-      for (let s = 0; s < N; s++) { k = (k + 1) % N; if (T[k].castle) continue; if (!T[k].dead || scoreMode || mode.castle) break; }
+      for (let s = 0; s < N; s++) { k = (k + 1) % N; if (T[k].castle) continue; if (!T[k].dead || scoreMode || mode.castle || mode.ctf) break; }
       turn = k;
       const newRound = turnsDone % NA === 0;
       if (newRound) {
@@ -2092,6 +2146,7 @@ export function battle(fx, cfg) {
       }
       const t = cur();
       // Wiedereinstieg in Punkte-Modi
+      if (t.dead && ctf) { let nx = ctf.base[t.team]; for (let s = 0; s < 60; s++) { nx = clamp(ctf.base[t.team] + (R() - 0.5) * 260, 60, TW - 60); if (dryAt(nx, 30)) break; } t.dead = false; t.hp = t.hpMax; t.x = flatSpot(nx, 60, t); t.y = gAt(t.x); t.fallFrom = null; t.vy = 0; pop(t.x, t.y - 70, 'Zurück in der Basis!', t.p.color); sparkle(t.x, t.y - 20, t.p.color); }
       if (t.dead && (scoreMode || mode.castle)) {
         const cT = mode.castle && T.find((q) => q.castle);
         let nx = t.x; for (let s = 0; s < 80; s++) { nx = !cT ? 60 + R() * (TW - 120) : t.team === 0 ? cT.cx0 + (R() < 0.5 ? -1 : 1) * (75 + R() * 60) : clamp(cT.cx0 - cT.side * (450 + R() * 500), 60, TW - 60); if (cT && t.team === 0 && dryAt(nx, 30)) break; if (dryAt(nx, 30) && T.every((o) => o === t || o.dead || Math.abs(o.x - nx) > 120)) break; }
@@ -2123,13 +2178,13 @@ export function battle(fx, cfg) {
       if (canSave) try { localStorage.removeItem('tkSave'); } catch (e) { /* egal */ }
       const rank = ranking();
       const w0 = rank[0];
-      msg = solo ? (targets.every((q) => q.hit) ? `Alle Scheiben mit ${shots} Schüssen!` : 'Keine Schüsse mehr') : mode.castle ? (w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!') : mode.waves ? (w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${wave} war zu stark`) : w0.tie ? 'Unentschieden' : mode.teams || mode.coop ? `${teamLabel(w0.team, w0)} gewinnt!` : `${w0.name} gewinnt!`; msgT = 9;
+      msg = solo ? (targets.every((q) => q.hit) ? `Alle Scheiben mit ${shots} Schüssen!` : 'Keine Schüsse mehr') : ctf && !w0.tie ? `Team ${w0.team ? 'Rot' : 'Blau'} gewinnt ${ctf.caps[w0.team]} zu ${ctf.caps[1 - w0.team]}!` : mode.castle ? (w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!') : mode.waves ? (w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${wave} war zu stark`) : w0.tie ? 'Unentschieden' : mode.teams || mode.coop ? `${teamLabel(w0.team, w0)} gewinnt!` : `${w0.name} gewinnt!`; msgT = 9;
       syncCtrl();
       later(() => {
         cleanup(); resultSent = true;
         let winner = null; if (N === 2 && !w0.tie) winner = w0.i;
         const detail = N === 2 ? (scoreMode ? `Punkte: ${Math.round(T[0].score)} zu ${Math.round(T[1].score)}` : `Leben: ${Math.max(0, Math.round(T[0].hp))} zu ${Math.max(0, Math.round(T[1].hp))}`) : '';
-        resolve({ ranking: rank, winner, detail, solo: solo ? { shots, all: targets.every((q) => q.hit), hit: targets.filter((q) => q.hit).length } : null, mode: mode.id, map: map.id, wave });
+        resolve({ ranking: rank, winner, detail, solo: solo ? { shots, all: targets.every((q) => q.hit), hit: targets.filter((q) => q.hit).length } : null, mode: mode.id, map: map.id, wave, caps: ctf ? ctf.caps.slice() : null });
       }, 1700);
     }
     function teamLabel(team, row) { if (mode.castle) return team === 0 ? 'Die Burg-Wache (Blau)' : 'Die Angreifer (Rot)'; if (mode.waves) return team === 0 ? 'Das Team' : `Welle ${wave}`; if (mode.coop) return team === 0 ? 'Das Team' : 'Der Riesenpanzer'; return `Team ${['Blau', 'Rot', 'Grün', 'Gelb'][team] || team + 1}`; }
@@ -2140,6 +2195,7 @@ export function battle(fx, cfg) {
       const cW = mode.castle ? (T.some((t) => t.castle && t.dead) ? 1 : 0) : 0;
       const key = (r) => {
         if (mode.castle) return [r.team === cW ? 1 : 0, 0, r.kills, r.dmg];
+        if (ctf) return [ctf.caps[r.team], 0, r.score, r.kills];
         if (scoreMode) return tm ? [agg[r.team].score, 0, r.score, r.kills] : [r.score, 0, r.kills, r.dmg];
         if (tm) return [agg[r.team].hp > 0 ? 1 : 0, agg[r.team].hp > 0 ? agg[r.team].hp : agg[r.team].last, r.hp, r.dmg];
         return [r.dead ? 0 : 1, r.dead ? r.dt : r.hp, r.dmg, 0];
@@ -2192,6 +2248,7 @@ export function battle(fx, cfg) {
       const bf = t.boss ? nearFoe(t) : null;
       if (bf && Math.abs(bf.x - t.x) > 420) goal = t.x + (Math.sign(bf.x - t.x) || 1) * Math.max(reach, 60);   // Riesenpanzer rückt vor
       else if (t.y > hazardY() - 10 || poolDepth(t.x) > 5) { let best = null; for (let xx = Math.max(30, t.x - reach); xx < Math.min(TW - 30, t.x + reach); xx += 8) if (!best || (dryAt(xx, 10) && !dryAt(best, 10)) || (dryAt(xx, 10) === dryAt(best, 10) && gAt(xx) < gAt(best))) best = xx; goal = best; }
+      else if (ctf && (cB = ctfGoal(t)) != null && Math.abs(cB - t.x) > 20) goal = Math.abs(cB - t.x) <= reach ? cB : t.x + (Math.sign(cB - t.x) || 1) * Math.max(reach, 60);   // Flaggen-Klau: zur Flagge, nach Hause, Träger jagen
       else if (mode.castle && t.team === 1 && (cB = T.find((q) => q.castle && !q.dead)) && Math.abs(cB.x - t.x) > 560) goal = t.x + (Math.sign(cB.x - t.x) || 1) * Math.max(reach, 60);   // Angreifer rücken auf die Burg vor
       else if (hill && Math.abs(t.x - hill.x) > hill.w / 2 - 10 && Math.abs(t.x - hill.x) < reach + 60) goal = hill.x + (R() - 0.5) * 40;
       else if (mode.coop && t.cls && !t.boss && (goal = classGoal(t)) != null) { if (Math.abs(goal - t.x) < 25) goal = null; }
@@ -2200,11 +2257,15 @@ export function battle(fx, cfg) {
         if (box) goal = box.x; else if (R() < 0.45) goal = clamp(t.x + (R() < 0.5 ? -1 : 1) * (30 + R() * 90), 40, TW - 40);
       }
       // nie ins Wasser (Meer, Pfütze, Tinte, Lava): am letzten trockenen Punkt vor dem Wasser anhalten
+      if (ctf && goal != null && t.bt !== turnsDone && dryAt(t.x, 10)) {   // Flaggen-Klau: Wasser oder Steilwand im Weg → Zwerge bauen einen Weg Richtung Ziel
+        const dir = Math.sign(goal - t.x) || 1; let blk = false; for (let i = t.x + dir * 12; Math.abs(i - t.x) < Math.min(Math.abs(goal - t.x), 260); i += dir * 6) { if (!dryAt(i, 10) || gAt(i) < gAt(i - dir * 6) - 16) { blk = true; break; } }
+        if (blk && R() < 0.7) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuAim)) return; }
+      }
       if (goal != null && mode.castle && t.team === 0) { const cH = T.find((q) => q.castle); if (cH) goal = clamp(goal, cH.cx0 - 140, cH.cx0 + 140); }   // Verteidiger bleiben hinter den Mauern
       if (goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; let last = t.x; for (let i = t.x; dir > 0 ? i <= goal : i >= goal; i += dir * 6) { if (!dryAt(i, 10)) { goal = last - dir * 14; break; } last = i; } if (Math.abs(goal - t.x) < 8) goal = null; }
       if (t.boss && goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; if (!dryAt(t.x + dir * 40 * t.scale, 10)) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuAim)) return; } }
       if (goal == null) { later(cpuAim, 300); return; }
-      cpuDrive = { goal, until: performance.now() + 3500, safe: dryAt(t.x, 10) };
+      cpuDrive = { goal, until: performance.now() + (ctf ? 7000 : 3500), safe: dryAt(t.x, 10) };
     }
     // Computer mit Klasse: Ziel suchen (Landepunkt nahe tx/ty) und dann wie gewohnt zielen und feuern
     // Bosskampf: Team-Computer zielen mindestens wie „Schwer“
@@ -2337,7 +2398,7 @@ export function battle(fx, cfg) {
       if (t.cls === 'engineer' && t.ammo.mortar > 0 && turrets.filter((q) => q.o === t).length < 3 && R() < 0.7) { const f = foes[0], back = -(Math.sign(f.x - t.x) || 1), gx = clamp(t.x + back * (50 + R() * 60), 30, TW - 30); cpuShot(t, 'mortar', gx, gAt(gx) - 4); return; }
       let force = null;
       if (t.cls === 'assassin') { force = cpuAssassin(t, foes); if (force === 'done') return; if (force === 'end') { endActs(); return; } }
-      const tgt = foes.map((q) => ({ q, v: Math.abs(q.x - t.x) * 0.6 + q.hp * 1.2 + (mode.id === 'bounty' && leader() === q ? -120 : 0) + (q.castle ? -800 : 0) + R() * 120 })).sort((a, b) => a.v - b.v)[0].q;
+      const tgt = foes.map((q) => ({ q, v: Math.abs(q.x - t.x) * 0.6 + q.hp * 1.2 + (mode.id === 'bounty' && leader() === q ? -120 : 0) + (q.castle ? -800 : 0) + (ctf && ctf.f.some((f) => f.by === q) ? -700 : 0) + R() * 120 })).sort((a, b) => a.v - b.v)[0].q;
       // Waffe wählen
       const attack = avail(t).filter((id) => W[id].k !== 'tele' && !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine', 'stab', 'dash'].includes(id) && !W[id].heal && W[id].k !== 'heal' && W[id].k !== 'shieldz' && !['turret', 'smooth', 'fortify', 'revive', 'pass', 'mshot', 'cloak', 'regen', 'bulwark', 'shadow', 'turbo', 'adren', 'mark', 'angel', 'cry', 'smoke', 'repair', 'fort'].includes(W[id].k) && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
       if (!force && t.cls === 'sniper' && t.ammo.mark > 0 && !(tgt.marked > 0) && R() < 0.7) force = 'mark';
@@ -3287,6 +3348,7 @@ export function battle(fx, cfg) {
       drawTankGlow();
       T.forEach((t, i) => { if (t.off) return; const bx = oneTankBox(t), fn = () => { drawTank(t, tm); if (t.cloak > 0 && !t.dead) cloakOut(t, tm); }; if (bx) pix(fn, true, PXT, bx, 't' + i); else fn(); });
       T.forEach((t) => drawShield(t, tm));
+      if (ctf) drawCtf(tm);
       if (typeof window !== 'undefined' && window.__hb) { x.strokeStyle = '#ff00ff'; x.lineWidth = 1; for (const t of T) if (!t.dead) x.strokeRect(t.x - 26 * t.scale, t.y - 32 * t.scale, 52 * t.scale, 6 + 32 * t.scale); }   // nur für Tests: Trefferzonen
       drawMarks(tm);
       { const bx = dwarfBox(); if (bx) pix(() => drawDwarves(tm), true, PXT, bx, 'dw'); else drawDwarves(tm); }
@@ -3407,10 +3469,11 @@ export function battle(fx, cfg) {
     timeLeft = O.timer;
     if (mode.waves && !cfg.resume && !wave) spawnWave();
     if (mode.castle && !cfg.resume) { castleWalls.forEach(([i, dep]) => fortifyCol(i, dep)); dirty = true; msg = 'Rot greift an, Blau verteidigt die Burg!'; msgT = 2.2; }
+    if (ctf && !cfg.resume) { msg = 'Hol die Flagge der anderen und bring sie heim!'; msgT = 2.2; }
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
