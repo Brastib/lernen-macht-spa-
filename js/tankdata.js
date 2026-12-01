@@ -198,6 +198,7 @@ export const MODES = [
   { id: 'crates', name: 'Kisten-Rausch', ic: 'boxes', kind: 'score', own: true, d: 'Viele Kisten. Jede Kiste gibt 30 Punkte und Beute.' },
   { id: 'glass', name: 'Glaskanone', ic: 'bolt', kind: 'surv', own: true, d: 'Alle haben nur 40 Leben, Waffen machen doppelt Schaden.' },
   { id: 'boss', name: 'Riesenpanzer', ic: 'shield', kind: 'surv', own: true, coop: true, d: 'Alle zusammen gegen einen riesigen Computer-Panzer.' },
+  { id: 'waves', name: 'Wellen-Überleben', ic: 'stack', kind: 'surv', own: true, coop: true, waves: true, d: 'Alle zusammen gegen 5 Wellen Computer-Panzer, jede Welle stärker. Dazwischen: bauen und heilen. In Welle 5 kommt der Riesenpanzer.' },
   { id: 'legend', name: 'Nur Legendär', ic: 'star', kind: 'surv', own: true, d: 'Alle haben nur die Kugel und die legendären Waffen, je zwei Stück. Großes Chaos!' },
   { id: 'targets', name: 'Zielscheiben', ic: 'target', kind: 'solo', own: true, d: 'Allein: Triff alle Zielscheiben mit möglichst wenig Schüssen.' },
 ];
