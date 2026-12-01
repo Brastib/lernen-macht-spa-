@@ -498,7 +498,7 @@ export function battle(fx, cfg) {
     // Boden zum Fahren: zu niedrige Höhlen sind eine Wand
     const driveAt = (t, px) => { const i = clamp(Math.round(px), 0, TW - 1); if (hasCave(i) && t.y - 3 >= cTop[i] + 2 && cBot[i] - cTop[i] < 26 * t.scale) return ground[i]; return tgAt(t, px); };
     const pivot = (t) => { const a = tilt(t); return [t.x + Math.sin(a) * 16 * t.scale, t.y - Math.cos(a) * 16 * t.scale]; };
-    const muzzle = (t, ang = t.ang) => { const a = ang * Math.PI / 180, [px, py] = pivot(t); return [px + Math.cos(a) * 30 * t.scale, py - Math.sin(a) * 30 * t.scale]; };
+    const muzzle = (t, ang = t.ang) => { const a = ang * Math.PI / 180, [px, py] = pivot(t); const L = t.cls === 'sniper' ? 40 : 30; return [px + Math.cos(a) * L * t.scale, py - Math.sin(a) * L * t.scale]; };
     const fuelCost = (t) => (map.fuelCost || 1) * (wx === 'snow' ? 1.2 : 1) * (1 + (t ? snowAt(t.x) : 0) / 30) * (t && poolDepth(t.x) > 3 ? 1.3 : 1);
     function drive(t, dir, dt) {
       if (t.fuel <= 0 || !dir) return false;
@@ -2552,7 +2552,7 @@ export function battle(fx, cfg) {
       x.rotate(tilt(t) + (t.pitch || 0) * 0.02 + (t.hurt > 0 ? Math.sin(t.hurt * 30) * 0.05 * t.hurt : 0)); x.translate(0, (t.bob || 0) * 0.7);
       t.angS = t.angS == null ? t.ang : t.angS + (t.ang - t.angS) * 0.25;   // Rohr schwenkt weich nach
       { const k2 = t.kick || 0, ra = t.angS * Math.PI / 180; if (k2 > 0) x.translate(-Math.cos(ra) * k2 * k2 * 5, Math.sin(ra) * k2 * k2 * 1.5); }   // Rückstoß: Wanne ruckt nach hinten
-      paintTank(x, { color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
+      paintTank(x, { cls: t.boss ? '' : t.cls, color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
       if (t.hurt > 0.5 && !t.dead) { x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,240,220,${(t.hurt - 0.5) * 0.9})`; x.beginPath(); x.ellipse(0, -10, 30, 16, 0, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }   // Treffer-Blitz
       if (t.snowCap > 0.6) { const h2 = t.snowCap, tr = t.body === 'dome' ? 15 : t.body === 'heavy' ? 13 : 11, hw = t.body === 'heavy' ? 28 : 25; x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(120,150,190,.8)'; x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, -13 - tr + 1, tr * 0.8, h2 * 0.55, 0, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.ellipse(-hw + 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.ellipse(hw - 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.fill(); }
       x.restore(); x.restore();
@@ -3265,7 +3265,32 @@ export function paintTank(x, s, dark, ink) {
   // Rohr (Winkel in Grad, 0 = rechts)
   const a = (s.ang || 45) * Math.PI / 180, kick = (s.kick || 0) * 6;
   const barrel = (oy, len, wd) => { x.save(); x.translate(0, -16 + oy); x.lineWidth = wd + 4; x.strokeStyle = ink; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * (len - kick), -Math.sin(a) * (len - kick)); x.stroke(); x.lineWidth = wd; x.strokeStyle = deep; x.stroke(); x.lineWidth = 2; x.strokeStyle = light; x.globalAlpha = 0.6; x.beginPath(); x.moveTo(Math.cos(a) * 6, -Math.sin(a) * 6 - 1); x.lineTo(Math.cos(a) * (len - kick - 4), -Math.sin(a) * (len - kick - 4) - 1); x.stroke(); x.globalAlpha = 1; x.restore(); };
-  if (body === 'twin') { barrel(-3, 32, 4); barrel(3, 32, 4); } else barrel(0, body === 'heavy' ? 34 : body === 'racer' ? 30 : 32, body === 'heavy' ? 7 : 5);
+  const cls = s.cls || '';
+  if (cls === 'rocket') {
+    // Raketenwerfer: richtig dickes Raketenrohr mit Warnringen und Raketenspitze
+    x.save(); x.translate(0, -16); x.rotate(-a); const L = 34 - kick;
+    x.fillStyle = deep; x.strokeStyle = ink; x.lineWidth = 2.2; x.beginPath(); x.roundRect(-6, -8, L + 6, 16, 4); x.fill(); x.stroke();
+    x.fillStyle = light; x.fillRect(-2, -6, L - 4, 3);
+    x.fillStyle = '#f2b632'; x.fillRect(8, -8, 5, 16); x.fillRect(20, -8, 5, 16); x.fillStyle = '#26262b'; x.fillRect(10, -8, 1.6, 16); x.fillRect(22, -8, 1.6, 16);
+    x.fillStyle = shade(c, -0.55); x.beginPath(); x.roundRect(L - 4, -10, 7, 20, 2.5); x.fill(); x.stroke();
+    if (!s.dead) { x.fillStyle = '#e0483e'; x.beginPath(); x.moveTo(L + 3, -5); x.lineTo(L + 10, 0); x.lineTo(L + 3, 5); x.closePath(); x.fill(); x.lineWidth = 1.4; x.stroke(); }
+    x.restore();
+  } else if (cls === 'sniper') {
+    // Sniper: langes dünnes Rohr mit Zielfernrohr und Mündungsbremse
+    barrel(0, 46, 3.6);
+    x.save(); x.translate(0, -16); x.rotate(-a); const L = 46 - kick; x.strokeStyle = ink; x.lineWidth = 1.6;
+    x.fillStyle = '#3a3f4a'; x.beginPath(); x.roundRect(8, -10, 16, 5, 2); x.fill(); x.stroke(); x.beginPath(); x.moveTo(12, -5); x.lineTo(12, -2); x.moveTo(20, -5); x.lineTo(20, -2); x.stroke();
+    x.fillStyle = '#7fd3ff'; x.beginPath(); x.arc(24, -7.5, 2.2, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.fillStyle = deep; x.beginPath(); x.roundRect(L - 6, -3.5, 7, 7, 1.5); x.fill(); x.stroke();
+    x.restore();
+  } else if (cls === 'assault') { barrel(-3.5, 33, 4.5); barrel(3.5, 33, 4.5); }
+  else if (cls === 'assassin') {
+    // Assassine: schmales Rohr mit Klinge darunter
+    barrel(0, 30, 4);
+    x.save(); x.translate(0, -16); x.rotate(-a); const L = 30 - kick; x.fillStyle = '#e8ebf2'; x.strokeStyle = ink; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(L - 14, 3); x.lineTo(L + 10, 5); x.lineTo(L - 14, 8); x.closePath(); x.fill(); x.stroke(); x.restore();
+  }
+  else if (body === 'twin') { barrel(-3, 32, 4); barrel(3, 32, 4); } else barrel(0, body === 'heavy' ? 34 : body === 'racer' ? 30 : 32, body === 'heavy' ? 7 : 5);
   // Turm
   const tr = body === 'dome' ? 15 : body === 'heavy' ? 13 : 11;
   const tg = x.createLinearGradient(0, -16 - tr, 0, -12); tg.addColorStop(0, light); tg.addColorStop(1, mid);
@@ -3303,6 +3328,23 @@ export function paintTank(x, s, dark, ink) {
   x.fillStyle = dark ? '#8a8f98' : '#c9ccd6'; x.lineWidth = 1.3;
   const rr = (s.roll || 0) / 3;
   for (let k = -kw / 2 + 7; k <= kw / 2 - 6; k += (kw - 13) / 4) { x.beginPath(); x.arc(k, 2.5, 3.6, 0, Math.PI * 2); x.fill(); x.stroke(); x.beginPath(); x.moveTo(k, 2.5); x.lineTo(k + Math.cos(rr) * 3.6, 2.5 + Math.sin(rr) * 3.6); x.stroke(); }
+  // Klassen-Ausrüstung
+  if (cls) { x.save(); x.strokeStyle = ink; x.lineWidth = 1.6; const top = -hullH, tt = s.tm || 0;
+    if (cls === 'medic') { x.fillStyle = '#fff'; x.beginPath(); x.arc(0, top / 2, 6.5, 0, Math.PI * 2); x.fill(); x.stroke(); x.fillStyle = '#e0483e'; x.fillRect(-1.6, top / 2 - 4.5, 3.2, 9); x.fillRect(-4.5, top / 2 - 1.6, 9, 3.2);
+      x.fillStyle = s.dead ? '#888' : (Math.floor(tt / 300) % 2 ? '#e0483e' : '#4f7cff'); x.beginPath(); x.roundRect(-3.5, -13 - 11 - 6, 7, 6, 2); x.fill(); x.stroke(); }
+    else if (cls === 'engineer') { x.save(); x.beginPath(); x.rect(-hullW / 2, top, hullW, 4); x.clip(); x.fillStyle = '#f2b632'; x.fillRect(-hullW / 2, top, hullW, 4); x.fillStyle = '#26262b'; for (let d = -hullW / 2 - 4; d < hullW / 2; d += 7) { x.beginPath(); x.moveTo(d, top + 4); x.lineTo(d + 3.5, top + 4); x.lineTo(d + 7.5, top); x.lineTo(d + 4, top); x.closePath(); x.fill(); } x.restore();
+      x.fillStyle = '#c0392b'; x.beginPath(); x.roundRect(hullW / 2 - 16, top - 7, 11, 7, 1.5); x.fill(); x.stroke(); x.beginPath(); x.moveTo(hullW / 2 - 13, top - 7); x.lineTo(hullW / 2 - 13, top - 9); x.lineTo(hullW / 2 - 8, top - 9); x.lineTo(hullW / 2 - 8, top - 7); x.stroke();
+      x.fillStyle = s.dead ? '#888' : (Math.floor(tt / 250) % 2 ? '#ffb02e' : '#ffd84d'); x.beginPath(); x.arc(0, -13 - 11 - 2, 3.5, Math.PI, 0); x.closePath(); x.fill(); x.stroke();
+      x.save(); x.translate(-6, -16); x.rotate(-0.6); x.fillStyle = '#c9ccd6'; x.fillRect(-1.2, -5, 2.4, 9); x.beginPath(); x.arc(0, -6, 2.8, 0, Math.PI * 2); x.fill(); x.stroke(); x.restore(); }
+    else if (cls === 'assault') { x.fillStyle = shade(c, -0.35); x.beginPath(); x.roundRect(-hullW / 2 - 2, -4, hullW + 4, 5, 2); x.fill(); x.stroke(); x.fillStyle = '#c9ccd6'; for (let d = -hullW / 2 + 3; d < hullW / 2; d += 8) { x.beginPath(); x.arc(d, -1.5, 1.2, 0, Math.PI * 2); x.fill(); } x.fillStyle = '#ffd84d'; star(x, 0, top / 2, 4); }
+    else if (cls === 'assassin') { x.fillStyle = '#1e1f26'; for (const d of [-14, -4, 6]) { x.beginPath(); x.moveTo(d, top); x.lineTo(d + 3, top - 6); x.lineTo(d + 6, top); x.closePath(); x.fill(); x.stroke(); }
+      x.fillStyle = '#1e1f26'; x.beginPath(); x.roundRect(-8, -21, 16, 4.5, 2); x.fill(); x.fillStyle = s.dead ? '#666' : '#ff3b3b'; x.fillRect(-6, -19.8, 12, 2); }
+    else if (cls === 'rocket') { x.fillStyle = shade(c, -0.4); x.beginPath(); x.roundRect(-hullW / 2 + 12, top - 9, 14, 9, 2); x.fill(); x.stroke(); x.fillStyle = '#e0483e'; for (const [px, py] of [[-hullW / 2 + 16, top - 6.5], [-hullW / 2 + 22, top - 6.5], [-hullW / 2 + 16, top - 2.5], [-hullW / 2 + 22, top - 2.5]]) { x.beginPath(); x.arc(px, py, 1.8, 0, Math.PI * 2); x.fill(); } }
+    else if (cls === 'sniper') { x.fillStyle = '#5b6b3a'; for (const [px, r0] of [[-9, 4], [-3, 5], [4, 4.5], [10, 3.5]]) { x.beginPath(); x.arc(px, -13 - 8 + Math.abs(px) * 0.35, r0, Math.PI, 0); x.fill(); } x.strokeStyle = '#3f4a28'; x.lineWidth = 1.2; x.beginPath(); for (const px of [-11, -5, 2, 8, 12]) { x.moveTo(px, -22 + Math.abs(px) * 0.35); x.lineTo(px + 1.5, -27 + Math.abs(px) * 0.35); } x.stroke(); }
+    else if (cls === 'dwarf') { x.fillStyle = '#e9dcb8'; x.lineWidth = 1.8; for (const sg of [-1, 1]) { x.beginPath(); x.moveTo(sg * 7, -19); x.quadraticCurveTo(sg * 22, -19, sg * 21, -36); x.quadraticCurveTo(sg * 16, -27, sg * 5, -26); x.closePath(); x.fill(); x.stroke(); }
+      x.fillStyle = '#9aa0aa'; x.beginPath(); x.arc(0, -15, 12.5, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#c0c5cd'; x.fillRect(-12.5, -17.5, 25, 3); x.strokeRect(-12.5, -17.5, 25, 3); x.fillStyle = '#d9a43a'; x.beginPath(); x.arc(0, -26, 2.2, 0, Math.PI * 2); x.fill(); x.stroke(); x.lineWidth = 1.6;
+      x.save(); x.translate(hullW / 2 - 12, top); x.rotate(0.35); x.strokeStyle = '#7a5230'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -15); x.stroke(); x.strokeStyle = ink; x.lineWidth = 1.4; x.fillStyle = '#c9ccd6'; x.beginPath(); x.moveTo(-8, -12); x.quadraticCurveTo(0, -19, 8, -12); x.quadraticCurveTo(0, -16, -8, -12); x.fill(); x.stroke(); x.restore(); }
+    x.restore(); }
   // Antenne mit Fähnchen
   if (!s.dead) {
     const fl = Math.sin((s.tm || 0) / 160) * 2, wv = clamp(s.wind || 0, -2.6, 2.6);
