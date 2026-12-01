@@ -1315,7 +1315,9 @@ export function battle(fx, cfg) {
       // Riesenpanzer: doppelter Schaden, größerer Krater, richtig fette Explosion
       if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 1.7, boss: true };
       const r = w.r;
-      if (w.boss) bossBoom(cx, cy, r, w.swarm, o);
+      if (w.boss || w.fat) bossBoom(cx, cy, r, w.swarm, o);
+      if (w.fat) { shake = Math.max(shake, 10); flash = Math.max(flash, 0.12); for (let k = 0; k < 3; k++) fxLater(() => booms.push({ x: cx + (R() - 0.5) * r * 1.4, y: cy - R() * r * 0.8, r: r * (0.45 + R() * 0.35), t: 0 }), 70 + k * 90); for (let k = 0; k < 14; k++) parts.push({ x: cx, y: cy - 6, vx: (R() - 0.5) * 520, vy: -180 - R() * 420, t: 0, life: 0.6 + R() * 0.5, kind: 'ember', r: 2 + R() * 2.5 }); }   // Bombenteppich: extra fette Explosionen
+      if (r > 0 && flags.length) flags = flags.filter((f) => { if (Math.hypot(f.x - cx, f.y - 14 - cy) > r + 12) return true; for (let k = 0; k < 8; k++) parts.push({ x: f.x, y: f.y - 14, vx: (R() - 0.5) * 260, vy: -120 - R() * 200, t: 0, life: 0.7, kind: 'spark', c: k % 2 ? '#c8102e' : '#ffffff', r: 2 }); return false; });   // Fahne wird weggesprengt
       if (waterY < TH && r > 0 && cy > waterY - r && cy < waterY + 70) waterBurst(cx, r);
       if (!opt.noCarve && r > 0) carve(cx, cy, r);
       if (w.deep) carve(cx, cy + r * 0.6, r * 0.9);
@@ -1561,8 +1563,8 @@ export function battle(fx, cfg) {
       switch (w.k) {
         case 'cluster': { explode(s.x, s.y, w, o, { direct }); for (let k = 1; k <= w.steps; k++) for (const dir of [-1, 1]) { const px = clamp(s.x + dir * k * w.gap, 10, TW - 10); fxLater(() => explode(px, gAt(px) - 4, { ...w, r: w.r - k * 2 }, o), 170 * k); } break; }   // Dominoknall: läuft links und rechts über den Boden
         case 'airstrike': {
-          shotHits = new Map(); const dir = o ? Math.sign(s.x - o.x) || 1 : 1, tx = s.x; let top = TH; for (let i = Math.max(0, tx - 380); i < Math.min(TW, tx + 380); i += 8) top = Math.min(top, gAt(i));
-          planes.push({ x: tx - dir * 760, y: Math.max(70, top - 230), dir, tx, o, sp: 560, ang: 0, drop: tx - dir * 270, flag: false, turn: 0, done: false });
+          shotHits = new Map(); const dir = o ? Math.sign(s.x - o.x) || 1 : 1, tx = s.x; let top = TH; for (let i = Math.max(0, tx - 520); i < Math.min(TW, tx + 520); i += 8) top = Math.min(top, gAt(i));
+          planes.push({ x: tx - dir * 940, y: Math.max(70, top - 230), dir, tx, o, sp: 560, ang: 0, drop: tx - dir * 440, flag: false, turn: 0, done: false });
           booms.push({ x: s.x, y: s.y, r: 18, t: 0, c: '#e0483e' }); pop(s.x, s.y - 50, 'Luftangriff angefordert!', '#e0483e'); msg = 'LUFTANGRIFF!'; msgT = 1.6;
           break;
         }
@@ -2645,7 +2647,7 @@ export function battle(fx, cfg) {
     // Papierflieger mit Zwerg am Steuer + Fahnen am Fallschirm (Luftangriff)
     function drawPlanes(tm) {
       for (const f of flags) {
-        const a = f.land ? Math.max(0, 1 - (f.t - f.lt - 9) / 3) : 1; if (a <= 0) continue;
+        const a = 1;
         x.save(); x.globalAlpha = a; x.translate(f.x, f.y);
         if (!f.land) { x.strokeStyle = ink; x.lineWidth = 1; x.fillStyle = '#f4f1ea'; x.beginPath(); x.arc(0, -52, 18, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.moveTo(-18, -52); x.lineTo(0, -26); x.lineTo(18, -52); x.stroke(); }
         x.strokeStyle = '#5a4630'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.stroke();
@@ -3025,14 +3027,14 @@ export function battle(fx, cfg) {
         if (pl.turn > 0) { pl.turn += dt; pl.ang = Math.max(-1.25, pl.ang - dt * 2.2); pl.sp = Math.min(1300, pl.sp + dt * 900); }
         pl.x += Math.cos(pl.ang) * pl.sp * pl.dir * dt; pl.y += Math.sin(pl.ang) * pl.sp * dt;
         const past = (pl.x - pl.tx) * pl.dir;
-        if (!pl.turn && past > -270 && past < 270 && (pl.x - pl.drop) * pl.dir >= 0) { pl.drop += pl.dir * 50; const sw = { id: 'abomb', name: 'Bombe', k: 'std', r: 58, dmg: 32, cap: 160, c: '#3a3a44', g: 'big' }; shells.push(mk(pl.x, pl.y + 12, pl.dir * 150, 60, sw, pl.o)); }
-        if (!pl.flag && past > 300) { pl.flag = true; flags.push({ x: pl.x - pl.dir * 20, y: pl.y + 10, vy: 30, t: 0, land: false }); pl.turn = 0.001; pop(pl.x, pl.y - 30, 'Auftrag erledigt!', ink); }
+        if (!pl.turn && past > -440 && past < 440 && (pl.x - pl.drop) * pl.dir >= 0) { pl.drop += pl.dir * 44; const sw = { id: 'abomb', name: 'Bombe', k: 'std', r: 62, dmg: 32, cap: 160, fat: true, c: '#3a3a44', g: 'big' }; shells.push(mk(pl.x, pl.y + 12, pl.dir * 150, 60, sw, pl.o)); }
+        if (!pl.flag && past > 470) { pl.flag = true; flags.push({ x: pl.x - pl.dir * 20, y: pl.y + 10, vy: 30, t: 0, land: false }); pl.turn = 0.001; pop(pl.x, pl.y - 30, 'Auftrag erledigt!', ink); }
         if (pl.turn > 0 && (pl.y < -200 || pl.x < -300 || pl.x > TW + 300)) pl.done = true;
         if (!pl.turn && R() < 0.6) parts.push({ x: pl.x - pl.dir * 30, y: pl.y + 2, vx: -pl.dir * 40, vy: -10, t: 0, life: 0.6, kind: 'smoke', r: 3 + R() * 3 });
       }
       if (planes.some((pl) => pl.done)) planes = planes.filter((pl) => !pl.done);
       for (const f of flags) { f.t += dt; if (!f.land) { f.x += wind * 10 * dt + Math.sin(f.t * 2) * 12 * dt; f.y += f.vy * dt; const g = floorAt(f.x, f.y - 30); if (f.y >= g) { f.y = g; f.land = true; f.lt = f.t; } } }
-      if (flags.length) flags = flags.filter((f) => !f.land || f.t - f.lt < 12);
+      if (flags.length) flags = flags.filter((f) => { if (!f.land) return true; if (f.land && Math.abs(floorAt(f.x, f.y - 30) - f.y) > 3) { f.land = false; f.vy = 60; } const q = T.find((q2) => !q2.dead && Math.abs(q2.x - f.x) < 22 * q2.scale && Math.abs(q2.y - f.y) < 30); if (q) { pop(f.x, f.y - 40, 'Fahne überfahren!', ink); for (let k = 0; k < 6; k++) parts.push({ x: f.x, y: f.y - 10, vx: (R() - 0.5) * 120, vy: -60 - R() * 80, t: 0, life: 0.6, kind: 'dust', r: 3 }); return false; } return true; });   // Fahne bleibt stehen, bis sie weggesprengt oder überfahren wird
       // Feuer
       for (const f of flames) {
         f.t += dt; f.life -= dt;
