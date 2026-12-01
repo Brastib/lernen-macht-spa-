@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '171';   // gleich wie VERSION in sw.js
+const APP_VERSION = '172';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -413,7 +413,7 @@ async function renderSubject() {
     view.append(hwSec);
   }
   // Lernkarten
-  if (decks.length) {
+  if (decks.length || (isChem(s) && books.length)) {
     const dg = h('div.decks');
     for (const d of decks.sort((a, b) => a.created - b.created)) {
       const cs = allCards.filter((c) => c.deckId === d.id), due = dueCount(cs);
@@ -423,6 +423,7 @@ async function renderSubject() {
         due ? h('span.duecount', { text: String(due) }) : null));
     }
     dg.append(h('button.deckcard.add', { on: { click: () => newDeck() } }, icon('plus'), h('span.cap', null, h('b', { text: 'Neuer Stapel' }))));
+    if (isChem(s) && !decks.some((d) => d.title.startsWith('Chemie: '))) dg.append(h('button.deckcard.add', { on: { click: () => chemSets() } }, icon('cards'), h('span.cap', null, h('b', { text: 'Fertige Chemie-Karten' }))));
     view.append(h('section.subsec', null, h('h2.section', { text: 'Lernkarten' }), dg));
   }
   if (!books.length && !decks.length && !hw.length) {
@@ -432,6 +433,7 @@ async function renderSubject() {
       h('div.kindrow', null, ...Object.entries(KINDS).map(([k, v]) =>
         h('button.kind', { on: { click: () => newBookFlow(k) } }, icon(v.icon), h('b', { text: v.label }), h('small', { text: v.what }))),
         h('button.kind', { on: { click: () => newDeck() } }, icon('cards'), h('b', { text: 'Lernkarten' }), h('small', { text: 'Vokabeln mit Wiederholplan' })),
+        isChem(s) ? h('button.kind', { on: { click: () => chemSets() } }, icon('cards'), h('b', { text: 'Chemie-Karten' }), h('small', { text: 'Fertig für die Klassenarbeit' })) : null,
         h('button.kind', { on: { click: () => editHomework({ subjectId: s.id }, { after: render }) } }, icon('homework'), h('b', { text: 'Hausaufgabe' }), h('small', { text: 'Eintragen und abhaken' })))));
     return;
   }
@@ -460,9 +462,19 @@ function newBookMenu(anchor) {
     ...Object.entries(KINDS).map(([k, v]) => ({ label: `${v.label} – ${v.what}`, icon: v.icon, onClick: () => newBookFlow(k) })),
     'sep',
     { label: 'Lernkarten – Vokabeln lernen', icon: 'cards', onClick: () => newDeck() },
+    { label: 'Fertige Lernkarten: Chemie-Klassenarbeit', icon: 'cards', onClick: () => chemSets() },
     { label: 'Hausaufgabe eintragen', icon: 'homework', onClick: () => editHomework({ subjectId: nav.subject.id }, { after: render }) },
   ]);
 }
+// Fertige Chemie-Lernkarten (js/chemdeck.js) ins aktuelle Fach legen
+async function chemSets() {
+  const s = nav.subject;
+  const m = await import('./chemdeck.js');
+  const r = await m.installChemSets(s);
+  toast(r.decks ? `${plural(r.decks, 'Stapel', 'Stapel')} mit ${plural(r.cards, 'Karte', 'Karten')} angelegt. Viel Erfolg!` : 'Die Chemie-Stapel sind schon da.', 4500);
+  render();
+}
+function isChem(s) { return /chem/i.test(s.name || ''); }
 async function newDeck() {
   const s = nav.subject;
   const d = await newDeckFlow(s);
