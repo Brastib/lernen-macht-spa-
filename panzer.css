@@ -1,0 +1,129 @@
+/* Papierpanzer online: Gast-Seite. Dunkle Spiel-Oberfläche, passt sich jedem Bildschirm an
+   (Handy hoch/quer, Tablet, Laptop, PC). */
+:root {
+  --bg: #0f1120; --panel: #181b2e; --panel2: #22263d; --line: rgba(255, 255, 255, .09); --ink: #f3f4fa; --muted: #9aa0b8;
+  --accent: #4f7cff; --fire: #ff5a3c; --ok: #2fbf71; --pc: #4f7cff;
+  --sa-t: env(safe-area-inset-top, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); --sa-r: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input { -webkit-user-select: text; user-select: text; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ---------- Beitreten / Warten ---------- */
+.pgcenter { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: calc(20px + var(--sa-t)) 16px calc(20px + var(--sa-b)); }
+.pgjoin, .pgwait { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 22px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 30px 60px -20px rgba(0, 0, 0, .6); }
+.pglogo { display: flex; align-items: center; gap: 14px; }
+.pglogo h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
+.pglogo p { margin: 2px 0 0; color: var(--muted); }
+.pgtank { width: 64px; height: 40px; flex: none; }
+.pglab { display: flex; flex-direction: column; gap: 6px; }
+.pglab span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.pgin { width: 100%; min-height: 50px; padding: 0 14px; border-radius: 14px; border: 0; background: var(--panel2); color: var(--ink); font-size: 17px; box-shadow: inset 0 0 0 1px var(--line); outline: none; }
+.pgin:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.pgcodein { font: 800 30px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 10px; text-align: center; text-transform: uppercase; }
+.pgerr { margin: 0; min-height: 1em; color: #ff8a7a; font-size: 14px; }
+.pgerr:empty { display: none; }
+.pgnote { margin: 0; color: var(--muted); font-size: 13px; }
+.pgmode { margin: 0; font-weight: 600; }
+.pgplist { display: flex; flex-direction: column; gap: 6px; }
+.pgpl { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--panel2); }
+.pgpl i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.pgpl b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgpl small { color: var(--muted); }
+.pgdots { display: flex; gap: 6px; justify-content: center; }
+.pgdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pgdot 1.2s infinite ease-in-out; }
+.pgdots i:nth-child(2) { animation-delay: .2s; } .pgdots i:nth-child(3) { animation-delay: .4s; }
+@keyframes pgdot { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
+
+/* ---------- Knöpfe ---------- */
+.pgbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; touch-action: manipulation; }
+.pgbtn:disabled { opacity: .38; cursor: default; }
+.pgbtn:not(:disabled):active, .pgbtn.down { transform: scale(.97); background: #2c3150; }
+.pgprimary { min-height: 52px; background: var(--accent); box-shadow: none; font-weight: 700; font-size: 17px; }
+.pgsmall { min-height: 38px; padding: 0 12px; font-size: 14px; }
+
+/* ---------- Spiel ---------- */
+.pg { height: 100dvh; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top" "view" "ctrl"; padding: var(--sa-t) var(--sa-r) 0 var(--sa-l); }
+.pgtop { grid-area: top; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 4px; }
+.pgplayers { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.pgplayers::-webkit-scrollbar { display: none; }
+.pgp { flex: 1 0 74px; max-width: 160px; display: flex; flex-direction: column; gap: 3px; padding: 4px 8px; border-radius: 10px; background: var(--panel); }
+.pgp b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pgp.on { box-shadow: 0 0 0 2px var(--pc); }
+.pgp.dead { opacity: .4; }
+.pgbar { display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.pgbar i { display: block; height: 100%; border-radius: 3px; background: var(--ok); transition: width .25s; }
+.pginfo { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pgview { grid-area: view; position: relative; min-height: 0; background: #000; touch-action: none; cursor: crosshair; overflow: hidden; }
+.pgclip { position: absolute; overflow: hidden; }
+.pgvideo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.pgwaitvid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.pgmsg { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); max-width: calc(100% - 16px); padding: 5px 12px; border-radius: 10px; background: rgba(15, 17, 32, .78); font-weight: 700; font-size: 14px; text-align: center; pointer-events: none; }
+.pgmsg:empty { display: none; }
+.pgturn { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.6); padding: 10px 22px; border-radius: 16px; background: var(--pc); font: 800 26px/1.1 system-ui, sans-serif; opacity: 0; pointer-events: none; }
+.pgturn.show { animation: pgturn 1.6s ease-out; }
+@keyframes pgturn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+.pgover { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(15, 17, 32, .85); text-align: center; font-weight: 700; }
+.pgctrl { grid-area: ctrl; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px calc(8px + var(--sa-b)); background: var(--panel); border-top: 2px solid var(--pc); }
+.pgctrl.off { border-top-color: var(--line); }
+.pgrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pgdrive { width: 52px; min-height: 48px; padding: 0; font-size: 18px; flex: none; touch-action: none; }
+.pgfuel { flex: 1; min-width: 60px; display: flex; flex-direction: column; gap: 3px; }
+.pgfuel small { color: var(--muted); font-size: 11px; }
+.pgfuel b { font-size: 13px; line-height: 1; }
+.pgfire { flex: 0 1 150px; min-height: 52px; background: var(--fire); box-shadow: none; font-weight: 800; font-size: 18px; }
+.pgsl { gap: 14px; }
+.pglabr { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pglabr span { display: flex; justify-content: space-between; align-items: baseline; }
+.pglabr small { color: var(--muted); font-size: 12px; }
+.pgrange { width: 100%; height: 34px; margin: 0; accent-color: var(--pc); touch-action: pan-y; }
+.pgwep { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; padding: 4px 12px; }
+.pgwep small { color: var(--muted); font-size: 11px; }
+.pgwep b { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.pgex { display: flex; flex-wrap: wrap; gap: 6px; }
+.pgex::-webkit-scrollbar { display: none; }
+.pgexb { flex: none; min-height: 36px; padding: 0 10px; font-size: 13px; }
+.pgexb em { font-style: normal; font-weight: 800; color: var(--muted); }
+.pgtip { margin: 0; color: var(--muted); font-size: 12px; text-align: center; }
+.pgkeys { margin: 0; color: var(--muted); font-size: 11px; text-align: center; line-height: 1.4; }
+
+/* Auswahl-Blatt */
+.pgsheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .45); }
+.pgsheetin { width: 100%; max-width: 520px; max-height: 75dvh; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: var(--panel); padding: 12px 12px calc(12px + var(--sa-b)); }
+.pgsheethead { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+.pgsheetlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; overflow-y: auto; }
+.pgitem { flex-direction: column; align-items: flex-start; gap: 0; min-height: 52px; padding: 6px 12px; text-align: left; }
+.pgitem small { color: var(--muted); font-size: 12px; }
+.pgitem.on { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Handy quer und kleine Höhe: Steuerung rechts neben dem Bild */
+@media (orientation: landscape) and (max-height: 560px), (min-width: 1000px) {
+  .pg { grid-template-columns: minmax(0, 1fr) clamp(250px, 30vw, 340px); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top ctrl" "view ctrl"; padding-bottom: 0; }
+  .pgctrl { border-top: 0; border-left: 2px solid var(--pc); overflow-y: auto; padding: calc(8px + var(--sa-t)) 10px calc(8px + var(--sa-b)); }
+  .pgctrl.off { border-left-color: var(--line); }
+  .pgrow.pgsl { flex-direction: column; align-items: stretch; gap: 4px; }
+  .pgsheet { align-items: center; }
+  .pgsheetin { border-radius: 20px; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .pgtop { padding: 3px 6px 2px; }
+  .pgp { padding: 2px 6px; }
+  .pginfo { display: none; }
+  .pgdrive { min-height: 40px; width: 44px; }
+  .pgfire { min-height: 44px; }
+  .pgctrl { gap: 5px; }
+}
+/* sehr schmale Handys */
+@media (max-width: 360px) {
+  .pgfire { flex-basis: 110px; font-size: 16px; }
+  .pgdrive { width: 46px; }
+}
+/* PC mit Maus */
+.pgpc .pgview { cursor: crosshair; }
+
+/* Hochformat: Hinweis zum Drehen */
+.pgrot { display: none; color: #ffd25a; font-size: 12px; }
+@media (orientation: portrait) and (max-width: 700px) { .pgrot { display: block; } }
