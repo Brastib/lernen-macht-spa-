@@ -13,7 +13,7 @@ const TEAM_COL = ['#4f7cff', '#ff6b5a', '#2fbf71', '#f2b632'];
 const LIGA_MODES = ['ffa', 'points', 'hill', 'lotto', 'bounty', 'crates', 'glass', 'ink'];
 const defOpts = () => Object.fromEntries(OPTS.map((o) => [o.id, o.def]));
 
-export function tankHub(openFx, players, me) {
+export function tankHub(openFx, players, me, auto = null) {
   const fx = openFx('Papierpanzer', 'Modi, Liga, Garage');
   fx.root.classList.add('tkfx');
   const ps = players.length ? players : [me];
@@ -525,8 +525,24 @@ export function tankHub(openFx, players, me) {
     body.append(h('h3.tksec', { text: 'Extras' }), h('div.tkarms', null, ...EXTRAS.map((e) => h('div.tkarm', null, h('span.tkexic', null, icon(e.ic)), h('div.tkarmtx', null, h('b', { text: e.name }), h('small', { text: e.d }))))));
   }
 
+  // Start aus der Online-Spielezentrale: Modus/Karte setzen, Bots auffüllen, Online-Spiel öffnen, Code zurückgeben
+  if (auto) {
+    if (auto.mode && MODE[auto.mode] && MODE[auto.mode].kind !== 'solo') lob.mode = auto.mode;
+    if (auto.map && (auto.map === 'random' || findMap(auto.map))) lob.map = auto.map;
+    lob.roster = [{ id: ps[0].id, name: ps[0].name, color: ps[0].color, cpu: 0, team: 0 }];
+    for (let k = 0; k < Math.min(6, Math.max(0, auto.bots | 0)); k++) lob.roster.push({ name: `Bot ${k + 1}`, color: COLORS.find((c) => !lob.roster.some((r) => r.color === c)) || '#8a8f98', cpu: 2, team: nextTeam() });
+    saveLob(); tab = 'play';
+  }
   render();
+  if (auto) openNet().then(() => { try { auto.onReady && auto.onReady(net ? { code: net.code, link: net.link } : null); } catch (e) { /* egal */ } });
   return fx;
+}
+// Für die Online-Spielezentrale: Papierpanzer als Gastgeber öffnen und den Code für die Gäste liefern.
+// players: [{ name }] nur zur Anzeige (Gäste treten selbst per Code bei), bots: Anzahl Computer-Gegner.
+// Ergebnis: { code, link } oder null, wenn die Verbindung nicht klappt.
+export async function startOnline({ players = [], bots = 0, mode = 'ffa', map = 'random' } = {}) {
+  const g = await import('./games.js');
+  return new Promise((res) => g.openTankHubWith({ players, bots, mode, map, onReady: res }));
 }
 
 const boltIcon = () => { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'tkbolt'); s.innerHTML = '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="#c9ccd6" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 12h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'; return s; };
