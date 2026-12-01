@@ -210,8 +210,8 @@ export function battle(fx, cfg) {
       // Klasse: eigene Waffen und mehrere Aktionen pro Zug
       const cl = !boss && mode.coop && p.cls && CLS[p.cls] && CLS[p.cls].id ? CLS[p.cls] : null;
       if (cl) { for (const k in ammo) delete ammo[k]; cl.ars.forEach((id) => { ammo[id] = W[id].n === Infinity ? Infinity : W[id].n * Math.max(1, O.ammo); }); }
-      const bossArs = boss && !cpu ? [...arsenal, 'bswarm', 'bcannon', 'bdash'] : null;   // Spieler steuert den Riesenpanzer: dessen Spezialangriffe als Waffen
-      if (bossArs) ['bswarm', 'bcannon', 'bdash'].forEach((id) => { ammo[id] = W[id].n; });
+      const bossArs = boss && !cpu ? [...arsenal, 'bswarm', 'bcannon', 'bcloud', 'bdash'] : null;   // Spieler steuert den Riesenpanzer: dessen Spezialangriffe als Waffen
+      if (bossArs) ['bswarm', 'bcannon', 'bcloud', 'bdash'].forEach((id) => { ammo[id] = W[id].n; });
       return {
         cls: cl ? cl.id : '', ars: cl ? cl.ars.slice() : bossArs, base: cl ? cl.base : 'ball', shots: boss ? 3 : cl ? cl.shots : 1, actN: 0,
         p, i, cpu, boss, team: mode.coop ? (boss ? 1 : 0) : mode.teams ? (p.team ?? (i % 2)) : i,
@@ -261,7 +261,7 @@ export function battle(fx, cfg) {
     }
 
     // ---------- Zustand ----------
-    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], twisters = [], jets = [], giants = [], turrets = [], fields = [];
+    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], wclouds = [], twisters = [], jets = [], giants = [], turrets = [], fields = [];
     if (!solo) turn = (R() * N) | 0;
     if (mode.coop) turn = T.findIndex((t) => !t.boss);
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
@@ -1430,6 +1430,15 @@ export function battle(fx, cfg) {
         phase = 'fly'; settleT = 0; flyT = 0; softT = 0; syncCtrl();
       }, 800);
     }
+    // Riesen-Regenwolke: zieht über die dichteste Gegnergruppe und schüttet massiv Wasser aus
+    function bossCloud(t) {
+      if (over || cur() !== t) return;
+      const foes = T.filter((q) => !q.dead && isFoe(t, q) && !(q.cloak > 0)); if (!foes.length) { endActs(); return; }
+      const f = foes.map((q) => ({ q, n: foes.filter((p) => Math.abs(p.x - q.x) < 300).length })).sort((a, b) => b.n - a.n)[0].q;
+      wclouds.push({ x: t.x, tx: clamp(f.x, 300, TW - 300), y: Math.max(140, Math.min(...foes.map((q) => q.y)) - 420), t: 0, life: 6, acc: 0, cd: 0, o: t, w: { id: 'bcloud', name: 'Riesen-Regenwolke', dmg: 3, r: 0, c: '#21b8c9' }, hit: new Map() });
+      msg = 'RIESEN-REGENWOLKE!'; msgT = 1.8; shake = Math.max(shake, 8); pop(t.x, t.y - 130, 'Riesen-Regenwolke!', '#21b8c9');
+      shells = []; phase = 'fly'; settleT = 0; flyT = 0; softT = 0; syncCtrl();
+    }
     // Rammstoß: der Boss rast auf den nächsten Gegner zu, schiebt ihn weg und macht Schaden
     function bossDash(t, f) {
       if (over || cur() !== t) return;
@@ -1488,7 +1497,7 @@ export function battle(fx, cfg) {
       if (mode.id !== 'lotto' && t.ammo[t.w] !== Infinity) { t.ammo[t.w]--; if (!t.ammo[t.w]) t.w = t.base; }
       if (w.dash || (w.k !== 'tele' && t.w !== t.base && !(t.ammo[t.w] > 0))) t.w = t.base;
       if (solo) shots++;
-      if (w.k === 'bswarm' || w.k === 'bcannon') { t.swarmNow = true; if (w.k === 'bswarm') bossSwarm(t); else bossCannon(t); return; }
+      if (w.k === 'bswarm' || w.k === 'bcannon' || w.k === 'bcloud') { t.swarmNow = true; if (w.k === 'bswarm') bossSwarm(t); else if (w.k === 'bcloud') bossCloud(t); else bossCannon(t); return; }
       if (w.k === 'bdash') { const dir = Math.cos(t.ang * Math.PI / 180) >= 0 ? 1 : -1, fs = T.filter((q) => !q.dead && isFoe(t, q) && Math.abs(q.x - t.x) < 700).sort((p1, p2) => (Math.sign(p2.x - t.x) === dir) - (Math.sign(p1.x - t.x) === dir) || Math.abs(p1.x - t.x) - Math.abs(p2.x - t.x));
         if (!fs.length) { t.ammo.bdash++; pop(t.x, t.y - 120, 'Kein Gegner in Reichweite', '#e0483e'); syncCtrl(); return; } bossDash(t, fs[0]); return; }
       let a = t.ang * Math.PI / 180, v = t.pow * 8.4 * speedK(w) * (t.egg ? Math.SQRT2 : 1); const [mx, my] = muzzle(t);
@@ -1564,7 +1573,7 @@ export function battle(fx, cfg) {
     }
     function spawnSubs(s, n, opts) {
       const sw = { ...s.w, k: 'std', split: 0, sub: 0, n: 0 };
-      if (opts.r) sw.r = opts.r; if (opts.dmg) sw.dmg = opts.dmg;
+      if (opts.r) sw.r = opts.r; if (opts.dmg) sw.dmg = opts.dmg; if (opts.flood) sw.flood = opts.flood;
       for (let k = 0; k < n; k++) {
         const f = n > 1 ? k / (n - 1) - 0.5 : 0;
         shells.push(mk(s.x, s.y, opts.vx ? opts.vx(f, k) : s.vx, opts.vy ? opts.vy(f, k) : s.vy, sw, s.o, { sub: true, wait: opts.wait ? opts.wait(k) : 0, x: opts.x ? opts.x(f, k) : s.x, y: opts.y ? opts.y(f, k) : s.y }));
@@ -1600,11 +1609,11 @@ export function battle(fx, cfg) {
         }
         case 'sandstorm': {   // Sandsturm: kleiner Knall, dann weht eine Sandwolke über die Stelle und schüttet echten Sand aus
           explode(s.x, s.y, w, o, { direct }); pop(s.x, s.y - 60, 'Sandsturm!', '#d9a441');
-          storms.push({ x: s.x, t: 0, life: 2.2, o, w, acc: 0, hit: new Map(), cd: 0 }); break;
+          { const bz = o && o.boss; storms.push({ x: s.x, t: 0, life: bz ? 3 : 2.2, o, w, acc: 0, hit: new Map(), cd: 0, z: bz ? 3 : 1, k: bz ? 5 : 1 }); if (bz) { shake = Math.max(shake, 14); pop(s.x, s.y - 110, 'RIESEN-SANDSTURM!', '#d9a441'); } } break;
         }
         case 'tornado': {   // Sandtornado: wandert zum nächsten Gegner, saugt Sand und Panzer hoch, wirft Sand aus
           booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = Math.max(shake, 12);
-          twisters.push({ x: s.x, y: gAt(s.x), t: 0, life: 4.6, o, w, acc: 0, dig: 0, cd: new Map(), vx: s.vx >= 0 ? 60 : -60, ang: 0 }); break;
+          twisters.push({ x: s.x, y: gAt(s.x), t: 0, life: o && o.boss ? 7 : 4.6, o, w, acc: 0, dig: 0, cd: new Map(), vx: s.vx >= 0 ? 60 : -60, ang: 0 }); break;
         }
         case 'dirt': {
           const sxi = clamp(Math.round(s.x), 0, TW - 1), inTun = hasCave(sxi) && cBot[sxi] < FLOOR - 1 && s.y > cTop[sxi] + 2 && s.y < cBot[sxi] + 8;
@@ -1929,7 +1938,7 @@ export function battle(fx, cfg) {
       if ((w.k === 'apex' || w.k === 'rain') && !s.sub && s.vy > 0 && s.age > 0.2) {
         s.dead = true; booms.push({ x: s.x, y: s.y, r: w.fat ? 34 : 16, t: 0, c: w.c });
         if (w.k === 'apex') spawnSubs(s, w.sub, { vx: (f) => s.vx + f * (w.fat ? 420 : 300), vy: w.fat ? () => -40 - R() * 60 : null });
-        else spawnSubs(s, w.sub, { vx: (f) => s.vx * 0.4 + f * 380 + (R() - 0.5) * 60, vy: () => 20 + R() * 60, r: w.r, dmg: w.dmg });
+        else { const bz = s.o && s.o.boss; if (bz) pop(s.x, s.y - 60, 'SINTFLUT!', '#21b8c9'); spawnSubs(s, w.sub * (bz ? 3 : 1), { vx: (f) => s.vx * 0.4 + f * 380 * (bz ? 2.4 : 1) + (R() - 0.5) * 60, vy: () => 20 + R() * 60, r: w.r, dmg: w.dmg, flood: bz ? w.flood * 4 : 0 }); }
         return;
       }
       s.x += s.vx * d; s.y += s.vy * d;
@@ -2214,7 +2223,7 @@ export function battle(fx, cfg) {
       const t = cur(), foes = T.filter((q) => !q.dead && isFoe(t, q) && !(q.cloak > 0)), mates = T.filter((q) => !q.dead && q !== t && !isFoe(t, q));
       if (!solo && !foes.length && T.some((q) => !q.dead && isFoe(t, q))) { pop(t.x, t.y - 110 * Math.max(1, t.scale * 0.6), 'Wo seid ihr?', ink); endActs(); return; }
       if (solo || !foes.length) { later(shoot, 300); return; }
-      if (t.boss && !t.actN) { t.swarmC = (t.swarmC || 0) + 1; if (t.swarmC % 3 === 0) { t.swarmNow = true; later(() => bossSwarm(t), 500); return; } if (t.swarmC % 3 === 2) { t.swarmNow = true; later(() => bossCannon(t), 400); return; } }   // jede 3. Runde Schwarm, eine Runde davor Riesenkanone
+      if (t.boss && !t.actN) { t.swarmC = (t.swarmC || 0) + 1; if (t.swarmC % 3 === 0) { t.swarmNow = true; later(() => bossSwarm(t), 500); return; } if (t.swarmC % 3 === 2) { t.swarmNow = true; later(() => bossCannon(t), 400); return; } if (t.swarmC % 3 === 1 && R() < 0.45) { t.swarmNow = true; later(() => bossCloud(t), 400); return; } }   // jede 3. Runde Schwarm, eine Runde davor Riesenkanone
       if (t.boss && t.actN > 0 && !t.dashed) { const f = foes.filter((q) => Math.abs(q.x - t.x) < 380 && Math.abs(q.y - t.y) < 70).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0]; if (f && R() < 0.6) { t.dashed = true; bossDash(t, f); return; } }
       if (t.cls === 'medic') { cpuMedic(t, mates); return; }
       { const team = T.filter((q) => !q.dead && !isFoe(t, q) && !q.boss), bs = T.find((q) => q.boss && !q.dead);   // zweite Spezialfähigkeiten
@@ -2938,7 +2947,7 @@ export function battle(fx, cfg) {
         // Warten, bis alles ruhig ist. Rieselnder Sand, fliegende Körner und rutschende Panzer halten den Zug höchstens 2,5 s auf
         // (Sand läuft danach einfach weiter), alles zusammen höchstens 15 s.
         flyT += dt;
-        const hard = shells.some((s) => !s.dead) || shards.some((q) => !q.stuck) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || giants.length || planes.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
+        const hard = shells.some((s) => !s.dead) || shards.some((q) => !q.stuck) || pendingFx > 0 || flames.length || erasers.length || storms.length || wclouds.length || twisters.length || jets.length || giants.length || planes.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
         const soft = fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => Math.abs(t.slide) > 1);
         if (hard) softT = 0; else softT += dt;
         const busy = flyT < 15 && (hard || (soft && softT < 2.5));
@@ -2989,11 +2998,17 @@ export function battle(fx, cfg) {
       // Sandsturm und Sandtornado
       for (const st of storms) {
         st.t += dt; const blow = st.t < st.life - 0.5;
-        if (blow) { st.acc += dt * 330; while (st.acc >= 1) { st.acc--; const px = st.x + (R() - 0.5) * 340 - wind * 14; sandSpray(px, Math.min(gAt(px), TH) - 150 - R() * 170, wind * 26 + (R() - 0.5) * 140, 60 + R() * 90); } }
+        const z = st.z || 1; if (blow) { st.acc += dt * 330 * (st.k || 1); while (st.acc >= 1) { st.acc--; const px = st.x + (R() - 0.5) * 340 * z - wind * 14; sandSpray(px, Math.min(gAt(px), TH) - 150 - R() * 170, wind * 26 + (R() - 0.5) * 140, 60 + R() * 90); } }
         st.cd -= dt;
-        if (blow && st.t > 0.35 && st.cd <= 0) { st.cd = 0.3; for (const t of T) { if (t.dead || Math.abs(t.x - st.x) > 175 || t.y < gAt(st.x) - 260) continue; const u = st.hit.get(t) || 0; if (u >= 12) continue; const d = Math.min(3, 12 - u); st.hit.set(t, u + d); dealDamage(t, d, st.o, st.w); t.hurt = Math.max(t.hurt, 0.4); if (!u) pop(t.x, t.y - 70, 'Sand im Getriebe!', '#c08a2e'); } }
+        if (blow && st.t > 0.35 && st.cd <= 0) { st.cd = 0.3; for (const t of T) { if (t.dead || Math.abs(t.x - st.x) > 175 * z || t.y < gAt(st.x) - 260 * z) continue; const u = st.hit.get(t) || 0; if (u >= 12) continue; const d = Math.min(3, 12 - u); st.hit.set(t, u + d); dealDamage(t, d, st.o, st.w); t.hurt = Math.max(t.hurt, 0.4); if (!u) pop(t.x, t.y - 70, 'Sand im Getriebe!', '#c08a2e'); } }
       }
       if (storms.some((st) => st.t >= st.life)) storms = storms.filter((st) => st.t < st.life);
+      for (const c of wclouds) {   // Riesen-Regenwolke: schüttet massiv Wasser aus
+        c.t += dt; c.x += (c.tx - c.x) * Math.min(1, dt * 1.5); const pour = c.t > 0.9 && c.t < c.life - 0.6;
+        if (pour) { c.acc += dt; while (c.acc >= 0.06) { c.acc -= 0.06; addWater(c.x + (R() - 0.5) * 520, 55); } for (let k = 0; k < 6; k++) parts.push({ x: c.x + (R() - 0.5) * 560, y: c.y + 40, vx: wind * 20, vy: 700 + R() * 300, t: 0, life: 0.5, kind: 'drop', c: '#5aa9e6', r: 2 }); }
+        c.cd -= dt; if (pour && c.cd <= 0) { c.cd = 0.4; for (const t of T) if (!t.dead && isFoe(c.o, t) && Math.abs(t.x - c.x) < 280) { const u = c.hit.get(t) || 0; if (u < 15) { c.hit.set(t, u + 3); dealDamage(t, 3, c.o, c.w); } } }
+      }
+      if (wclouds.some((c) => c.t >= c.life)) wclouds = wclouds.filter((c) => c.t < c.life);
       for (const tw of twisters) {
         tw.t += dt; tw.ang += dt * 9;
         const foe = T.filter((q) => !q.dead && tw.o && isFoe(tw.o, q)).sort((a, b) => Math.abs(a.x - tw.x) - Math.abs(b.x - tw.x))[0];
@@ -3001,7 +3016,7 @@ export function battle(fx, cfg) {
         tw.x = clamp(tw.x + tw.vx * dt, 20, TW - 20); tw.y = Math.min(gAt(tw.x), poolTop(tw.x), waterY < TH ? Math.max(waterY, -1e9) : TH);
         shake = Math.max(shake, 3);
         // Sand und Erde hochsaugen, Sand oben herausschleudern
-        tw.acc += dt * 110; while (tw.acc >= 1) { tw.acc--; const sp = (R() < 0.5 ? -1 : 1); sandSpray(tw.x + sp * (30 + R() * 40), tw.y - 220 - R() * 70, sp * (120 + R() * 260) + tw.vx, -120 - R() * 200); }
+        tw.acc += dt * 110 * (tw.o && tw.o.boss ? 3 : 1); while (tw.acc >= 1) { tw.acc--; const sp = (R() < 0.5 ? -1 : 1); sandSpray(tw.x + sp * (30 + R() * 40), tw.y - 220 - R() * 70, sp * (120 + R() * 260) + tw.vx, -120 - R() * 200); }
         grainSuck(tw.x, 26, Math.ceil(dt * 260), tw);
         tw.dig -= dt; const dk = Math.round(tw.x / 24); if (tw.dig <= 0) { tw.dig = 0.3; tw.dug = tw.dug || new Map(); if (tw.y < TH - 20 && (tw.dug.get(dk) || 0) < 2) { tw.dug.set(dk, (tw.dug.get(dk) || 0) + 1); carve(tw.x, tw.y + 6, 13); for (let k = 0; k < 6; k++) parts.push({ x: tw.x + (R() - 0.5) * 20, y: tw.y, vx: (R() - 0.5) * 200, vy: -200 - R() * 300, t: 0, life: 1.1, kind: 'chunk', r: 2 + R() * 3, rot: 0, c: map.soil[1] }); } }
         tw.cd.forEach((v, t) => tw.cd.set(t, v - dt));
@@ -3103,7 +3118,7 @@ export function battle(fx, cfg) {
         // Ziel der Kamera: fliegendes Geschoss, sonst der Panzer, der dran ist
         const sh = shells.find((q) => !q.dead && !(q.wait > 0));
         if (sh) camHold = 0;
-        if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : twisters.length ? twisters[0].x : build ? build.fx : cur().x; camGoal = camClamp(fx2 - VW / 2); }
+        if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : twisters.length ? twisters[0].x : wclouds.length ? wclouds[0].x : storms.length ? storms[0].x : build ? build.fx : cur().x; camGoal = camClamp(fx2 - VW / 2); }
         camX += (camGoal - camX) * Math.min(1, dt * (sh ? 5 : 3));
       }
       x.fillStyle = dark ? '#151821' : '#f1efe8'; x.fillRect(0, 0, C.cw, C.ch);
@@ -3168,11 +3183,18 @@ export function battle(fx, cfg) {
       drawHazard(tm);
       if (shells.length) pix(() => shells.forEach((s) => drawShell(s, tm)), false);
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
-        const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), gy = Math.min(gAt(st.x), TH) - 120;
-        x.save(); x.globalAlpha = Math.max(0, a) * 0.55; const gr = x.createRadialGradient(st.x, gy, 20, st.x, gy, 260); gr.addColorStop(0, dark ? 'rgba(200,160,90,.9)' : 'rgba(226,184,96,.85)'); gr.addColorStop(1, 'rgba(226,184,96,0)'); x.fillStyle = gr; x.fillRect(st.x - 260, gy - 260, 520, 520);
+        const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), z = st.z || 1, gy = Math.min(gAt(st.x), TH) - 120 * z;
+        x.save(); if (z !== 1) { x.translate(st.x, gy); x.scale(z, z); x.translate(-st.x, -gy); } x.globalAlpha = Math.max(0, a) * 0.55; const gr = x.createRadialGradient(st.x, gy, 20, st.x, gy, 260); gr.addColorStop(0, dark ? 'rgba(200,160,90,.9)' : 'rgba(226,184,96,.85)'); gr.addColorStop(1, 'rgba(226,184,96,0)'); x.fillStyle = gr; x.fillRect(st.x - 260, gy - 260, 520, 520);
         x.globalAlpha = Math.max(0, a) * 0.5; x.strokeStyle = '#f5dfa0'; x.lineWidth = 1.6; x.beginPath();
         for (let k = 0; k < 22; k++) { const ph = (st.t * (160 + k * 9) + k * 53) % 380, sx = st.x - 190 + ph + wind * 4, sy = gy - 140 + ((k * 37) % 260); x.moveTo(sx, sy); x.lineTo(sx + 26 + (k % 3) * 10, sy + 5); }
         x.stroke(); x.restore();
+      }
+      for (const c of wclouds) {   // Riesen-Regenwolke
+        const a = Math.max(0, Math.min(1, c.t / 0.6, (c.life - c.t) / 0.6)); x.save(); x.globalAlpha = a * 0.95;
+        if (c.t > 0.9 && c.t < c.life - 0.6) { x.globalAlpha = a * 0.25; x.fillStyle = '#5aa9e6'; x.fillRect(c.x - 280, c.y + 30, 560, Math.max(0, Math.min(TH, gAt(c.x) + 40) - c.y - 30)); x.globalAlpha = a * 0.95; }
+        for (const [ox, oy, r, col] of [[-210, 20, 90, '#4b5566'], [210, 20, 90, '#4b5566'], [-110, -20, 120, '#5b6576'], [110, -10, 125, '#5b6576'], [0, -50, 140, '#6b7586'], [0, 30, 120, '#3d4655']]) { x.fillStyle = col; x.beginPath(); x.arc(c.x + ox, c.y + oy, r, 0, Math.PI * 2); x.fill(); }
+        if ((c.t * 3) % 1 < 0.08) { x.strokeStyle = '#fff6b0'; x.lineWidth = 4; x.beginPath(); x.moveTo(c.x - 40, c.y + 60); x.lineTo(c.x - 10, c.y + 130); x.lineTo(c.x - 30, c.y + 130); x.lineTo(c.x + 10, c.y + 220); x.stroke(); }
+        x.restore();
       }
       for (const tw of twisters) {   // Sandtornado: drehender Trichter mit Leuchten
         const a = Math.min(1, tw.t / 0.4, (tw.life - tw.t) / 0.4), H = 300;
@@ -3262,7 +3284,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { bossSwarm, bossCannon, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
