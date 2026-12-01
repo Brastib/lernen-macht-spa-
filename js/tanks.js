@@ -200,7 +200,7 @@ export function battle(fx, cfg) {
       const g = garage(p.name), up = (O.ups && !cpu && !cfg.duel) ? g.up : {};
       const lv = (k) => up[k] || 0;
       const boss = !!p.boss;
-      const hpMax = (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.6 + 1.3 * (N - 1)) : 1) + [0, 10, 20, 30][lv('armor')];
+      const hpMax = (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * (N - 1)) : 1) + [0, 10, 20, 30][lv('armor')];
       const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]);
       const ammo = {}; arsenal.forEach((id) => { ammo[id] = ammoOf(id) * (boss && ammoOf(id) !== Infinity ? 2 : 1); });
       if (lv('ammo') >= 1 && ammo.big != null) ammo.big += 1;
@@ -257,7 +257,7 @@ export function battle(fx, cfg) {
     }
 
     // ---------- Zustand ----------
-    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], twisters = [], jets = [], giants = [], turrets = [];
+    let turn = T.findIndex(() => true), shells = [], booms = [], parts = [], crates = [], pops = [], flames = [], mines = [], beams = [], bolts = [], feed = [], erasers = [], storms = [], twisters = [], jets = [], giants = [], turrets = [], fields = [];
     if (!solo) turn = (R() * N) | 0;
     if (mode.coop) turn = T.findIndex((t) => !t.boss);
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
@@ -917,7 +917,7 @@ export function battle(fx, cfg) {
       else { t.scope = true; pop(t.x, t.y - 70, 'Zielhilfe an', t.p.color); }
     }
     // Meldungen so setzen, dass sie weder Namensschilder, Schadenszahlen noch andere Meldungen überdecken
-    const pop = (px, py, text, color) => {
+    const pop = (px, py, text, color) => { if (typeof window !== 'undefined' && window.__pops) window.__pops.push((cur() && (cur().cls || 'B')) + ':' + text);
       const w = text.length * 12 + 24;
       for (const t of T) if (Math.abs(px - t.x) < 70 * t.scale + w / 2) py = Math.min(py, (t.tagY ?? t.y - 58 * t.scale) - 74);
       for (let k = 0; k < 8; k++) { const hit = pops.find((q) => q.t < 1.4 && Math.abs(q.x - px) < (q.w + w) / 2 && Math.abs((q.y - q.t * 30) - py) < 28); if (!hit) break; py = hit.y - hit.t * 30 - 30; }
@@ -932,7 +932,8 @@ export function battle(fx, cfg) {
       if (t.dead || dmg <= 0) return 0;
       if (o && o !== t && o.team === t.team && !O.ff) return 0;
       const friendly = o && o !== t && o.team === t.team;
-      if (o) dmg *= o.dmgMul;
+      if (o) dmg *= o.dmgMul * (o.rage ? 1.25 : 1);
+      if (t.marked > 0 && o && isFoe(o, t)) dmg *= 1.5;
       if (mode.id === 'glass') dmg *= 2;
       // Deckel pro Schuss und Panzer: OP-Waffen höchstens OP_MAX, alle anderen höchstens SHOT_MAX (kein Ein-Schuss-Sieg bei 100 Leben)
       if (w && !w.heal) { const e = shotHits.get(t) || { u: 0, cap: w.swarm ? 45 : SHOT_MAX * (w.boss ? 2 : 1) }; if (w.op) e.cap = Math.min(e.cap, OP_MAX * (w.boss ? 2 : 1)); dmg = Math.min(dmg, e.cap - e.u); if (dmg <= 0) return 0; e.u += Math.round(dmg); shotHits.set(t, e); }
@@ -1297,7 +1298,7 @@ export function battle(fx, cfg) {
     function smoke(cx, cy, n) { for (let k = 0; k < n; k++) parts.push({ x: cx + (R() - 0.5) * 30, y: cy + (R() - 0.5) * 20, vx: (R() - 0.5) * 40 + wind * 12, vy: -30 - R() * 40, t: 0, life: 1.4 + R() * 0.8, kind: 'smoke', r: 8 + R() * 10 }); }
     function explode(cx, cy, w, o, opt = {}) {
       // Riesenpanzer: doppelter Schaden, größerer Krater, richtig fette Explosion
-      if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 2, boss: true };
+      if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 1.7, boss: true };
       const r = w.r;
       if (w.boss) bossBoom(cx, cy, r, w.swarm, o);
       if (waterY < TH && r > 0 && cy > waterY - r && cy < waterY + 70) waterBurst(cx, r);
@@ -1429,6 +1430,9 @@ export function battle(fx, cfg) {
       else if (w.k === 'stab') { stab(t, a, w); }
       else if (w.k === 'flamer') { jets.push({ t: 0, life: 1.5, o: t, w, acc: 0, tick: 0, ps: [], hit: new Map(), grp: { cap: w.burnCap || 12, hit: new Map() } }); pop(t.x, t.y - 80, 'Feuer frei!', '#ff7a1a'); }
       else if (w.k === 'volley') { for (let k = 0; k < w.shots; k++) { const vv = v * (w.jit ? 1 + (R() - 0.5) * w.jit : 1), aa = a + (w.jit ? (R() - 0.5) * w.jit : 0); shells.push(mk(mx, my, Math.cos(aa) * vv, -Math.sin(aa) * vv, w, t, { wait: k * (w.gap || 0.2), spin: R() * 6 })); } }
+      else if (w.k === 'adren') { t.rage = 1; t.actN = Math.max(-2, (t.actN || 0) - 2); sparkle(t.x, t.y - 20, '#e0483e'); for (let k = 0; k < 20; k++) parts.push({ x: t.x + (R() - 0.5) * 50, y: t.y - 10, vx: (R() - 0.5) * 120, vy: -80 - R() * 160, t: 0, life: 0.7, kind: 'spark', c: k % 2 ? '#ff5a3c' : '#ffd84d', r: 2 }); shake = Math.max(shake, 5); pop(t.x, t.y - 90, 'Adrenalin! +1 Aktion', '#e0483e'); }
+      else if (w.k === 'turbo') { t.turbo = 1; for (const q of turrets) if (q.o === t) { q.hp = 40; sparkle(q.x, q.y - 14, '#ffd84d'); } pop(t.x, t.y - 90, 'Mörser-Turbo!', '#ffd84d'); }
+      else if (w.k === 'shadow') { shadowStrike(t, w); }
       else if (w.k === 'cloak') { t.cloak = 1; sparkle(t.x, t.y - 20, '#9aa0c8'); for (let k = 0; k < 18; k++) parts.push({ x: t.x + (R() - 0.5) * 60, y: t.y - 10 - R() * 30, vx: (R() - 0.5) * 40, vy: -30 - R() * 40, t: 0, life: 0.9, kind: 'smoke', r: 5 + R() * 6 }); pop(t.x, t.y - 80, 'Getarnt!', '#9aa0c8'); }
       else if (w.split) { for (let k = 0; k < w.split; k++) { const d = (k - (w.split - 1) / 2) * w.spread, vv = v * (w.pows ? w.pows[k] : 1); shells.push(mk(mx, my, Math.cos(a + d) * vv, -Math.sin(a + d) * vv, w, t, { wait: w.pows ? k * 0.12 : 0 })); } }
       else shells.push(mk(mx, my, Math.cos(a) * v, -Math.sin(a) * v, w, t));
@@ -1526,6 +1530,9 @@ export function battle(fx, cfg) {
         case 'fire': { explode(s.x, s.y, { ...w, dmg: 10 }, o, { direct }); const grp = { cap: w.burnCap || 28, hit: new Map() }; for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: gAt(s.x), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1, grp }); break; }
         case 'heal': heal(s.x, s.y, w, o); break;
         case 'turret': placeTurret(s); break;
+        case 'regen': { const fy = floorAt(s.x, s.y - 4); fields.push({ x: s.x, y: fy, r: w.r, o, left: 3 }); booms.push({ x: s.x, y: fy - 10, r: w.r * 0.7, t: 0, heal: true }); pop(s.x, fy - 70, 'Heilfeld (3 Runden)', '#2fbf71'); break; }
+        case 'mark': { const q = direct && isFoe(o, direct) ? direct : T.filter((q2) => !q2.dead && o && isFoe(o, q2) && Math.hypot(q2.x - s.x, q2.y - 12 * q2.scale - s.y) < 70 * q2.scale).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0]; if (q) { q.marked = 2; pop(q.x, q.y - 110 * Math.max(1, q.scale * 0.6), 'Markiert! +50 % Schaden', '#e0483e'); sparkle(q.x, q.y - 20, '#e0483e'); } else pop(s.x, s.y - 50, 'Daneben', ink); break; }
+        case 'bulwark': bulwark(s.x, o); break;
         case 'pass': {   // Medic wirft dem Engineer eine Heil-Granate zu
           const eng = T.filter((q) => !q.dead && q.cls === 'engineer' && o && !isFoe(o, q) && q !== o && Math.hypot(q.x - s.x, q.y - 12 - s.y) < 110).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
           if (eng) { eng.ammo.mshot = (eng.ammo.mshot || 0) + 1; sparkle(eng.x, eng.y - 20, '#2fbf71'); booms.push({ x: eng.x, y: eng.y - 20, r: 50, t: 0, heal: true }); pop(eng.x, eng.y - 80, 'Heil-Granate gefangen!', '#2fbf71'); }
@@ -1657,6 +1664,29 @@ export function battle(fx, cfg) {
       const dx = x1 - x0, dy = y0 - y1, th = deg * Math.PI / 180, c0 = Math.cos(th), den = 2 * c0 * c0 * (Math.abs(dx) * Math.tan(th) - dy);
       if (den <= 0) return null; const v = Math.sqrt(grav * dx * dx / den), dir = Math.sign(dx) || 1; return [dir * c0 * v, -Math.sin(th) * v];
     }
+    // Assassine: hinter dem nächsten Gegner auftauchen und zustechen
+    function shadowStrike(t, w) {
+      const q = T.filter((o) => !o.dead && isFoe(t, o) && Math.abs(o.x - t.x) < w.reach).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0];
+      if (!q) { pop(t.x, t.y - 90, 'Kein Gegner in Reichweite', ink); return; }
+      const from = Math.sign(t.x - q.x) || 1, off = 34 * q.scale + 22; let nx = clamp(q.x - from * off, 30, TW - 30);
+      if (!dryAt(nx, 10)) nx = clamp(q.x + from * off, 30, TW - 30);
+      for (let k = 0; k < 16; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - 10 - R() * 30, vx: (R() - 0.5) * 40, vy: -20 - R() * 30, t: 0, life: 0.8, kind: 'smoke', r: 5 + R() * 6 });
+      beams.push({ x0: t.x, y0: t.y - 16, x1: nx, y1: gAt(nx) - 16, t: 0.25, c: '#6b4fd6' });
+      t.x = nx; t.y = trackAt(t); t.fallFrom = null; t.vy = 0; t.slide = 0;
+      const face = q.x > t.x ? 0.15 : Math.PI - 0.15; t.ang = face * 180 / Math.PI;
+      stab(t, face, { ...w, reach: 150 }); pop(t.x, t.y - 110, 'Schattenstoß!', '#6b4fd6');
+    }
+    // Zwerg: Steinmauer an der Einschlagstelle hochmauern
+    function bulwark(cx, o) {
+      grainsOn = true; const gx0 = Math.floor((cx - 15) / GC), gx1 = Math.floor((cx + 15) / GC);
+      for (let gx = Math.max(0, gx0); gx <= Math.min(GW - 1, gx1); gx++) {
+        const px = gx * GC + 1.5; if (T.some((q) => !q.dead && Math.abs(px - q.x) < 28 * q.scale)) continue;
+        const top = Math.floor(Math.min(gAt(px), TH) / GC), hgt = 22 - Math.round(Math.abs(gx - (gx0 + gx1) / 2) * 0.6);
+        for (let gy = top - hgt; gy < top + 3; gy++) { if (gy < 0 || gy >= GH) continue; const id = gy * GW + gx; if (G[id] === WAT) continue; G[id] = STONE; GV[id] = 0; gMark(gx, gy); }
+        gTopCol(gx);
+      }
+      liftTanks(); debris(cx, gAt(cx), 10, 0.6); pop(cx, gAt(cx) - 90, 'Bollwerk!', '#8a8f98');
+    }
     function placeTurret(s) {
       const o = s.o; if (!o) return;
       if (turrets.filter((q) => q.o === o).length >= 3) { pop(s.x, s.y - 60, 'Höchstens 3 Mörser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
@@ -1665,8 +1695,8 @@ export function battle(fx, cfg) {
       turrets.push({ x: x0, y: y0, o, hp: 40, ang: o.x < x0 ? 60 : 120, kick: 0 }); debris(x0, y0, 8, 0.5); pop(x0, y0 - 60, 'Mörser steht!', o.p.color);
     }
     function fireTurrets(t) {
-      let k = 0;
-      for (const q of turrets) {
+      let k = 0; const reps = t.turbo ? 2 : 1; t.turbo = 0;
+      for (let rep = 0; rep < reps; rep++) for (const q of turrets) {
         if (q.o !== t || q.hp <= 0) continue;
         const foe = T.filter((f) => !f.dead && isFoe(t, f)).sort((a, b) => Math.abs(a.x - q.x) - Math.abs(b.x - q.x))[0]; if (!foe) continue;
         const dx = foe.x - q.x, dy = (q.y - 16) - (foe.y - 12 * foe.scale), th = 62 * Math.PI / 180, c0 = Math.cos(th), den = 2 * c0 * c0 * (Math.abs(dx) * Math.tan(th) - dy);
@@ -1732,7 +1762,7 @@ export function battle(fx, cfg) {
       }
       return false;
     }
-    const hitTank = (s) => T.find((t) => !t.dead && (t !== s.o || s.age > 0.25) && Math.abs(s.x - t.x) < 26 * t.scale && s.y > t.y - 24 * t.scale && s.y < t.y + 6);
+    const hitTank = (s) => T.find((t) => !t.dead && (t !== s.o || s.age > 0.25) && Math.abs(s.x - t.x) < 26 * t.scale && s.y > t.y - 32 * t.scale && s.y < t.y + 6);
     function stepShell(s, d) {
       if (s.dead) return;
       if (s.wait > 0) { s.wait -= d; return; }
@@ -1800,6 +1830,7 @@ export function battle(fx, cfg) {
       if (w.k === 'shot') s.vy += grav * 0.3 * d; else if (s.dive !== 'hover' && s.dive !== 'go') { if (!w.nowind) s.vx += wind * 60 * d; if (!w.nograv) s.vy += grav * d * (w.lowg ? 0.35 : 1); }
       if (w.k === 'mshot' && !s.aimed) { s.aimed = true; const q = turrets.filter((u) => u.o === s.o && u.hp > 0).sort((u1, u2) => Math.abs(u1.x - s.x) - Math.abs(u2.x - s.x))[0]; if (q) { s.tq = q; const v2 = lob(s.x, s.y, q.x, q.y - 12, 58); if (v2) { s.vx = v2[0]; s.vy = v2[1]; } } }
       if (s.tq && Math.hypot(s.x - s.tq.x, s.y - (s.tq.y - 12)) < 18) { impact(s); return; }
+      if (w.home && s.age > 0.35 && s.vy > -60) { const f = T.filter((q) => !q.dead && s.o && isFoe(s.o, q) && !(q.cloak > 0)).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]; if (f) { const sp = Math.hypot(s.vx, s.vy), want = Math.atan2(f.y - 14 * f.scale - s.y, f.x - s.x), cur0 = Math.atan2(s.vy, s.vx); let da = want - cur0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; const na = cur0 + clamp(da, -2.4 * d, 2.4 * d); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (R() < 0.5) parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1, vy: -s.vy * 0.1, t: 0, life: 0.5, kind: 'smoke', r: 3 + R() * 3 }); } }
       if ((w.k === 'apex' || w.k === 'rain') && !s.sub && s.vy > 0 && s.age > 0.2) {
         s.dead = true; booms.push({ x: s.x, y: s.y, r: 16, t: 0, c: w.c });
         if (w.k === 'apex') spawnSubs(s, w.sub, { vx: (f) => s.vx + f * 300 });
@@ -1816,7 +1847,8 @@ export function battle(fx, cfg) {
       const hitT = hitTank(s);
       if (hitT) { impact(s, hitT); return; }
       const gx = Math.round(s.x);
-      if (w.k !== 'ghost' && gx >= 0 && gx < TW && solidAt(s.x, s.y)) {
+      if (w.pierce && gx >= 0 && gx < TW && solidAt(s.x, s.y) && (s.dug = (s.dug || 0) + Math.hypot(s.vx, s.vy) * d) < w.pierce) { carve(s.x, s.y, 5); parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.05 + (R() - 0.5) * 80, vy: -60 - R() * 80, t: 0, life: 0.5, kind: 'spark', c: '#8a6a45', r: 2 }); }   // Präzisionsgewehr schlägt durch dünne Erde
+      else if (w.k !== 'ghost' && gx >= 0 && gx < TW && solidAt(s.x, s.y)) {
         const fy = floorAt(s.x, s.y - 4);
         if (w.k === 'bounce' || w.k === 'timer') {
           if (w.every) explode(s.x, fy, { ...w, r: w.r, dmg: w.dmg }, s.o);
@@ -1855,6 +1887,9 @@ export function battle(fx, cfg) {
       turn = k;
       const newRound = turnsDone % N === 0;
       if (newRound) {
+        for (const f of fields) { f.left--; for (const q of T) { if (q.dead || isFoe(f.o, q) || Math.abs(q.x - f.x) > f.r || Math.abs(q.y - f.y) > 90) continue; const add = Math.min(q.hpMax - q.hp, 12); if (add > 0) { q.hp += add; dirty = true; pop(q.x, q.y - 70, `+${add} Heilfeld`, '#2f9e5b'); sparkle(q.x, q.y - 20, '#2fbf71'); } } }
+        fields = fields.filter((f) => f.left > 0);
+        T.forEach((q) => { if (q.marked > 0) q.marked--; });
         if (mode.id === 'ink') { inkY -= TH * 0.05; msg = 'Die Tinte steigt!'; msgT = 1.3; }
         if (map.rise && seaOn && seaRef < Infinity) { seaRise(THL * map.rise); msg = 'Das Wasser steigt!'; msgT = 1.3; }
         else if (map.rise && waterY < Infinity) { waterY = Math.max(OFF + THL * 0.35, waterY - THL * map.rise); msg = 'Das Wasser steigt!'; msgT = 1.3; }
@@ -1869,7 +1904,7 @@ export function battle(fx, cfg) {
         pop(t.x, t.y - 70, 'Wieder da!', t.p.color); sparkle(t.x, t.y - 20, t.p.color);
       }
       newWind(); phase = 'aim'; camHold = 0;
-      t.fuel = Math.max(t.fuel, t.fuelMax); t.cloak = 0; { const cr = t.cls && CLS[t.cls]; if (cr && cr.shReg && !t.dead) t.shield = Math.max(t.shield, Math.min(cr.shield || 30, t.shield + cr.shReg)); } t.usedEx = false; t.scope = false; t.chute = false; t.actN = 0; t.turFired = false;
+      t.fuel = Math.max(t.fuel, t.fuelMax); t.cloak = 0; t.rage = 0; { const cr = t.cls && CLS[t.cls]; if (cr && cr.shReg && !t.dead) t.shield = Math.max(t.shield, Math.min(cr.shield || 30, t.shield + cr.shReg)); } t.usedEx = false; t.scope = false; t.chute = false; t.actN = 0; t.turFired = false;
       if (t.cls === 'rocket' && !t.dead && (t.turns + 1) % 2 === 0 && !(t.ammo.mega > 0)) { t.ammo.mega = 1; later(() => pop(t.x, t.y - 100, 'Fette Rakete bereit!', '#ff5a3c'), 600); }
       if (mode.id === 'lotto') { const pool = arsenal.filter((id) => !['tele', 'heal'].includes(id)); t.lotto = pool[(R() * pool.length) | 0]; t.w = t.lotto; }
       for (const tr of trees) if (tr.o === t && tr.left > 0 && !t.dead) { tr.left--; treeHeal(tr, 10); }
@@ -1928,12 +1963,12 @@ export function battle(fx, cfg) {
     // ---------- Computer ----------
     function sim(t, ang, pow, w) {
       const a = ang * Math.PI / 180, v = pow * 8.4 * speedK(w); let [px, py] = muzzle(t, ang); let vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
-      const d = 1 / 60, path = [];
+      const d = 1 / 60, path = []; let dug = 0;
       for (let k = 0; k < 900; k++) {
         if (w.k === 'shot') vy += grav * 0.3 * d; else { if (!w.nowind) vx += wind * 60 * d; if (!w.nograv) vy += grav * d * (w.lowg ? 0.35 : 1); } px += vx * d; py += vy * d; if (k % 2 === 0) path.push([px, py]);
         if (px < 0 || px >= TW || py > TH) return { x: px, y: py, path, out: true };
-        if (w.k !== 'ghost' && solidAt(px, py)) return { x: px, y: py, path };
-        const hitT = T.find((q) => !q.dead && (q !== t || k > 15) && Math.abs(px - q.x) < 26 * q.scale && py > q.y - 24 * q.scale && py < q.y + 6);
+        if (w.k !== 'ghost' && solidAt(px, py) && !(w.pierce && (dug += Math.hypot(vx, vy) * d) < w.pierce)) return { x: px, y: py, path };
+        const hitT = T.find((q) => !q.dead && (q !== t || k > 15) && Math.abs(px - q.x) < 26 * q.scale && py > q.y - 32 * q.scale && py < q.y + 6);
         if (hitT) return { x: px, y: py, path, tank: hitT };
       }
       return { x: px, y: py, path };
@@ -2056,6 +2091,9 @@ export function battle(fx, cfg) {
         else { cpuFire(t, wid, best, 0.4); return; }
       }
       if (q === t) { cpuFire(t, wid, { ang: 90, pow: 16 }, 0.4); return; }
+      // Heilfeld unter das Team legen, wenn dort noch keins liegt
+      { const grp = team.filter((m) => !m.boss); const cx = grp.reduce((a, m) => a + m.x, 0) / Math.max(1, grp.length);
+        if (t.ammo.regen > 0 && grp.length >= 2 && !fields.some((f) => Math.abs(f.x - cx) < 200) && R() < 0.7) { const gx = clamp(cx, 30, TW - 30), bp = cpuBest(t, W.regen, gx, gAt(gx) - 4); if (bp.d < 80) { cpuFire(t, 'regen', bp, 0.4); return; } } }
       // niemand braucht Hilfe: Stellung bauen (Wall vor dem schwächsten Mitspieler oder sich selbst)
       const weak = mates.filter((m) => !m.boss).sort((a, b) => a.hp - b.hp)[0];
       if (cpuGuard(t, weak && R() < 0.5 ? weak : null)) return;
@@ -2065,6 +2103,7 @@ export function battle(fx, cfg) {
       const f = foes.slice().sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0], dist = Math.abs(f.x - t.x), side = Math.sign(f.x - t.x) || 1;
       if (dist < W.stab.reach * Math.max(1, t.scale) + 10 && Math.abs(f.y - t.y) < 90) { cpuFire(t, 'stab', { ang: side > 0 ? 15 : 165, pow: 50 }); return 'done'; }
       if (!(t.cloak > 0) && t.ammo.cloak > 0 && t.hp < t.hpMax * 0.55 && (t.actN || 0) >= t.shots - 1) { cpuFire(t, 'cloak', { ang: 90, pow: 20 }); return 'done'; }
+      if (t.ammo.shadow > 0 && dist > 160 && dist < W.shadow.reach && R() < 0.6) { cpuFire(t, 'shadow', { ang: side > 0 ? 15 : 165, pow: 50 }); return 'done'; }
       if (t.ammo.shuri > 0 && dist < 650 && R() < 0.6) return 'shuri';
       if (t.dashT !== turnsDone && t.ammo.dash > 0) { const gx = clamp(f.x - side * 90, 30, TW - 30); cpuShot(t, 'dash', gx, gAt(gx) - 6); return 'done'; }
       if (dist < 300 && t.ammo.fire > 0) return 'fire';
@@ -2078,6 +2117,9 @@ export function battle(fx, cfg) {
       if (solo || !foes.length) { later(shoot, 300); return; }
       if (t.boss && !t.actN) { t.swarmC = (t.swarmC || 0) + 1; if (t.swarmC % 3 === 0) { t.swarmNow = true; later(() => bossSwarm(t), 500); return; } }
       if (t.cls === 'medic') { cpuMedic(t, mates); return; }
+      if (t.cls === 'assault' && t.ammo.adren > 0 && !t.rage && !(t.actN > 0) && R() < 0.6) { cpuFire(t, 'adren', { ang: t.ang, pow: t.pow }); return; }
+      if (t.cls === 'engineer' && t.ammo.turbo > 0 && turrets.filter((u) => u.o === t && u.hp > 0).length >= 2 && R() < 0.6) { cpuFire(t, 'turbo', { ang: t.ang, pow: t.pow }); return; }
+      if (t.cls === 'dwarf' && t.ammo.bulwark > 0 && foes[0] && R() < 0.35) { const dir = Math.sign(foes[0].x - t.x) || 1, gx = clamp(t.x + dir * 110, 30, TW - 30); cpuShot(t, 'bulwark', gx, gAt(gx) - 4); return; }
       if (t.cls === 'engineer' && t.ammo.mshot > 0 && turrets.some((u) => u.o === t && u.hp > 0) && mates.some((m) => m.hp < m.hpMax * 0.85)) { cpuFire(t, 'mshot', { ang: t.ang, pow: 50 }); return; }
       if (t.cls === 'engineer' && t.bt !== turnsDone && R() < 0.75) { const med = mates.find((m) => m.cls === 'medic') || mates.filter((m) => !m.boss).sort((a, b) => a.hp - b.hp)[0]; if (cpuGuard(t, med)) return; }
       if (t.cls === 'engineer' && t.ammo.mortar > 0 && turrets.filter((q) => q.o === t).length < 3 && R() < 0.7) { const f = foes[0], back = -(Math.sign(f.x - t.x) || 1), gx = clamp(t.x + back * (50 + R() * 60), 30, TW - 30); cpuShot(t, 'mortar', gx, gAt(gx) - 4); return; }
@@ -2085,7 +2127,8 @@ export function battle(fx, cfg) {
       if (t.cls === 'assassin') { force = cpuAssassin(t, foes); if (force === 'done') return; if (force === 'end') { endActs(); return; } }
       const tgt = foes.map((q) => ({ q, v: Math.abs(q.x - t.x) * 0.6 + q.hp * 1.2 + (mode.id === 'bounty' && leader() === q ? -120 : 0) + R() * 120 })).sort((a, b) => a.v - b.v)[0].q;
       // Waffe wählen
-      const attack = avail(t).filter((id) => !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine', 'stab', 'dash'].includes(id) && !W[id].heal && W[id].k !== 'heal' && W[id].k !== 'shieldz' && !['turret', 'smooth', 'fortify', 'revive', 'pass', 'mshot', 'cloak'].includes(W[id].k) && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
+      const attack = avail(t).filter((id) => !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine', 'stab', 'dash'].includes(id) && !W[id].heal && W[id].k !== 'heal' && W[id].k !== 'shieldz' && !['turret', 'smooth', 'fortify', 'revive', 'pass', 'mshot', 'cloak', 'regen', 'bulwark', 'shadow', 'turbo', 'adren', 'mark'].includes(W[id].k) && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
+      if (!force && t.cls === 'sniper' && t.ammo.mark > 0 && !(tgt.marked > 0) && R() < 0.7) force = 'mark';
       let wid = t.base;
       if (force) wid = force;
       else if (mode.id === 'lotto') wid = t.lotto;
@@ -2098,26 +2141,36 @@ export function battle(fx, cfg) {
         const hops = avail(t).filter((id) => W[id].heal); if (hops.length && t.hp < t.hpMax * 0.5) wid = hops[0];
       }
       if (!t.ammo[wid] && mode.id !== 'lotto') wid = t.base;
-      const w = W[wid];
+      if (wid === 'mark') { const [px, py] = pivot(t), ma = clamp(Math.atan2(py - tgt.y + 14 * tgt.scale, tgt.x - px) * 180 / Math.PI, 0, 180), r = sim(t, ma, 60, W.mark); if (r.tank !== tgt && Math.hypot(r.x - tgt.x, r.y - tgt.y + 14 * tgt.scale) > 30 * tgt.scale) wid = t.base; else t.markA = ma; }   // Markierung nur bei freier Sicht
+      let w = W[wid];
       let best = null;
-      const tx = tgt.x, ty = tgt.y - 10;
+      const tx = tgt.x, ty = tgt.y - 12 * tgt.scale;   // Mitte des Panzers, nicht die Ketten (sonst trifft gerader Schuss den Boden)
       if (w.k === 'heal' || w.heal) best = { ang: 90, pow: 18, d: 0 };
       else if (w.k === 'flamer') {   // Flammenwerfer: Winkel und Kraft so wählen, dass der Strahl den Gegner trifft
         best = { ang: tx > t.x ? 30 : 150, pow: 50, d: 1e9 };
         for (let ang = tx > t.x ? 0 : 92; ang <= (tx > t.x ? 88 : 180); ang += 4) for (let pow = 10; pow <= 100; pow += 6) { let d = 1e9; for (const [px, py] of flamePath(t, ang, pow)) d = Math.min(d, Math.hypot(px - tx, py - ty)); if (d < best.d) best = { ang, pow, d }; }
       }
+      else if (w.k === 'mark') best = { ang: t.markA, pow: 60, d: 0 };
       else if (w.k === 'beam') { const [px, py] = pivot(t); best = { ang: clamp(Math.atan2(py - ty, tx - px) * 180 / Math.PI, 0, 180), pow: 60, d: 0 }; }
-      else {
-        const left = tx < t.x;
-        for (let ang = left ? 92 : 8; ang <= (left ? 172 : 88); ang += 2) for (let pow = 16; pow <= 100; pow += 2) {
+      else best = arcBest(w);
+      function arcBest(w) {
+        let best = null; const left = tx < t.x;
+        const [qx, qy] = pivot(t), da0 = Math.atan2(qy - ty, tx - qx) * 180 / Math.PI, da = da0 < -90 ? da0 + 360 : da0;   // gerade Schüsse (Präzisionsgewehr): fein um die direkte Linie suchen, auch flach (0–8°)
+        const A0 = w.nograv ? clamp(da - 10, 0, 180) : left ? 92 : 8, A1 = w.nograv ? clamp(da + 10, 0, 180) : left ? 172 : 88, AS = w.nograv ? 0.5 : 2, P0 = w.nograv ? 60 : 16;
+        for (let ang = A0; ang <= A1; ang += AS) for (let pow = P0; pow <= 100; pow += w.nograv ? 100 : 2) {
           const r = sim(t, ang, pow, w); let d = Math.hypot(r.x - tx, r.y - ty);
           if (r.tank === tgt) d = 0; else if (r.out) d += 200;
           for (const m of [...mates, t]) if (Math.hypot(r.x - m.x, r.y - m.y + 10) < w.r + 30) d += 600;
           if (!best || d < best.d) best = { d, ang, pow };
         }
+        return best;
       }
+      if (t.cls === 'sniper' && w.nograv && best.d > 60 && t.fuel >= 4) { const reach = t.fuel * FUEL_PX * 0.8, ey = tgt.y - 12 * tgt.scale; let gx = null; for (let d = 40; d <= reach && gx == null; d += 40) for (const sx of [t.x + d, t.x - d]) { if (sx < 30 || sx > TW - 30 || !dryAt(sx, 10)) continue; const sy = gAt(sx) - 26; let ok = true; for (let k = 0.1; k < 0.95 && ok; k += 0.02) if (solidAt(sx + (tgt.x - sx) * k, sy + (ey - sy) * k)) ok = false; if (ok) { gx = sx; break; } } if (gx != null && cpuApproach(t, gx)) return; }   // Sniper: Stelle mit freier Sicht suchen
       if (best.d > 150 && (t.cls || t.boss) && !force && w.k !== 'heal' && cpuApproach(t, tgt.x - (Math.sign(tgt.x - t.x) || 1) * 260)) return;
       // Bosskampf: nie ins Leere schießen. Geht kein Treffer, lieber bauen oder den Zug beenden
+      if (mode.coop && !t.boss && w.k !== 'heal' && !w.heal && best.d > Math.max(60, (w.r || 20) * 1.2)) {   // andere Waffe mit Bogen probieren (z. B. Sniper hinter Hügel)
+        for (const alt of attack.filter((id) => id !== wid && t.ammo[id] > 0 && !W[id].nograv && ['std', 'snipe', 'bounce', 'roll', 'timer'].includes(W[id].k)).slice(0, 3)) { const b2 = arcBest(W[alt]); if (b2 && b2.d <= Math.max(60, (W[alt].r || 20) * 1.2)) { wid = alt; w = W[alt]; best = b2; break; } }
+      }
       if (mode.coop && !t.boss && w.k !== 'heal' && !w.heal && best.d > Math.max(60, (w.r || 20) * 1.2)) {
         pop(t.x, t.y - 90, 'Kein freier Schuss', t.p.color);
         if (t.bt !== turnsDone && !build && (t.cls === 'dwarf' ? startBuild(t, 'boss', cpuAim) : cpuGuard(t, null))) return;
@@ -2495,6 +2548,23 @@ export function battle(fx, cfg) {
       x.restore();
     }
     // Leuchten um die Panzer (Hauptleinwand, nur in der Luft, damit kein Kreis im Boden entsteht)
+    function drawFields(tm) {
+      for (const f of fields) {
+        if (f.x + f.r < camX || f.x - f.r > camX + VW) continue;
+        x.save(); x.globalCompositeOperation = 'lighter'; const pu = 0.75 + Math.sin(tm / 300) * 0.25;
+        const gg = x.createRadialGradient(f.x, f.y, 4, f.x, f.y, f.r); gg.addColorStop(0, `rgba(47,191,113,${0.28 * pu})`); gg.addColorStop(1, 'rgba(47,191,113,0)'); x.fillStyle = gg; x.beginPath(); x.ellipse(f.x, f.y - 6, f.r, f.r * 0.35, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#7dffb0'; for (let k = 0; k < 7; k++) { const q = ((tm / 1400 + k / 7) % 1), px = f.x + Math.sin(k * 2.3) * f.r * 0.8; x.globalAlpha = (1 - q) * 0.8; x.fillRect(Math.round(px) - 1, Math.round(f.y - 8 - q * 60) - 4, 3, 9); x.fillRect(Math.round(px) - 4, Math.round(f.y - 8 - q * 60) - 1, 9, 3); }
+        x.restore();
+      }
+    }
+    function drawMarks(tm) {
+      for (const t of T) {
+        if (t.dead || !(t.marked > 0)) continue;
+        const k = t.scale, cx = t.x, cy = t.y - 14 * k, r = (30 + Math.sin(tm / 150) * 4) * k;
+        x.save(); x.strokeStyle = '#ff3b30'; x.lineWidth = 3; x.globalAlpha = 0.9; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
+        x.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + a * r * 0.6, cy + b * r * 0.6); x.lineTo(cx + a * r * 1.35, cy + b * r * 1.35); } x.stroke(); x.restore();
+      }
+    }
     function drawTankGlow() {
       x.save(); x.beginPath(); x.rect(camX - 10, -40, VW + 20, TH + 80); groundPath(); x.clip('evenodd'); x.globalCompositeOperation = 'lighter';
       for (const t of T) { if (t.dead || t.x < camX - 80 * t.scale || t.x > camX + VW + 80 * t.scale) continue; const k = t.scale, c = t.p.color.length === 7 ? t.p.color : '#4f7cff', tg = x.createRadialGradient(t.x, t.y - 8 * k, 4 * k, t.x, t.y - 8 * k, 46 * k); tg.addColorStop(0, rgba(c, t === cur() ? 0.42 : 0.24)); tg.addColorStop(1, rgba(c, 0)); x.fillStyle = tg; x.beginPath(); x.arc(t.x, t.y - 8 * k, 46 * k, 0, Math.PI * 2); x.fill(); }
@@ -2918,9 +2988,12 @@ export function battle(fx, cfg) {
         drawShards();
       }, true, PXL, null, 'props', !camMoved && pxN % 3 !== 0 && !propsBusy());
       drawSnow(tm);
+      drawFields(tm);
       drawTankGlow();
       T.forEach((t, i) => { const bx = oneTankBox(t), fn = () => { drawTank(t, tm); if (t.cloak > 0 && !t.dead) cloakOut(t, tm); }; if (bx) pix(fn, true, PXT, bx, 't' + i); else fn(); });
       T.forEach((t) => drawShield(t, tm));
+      if (typeof window !== 'undefined' && window.__hb) { x.strokeStyle = '#ff00ff'; x.lineWidth = 1; for (const t of T) if (!t.dead) x.strokeRect(t.x - 26 * t.scale, t.y - 32 * t.scale, 52 * t.scale, 6 + 32 * t.scale); }   // nur für Tests: Trefferzonen
+      drawMarks(tm);
       { const bx = dwarfBox(); if (bx) pix(() => drawDwarves(tm), true, PXT, bx, 'dw'); else drawDwarves(tm); }
       for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
       if (jets.length) {   // Flammenstrahl: leuchtende Flammenzungen, innen hell, außen rot
@@ -3033,7 +3106,7 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
-    if (typeof window !== 'undefined') window.__tk = { bossSwarm, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { bossSwarm, cpuTurn, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
