@@ -1914,8 +1914,8 @@ export function battle(fx, cfg) {
       if (s.tq && Math.hypot(s.x - s.tq.x, s.y - (s.tq.y - 12)) < 18) { impact(s); return; }
       if (w.home && ((steer && s.o && !s.o.cpu && s.age > 0.12) || (s.age > 0.35 && s.vy > -60))) { const man = steer && s.o && !s.o.cpu, f = man ? null : T.filter((q) => !q.dead && s.o && isFoe(s.o, q) && !(q.cloak > 0)).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]; if (f || man) { const sp = Math.hypot(s.vx, s.vy), want = man ? Math.atan2(steer.p[1] - s.y, steer.p[0] - s.x) : Math.atan2(f.y - 14 * f.scale - s.y, f.x - s.x), cur0 = Math.atan2(s.vy, s.vx); let da = want - cur0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; const na = cur0 + clamp(da, -(man ? 4.5 : 2.4) * d, (man ? 4.5 : 2.4) * d); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (R() < 0.5) parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1, vy: -s.vy * 0.1, t: 0, life: 0.5, kind: 'smoke', r: 3 + R() * 3 }); } }
       if ((w.k === 'apex' || w.k === 'rain') && !s.sub && s.vy > 0 && s.age > 0.2) {
-        s.dead = true; booms.push({ x: s.x, y: s.y, r: 16, t: 0, c: w.c });
-        if (w.k === 'apex') spawnSubs(s, w.sub, { vx: (f) => s.vx + f * 300 });
+        s.dead = true; booms.push({ x: s.x, y: s.y, r: w.fat ? 34 : 16, t: 0, c: w.c });
+        if (w.k === 'apex') spawnSubs(s, w.sub, { vx: (f) => s.vx + f * (w.fat ? 420 : 300), vy: w.fat ? () => -40 - R() * 60 : null });
         else spawnSubs(s, w.sub, { vx: (f) => s.vx * 0.4 + f * 380 + (R() - 0.5) * 60, vy: () => 20 + R() * 60, r: w.r, dmg: w.dmg });
         return;
       }
