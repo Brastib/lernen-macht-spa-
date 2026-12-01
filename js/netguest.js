@@ -160,7 +160,7 @@ function layout() {
   Object.assign(ui.clip.style, { width: `${w}px`, height: `${hh}px`, left: `${(W - w) / 2}px`, top: `${(H - hh) / 2}px` });
   Object.assign(ui.video.style, { width: `${vw * K}px`, height: `${vh * K}px`, left: `${offX - cx * vw * K}px`, top: `${offY - cy * vh * K}px` });
 }
-const mine = () => !!(st && st.mine && st.phase === 'aim' && !st.over);
+const mine = () => !!(st && st.mine && (st.phase === 'aim' || st.phase === 'place') && !st.over);
 function setAng(v) { if (!st) return; v = Math.max(st.lo, Math.min(180 - st.lo, v)); ui.ang.value = v; ui.angV.textContent = `${v}°`; touchT.ang = Date.now(); send({ t: 'ang', v }); }
 function setPow(v) { v = Math.max(10, Math.min(100, v)); ui.pow.value = v; ui.powV.textContent = String(v); touchT.pow = Date.now(); send({ t: 'pow', v }); }
 
@@ -187,7 +187,7 @@ function render() {
   [ui.ang, ui.pow, ui.fire, ui.wep].forEach((b) => { b.disabled = !my; });
   [ui.bL, ui.bR].forEach((b) => { b.disabled = !my || !fuelOn; });
   ui.dw.disabled = !my || !st.dw; ui.end.hidden = !(my && st.canEnd);
-  ui.ex.replaceChildren(...st.ex.map(([n, c, dis], k) => el('button.pgbtn.pgexb', { disabled: !my || dis, title: `${n} (Taste ${k + 1})`, on: { click: () => send({ t: 'ex', k }) } }, el('span', { text: n }), el('em', { text: String(c) }))));
+  ui.ex.replaceChildren(...st.ex.map(([n, c, dis], k) => el('button.pgbtn.pgexb', { disabled: !my || dis, title: `${n} (Taste ${k + 1})`, on: { click: () => send({ t: 'ex', k }) } }, el('span', { text: n }), el('em', { text: String(c) }))), ...(st.buy ? [el('button.pgbtn.pgexb', { disabled: !my || st.buy[0] < st.buy[1], title: `Mörser kaufen (${st.buy[1]} Münzen)`, on: { click: () => send({ t: 'buy' }) } }, el('span', { text: `Mörser kaufen (${st.buy[1]})` }), el('em', { text: `${st.buy[0]} M` }))] : []));
   ui.tip.textContent = st.over ? '' : my ? `${st.act ? st.act + '. ' : ''}Ins Bild tippen zum Zielen, dann Feuer!` : `${st.turn} ist dran …`;
   if (!my) closeSheet();
   const wv = $('.pgwaitvid'); if (wv) wv.hidden = !!(ui.video.srcObject && ui.video.videoWidth);

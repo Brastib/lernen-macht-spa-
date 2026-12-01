@@ -31,7 +31,7 @@ export function battle(fx, cfg) {
     const night = !!map.night;
     const scoreMode = mode.kind === 'score', solo = mode.kind === 'solo';
     const N = cfg.players.length;
-    const SIZE = cfg.duel ? 1 : MODE[cfg.mode]?.ctf && !(map.wide > 1) ? clamp((+O.size || 1) * 1.4, 1.4, 2.6) : MODE[cfg.mode]?.castle && !(map.wide > 1) ? clamp((+O.size || 1) * 1.6, 1.6, 3) : map.wide > 1 ? clamp(map.wide * (MODE[cfg.mode]?.coop ? 1.1 : 1), 1, 8.8) : MODE[cfg.mode]?.coop ? clamp((+O.size || 1) * 2.2, 2.2, 4.4) : clamp(+O.size || 1, 1, 3);   // Bosskampf: deutlich größere Karte   // Kartengröße: 1 normal, 1.8 groß, 2.6 riesig
+    const SIZE = cfg.duel ? 1 : MODE[cfg.mode]?.ctf && !(map.wide > 1) ? clamp((+O.size || 1) * 1.1, 1.1, 2.6) : (MODE[cfg.mode]?.castle || MODE[cfg.mode]?.fort) && !(map.wide > 1) ? clamp((+O.size || 1) * 1.6, 1.6, 3) : map.wide > 1 ? clamp(map.wide * (MODE[cfg.mode]?.coop ? 1.1 : 1), 1, 8.8) : MODE[cfg.mode]?.coop ? clamp((+O.size || 1) * 2.2, 2.2, 4.4) : clamp(+O.size || 1, 1, 3);   // Bosskampf: deutlich größere Karte   // Kartengröße: 1 normal, 1.8 groß, 2.6 riesig
     const VW = N <= 2 ? 1200 : N <= 4 ? 1500 : 1800, TW = Math.round(VW * SIZE), THL = Math.round(VW * 0.54);
     // Hochkant: mehr Himmel oben, das Gelände bleibt gleich
     const tall = typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.1;
@@ -207,7 +207,7 @@ export function battle(fx, cfg) {
       const g = garage(p.name), up = (O.ups && !cpu && !cfg.duel) ? g.up : {};
       const lv = (k) => up[k] || 0;
       const boss = !!p.boss, egg = boss && !!p.egg;   // Easter Egg: Joel als winziger Riesenpanzer
-      const hpMax = p.castle ? Math.round(O.hp * (2.2 + 1.1 * cfg.players.filter((q) => q.team === 1).length)) : (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * ((mode.waves ? cfg.players.filter((q) => !q.foe).length : N) - 1)) * (egg ? 2 : 1) : 1) + [0, 10, 20, 30][lv('armor')];
+      const hpMax = p.castle && mode.fort ? Math.round(O.hp * (3.2 + 0.8 * cfg.players.filter((q) => q.team === p.team && !q.castle).length)) : p.castle ? Math.round(O.hp * (2.2 + 1.1 * cfg.players.filter((q) => q.team === 1).length)) : (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * ((mode.waves ? cfg.players.filter((q) => !q.foe).length : N) - 1)) * (egg ? 2 : 1) : 1) + [0, 10, 20, 30][lv('armor')];
       const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]) * (mode.ctf ? 3 : 1);   // Flaggen-Klau: viel mehr Sprit (Weg hin und zurück)
       const ammo = {}; arsenal.forEach((id) => { ammo[id] = ammoOf(id) * (boss && ammoOf(id) !== Infinity ? 2 : 1); });
       if (lv('ammo') >= 1 && ammo.big != null) ammo.big += 1;
@@ -229,7 +229,10 @@ export function battle(fx, cfg) {
         dead: false, score: 0, kills: 0, dmg: 0, deaths: 0, poison: 0, chute: false, scope: false, usedEx: false, hurt: 0, lost: 0, roll: 0, fallFrom: null, lastBy: null, slide: 0, turns: 0,
       };
     });
-    let castleWalls = [], ctf = null;   // ctf: Flaggen-Klau { base: [x Blau, x Rot], f: [Flagge Blau, Flagge Rot], caps: [0, 0] }
+    let castleWalls = [], ctf = null;
+    // Festungskrieg: jedes Team hat eine Festung (Panzer-Objekt t.castle mit team), Münzen fürs Halten und Treffen, Mörser kaufen
+    const FORT_R = 5, MCOST = 4;
+    let fk = mode.fort ? { coins: [0, 0], acc: [0, 0], last: [0, 0], queue: [] } : null;   // ctf: Flaggen-Klau { base: [x Blau, x Rot], f: [Flagge Blau, Flagge Rot], caps: [0, 0] }
     const CTF_WIN = 3, CTF_R = 20, CTF_COL = ['#4f7cff', '#e0483e'];
     // Startplätze: gleichmäßig verteilt, auf trockenem Boden
     {
@@ -247,6 +250,7 @@ export function battle(fx, cfg) {
       // kein Planieren mehr: der Panzer sucht in der Nähe die flachste Stelle und steht auf dem echten Gelände
       T.forEach((t, k) => { if (fixed.has(t)) { t.y = gAt(t.x); return; } t.x = flatSpot(t.x, 70, t); t.y = gAt(t.x); });
       if (mode.castle && !cfg.resume) castleSetup();
+      if (fk && !cfg.resume) fortSetup();
       if (mode.ctf && !cfg.resume) ctfSetup();
       T.forEach((t) => { const foe = T.filter((o) => o !== t).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0]; t.ang = foe && foe.x < t.x ? 135 : 45; });
     }
@@ -321,6 +325,78 @@ export function battle(fx, cfg) {
       att.forEach((t, k) => { let ax = cx - side * (520 + k * 130 + R() * 60); if (ax < 60 || ax > TW - 60) ax = clamp(ax, 60, TW - 60); t.x = flatSpot(ax, 80, t); t.y = gAt(t.x); });
       cT.y = gAt(cx);
     }
+    function fortOf(tm) { return T.find((q) => q.castle && q.team === tm); }
+    function fortRange(tm) { return tm ? [TW / 2 + 240, TW - 230] : [230, TW / 2 - 240]; }
+    function fortWalls(cx, post) {
+      const x0 = Math.round(cx), g0 = ground[clamp(x0, 0, TW - 1)];
+      for (const d of [-1, 1]) for (let i = x0 + d * 135; d > 0 ? i <= x0 + 178 : i >= x0 - 178; i += d) {
+        if (i < 2 || i >= TW - 2) continue;
+        const u = Math.abs(i - x0) - 135, prof = clamp(u < 7 ? u / 7 : u > 36 ? (43 - u) / 7 : 1, 0, 1), merl = u > 3 && u < 40 && Math.floor((u - 3) / 7) % 2 === 0 ? 12 : 0, top = Math.min(ground[i], g0) - (70 + merl) * prof;
+        if (top < ground[i]) { ground[i] = Math.max(OFF + 60, top); if (post) { if (grainsOn) gNext[Math.floor(i / GC / CHK)] = 1; fortifyCol(i, g0 - ground[i] + 30); } else castleWalls.push([i, g0 - ground[i] + 30]); }
+      }
+    }
+    function fortPlace(tm, cx, post) {
+      const f = fortOf(tm); if (!f) return;
+      const [a, b] = fortRange(tm); cx = clamp(cx, a, b);
+      for (let s2 = 0; s2 < 40 && !dryAt(cx, 30); s2++) cx = clamp(cx + (R() - 0.5) * 200, a, b);
+      if (post) { const x0 = Math.round(cx), g = ground[x0]; for (let k = -70; k <= 70; k++) { const i = x0 + k; if (i < 0 || i >= TW) continue; const w = clamp((70 - Math.abs(k)) / 18, 0, 1); ground[i] = g * w + ground[i] * (1 - w); if (grainsOn) gNext[Math.floor(i / GC / CHK)] = 1; } }
+      else flat(cx, 70);
+      f.off = false; f.x = f.cx0 = cx; f.y = gAt(cx); f.side = tm ? 1 : -1;
+      fortWalls(cx, post);
+      T.filter((t) => t.team === tm && !t.castle).forEach((t, k) => { t.x = cx + (k % 2 ? 1 : -1) * (72 + 24 * (k >> 1)); t.y = gAt(t.x); t.fallFrom = null; });
+      fk.last[tm] = f.hp;
+      if (post) {
+        liftTanks(); dirty = true; shake = Math.max(shake, 12);
+        for (let k = 0; k < 6; k++) fxLater(() => { const bx = cx + (R() - 0.5) * 360, by = f.y - 40 - R() * 120; booms.push({ x: bx, y: by, r: 30 + R() * 30, t: 0, c: CTF_COL[tm], ring: true, big: true }); for (let j = 0; j < 10; j++) parts.push({ x: bx, y: by, vx: (R() - 0.5) * 400, vy: (R() - 0.5) * 400, t: 0, life: 0.9, kind: 'ember', r: 2 + R() * 2 }); }, k * 120);
+        pop(cx, f.y - 150, 'Festung steht!', CTF_COL[tm]);
+      }
+    }
+    function fortSetup() {
+      // Teams mit Mensch: Festung setzt der erste Mensch selbst (Tippen), Computer-Teams sofort
+      for (const tm of [0, 1]) {
+        const lead = T.find((t) => t.team === tm && !t.castle && !t.cpu);
+        const f = fortOf(tm); if (!f) continue;
+        if (lead) { f.off = true; fk.queue.push(tm); const [a, b] = fortRange(tm); T.filter((t) => t.team === tm && !t.castle).forEach((t, k) => { t.x = flatSpot((a + b) / 2 + (k - 1) * 70, 60, t); t.y = gAt(t.x); }); }
+        else fortPlace(tm, tm ? TW * 0.8 : TW * 0.2, false);
+      }
+    }
+    function placeLeader() { return fk && fk.queue.length ? T.find((t) => t.team === fk.queue[0] && !t.castle && !t.cpu) : null; }
+    function placeAsk() {
+      const L = placeLeader(); if (!L) return placeDone();
+      phase = 'place'; const [a, b] = fortRange(L.team);
+      msg = `${L.p.name}: Tippe auf eure Seite, dort baut ihr die Festung`; msgT = 999; camGoal = camClamp((a + b) / 2 - VW / 2); camHold = 1; syncCtrl();
+    }
+    function placeAt(px) {
+      const L = placeLeader(); if (!L || phase !== 'place') return;
+      const tm = fk.queue.shift(); fortPlace(tm, px, true); msgT = 0;
+      later(() => { if (fk.queue.length) placeAsk(); else placeDone(); }, 900);
+    }
+    function placeDone() {
+      phase = 'aim'; msg = 'Haltet eure Festung! Treffer und Halten bringen Münzen für Mörser.'; msgT = 2.4; camHold = 0; syncCtrl(); saveGame(false);
+      if (!human()) later(cpuTurn, 900);
+    }
+    function drawPlace() {
+      const L = placeLeader(); if (!L) return; const [a, b] = fortRange(L.team);
+      x.fillStyle = rgba(CTF_COL[L.team], 0.12); x.fillRect(a - 60, 0, b - a + 120, TH);
+      x.strokeStyle = rgba(CTF_COL[L.team], 0.7); x.lineWidth = 3; x.setLineDash([10, 8]); x.strokeRect(a - 60, OFF, b - a + 120, TH - OFF - 4); x.setLineDash([]);
+    }
+    // Münzen: Treffer auf die gegnerische Festung (je 15 Schaden 1), Abschuss 2, jede gehaltene Runde 2
+    function fortCoins(newRound) {
+      for (const tm of [0, 1]) {
+        const f = fortOf(tm); if (!f || f.off) continue;
+        fk.acc[tm] += Math.max(0, fk.last[tm] - Math.max(0, f.hp)); fk.last[tm] = Math.max(0, f.hp);
+        let n = 0; while (fk.acc[tm] >= 15) { fk.acc[tm] -= 15; n++; }
+        if (n) { fk.coins[1 - tm] += n; pop(f.x, f.y - 170, `+${n} Münzen für ${tm ? 'Blau' : 'Rot'}`, CTF_COL[1 - tm]); }
+      }
+      for (const t of T) { if (t.castle) continue; if (t.dead && !t.fkDead) { t.fkDead = true; fk.coins[1 - t.team] += 2; } else if (!t.dead) t.fkDead = false; }
+      if (newRound) for (const tm of [0, 1]) { const f = fortOf(tm); if (f && !f.dead) { fk.coins[tm] += 2; pop(f.x, f.y - 190, '+2 Münzen: Festung gehalten', CTF_COL[tm]); } }
+    }
+    function buyMortar(t) {
+      if (!fk || fk.coins[t.team] < MCOST || phase !== 'aim' || over) return;
+      fk.coins[t.team] -= MCOST;
+      const A = armOf(t); if (!A.includes('mortar')) A.push('mortar'); if (t.ammo.mortar !== Infinity) t.ammo.mortar = (t.ammo.mortar || 0) + 1;
+      t.w = 'mortar'; pop(t.x, t.y - 90, 'Mörser gekauft! Schieß ihn dorthin, wo er stehen soll', t.p.color); sparkle(t.x, t.y - 30, '#ffd25a'); syncCtrl();
+    }
     function flatSpot(x0, rng, t) {
       let best = x0, bs = Infinity;
       for (let xx = Math.max(40, x0 - rng); xx <= Math.min(TW - 40, x0 + rng); xx += 4) {
@@ -347,12 +423,13 @@ export function battle(fx, cfg) {
     if (!solo) turn = (R() * N) | 0;
     if (mode.coop) turn = T.findIndex((t) => t.team === 0);
     if (mode.castle) turn = T.findIndex((t) => t.team === 1);
+    if (fk && T[turn] && T[turn].castle) turn = T.findIndex((t) => !t.castle);
     let wave = 0, waveBreak = 0;   // Wellen-Überleben: aktuelle Welle, Bau-Pause (Züge des Teams bis zur nächsten Welle)
     const WAVES = mode.rush ? 3 : 5;
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
     let dirty = false, keyL = 0, keyR = 0, dragX = null, cpuDrive = null, hill = null, deathOrder = [], rainP = [], ripples = [], resultSent = false;
     const NA = Math.max(1, N - T.filter((t) => t.castle).length), CASTLE_R = 10;   // Burg erobern: Burg hat keinen eigenen Zug
-    const totalTurns = scoreMode ? O.rounds * N : solo ? 25 : mode.waves ? 1e9 : mode.castle ? CASTLE_R * NA : mode.ctf ? CTF_R * N : 60 * N;
+    const totalTurns = scoreMode ? O.rounds * N : solo ? 25 : mode.waves ? 1e9 : mode.castle ? CASTLE_R * NA : fk ? FORT_R * NA : mode.ctf ? CTF_R * N : 60 * N;
     const newWind = () => { const v = (R() * 2 - 1) * windK * (wx === 'storm' ? 2.2 : 1); wind = Math.round(v * 10) / 10; };
     newWind();
     if (mode.id === 'hill') moveHill();
@@ -372,6 +449,8 @@ export function battle(fx, cfg) {
       if (S0.snow) S0.snow.forEach((v, k) => { if (k < TW) snow[k] = v; });
       wetK = S0.wetK || 0; arsenal = S0.arsenal || arsenal; if (S0.wx) wx = S0.wx;
       turn = S0.turn; turnsDone = S0.turnsDone; wind = S0.wind; shots = S0.shots || 0; wave = S0.wave || 0; waveBreak = S0.waveBreak || 0;
+      T.forEach((q) => { if (q.castle) q.cx0 = q.x; });
+      if (S0.fk && fk) { fk.coins = S0.fk.coins; fk.acc = S0.fk.acc; fk.last = S0.fk.last; }
       if (S0.ctf) ctf = { base: S0.ctf.base, caps: S0.ctf.caps, f: S0.ctf.f.map((f) => ({ ...f, y: f.y + OFF, by: f.by >= 0 ? T[f.by] : null })) };
       inkY = S0.inkY == null ? Infinity : S0.inkY + OFF;
       hill = S0.hill || null;
@@ -402,7 +481,7 @@ export function battle(fx, cfg) {
       return {
         v: 1, time: Date.now(), ctx: cfg.saveCtx || null, cfg: { players: cfg.players, mode: mode.id, map: map.id, weather: cfg.weather, opts: O },
         OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), air: Array.from(airC).flatMap((v, i) => (v ? [i] : [])), sBot: sandOn ? Array.from(sBot, r1) : null, grains: grainsOn ? grainsEncode() : null, waterY: seaOn ? (seaRef === Infinity ? null : seaRef - OFF) : waterY === Infinity ? null : waterY - OFF, sea: seaOn ? 1 : 0, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
-        turn, turnsDone, wind, shots, wave, waveBreak, ctf: ctf ? { base: ctf.base, caps: ctf.caps, f: ctf.f.map((f) => ({ team: f.team, x: f.x, y: f.y - OFF, home: f.home, by: f.by ? f.by.i : -1 })) } : null, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
+        turn, turnsDone, wind, shots, wave, waveBreak, fk: fk ? { coins: fk.coins, acc: fk.acc, last: fk.last } : null, ctf: ctf ? { base: ctf.base, caps: ctf.caps, f: ctf.f.map((f) => ({ team: f.team, x: f.x, y: f.y - OFF, home: f.home, by: f.by ? f.by.i : -1 })) } : null, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
         crates: crates.filter((c) => !c.fall && !c.gone), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
         trees: trees.map((tr) => ({ x: tr.x, o: tr.o.i, left: tr.left, grow: tr.grow })), deathOrder: deathOrder.map((t) => t.i),
         tanks: T.map((t) => ({ x: t.x, y: t.y, ang: t.ang, pow: t.pow, hp: t.hp, hpMax: t.hpMax, fuel: t.fuel, fuelMax: t.fuelMax, shield: t.shield, ex: t.ex, w: t.w, dead: t.dead, off: t.off || 0, score: t.score, kills: t.kills, dmg: t.dmg, deaths: t.deaths, poison: t.poison, liq: t.liq || null, sinkK: t.sinkK || 0, turns: t.turns, lotto: t.lotto || null, deathTurn: t.deathTurn, lastBy: t.lastBy ? t.lastBy.i : null,
@@ -483,7 +562,7 @@ export function battle(fx, cfg) {
       weapBtn.disabled = dis || mode.id === 'lotto';
       exSeg.replaceChildren(...EXTRAS.map((e, k) => h('button.tkex', { disabled: dis || !t.ex[k] || t.usedEx || (e.id === 'fuel' && O.fuel >= 99), title: `${e.name}: ${e.d} (${t.ex[k]})`, 'aria-label': e.name, on: { click: () => useExtra(t, k) } },
         icon(e.ic), h('span', { text: e.name }), h('em', { text: String(t.ex[k]) }))),
-        h('button.tkex.tkdwbtn', { disabled: dis || t.bt === turnsDone, title: 'Bau-Zwerge: bauen einen Weg, einen Bunker oder einen Schutzwall (unbegrenzt, einmal pro Zug)', 'aria-label': 'Bau-Zwerge', on: { click: () => toggleDwarfMenu() } }, dwarfIcon(), h('span', { text: 'Bau-Zwerge' }), h('em', { text: '∞' })));
+        h('button.tkex.tkdwbtn', { disabled: dis || (t.bt === turnsDone && !fk), title: 'Bau-Zwerge: bauen einen Weg, einen Bunker oder einen Schutzwall (unbegrenzt, einmal pro Zug)', 'aria-label': 'Bau-Zwerge', on: { click: () => toggleDwarfMenu() } }, dwarfIcon(), h('span', { text: 'Bau-Zwerge' }), h('em', { text: '∞' })));
       if (dis && !dwm.hidden) dwm.hidden = true;
       [angIn, powIn, fireBtn].forEach((el) => { el.disabled = dis; });
       endBtn.hidden = !(canAct() && t.shots > 1 && t.actN > 0);
@@ -501,8 +580,8 @@ export function battle(fx, cfg) {
         e.sc.hidden = !scoreMode && !solo; e.sc.textContent = solo ? `${shots} Schüsse` : `${Math.round(q.score)}${mode.id === 'bounty' && lead === q ? ' ★' : ''}`;
       });
       infoTop.textContent = mode.name;
-      const roundNo = Math.min(Math.floor(turnsDone / Math.max(1, NA)) + 1, scoreMode ? O.rounds : mode.castle ? CASTLE_R : mode.ctf ? CTF_R : 999);
-      infoSub.textContent = mode.rush ? (waveBreak ? `Bau-Pause vor Boss ${wave + 1}` : `Boss ${wave}/${WAVES}`) : ctf ? `Flaggen Blau ${ctf.caps[0]} : ${ctf.caps[1]} Rot · Runde ${roundNo}/${CTF_R}` : mode.castle ? `Runde ${roundNo}/${CASTLE_R} · Burg ${Math.max(0, Math.round(T.find((q) => q.castle).hp))} Leben` : mode.waves ? (waveBreak ? `Bau-Pause vor Welle ${wave + 1}` : `Welle ${wave}/${WAVES} · ${T.filter((q) => q.team === 1 && !q.dead).length} Gegner`) : solo ? `${targets.filter((q) => q.hit).length} von ${targets.length} Scheiben · ${wxName()}` : `${map.name} · ${wxName()} · ${scoreMode ? `Runde ${roundNo}/${O.rounds}` : `Runde ${roundNo}`}`;
+      const roundNo = Math.min(Math.floor(turnsDone / Math.max(1, NA)) + 1, scoreMode ? O.rounds : mode.castle ? CASTLE_R : fk ? FORT_R : mode.ctf ? CTF_R : 999);
+      infoSub.textContent = mode.rush ? (waveBreak ? `Bau-Pause vor Boss ${wave + 1}` : `Boss ${wave}/${WAVES}`) : ctf ? `Flaggen Blau ${ctf.caps[0]} : ${ctf.caps[1]} Rot · Runde ${roundNo}/${CTF_R}` : fk ? `Runde ${roundNo}/${FORT_R} · Münzen Blau ${fk.coins[0]} · Rot ${fk.coins[1]}` : mode.castle ? `Runde ${roundNo}/${CASTLE_R} · Burg ${Math.max(0, Math.round(T.find((q) => q.castle).hp))} Leben` : mode.waves ? (waveBreak ? `Bau-Pause vor Welle ${wave + 1}` : `Welle ${wave}/${WAVES} · ${T.filter((q) => q.team === 1 && !q.dead).length} Gegner`) : solo ? `${targets.filter((q) => q.hit).length} von ${targets.length} Scheiben · ${wxName()}` : `${map.name} · ${wxName()} · ${scoreMode ? `Runde ${roundNo}/${O.rounds}` : `Runde ${roundNo}`}`;
       drawWind();
       timerEl.hidden = !(O.timer && human() && phase === 'aim' && !over);
     }
@@ -551,6 +630,7 @@ export function battle(fx, cfg) {
     const steerEnd = (e) => { if (steer && steer.id === e.pointerId) { steer = null; e.stopImmediatePropagation(); } };
     C.cv.addEventListener('pointerup', steerEnd, true); C.cv.addEventListener('pointercancel', steerEnd, true);
     C.cv.addEventListener('pointerdown', (e) => {
+      if (phase === 'place') { e.preventDefault(); const L = placeLeader(); if (L && !L.p.net && inMM(e) == null) placeAt(toW(e)[0]); else if (inMM(e) != null) { panPtr = e.pointerId; panTo(inMM(e)); } return; }
       if (paint) {   // Zwergen-Auftrag malen (Pencil oder Finger; Handballen zählt nicht)
         e.preventDefault(); if (paint.ptr != null || isPalm(e) || e.button > 0) return;
         const mm = inMM(e); if (mm != null) { panPtr = e.pointerId; panTo(mm); try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } return; }
@@ -603,7 +683,7 @@ export function battle(fx, cfg) {
       let step = dir * t.spd * dt;
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
-      if (!ctf && T.some((o) => o !== t && !o.dead && !o.off && Math.abs(o.y - t.y) < 34 * (t.scale + o.scale) && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Panzer im Weg', ink); } return false; }   // nur Panzer auf gleicher Höhe blockieren (nicht einer unter der Brücke)
+      if (!ctf && T.some((o) => o !== t && !o.dead && !o.off && !o.castle && Math.abs(o.y - t.y) < 34 * (t.scale + o.scale) && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Panzer im Weg', ink); } return false; }   // nur Panzer auf gleicher Höhe blockieren (nicht einer unter der Brücke)
       // Steigung über die ganze Kette messen (sonst zieht sich die Kettenspitze an fast senkrechten Wänden hoch)
       const dA = driveAt(t, nx), climb = Math.max(g0 - dA, g0 - trackAt(t, nx)), slope = climb / Math.abs(nx - t.x);
       const fw = 14 * t.scale, wall = (tgAt(t, nx + dir * fw * 0.5) - tgAt(t, nx + dir * fw * 1.5)) / fw;   // Hang direkt vor der Kette
@@ -667,14 +747,16 @@ export function battle(fx, cfg) {
       if (!show || !canAct()) { dwm.hidden = true; return; }
       if (!panel.hidden) togglePanel(false);
       const cr = nearCrate(t);
-      const opt = (kind, title, sub, dis) => h('button.tkdwopt', { disabled: !!dis, on: { click: () => { dwm.hidden = true; startBuild(t, kind); } } }, kindIcon(kind), h('span', null, h('b', { text: title }), h('small', { text: dis || sub })));
-      dwm.replaceChildren(
+      const built = t.bt === turnsDone ? 'Diesen Zug schon gebaut' : null;
+      const opt = (kind, title, sub, dis) => h('button.tkdwopt', { disabled: !!(dis || built), title: built || '', on: { click: () => { dwm.hidden = true; startBuild(t, kind); } } }, kindIcon(kind), h('span', null, h('b', { text: title }), h('small', { text: dis || sub })));
+      dwm.replaceChildren(...[
         h('div.tkdwhead', null, dwarfIcon(), h('span', null, h('b', { text: 'Bau-Zwerge' }), h('small', { text: 'Drei Zwerge springen raus und bauen. Unbegrenzt, einmal pro Zug, kostet keinen Schuss.' })), h('button.icbtn.tkdwx', { 'aria-label': 'Schließen', on: { click: () => toggleDwarfMenu(false) } }, icon('close'))),
+        fk ? h('button.tkdwopt', { disabled: fk.coins[t.team] < MCOST, on: { click: () => { dwm.hidden = true; buyMortar(t); } } }, h('span.tkdwk', null, icon('castle')), h('span', null, h('b', { text: `Mörser kaufen (${MCOST} Münzen)` }), h('small', { text: `Dein Team hat ${fk.coins[t.team]} Münzen. Dann den Mörser dorthin schießen, wo er stehen soll.` }))) : null,
         opt('path', 'Weg zur Kiste', 'Ebener Weg, Brücke über Lücken, Tunnel durch Berge', cr ? null : 'Gerade liegt keine Kiste auf der Karte'),
         t.cls === 'dwarf' ? opt('boss', 'Steinweg zum Boss', 'Fester Weg aus Stein Richtung Riesenpanzer, Brücken und Tunnel inklusive, hält Explosionen gut aus') : null,
         opt('bunker', 'Bunker', 'Eingegrabener Bunker mit Erddach und Schießscharte vorne, nochmal = tiefer'),
         opt('wall', 'Schutzwall', 'Hohe Mauer zwischen dir und dem nächsten Gegner'),
-        h('button.tkdwopt', { on: { click: () => { dwm.hidden = true; startPaint(t); } } }, kindIcon('paint'), h('span', null, h('b', { text: 'Selbst malen' }), h('small', { text: 'Mit Stift oder Finger malen, was die Zwerge abbauen oder bauen. Mittlere Reichweite um deinen Panzer' }))));
+        h('button.tkdwopt', { disabled: !!built, on: { click: () => { dwm.hidden = true; startPaint(t); } } }, kindIcon('paint'), h('span', null, h('b', { text: 'Selbst malen' }), h('small', { text: 'Mit Stift oder Finger malen, was die Zwerge abbauen oder bauen. Mittlere Reichweite um deinen Panzer' })))].filter(Boolean));
       dwm.hidden = false;
     }
     function kindIcon(kind) {
@@ -1912,7 +1994,7 @@ export function battle(fx, cfg) {
     }
     function placeTurret(s) {
       const o = s.o; if (!o) return;
-      if (turrets.filter((q) => q.o === o).length >= 3) { pop(s.x, s.y - 60, 'Höchstens 3 Mörser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
+      if (turrets.filter((q) => q.o === o).length >= (fk ? 5 : 3)) { pop(s.x, s.y - 60, fk ? 'Höchstens 5 Mörser' : 'Höchstens 3 Mörser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
       const x0 = clamp(s.x, 20, TW - 20), y0 = floorAt(x0, s.y - 4);
       if (y0 > hazardY() - 4) { pop(x0, y0 - 60, 'Nicht ins Wasser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
       turrets.push({ x: x0, y: y0, o, hp: 40, ang: o.x < x0 ? 60 : 120, kick: 0 }); debris(x0, y0, 8, 0.5); pop(x0, y0 - 60, 'Mörser steht!', o.p.color);
@@ -2141,7 +2223,7 @@ export function battle(fx, cfg) {
     function endCheck() {
       if (solo) return targets.every((q) => q.hit) || shots >= totalTurns;
       if (scoreMode) return turnsDone >= totalTurns;
-      if (mode.castle) return T.some((t) => t.castle && t.dead) || turnsDone >= totalTurns;
+      if (mode.castle || fk) return T.some((t) => t.castle && t.dead) || turnsDone >= totalTurns;
       if (ctf) return ctf.caps.some((c) => c >= CTF_WIN) || turnsDone >= totalTurns;
       if (mode.waves) return !T.some((t) => t.team === 0 && !t.dead) || (wave >= WAVES && !waveBreak && !T.some((t) => t.team === 1 && !t.dead));
       return teamsAlive().length <= 1 || turnsDone >= totalTurns;
@@ -2158,9 +2240,10 @@ export function battle(fx, cfg) {
       if (endCheck()) return finish();
       // nächster Spieler
       let k = turn;
-      for (let s = 0; s < N; s++) { k = (k + 1) % N; if (T[k].castle) continue; if (!T[k].dead || scoreMode || mode.castle || mode.ctf) break; }
+      for (let s = 0; s < N; s++) { k = (k + 1) % N; if (T[k].castle) continue; if (!T[k].dead || scoreMode || mode.castle || mode.ctf || fk) break; }
       turn = k;
       const newRound = turnsDone % NA === 0;
+      if (fk) fortCoins(newRound);
       if (newRound) {
         for (const f of fields) { f.left--; for (const q of T) { if (q.dead || isFoe(f.o, q) || Math.abs(q.x - f.x) > f.r || Math.abs(q.y - f.y) > 90) continue; const add = Math.min(q.hpMax - q.hp, Math.round(12 * HEALK)); if (add > 0) { q.hp += add; dirty = true; pop(q.x, q.y - 70, `+${add} Heilfeld`, '#2f9e5b'); sparkle(q.x, q.y - 20, '#2fbf71'); } } }
         fields = fields.filter((f) => f.left > 0);
@@ -2174,6 +2257,7 @@ export function battle(fx, cfg) {
       const t = cur();
       // Wiedereinstieg in Punkte-Modi
       if (t.dead && ctf) { let nx = ctf.base[t.team]; for (let s = 0; s < 60; s++) { nx = clamp(ctf.base[t.team] + (R() - 0.5) * 260, 60, TW - 60); if (dryAt(nx, 30)) break; } t.dead = false; t.hp = t.hpMax; t.x = flatSpot(nx, 60, t); t.y = gAt(t.x); t.fallFrom = null; t.vy = 0; pop(t.x, t.y - 70, 'Zurück in der Basis!', t.p.color); sparkle(t.x, t.y - 20, t.p.color); }
+      if (t.dead && fk) { const f = fortOf(t.team); if (f && !f.dead) { t.dead = false; t.hp = t.hpMax; t.x = clamp(f.cx0 + (R() < 0.5 ? -1 : 1) * (70 + R() * 30), 40, TW - 40); t.y = gAt(t.x); t.fallFrom = null; t.vy = 0; pop(t.x, t.y - 70, 'Zurück in der Festung!', t.p.color); sparkle(t.x, t.y - 20, t.p.color); } }
       if (t.dead && (scoreMode || mode.castle)) {
         const cT = mode.castle && T.find((q) => q.castle);
         let nx = t.x; for (let s = 0; s < 80; s++) { nx = !cT ? 60 + R() * (TW - 120) : t.team === 0 ? cT.cx0 + (R() < 0.5 ? -1 : 1) * (75 + R() * 60) : clamp(cT.cx0 - cT.side * (450 + R() * 500), 60, TW - 60); if (cT && t.team === 0 && dryAt(nx, 30)) break; if (dryAt(nx, 30) && T.every((o) => o === t || o.dead || Math.abs(o.x - nx) > 120)) break; }
@@ -2205,7 +2289,7 @@ export function battle(fx, cfg) {
       if (canSave) try { localStorage.removeItem('tkSave'); } catch (e) { /* egal */ }
       const rank = ranking();
       const w0 = rank[0];
-      msg = solo ? (targets.every((q) => q.hit) ? `Alle Scheiben mit ${shots} Schüssen!` : 'Keine Schüsse mehr') : ctf && !w0.tie ? `Team ${w0.team ? 'Rot' : 'Blau'} gewinnt ${ctf.caps[w0.team]} zu ${ctf.caps[1 - w0.team]}!` : mode.castle ? (w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!') : mode.rush ? (w0.team === 0 ? 'Alle Bosse besiegt!' : 'Die Bosse gewinnen!') : mode.waves ? (w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${wave} war zu stark`) : w0.tie ? 'Unentschieden' : mode.teams || mode.coop ? `${teamLabel(w0.team, w0)} gewinnt!` : `${w0.name} gewinnt!`; msgT = 9;
+      msg = solo ? (targets.every((q) => q.hit) ? `Alle Scheiben mit ${shots} Schüssen!` : 'Keine Schüsse mehr') : ctf && !w0.tie ? `Team ${w0.team ? 'Rot' : 'Blau'} gewinnt ${ctf.caps[w0.team]} zu ${ctf.caps[1 - w0.team]}!` : fk ? (T.some((q) => q.castle && q.dead) ? `Festung ${w0.team ? 'Blau' : 'Rot'} ist gefallen! Team ${w0.team ? 'Rot' : 'Blau'} gewinnt!` : `Team ${w0.team ? 'Rot' : 'Blau'} hat die stärkere Festung!`) : mode.castle ? (w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!') : mode.rush ? (w0.team === 0 ? 'Alle Bosse besiegt!' : 'Die Bosse gewinnen!') : mode.waves ? (w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${wave} war zu stark`) : w0.tie ? 'Unentschieden' : mode.teams || mode.coop ? `${teamLabel(w0.team, w0)} gewinnt!` : `${w0.name} gewinnt!`; msgT = 9;
       syncCtrl();
       later(() => {
         cleanup(); resultSent = true;
@@ -2214,14 +2298,16 @@ export function battle(fx, cfg) {
         resolve({ ranking: rank, winner, detail, solo: solo ? { shots, all: targets.every((q) => q.hit), hit: targets.filter((q) => q.hit).length } : null, mode: mode.id, map: map.id, wave, caps: ctf ? ctf.caps.slice() : null });
       }, 1700);
     }
-    function teamLabel(team, row) { if (mode.rush) return team === 0 ? 'Das Team' : 'Die Bosse'; if (mode.castle) return team === 0 ? 'Die Burg-Wache (Blau)' : 'Die Angreifer (Rot)'; if (mode.waves) return team === 0 ? 'Das Team' : `Welle ${wave}`; if (mode.coop) return team === 0 ? 'Das Team' : 'Der Riesenpanzer'; return `Team ${['Blau', 'Rot', 'Grün', 'Gelb'][team] || team + 1}`; }
+    function teamLabel(team, row) { if (fk) return team === 0 ? 'Festung Blau' : 'Festung Rot'; if (mode.rush) return team === 0 ? 'Das Team' : 'Die Bosse'; if (mode.castle) return team === 0 ? 'Die Burg-Wache (Blau)' : 'Die Angreifer (Rot)'; if (mode.waves) return team === 0 ? 'Das Team' : `Welle ${wave}`; if (mode.coop) return team === 0 ? 'Das Team' : 'Der Riesenpanzer'; return `Team ${['Blau', 'Rot', 'Grün', 'Gelb'][team] || team + 1}`; }
     function ranking() {
       const rows = T.map((t) => ({ i: t.i, name: t.p.name, color: t.p.color, cpu: t.cpu, team: t.team, score: Math.round(t.score), kills: t.kills, dmg: Math.round(t.dmg), hp: Math.max(0, Math.round(t.hp)), dead: t.dead, dt: t.dead ? t.deathTurn : 1e9 }));
       const tm = !!(mode.teams || mode.coop);
       const agg = {}; rows.forEach((r) => { const a = agg[r.team] || (agg[r.team] = { score: 0, hp: 0, last: -1 }); a.score += r.score; if (!r.dead) a.hp += r.hp; a.last = Math.max(a.last, r.dt); });
       const cW = mode.castle ? (T.some((t) => t.castle && t.dead) ? 1 : 0) : 0;
+      const fW = fk ? (() => { const f0 = fortOf(0), f1 = fortOf(1); if (f0 && f0.dead) return 1; if (f1 && f1.dead) return 0; const p0 = f0 ? f0.hp / f0.hpMax : 0, p1 = f1 ? f1.hp / f1.hpMax : 0; return Math.abs(p0 - p1) < 0.005 ? -1 : p0 > p1 ? 0 : 1; })() : -1;
       const key = (r) => {
         if (mode.castle) return [r.team === cW ? 1 : 0, 0, r.kills, r.dmg];
+        if (fk) return [r.team === fW ? 1 : 0, 0, r.kills, r.dmg];
         if (ctf) return [ctf.caps[r.team], 0, r.score, r.kills];
         if (scoreMode) return tm ? [agg[r.team].score, 0, r.score, r.kills] : [r.score, 0, r.kills, r.dmg];
         if (tm) return [agg[r.team].hp > 0 ? 1 : 0, agg[r.team].hp > 0 ? agg[r.team].hp : agg[r.team].last, r.hp, r.dmg];
@@ -2268,6 +2354,7 @@ export function battle(fx, cfg) {
       if (t.cls === 'dwarf' && t.bt !== turnsDone && R() < 0.5) { const bs = T.find((q) => q.boss && !q.dead); if (bs && Math.abs(bs.x - t.x) > 320 && startBuild(t, 'boss', cpuTurn)) return; }
       {
       }
+      if (fk && fk.coins[t.team] >= MCOST && R() < 0.75) { const f = fortOf(t.team); if (f && !f.dead) { fk.coins[t.team] -= MCOST; placeTurret({ o: t, x: clamp(f.cx0 + (R() - 0.5) * 200, 20, TW - 20), y: f.y - 30 }); } }   // Festungskrieg: Computer kauft Mörser für die eigene Festung
       if (t.hp < t.hpMax * 0.45 && t.ex[0] && !t.usedEx) applyExtra(t, 0);
       else if (t.ex[1] && !t.usedEx && R() < 0.3) applyExtra(t, 1);
       syncCtrl();
@@ -2288,6 +2375,7 @@ export function battle(fx, cfg) {
         const dir = Math.sign(goal - t.x) || 1; let blk = false; for (let i = t.x + dir * 12; Math.abs(i - t.x) < Math.min(Math.abs(goal - t.x), 260); i += dir * 6) { if (!dryAt(i, 10) || gAt(i) < gAt(i - dir * 12) - 30) { blk = true; break; } }
         if (blk && R() < 0.8) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuTurn)) return; }   // nach dem Bauen gleich losfahren (vorher: nur geschossen, nie gefahren)
       }
+      if (goal != null && fk && R() < 0.75) { const f = fortOf(t.team); if (f && !f.dead) goal = clamp(goal, f.cx0 - 105, f.cx0 + 105); }   // Festungskrieg: meist in der eigenen Festung bleiben
       if (goal != null && mode.castle && t.team === 0) { const cH = T.find((q) => q.castle); if (cH) goal = clamp(goal, cH.cx0 - 140, cH.cx0 + 140); }   // Verteidiger bleiben hinter den Mauern
       if (goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; let last = t.x; for (let i = t.x; dir > 0 ? i <= goal : i >= goal; i += dir * 6) { if (!dryAt(i, 10)) { goal = last - dir * 14; break; } last = i; } if (Math.abs(goal - t.x) < 8) goal = null; }
       if (t.boss && goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; if (!dryAt(t.x + dir * 40 * t.scale, 10)) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuAim)) return; } }
@@ -3377,6 +3465,7 @@ export function battle(fx, cfg) {
       T.forEach((t, i) => { if (t.off) return; const bx = oneTankBox(t), fn = () => { drawTank(t, tm); if (t.cloak > 0 && !t.dead) cloakOut(t, tm); }; if (bx) pix(fn, true, PXT, bx, 't' + i); else fn(); });
       T.forEach((t) => drawShield(t, tm));
       if (ctf) drawCtf(tm);
+      if (fk && phase === 'place') drawPlace();
       if (typeof window !== 'undefined' && window.__hb) { x.strokeStyle = '#ff00ff'; x.lineWidth = 1; for (const t of T) if (!t.dead) x.strokeRect(t.x - 26 * t.scale, t.y - 32 * t.scale, 52 * t.scale, 6 + 32 * t.scale); }   // nur für Tests: Trefferzonen
       drawMarks(tm);
       { const bx = dwarfBox(); if (bx) pix(() => drawDwarves(tm), true, PXT, bx, 'dw'); else drawDwarves(tm); }
@@ -3497,17 +3586,19 @@ export function battle(fx, cfg) {
     msg = S0 ? `Weiter geht's: ${cur().p.name} ist dran` : solo ? 'Triff alle Zielscheiben!' : `${cur().p.name} fängt an`; msgT = 1.5;
     timeLeft = O.timer;
     if (mode.waves && !cfg.resume && !wave) spawnWave();
+    if (fk && !cfg.resume) { castleWalls.forEach(([i, dep]) => fortifyCol(i, dep)); dirty = true; }
     if (mode.castle && !cfg.resume) { castleWalls.forEach(([i, dep]) => fortifyCol(i, dep)); dirty = true; msg = 'Rot greift an, Blau verteidigt die Burg!'; msgT = 2.2; }
     if (ctf && !cfg.resume) { msg = 'Hol die Flagge der anderen und bring sie heim!'; msgT = 2.2; }
     syncCtrl();
-    saveGame(false);
-    if (!human()) later(cpuTurn, 1300);
+    if (fk && fk.queue.length) later(placeAsk, 400);
+    else if (fk && cfg.resume && T.some((q) => q.castle && q.off)) { for (const q of T) if (q.castle && q.off) fortPlace(q.team, q.team ? TW * 0.8 : TW * 0.2, true); saveGame(false); if (!human()) later(cpuTurn, 1300); }
+    else { if (fk && !cfg.resume) { msg = 'Haltet eure Festung! Treffer und Halten bringen Münzen für Mörser.'; msgT = 2.4; } saveGame(false); if (!human()) later(cpuTurn, 1300); }
     // ---------- Online (Gäste per Code) ----------
     function netState() {
       const t = cur(), lot = mode.id === 'lotto';
       return {
         crop: netCv ? [0, 0, 1, 1] : [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, TH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
-        turn: t.p.name, turnNet: t.p.net || null, color: t.p.color, phase, over, msg: msgT > 0.05 ? msg : '',
+        turn: t.p.name, turnNet: phase === 'place' ? (placeLeader() || {}).p?.net || null : t.p.net || null, buy: fk ? [fk.coins[t.team], MCOST] : null, color: t.p.color, phase, over, msg: msgT > 0.05 ? msg : '',
         info: `${infoTop.textContent} · ${infoSub.textContent}`, ang: Math.round(t.ang), pow: Math.round(t.pow), lo: angLo(t), w: t.w, wn: W[t.w].name,
         weps: (lot ? [t.w] : armOf(t)).map((id) => [id, W[id].name, dashGone(t, id) ? 0 : t.ammo[id] === Infinity ? -1 : t.ammo[id] ?? 0]),
         ex: EXTRAS.map((e, k) => [e.name, t.ex[k], !t.ex[k] || t.usedEx || (e.id === 'fuel' && O.fuel >= 99) ? 1 : 0]),
@@ -3517,6 +3608,7 @@ export function battle(fx, cfg) {
       };
     }
     function netAct(id, a) {
+      if (phase === 'place' && a && a.t === 'aim') { const L = placeLeader(); if (L && L.p.net === id) placeAt(netCv ? clamp(+a.x, 0, 1) * VW + camX : (clamp(+a.x, 0, 1) * C.cw - ox) / U + camX); return; }
       const t = cur(); if (over || !a || t.p.net !== id) return;
       if (a.t === 'drive') { netL = a.d < 0 ? 1 : 0; netR = a.d > 0 ? 1 : 0; return; }
       netNow = id;
@@ -3525,6 +3617,7 @@ export function battle(fx, cfg) {
         if (a.t === 'ang') t.ang = clamp(+a.v || 0, angLo(t), 180 - angLo(t));
         else if (a.t === 'pow') t.pow = clamp(+a.v || 10, 10, 100);
         else if (a.t === 'w') { if (avail(t).includes(a.id)) t.w = a.id; }
+        else if (a.t === 'buy') buyMortar(cur());
         else if (a.t === 'aim') aimAt(netCv ? [clamp(+a.x, 0, 1) * VW + camX, clamp(+a.y, 0, 1) * TH] : [(clamp(+a.x, 0, 1) * C.cw - ox) / U + camX, (clamp(+a.y, 0, 1) * C.ch - oy) / U]);
         else if (a.t === 'fire') { netL = netR = 0; shoot(); return; }
         else if (a.t === 'ex') { useExtra(t, a.k | 0); return; }
@@ -3538,7 +3631,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
