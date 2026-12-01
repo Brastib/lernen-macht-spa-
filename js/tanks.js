@@ -267,6 +267,7 @@ export function battle(fx, cfg) {
     newWind();
     if (mode.id === 'hill') moveHill();
     let shotHits = new Map(), trees = [], pendingFx = 0, scorches = [];
+    let planes = [], flags = [];   // Luftangriff: Papierflieger mit Zwerg am Steuer, Fahnen am Fallschirm
     // ---------- Gespeichertes Spiel laden ----------
     const S0 = cfg.resume;
     if (S0) {
@@ -447,6 +448,13 @@ export function battle(fx, cfg) {
     const toW = (e) => { const r = C.cv.getBoundingClientRect(); return [(e.clientX - r.left - ox) / U + camX, (e.clientY - r.top - oy) / U]; };
     const inMM = (e) => { if (!bigMap) return null; const r = C.cv.getBoundingClientRect(), m = mmRect(), px = e.clientX - r.left, py = e.clientY - r.top; return px >= m.x - 6 && px <= m.x + m.w + 6 && py >= m.y - 8 && py <= m.y + m.h + 8 ? (px - m.x) / m.w : null; };
     const panTo = (f) => { camX = camGoal = camClamp(f * TW - VW / 2); camHold = 1; };
+    // Lenkrakete mit dem Finger steuern: solange eine eigene Lenkrakete fliegt, folgt sie dem Finger
+    let steer = null;
+    const steerable = () => phase === 'fly' && shells.some((s) => !s.dead && s.w.home && s.o && !s.o.cpu);
+    C.cv.addEventListener('pointerdown', (e) => { if (steerable() && !isPalm(e)) { steer = { id: e.pointerId, p: toW(e) }; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    C.cv.addEventListener('pointermove', (e) => { if (steer && steer.id === e.pointerId) { steer.p = toW(e); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    const steerEnd = (e) => { if (steer && steer.id === e.pointerId) { steer = null; e.stopImmediatePropagation(); } };
+    C.cv.addEventListener('pointerup', steerEnd, true); C.cv.addEventListener('pointercancel', steerEnd, true);
     C.cv.addEventListener('pointerdown', (e) => {
       if (paint) {   // Zwergen-Auftrag malen (Pencil oder Finger; Handballen zählt nicht)
         e.preventDefault(); if (paint.ptr != null || isPalm(e) || e.button > 0) return;
@@ -942,7 +950,7 @@ export function battle(fx, cfg) {
       if (t.marked > 0 && o && isFoe(o, t)) dmg *= 1.5;
       if (mode.id === 'glass') dmg *= 2;
       // Deckel pro Schuss und Panzer: OP-Waffen höchstens OP_MAX, alle anderen höchstens SHOT_MAX (kein Ein-Schuss-Sieg bei 100 Leben)
-      if (w && !w.heal) { const e = shotHits.get(t) || { u: 0, cap: w.swarm ? 45 : SHOT_MAX * (w.boss ? 2 : 1) }; if (w.op) e.cap = Math.min(e.cap, OP_MAX * (w.boss ? 2 : 1)); dmg = Math.min(dmg, e.cap - e.u); if (dmg <= 0) return 0; e.u += Math.round(dmg); shotHits.set(t, e); }
+      if (w && !w.heal) { const e = shotHits.get(t) || { u: 0, cap: w.cap || (w.swarm ? 45 : SHOT_MAX * (w.boss ? 2 : 1)) }; if (w.op) e.cap = Math.min(e.cap, OP_MAX * (w.boss ? 2 : 1)); dmg = Math.min(dmg, e.cap - e.u); if (dmg <= 0) return 0; e.u += Math.round(dmg); shotHits.set(t, e); }
       dmg = Math.round(dmg);
       if (t.shield > 0) { const ab = Math.min(t.shield, dmg); t.shield -= ab; dmg -= ab; t.shHit = 1; t.shPt = [0, -40 * t.scale]; if (t.shield <= 0) pop(t.x, t.y - 95, 'Schild kaputt', ink); }
       if (dmg <= 0) return 0;
@@ -1469,6 +1477,7 @@ export function battle(fx, cfg) {
       if (w.dash || (w.k !== 'tele' && t.w !== t.base && !(t.ammo[t.w] > 0))) t.w = t.base;
       if (solo) shots++;
       let a = t.ang * Math.PI / 180, v = t.pow * 8.4 * speedK(w); const [mx, my] = muzzle(t);
+      if (w.home && !t.cpu) { msg = 'Finger aufs Feld: Rakete lenken!'; msgT = 1.6; }
       if (w.mega) { a += (R() - 0.5) * 0.24; v *= 0.88 + R() * 0.24; shake = Math.max(shake, 8); pop(t.x, t.y - 110, 'Fette Rakete!', w.c); }   // ungenau
       shotHits = new Map();
       t.kick = 1; smoke(mx, my, 3); booms.push({ x: mx, y: my, r: w.op ? 30 : 16, t: 0, muzzle: true, ang: a });
@@ -1551,6 +1560,12 @@ export function battle(fx, cfg) {
       if (typeof window !== 'undefined' && window.__shotLog && o && !o.boss) { const b = T.find((q) => q.boss); if (b) window.__shotLog.push([o.p.name + '/' + o.cls, w.id, Math.round(Math.hypot(s.x - b.x, s.y - b.y + 20 * b.scale))]); }   // nur für Tests
       switch (w.k) {
         case 'cluster': { explode(s.x, s.y, w, o, { direct }); for (let k = 1; k <= w.steps; k++) for (const dir of [-1, 1]) { const px = clamp(s.x + dir * k * w.gap, 10, TW - 10); fxLater(() => explode(px, gAt(px) - 4, { ...w, r: w.r - k * 2 }, o), 170 * k); } break; }   // Dominoknall: läuft links und rechts über den Boden
+        case 'airstrike': {
+          shotHits = new Map(); const dir = o ? Math.sign(s.x - o.x) || 1 : 1, tx = s.x; let top = TH; for (let i = Math.max(0, tx - 380); i < Math.min(TW, tx + 380); i += 8) top = Math.min(top, gAt(i));
+          planes.push({ x: tx - dir * 760, y: Math.max(70, top - 230), dir, tx, o, sp: 560, ang: 0, drop: tx - dir * 270, flag: false, turn: 0, done: false });
+          booms.push({ x: s.x, y: s.y, r: 18, t: 0, c: '#e0483e' }); pop(s.x, s.y - 50, 'Luftangriff angefordert!', '#e0483e'); msg = 'LUFTANGRIFF!'; msgT = 1.6;
+          break;
+        }
         case 'air': {
           booms.push({ x: s.x, y: s.y, r: 18, t: 0, c: w.c }); pop(s.x, s.y - 40, w.op ? `${w.name}!` : 'Luftpost!', w.c);
           spawnSubs(s, w.sub, { x: (f) => s.x + f * (w.wide || 230) - wind * 20, y: () => -40, vx: () => wind * 30, vy: () => 60, wait: (k) => 0.5 + k * 0.16 });
@@ -1895,7 +1910,7 @@ export function battle(fx, cfg) {
       if (w.k === 'shot') s.vy += grav * 0.3 * d; else if (s.dive !== 'hover' && s.dive !== 'go') { if (!w.nowind) s.vx += wind * 60 * d; if (!w.nograv) s.vy += grav * d * (w.lowg ? 0.35 : 1); }
       if (w.k === 'mshot' && !s.aimed) { s.aimed = true; const q = turrets.filter((u) => u.o === s.o && u.hp > 0).sort((u1, u2) => Math.abs(u1.x - s.x) - Math.abs(u2.x - s.x))[0]; if (q) { s.tq = q; const v2 = lob(s.x, s.y, q.x, q.y - 12, 58); if (v2) { s.vx = v2[0]; s.vy = v2[1]; } } }
       if (s.tq && Math.hypot(s.x - s.tq.x, s.y - (s.tq.y - 12)) < 18) { impact(s); return; }
-      if (w.home && s.age > 0.35 && s.vy > -60) { const f = T.filter((q) => !q.dead && s.o && isFoe(s.o, q) && !(q.cloak > 0)).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]; if (f) { const sp = Math.hypot(s.vx, s.vy), want = Math.atan2(f.y - 14 * f.scale - s.y, f.x - s.x), cur0 = Math.atan2(s.vy, s.vx); let da = want - cur0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; const na = cur0 + clamp(da, -2.4 * d, 2.4 * d); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (R() < 0.5) parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1, vy: -s.vy * 0.1, t: 0, life: 0.5, kind: 'smoke', r: 3 + R() * 3 }); } }
+      if (w.home && ((steer && s.o && !s.o.cpu && s.age > 0.12) || (s.age > 0.35 && s.vy > -60))) { const man = steer && s.o && !s.o.cpu, f = man ? null : T.filter((q) => !q.dead && s.o && isFoe(s.o, q) && !(q.cloak > 0)).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]; if (f || man) { const sp = Math.hypot(s.vx, s.vy), want = man ? Math.atan2(steer.p[1] - s.y, steer.p[0] - s.x) : Math.atan2(f.y - 14 * f.scale - s.y, f.x - s.x), cur0 = Math.atan2(s.vy, s.vx); let da = want - cur0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; const na = cur0 + clamp(da, -(man ? 4.5 : 2.4) * d, (man ? 4.5 : 2.4) * d); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; if (R() < 0.5) parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1, vy: -s.vy * 0.1, t: 0, life: 0.5, kind: 'smoke', r: 3 + R() * 3 }); } }
       if ((w.k === 'apex' || w.k === 'rain') && !s.sub && s.vy > 0 && s.age > 0.2) {
         s.dead = true; booms.push({ x: s.x, y: s.y, r: 16, t: 0, c: w.c });
         if (w.k === 'apex') spawnSubs(s, w.sub, { vx: (f) => s.vx + f * 300 });
@@ -2207,6 +2222,7 @@ export function battle(fx, cfg) {
       // Waffe wählen
       const attack = avail(t).filter((id) => !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine', 'stab', 'dash'].includes(id) && !W[id].heal && W[id].k !== 'heal' && W[id].k !== 'shieldz' && !['turret', 'smooth', 'fortify', 'revive', 'pass', 'mshot', 'cloak', 'regen', 'bulwark', 'shadow', 'turbo', 'adren', 'mark', 'angel', 'cry', 'smoke', 'repair', 'fort'].includes(W[id].k) && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
       if (!force && t.cls === 'sniper' && t.ammo.mark > 0 && !(tgt.marked > 0) && R() < 0.7) force = 'mark';
+      if (!force && t.cls === 'rocket' && t.ammo.airstrike > 0 && R() < 0.35) force = 'airstrike';
       let wid = t.base;
       if (force) wid = force;
       else if (mode.id === 'lotto') wid = t.lotto;
@@ -2626,6 +2642,34 @@ export function battle(fx, cfg) {
       x.restore();
     }
     // Leuchten um die Panzer (Hauptleinwand, nur in der Luft, damit kein Kreis im Boden entsteht)
+    // Papierflieger mit Zwerg am Steuer + Fahnen am Fallschirm (Luftangriff)
+    function drawPlanes(tm) {
+      for (const f of flags) {
+        const a = f.land ? Math.max(0, 1 - (f.t - f.lt - 9) / 3) : 1; if (a <= 0) continue;
+        x.save(); x.globalAlpha = a; x.translate(f.x, f.y);
+        if (!f.land) { x.strokeStyle = ink; x.lineWidth = 1; x.fillStyle = '#f4f1ea'; x.beginPath(); x.arc(0, -52, 18, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.moveTo(-18, -52); x.lineTo(0, -26); x.lineTo(18, -52); x.stroke(); }
+        x.strokeStyle = '#5a4630'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.stroke();
+        const wv = Math.sin(tm / 200) * 1.5, fw = 22, fh = 14, fx0 = 1, fy0 = -26;
+        for (let k = 0; k < 7; k++) { x.fillStyle = k % 2 ? '#ffffff' : '#c8102e'; x.fillRect(fx0, fy0 + k * fh / 7 + (k % 2 ? wv * 0.2 : 0), fw, fh / 7 + 0.4); }
+        x.fillStyle = '#0a3161'; x.fillRect(fx0, fy0, fw * 0.45, fh * 0.55);
+        x.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) x.fillRect(fx0 + 1.6 + i * 3.1, fy0 + 1.6 + j * 3.4, 1.1, 1.1);
+        x.strokeStyle = ink; x.lineWidth = 0.8; x.strokeRect(fx0, fy0, fw, fh);
+        x.restore();
+      }
+      for (const pl of planes) {
+        x.save(); x.translate(pl.x, pl.y); x.scale(pl.dir * 1.9, 1.9); x.rotate(pl.ang);
+        // Zwerg im Cockpit: rote Zipfelmütze, Gesicht, weißer Bart
+        x.fillStyle = '#e8b48a'; x.beginPath(); x.arc(-4, -9, 4.2, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#f4f4f4'; x.beginPath(); x.moveTo(-8, -8); x.quadraticCurveTo(-4, 0, 0, -8); x.fill();
+        x.fillStyle = '#d33b2c'; x.beginPath(); x.moveTo(-8.5, -11); x.lineTo(0.5, -11); x.lineTo(-9 - Math.sin(tm / 90) * 2, -21); x.closePath(); x.fill();
+        // Papierflieger: zwei Flügel, Falz in der Mitte
+        x.lineJoin = 'round'; x.strokeStyle = ink; x.lineWidth = 1.3;
+        x.fillStyle = '#e6e2d8'; x.beginPath(); x.moveTo(30, 0); x.lineTo(-30, -6); x.lineTo(-22, 2); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(30, 0); x.lineTo(-30, 10); x.lineTo(-22, 2); x.closePath(); x.fill(); x.stroke();
+        x.beginPath(); x.moveTo(30, 0); x.lineTo(-22, 2); x.stroke();
+        x.restore();
+      }
+    }
     function drawFields(tm) {
       for (const f of fields) {
         if (f.x + f.r < camX || f.x - f.r > camX + VW) continue;
@@ -2879,7 +2923,7 @@ export function battle(fx, cfg) {
         // Warten, bis alles ruhig ist. Rieselnder Sand, fliegende Körner und rutschende Panzer halten den Zug höchstens 2,5 s auf
         // (Sand läuft danach einfach weiter), alles zusammen höchstens 15 s.
         flyT += dt;
-        const hard = shells.some((s) => !s.dead) || shards.some((q) => !q.stuck) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || giants.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
+        const hard = shells.some((s) => !s.dead) || shards.some((q) => !q.stuck) || pendingFx > 0 || flames.length || erasers.length || storms.length || twisters.length || jets.length || giants.length || planes.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
         const soft = fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => Math.abs(t.slide) > 1);
         if (hard) softT = 0; else softT += dt;
         const busy = flyT < 15 && (hard || (soft && softT < 2.5));
@@ -2977,6 +3021,18 @@ export function battle(fx, cfg) {
         }
       }
       if (giants.some((ge) => ge.done)) giants = giants.filter((ge) => !ge.done);
+      for (const pl of planes) {   // Luftangriff: anfliegen, Bombenteppich, Fahne abwerfen, hochziehen und davondüsen
+        if (pl.turn > 0) { pl.turn += dt; pl.ang = Math.max(-1.25, pl.ang - dt * 2.2); pl.sp = Math.min(1300, pl.sp + dt * 900); }
+        pl.x += Math.cos(pl.ang) * pl.sp * pl.dir * dt; pl.y += Math.sin(pl.ang) * pl.sp * dt;
+        const past = (pl.x - pl.tx) * pl.dir;
+        if (!pl.turn && past > -270 && past < 270 && (pl.x - pl.drop) * pl.dir >= 0) { pl.drop += pl.dir * 50; const sw = { id: 'abomb', name: 'Bombe', k: 'std', r: 58, dmg: 32, cap: 160, c: '#3a3a44', g: 'big' }; shells.push(mk(pl.x, pl.y + 12, pl.dir * 150, 60, sw, pl.o)); }
+        if (!pl.flag && past > 300) { pl.flag = true; flags.push({ x: pl.x - pl.dir * 20, y: pl.y + 10, vy: 30, t: 0, land: false }); pl.turn = 0.001; pop(pl.x, pl.y - 30, 'Auftrag erledigt!', ink); }
+        if (pl.turn > 0 && (pl.y < -200 || pl.x < -300 || pl.x > TW + 300)) pl.done = true;
+        if (!pl.turn && R() < 0.6) parts.push({ x: pl.x - pl.dir * 30, y: pl.y + 2, vx: -pl.dir * 40, vy: -10, t: 0, life: 0.6, kind: 'smoke', r: 3 + R() * 3 });
+      }
+      if (planes.some((pl) => pl.done)) planes = planes.filter((pl) => !pl.done);
+      for (const f of flags) { f.t += dt; if (!f.land) { f.x += wind * 10 * dt + Math.sin(f.t * 2) * 12 * dt; f.y += f.vy * dt; const g = floorAt(f.x, f.y - 30); if (f.y >= g) { f.y = g; f.land = true; f.lt = f.t; } } }
+      if (flags.length) flags = flags.filter((f) => !f.land || f.t - f.lt < 12);
       // Feuer
       for (const f of flames) {
         f.t += dt; f.life -= dt;
@@ -3073,7 +3129,7 @@ export function battle(fx, cfg) {
         drawShards();
       }, true, PXL, null, 'props', !camMoved && pxN % 3 !== 0 && !propsBusy());
       drawSnow(tm);
-      drawFields(tm);
+      drawFields(tm); drawPlanes(tm);
       drawTankGlow();
       T.forEach((t, i) => { const bx = oneTankBox(t), fn = () => { drawTank(t, tm); if (t.cloak > 0 && !t.dead) cloakOut(t, tm); }; if (bx) pix(fn, true, PXT, bx, 't' + i); else fn(); });
       T.forEach((t) => drawShield(t, tm));
