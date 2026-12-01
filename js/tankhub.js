@@ -76,7 +76,8 @@ export function tankHub(openFx, players, me) {
         mode.coop ? clsBtn(r) : null, solo ? null : typeBtn,
         lob.roster.length > (solo ? 1 : 2) || (mode.coop && lob.roster.length > 1) ? h('button.icbtn.tkrdel', { 'aria-label': `${r.name} entfernen`, on: { click: () => { lob.roster.splice(k, 1); saveLob(); render(); } } }, icon('close')) : null));
     });
-    if (mode.waves) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#c0392b' } }), h('b.tkrname', { text: '5 Wellen' }), h('span.tkrnote', { text: 'Computer-Panzer, jede Welle stärker, am Ende der Riesenpanzer' })));
+    if (mode.rush) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#d8431c' } }), h('b.tkrname', { text: '3 Bosse' }), h('span.tkrnote', { text: 'Sandkönig, Sturmkönig, Lavakönig' })));
+    else if (mode.waves) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#c0392b' } }), h('b.tkrname', { text: '5 Wellen' }), h('span.tkrnote', { text: 'Computer-Panzer, jede Welle stärker, am Ende der Riesenpanzer' })));
     else if (mode.coop) {
       const bb = lob.roster.find((r) => r.name === lob.opts.bossBy);
       if (!bb) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#e0a106' } }), h('b.tkrname', { text: 'Riesenpanzer' }), h('span.tkrnote', { text: 'Computer, viel Leben, doppelte Munition' })));
@@ -150,7 +151,7 @@ export function tankHub(openFx, players, me) {
       head('Alles bereit?', 'Tipp auf eine Zeile, um sie zu ändern.');
       const row = (k, lab, val) => h('button.tksumrow', { on: { click: () => go(0, k) } }, h('small', { text: lab }), h('b', { text: val }), icon('right'));
       body.append(h('div.tksum', null,
-        row(0, 'Spieler', lob.roster.map((r) => r.name).join(', ') + (mode.waves ? ' + 5 Wellen' : mode.coop ? ' + Riesenpanzer' : '')),
+        row(0, 'Spieler', lob.roster.map((r) => r.name).join(', ') + (mode.rush ? ' + 3 Bosse' : mode.waves ? ' + 5 Wellen' : mode.coop ? ' + Riesenpanzer' : '')),
         row(1, 'Spielart', kindName()),
         row(2, 'Modus', mode.name),
         row(3, 'Karte', mapName() + (lob.opts.size > 1 ? ` · ${lob.opts.size >= 2.6 ? 'Riesig' : 'Groß'}` : '')),
@@ -230,6 +231,7 @@ export function tankHub(openFx, players, me) {
     const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: mode.castle || mode.ctf ? (r.team ? 1 : 0) : r.team ?? 0, cls: mode.coop ? r.cls || '' : '' }));
     if (bb) players.push({ name: bb.name, color: bb.color, cpu: bb.cpu ? Math.min(4, bb.cpu + 1) : 0, boss: true, team: 1, egg: !!opts.egg });
     else if (mode.castle) players.push({ name: 'Burg', color: '#4f7cff', cpu: 1, team: 0, castle: true });
+    else if (mode.rush) { const cpu = Math.min(4, (opts.cpu || 2) + 1); [['Sandkönig', '#d9a441', 'sand'], ['Sturmkönig', '#3d7fd6', 'rain'], ['Lavakönig', '#d8431c', 'lava']].forEach(([name, color, bk]) => players.push({ name, color, cpu, boss: true, team: 1, foe: true, bk })); }
     else if (mode.waves) {   // Wellen-Überleben: Gegner-Vorrat, wird pro Welle neu ins Spiel geholt
       const n = Math.min(5, 2 + players.length), cpu = Math.min(4, opts.cpu || 2), nm = ['Rost', 'Krawall', 'Schrott', 'Brummer', 'Rabauke'], col = ['#c0392b', '#8e44ad', '#d35400', '#7f8c8d', '#a93226'];
       for (let k = 0; k < n; k++) players.push({ name: nm[k], color: col[k], cpu, team: 1, foe: true });
@@ -276,6 +278,7 @@ export function tankHub(openFx, players, me) {
       if (res.solo) { title = res.solo.all ? `${res.solo.shots} Schüsse` : `${res.solo.hit} von 7 Scheiben`; sub = res.solo.all ? (res.rec ? (res.old ? `Neuer Rekord! Vorher ${res.old}.` : 'Dein erster Rekord.') : `Rekord: ${res.old} Schüsse`) : 'Nicht alle getroffen. Nochmal?'; }
       else if (w0.tie) title = 'Unentschieden';
       else if (mode.castle) { title = w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!'; sub = w0.team === 0 ? 'Team Blau hat die Burg verteidigt.' : 'Team Rot hat die Burg erobert.'; }
+      else if (mode.rush) { const bn = ['Sandkönig', 'Sturmkönig', 'Lavakönig'][(res.wave || 1) - 1] || 'Der Boss'; title = w0.team === 0 ? 'Alle Bosse besiegt!' : `${bn} war zu stark`; sub = w0.team === 0 ? 'Sandkönig, Sturmkönig und Lavakönig sind Geschichte.' : `Besiegt: ${Math.max(0, (res.wave || 1) - 1)} von 3 Bossen.`; }
       else if (mode.waves) { title = w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${res.wave || '?'} war zu stark`; sub = w0.team === 0 ? 'Das Team hat alle 5 Wellen und den Riesenpanzer geschafft.' : `Geschafft: ${Math.max(0, (res.wave || 1) - 1)} von 5 Wellen.`; }
       else if (mode.coop) title = w0.team === 0 ? 'Das Team gewinnt!' : 'Der Riesenpanzer gewinnt!';
       else if (tm) title = `Team ${TEAM_NAMES[w0.team] || w0.team + 1} gewinnt!`;
@@ -288,7 +291,7 @@ export function tankHub(openFx, players, me) {
         const sc = mode.kind === 'score';
         card.append(h('div.tkrestab', null,
           h('div.tkresrow.head', null, h('span', { text: 'Platz' }), h('span', { text: 'Spieler' }), h('span', { text: sc ? 'Punkte' : 'Leben' }), h('span', { text: 'Abschüsse' }), h('span', { text: 'Schaden' })),
-          ...res.ranking.map((r) => h('div.tkresrow', null, h('span.tkplace', { text: `${r.place}.` }), h('span.tkresname', null, h('span.gdot', { style: { background: r.color } }), h('b', { text: r.name }), tm ? h('small', { text: mode.coop ? (r.team ? (mode.waves ? 'Welle' : 'Boss') : 'Team') : TEAM_NAMES[r.team] }) : null), h('span', { text: String(sc ? r.score : r.hp) }), h('span', { text: String(r.kills) }), h('span', { text: String(r.dmg) })))));
+          ...res.ranking.map((r) => h('div.tkresrow', null, h('span.tkplace', { text: `${r.place}.` }), h('span.tkresname', null, h('span.gdot', { style: { background: r.color } }), h('b', { text: r.name }), tm ? h('small', { text: mode.coop ? (r.team ? (mode.waves && !mode.rush ? 'Welle' : 'Boss') : 'Team') : TEAM_NAMES[r.team] }) : null), h('span', { text: String(sc ? r.score : r.hp) }), h('span', { text: String(r.kills) }), h('span', { text: String(r.dmg) })))));
       }
       if (extra) card.append(extra);
       card.append(h('div.gresbtns', null,
