@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '172';   // gleich wie VERSION in sw.js
+const APP_VERSION = '173';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -412,6 +412,10 @@ async function renderSubject() {
     }
     view.append(hwSec);
   }
+  if (isChem(s)) {
+    view.append(h('section.subsec', null, h('button.chemcourse', { on: { click: () => chemCourse() } },
+      h('span.ccbig', { text: '🧪' }), h('span', null, h('b', { text: 'Chemie-Kurs' }), h('small', { text: 'Schritt für Schritt von null: kurz erklärt, dann antippen' })), h('span.ccgo', { text: 'Los →' }))));
+  }
   // Lernkarten
   if (decks.length || (isChem(s) && books.length)) {
     const dg = h('div.decks');
@@ -463,6 +467,7 @@ function newBookMenu(anchor) {
     'sep',
     { label: 'Lernkarten – Vokabeln lernen', icon: 'cards', onClick: () => newDeck() },
     { label: 'Fertige Lernkarten: Chemie-Klassenarbeit', icon: 'cards', onClick: () => chemSets() },
+    { label: 'Chemie-Kurs: Schritt für Schritt lernen', icon: 'bolt', onClick: () => chemCourse() },
     { label: 'Hausaufgabe eintragen', icon: 'homework', onClick: () => editHomework({ subjectId: nav.subject.id }, { after: render }) },
   ]);
 }
@@ -474,6 +479,7 @@ async function chemSets() {
   toast(r.decks ? `${plural(r.decks, 'Stapel', 'Stapel')} mit ${plural(r.cards, 'Karte', 'Karten')} angelegt. Viel Erfolg!` : 'Die Chemie-Stapel sind schon da.', 4500);
   render();
 }
+async function chemCourse() { (await import('./chemcourse.js')).openChemCourse(); }
 function isChem(s) { return /chem/i.test(s.name || ''); }
 async function newDeck() {
   const s = nav.subject;
