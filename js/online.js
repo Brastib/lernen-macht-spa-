@@ -208,6 +208,7 @@ function ensureRoom() {
     send: (pid, msg) => { const g = [...room.guests.values()].find((x) => x.conn.peer === pid); if (g) send(g.conn, msg); },
     names: () => ({ host: (mainProfile() || {}).name || '', guests: new Map([...room.guests.values()].map((g) => [g.card.code, g.card.name])) }),
     toast: (m) => ui.toast(m),
+    nameOf: (pid) => { const g = [...room.guests.values()].find((x) => x.conn.peer === pid); return g ? g.card.name : ''; },
     call: (pid, stream, meta) => { try { return peer.call(pid, stream, { metadata: meta }); } catch (e) { return null; } },
   });
   return room;

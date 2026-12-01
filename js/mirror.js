@@ -54,11 +54,40 @@ export function mirrorHost(io) {
       const v = inp.type === 'checkbox' || inp.type === 'radio' ? (inp.checked ? '1' : '0') : inp.value;
       if (inp.getAttribute('data-mv') !== v) inp.setAttribute('data-mv', v);
     }
+    markSecrets(rs);
     obs.takeRecords();
     let html = rs.map((r) => r.outerHTML).join('');
     html = html.replace(/<canvas\b/g, '<video').replace(/<\/canvas>/g, '</video>');
     html = html.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{1500,}/g, (m) => { const k = hash(m); assets.set(k, m); return 'mirasset:' + k; });
     return { html, cvs };
+  }
+  // Geheimes (data-only = nur für diese Namen, data-hide = nicht für diese Namen, mehrere mit |)
+  function guestNames() { const nm = io.names ? io.names() : null; return nm ? new Set(nm.guests.values()) : new Set(); }
+  function markSecrets(rs) {
+    const gn = guestNames();
+    for (const r of rs) for (const el of r.querySelectorAll('[data-only], [data-hide]')) {
+      const only = el.getAttribute('data-only'), hide = el.getAttribute('data-hide');
+      // beim Gastgeber verstecken, was nur für Online-Gäste ist (oder vor Spielern am Gastgeber-Gerät verborgen)
+      const sec = (only != null && only.split('|').every((n) => gn.has(n))) || (hide != null && hide.split('|').some((n) => !gn.has(n)));
+      if (el.classList.contains('mirsecret') !== sec) el.classList.toggle('mirsecret', sec);
+    }
+  }
+  function forGuest(html, name) {
+    if (!/data-(only|hide)=/.test(html)) return html;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    for (const el of t.content.querySelectorAll('[data-only], [data-hide]')) {
+      const only = el.getAttribute('data-only'), hide = el.getAttribute('data-hide');
+      const ok = (only == null || only.split('|').includes(name)) && !(hide != null && hide.split('|').includes(name));
+      if (ok) { el.classList.remove('mirsecret'); continue; }
+      if (el.hasAttribute('data-gone')) {  // leer lassen statt entfernen, damit die Pfade gleich bleiben
+        for (const at of [...el.attributes]) el.removeAttribute(at.name);
+        el.setAttribute('data-gone', ''); el.textContent = ''; continue;
+      }
+      el.textContent = '';                 // Geheimes gar nicht erst verschicken
+      el.classList.add('mirsecret');
+    }
+    return t.innerHTML;
   }
   function syncCalls(cvs) {
     const live = new Set(cvs.map((c) => c.__mid));
@@ -101,7 +130,7 @@ export function mirrorHost(io) {
     const add = {};
     let any = false;
     for (const k of html.match(/mirasset:[a-z0-9]+/g) || []) { const key = k.slice(9); if (!have.has(key) && assets.has(key)) { add[key] = assets.get(key); have.add(key); any = true; } }
-    io.send(g, { t: 'm', html, meta: JSON.parse(meta), assets: any ? add : null });
+    io.send(g, { t: 'm', html: forGuest(html, io.nameOf ? io.nameOf(g) : ''), meta: JSON.parse(meta), assets: any ? add : null });
   }
   tmr = setInterval(tick, 66);
 
@@ -151,13 +180,28 @@ export function mirrorHost(io) {
     const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, screenX: x, screenY: y, pointerId: id, pointerType: 'mouse', isPrimary: true, buttons, button: type === 'pointermove' ? -1 : 0, pressure: buttons ? 0.5 : 0, width: 1, height: 1 };
     try { t.dispatchEvent(new PointerEvent(type, o)); } catch (e) { /* egal */ }
   }
+  // darf dieser Gast das Element bedienen? (geheime Bereiche nur für die, die sie sehen)
+  function seesIt(el, name) {
+    for (let x = el && el.closest('[data-only], [data-hide]'); x; x = x.parentElement && x.parentElement.closest('[data-only], [data-hide]')) {
+      const only = x.getAttribute('data-only'), hide = x.getAttribute('data-hide');
+      if ((only != null && !only.split('|').includes(name)) || (hide != null && hide.split('|').includes(name))) return false;
+    }
+    return true;
+  }
+  const force = new Map();
   function common(a, b) { for (let x = a; x; x = x.parentElement) if (x.contains(b)) return x; return null; }
   function input(gid, m) {
     if (m.t === 'p') {
       const x = +m.x, y = +m.y, id = FAKE + ((+m.slot || 0) % 9) * 10 + ((+m.id || 0) % 10);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      const under = document.elementFromPoint(x, y);
+      const gname = io.names ? io.names().guests.get(gid) : null;
+      let under = force.get(id) || document.elementFromPoint(x, y);
       if (m.k === 'd') {
+        // Tipp in einen geheimen Bereich: beim Gastgeber liegt dort etwas anderes, deshalb über den Pfad zielen
+        const pe = m.path ? byPath(m.path) : null;
+        force.delete(id);
+        if (pe && pe.closest('[data-only], [data-hide]')) { if (!seesIt(pe, gname || '')) return; under = pe; force.set(id, pe); }
+        else if (under && !seesIt(under, gname || '')) return;
         if (!inRoots(under) || under.closest('.gtop')) return;   // Gäste schließen nicht das Spiel des Gastgebers
         const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
         if (o && me && o !== me && !under.closest('.dlg')) return;
@@ -171,7 +215,7 @@ export function mirrorHost(io) {
         if (!d) return;
         const t = caps.get(id) || under || d;
         fire(m.k === 'c' ? 'pointercancel' : 'pointerup', t, x, y, id, 0);
-        caps.delete(id); downs.delete(id);
+        caps.delete(id); downs.delete(id); force.delete(id);
         if (m.k === 'u' && under && d.isConnected) {
           const c = common(d, under);
           if (c && inRoots(c)) try { c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y })); } catch (e) { /* egal */ }
@@ -181,10 +225,11 @@ export function mirrorHost(io) {
       const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
       if (o && me && o !== me && !m.path) return;
       const t = byPath(m.path) || document.activeElement || document.body;
+      if (!seesIt(t, me || '')) return;
       try { t.dispatchEvent(new KeyboardEvent(m.k === 'u' ? 'keyup' : 'keydown', { bubbles: true, cancelable: true, key: String(m.key || ''), code: String(m.code || ''), shiftKey: !!m.shift, repeat: !!m.rep })); } catch (e) { /* egal */ }
     } else if (m.t === 'v') {
       const el = byPath(m.path);
-      if (!el || !('value' in el)) return;
+      if (!el || !('value' in el) || !seesIt(el, (io.names ? io.names().guests.get(gid) : '') || '')) return;
       if (el.type === 'checkbox' || el.type === 'radio') { el.checked = m.v === '1'; el.dispatchEvent(new Event('change', { bubbles: true })); }
       else { el.value = String(m.v).slice(0, 500); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
     }
@@ -299,9 +344,10 @@ export function mirrorView(parent, { send, slot = 0, idle = null }) {
     ids.set(e.pointerId, n);
     const p = toHost(e);
     if (zoom > 1) { fx = p.x / hw; fy = p.y / hh; }
-    send({ t: 'p', k: 'd', ...p, id: n, slot });
     // Eingabefeld angetippt? Dann eigenes Feld zum Tippen zeigen
     const el = doc && doc.elementFromPoint(p.x, p.y);
+    const sec = el && el.closest && el.closest('[data-only], [data-hide]') ? pathOf(el) : null;
+    send({ t: 'p', k: 'd', ...p, id: n, slot, ...(sec ? { path: sec } : {}) });
     if (el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea')) typeInto(el);
   });
   pad.addEventListener('pointermove', (e) => {
