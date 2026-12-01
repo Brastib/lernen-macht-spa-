@@ -162,6 +162,11 @@ export function battle(fx, cfg) {
         if (dep > 8 && dep <= DROWN * t.scale && !inLava && !t.wetWarn) { t.wetWarn = true; pop(t.x, t.y - 90, inInk ? 'Tinte steigt!' : 'Wasser steigt!', inInk ? '#3d3dbd' : '#2f7fd6'); }
         if (dep < 4) t.wetWarn = false;
         let how = null;
+        if (t.boss) {   // Riesenpanzer: Schnorchel! Taucht durch Wasser und Tinte, Lava kitzelt nur
+          if (dep > DROWN * t.scale * 0.6 && !t.snorkOk) { t.snorkOk = true; pop(t.x, t.y - 120, 'Schnorchel!', '#2f7fd6'); } if (dep < 4) t.snorkOk = false;
+          if (inLava) { t.lavaT = (t.lavaT || 0) + 1; if (t.lavaT % 30 === 1) { dealDamage(t, 6, null); if (R() < 0.5) smoke(t.x, lavaY - 10, 3); } }
+          continue;
+        }
         if (inLava) { how = 'lava'; for (let k = 0; k < 26; k++) parts.push({ x: t.x + (R() - 0.5) * 50, y: lavaY, vx: (R() - 0.5) * 160, vy: -80 - R() * 220, t: 0, life: 0.9, kind: 'spark', c: k % 2 ? '#ffb02e' : '#ff5a14', r: 3 }); smoke(t.x, lavaY - 10, 10); }
         else if (dep > DROWN * t.scale) { how = inInk ? 'ink' : 'water'; if (!inInk) splashW(t.x, 8); for (let k = 0; k < 18; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - dep, vx: (R() - 0.5) * 80, vy: -60 - R() * 140, t: 0, life: 0.9, kind: 'drop', c: inInk ? '#6a6aff' : '#7fb8ff', r: 2.5 }); }
         if (how) {
@@ -2575,7 +2580,7 @@ export function battle(fx, cfg) {
       x.rotate(tilt(t) + (t.pitch || 0) * 0.02 + (t.hurt > 0 ? Math.sin(t.hurt * 30) * 0.05 * t.hurt : 0)); x.translate(0, (t.bob || 0) * 0.7);
       t.angS = t.angS == null ? t.ang : t.angS + (t.ang - t.angS) * 0.25;   // Rohr schwenkt weich nach
       { const k2 = t.kick || 0, ra = t.angS * Math.PI / 180; if (k2 > 0) x.translate(-Math.cos(ra) * k2 * k2 * 5, Math.sin(ra) * k2 * k2 * 1.5); }   // Rückstoß: Wanne ruckt nach hinten
-      paintTank(x, { cls: t.boss ? '' : t.cls, color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
+      paintTank(x, { snork: t.boss ? (t.egg ? 4 : 1.1) : 0, cls: t.boss ? '' : t.cls, color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
       if (t.hurt > 0.5 && !t.dead) { x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,240,220,${(t.hurt - 0.5) * 0.9})`; x.beginPath(); x.ellipse(0, -10, 30, 16, 0, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }   // Treffer-Blitz
       if (t.snowCap > 0.6) { const h2 = t.snowCap, tr = t.body === 'dome' ? 15 : t.body === 'heavy' ? 13 : 11, hw = t.body === 'heavy' ? 28 : 25; x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(120,150,190,.8)'; x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, -13 - tr + 1, tr * 0.8, h2 * 0.55, 0, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.ellipse(-hw + 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.ellipse(hw - 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.fill(); }
       x.restore(); x.restore();
@@ -3381,8 +3386,14 @@ export function paintTank(x, s, dark, ink) {
       x.fillStyle = '#9aa0aa'; x.beginPath(); x.arc(0, -15, 12.5, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#c0c5cd'; x.fillRect(-12.5, -17.5, 25, 3); x.strokeRect(-12.5, -17.5, 25, 3); x.fillStyle = '#d9a43a'; x.beginPath(); x.arc(0, -26, 2.2, 0, Math.PI * 2); x.fill(); x.stroke(); x.lineWidth = 1.6;
       x.save(); x.translate(hullW / 2 - 12, top); x.rotate(0.35); x.strokeStyle = '#7a5230'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -15); x.stroke(); x.strokeStyle = ink; x.lineWidth = 1.4; x.fillStyle = '#c9ccd6'; x.beginPath(); x.moveTo(-8, -12); x.quadraticCurveTo(0, -19, 8, -12); x.quadraticCurveTo(0, -16, -8, -12); x.fill(); x.stroke(); x.restore(); }
     x.restore(); }
+  // Schnorchel (Riesenpanzer; beim Joel-Easter-Egg riesig)
+  if (s.snork) { const k = s.snork, bx = -hullW / 2 + 8, top = -hullH, H = 26 * k, wdt = 4 + k * 1.4; x.save(); x.lineCap = 'round';
+    x.strokeStyle = ink; x.lineWidth = wdt + 3.5; x.beginPath(); x.moveTo(bx, top); x.lineTo(bx, top - H); x.quadraticCurveTo(bx, top - H - 8 * k, bx + 8 * k, top - H - 8 * k); x.stroke();
+    x.strokeStyle = '#ff7a1a'; x.lineWidth = wdt; x.stroke();
+    x.strokeStyle = '#ffd84d'; x.lineWidth = wdt * 0.45; x.beginPath(); for (let yy = top - 6 * k; yy > top - H + 2; yy -= 9 * k) { x.moveTo(bx - wdt / 2 + 0.5, yy); x.lineTo(bx + wdt / 2 - 0.5, yy); } x.stroke();
+    x.fillStyle = '#26262b'; x.beginPath(); x.ellipse(bx + 8 * k + 1, top - H - 8 * k, 2 + k * 0.8, 3 + k, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
   // Antenne mit Fähnchen
-  if (!s.dead) {
+  if (!s.dead && !s.snork) {
     const fl = Math.sin((s.tm || 0) / 160) * 2, wv = clamp(s.wind || 0, -2.6, 2.6);
     x.strokeStyle = ink; x.lineWidth = 1.4; x.beginPath(); x.moveTo(-hullW / 2 + 8, -hullH); x.lineTo(-hullW / 2 + 8, -hullH - 22); x.stroke();
     x.fillStyle = c; x.beginPath(); x.moveTo(-hullW / 2 + 8, -hullH - 22); x.quadraticCurveTo(-hullW / 2 + 8 + 6 + wv * 2, -hullH - 22 + fl, -hullW / 2 + 8 + 12 + wv * 3, -hullH - 18 + fl); x.lineTo(-hullW / 2 + 8, -hullH - 14); x.closePath(); x.fill(); x.lineWidth = 1; x.stroke();
