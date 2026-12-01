@@ -55,6 +55,9 @@ export async function netHost(ev = {}) {
     if (!game || !game.stream) return;
     try { if (g.call) g.call.close(); } catch (e) { /* egal */ }
     try { g.call = peer.call(g.id, game.stream); } catch (e) { g.call = null; }
+    // Bild flüssig halten: lieber etwas unschärfer als ruckelig
+    const tune = () => { try { const pc = g.call && g.call.peerConnection; if (!pc) return; pc.getSenders().forEach((sd) => { if (!sd.track || sd.track.kind !== 'video') return; try { sd.track.contentHint = 'motion'; } catch (e) { /* egal */ } const pr = sd.getParameters(); if (!pr.encodings || !pr.encodings.length) pr.encodings = [{}]; pr.encodings[0].maxBitrate = 2500000; pr.encodings[0].maxFramerate = 30; pr.degradationPreference = 'maintain-framerate'; sd.setParameters(pr).catch(() => {}); }); } catch (e) { /* egal */ } };
+    setTimeout(tune, 1500); setTimeout(tune, 5000);
   };
   peer.on('connection', (conn) => {
     conn.on('data', (m) => {
