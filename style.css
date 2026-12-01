@@ -3736,3 +3736,16 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .chemcourse b { display: block; font-size: 20px; }
 .chemcourse small { display: block; opacity: .9; font-size: 14px; }
 .chemcourse .ccgo { margin-left: auto; font-weight: 700; background: rgba(255,255,255,.22); padding: 8px 14px; border-radius: 12px; white-space: nowrap; }
+/* Papierpanzer online: Gastgeber-Karte im Lobby-Schritt „Spieler“ */
+.tknet { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.tknet.on { box-shadow: 0 0 0 2px var(--accent); }
+.tknet .btn { display: inline-flex; align-items: center; gap: 6px; }
+.tknettx { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tknettx b { font-size: 15px; }
+.tknettx small { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.tknetlink { overflow-wrap: anywhere; }
+.tknetbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.tknetcode { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 108px; padding: 8px 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
+.tknetcode small { font-size: 12px; font-weight: 600; }
+.tknetcode b { font: 800 32px/1.1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 3px; }
+.tkrnet { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 10px; background: color-mix(in srgb, #2fbf71 14%, transparent); color: #1f8a50; font-weight: 700; font-size: 13px; }

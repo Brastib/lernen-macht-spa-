@@ -4,6 +4,7 @@ import { h, icon, toast, confirmSheet, menu, sheet } from './ui.js';
 import { isDark, inkOf, rng } from './sketch.js';
 import { battle, paintTank, glyph } from './tanks.js';
 import { editMap } from './tankedit.js';
+import { netHost } from './net.js';
 import { recordDuel, recordCpu, recordScore } from './profiles.js';
 import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
 
@@ -22,8 +23,42 @@ export function tankHub(openFx, players, me) {
   if (!MODE[lob.mode]) lob.mode = 'ffa';
   // Namen und Farben aus den Spielerprofilen übernehmen (falls umbenannt), gelöschte Profile rausnehmen
   lob.roster = lob.roster.filter((r) => { if (r.cpu || !r.id) return true; const p = ps.find((q) => q.id === r.id); if (!p) return false; r.name = p.name; r.color = p.color; return true; });
+  lob.roster = lob.roster.filter((r) => !r.net);   // Online-Gäste gelten nur, solange sie verbunden sind
   if (!lob.roster.length) lob.roster = [{ id: ps[0].id, name: ps[0].name, color: ps[0].color, cpu: 0, team: 0 }];
   const saveLob = () => store.set('tkLobby', lob);
+  // ---------- Online: Gäste per Code ----------
+  let net = null, netBusy = false, inMatch = false;
+  fx.signal.addEventListener('abort', () => { if (net) net.close(); net = null; });
+  const netLobby = () => { if (net) net.broadcast({ t: 'lobby', mode: MODE[lob.mode].name, players: lob.roster.map((r) => [r.name, r.color, r.net ? 1 : 0, r.cpu ? 1 : 0]) }); };
+  async function openNet() {
+    if (net || netBusy) return; netBusy = true; render();
+    try {
+      net = await netHost({
+        onJoin: (g) => {
+          if (lob.roster.length >= 8) { net.kick(g.id); return; }
+          let nm = g.name; for (let k = 2; lob.roster.some((r) => r.name.toLowerCase() === nm.toLowerCase()); k++) nm = `${g.name} ${k}`;
+          const col = COLORS.find((c) => !lob.roster.some((r) => r.color === c)) || '#8a8f98';
+          lob.roster.push({ name: nm, color: col, cpu: 0, team: nextTeam(), net: g.id });
+          toast(`${nm} ist online dabei`); if (!inMatch) render(); netLobby();
+        },
+        onLeave: (g) => { const r = lob.roster.find((q) => q.net === g.id); if (r) { lob.roster.splice(lob.roster.indexOf(r), 1); toast(`${r.name} ist nicht mehr verbunden`); } if (!inMatch) render(); netLobby(); },
+        onError: (e) => { if (e && e.type === 'network') toast('Online-Verbindung gestört'); },
+      });
+    } catch (e) { toast('Online-Spiel konnte nicht starten. Bist du im Internet?'); net = null; }
+    netBusy = false; render();
+  }
+  function closeNet() { if (!net) return; net.close(); net = null; lob.roster = lob.roster.filter((r) => !r.net); if (!lob.roster.length) lob.roster = [{ id: ps[0].id, name: ps[0].name, color: ps[0].color, cpu: 0, team: 0 }]; render(); }
+  function netCard() {
+    if (!net) return h('div.tknet', null, h('div.tknettx', null, h('b', { text: 'Online mitspielen' }), h('small', { text: 'Freunde spielen vom Handy, Laptop oder PC mit: Link öffnen, Code eingeben, fertig. Dieses Gerät ist der Gastgeber und muss offen bleiben.' })),
+      h('button.btn', { disabled: netBusy, on: { click: openNet } }, icon('share'), h('span', { text: netBusy ? 'Verbinde …' : 'Online-Spiel öffnen' })));
+    const n = net.guests.size;
+    const copy = async () => { try { await navigator.clipboard.writeText(net.link); toast('Link kopiert'); } catch (e) { toast(net.link); } };
+    const share = async () => { try { await navigator.share({ title: 'Papierpanzer', text: `Spiel mit! Code: ${net.code}`, url: net.link }); } catch (e) { /* abgebrochen */ } };
+    return h('div.tknet.on', null,
+      h('div.tknetcode', null, h('small', { text: 'Code' }), h('b', { text: net.code })),
+      h('div.tknettx', null, h('b', { text: n ? `${n} online verbunden` : 'Warte auf Mitspieler …' }), h('small.tknetlink', { text: net.link.replace(/^https?:\/\//, '') }),
+        h('div.tknetbtns', null, navigator.share ? h('button.btn', { on: { click: share } }, icon('share'), h('span', { text: 'Teilen' })) : null, h('button.btn', { on: { click: copy } }, icon('page'), h('span', { text: 'Link kopieren' })), h('button.btn', { on: { click: closeNet } }, icon('close'), h('span', { text: 'Beenden' })))));
+  }
   let tab = store.get('tkHubTab', 'play');
 
   function render() {
@@ -73,8 +108,8 @@ export function tankHub(openFx, players, me) {
       list.append(h('div.tkrrow', null,
         h('span.gdot', { style: { background: r.color } }), h('b.tkrname', { text: r.name }),
         !r.cpu && Object.values(g.up).some(Boolean) ? h('span.tkuptag', { title: 'Hat Upgrades aus der Garage' }, icon('arup'), h('span', { text: String(Object.values(g.up).reduce((a, b) => a + b, 0)) })) : null,
-        mode.coop ? clsBtn(r) : null, solo ? null : typeBtn,
-        lob.roster.length > (solo ? 1 : 2) || (mode.coop && lob.roster.length > 1) ? h('button.icbtn.tkrdel', { 'aria-label': `${r.name} entfernen`, on: { click: () => { lob.roster.splice(k, 1); saveLob(); render(); } } }, icon('close')) : null));
+        mode.coop ? clsBtn(r) : null, solo ? null : r.net ? h('span.tkrnet', { text: 'Online' }) : typeBtn,
+        lob.roster.length > (solo ? 1 : 2) || (mode.coop && lob.roster.length > 1) ? h('button.icbtn.tkrdel', { 'aria-label': `${r.name} entfernen`, on: { click: () => { if (r.net && net) net.kick(r.net); lob.roster.splice(k, 1); saveLob(); render(); netLobby(); } } }, icon('close')) : null));
     });
     if (mode.rush) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#d8431c' } }), h('b.tkrname', { text: '3 Bosse' }), h('span.tkrnote', { text: 'Sandkönig, Sturmkönig, Lavakönig' })));
     else if (mode.waves) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#c0392b' } }), h('b.tkrname', { text: '5 Wellen' }), h('span.tkrnote', { text: 'Computer-Panzer, jede Welle stärker, am Ende der Riesenpanzer' })));
@@ -83,6 +118,7 @@ export function tankHub(openFx, players, me) {
       if (!bb) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#e0a106' } }), h('b.tkrname', { text: 'Riesenpanzer' }), h('span.tkrnote', { text: 'Computer, viel Leben, doppelte Munition' })));
     }
     body.append(list);
+    if (!solo) body.append(netCard());
     if (mode.coop && !mode.waves && lob.roster.some((r) => r.name === lob.opts.bossBy)) body.append(h('p.tksizehint', { text: `${lob.opts.bossBy} steuert den Riesenpanzer: viel Leben, 3 Aktionen pro Zug, dazu Schwarm-Angriff, Riesenkanone und Rammstoß. Alle anderen spielen zusammen gegen ihn. Zurück zum Computer-Boss: bei ${lob.opts.bossBy} eine andere Klasse wählen.` }));
     if (!solo && lob.roster.length < (mode.coop ? 7 : 8)) {
       const free = ps.filter((p) => !lob.roster.some((r) => r.name.toLowerCase() === p.name.toLowerCase()));
@@ -228,7 +264,7 @@ export function tankHub(openFx, players, me) {
   }
   function buildCfg(mode, mapId, weather, roster, opts) {
     const bb = mode.coop && !mode.waves ? roster.find((r) => r.name === opts.bossBy) : null;
-    const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: mode.castle || mode.ctf ? (r.team ? 1 : 0) : r.team ?? 0, cls: mode.coop ? r.cls || '' : '' }));
+    const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: mode.castle || mode.ctf ? (r.team ? 1 : 0) : r.team ?? 0, cls: mode.coop ? r.cls || '' : '', net: r.net || null }));
     if (bb) players.push({ name: bb.name, color: bb.color, cpu: bb.cpu ? Math.min(4, bb.cpu + 1) : 0, boss: true, team: 1, egg: !!opts.egg });
     else if (mode.castle) players.push({ name: 'Burg', color: '#4f7cff', cpu: 1, team: 0, castle: true });
     else if (mode.rush) { const cpu = Math.min(4, (opts.cpu || 2) + 1); [['Sandkönig', '#d9a441', 'sand'], ['Sturmkönig', '#3d7fd6', 'rain'], ['Lavakönig', '#d8431c', 'lava']].forEach(([name, color, bk]) => players.push({ name, color, cpu, boss: true, team: 1, foe: true, bk })); }
@@ -251,11 +287,15 @@ export function tankHub(openFx, players, me) {
       fx.stage.replaceChildren();
       const cfg = resume ? { ...resume.cfg, resume } : buildCfg(mode, lob.map, lob.weather, lob.roster, { ...lob.opts, egg });
       cfg.saveCtx = { kind: 'match', lob: JSON.parse(JSON.stringify(lob)) };
-      resume = null;
+      const online = !!(net && cfg.players.some((p) => p.net));
+      if (online) { cfg.net = net; cfg.noSave = true; }
+      resume = null; inMatch = true;
       const res = await battle(fx, cfg);
+      inMatch = false;
       if (!res || fx.signal.aborted) return;
       if (res.solo) { const old = store.get('tkTargetBest', 0), rec = res.solo.all && (!old || res.solo.shots < old); if (rec) store.set('tkTargetBest', res.solo.shots); res.rec = rec; res.old = old; if (res.solo.all) try { recordScore('tanksTargets', lob.roster[0], res.solo.shots, true); } catch (e) { /* egal */ } }
-      else if (lob.ranked !== false) { recordLadder(res.ranking); recordProfiles(res); }
+      else if (lob.ranked !== false && !online) { recordLadder(res.ranking); recordProfiles(res); }
+      if (online) net.broadcast({ t: 'res', txt: res.ranking[0] ? (res.ranking[0].tie ? 'Unentschieden' : res.ranking[0].name) : '' });
       const next = await resultCard(res, mode);
       if (next !== 'again') { render(); return; }
     }

@@ -463,7 +463,8 @@ export function battle(fx, cfg) {
     const mmRect = () => { const w = Math.min(C.cw - 24, 420), hh = 30; return { x: (C.cw - w) / 2, y: oy + THL * 0 + TH * U - hh - 8, w, h: hh }; };
     const cur = () => T[turn];
     const human = () => !cur().cpu;
-    const canAct = () => phase === 'aim' && human() && !over;
+    let netNow = null, netL = 0, netR = 0;   // Online: Eingaben eines Gastes (netNow = gerade handelnder Gast)
+    const canAct = () => phase === 'aim' && human() && !over && (!cur().p.net || netNow === cur().p.net);
     const armOf = (t) => t.ars || arsenal;
     const dashGone = (t, id) => W[id].dash && t.dashT === turnsDone;
     const avail = (t) => (mode.id === 'lotto' ? [t.lotto || 'ball'] : armOf(t).filter((id) => t.ammo[id] > 0 && !dashGone(t, id)));
@@ -486,7 +487,7 @@ export function battle(fx, cfg) {
       fuelV.textContent = O.fuel >= 99 ? '∞' : String(Math.max(0, Math.round(t.fuel)));
       fuelBar.firstChild.style.width = `${clamp(t.fuel / t.fuelMax * 100, 0, 100)}%`;
       ctrl.style.setProperty('--pc', t.p.color);
-      tip.textContent = (canAct() && t.shots > 1 ? `Aktion ${t.actN + 1} von ${t.shots}. ` : '') + (!human() ? `${t.p.name} (Computer) ist dran …` : phase === 'paint' ? 'Mit Stift oder Finger malen: Rot wird abgebaut, Grün wird gebaut. Nur im Kreis.' : phase !== 'aim' ? '' : t.fuel > 0 ? 'Pfeile halten oder Panzer ziehen: fahren. Aufs Feld tippen: zielen.' : 'Sprit leer. Aufs Feld tippen: zielen, dann Feuer!');
+      tip.textContent = (canAct() && t.shots > 1 ? `Aktion ${t.actN + 1} von ${t.shots}. ` : '') + (t.p.net && !over ? `${t.p.name} (online) ist dran …` : !human() ? `${t.p.name} (Computer) ist dran …` : phase === 'paint' ? 'Mit Stift oder Finger malen: Rot wird abgebaut, Grün wird gebaut. Nur im Kreis.' : phase !== 'aim' ? '' : t.fuel > 0 ? 'Pfeile halten oder Panzer ziehen: fahren. Aufs Feld tippen: zielen.' : 'Sprit leer. Aufs Feld tippen: zielen, dann Feuer!');
       const lead = leader();
       plEls.forEach((e, k) => {
         const q = T[k];
@@ -578,7 +579,7 @@ export function battle(fx, cfg) {
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKey);
     const timers = new Set();
     const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); if (!fx.signal.aborted) fn(); }, ms); timers.add(id); };
-    const cleanup = () => { cancelAnimationFrame(raf); C.ro.disconnect(); timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); if (typeof window !== 'undefined' && window.__tk && window.__tk.T === T) window.__tk = null; };
+    const cleanup = () => { if (cfg.net) try { cfg.net.detach(); } catch (e) { /* egal */ } cancelAnimationFrame(raf); C.ro.disconnect(); timers.forEach(clearTimeout); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey); if (typeof window !== 'undefined' && window.__tk && window.__tk.T === T) window.__tk = null; };
     fx.signal.addEventListener('abort', () => { cleanup(); if (!resultSent) { resultSent = true; resolve(null); } });
 
     // ---------- Fahren ----------
@@ -2174,7 +2175,7 @@ export function battle(fx, cfg) {
         t.dead = false; t.hp = t.hpMax; t.x = flatSpot(nx, 60, t); t.y = gAt(t.x); t.fallFrom = null; t.vy = 0;
         pop(t.x, t.y - 70, 'Wieder da!', t.p.color); sparkle(t.x, t.y - 20, t.p.color);
       }
-      newWind(); phase = 'aim'; camHold = 0;
+      newWind(); phase = 'aim'; camHold = 0; netL = netR = 0;
       t.fuel = Math.max(t.fuel, t.fuelMax); t.cloak = t.smokeR > 0 ? 1 : 0; t.rage = 0; t.dashed = false; { const cr = t.cls && CLS[t.cls]; if (cr && cr.shReg && !t.dead) t.shield = Math.max(t.shield, Math.min(cr.shield || 30, t.shield + cr.shReg)); } t.usedEx = false; t.scope = false; t.chute = false; t.actN = 0; t.turFired = false;
       if (t.cls === 'rocket' && !t.dead && (t.turns + 1) % 2 === 0 && !(t.ammo.mega > 0)) { t.ammo.mega = 1; later(() => pop(t.x, t.y - 100, 'Fette Rakete bereit!', '#ff5a3c'), 600); }
       if (mode.id === 'lotto') { const pool = arsenal.filter((id) => !['tele', 'heal'].includes(id)); t.lotto = pool[(R() * pool.length) | 0]; t.w = t.lotto; }
@@ -3124,7 +3125,7 @@ export function battle(fx, cfg) {
       if (phase === 'aim' && !over) {
         const t = cur();
         if (human()) {
-          let dir = keyR - keyL;
+          let dir = t.p.net ? netR - netL : keyR - keyL;
           if (dragX != null && Math.abs(dragX - t.x) > 3) dir = Math.sign(dragX - t.x);
           if (dir) { const f0 = t.fuel; drive(t, dir, dt); if (Math.round(f0) !== Math.round(t.fuel)) syncCtrl(); }
           if (O.timer && timeLeft > 0) { const t0 = timeLeft; timeLeft -= dt; timerEl.textContent = `${Math.max(0, Math.ceil(timeLeft))} s`; timerEl.classList.toggle('low', timeLeft < 10); if (O.timer > 10 && t0 > 10 && timeLeft <= 10 && human()) { msg = 'Noch 10 Sekunden!'; msgT = 1; } if (timeLeft <= 0) { if (human()) { msg = 'Zeit um! Zug vorbei'; msgT = 1.4; endActs(); askTimer(); } else shoot(); } }   // Zeit um: Mensch verliert den Zug (kein Zufallsschuss)
@@ -3495,6 +3496,42 @@ export function battle(fx, cfg) {
     syncCtrl();
     saveGame(false);
     if (!human()) later(cpuTurn, 1300);
+    // ---------- Online (Gäste per Code) ----------
+    function netState() {
+      const t = cur(), lot = mode.id === 'lotto';
+      return {
+        crop: [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, TH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
+        turn: t.p.name, turnNet: t.p.net || null, color: t.p.color, phase, over, msg: msgT > 0.05 ? msg : '',
+        info: `${infoTop.textContent} · ${infoSub.textContent}`, ang: Math.round(t.ang), pow: Math.round(t.pow), lo: angLo(t), w: t.w, wn: W[t.w].name,
+        weps: (lot ? [t.w] : armOf(t)).map((id) => [id, W[id].name, dashGone(t, id) ? 0 : t.ammo[id] === Infinity ? -1 : t.ammo[id] ?? 0]),
+        ex: EXTRAS.map((e, k) => [e.name, t.ex[k], !t.ex[k] || t.usedEx || (e.id === 'fuel' && O.fuel >= 99) ? 1 : 0]),
+        dw: t.bt !== turnsDone && !t.boss ? 1 : 0, fuel: O.fuel >= 99 ? -1 : Math.max(0, Math.round(t.fuel)), fuelMax: Math.round(t.fuelMax),
+        act: t.shots > 1 ? `Aktion ${t.actN + 1} von ${t.shots}` : '', canEnd: t.shots > 1 && t.actN > 0 ? 1 : 0, timer: O.timer && phase === 'aim' ? Math.max(0, Math.ceil(timeLeft)) : 0,
+        pl: T.filter((q) => !q.off).map((q) => [q.p.name, q.p.color, Math.round(clamp(q.hp / q.hpMax, 0, 1) * 100), q.dead ? 1 : 0, q === t ? 1 : 0]),
+      };
+    }
+    function netAct(id, a) {
+      const t = cur(); if (over || !a || t.p.net !== id) return;
+      if (a.t === 'drive') { netL = a.d < 0 ? 1 : 0; netR = a.d > 0 ? 1 : 0; return; }
+      netNow = id;
+      try {
+        if (!canAct()) return;
+        if (a.t === 'ang') t.ang = clamp(+a.v || 0, angLo(t), 180 - angLo(t));
+        else if (a.t === 'pow') t.pow = clamp(+a.v || 10, 10, 100);
+        else if (a.t === 'w') { if (avail(t).includes(a.id)) t.w = a.id; }
+        else if (a.t === 'aim') aimAt([(clamp(+a.x, 0, 1) * C.cw - ox) / U + camX, (clamp(+a.y, 0, 1) * C.ch - oy) / U]);
+        else if (a.t === 'fire') { netL = netR = 0; shoot(); return; }
+        else if (a.t === 'ex') { useExtra(t, a.k | 0); return; }
+        else if (a.t === 'end') { if (t.shots > 1 && t.actN > 0) endActs(); return; }
+        else if (a.t === 'dw') { if (t.bt !== turnsDone && ['path', 'bunker', 'wall'].includes(a.kind)) startBuild(t, a.kind); return; }
+        syncCtrl();
+      } finally { netNow = null; }
+    }
+    function netLeave(id) {
+      for (const q of T) if (q.p.net === id) { q.p = { ...q.p, net: null }; q.cpu = 2; pop(q.x, q.y - 90, 'Verbindung weg: Computer übernimmt', q.p.color); if (q === cur() && phase === 'aim' && !over) { netL = netR = 0; later(cpuTurn, 700); } }
+      syncCtrl();
+    }
+    if (cfg.net) { let st = null; try { st = C.cv.captureStream ? C.cv.captureStream(30) : null; } catch (e) { st = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
     if (typeof window !== 'undefined') window.__tk = { bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
