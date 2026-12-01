@@ -169,9 +169,10 @@ export function tankHub(openFx, players, me, auto = null) {
       if (mode.teams) {
         body.append(h('h3.tksec', { text: 'Teams' }));
         if (mode.castle) body.append(h('p.tksizehint', { text: 'Blau verteidigt die Burg, Rot greift an.' }));
+        if (mode.fort) body.append(h('p.tksizehint', { text: 'Blau gegen Rot, jedes Team hat eine Festung. Der erste Mensch im Team sucht den Platz aus.' }));
         if (mode.ctf) body.append(h('p.tksizehint', { text: 'Zwei Teams, jedes hat eine Basis mit Flagge.' }));
         body.append(h('div.tkroster', null, ...lob.roster.map((r) => h('div.tkrrow', null, h('span.gdot', { style: { background: r.color } }), h('b.tkrname', { text: r.name }),
-          h('div.tkteams', null, ...TEAM_NAMES.slice(0, mode.castle || mode.ctf ? 2 : 4).map((tn, ti) => h('button' + ((r.team ?? 0) === ti ? '.on' : ''), { style: { '--tc': TEAM_COL[ti] }, 'aria-label': `Team ${tn}`, title: `Team ${tn}`, on: { click: () => { r.team = ti; saveLob(); render(); } } }, h('i'), h('span', { text: tn }))))))));
+          h('div.tkteams', null, ...TEAM_NAMES.slice(0, mode.castle || mode.ctf || mode.fort ? 2 : 4).map((tn, ti) => h('button' + ((r.team ?? 0) === ti ? '.on' : ''), { style: { '--tc': TEAM_COL[ti] }, 'aria-label': `Team ${tn}`, title: `Team ${tn}`, on: { click: () => { r.team = ti; saveLob(); render(); } } }, h('i'), h('span', { text: tn }))))))));
         body.append(h('h3.tksec', { text: 'Optionen' }));
       }
     // Optionen
@@ -245,6 +246,7 @@ export function tankHub(openFx, players, me, auto = null) {
     if (m.coop) { const bb = lob.roster.find((r) => r.name === lob.opts.bossBy); if (bb) return lob.roster.length >= 2 ? '' : 'Gegen den Spieler-Boss braucht es mindestens einen weiteren Panzer.'; return lob.roster.length >= 1 && lob.roster.some((r) => !r.cpu) ? '' : 'Mindestens ein Mensch muss mitspielen.'; }
     if (lob.roster.length < 2) return 'Mindestens zwei Panzer.';
     if (m.ctf && (!lob.roster.some((r) => !r.team) || !lob.roster.some((r) => r.team))) return 'Mindestens ein Panzer in Blau und einer in Rot.';
+    if (m.fort && (!lob.roster.some((r) => !r.team) || !lob.roster.some((r) => r.team))) return 'Mindestens ein Panzer in Blau und einer in Rot.';
     if (m.castle && (!lob.roster.some((r) => !r.team) || !lob.roster.some((r) => r.team))) return 'Mindestens ein Panzer in Blau (verteidigt) und einer in Rot (greift an).';
     if (m.teams && new Set(lob.roster.map((r) => r.team || 0)).size < 2) return 'Verteil die Spieler auf mindestens zwei Teams.';
     if (!lob.roster.some((r) => !r.cpu)) return '';
@@ -264,9 +266,10 @@ export function tankHub(openFx, players, me, auto = null) {
   }
   function buildCfg(mode, mapId, weather, roster, opts) {
     const bb = mode.coop && !mode.waves ? roster.find((r) => r.name === opts.bossBy) : null;
-    const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: mode.castle || mode.ctf ? (r.team ? 1 : 0) : r.team ?? 0, cls: mode.coop ? r.cls || '' : '', net: r.net || null }));
+    const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: mode.castle || mode.ctf || mode.fort ? (r.team ? 1 : 0) : r.team ?? 0, cls: mode.coop ? r.cls || '' : '', net: r.net || null }));
     if (bb) players.push({ name: bb.name, color: bb.color, cpu: bb.cpu ? Math.min(4, bb.cpu + 1) : 0, boss: true, team: 1, egg: !!opts.egg });
     else if (mode.castle) players.push({ name: 'Burg', color: '#4f7cff', cpu: 1, team: 0, castle: true });
+    else if (mode.fort) players.push({ name: 'Festung Blau', color: '#4f7cff', cpu: 1, team: 0, castle: true }, { name: 'Festung Rot', color: '#e0483e', cpu: 1, team: 1, castle: true });
     else if (mode.rush) { const cpu = Math.min(4, (opts.cpu || 2) + 1); [['Sandkönig', '#d9a441', 'sand'], ['Sturmkönig', '#3d7fd6', 'rain'], ['Lavakönig', '#d8431c', 'lava']].forEach(([name, color, bk]) => players.push({ name, color, cpu, boss: true, team: 1, foe: true, bk })); }
     else if (mode.waves) {   // Wellen-Überleben: Gegner-Vorrat, wird pro Welle neu ins Spiel geholt
       const n = Math.min(5, 2 + players.length), cpu = Math.min(4, opts.cpu || 2), nm = ['Rost', 'Krawall', 'Schrott', 'Brummer', 'Rabauke'], col = ['#c0392b', '#8e44ad', '#d35400', '#7f8c8d', '#a93226'];
@@ -317,6 +320,7 @@ export function tankHub(openFx, players, me, auto = null) {
       let title, sub = '';
       if (res.solo) { title = res.solo.all ? `${res.solo.shots} Schüsse` : `${res.solo.hit} von 7 Scheiben`; sub = res.solo.all ? (res.rec ? (res.old ? `Neuer Rekord! Vorher ${res.old}.` : 'Dein erster Rekord.') : `Rekord: ${res.old} Schüsse`) : 'Nicht alle getroffen. Nochmal?'; }
       else if (w0.tie) title = 'Unentschieden';
+      else if (mode.fort) { title = w0.team === 0 ? 'Blau gewinnt!' : 'Rot gewinnt!'; sub = 'Festungskrieg'; }
       else if (mode.castle) { title = w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!'; sub = w0.team === 0 ? 'Team Blau hat die Burg verteidigt.' : 'Team Rot hat die Burg erobert.'; }
       else if (mode.rush) { const bn = ['Sandkönig', 'Sturmkönig', 'Lavakönig'][(res.wave || 1) - 1] || 'Der Boss'; title = w0.team === 0 ? 'Alle Bosse besiegt!' : `${bn} war zu stark`; sub = w0.team === 0 ? 'Sandkönig, Sturmkönig und Lavakönig sind Geschichte.' : `Besiegt: ${Math.max(0, (res.wave || 1) - 1)} von 3 Bossen.`; }
       else if (mode.waves) { title = w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${res.wave || '?'} war zu stark`; sub = w0.team === 0 ? 'Das Team hat alle 5 Wellen und den Riesenpanzer geschafft.' : `Geschafft: ${Math.max(0, (res.wave || 1) - 1)} von 5 Wellen.`; }
