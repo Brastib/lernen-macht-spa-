@@ -95,8 +95,11 @@ function editStats(id, fn) {
 }
 const bump = (map, game, f) => { const r = map[game] = map[game] || { w: 0, d: 0, l: 0 }; r[f]++; };
 // Duell zwischen zwei Menschen. res.w: 0 = A gewinnt, 1 = B gewinnt, null = unentschieden.
+export const recEvents = new EventTarget();   // Online-Zentrale hört mit (Ergebnis an Online-Gäste schicken)
+const emit = (type, detail) => { try { recEvents.dispatchEvent(new CustomEvent(type, { detail })); } catch (e) { /* egal */ } };
 export function recordDuel(game, A, B, res) {
   if (!res || !A || !B) return;
+  emit('duel', { game, A, B, res });
   const idOf = (p) => (p.guest ? null : p.id || (findProfile(p.name) || {}).id);
   const a = idOf(A), b = idOf(B);
   const fa = res.w == null ? 'd' : res.w ? 'l' : 'w', fb = res.w == null ? 'd' : res.w ? 'w' : 'l';
@@ -126,6 +129,11 @@ export function totals(id) {
   for (const r of Object.values(s.cpu)) { t.cw += r.w; t.cd += r.d; t.cl += r.l; }
   t.n = t.w + t.d + t.l;
   return t;
+}
+// Ergebnis eines Online-Spiels beim Gast eintragen (f = 'w' | 'd' | 'l', cpu = gegen Bot)
+export function recordFor(id, game, f, cpu = false) {
+  if (!['w', 'd', 'l'].includes(f)) return;
+  editStats(id, (s) => { bump(cpu ? s.cpu : s.games, game, f); s.online = (s.online || 0) + 1; });
 }
 export function clearStats() { store.set(SKEY, {}); }
 

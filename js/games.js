@@ -103,6 +103,12 @@ export async function renderGames(ctx) {
   const view = $('view');
   view.textContent = '';
 
+  // Online-Spielezentrale
+  view.append(h('div.ghero.zhero', null,
+    h('span.gheroic', null, icon('user')),
+    h('div.gherotx', null, h('b', { text: 'Spielezentrale online' }), h('small', { text: 'Dein Profil, Freunde, Spielersuche und Rangliste. Freunde spielen am Handy oder PC mit.' })),
+    h('button.btn.primary', { text: 'Öffnen', on: { click: () => ctx.go({ view: 'zentrale' }) } })));
+
   // Spielerprofile: feste Spieler, die man in jedem Spiel auswählt
   {
     const ps = players();
@@ -376,7 +382,7 @@ async function me(title) {
   const r = await pickPlayers({ title: `${title}: Wer spielt?`, min: 1, max: 1, key: 'solo' });
   return r && r[0];
 }
-const CPU = { name: 'Computer', color: '#8a8f98' };
+const CPU0 = { name: 'Computer', color: '#8a8f98' };
 // Rekord-Spiele: Windflug und Papierflieger allein
 const SOLO = {
   wind: { title: 'Windflug', key: 'gWindBest', run: (fx, p) => windflug(fx, p, null), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
@@ -401,8 +407,8 @@ const SOLO = {
   pick: { title: 'Stiftezupfen', key: 'gPickBest', run: (fx, p) => import('./p9.js').then((m) => m.pickup(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
   plane: { title: 'Papierflieger', get key() { const w = store.get('gPlaneWorld', 'desk'); return w === 'free' ? 'gPlaneBest' : 'gPlaneBest_' + w; }, run: (fx, p) => planeDuel(fx, p, null), fmt: (x) => x.toFixed(1).replace('.', ',') + ' m' },
 };
-async function soloScore(k) {
-  const g = SOLO[k], p = await me(g.title);
+async function soloScore(k, p0) {
+  const g = SOLO[k], p = p0 || await me(g.title);
   if (!p) return;
   const fx = openFx(g.title, `${p.name} · allein`);
   for (;;) {
@@ -427,10 +433,10 @@ async function soloScore(k) {
 // Gegen den Computer (Tic-Tac-Toe, Strichkampf, Mauerlauf)
 function openTankHub() { import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' })); }
 export function openTankHubWith(auto) { return import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' }, auto)); }
-async function vsCpu(k) {
-  const g = GAMES[k], p = await me(g.name);
+async function vsCpu(k, p0, cpu0) {
+  const g = GAMES[k], p = p0 || await me(g.name), CPU = cpu0 || CPU0;
   if (!p) return;
-  const fx = openFx(g.name, `${p.name} gegen den Computer`);
+  const fx = openFx(g.name, `${p.name} gegen ${cpu0 ? cpu0.name : 'den Computer'}`);
   if (k === 'arena') {   // Computer bekommt jedes Mal eine zufällige fertige Waffe, man kann sie in der Vorbereitung ändern
     const { PRESET_IDS } = await import('./weapons.js');
     try { const all = JSON.parse(localStorage.getItem('gFighters') || '{}'); const c = all.computer || {}; c.weap = { preset: PRESET_IDS[(Math.random() * PRESET_IDS.length) | 0] }; all.computer = c; localStorage.setItem('gFighters', JSON.stringify(all)); } catch (e) { /* egal */ }
@@ -445,15 +451,15 @@ async function vsCpu(k) {
     if (next !== 'again') { fx.close(); return; }
   }
 }
-async function soloStack() {
-  const p = await me('Hochstapler');
+async function soloStack(p0) {
+  const p = p0 || await me('Hochstapler');
   if (!p) return;
   const fx = openFx('Hochstapler', `${p.name} · so hoch wie möglich`);
   const m = await import('./stack.js');
   await m.stackSolo(fx, p, (score) => recordScore('stack', p, score));
 }
-async function soloChess() {
-  const p = await me('Schach');
+async function soloChess(p0) {
+  const p = p0 || await me('Schach');
   if (!p) return;
   const lv = await sheet('Schach gegen Computer', (body, close) => {
     let level = store.get('gChessLv', 2), color = 'w';
@@ -484,7 +490,7 @@ async function soloChess() {
 }
 
 // ---------- Spielfenster ----------
-function openFx(title, sub) {
+export function openFx(title, sub) {
   const ac = new AbortController();
   let onClose = null;
   const stage = h('div.gstage');
@@ -874,3 +880,13 @@ registerGames({
   names: Object.fromEntries(Object.entries(GAMES).map(([k, g]) => [k, { name: g.name, icon: g.icon }])),
   fmt: { ...Object.fromEntries(Object.entries(SOLO).map(([k, g]) => [k, g.fmt])), stack: (x) => `${x} ${x === 1 ? 'Block' : 'Blöcke'}` },
 });
+
+// ---------- für die Online-Spielezentrale (js/zentrale.js) ----------
+export const CPU_GAMES = ['ttt', 'arena', 'wall', 'four', 'boxes', 'pong', 'hockey', 'trail', 'ships', 'kick', 'bombs', 'sumo', 'space', 'dame', 'muehle', 'erasers', 'kart', 'memo', 'pick', 'chess'];
+export const zentraleApi = {
+  duel: (k, A, B) => runDuel(k, A, B, {}),
+  cpu: (k, p, bot) => (k === 'chess' ? soloChess(p) : vsCpu(k, p, bot)),
+  solo: (k, p) => (k === 'stack' ? soloStack(p) : soloScore(k, p)),
+  hasSolo: (k) => k === 'stack' || !!SOLO[k],
+  tanks: () => openTankHub(),
+};

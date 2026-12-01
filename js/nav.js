@@ -51,6 +51,7 @@ export function features(a) {
     { id: 'dictcheck', area: 'Werkzeuge', name: 'Text prüfen', ic: 'search', kw: 'rechtschreibung fehler duden deutsch englisch spelling korrektur', run: () => { try { localStorage.setItem('dictMode', '"check"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
     { id: 'autocorrect', area: 'Einstellungen', name: 'Autokorrektur', ic: 'check', kw: 'rechtschreibung korrektur ausschalten einschalten deutsch englisch duden', run: () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
     { id: 'code', area: 'Werkzeuge', name: 'Programmieren', ic: 'code', kw: 'code python lua web', run: () => a.go({ view: 'code' }) },
+    { id: 'zentrale', area: 'Spiele', name: 'Spielezentrale online', ic: 'user', kw: 'online freunde lobby spielersuche rangliste scoreboard profil', run: () => a.go({ view: 'zentrale' }) },
     { id: 'games', area: 'Spiele', name: 'Alle Spiele', ic: 'game', kw: 'games spielen pause turnier', run: () => a.go({ view: 'games' }) },
     { id: 'backup', area: 'Einstellungen', name: 'Sicherung', ic: 'save', kw: 'backup speichern wiederherstellen', run: a.backup },
     { id: 'theme', area: 'Einstellungen', name: 'Darstellung', ic: 'moon', kw: 'hell dunkel dark mode', run: a.theme },
