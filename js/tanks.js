@@ -1756,6 +1756,12 @@ export function battle(fx, cfg) {
       if (top >= hazardY() - 2 || top >= TH) return; const gy = Math.floor(top / GC) - 1; if (gy < 0 || G[gy * GW + gx]) return;
       G[gy * GW + gx] = WAT; grainsOn = true; if (gy < wTop[gx]) wTop[gx] = gy; gMark(gx, gy); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
     }
+    // Sand direkt aufs Gelände legen (Sandsturm: viel Sand, ohne die Flug-Körner-Grenze)
+    function placeSand(px) {
+      const gx = clamp(Math.floor(px / GC), 1, GW - 2), cx = gx * GC + 1.5, top = Math.min(gAt(cx), wTop[gx] < GH ? wTop[gx] * GC : Infinity);
+      if (top >= TH) return; const gy = Math.floor(top / GC) - 1; if (gy < 1 || G[gy * GW + gx]) return;
+      G[gy * GW + gx] = 1 + ((Math.random() * 4) | 0); grainsOn = true; gMark(gx, gy); gTopCol(gx); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+    }
     function treeHeal(tr, amt) {
       for (const t of T) if (!t.dead && tr.o && !isFoe(tr.o, t) && Math.abs(t.x - tr.x) < W.tree.r) { const add = Math.min(t.hpMax - t.hp, amt); if (add > 0) { t.hp += add; dirty = true; pop(t.x, t.y - 70, `+${add}`, '#2f9e5b'); sparkle(t.x, t.y - 20, '#2fbf71'); } }
     }
@@ -3004,7 +3010,7 @@ export function battle(fx, cfg) {
       // Sandsturm und Sandtornado
       for (const st of storms) {
         st.t += dt; const blow = st.t < st.life - 0.5;
-        const z = st.z || 1; if (blow) { st.acc += dt * 330 * (st.k || 1); while (st.acc >= 1) { st.acc--; const px = st.x + (R() - 0.5) * 340 * z - wind * 14; sandSpray(px, Math.min(gAt(px), TH) - 150 - R() * 170, wind * 26 + (R() - 0.5) * 140, 60 + R() * 90); } }
+        const z = st.z || 1; if (blow) { st.dep = (st.dep || 0) + dt * 330 * (st.k || 1) * 0.9; while (st.dep >= 1) { st.dep--; placeSand(st.x + (R() - 0.5) * 340 * z * (0.6 + 0.4 * R())); } st.acc += dt * 330 * z; while (st.acc >= 1) { st.acc--; const px = st.x + (R() - 0.5) * 340 * z - wind * 14; sandSpray(px, Math.min(gAt(px), TH) - 150 - R() * 170, wind * 26 + (R() - 0.5) * 140, 60 + R() * 90); } }
         st.cd -= dt;
         if (blow && st.t > 0.35 && st.cd <= 0) { st.cd = 0.3; for (const t of T) { if (t.dead || Math.abs(t.x - st.x) > 175 * z || t.y < gAt(st.x) - 260 * z) continue; const cap = (st.z || 1) >= 4 ? 40 : 26, u = st.hit.get(t) || 0; if (u >= cap) continue; const d = Math.min(4, cap - u); st.hit.set(t, u + d); dealDamage(t, d, st.o, st.w); t.hurt = Math.max(t.hurt, 0.4); if (!u) pop(t.x, t.y - 70, 'Sand im Getriebe!', '#c08a2e'); } }
       }
