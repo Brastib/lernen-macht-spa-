@@ -1,6 +1,7 @@
 // Chemie-Kurs: Lernpfad wie eine Sprach-App. Kurze Erklärung → Antipp-Fragen mit sofortigem Feedback.
 // Fortschritt in localStorage (chemCourse). Falsche Fragen kommen am Ende der Lektion noch einmal.
 import { h } from './ui.js';
+import { EXTRA } from './chemcourse2.js';
 
 const KEY = 'chemCourse';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || { done: {}, xp: 0 }; } catch { return { done: {}, xp: 0 }; } };
@@ -195,8 +196,19 @@ const UNITS = [
   ] },
 ];
 
+for (const [ui, ls] of Object.entries(EXTRA)) UNITS[ui].lessons.push(...ls);
+UNITS.forEach((u) => u.lessons.forEach((l) => l.qs.forEach((q, i) => { q.k = l.id + ':' + i; })));
 const ALL = UNITS.flatMap((u, ui) => u.lessons.map((l, li) => ({ ...l, unit: ui, color: u.color })));
-const FINAL = { id: 'final', t: 'Abschluss-Test', color: '#1f2a44', learn: ['Jetzt kommt alles gemischt – wie in der Arbeit. 15 Fragen aus allen Lektionen. Du schaffst das!'], final: true };
+const FINAL = { id: 'final', t: 'Abschluss-Test', color: '#1f2a44', learn: ['Jetzt kommt alles gemischt – wie in der Arbeit. 15 Fragen aus allen Lektionen. Du schaffst das!'], pick: () => shuffle(ALL.flatMap((x) => x.qs)).slice(0, 15) };
+const unitQs = (ui) => ALL.filter((x) => x.unit === ui).flatMap((x) => x.qs);
+const QBYKEY = () => new Map(ALL.flatMap((x) => x.qs).map((q) => [q.k, q]));
+const TRAIN = [
+  { id: 't-fehler', t: 'Meine Fehler', color: '#e0453a', learn: ['Hier kommen genau die Fragen, die du schon mal falsch hattest. Jede, die du jetzt richtig beantwortest, verschwindet aus der Liste.'], pick: () => { const m = QBYKEY(); return shuffle((load().wrong || []).map((k) => m.get(k)).filter(Boolean)).slice(0, 15); } },
+  { id: 't-alk', t: 'Schnelltest Alkane', color: '#16a37f', learn: ['10 gemischte Fragen zu Alkanen.'], pick: () => shuffle(unitQs(1)).slice(0, 10) },
+  { id: 't-rx', t: 'Schnelltest Redox & Strom', color: '#e0812a', learn: ['10 gemischte Fragen zu Redox, Zellen, Elektrolyse.'], pick: () => shuffle(unitQs(2)).slice(0, 10) },
+  { id: 't-sz', t: 'Schnelltest Salze', color: '#c2417f', learn: ['10 gemischte Fragen zu Salzen.'], pick: () => shuffle(unitQs(3)).slice(0, 10) },
+  { id: 't-probe', t: 'Probetest (20 Fragen)', color: '#1f2a44', learn: ['Wie eine kleine Klassenarbeit: 20 Fragen aus allem. Jedes Mal andere Fragen!'], pick: () => shuffle(ALL.flatMap((x) => x.qs)).slice(0, 20) },
+];
 
 const html = (tag, markup) => { const e = h(tag); e.innerHTML = markup; return e; };
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -243,6 +255,17 @@ function css() {
 .cc-go.red{background:#e0453a;box-shadow:0 5px 0 #a8342b}
 .cc-end{text-align:center;max-width:520px;margin:auto}
 .cc-end .big{font-size:64px}
+.cc-train{max-width:560px;margin:6px auto 10px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cc-tbtn{min-height:62px;border:0;border-radius:16px;color:#fff;font:inherit;font-weight:700;font-size:16px;padding:10px 12px;text-align:left;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.cc-tbtn small{display:block;font-weight:500;font-size:13px;opacity:.9}
+.cc-in{width:100%;max-width:620px;font:inherit;font-size:24px;padding:16px 18px;border-radius:16px;border:2px solid var(--line,rgba(0,0,0,.15));background:var(--surface,#fff);color:inherit}
+.cc-in.ok{border-color:#2fb36b}.cc-in.bad{border-color:#e0453a}
+.cc-hint{width:100%;max-width:620px;font-size:14px;color:var(--muted,#888);margin-top:8px}
+.cc-row{width:100%;max-width:620px;min-height:70px;border-bottom:2px solid var(--line,rgba(0,0,0,.15));display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;margin-bottom:18px}
+.cc-row.ok{border-color:#2fb36b}.cc-row.bad{border-color:#e0453a}
+.cc-bank{width:100%;max-width:620px;display:flex;flex-wrap:wrap;gap:10px}
+.cc-tile{min-height:52px;min-width:52px;padding:8px 16px;border-radius:14px;border:2px solid var(--line,rgba(0,0,0,.15));border-bottom-width:4px;background:var(--surface,#fff);color:inherit;font:inherit;font-weight:650;font-size:20px}
+.cc-tile.used{visibility:hidden}
 .cc-reset{margin:26px auto 0;display:block;border:0;background:none;color:var(--muted,#888);font:inherit;font-size:14px;text-decoration:underline}
 `;
   document.head.append(s);
@@ -269,17 +292,21 @@ function openPath() {
   shell(null, h('div.cc-tt', { text: 'Chemie-Kurs' }));
   root.firstChild.append(h('div.cc-xp', { text: `⚡ ${st.xp} XP` }));
   const sc = h('div.cc-scroll');
-  let open = true, idx = 0;
+  let prevDone = true, idx = 0;
   const node = (l, label) => {
     const done = st.done[l.id];
-    const avail = open;
-    if (!done) open = false;
+    const avail = !!done || prevDone;
+    prevDone = !!done;
     const side = [0, 60, 90, 60, 0, -60, -90, -60][idx++ % 8];
     return h('button.cc-node' + (avail ? '' : '.lock'), { style: { transform: `translateX(${side}px)` }, on: { click: () => (avail ? startLesson(l) : null) } },
       h('div.cc-dot', { style: { background: l.color }, text: done ? '✓' : avail ? '★' : '🔒' }),
       h('div.cc-lab', { text: label || l.t }),
       h('div.cc-stars', { text: done ? '★'.repeat(done) + '☆'.repeat(3 - done) : '' }));
   };
+  const nw = (st.wrong || []).length;
+  sc.append(h('div.cc-unit', { style: { background: '#1f2a44' } }, 'Training', h('small', { text: 'Immer offen – für die Wiederholung' })));
+  sc.append(h('div.cc-train', null, ...TRAIN.filter((t) => t.id !== 't-fehler' || nw).map((t) => h('button.cc-tbtn', { style: { background: t.color }, on: { click: () => startLesson(t) } },
+    t.id === 't-fehler' ? `Meine Fehler (${nw})` : t.t, h('small', { text: st.done[t.id] ? '★'.repeat(st.done[t.id]) + '☆'.repeat(3 - st.done[t.id]) : 'noch nicht gemacht' })))));
   UNITS.forEach((u) => {
     sc.append(h('div.cc-unit', { style: { background: u.color } }, u.name, h('small', { text: `${u.lessons.length} Lektionen` })));
     const p = h('div.cc-path');
@@ -288,16 +315,17 @@ function openPath() {
   });
   sc.append(h('div.cc-unit', { style: { background: FINAL.color } }, 'Abschluss', h('small', { text: 'Alles gemischt' })));
   sc.append(h('div.cc-path', null, node(FINAL)));
-  sc.append(h('button.cc-reset', { text: 'Fortschritt zurücksetzen', on: { click: () => { if (confirm('Fortschritt im Chemie-Kurs löschen?')) { save({ done: {}, xp: 0 }); openPath(); } } } }));
+  sc.append(h('button.cc-reset', { text: 'Fortschritt zurücksetzen', on: { click: () => { if (confirm('Fortschritt im Chemie-Kurs löschen?')) { save({ done: {}, xp: 0, wrong: [] }); openPath(); } } } }));
   root.append(sc);
   // zur ersten offenen Lektion scrollen
-  setTimeout(() => { const n = [...sc.querySelectorAll('.cc-node')].find((x, i, a) => !a[i + 1] || a[i + 1].classList.contains('lock')); n?.scrollIntoView({ block: 'center' }); }, 30);
+  setTimeout(() => { const n = [...sc.querySelectorAll('.cc-node')].find((x) => x.querySelector('.cc-dot')?.textContent === '★'); n?.scrollIntoView({ block: 'center' }); }, 30);
 }
 
 function startLesson(l) {
-  const qs = l.final ? shuffle(ALL.flatMap((x) => x.qs)).slice(0, 15) : shuffle(l.qs);
+  const qs = l.pick ? l.pick() : shuffle(l.qs);
+  if (!qs.length) { openPath(); return; }
   const steps = [...l.learn.map((t) => ({ learn: t })), ...qs.map((q) => ({ q }))];
-  const S = { l, steps, i: 0, wrong: 0, firstTry: qs.length, total: steps.length };
+  const S = { l, steps, i: 0, wrong: 0, firstTry: qs.length, total: steps.length, n: qs.length };
   step(S);
 }
 
@@ -318,23 +346,57 @@ function step(S) {
   const q = s.q;
   body.append(h('div.cc-q', { text: q.q }));
   if (q.m) body.append(h('div.cc-mol', { text: q.m }));
-  const opts = shuffle(q.a.map((t, k) => ({ t, ok: k === 0 })));
-  let pick = null;
-  const box = h('div.cc-opts');
-  const btns = opts.map((o) => h('button.cc-opt', { text: o.t, on: { click: () => { if (go.dataset.done) return; pick = o; btns.forEach((b) => b.classList.remove('sel')); btn(o).classList.add('sel'); go.disabled = false; } } }));
-  const btn = (o) => btns[opts.indexOf(o)];
-  box.append(...btns); body.append(box);
   go.textContent = 'Prüfen'; go.disabled = true;
   foot.append(go);
+  let check, rightText;
+  if (q.t === 'type') {
+    const inp = h('input.cc-in', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'Hier schreiben (Tastatur oder Pencil)' });
+    inp.addEventListener('input', () => { go.disabled = !inp.value.trim(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); });
+    body.append(inp, h('div.cc-hint', { text: 'Tipp: Tiefgestellte Zahlen und Hochzahlen einfach normal tippen (C4H10, Ca2+). Groß/Klein ist egal.' }));
+    setTimeout(() => inp.focus(), 50);
+    rightText = q.ans[0];
+    check = () => { inp.disabled = true; const r = typedOk(inp.value, q.ans); inp.classList.add(r ? 'ok' : 'bad'); return r; };
+  } else if (q.t === 'order') {
+    const row = h('div.cc-row'), bank = h('div.cc-bank');
+    const tiles = shuffle([...q.seq, ...(q.extra || [])]);
+    const chosen = [];
+    const upd = () => { go.disabled = !chosen.length; };
+    tiles.forEach((t) => {
+      const b = h('button.cc-tile', { text: t });
+      b.onclick = () => {
+        if (go.dataset.done || b.classList.contains('used')) return;
+        b.classList.add('used');
+        const c = h('button.cc-tile', { text: t });
+        const item = { t, c, b }; chosen.push(item);
+        c.onclick = () => { if (go.dataset.done) return; chosen.splice(chosen.indexOf(item), 1); c.remove(); b.classList.remove('used'); upd(); };
+        row.append(c); upd();
+      };
+      bank.append(b);
+    });
+    body.append(row, bank);
+    rightText = q.seq.join(' ');
+    check = () => { const r = chosen.length === q.seq.length && chosen.every((x, i) => x.t === q.seq[i]); row.classList.add(r ? 'ok' : 'bad'); return r; };
+  } else {
+    const opts = shuffle(q.a.map((t, k) => ({ t, ok: k === 0 })));
+    let pick = null;
+    const box = h('div.cc-opts');
+    const btns = opts.map((o, k) => h('button.cc-opt', { text: o.t, on: { click: () => { if (go.dataset.done) return; pick = o; btns.forEach((b) => b.classList.remove('sel')); btns[k].classList.add('sel'); go.disabled = false; } } }));
+    box.append(...btns); body.append(box);
+    rightText = q.a[0];
+    check = () => { btns.forEach((b, k) => { if (opts[k].ok) b.classList.add('ok'); else if (opts[k] === pick) b.classList.add('bad'); }); return pick.ok; };
+  }
   go.onclick = () => {
     if (!go.dataset.done) {
       go.dataset.done = '1';
-      const right = pick.ok;
-      btns.forEach((b, k) => { if (opts[k].ok) b.classList.add('ok'); else if (opts[k] === pick) b.classList.add('bad'); });
+      const right = check();
+      const st = load(); const w = new Set(st.wrong || []);
+      if (right) w.delete(q.k); else w.add(q.k);
+      st.wrong = [...w]; save(st);
       foot.classList.add(right ? 'ok' : 'bad');
-      foot.prepend(html('div.cc-msg', (right ? '<b>Super! ✓</b><br>' : `<b>Fast!</b> Richtig ist: ${opts.find((o) => o.ok).t}<br>`) + (q.w || '')));
+      foot.prepend(html('div.cc-msg', (right ? '<b>Super! ✓</b><br>' : `<b>Fast!</b> Richtig ist: ${esc(rightText)}<br>`) + (q.w || '')));
       if (!right) { S.wrong++; if (!S.q2) S.q2 = new Set(); if (!S.q2.has(q)) { S.q2.add(q); S.steps.push({ q }); S.total++; S.firstTry--; } go.classList.add('red'); }
-      go.textContent = 'Weiter';
+      go.textContent = 'Weiter'; go.disabled = false;
       if (navigator.vibrate) navigator.vibrate(right ? 15 : [30, 40, 30]);
       return;
     }
@@ -342,9 +404,36 @@ function step(S) {
   };
 }
 
+const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const SUBS = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-', '−': '-', '–': '-', '—': '-' };
+function normT(s, charge) {
+  let t = String(s).toLowerCase().replace(/./g, (c) => SUBS[c] ?? c).replace(/\s+/g, '').replace(/[.;]/g, ',');
+  if (!charge) t = t.replace(/-/g, '');
+  return t;
+}
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// tolerant (LRS): Zahlen/Ladungen müssen stimmen, bei Buchstaben sind kleine Tippfehler erlaubt
+function typedOk(val, answers) {
+  return answers.some((ans) => {
+    const charge = /[+]|\d-$|^\d+$/.test(ans) || /[A-Z][a-z]?\d*[+-]$/.test(ans);
+    const a = normT(ans, charge), v = normT(val, charge);
+    if (a === v) return true;
+    const nonLetters = (x) => x.replace(/[a-zäöüß]/g, '');
+    if (nonLetters(a) !== nonLetters(v)) return false;
+    const letters = a.replace(/[^a-zäöüß]/g, '');
+    const tol = letters.length >= 5 ? 1 : 0;
+    return lev(a, v) <= tol;
+  });
+}
+
 function finish(S) {
   const st = load();
-  const n = S.l.final ? 15 : S.l.qs.length;
+  const n = S.n;
   const ratio = Math.max(0, S.firstTry) / n;
   const stars = ratio >= 0.95 ? 3 : ratio >= 0.6 ? 2 : 1;
   const xp = 10 + stars * 5;
@@ -361,3 +450,4 @@ function finish(S) {
   const go = h('button.cc-go', { text: 'Weiter zum Lernpfad', on: { click: openPath } });
   root.append(body, h('div.cc-foot', null, go));
 }
+export { typedOk as _typedOk };
