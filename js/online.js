@@ -47,7 +47,7 @@ export function myCard() {
   const p = mainProfile();
   if (!p) return null;
   const sc = scoreOf(p.id);
-  return { code: myCode(), name: p.name, color: p.color, av: p.av || '', sc };
+  return { code: myCode(), name: p.name, color: p.color, av: p.av || '', sc, srv: serverUrl() };
 }
 function okCard(c) {
   if (!c || typeof c !== 'object') return null;
@@ -163,6 +163,7 @@ function wire(conn, code0 = null) {
       if (!card) return;
       if (!code) { code = card.code; const old = links.get(code); if (old && old !== conn && old.open) { /* doppelt: die neue behalten */ try { old.close(); } catch (e) { /* egal */ } } links.set(code, conn); }
       conn.__card = card;
+      if (!serverUrl() && okSrv(m.card.srv)) store.set('zSrv', m.card.srv);   // Server-Adresse vom Freund übernehmen
       const isNew = upsertFriend(card, !!m.add);
       if (isNew && m.add) ui.toast(`${card.name} hat dich als Freund hinzugefügt.`);
       emit('friends');
@@ -289,7 +290,7 @@ function handle(conn, code, m) {
     case 'bye': if (guest && guest.conn === conn) { ui.toast('Der Gastgeber hat den Raum geschlossen.'); try { guest.view && guest.view.close(); } catch (e) { /* egal */ } guest = null; emit('room'); } break;
     case 'm': if (guest && guest.conn === conn && guest.view) guest.view.msg(m); break;
     case 'p': case 'k': case 'v': if (room && code && room.guests.has(code)) room.mirror.input(code, m); break;
-    case 'res': if (guest && guest.conn === conn) { const p = mainProfile(); if (p && /^[a-z]{1,12}$/.test(m.game)) recordFor(p.id, m.game, m.f); emit('score'); } break;
+    case 'res': if (guest && guest.conn === conn) { const p = mainProfile(); if (p && /^[a-z]{1,12}$/.test(m.game)) recordFor(p.id, m.game, m.f); emit('score'); setTimeout(() => uploadScore(true), 1500); } break;
     case 'pz': if (guest && guest.conn === conn && ui.panzer) ui.panzer(String(m.code || '').slice(0, 4)); break;
     case 'mm': if (mm && mm.onAsk) mm.onAsk(conn, m); break;
     case 'mmok': if (mm && mm.onOk) mm.onOk(conn, m); break;
@@ -378,5 +379,54 @@ export async function search(game, { wait = 25, onTick } = {}) {
     tryHost(0);
   });
 }
+
+// ---------- Weltrangliste (Cloudflare Worker: worker/spiele-worker.js, D1-Datenbank „spiele“) ----------
+const SERVER = '';   // fest eingetragene Adresse, sobald der Worker läuft
+const okSrv = (u) => typeof u === 'string' && (/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(u) || (/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(u) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)));   // lokal nur zum Testen
+export const serverUrl = () => { const u = store.get('zSrv', ''); return okSrv(u) ? u : SERVER; };
+export function setServer(u) { u = String(u || '').trim().replace(/\/+$/, ''); if (u && !/^https?:/.test(u)) u = 'https://' + u; if (u && !okSrv(u)) return false; store.set('zSrv', u); emit('srv'); return true; }
+let findP = null;
+export function findServer() {
+  if (serverUrl()) return Promise.resolve(serverUrl());
+  if (findP) return findP;
+  // Wer den Vertretungsplan-Worker hat, hat dieselbe workers.dev-Adresse: spiele.<name>.workers.dev ausprobieren
+  findP = (async () => {
+    try {
+      const c = await (await import('./vplan.js')).vplanCfg();
+      const m = /^https:\/\/[a-z0-9-]+\.([a-z0-9-]+)\.workers\.dev/.exec((c && c.url) || '');
+      if (!m) return '';
+      const u = `https://spiele.${m[1]}.workers.dev`;
+      const r = await fetch(u + '/ping', { signal: AbortSignal.timeout(6000) });
+      if (r.ok && (await r.json()).ok) { store.set('zSrv', u); emit('srv'); return u; }
+    } catch (e) { /* egal */ }
+    return '';
+  })().finally(() => { setTimeout(() => { findP = null; }, 60000); });
+  return findP;
+}
+let upT = 0;
+export async function uploadScore(force = false) {
+  const u = await findServer();
+  const card = myCard();
+  if (!u || !card) return false;
+  if (!force && Date.now() - upT < 15000) return true;
+  upT = Date.now();
+  const c = meCfg();
+  if (!c.secret) { c.secret = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('zMe', c); }
+  try {
+    const r = await fetch(u + '/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c.code, secret: c.secret, card }), signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    return !!j.ok;
+  } catch (e) { return false; }
+}
+export async function worldTop(game = '') {
+  const u = await findServer();
+  if (!u) return { none: true };
+  try {
+    const r = await fetch(`${u}/top?n=50${game ? '&game=' + encodeURIComponent(game) : ''}`, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    return j.ok ? { rows: Array.isArray(j.rows) ? j.rows.slice(0, 100) : [] } : { error: true };
+  } catch (e) { return { error: true }; }
+}
+recEvents.addEventListener('duel', () => setTimeout(() => uploadScore(true), 1500));
 
 export { mirrorView };

@@ -90,7 +90,7 @@ function panzerGuest(code) {
 // ---------- Lobby ----------
 let selGame = store.get('zGame', 'ttt');
 if (!GAMES[selGame]) selGame = 'ttt';
-let leftTab = 'friends', cat = '', q = '', rankGame = '';
+let leftTab = 'friends', cat = '', q = '', rankGame = '', rankWho = 'friends';
 
 export async function renderZentrale(ctx, opts = {}) {
   bootOnline();
@@ -102,6 +102,7 @@ export async function renderZentrale(ctx, opts = {}) {
     actions: [ctx.iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
       { label: 'Alle Spiele (klassisch)', icon: 'game', onClick: () => ctx.go({ view: 'games' }) },
       { label: 'Neues Profil', icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
+      { label: 'Server für Weltrangliste', icon: 'trophy', onClick: async () => { const { promptSheet } = await import('./ui.js'); const v = await promptSheet('Server für Weltrangliste', { label: 'Adresse (…workers.dev)', value: on.serverUrl(), placeholder: 'https://spiele.name.workers.dev', ok: 'Sichern' }); if (v == null) return; if (!on.setServer(v)) toast('Die Adresse muss auf .workers.dev enden.'); else { toast(v ? 'Gesichert.' : 'Entfernt.'); on.uploadScore(true); } } },
       { label: on.status() === 'off' ? 'Online gehen' : 'Offline gehen', icon: 'user', onClick: () => { if (on.status() === 'off') on.goOnline(); else on.goOffline(); } },
     ]))],
   });
@@ -118,6 +119,7 @@ export async function renderZentrale(ctx, opts = {}) {
   const pend = opts.addFriend || store.get('zPendingFriend', '');
   if (pend) { store.set('zPendingFriend', ''); on.addFriend(pend).then((err) => toast(err || 'Freund hinzugefügt. Sobald ihr beide online seid, seht ihr euch.')); }
   on.goOnline();
+  on.uploadScore();
 
   const left = h('aside.zcol.zleft');
   const center = h('section.zcol.zcenter');
@@ -271,13 +273,38 @@ function rankPanel(redraw) {
     const w = (per.w || 0) + (per.cw || 0);
     return { v: w * 1000 + (best != null ? 1 : 0), t: `${w} ${w === 1 ? 'Sieg' : 'Siege'}` + (best != null ? ` · Rekord ${String(best).replace('.', ',')}` : ''), ic: 'star' };
   };
+  const who = h('div.zseg.zseg2', null, ...[['friends', 'Freunde'], ['world', 'Welt']].map(([k, l]) => h('button' + (rankWho === k ? '.on' : ''), { text: l, on: { click: () => { rankWho = k; redraw(); } } })));
+  if (rankWho === 'world') return worldPanel(sel, who);
   const rows = all.map((p) => ({ p, ...val(p) })).sort((a, b) => b.v - a.v);
-  return h('div.zpanel', null, sel,
+  return h('div.zpanel', null, who, sel,
     h('div.zrank', null, ...rows.map((r, i) => h('div.zrrow' + (r.p.me ? '.me' : ''), null,
       h('span.zrpos.p' + (i + 1), { text: String(i + 1) }), avatar(r.p, 'small'),
       h('div.zftx', null, h('b', { text: r.p.me ? `${r.p.name} (du)` : r.p.name }), h('small', { text: r.p.me ? 'Jetzt' : r.p.seen ? `Stand ${ago(r.p.seen)}` : 'Noch nie gesehen' })),
       h('span.zrval', null, icon(r.ic), h('span', { text: r.t }))))),
     h('p.zcalm', { text: 'Die Rangliste zeigt dich und deine Freunde. Ihre Werte kommen an, wenn ihr gleichzeitig online seid.' }));
+}
+
+function worldPanel(sel, who) {
+  const list = h('div.zrank', null, h('p.zcalm', { text: 'Lade Weltrangliste …' }));
+  const box = h('div.zpanel', null, who, sel, list);
+  const g = rankGame;
+  on.uploadScore().then(() => on.worldTop(g)).then((r) => {
+    if (!list.isConnected) return;
+    if (r.none) { list.replaceChildren(h('p.zcalm', { text: 'Die Weltrangliste ist noch nicht eingerichtet. Sobald der Server läuft, erscheinen hier alle Spieler.' })); return; }
+    if (r.error) { list.replaceChildren(h('p.zcalm', { text: 'Weltrangliste gerade nicht erreichbar. Kein Internet?' })); return; }
+    const mine = on.myCode();
+    const rows = r.rows.filter((x) => x && typeof x.code === 'string');
+    if (!rows.length) { list.replaceChildren(h('p.zcalm', { text: 'Noch niemand in der Weltrangliste. Spiel eine Runde, dann bist du drin.' })); return; }
+    list.replaceChildren(...rows.map((x, i) => {
+      const p = { name: String(x.name || 'Spieler').slice(0, 16), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#8a8f98', av: [...String(x.av || '')].length <= 2 ? String(x.av || '') : '' };
+      const t = g ? `${x.gw || 0} ${x.gw === 1 ? 'Sieg' : 'Siege'}` + (x.best != null ? ` · Rekord ${String(x.best).replace('.', ',')}` : '') : String(x.tr || 0);
+      return h('div.zrrow' + (x.code === mine ? '.me' : ''), null,
+        h('span.zrpos.p' + (i + 1), { text: String(i + 1) }), avatar(p, 'small'),
+        h('div.zftx', null, h('b', { text: x.code === mine ? `${p.name} (du)` : p.name }), h('small', { text: x.updated ? ago(+x.updated) : '' })),
+        h('span.zrval', null, icon(g ? 'star' : 'trophy'), h('span', { text: t })));
+    }));
+  });
+  return box;
 }
 
 // ---------- Rechts: Spiele ----------

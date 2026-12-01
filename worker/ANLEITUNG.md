@@ -79,3 +79,18 @@ Auch auf der Startseite bei „Jetzt / Als Nächstes“.
   Beim Lesen einer Nachricht kann das Schulportal sie als gelesen markieren. Er fragt höchstens alle 5 Minuten nach.
 - Das ist kein offizielles Angebot des Schulportals. Es nutzt denselben Weg wie die Open-Source-Apps „Lanis-Mobile“ und „pylanis“.
   Wenn das Schulportal seinen Login ändert, kann es aufhören zu klappen.
+
+# Weltrangliste für die Spielezentrale (zweiter Worker „spiele“)
+
+Die Datenbank `spiele` (D1) ist schon angelegt. Es fehlt nur der Worker. Dauer: etwa 5 Minuten, am besten am PC.
+
+1. https://dash.cloudflare.com → **Workers & Pages** → **Erstellen** → **Worker erstellen**.
+2. Name: `spiele` → **Bereitstellen** (Deploy).
+3. **Code bearbeiten**, alles löschen, diesen Code einfügen, **Bereitstellen**:
+   https://raw.githubusercontent.com/Brastib/lernen-macht-spa-/main/worker/spiele-worker.js
+4. Zurück zum Worker → **Einstellungen** (Settings) → **Bindungen** (Bindings) → **Hinzufügen** → **D1-Datenbank**.
+   Variablenname: `DB`, Datenbank: `spiele` → **Bereitstellen**.
+5. Testen: Die Adresse oben beim Worker (z. B. `https://spiele.deinname.workers.dev/ping`) im Browser öffnen. Da muss `{"ok":true}` stehen.
+
+Die App findet den Server von selbst, wenn der Vertretungsplan verbunden ist (gleicher Name vor `.workers.dev`).
+Sonst: Spielezentrale → **•••** → **Server für Weltrangliste** → Adresse eintragen. Freunde bekommen die Adresse automatisch, sobald ihr gleichzeitig online seid.
