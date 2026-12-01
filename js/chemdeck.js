@@ -1,0 +1,126 @@
+// Fertige Lernkarten für die Chemie-Klassenarbeit (Alkane, Elektrochemie, Salze).
+// Legt im aktuellen Fach mehrere Stapel an; vorhandene Stapel mit gleichem Titel werden übersprungen.
+import * as db from './db.js';
+
+export const CHEM_SETS = [
+  { title: 'Chemie: Begriffe', cards: [
+    ['Oxidation', 'Abgabe von Elektronen'],
+    ['Reduktion', 'Aufnahme von Elektronen'],
+    ['Redoxreaktion', 'Elektronenübergang von einem Teilchen zum anderen (Oxidation und Reduktion gleichzeitig)'],
+    ['Elektronendonator', 'Teilchen, das Elektronen abgibt (wird oxidiert)'],
+    ['Elektronenakzeptor', 'Teilchen, das Elektronen aufnimmt (wird reduziert)'],
+    ['Elektrolyse', 'Zerlegung einer Verbindung mithilfe des elektrischen Stroms (erzwungene Redoxreaktion)'],
+    ['Galvanische Zelle', 'Gleichspannungsquelle aus zwei Halbzellen (Metall in Salzlösung), getrennt durch eine poröse Wand; liefert Strom'],
+    ['Halbzelle', 'Ein Metall, das in die Lösung seiner eigenen Ionen taucht (z. B. Zink in Zinksulfat-Lösung)'],
+    ['Elektrolyt', 'Salzlösung (oder Schmelze), die Strom leitet, weil sie frei bewegliche Ionen enthält'],
+    ['Poröse Trennwand (Diaphragma)', 'Trennt die beiden Lösungen, lässt aber Ionen durch (Ladungsausgleich, Stromkreis geschlossen)'],
+    ['Minuspol der galvanischen Zelle', 'Das unedlere Metall; hier läuft die Oxidation ab (z. B. Zn → Zn²⁺ + 2 e⁻)'],
+    ['Pluspol der galvanischen Zelle', 'Das edlere Metall; hier läuft die Reduktion ab (z. B. Cu²⁺ + 2 e⁻ → Cu)'],
+    ['Minuspol bei der Elektrolyse', 'Positive Ionen nehmen Elektronen auf → Reduktion'],
+    ['Pluspol bei der Elektrolyse', 'Negative Ionen geben Elektronen ab → Oxidation'],
+    ['Batterie', 'Liefert Strom durch einen Elektronenübergang; nur einmal nutzbar'],
+    ['Akku (Akkumulator)', 'Wie Batterie, aber die Reaktion kann durch Laden rückgängig gemacht werden (wiederaufladbar)'],
+    ['Akku laden / entladen', 'Laden = Elektrolyse (erzwungen) · Entladen = galvanische Zelle (freiwillig)'],
+    ['Brennstoffzelle', 'Drei Schichten: Minuspol, Elektrolyt-Membran, Pluspol. Wasserstoff + Sauerstoff → Wasser, dabei entsteht Strom'],
+    ['Galvanisieren', 'Herstellen von Metallüberzügen mithilfe von Strom (Elektrolyse)'],
+    ['Galvanisieren: Wo hängt der Gegenstand?', 'Am Minuspol. Am Pluspol hängt ein Blech aus dem Überzugsmetall'],
+    ['Redoxreihe der Metalle (unedel → edel)', 'K – Na – Mg – Al – Zn – Fe – Pb – Cu – Ag – Au'],
+    ['Wann gibt eine galvanische Zelle mehr Spannung?', 'Je weiter die Metalle in der Redoxreihe auseinander stehen'],
+    ['Salz', 'Ionenverbindung aus positiven Kationen (meist Metall-Ionen) und negativen Anionen'],
+    ['Kation', 'Positiv geladenes Ion (wandert bei der Elektrolyse zum Minuspol)'],
+    ['Anion', 'Negativ geladenes Ion (wandert bei der Elektrolyse zum Pluspol)'],
+    ['Ionengitter', 'Regelmäßige, dreidimensionale Anordnung der Ionen im festen Salz'],
+    ['Ionenbindung', 'Elektrostatische Anziehung zwischen positiven und negativen Ionen'],
+    ['Warum haben Salze hohe Schmelzpunkte?', 'Starke Anziehungskräfte im Ionengitter – man braucht viel Energie, um es aufzubrechen'],
+    ['Warum sind Salze spröde?', 'Beim Verschieben der Schichten liegen gleiche Ladungen nebeneinander und stoßen sich ab → Kristall bricht'],
+    ['Wann leiten Salze Strom?', 'Nur gelöst oder als Schmelze – dann sind die Ionen frei beweglich. Fest: nein'],
+    ['Dissoziation', 'Beim Lösen wird das Ionengitter zerstört, die Ionen trennen sich voneinander'],
+    ['Hydratisation', 'Polare Wassermoleküle lagern sich an die Ionen an'],
+    ['Hydrathülle', 'Hülle aus Wassermolekülen um ein Ion'],
+    ['Vitalismus', 'Alte Theorie: Organische Stoffe entstehen nur durch eine „Lebenskraft“ in Lebewesen'],
+    ['Friedrich Wöhler (1828)', 'Stellte Harnstoff künstlich aus Ammoniumcyanat her → widerlegte den Vitalismus, Start der organischen Chemie'],
+  ] },
+  { title: 'Chemie: Alkane', cards: [
+    ['Allgemeine Summenformel der Alkane', 'CₙH₂ₙ₊₂'],
+    ['Alkane', 'Kohlenwasserstoffe (nur C und H) mit nur Einfachbindungen; Endung -an'],
+    ['Homologe Reihe', 'Alkane nach Kettenlänge geordnet; Nachbarn unterscheiden sich um eine CH₂-Gruppe'],
+    ['1 C-Atom', 'Methan, CH₄'], ['2 C-Atome', 'Ethan, C₂H₆'], ['3 C-Atome', 'Propan, C₃H₈'], ['4 C-Atome', 'Butan, C₄H₁₀'],
+    ['5 C-Atome', 'Pentan, C₅H₁₂'], ['6 C-Atome', 'Hexan, C₆H₁₄'], ['7 C-Atome', 'Heptan, C₇H₁₆'], ['8 C-Atome', 'Octan, C₈H₁₈'],
+    ['9 C-Atome', 'Nonan, C₉H₂₀'], ['10 C-Atome', 'Decan, C₁₀H₂₂'], ['20 C-Atome', 'Eicosan, C₂₀H₄₂'],
+    ['Methyl-', 'Seitenkette mit 1 C-Atom: –CH₃'], ['Ethyl-', 'Seitenkette mit 2 C-Atomen: –CH₂–CH₃'], ['Propyl-', 'Seitenkette mit 3 C-Atomen: –CH₂–CH₂–CH₃'],
+    ['Di- / Tri- / Tetra-', '2 / 3 / 4 gleiche Seitenketten (z. B. 2,2-Dimethyl…)'],
+    ['IUPAC Schritt 1', 'Längste Kohlenstoffkette finden (auch „um die Ecke“!) → Stammname'],
+    ['IUPAC Schritt 2', 'Hauptkette so nummerieren, dass die Verzweigungen möglichst kleine Nummern bekommen'],
+    ['IUPAC Schritt 3', 'Seitenketten benennen: -an wird zu -yl (Methyl, Ethyl, Propyl)'],
+    ['IUPAC Schritt 4', 'Gleiche Reste zusammenfassen (Di-, Tri-, Tetra-) und jede Position angeben'],
+    ['IUPAC Schritt 5', 'Reste alphabetisch ordnen (Di/Tri zählen nicht), Komma zwischen Zahlen, Bindestrich zwischen Zahl und Wort'],
+    ['Ethyl oder Methyl zuerst?', 'Ethyl (E vor M) – auch bei „Dimethyl“ zählt nur das M'],
+    ['„2-Ethylbutan“ – richtig?', 'Nein! Längste Kette ist 5 lang → 3-Methylpentan'],
+    ['„4-Methylhexan“ – richtig?', 'Nein! Von der anderen Seite nummerieren → 3-Methylhexan'],
+    ['„2,2-Methylpropan“ – richtig?', 'Nein! Di- fehlt → 2,2-Dimethylpropan'],
+    ['Isomere', 'Gleiche Summenformel, aber andere Struktur (z. B. Pentan und 2-Methylbutan, beide C₅H₁₂)'],
+    ['Isomere von C₅H₁₂', 'Pentan, 2-Methylbutan, 2,2-Dimethylpropan'],
+    ['Warum steigen die Siedepunkte mit der Kettenlänge?', 'Längere Moleküle → größere Oberfläche → stärkere Van-der-Waals-Kräfte'],
+    ['Aggregatzustand bei 20 °C', 'Methan–Butan gasförmig · Pentan–Hexadecan flüssig · ab Heptadecan fest'],
+    ['Methan: Bau', 'Tetraeder, Bindungswinkel 109,5°, unpolar, kaum wasserlöslich'],
+    ['Verbrennung von Methan', 'CH₄ + 2 O₂ → CO₂ + 2 H₂O'],
+    ['Methan als Treibhausgas', 'Über 20 Jahre ca. 86-mal stärker als CO₂ (über 100 Jahre ca. 28–30-mal); Lebensdauer 9–12 Jahre'],
+    ['Methan-Quellen (Mensch)', 'Landwirtschaft (Rinder, Reis), Energiewirtschaft (Gas-Lecks, Kohle), Mülldeponien'],
+  ] },
+  { title: 'Chemie: Ionen und Salzformeln', cards: [
+    ['Na-Ion', 'Na⁺'], ['K-Ion', 'K⁺'], ['Li-Ion', 'Li⁺'], ['Mg-Ion', 'Mg²⁺'], ['Ca-Ion', 'Ca²⁺'], ['Zn-Ion', 'Zn²⁺'], ['Al-Ion', 'Al³⁺ (positiv! Metall-Ionen sind immer positiv)'],
+    ['Chlorid', 'Cl⁻ (von Salzsäure HCl)'], ['Bromid', 'Br⁻'], ['Oxid', 'O²⁻'], ['Sulfid', 'S²⁻'],
+    ['Sulfat', 'SO₄²⁻ (von Schwefelsäure H₂SO₄)'], ['Nitrat', 'NO₃⁻ (einfach negativ! von Salpetersäure HNO₃)'], ['Carbonat', 'CO₃²⁻ (von Kohlensäure H₂CO₃)'],
+    ['Phosphat', 'PO₄³⁻ (von Phosphorsäure H₃PO₄)'], ['Hydroxid', 'OH⁻ (in Laugen)'],
+    ['Regel für Verhältnisformeln', 'Ladungen müssen zusammen null ergeben (Trick: über Kreuz, dann kürzen)'],
+    ['Natriumchlorid', 'NaCl'], ['Magnesiumchlorid', 'MgCl₂'], ['Calciumchlorid', 'CaCl₂'], ['Aluminiumchlorid', 'AlCl₃'], ['Zinkchlorid', 'ZnCl₂'],
+    ['Magnesiumoxid', 'MgO'], ['Aluminiumoxid', 'Al₂O₃'], ['Natriumsulfat', 'Na₂SO₄'], ['Aluminiumsulfat', 'Al₂(SO₄)₃'],
+    ['Kaliumnitrat', 'KNO₃'], ['Calciumnitrat', 'Ca(NO₃)₂'], ['Calciumcarbonat', 'CaCO₃'], ['Natriumphosphat', 'Na₃PO₄'], ['Calciumphosphat', 'Ca₃(PO₄)₂'],
+    ['Wann braucht man Klammern?', 'Wenn von einem zusammengesetzten Ion mehr als eins gebraucht wird: Ca(NO₃)₂, aber KNO₃'],
+    ['Dissoziation von CaCl₂', 'CaCl₂ → Ca²⁺ + 2 Cl⁻'], ['Dissoziation von Al₂(SO₄)₃', 'Al₂(SO₄)₃ → 2 Al³⁺ + 3 SO₄²⁻'],
+  ] },
+  { title: 'Chemie: Gleichungen', cards: [
+    ['Zink-Kupfer-Zelle: Minuspol', 'Zn → Zn²⁺ + 2 e⁻ (Oxidation)'],
+    ['Zink-Kupfer-Zelle: Pluspol', 'Cu²⁺ + 2 e⁻ → Cu (Reduktion)'],
+    ['Zink-Kupfer-Zelle: Gesamt', 'Zn + Cu²⁺ → Zn²⁺ + Cu'],
+    ['Zink-Kupfer-Zelle: Welches Blech wird leichter?', 'Zink (geht als Zn²⁺ in Lösung). Kupfer wird schwerer, die blaue Lösung heller'],
+    ['Elektronenfluss im Draht', 'Vom Minuspol (unedles Metall) zum Pluspol (edles Metall)'],
+    ['Elektrolyse Zinkiodid: Minuspol', 'Zn²⁺ + 2 e⁻ → Zn (Reduktion, grauer Belag)'],
+    ['Elektrolyse Zinkiodid: Pluspol', '2 I⁻ → I₂ + 2 e⁻ (Oxidation, braune Färbung)'],
+    ['Elektrolyse Kupferchlorid', 'Minus: Cu²⁺ + 2 e⁻ → Cu · Plus: 2 Cl⁻ → Cl₂ + 2 e⁻'],
+    ['Elektrolyse von Wasser', '2 H₂O → 2 H₂ + O₂ (Wasserstoff am Minuspol, doppelt so viel)'],
+    ['Brennstoffzelle: Minuspol', 'H₂ → 2 H⁺ + 2 e⁻'],
+    ['Brennstoffzelle: Pluspol', 'O₂ + 4 H⁺ + 4 e⁻ → 2 H₂O'],
+    ['Brennstoffzelle: Gesamt', '2 H₂ + O₂ → 2 H₂O'],
+    ['Verkupfern: Pluspol', 'Cu → Cu²⁺ + 2 e⁻ (Kupferblech löst sich)'],
+    ['Verkupfern: Minuspol', 'Cu²⁺ + 2 e⁻ → Cu (Kupfer setzt sich auf dem Gegenstand ab)'],
+    ['Natrium + Chlor', '2 Na + Cl₂ → 2 NaCl'],
+    ['Magnesium + Sauerstoff', '2 Mg + O₂ → 2 MgO'],
+    ['Elektronen ausgleichen: Al + Cu²⁺', '2 Al + 3 Cu²⁺ → 2 Al³⁺ + 3 Cu'],
+    ['Säure + Lauge → ?', 'Salz + Wasser (z. B. HCl + NaOH → NaCl + H₂O)'],
+    ['Metall + Nichtmetall → ?', 'Salz (z. B. Zn + Cl₂ → ZnCl₂)'],
+    ['Metall + Säure → ?', 'Salz + Wasserstoff (z. B. Zn + 2 HCl → ZnCl₂ + H₂)'],
+    ['Metalloxid + Säure → ?', 'Salz + Wasser (z. B. ZnO + 2 HCl → ZnCl₂ + H₂O)'],
+    ['2 HCl + Zn(OH)₂ →', 'ZnCl₂ + 2 H₂O'],
+    ['H₂SO₄ + 2 NaOH →', 'Na₂SO₄ + 2 H₂O'],
+    ['Mg + 2 HCl →', 'MgCl₂ + H₂'],
+    ['CuO + H₂SO₄ →', 'CuSO₄ + H₂O'],
+    ['Warum reagiert Kupfer nicht mit Salzsäure?', 'Kupfer ist edel – nur unedle Metalle (Mg, Zn, Fe …) reagieren mit Säuren'],
+    ['Nachweis Wasserstoff', 'Knallgasprobe (Ploppen)'],
+    ['Nachweis Sauerstoff', 'Glimmspanprobe (Glimmspan glüht auf)'],
+  ] },
+];
+
+export const CHEM_CARD_COUNT = CHEM_SETS.reduce((n, s) => n + s.cards.length, 0);
+
+export async function installChemSets(subject) {
+  const have = new Set((await db.listDecks(subject.id)).map((d) => d.title));
+  let decks = 0, cards = 0;
+  for (const set of CHEM_SETS) {
+    if (have.has(set.title)) continue;
+    const [deck] = await db.putItems('decks', [{ subjectId: subject.id, title: set.title, lang: 'de-DE' }]);
+    await db.putItems('cards', set.cards.map(([front, back]) => ({ deckId: deck.id, front, back, box: 0, due: 0, right: 0, wrong: 0 })));
+    decks++; cards += set.cards.length;
+  }
+  return { decks, cards };
+}
