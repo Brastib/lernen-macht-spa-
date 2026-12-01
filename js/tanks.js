@@ -331,6 +331,7 @@ export function battle(fx, cfg) {
     function moveHill() { let hx = TW / 2; for (let s = 0; s < 40; s++) { hx = 120 + R() * (TW - 240); if (dryAt(hx, 30)) break; } hill = { x: hx, w: 150, t: 0 }; }
 
     // ---------- Oberfläche ----------
+    const angLo = (t) => (t && t.cls === 'sniper' ? -60 : 0);   // Sniper darf bis 60° nach unten zielen (von oben runterballern)
     const angIn = h('input.tkrange', { type: 'range', min: 0, max: 180, step: 1, 'aria-label': 'Winkel' });
     const powIn = h('input.tkrange', { type: 'range', min: 10, max: 100, step: 1, 'aria-label': 'Kraft' });
     const angV = h('b'), powV = h('b');
@@ -385,7 +386,7 @@ export function battle(fx, cfg) {
 
     function syncCtrl() {
       const t = cur(), dis = !canAct();
-      angIn.value = String(Math.round(t.ang)); powIn.value = String(Math.round(t.pow)); angV.textContent = `${Math.round(t.ang)}°`; powV.textContent = String(Math.round(t.pow));
+      angIn.min = String(angLo(t)); angIn.max = String(180 - angLo(t)); angIn.value = String(Math.round(t.ang)); powIn.value = String(Math.round(t.pow)); angV.textContent = `${Math.round(t.ang)}°`; powV.textContent = String(Math.round(t.pow));
       const w = W[t.w];
       glyph(wCv.getContext('2d'), w, 64, dark);
       wName.textContent = w.name; wAmmo.textContent = mode.id === 'lotto' ? 'Lotto-Waffe' : t.ammo[t.w] === Infinity ? 'unbegrenzt' : `noch ${t.ammo[t.w]}`;
@@ -479,12 +480,12 @@ export function battle(fx, cfg) {
     C.cv.addEventListener('wheel', (e) => { if (!bigMap) return; e.preventDefault(); camX = camGoal = camClamp(camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / U); camHold = 1; }, { passive: false });
     const endPtr = (e) => { if (paint && paint.ptr === e.pointerId) { paint.ptr = null; if (paint.stroke && paint.stroke.length) paint.undo.push(paint.stroke); paint.stroke = null; paint.last = null; if (e.pointerType === 'touch') paint.cur = null; paintBar(); } if (panPtr === e.pointerId) { panPtr = null; panLast = 0; } if (aiming === e.pointerId) aiming = null; if (driving === e.pointerId) { driving = null; dragX = null; } };
     C.cv.addEventListener('pointerup', endPtr); C.cv.addEventListener('pointercancel', endPtr);
-    function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy; t.ang = clamp(Math.round(Math.atan2(Math.max(0, dy), dx) * 180 / Math.PI), 0, 180); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
+    function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy, lo = angLo(t); let a0 = Math.atan2(lo < 0 ? dy : Math.max(0, dy), dx) * 180 / Math.PI; if (a0 < -90) a0 += 360; t.ang = clamp(Math.round(a0), lo, 180 - lo); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
     const onKey = (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
       if (e.code === 'KeyA' || e.code === 'KeyD') { if (e.code === 'KeyA') keyL = e.type === 'keydown' ? 1 : 0; else keyR = e.type === 'keydown' ? 1 : 0; e.preventDefault(); return; }
       if (e.type !== 'keydown' || !canAct()) return; const t = cur();
-      if (e.code === 'ArrowLeft') t.ang = Math.min(180, t.ang + 1); else if (e.code === 'ArrowRight') t.ang = Math.max(0, t.ang - 1);
+      if (e.code === 'ArrowLeft') t.ang = Math.min(180 - angLo(t), t.ang + 1); else if (e.code === 'ArrowRight') t.ang = Math.max(angLo(t), t.ang - 1);
       else if (e.code === 'ArrowUp') t.pow = Math.min(100, t.pow + 1); else if (e.code === 'ArrowDown') t.pow = Math.max(10, t.pow - 1);
       else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); shoot(); return; } else if (e.code === 'KeyW') { togglePanel(); return; } else return;
       e.preventDefault(); syncCtrl();
@@ -1609,7 +1610,7 @@ export function battle(fx, cfg) {
         }
         case 'sandstorm': {   // Sandsturm: kleiner Knall, dann weht eine Sandwolke über die Stelle und schüttet echten Sand aus
           explode(s.x, s.y, w, o, { direct }); pop(s.x, s.y - 60, 'Sandsturm!', '#d9a441');
-          { const bz = o && o.boss; storms.push({ x: s.x, t: 0, life: bz ? 3 : 2.2, o, w, acc: 0, hit: new Map(), cd: 0, z: bz ? 3 : 1, k: bz ? 5 : 1 }); if (bz) { shake = Math.max(shake, 14); pop(s.x, s.y - 110, 'RIESEN-SANDSTURM!', '#d9a441'); } } break;
+          { const bz = o && o.boss; storms.push({ x: s.x, t: 0, life: bz ? 3.6 : 3, o, w, acc: 0, hit: new Map(), cd: 0, z: bz ? 4 : 2, k: bz ? 16 : 8 }); if (bz) { shake = Math.max(shake, 14); pop(s.x, s.y - 110, 'RIESEN-SANDSTURM!', '#d9a441'); } } break;
         }
         case 'tornado': {   // Sandtornado: wandert zum nächsten Gegner, saugt Sand und Panzer hoch, wirft Sand aus
           booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = Math.max(shake, 12);
@@ -2274,7 +2275,7 @@ export function battle(fx, cfg) {
       function arcBest(w) {
         let best = null; const left = tx < t.x;
         const [qx, qy] = pivot(t), da0 = Math.atan2(qy - ty, tx - qx) * 180 / Math.PI, da = da0 < -90 ? da0 + 360 : da0;   // gerade Schüsse (Präzisionsgewehr): fein um die direkte Linie suchen, auch flach (0–8°)
-        const A0 = w.nograv ? clamp(da - 10, 0, 180) : left ? 92 : 8, A1 = w.nograv ? clamp(da + 10, 0, 180) : left ? 172 : 88, AS = w.nograv ? 0.5 : 2, P0 = w.nograv ? 60 : 16;
+        const A0 = w.nograv ? clamp(da - 10, angLo(t), 180 - angLo(t)) : left ? 92 : 8, A1 = w.nograv ? clamp(da + 10, angLo(t), 180 - angLo(t)) : left ? 172 : 88, AS = w.nograv ? 0.5 : 2, P0 = w.nograv ? 60 : 16;
         for (let ang = A0; ang <= A1; ang += AS) for (let pow = P0; pow <= 100; pow += w.nograv ? 100 : 2) {
           const r = sim(t, ang, pow, w); let d = Math.hypot(r.x - tx, r.y - ty);
           if (r.tank === tgt) d = 0; else if (r.out) d += 200;
@@ -2297,7 +2298,7 @@ export function battle(fx, cfg) {
       if (best.d > 400 && w.k !== 'heal' && !force) wid = t.base;
       t.w = wid;
       const err = [0, 16, 8, 3.5, 1.2][aimLv(t)] * (best.d > 80 ? 1.4 : 1);
-      const goalA = clamp(best.ang + (R() - 0.5) * err * 0.6, 0, 180), goalP = clamp(best.pow + (R() - 0.5) * err, 10, 100);
+      const goalA = clamp(best.ang + (R() - 0.5) * err * 0.6, angLo(t), 180 - angLo(t)), goalP = clamp(best.pow + (R() - 0.5) * err, 10, 100);
       const a0 = t.ang, p0 = t.pow; let k = 0;
       const anim = () => { if (over) return; k = Math.min(1, k + 0.07); t.ang = a0 + (goalA - a0) * k; t.pow = p0 + (goalP - p0) * k; syncCtrl(); if (k < 1) later(anim, 30); else later(shoot, 350); };
       anim();
@@ -3000,7 +3001,7 @@ export function battle(fx, cfg) {
         st.t += dt; const blow = st.t < st.life - 0.5;
         const z = st.z || 1; if (blow) { st.acc += dt * 330 * (st.k || 1); while (st.acc >= 1) { st.acc--; const px = st.x + (R() - 0.5) * 340 * z - wind * 14; sandSpray(px, Math.min(gAt(px), TH) - 150 - R() * 170, wind * 26 + (R() - 0.5) * 140, 60 + R() * 90); } }
         st.cd -= dt;
-        if (blow && st.t > 0.35 && st.cd <= 0) { st.cd = 0.3; for (const t of T) { if (t.dead || Math.abs(t.x - st.x) > 175 * z || t.y < gAt(st.x) - 260 * z) continue; const u = st.hit.get(t) || 0; if (u >= 12) continue; const d = Math.min(3, 12 - u); st.hit.set(t, u + d); dealDamage(t, d, st.o, st.w); t.hurt = Math.max(t.hurt, 0.4); if (!u) pop(t.x, t.y - 70, 'Sand im Getriebe!', '#c08a2e'); } }
+        if (blow && st.t > 0.35 && st.cd <= 0) { st.cd = 0.3; for (const t of T) { if (t.dead || Math.abs(t.x - st.x) > 175 * z || t.y < gAt(st.x) - 260 * z) continue; const cap = (st.z || 1) >= 4 ? 40 : 26, u = st.hit.get(t) || 0; if (u >= cap) continue; const d = Math.min(4, cap - u); st.hit.set(t, u + d); dealDamage(t, d, st.o, st.w); t.hurt = Math.max(t.hurt, 0.4); if (!u) pop(t.x, t.y - 70, 'Sand im Getriebe!', '#c08a2e'); } }
       }
       if (storms.some((st) => st.t >= st.life)) storms = storms.filter((st) => st.t < st.life);
       for (const c of wclouds) {   // Riesen-Regenwolke: schüttet massiv Wasser aus
