@@ -199,6 +199,7 @@ export const MODES = [
   { id: 'glass', name: 'Glaskanone', ic: 'bolt', kind: 'surv', own: true, d: 'Alle haben nur 40 Leben, Waffen machen doppelt Schaden.' },
   { id: 'boss', name: 'Riesenpanzer', ic: 'shield', kind: 'surv', own: true, coop: true, d: 'Alle zusammen gegen einen riesigen Computer-Panzer.' },
   { id: 'waves', name: 'Wellen-Überleben', ic: 'stack', kind: 'surv', own: true, coop: true, waves: true, d: 'Alle zusammen gegen 5 Wellen Computer-Panzer, jede Welle stärker. Dazwischen: bauen und heilen. In Welle 5 kommt der Riesenpanzer.' },
+  { id: 'castle', name: 'Burg erobern', ic: 'castle', kind: 'surv', own: true, teams: true, castle: true, d: 'Blau verteidigt eine Burg mit Steinmauern, Rot greift an. Fällt die Burg, gewinnt Rot. Hält sie 10 Runden, gewinnt Blau. Zerstörte Panzer kommen zurück.' },
   { id: 'legend', name: 'Nur Legendär', ic: 'star', kind: 'surv', own: true, d: 'Alle haben nur die Kugel und die legendären Waffen, je zwei Stück. Großes Chaos!' },
   { id: 'targets', name: 'Zielscheiben', ic: 'target', kind: 'solo', own: true, d: 'Allein: Triff alle Zielscheiben mit möglichst wenig Schüssen.' },
 ];
