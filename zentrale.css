@@ -199,3 +199,5 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
   .zname { font-size: 22px; }
   .zcode { flex-wrap: wrap; justify-content: center; }
 }
+
+.zseg.zseg2 { margin-bottom: 0; }
