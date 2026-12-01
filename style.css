@@ -3729,3 +3729,10 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkedcvwrap.wide { width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .tkedcvwrap.wide .tkedcv { max-width: none; }
 .tkedov { display: block; width: 100%; height: 56px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); touch-action: none; cursor: pointer; flex: none; }
+
+/* Chemie-Kurs-Knopf im Fach Chemie (js/chemcourse.js) */
+.chemcourse { width: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 0; border-radius: 20px; background: linear-gradient(135deg, #16a37f, #2a55d4); color: #fff; font: inherit; text-align: left; box-shadow: 0 6px 18px rgba(42, 85, 212, .25); }
+.chemcourse .ccbig { font-size: 34px; }
+.chemcourse b { display: block; font-size: 20px; }
+.chemcourse small { display: block; opacity: .9; font-size: 14px; }
+.chemcourse .ccgo { margin-left: auto; font-weight: 700; background: rgba(255,255,255,.22); padding: 8px 14px; border-radius: 12px; white-space: nowrap; }
