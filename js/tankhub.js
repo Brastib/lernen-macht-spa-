@@ -48,7 +48,7 @@ export function tankHub(openFx, players, me) {
   function clsBtn(r) {
     const cl = CLS[r.cls || ''] || CLS[''], isB = lob.opts.bossBy === r.name;
     return h('button.tkrtype.tkrcls' + (r.cls || isB ? '.on' : ''), { title: isB ? 'Steuert den Riesenpanzer' : cl.d, on: { click: (e) => menu(e.currentTarget, [...CLASSES.map((c) => ({ label: c.id ? `${c.name}: ${c.shots === 1 ? '1 Aktion' : `${c.shots} Aktionen`}` : c.name, icon: c.id === 'medic' ? 'heart' : c.id === 'sniper' ? 'target' : c.id === 'rocket' ? 'bomb' : c.id === 'assassin' ? 'sword' : c.id ? 'star' : 'game', onClick: () => { r.cls = c.id; if (isB) lob.opts.bossBy = ''; saveLob(); render(); } })),
-      { label: 'Riesenpanzer: spielt gegen alle anderen', icon: 'shield', onClick: () => { lob.opts.bossBy = r.name; r.cls = ''; saveLob(); render(); } }]) } }, h('span', { text: isB ? 'Riesenpanzer' : cl.id ? cl.name : 'Klasse wählen' }), icon('chev-down'));
+      ...(MODE[lob.mode].waves ? [] : [{ label: 'Riesenpanzer: spielt gegen alle anderen', icon: 'shield', onClick: () => { lob.opts.bossBy = r.name; r.cls = ''; saveLob(); render(); } }])]) } }, h('span', { text: isB ? 'Riesenpanzer' : cl.id ? cl.name : 'Klasse wählen' }), icon('chev-down'));
   }
   function playTab(body) {
     const mode = MODE[lob.mode] || MODE.ffa;
@@ -76,12 +76,13 @@ export function tankHub(openFx, players, me) {
         mode.coop ? clsBtn(r) : null, solo ? null : typeBtn,
         lob.roster.length > (solo ? 1 : 2) || (mode.coop && lob.roster.length > 1) ? h('button.icbtn.tkrdel', { 'aria-label': `${r.name} entfernen`, on: { click: () => { lob.roster.splice(k, 1); saveLob(); render(); } } }, icon('close')) : null));
     });
-    if (mode.coop) {
+    if (mode.waves) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#c0392b' } }), h('b.tkrname', { text: '5 Wellen' }), h('span.tkrnote', { text: 'Computer-Panzer, jede Welle stärker, am Ende der Riesenpanzer' })));
+    else if (mode.coop) {
       const bb = lob.roster.find((r) => r.name === lob.opts.bossBy);
       if (!bb) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#e0a106' } }), h('b.tkrname', { text: 'Riesenpanzer' }), h('span.tkrnote', { text: 'Computer, viel Leben, doppelte Munition' })));
     }
     body.append(list);
-    if (mode.coop && lob.roster.some((r) => r.name === lob.opts.bossBy)) body.append(h('p.tksizehint', { text: `${lob.opts.bossBy} steuert den Riesenpanzer: viel Leben, 3 Aktionen pro Zug, dazu Schwarm-Angriff, Riesenkanone und Rammstoß. Alle anderen spielen zusammen gegen ihn. Zurück zum Computer-Boss: bei ${lob.opts.bossBy} eine andere Klasse wählen.` }));
+    if (mode.coop && !mode.waves && lob.roster.some((r) => r.name === lob.opts.bossBy)) body.append(h('p.tksizehint', { text: `${lob.opts.bossBy} steuert den Riesenpanzer: viel Leben, 3 Aktionen pro Zug, dazu Schwarm-Angriff, Riesenkanone und Rammstoß. Alle anderen spielen zusammen gegen ihn. Zurück zum Computer-Boss: bei ${lob.opts.bossBy} eine andere Klasse wählen.` }));
     if (!solo && lob.roster.length < (mode.coop ? 7 : 8)) {
       const free = ps.filter((p) => !lob.roster.some((r) => r.name.toLowerCase() === p.name.toLowerCase()));
       body.append(h('div.tkaddrow', null,
@@ -147,7 +148,7 @@ export function tankHub(openFx, players, me) {
       head('Alles bereit?', 'Tipp auf eine Zeile, um sie zu ändern.');
       const row = (k, lab, val) => h('button.tksumrow', { on: { click: () => go(0, k) } }, h('small', { text: lab }), h('b', { text: val }), icon('right'));
       body.append(h('div.tksum', null,
-        row(0, 'Spieler', lob.roster.map((r) => r.name).join(', ') + (mode.coop ? ' + Riesenpanzer' : '')),
+        row(0, 'Spieler', lob.roster.map((r) => r.name).join(', ') + (mode.waves ? ' + 5 Wellen' : mode.coop ? ' + Riesenpanzer' : '')),
         row(1, 'Spielart', kindName()),
         row(2, 'Modus', mode.name),
         row(3, 'Karte', mapName() + (lob.opts.size > 1 ? ` · ${lob.opts.size >= 2.6 ? 'Riesig' : 'Groß'}` : '')),
@@ -201,6 +202,7 @@ export function tankHub(openFx, players, me) {
   }
   function rosterProblem(m) {
     if (m.kind === 'solo') return lob.roster.length === 1 && !lob.roster[0].cpu ? '' : 'Zielscheiben spielt man allein.';
+    if (m.waves) return lob.roster.some((r) => !r.cpu) ? '' : 'Mindestens ein Mensch muss mitspielen.';
     if (m.coop) { const bb = lob.roster.find((r) => r.name === lob.opts.bossBy); if (bb) return lob.roster.length >= 2 ? '' : 'Gegen den Spieler-Boss braucht es mindestens einen weiteren Panzer.'; return lob.roster.length >= 1 && lob.roster.some((r) => !r.cpu) ? '' : 'Mindestens ein Mensch muss mitspielen.'; }
     if (lob.roster.length < 2) return 'Mindestens zwei Panzer.';
     if (m.teams && new Set(lob.roster.map((r) => r.team || 0)).size < 2) return 'Verteil die Spieler auf mindestens zwei Teams.';
@@ -220,9 +222,14 @@ export function tankHub(openFx, players, me) {
     render(); if (!id) fx.stage.scrollTop = scroll;
   }
   function buildCfg(mode, mapId, weather, roster, opts) {
-    const bb = mode.coop ? roster.find((r) => r.name === opts.bossBy) : null;
+    const bb = mode.coop && !mode.waves ? roster.find((r) => r.name === opts.bossBy) : null;
     const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: r.team ?? 0, cls: mode.coop ? r.cls || '' : '' }));
     if (bb) players.push({ name: bb.name, color: bb.color, cpu: bb.cpu ? Math.min(4, bb.cpu + 1) : 0, boss: true, team: 1, egg: !!opts.egg });
+    else if (mode.waves) {   // Wellen-Überleben: Gegner-Vorrat, wird pro Welle neu ins Spiel geholt
+      const n = Math.min(5, 2 + players.length), cpu = Math.min(4, opts.cpu || 2), nm = ['Rost', 'Krawall', 'Schrott', 'Brummer', 'Rabauke'], col = ['#c0392b', '#8e44ad', '#d35400', '#7f8c8d', '#a93226'];
+      for (let k = 0; k < n; k++) players.push({ name: nm[k], color: col[k], cpu, team: 1, foe: true });
+      players.push({ name: 'Riesenpanzer', color: '#e0a106', cpu: Math.min(4, cpu + 1), boss: true, team: 1, foe: true });
+    }
     else if (mode.coop) players.push({ name: 'Riesenpanzer', color: '#e0a106', cpu: Math.min(4, (opts.cpu || 2) + 1), boss: true, team: 1 });
     return { players, mode: mode.id, map: mapId, weather, opts };
   }
@@ -230,7 +237,7 @@ export function tankHub(openFx, players, me) {
     const mode = MODE[lob.mode];
     // Easter Egg: Joel als Riesenpanzer wird gefragt, ob er winzig spielen will
     let egg = false;
-    if (!resume && mode.coop && /^joel$/i.test((lob.opts.bossBy || '').trim()) && lob.roster.some((r) => r.name === lob.opts.bossBy)) egg = !!(await sheet('Easter Egg gefunden!', (body, close) => body.append(
+    if (!resume && mode.coop && !mode.waves && /^joel$/i.test((lob.opts.bossBy || '').trim()) && lob.roster.some((r) => r.name === lob.opts.bossBy)) egg = !!(await sheet('Easter Egg gefunden!', (body, close) => body.append(
       h('p.dlgtext', { text: 'Joel, willst du das Easter Egg spielen? Dann bist du kein Riesenpanzer, sondern ein winziger Panzer, aber mit doppelt so viel Leben, doppeltem Tempo und doppelter Reichweite.' }),
       h('div.dlgactions', null, h('button.btn', { text: 'Nein', on: { click: () => close(false) } }), h('button.btn.primary', { text: 'Ja, winzig!', on: { click: () => close(true) } })))));
     for (;;) {
@@ -263,6 +270,7 @@ export function tankHub(openFx, players, me) {
       let title, sub = '';
       if (res.solo) { title = res.solo.all ? `${res.solo.shots} Schüsse` : `${res.solo.hit} von 7 Scheiben`; sub = res.solo.all ? (res.rec ? (res.old ? `Neuer Rekord! Vorher ${res.old}.` : 'Dein erster Rekord.') : `Rekord: ${res.old} Schüsse`) : 'Nicht alle getroffen. Nochmal?'; }
       else if (w0.tie) title = 'Unentschieden';
+      else if (mode.waves) { title = w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${res.wave || '?'} war zu stark`; sub = w0.team === 0 ? 'Das Team hat alle 5 Wellen und den Riesenpanzer geschafft.' : `Geschafft: ${Math.max(0, (res.wave || 1) - 1)} von 5 Wellen.`; }
       else if (mode.coop) title = w0.team === 0 ? 'Das Team gewinnt!' : 'Der Riesenpanzer gewinnt!';
       else if (tm) title = `Team ${TEAM_NAMES[w0.team] || w0.team + 1} gewinnt!`;
       else title = `${w0.name} gewinnt!`;
@@ -273,7 +281,7 @@ export function tankHub(openFx, players, me) {
         const sc = mode.kind === 'score';
         card.append(h('div.tkrestab', null,
           h('div.tkresrow.head', null, h('span', { text: 'Platz' }), h('span', { text: 'Spieler' }), h('span', { text: sc ? 'Punkte' : 'Leben' }), h('span', { text: 'Abschüsse' }), h('span', { text: 'Schaden' })),
-          ...res.ranking.map((r) => h('div.tkresrow', null, h('span.tkplace', { text: `${r.place}.` }), h('span.tkresname', null, h('span.gdot', { style: { background: r.color } }), h('b', { text: r.name }), tm ? h('small', { text: mode.coop ? (r.team ? 'Boss' : 'Team') : TEAM_NAMES[r.team] }) : null), h('span', { text: String(sc ? r.score : r.hp) }), h('span', { text: String(r.kills) }), h('span', { text: String(r.dmg) })))));
+          ...res.ranking.map((r) => h('div.tkresrow', null, h('span.tkplace', { text: `${r.place}.` }), h('span.tkresname', null, h('span.gdot', { style: { background: r.color } }), h('b', { text: r.name }), tm ? h('small', { text: mode.coop ? (r.team ? (mode.waves ? 'Welle' : 'Boss') : 'Team') : TEAM_NAMES[r.team] }) : null), h('span', { text: String(sc ? r.score : r.hp) }), h('span', { text: String(r.kills) }), h('span', { text: String(r.dmg) })))));
       }
       if (extra) card.append(extra);
       card.append(h('div.gresbtns', null,
