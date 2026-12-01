@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v178';
+const VERSION = 'v179';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -10,6 +10,7 @@ const FILES = [
   './panzer.css',
   './js/net.js',
   './js/netguest.js',
+  './js/online.js', './js/mirror.js', './js/zentrale.js', './zentrale.css',
   './vendor/peerjs.min.js',
   './style.css',
   './design.css',
