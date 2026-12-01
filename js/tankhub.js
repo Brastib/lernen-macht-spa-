@@ -1,6 +1,6 @@
 // Papierpanzer-Bereich: Spiel einrichten (Modus, Karte, Wetter, Spieler, Optionen), Liga mit Tabelle und Rangverlauf,
 // Garage mit Upgrades (Schrauben aus Liga-Siegen oder Lern-Coins), Rangliste und Waffenbuch.
-import { h, icon, toast, confirmSheet, menu } from './ui.js';
+import { h, icon, toast, confirmSheet, menu, sheet } from './ui.js';
 import { isDark, inkOf, rng } from './sketch.js';
 import { battle, paintTank, glyph } from './tanks.js';
 import { editMap } from './tankedit.js';
@@ -46,8 +46,9 @@ export function tankHub(openFx, players, me) {
   const kindName = () => (lob.ranked === false ? 'Freundschaftsspiel' : 'Rangspiel');
   // Klasse wählen (nur im Bosskampf)
   function clsBtn(r) {
-    const cl = CLS[r.cls || ''] || CLS[''];
-    return h('button.tkrtype.tkrcls' + (r.cls ? '.on' : ''), { title: cl.d, on: { click: (e) => menu(e.currentTarget, CLASSES.map((c) => ({ label: c.id ? `${c.name}: ${c.shots === 1 ? '1 Aktion' : `${c.shots} Aktionen`}` : c.name, icon: c.id === 'medic' ? 'heart' : c.id === 'sniper' ? 'target' : c.id === 'rocket' ? 'bomb' : c.id === 'assassin' ? 'sword' : c.id ? 'star' : 'game', onClick: () => { r.cls = c.id; saveLob(); render(); } }))) } }, h('span', { text: cl.id ? cl.name : 'Klasse wählen' }), icon('chev-down'));
+    const cl = CLS[r.cls || ''] || CLS[''], isB = lob.opts.bossBy === r.name;
+    return h('button.tkrtype.tkrcls' + (r.cls || isB ? '.on' : ''), { title: isB ? 'Steuert den Riesenpanzer' : cl.d, on: { click: (e) => menu(e.currentTarget, [...CLASSES.map((c) => ({ label: c.id ? `${c.name}: ${c.shots === 1 ? '1 Aktion' : `${c.shots} Aktionen`}` : c.name, icon: c.id === 'medic' ? 'heart' : c.id === 'sniper' ? 'target' : c.id === 'rocket' ? 'bomb' : c.id === 'assassin' ? 'sword' : c.id ? 'star' : 'game', onClick: () => { r.cls = c.id; if (isB) lob.opts.bossBy = ''; saveLob(); render(); } })),
+      { label: 'Riesenpanzer: spielt gegen alle anderen', icon: 'shield', onClick: () => { lob.opts.bossBy = r.name; r.cls = ''; saveLob(); render(); } }]) } }, h('span', { text: isB ? 'Riesenpanzer' : cl.id ? cl.name : 'Klasse wählen' }), icon('chev-down'));
   }
   function playTab(body) {
     const mode = MODE[lob.mode] || MODE.ffa;
@@ -75,8 +76,12 @@ export function tankHub(openFx, players, me) {
         mode.coop ? clsBtn(r) : null, solo ? null : typeBtn,
         lob.roster.length > (solo ? 1 : 2) || (mode.coop && lob.roster.length > 1) ? h('button.icbtn.tkrdel', { 'aria-label': `${r.name} entfernen`, on: { click: () => { lob.roster.splice(k, 1); saveLob(); render(); } } }, icon('close')) : null));
     });
-    if (mode.coop) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#e0a106' } }), h('b.tkrname', { text: 'Riesenpanzer' }), h('span.tkrnote', { text: 'Computer, viel Leben, doppelte Munition' })));
+    if (mode.coop) {
+      const bb = lob.roster.find((r) => r.name === lob.opts.bossBy);
+      if (!bb) list.append(h('div.tkrrow.boss', null, h('span.gdot', { style: { background: '#e0a106' } }), h('b.tkrname', { text: 'Riesenpanzer' }), h('span.tkrnote', { text: 'Computer, viel Leben, doppelte Munition' })));
+    }
     body.append(list);
+    if (mode.coop && lob.roster.some((r) => r.name === lob.opts.bossBy)) body.append(h('p.tksizehint', { text: `${lob.opts.bossBy} steuert den Riesenpanzer: viel Leben, 3 Aktionen pro Zug, dazu Schwarm-Angriff, Riesenkanone und Rammstoß. Alle anderen spielen zusammen gegen ihn. Zurück zum Computer-Boss: bei ${lob.opts.bossBy} eine andere Klasse wählen.` }));
     if (!solo && lob.roster.length < (mode.coop ? 7 : 8)) {
       const free = ps.filter((p) => !lob.roster.some((r) => r.name.toLowerCase() === p.name.toLowerCase()));
       body.append(h('div.tkaddrow', null,
@@ -196,7 +201,7 @@ export function tankHub(openFx, players, me) {
   }
   function rosterProblem(m) {
     if (m.kind === 'solo') return lob.roster.length === 1 && !lob.roster[0].cpu ? '' : 'Zielscheiben spielt man allein.';
-    if (m.coop) return lob.roster.length >= 1 && lob.roster.some((r) => !r.cpu) ? '' : 'Mindestens ein Mensch muss mitspielen.';
+    if (m.coop) { const bb = lob.roster.find((r) => r.name === lob.opts.bossBy); if (bb) return lob.roster.length >= 2 ? '' : 'Gegen den Spieler-Boss braucht es mindestens einen weiteren Panzer.'; return lob.roster.length >= 1 && lob.roster.some((r) => !r.cpu) ? '' : 'Mindestens ein Mensch muss mitspielen.'; }
     if (lob.roster.length < 2) return 'Mindestens zwei Panzer.';
     if (m.teams && new Set(lob.roster.map((r) => r.team || 0)).size < 2) return 'Verteil die Spieler auf mindestens zwei Teams.';
     if (!lob.roster.some((r) => !r.cpu)) return '';
@@ -215,15 +220,22 @@ export function tankHub(openFx, players, me) {
     render(); if (!id) fx.stage.scrollTop = scroll;
   }
   function buildCfg(mode, mapId, weather, roster, opts) {
-    const players = roster.map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: r.team ?? 0, cls: mode.coop ? r.cls || '' : '' }));
-    if (mode.coop) players.push({ name: 'Riesenpanzer', color: '#e0a106', cpu: Math.min(4, (opts.cpu || 2) + 1), boss: true, team: 1 });
+    const bb = mode.coop ? roster.find((r) => r.name === opts.bossBy) : null;
+    const players = roster.filter((r) => r !== bb).map((r) => ({ name: r.name, color: r.color, cpu: r.cpu || 0, team: r.team ?? 0, cls: mode.coop ? r.cls || '' : '' }));
+    if (bb) players.push({ name: bb.name, color: bb.color, cpu: bb.cpu ? Math.min(4, bb.cpu + 1) : 0, boss: true, team: 1, egg: !!opts.egg });
+    else if (mode.coop) players.push({ name: 'Riesenpanzer', color: '#e0a106', cpu: Math.min(4, (opts.cpu || 2) + 1), boss: true, team: 1 });
     return { players, mode: mode.id, map: mapId, weather, opts };
   }
   async function startMatch(resume) {
     const mode = MODE[lob.mode];
+    // Easter Egg: Joel als Riesenpanzer wird gefragt, ob er winzig spielen will
+    let egg = false;
+    if (!resume && mode.coop && /^joel$/i.test((lob.opts.bossBy || '').trim()) && lob.roster.some((r) => r.name === lob.opts.bossBy)) egg = !!(await sheet('Easter Egg gefunden!', (body, close) => body.append(
+      h('p.dlgtext', { text: 'Joel, willst du das Easter Egg spielen? Dann bist du kein Riesenpanzer, sondern ein winziger Panzer, aber mit doppelt so viel Leben, doppeltem Tempo und doppelter Reichweite.' }),
+      h('div.dlgactions', null, h('button.btn', { text: 'Nein', on: { click: () => close(false) } }), h('button.btn.primary', { text: 'Ja, winzig!', on: { click: () => close(true) } })))));
     for (;;) {
       fx.stage.replaceChildren();
-      const cfg = resume ? { ...resume.cfg, resume } : buildCfg(mode, lob.map, lob.weather, lob.roster, lob.opts);
+      const cfg = resume ? { ...resume.cfg, resume } : buildCfg(mode, lob.map, lob.weather, lob.roster, { ...lob.opts, egg });
       cfg.saveCtx = { kind: 'match', lob: JSON.parse(JSON.stringify(lob)) };
       resume = null;
       const res = await battle(fx, cfg);

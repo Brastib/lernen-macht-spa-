@@ -3725,3 +3725,7 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkplayers.many .tkclstag { display: none; }
 .tkclsrow .tkrcls { margin-left: auto; }
 .tkclsrow .tkrnote { flex: 1 1 100%; white-space: normal; }
+/* Editor: breite Karten scrollen waagerecht, Übersicht darunter */
+.tkedcvwrap.wide { width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.tkedcvwrap.wide .tkedcv { max-width: none; }
+.tkedov { display: block; width: 100%; height: 56px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); touch-action: none; cursor: pointer; flex: none; }

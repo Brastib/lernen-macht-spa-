@@ -51,8 +51,8 @@ export const WEAPONS = [
   { id: 'shieldw', cls: 1, name: 'Schildwolke', k: 'shieldz', r: 110, dmg: 0, n: 3, g: 'shieldg', c: '#4f7cff', d: 'Gibt deinem Team im Umkreis einen Schild, der 45 Schaden abfängt.' },
   { id: 'stab', cls: 1, name: 'Klinge', k: 'stab', r: 14, dmg: 20, reach: 140, n: Infinity, g: 'blade', c: '#8a8f98', d: 'Nahkampf: trifft den nächsten Gegner in Zielrichtung bis etwa 140 weit und stößt ihn weg.' },
   { id: 'dash', cls: 1, name: 'Sprint', k: 'tele', spd: 1.7, dash: true, r: 0, dmg: 0, n: Infinity, g: 'dash', c: '#a46bff', d: 'Einmal pro Zug: Du springst blitzschnell dorthin, wo der Schuss landet, quer über die Karte.' },
-  { id: 'rocket', cls: 1, name: 'Rakete', k: 'std', r: 56, dmg: 44, n: Infinity, g: 'rocket', c: '#e0483e', d: 'Die Standard-Rakete des Raketenwerfers: großer Knall, großer Krater.' },
-  { id: 'mega', cls: 1, name: 'Fette Rakete', k: 'std', mega: true, r: 120, dmg: 60, n: 0, g: 'mega', c: '#ff5a3c', d: 'Jede zweite Runde eine: riesige Explosion und riesiger Krater, fliegt aber nicht genau dorthin, wo du zielst.' },
+  { id: 'rocket', cls: 1, name: 'Rakete', k: 'std', r: 56, dmg: 44, boom: true, n: Infinity, g: 'rocket', c: '#e0483e', d: 'Die Standard-Rakete des Raketenwerfers: großer Knall, großer Krater.' },
+  { id: 'mega', cls: 1, name: 'Fette Rakete', k: 'std', mega: true, boom: true, r: 120, dmg: 60, n: 0, g: 'mega', c: '#ff5a3c', d: 'Jede zweite Runde eine: riesige Explosion und riesiger Krater, fliegt aber nicht genau dorthin, wo du zielst.' },
   { id: 'rail', cls: 1, name: 'Präzisionsgewehr', k: 'snipe', nowind: true, nograv: true, spd: 2.2, far: true, pierce: 100, r: 24, dmg: 32, bonus: 22, n: Infinity, g: 'rail', c: '#26262b', d: 'Schnurgerader Schuss ohne Bogen und Wind. Schlägt durch kleine Buckel und dünne Erdwände, echte Berge halten ihn auf: gut hinstellen! Direkter Treffer macht extra Schaden, je weiter weg, desto mehr.' },
   { id: 'grenade', cls: 1, name: 'Granate', k: 'timer', fuse: 2, r: 46, dmg: 30, n: Infinity, g: 'timer', c: '#5b7a3a', d: 'Hüpft und knallt nach 2 Sekunden. Für die Runden zwischen den Fetten Raketen.' },
   { id: 'mortar', cls: 1, name: 'Mörser bauen', k: 'turret', r: 0, dmg: 0, n: 3, g: 'mortar', c: '#5b6475', d: 'Stellt dort, wo der Schuss landet, einen Mörser auf. Er schießt am Ende jedes deiner Züge von selbst auf den nächsten Gegner. Höchstens 3, Explosionen machen ihn kaputt.' },
@@ -69,6 +69,9 @@ export const WEAPONS = [
   { id: 'homing', cls: 1, name: 'Lenkrakete', k: 'std', home: true, r: 50, dmg: 36, n: 4, g: 'rocket', c: '#ff7a1a', d: 'Biegt nach dem höchsten Punkt selbst Richtung nächstem Gegner ab. Oder du lenkst sie: Finger aufs Spielfeld legen, die Rakete fliegt zum Finger.' },
   { id: 'mark', cls: 1, name: 'Zielmarkierung', k: 'mark', nowind: true, nograv: true, spd: 2.2, r: 0, dmg: 0, n: 2, g: 'snipe', c: '#e0483e', d: 'Schnurgerader Markierschuss: Der getroffene Gegner nimmt 2 Runden lang von allen 50 % mehr Schaden. Teamplay!' },
   { id: 'turbo', cls: 1, name: 'Mörser-Turbo', k: 'turbo', r: 0, dmg: 0, n: 2, g: 'mortar', c: '#5b6475', d: 'Am Ende dieses Zuges feuert jeder deiner Mörser zweimal und wird dabei repariert.' },
+  { id: 'bswarm', cls: 1, nocrate: 1, name: 'Schwarm-Angriff', k: 'bswarm', r: 0, dmg: 0, n: 2, g: 'swarm', c: '#ff5a3c', d: 'Nur für den Riesenpanzer: 20 Raketen steigen auf und regnen auf alle Gegner. Beendet den Zug.' },
+  { id: 'bcannon', cls: 1, nocrate: 1, name: 'Riesenkanone', k: 'bcannon', r: 0, dmg: 0, n: 3, g: 'big', c: '#3a3a44', d: 'Nur für den Riesenpanzer: lädt kurz auf und feuert ein riesiges Geschoss auf die dichteste Gruppe. Beendet den Zug.' },
+  { id: 'bdash', cls: 1, nocrate: 1, name: 'Rammstoß', k: 'bdash', r: 0, dmg: 0, n: 3, g: 'dash', c: '#e0483e', d: 'Nur für den Riesenpanzer: rast in Zielrichtung auf den nächsten Gegner, schiebt ihn weg und macht Schaden.' },
   { id: 'airstrike', cls: 1, nocrate: 1, name: 'Luftangriff', k: 'airstrike', r: 30, dmg: 0, n: 2, g: 'air', c: '#e0483e', d: 'Markiert eine Stelle: Ein Papierflieger mit Zwerg am Steuer wirft einen Bombenteppich über eine große Fläche (bis 160 Schaden pro Panzer, dicke Krater), lässt eine Fahne fallen und düst davon.' },
   { id: 'angel', cls: 1, name: 'Schutzengel', k: 'angel', r: 0, dmg: 0, n: 2, g: 'shieldg', c: '#f5d76e', d: 'Segnet den Freund, bei dem der Schuss landet: Wird er das nächste Mal zerstört, überlebt er stattdessen mit 1 Leben.' },
   { id: 'cry', cls: 1, name: 'Kriegsschrei', k: 'cry', r: 0, dmg: 0, n: 2, g: 'bolt', c: '#e0483e', d: 'Brüllt das ganze Team an: Alle Freunde bis 600 weit machen diese und nächste Runde 20 % mehr Schaden.' },
@@ -302,16 +305,17 @@ export const MAP_THEMES = [
 export const LIQUIDS = [{ id: 'none', name: 'Kein Wasser' }, { id: 'low', name: 'Wenig Wasser', water: 0.88 }, { id: 'high', name: 'Viel Wasser', water: 0.76 }, { id: 'lava', name: 'Lava', lava: 0.88 }];
 export const MYMAP_N = 301;
 export const flatHeights = () => Array.from({ length: MYMAP_N }, (_, k) => 470 - 40 * Math.sin(k / 300 * Math.PI * 2));
-export const loadMyMaps = () => { const a = store.get('tkMyMaps', []); return Array.isArray(a) ? a.filter((m) => m && Array.isArray(m.h) && m.h.length === MYMAP_N) : []; };
+export const loadMyMaps = () => { const a = store.get('tkMyMaps', []); return Array.isArray(a) ? a.filter((m) => m && Array.isArray(m.h) && m.h.length >= MYMAP_N && (m.h.length - 1) % (MYMAP_N - 1) === 0) : []; };
+export const MAP_WIDE = [1, 2, 3, 4, 6, 8];   // Kartenbreite im Editor (× normale Breite)
 export const saveMyMaps = (a) => store.set('tkMyMaps', a);
 export function myMapObj(d) {
   const base = MAP[d.theme] || MAP.meadow, liq = LIQUIDS.find((l) => l.id === d.liquid) || LIQUIDS[0];
-  const hs = d.h.map(Number);
+  const hs = d.h.map(Number), wide = (hs.length - 1) / (MYMAP_N - 1), HN = hs.length;
   return {
-    id: d.id, name: d.name || 'Eigene Karte', d: 'Selbst gemalt', own: true, theme: base.id,
+    id: d.id, name: d.name || 'Eigene Karte', d: (d.boss ? 'Bosskarte' : 'Selbst gemalt') + (wide > 1 ? ` · ${wide}× breit` : ''), own: true, theme: base.id,
     sky: base.sky, skyD: base.skyD, top: base.top, soil: base.soil, hill: base.hill, night: base.night, grav: base.grav, wind: base.wind, fuelCost: base.fuelCost,
-    weather: d.weather || base.weather || 'clear', water: liq.water, lava: liq.lava, spawns: Array.isArray(d.spawns) && d.spawns.length ? d.spawns.slice() : null,
-    gen: (R, TW, TH) => (i) => { const f = Math.max(0, Math.min(1, i / TW)) * (MYMAP_N - 1), a = Math.floor(f), b = Math.min(MYMAP_N - 1, a + 1), t = f - a; return (hs[a] * (1 - t) + hs[b] * t) * TH / 696; },
+    weather: d.weather || base.weather || 'clear', water: liq.water, lava: liq.lava, spawns: Array.isArray(d.spawns) && d.spawns.length ? d.spawns.map((v) => v / wide) : null, wide, bossMap: !!d.boss, bossX: d.boss && d.bossX != null ? d.bossX / wide : null,
+    gen: (R, TW, TH) => (i) => { const f = Math.max(0, Math.min(1, i / TW)) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return (hs[a] * (1 - t) + hs[b] * t) * TH / 696; },
   };
 }
 // Karte nach id finden (feste oder eigene)

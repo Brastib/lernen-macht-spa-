@@ -31,7 +31,7 @@ export function battle(fx, cfg) {
     const night = !!map.night;
     const scoreMode = mode.kind === 'score', solo = mode.kind === 'solo';
     const N = cfg.players.length;
-    const SIZE = cfg.duel ? 1 : MODE[cfg.mode]?.coop ? clamp((+O.size || 1) * 2.2, 2.2, 4.4) : clamp(+O.size || 1, 1, 3);   // Bosskampf: deutlich größere Karte   // Kartengröße: 1 normal, 1.8 groß, 2.6 riesig
+    const SIZE = cfg.duel ? 1 : map.wide > 1 ? clamp(map.wide * (MODE[cfg.mode]?.coop ? 1.1 : 1), 1, 8.8) : MODE[cfg.mode]?.coop ? clamp((+O.size || 1) * 2.2, 2.2, 4.4) : clamp(+O.size || 1, 1, 3);   // Bosskampf: deutlich größere Karte   // Kartengröße: 1 normal, 1.8 groß, 2.6 riesig
     const VW = N <= 2 ? 1200 : N <= 4 ? 1500 : 1800, TW = Math.round(VW * SIZE), THL = Math.round(VW * 0.54);
     // Hochkant: mehr Himmel oben, das Gelände bleibt gleich
     const tall = typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.1;
@@ -199,8 +199,8 @@ export function battle(fx, cfg) {
       const cpu = p.cpu ? clamp(p.cpu, 1, 4) : 0;
       const g = garage(p.name), up = (O.ups && !cpu && !cfg.duel) ? g.up : {};
       const lv = (k) => up[k] || 0;
-      const boss = !!p.boss;
-      const hpMax = (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * (N - 1)) : 1) + [0, 10, 20, 30][lv('armor')];
+      const boss = !!p.boss, egg = boss && !!p.egg;   // Easter Egg: Joel als winziger Riesenpanzer
+      const hpMax = (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * (N - 1)) * (egg ? 2 : 1) : 1) + [0, 10, 20, 30][lv('armor')];
       const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]);
       const ammo = {}; arsenal.forEach((id) => { ammo[id] = ammoOf(id) * (boss && ammoOf(id) !== Infinity ? 2 : 1); });
       if (lv('ammo') >= 1 && ammo.big != null) ammo.big += 1;
@@ -210,13 +210,15 @@ export function battle(fx, cfg) {
       // Klasse: eigene Waffen und mehrere Aktionen pro Zug
       const cl = !boss && mode.coop && p.cls && CLS[p.cls] && CLS[p.cls].id ? CLS[p.cls] : null;
       if (cl) { for (const k in ammo) delete ammo[k]; cl.ars.forEach((id) => { ammo[id] = W[id].n === Infinity ? Infinity : W[id].n * Math.max(1, O.ammo); }); }
+      const bossArs = boss && !cpu ? [...arsenal, 'bswarm', 'bcannon', 'bdash'] : null;   // Spieler steuert den Riesenpanzer: dessen Spezialangriffe als Waffen
+      if (bossArs) ['bswarm', 'bcannon', 'bdash'].forEach((id) => { ammo[id] = W[id].n; });
       return {
-        cls: cl ? cl.id : '', ars: cl ? cl.ars.slice() : null, base: cl ? cl.base : 'ball', shots: boss ? 3 : cl ? cl.shots : 1, actN: 0,
+        cls: cl ? cl.id : '', ars: cl ? cl.ars.slice() : bossArs, base: cl ? cl.base : 'ball', shots: boss ? 3 : cl ? cl.shots : 1, actN: 0,
         p, i, cpu, boss, team: mode.coop ? (boss ? 1 : 0) : mode.teams ? (p.team ?? (i % 2)) : i,
         x: 0, y: 0, vy: 0, ang: 45, pow: 62, hpMax: cl && cl.hp ? Math.round(hpMax * cl.hp) : hpMax, hp: cl && cl.hp ? Math.round(hpMax * cl.hp) : hpMax, fuelMax, fuel: fuelMax,
         shield: Math.max([0, 12, 22, 32][lv('shield')], cl && cl.shield || 0), ammo, ex, healAmt: lv('tools') >= 2 ? 40 : 30, w: cl ? cl.base : 'ball',
         dmgMul: 1 + [0, 0.06, 0.12, 0.18][lv('barrel')], scopeLv: lv('scope'), grab: 34 + [0, 30, 60, 60][lv('magnet')], crateX2: lv('magnet') >= 3,
-        body: boss ? 'crown' : g.body, pat: boss ? 'gold' : g.pat, scale: boss ? 1.7 : 1,
+        body: boss ? 'crown' : g.body, pat: boss ? 'gold' : g.pat, scale: egg ? 0.6 : boss ? 1.7 : 1, egg,
         dead: false, score: 0, kills: 0, dmg: 0, deaths: 0, poison: 0, chute: false, scope: false, usedEx: false, hurt: 0, lost: 0, roll: 0, fallFrom: null, lastBy: null, slide: 0, turns: 0,
       };
     });
@@ -230,9 +232,11 @@ export function battle(fx, cfg) {
         T[ti].x = clamp(x0, 40, TW - 40);
       });
       // eigene Startplätze aus dem Karten-Editor (in 1200er-Kartenbreite)
-      if (map.spawns && !cfg.resume) { const sp = map.spawns.map((m) => clamp(m / 1200 * TW, 40, TW - 40)).sort(() => R() - 0.5); T.forEach((t, k) => { if (k < sp.length) t.x = sp[k]; }); }
+      const fixed = new Set(), bossFix = map.bossX != null && T.some((t) => t.boss);
+      if (map.spawns && !cfg.resume) { const sp = map.spawns.map((m) => clamp(m / 1200 * TW, 40, TW - 40)).sort(() => R() - 0.5); T.filter((t) => !(bossFix && t.boss)).forEach((t, k) => { if (k < sp.length) { t.x = sp[k]; fixed.add(t); } }); }
+      if (bossFix && !cfg.resume) T.forEach((t) => { if (t.boss) { t.x = clamp(map.bossX / 1200 * TW, 70, TW - 70); fixed.add(t); } });   // Boss-Startplatz aus dem Editor
       // kein Planieren mehr: der Panzer sucht in der Nähe die flachste Stelle und steht auf dem echten Gelände
-      T.forEach((t, k) => { if (map.spawns && k < map.spawns.length) { t.y = gAt(t.x); return; } t.x = flatSpot(t.x, 70, t); t.y = gAt(t.x); });
+      T.forEach((t, k) => { if (fixed.has(t)) { t.y = gAt(t.x); return; } t.x = flatSpot(t.x, 70, t); t.y = gAt(t.x); });
       T.forEach((t) => { const foe = T.filter((o) => o !== t).sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0]; t.ang = foe && foe.x < t.x ? 135 : 45; });
     }
     function flatSpot(x0, rng, t) {
@@ -504,7 +508,7 @@ export function battle(fx, cfg) {
       if (t.fuel <= 0 || !dir) return false;
       const g0 = trackAt(t); if (t.y < g0 - 2) return false;
       // sanft anfahren: Tempo steigt in gut 0,2 s auf volle Fahrt, beim Richtungswechsel neu
-      t.spd = t.spdDir === dir ? Math.min(SPEED, (t.spd || 0) + 280 * dt) : 28; if (t.spdDir !== dir) t.pitchV = (t.pitchV || 0) - dir * 2.2; t.spdDir = dir; t.driveT = 0.12;
+      t.spd = t.spdDir === dir ? Math.min(SPEED * (t.egg ? 2 : 1), (t.spd || 0) + 280 * dt * (t.egg ? 2 : 1)) : 28; if (t.spdDir !== dir) t.pitchV = (t.pitchV || 0) - dir * 2.2; t.spdDir = dir; t.driveT = 0.12;
       let step = dir * t.spd * dt;
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
@@ -1316,7 +1320,11 @@ export function battle(fx, cfg) {
       if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 1.7, boss: true };
       const r = w.r;
       if (w.boss || w.fat) bossBoom(cx, cy, r, w.swarm, o);
-      if (w.fat) { shake = Math.max(shake, 10); flash = Math.max(flash, 0.12); for (let k = 0; k < 3; k++) fxLater(() => booms.push({ x: cx + (R() - 0.5) * r * 1.4, y: cy - R() * r * 0.8, r: r * (0.45 + R() * 0.35), t: 0 }), 70 + k * 90); for (let k = 0; k < 14; k++) parts.push({ x: cx, y: cy - 6, vx: (R() - 0.5) * 520, vy: -180 - R() * 420, t: 0, life: 0.6 + R() * 0.5, kind: 'ember', r: 2 + R() * 2.5 }); }   // Bombenteppich: extra fette Explosionen
+      if (w.boom) { const M = w.mega ? 1.6 : 1; shake = Math.max(shake, 14 * M); flash = Math.max(flash, 0.18 * M); booms.push({ x: cx, y: cy, r: r * 1.35, t: 0, c: '#ffd25a', ring: true, big: true }); if (w.mega) fxLater(() => booms.push({ x: cx, y: cy - r * 0.4, r: r * 1.1, t: 0, c: '#ff8a3c', ring: true, big: true }), 160);
+        for (let k = 0; k < 40 * M; k++) { const a = R() * Math.PI * 2, sp = 300 + R() * 500 * M; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, t: 0, life: 0.4 + R() * 0.4, kind: 'spark', c: k % 2 ? '#fff1a8' : '#ff8a3c', r: 2 + R() * 1.5 }); }
+        for (let k = 0; k < 30 * M; k++) { const a = -Math.PI * R(), sp = 250 + R() * 500 * M; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 100, t: 0, life: 0.8 + R() * 0.8, kind: 'chunk', r: 2 + R() * 4, rot: R() * 6, c: k % 3 ? map.soil[k % 2] : '#3a3f4b' }); }
+        smoke(cx, cy - 10, Math.round(8 * M)); }   // Rakete/Fette Rakete: fetter Knall, gleicher Schaden
+      if (w.fat || w.boom) { shake = Math.max(shake, 10); flash = Math.max(flash, 0.12); for (let k = 0; k < 3; k++) fxLater(() => booms.push({ x: cx + (R() - 0.5) * r * 1.4, y: cy - R() * r * 0.8, r: r * (0.45 + R() * 0.35), t: 0 }), 70 + k * 90); for (let k = 0; k < 14; k++) parts.push({ x: cx, y: cy - 6, vx: (R() - 0.5) * 520, vy: -180 - R() * 420, t: 0, life: 0.6 + R() * 0.5, kind: 'ember', r: 2 + R() * 2.5 }); }   // Bombenteppich: extra fette Explosionen
       if (r > 0 && flags.length) flags = flags.filter((f) => { if (Math.hypot(f.x - cx, f.y - 14 - cy) > r + 12) return true; for (let k = 0; k < 8; k++) parts.push({ x: f.x, y: f.y - 14, vx: (R() - 0.5) * 260, vy: -120 - R() * 200, t: 0, life: 0.7, kind: 'spark', c: k % 2 ? '#c8102e' : '#ffffff', r: 2 }); return false; });   // Fahne wird weggesprengt
       if (waterY < TH && r > 0 && cy > waterY - r && cy < waterY + 70) waterBurst(cx, r);
       if (!opt.noCarve && r > 0) carve(cx, cy, r);
@@ -1411,8 +1419,10 @@ export function battle(fx, cfg) {
       const w = { ...W.big, id: 'bigcan', name: 'Riesenkanone', r: 120, dmg: 55, c: '#3a3a44', boss: true, nowind: true };
       const [mx, my] = muzzle(t), v = lob(mx, my, f.x + (R() - 0.5) * 30, f.y - 10, 50) || lob(mx, my, f.x, f.y - 10, 62);
       msg = 'RIESENKANONE!'; msgT = 1.6; pop(t.x, t.y - 130, 'Riesenkanone lädt ...', '#e0483e');
+      pendingFx++; phase = 'fly'; settleT = 0; flyT = 0; softT = 0; shells = []; syncCtrl();   // während des Aufladens nichts anderes tun
       for (let k = 0; k < 16; k++) parts.push({ x: mx + (R() - 0.5) * 40, y: my + (R() - 0.5) * 40, vx: (mx - (mx + (R() - 0.5) * 120)) * 0.8, vy: (R() - 0.5) * 60, t: 0, life: 0.7, kind: 'spark', c: '#ffd84d', r: 2.5 });
       later(() => {
+        pendingFx = Math.max(0, pendingFx - 1);
         if (over || cur() !== t) return;
         shotHits = new Map(); shells = []; t.kick = 2; shake = Math.max(shake, 16); flash = Math.max(flash, 0.25);
         booms.push({ x: mx, y: my, r: 46, t: 0, muzzle: true, ang: Math.atan2(-(v ? v[1] : -1), v ? v[0] : 1) });
@@ -1478,7 +1488,10 @@ export function battle(fx, cfg) {
       if (mode.id !== 'lotto' && t.ammo[t.w] !== Infinity) { t.ammo[t.w]--; if (!t.ammo[t.w]) t.w = t.base; }
       if (w.dash || (w.k !== 'tele' && t.w !== t.base && !(t.ammo[t.w] > 0))) t.w = t.base;
       if (solo) shots++;
-      let a = t.ang * Math.PI / 180, v = t.pow * 8.4 * speedK(w); const [mx, my] = muzzle(t);
+      if (w.k === 'bswarm' || w.k === 'bcannon') { t.swarmNow = true; if (w.k === 'bswarm') bossSwarm(t); else bossCannon(t); return; }
+      if (w.k === 'bdash') { const dir = Math.cos(t.ang * Math.PI / 180) >= 0 ? 1 : -1, fs = T.filter((q) => !q.dead && isFoe(t, q) && Math.abs(q.x - t.x) < 700).sort((p1, p2) => (Math.sign(p2.x - t.x) === dir) - (Math.sign(p1.x - t.x) === dir) || Math.abs(p1.x - t.x) - Math.abs(p2.x - t.x));
+        if (!fs.length) { t.ammo.bdash++; pop(t.x, t.y - 120, 'Kein Gegner in Reichweite', '#e0483e'); syncCtrl(); return; } bossDash(t, fs[0]); return; }
+      let a = t.ang * Math.PI / 180, v = t.pow * 8.4 * speedK(w) * (t.egg ? Math.SQRT2 : 1); const [mx, my] = muzzle(t);
       if (w.home && !t.cpu) { msg = 'Finger aufs Feld: Rakete lenken!'; msgT = 1.6; }
       if (w.mega) { a += (R() - 0.5) * 0.24; v *= 0.88 + R() * 0.24; shake = Math.max(shake, 8); pop(t.x, t.y - 110, 'Fette Rakete!', w.c); }   // ungenau
       shotHits = new Map();
@@ -2044,7 +2057,7 @@ export function battle(fx, cfg) {
 
     // ---------- Computer ----------
     function sim(t, ang, pow, w) {
-      const a = ang * Math.PI / 180, v = pow * 8.4 * speedK(w); let [px, py] = muzzle(t, ang); let vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
+      const a = ang * Math.PI / 180, v = pow * 8.4 * speedK(w) * (t.egg ? Math.SQRT2 : 1); let [px, py] = muzzle(t, ang); let vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
       const d = 1 / 60, path = []; let dug = 0;
       for (let k = 0; k < 900; k++) {
         if (w.k === 'shot') vy += grav * 0.3 * d; else { if (!w.nowind) vx += wind * 60 * d; if (!w.nograv) vy += grav * d * (w.lowg ? 0.35 : 1); } px += vx * d; py += vy * d; if (k % 2 === 0) path.push([px, py]);
