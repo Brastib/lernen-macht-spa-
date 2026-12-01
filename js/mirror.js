@@ -105,6 +105,45 @@ export function mirrorHost(io) {
   }
   tmr = setInterval(tick, 66);
 
+  // ---------- Zug-Sperre: Wer laut Anzeige „ist dran“, darf tippen, die anderen nicht ----------
+  let owner = null, lastOwnT = 0;
+  function turnOwner() {
+    const nm = io.names ? io.names() : null;
+    if (!nm) return null;
+    const all = [nm.host, ...nm.guests.values()].filter(Boolean);
+    if (new Set(all.map((x) => x.toLowerCase())).size !== all.length) return null;   // gleiche Namen: lieber nicht sperren
+    const find = (txt) => { const hits = all.filter((n) => txt.includes(n)); return hits.length === 1 ? hits[0] : null; };
+    for (const r of roots()) {
+      const on = r.querySelector('.gturn.on');
+      if (on) { const o = find(on.textContent || ''); if (o) return o; }
+      const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode(); t; t = w.nextNode()) {
+        if (!/ist dran/.test(t.nodeValue)) continue;
+        const el = t.parentElement;
+        if (!el || !el.getClientRects().length) continue;
+        const o = find(el.textContent || '') || (el.parentElement && el.parentElement.textContent.length < 300 ? find(el.parentElement.textContent) : null);
+        if (o) return o;
+      }
+    }
+    return null;
+  }
+  const ownerNow = () => { const t = performance.now(); if (t - lastOwnT > 150) { owner = turnOwner(); lastOwnT = t; } return owner; };
+  const hostName = () => (io.names ? io.names().host : null);
+  let warnT = 0;
+  const guard = (e) => {
+    if (closed || !e.isTrusted || !io.guests().length) return;
+    const t = e.target;
+    if (!t || !t.closest || !inRoots(t) || t.closest('.gtop, .dlg')) return;
+    const o = ownerNow();
+    if (!o || o === hostName()) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.type === 'pointerdown' && performance.now() - warnT > 1500) { warnT = performance.now(); if (io.toast) io.toast(`${o} ist dran.`); }
+  };
+  const GUARD = ['pointerdown', 'pointerup', 'pointermove', 'click', 'touchstart', 'mousedown'];
+  for (const ev of GUARD) window.addEventListener(ev, guard, true);
+  const keyGuard = (e) => { if (closed || !e.isTrusted || !io.guests().length || !roots().length) return; const o = ownerNow(); if (o && o !== hostName() && !(e.target && e.target.closest && e.target.closest('input, textarea'))) { e.stopImmediatePropagation(); } };
+  window.addEventListener('keydown', keyGuard, true);
+
   // Eingaben eines Gastes ausführen
   const downs = new Map();
   const inRoots = (el) => !!el && roots().some((r) => r.contains(el));
@@ -119,7 +158,9 @@ export function mirrorHost(io) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const under = document.elementFromPoint(x, y);
       if (m.k === 'd') {
-        if (!inRoots(under)) return;
+        if (!inRoots(under) || under.closest('.gtop')) return;   // Gäste schließen nicht das Spiel des Gastgebers
+        const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
+        if (o && me && o !== me && !under.closest('.dlg')) return;
         downs.set(id, under);
         fire('pointerdown', under, x, y, id, 1);
       } else if (m.k === 'm') {
@@ -137,6 +178,8 @@ export function mirrorHost(io) {
         }
       }
     } else if (m.t === 'k') {
+      const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
+      if (o && me && o !== me && !m.path) return;
       const t = byPath(m.path) || document.activeElement || document.body;
       try { t.dispatchEvent(new KeyboardEvent(m.k === 'u' ? 'keyup' : 'keydown', { bubbles: true, cancelable: true, key: String(m.key || ''), code: String(m.code || ''), shiftKey: !!m.shift, repeat: !!m.rep })); } catch (e) { /* egal */ }
     } else if (m.t === 'v') {
@@ -159,6 +202,8 @@ export function mirrorHost(io) {
     leave(g) { const m = calls.get(g); if (m) for (const c of m.values()) try { c.close(); } catch (e) { /* egal */ } calls.delete(g); sentAssets.delete(g); },
     close() {
       closed = true; clearInterval(tmr); obs.disconnect();
+      for (const ev of GUARD) window.removeEventListener(ev, guard, true);
+      window.removeEventListener('keydown', keyGuard, true);
       for (const m of calls.values()) for (const c of m.values()) try { c.close(); } catch (e) { /* egal */ }
       for (const s of streams.values()) try { s.stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* egal */ }
       calls.clear(); streams.clear();
