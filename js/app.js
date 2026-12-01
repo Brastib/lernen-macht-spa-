@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '178';   // gleich wie VERSION in sw.js
+const APP_VERSION = '179';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -48,6 +48,8 @@ const INBOX = db.INBOX_BOOK;
 
 // ---------- Zustand ----------
 let nav = { view: 'library' };
+// Einladungslink der Spielezentrale: ?z=FREUNDESCODE öffnet direkt die Lobby
+try { const zq = new URLSearchParams(location.search).get('z'); if (zq != null) { nav = { view: 'zentrale', addFriend: zq.replace(/[^A-Za-z0-9]/g, '').slice(0, 6) }; history.replaceState(null, '', location.pathname); } } catch (e) { /* egal */ }
 let pages = [];               // Seiten der offenen Buch-Ansicht
 let selecting = false;
 const selected = new Set();
@@ -111,6 +113,7 @@ async function render() {
   if (nav.view === 'code') return renderCodeList({ setHeader, btn, go });
   if (nav.view === 'reminders') return renderReminders({ setHeader, btn, go, saveFile });
   if (nav.view === 'games') { const launch = nav.launch; delete nav.launch; return import('./games.js').then((m) => m.renderGames({ setHeader, btn, iconBtn, go, launch })); }
+  if (nav.view === 'zentrale') { const addFriend = nav.addFriend; delete nav.addFriend; return import('./zentrale.js').then((m) => m.renderZentrale({ setHeader, btn, iconBtn, go }, { addFriend })); }
   if (nav.view === 'kit') return renderKit({ setHeader, btn, iconBtn, go }, nav.tab);
   if (nav.view === 'timetable') return renderTimetable({ setHeader, btn, iconBtn, go });
   if (nav.view === 'messages') return renderMessages({ setHeader, btn, iconBtn, go });
@@ -239,6 +242,7 @@ async function renderLibrary() {
   }
 
   if (tab === 'spiele') {
+    view.append(h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: 'Spielezentrale online' }), h('small', { text: 'Profil, Freunde, Spielersuche, Rangliste. Freunde spielen am Handy oder PC mit.' })), icon('right')));
     view.append(h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: 'Alle Spiele' }), h('small', { text: 'Turnier, Quiz, allein, Partyspiele und Duelle zu zweit' })), icon('right')));
     view.append(...gameHome(go));
   }
@@ -1030,6 +1034,9 @@ prefetchDicts();
 startReminderWatch(() => {
   if ((nav.view === 'library' || nav.view === 'reminders') && !document.querySelector('.dlgscrim')) render();
 });
+
+// Spielezentrale: wer schon ein Online-Profil hat, ist im Hintergrund erreichbar (Einladungen)
+try { if (localStorage.getItem('zMe')) setTimeout(() => import('./zentrale.js').then((m) => m.bootOnline()).catch(() => {}), 2500); } catch (e) { /* egal */ }
 
 // für Tests
 window.__lernapp = { db, detectPage, defaultCorners, openEditor, nav: () => nav };
