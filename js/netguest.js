@@ -95,7 +95,10 @@ function gameScreen() {
   ui.turn = el('div.pgturn');
   ui.over = el('div.pgover', { hidden: true });
   ui.clip = el('div.pgclip', null, video);
-  ui.view = el('div.pgview', null, ui.clip, ui.msg, ui.turn, ui.over, el('div.pgwaitvid', { text: 'Bild kommt gleich …' }));
+  ui.zoom = el('button.pgzoom', { on: { click: () => { const L = [1, 1.5, 2, 2.6], k = L.indexOf(zoomLv); zoomLv = L[(k + 1) % L.length]; try { localStorage.setItem('ppZoom', String(zoomLv)); } catch (e) { /* egal */ } lastLay = ''; layout(); zoomTxt(); } } });
+  ui.zoom.addEventListener('pointerdown', (e) => e.stopPropagation());
+  zoomTxt();
+  ui.view = el('div.pgview', null, ui.clip, ui.zoom, ui.msg, ui.turn, ui.over, el('div.pgwaitvid', { text: 'Bild kommt gleich …' }));
   // Steuerung
   const hold = (b, d) => {
     const up = () => { b.classList.remove('down'); send({ t: 'drive', d: 0 }); };
@@ -129,8 +132,8 @@ function gameScreen() {
   // Zielen durch Tippen/Klicken ins Bild
   let aimPtr = null;
   const norm = (e) => {   // Punkt im sichtbaren Spielfeld → Anteil am ganzen Bild des Gastgebers
-    const r = ui.clip.getBoundingClientRect(), [cx, cy, cw, ch] = crop();
-    return { x: cx + (e.clientX - r.left) / r.width * cw, y: cy + (e.clientY - r.top) / r.height * ch };
+    const r = ui.video.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
   new ResizeObserver(layout).observe(ui.view); video.addEventListener('loadedmetadata', layout); video.addEventListener('resize', layout);
   let aimT = 0;
@@ -144,13 +147,18 @@ function gameScreen() {
 const crop = () => (st && st.crop && st.crop[2] > 0.05 && st.crop[3] > 0.05 ? st.crop : [0, 0, 1, 1]);
 // nur das Spielfeld zeigen: Bild so groß skalieren und verschieben, dass der Feld-Ausschnitt genau in die Fläche passt
 let lastLay = '';
+// Zoom: am Handy größer, Bild folgt dem Panzer, der gerade dran ist
+let zoomLv = (() => { try { const v = +localStorage.getItem('ppZoom'); if (v) return v; } catch (e) { /* egal */ } return Math.min(innerWidth, innerHeight) < 560 ? 1.5 : 1; })();
+function zoomTxt() { if (ui.zoom) ui.zoom.textContent = `Zoom ${String(zoomLv).replace('.', ',')}×`; }
 function layout() {
   if (!ui.view || !ui.video) return;
-  const W = ui.view.clientWidth, H = ui.view.clientHeight, vw = ui.video.videoWidth || 1600, vh = ui.video.videoHeight || 1000, [cx, cy, cw, ch] = crop();
-  const k = Math.min(W / (cw * vw), H / (ch * vh)), w = cw * vw * k, hh = ch * vh * k;
-  const key = [W, H, vw, vh, cx, cy, cw, ch].join(); if (key === lastLay) return; lastLay = key;
+  const W = ui.view.clientWidth, H = ui.view.clientHeight, vw = ui.video.videoWidth || 1280, vh = ui.video.videoHeight || 690, [cx, cy, cw, ch] = crop();
+  const on = st && st.pl ? st.pl.find((q) => q[4]) : null, fx = on && on[5] != null ? Math.round(on[5] * 50) / 50 : 0.5, fy = on && on[6] != null ? Math.round(on[6] * 50) / 50 : 0.5;
+  const key = [W, H, vw, vh, cx, cy, cw, ch, zoomLv, zoomLv > 1 ? fx : 0, zoomLv > 1 ? fy : 0].join(); if (key === lastLay) return; lastLay = key;
+  const K = Math.min(W / (cw * vw), H / (ch * vh)) * zoomLv, fW = cw * vw * K, fH = ch * vh * K, w = Math.min(W, fW), hh = Math.min(H, fH);
+  const offX = Math.max(w - fW, Math.min(0, w / 2 - fx * fW)), offY = Math.max(hh - fH, Math.min(0, hh / 2 - fy * fH));
   Object.assign(ui.clip.style, { width: `${w}px`, height: `${hh}px`, left: `${(W - w) / 2}px`, top: `${(H - hh) / 2}px` });
-  Object.assign(ui.video.style, { width: `${vw * k}px`, height: `${vh * k}px`, left: `${-cx * vw * k}px`, top: `${-cy * vh * k}px` });
+  Object.assign(ui.video.style, { width: `${vw * K}px`, height: `${vh * K}px`, left: `${offX - cx * vw * K}px`, top: `${offY - cy * vh * K}px` });
 }
 const mine = () => !!(st && st.mine && st.phase === 'aim' && !st.over);
 function setAng(v) { if (!st) return; v = Math.max(st.lo, Math.min(180 - st.lo, v)); ui.ang.value = v; ui.angV.textContent = `${v}°`; touchT.ang = Date.now(); send({ t: 'ang', v }); }

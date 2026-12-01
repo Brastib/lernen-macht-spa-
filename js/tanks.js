@@ -293,9 +293,12 @@ export function battle(fx, cfg) {
       for (const f of ctf.f) {
         if (!f.by) f.y = f.home ? gAt(f.x) : Math.min(f.y + 4, gAt(f.x));
         const k = f.by ? f.by.scale : 1, px = f.by ? f.x - 36 * k : f.x, d = f.by ? -1 : 1, py = f.by ? f.y - 12 * k : f.y, hgt = f.by ? 92 : 70, wv = Math.sin(tm / 200 + f.team) * 3;
-        x.strokeStyle = ink; x.lineWidth = 2.5; x.beginPath(); x.moveTo(px, py); x.lineTo(px, py - hgt); x.stroke();
-        x.fillStyle = CTF_COL[f.team]; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, py - hgt); x.quadraticCurveTo(px + d * 16, py - hgt + wv, px + d * 32, py - hgt + 4 + wv); x.lineTo(px + d * 30, py - hgt + 18 + wv * 0.5); x.quadraticCurveTo(px + d * 15, py - hgt + 20 + wv, px, py - hgt + 22); x.closePath(); x.fill(); x.stroke();
-        x.fillStyle = '#ffffff'; x.beginPath(); x.arc(px + d * 15, py - hgt + 11 + wv * 0.6, 4, 0, Math.PI * 2); x.fill();
+        // Pixel-Flagge (fest, weht nicht): 4-px-Blöcke, Stange, Rand dunkler, Licht oben, weißes Kreuz-Abzeichen
+        const P = 4, X0 = Math.round(px / P) * P, Y0 = Math.round((py - hgt) / P) * P, sx = (cx) => (d > 0 ? X0 + P + cx * P : X0 - (cx + 1) * P);
+        x.fillStyle = '#3a2a1e'; x.fillRect(X0 - 1, Y0, P, Math.round(hgt / P) * P);
+        x.fillStyle = '#e8c35a'; x.fillRect(X0 - 2, Y0 - P, P + 2, P);
+        const FL = ['DDDDDDDD', 'DLLLLLLD', 'DCCWCCCD', 'DCWWWCCD', 'DCCWCCCD', 'DDDDDDDD'], col = CTF_COL[f.team], pal = { D: shade(col, -0.35), L: shade(col, 0.3), C: col, W: '#ffffff' };
+        FL.forEach((row, ry) => { for (let cx = 0; cx < row.length; cx++) { x.fillStyle = pal[row[cx]]; x.fillRect(sx(cx), Y0 + ry * P, P, P); } });
         if (!f.home && !f.by) { x.fillStyle = rgba(CTF_COL[f.team], 0.9); x.font = `700 12px ${FONT}`; x.textAlign = 'center'; x.fillText('Flagge liegt!', px, py - hgt - 12); }
       }
     }
@@ -464,6 +467,7 @@ export function battle(fx, cfg) {
     const cur = () => T[turn];
     const human = () => !cur().cpu;
     let netNow = null, netL = 0, netR = 0;   // Online: Eingaben eines Gastes (netNow = gerade handelnder Gast)
+    let netCv = null, netCx = null, netF = 0;   // Online: kleines Bild nur vom Spielfeld (1280 px breit) statt der ganzen großen Leinwand → flüssig am Handy
     const canAct = () => phase === 'aim' && human() && !over && (!cur().p.net || netNow === cur().p.net);
     const armOf = (t) => t.ars || arsenal;
     const dashGone = (t, id) => W[id].dash && t.dashT === turnsDone;
@@ -599,7 +603,7 @@ export function battle(fx, cfg) {
       let step = dir * t.spd * dt;
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
-      if (T.some((o) => o !== t && !o.dead && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) return false;
+      if (T.some((o) => o !== t && !o.dead && !o.off && Math.abs(o.y - t.y) < 34 * (t.scale + o.scale) && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Panzer im Weg', ink); } return false; }   // nur Panzer auf gleicher Höhe blockieren (nicht einer unter der Brücke)
       // Steigung über die ganze Kette messen (sonst zieht sich die Kettenspitze an fast senkrechten Wänden hoch)
       const dA = driveAt(t, nx), climb = Math.max(g0 - dA, g0 - trackAt(t, nx)), slope = climb / Math.abs(nx - t.x);
       const fw = 14 * t.scale, wall = (tgAt(t, nx + dir * fw * 0.5) - tgAt(t, nx + dir * fw * 1.5)) / fw;   // Hang direkt vor der Kette
@@ -3460,6 +3464,7 @@ export function battle(fx, cfg) {
         x.fillStyle = dark ? 'rgba(27,31,40,.94)' : 'rgba(251,250,245,.96)'; x.strokeStyle = ink; x.lineWidth = 2; prect(x, C.cw / 2 - w / 2, yy, w, hh, 8, 1); x.fill(); x.stroke();
         x.fillStyle = ink; x.fillText(msg, C.cw / 2, yy + hh / 2 + 1, w - 24); x.restore();
       }
+      if (netCv && (netF++ & 1) === 0) { try { const d = C.dpr || 1; netCx.drawImage(C.cv, ox * d, oy * d, VW * U * d, TH * U * d, 0, 0, netCv.width, netCv.height); } catch (e) { /* egal */ } }
       raf = requestAnimationFrame(frame);
     }
     function drawMiniMap() {
@@ -3500,14 +3505,14 @@ export function battle(fx, cfg) {
     function netState() {
       const t = cur(), lot = mode.id === 'lotto';
       return {
-        crop: [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, TH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
+        crop: netCv ? [0, 0, 1, 1] : [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, TH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
         turn: t.p.name, turnNet: t.p.net || null, color: t.p.color, phase, over, msg: msgT > 0.05 ? msg : '',
         info: `${infoTop.textContent} · ${infoSub.textContent}`, ang: Math.round(t.ang), pow: Math.round(t.pow), lo: angLo(t), w: t.w, wn: W[t.w].name,
         weps: (lot ? [t.w] : armOf(t)).map((id) => [id, W[id].name, dashGone(t, id) ? 0 : t.ammo[id] === Infinity ? -1 : t.ammo[id] ?? 0]),
         ex: EXTRAS.map((e, k) => [e.name, t.ex[k], !t.ex[k] || t.usedEx || (e.id === 'fuel' && O.fuel >= 99) ? 1 : 0]),
         dw: t.bt !== turnsDone && !t.boss ? 1 : 0, fuel: O.fuel >= 99 ? -1 : Math.max(0, Math.round(t.fuel)), fuelMax: Math.round(t.fuelMax),
         act: t.shots > 1 ? `Aktion ${t.actN + 1} von ${t.shots}` : '', canEnd: t.shots > 1 && t.actN > 0 ? 1 : 0, timer: O.timer && phase === 'aim' ? Math.max(0, Math.ceil(timeLeft)) : 0,
-        pl: T.filter((q) => !q.off).map((q) => [q.p.name, q.p.color, Math.round(clamp(q.hp / q.hpMax, 0, 1) * 100), q.dead ? 1 : 0, q === t ? 1 : 0]),
+        pl: T.filter((q) => !q.off).map((q) => [q.p.name, q.p.color, Math.round(clamp(q.hp / q.hpMax, 0, 1) * 100), q.dead ? 1 : 0, q === t ? 1 : 0, Math.round(clamp((q.x - camX) / VW, -1, 2) * 1000) / 1000, Math.round(clamp((q.y - 25 * q.scale) / TH, 0, 1) * 1000) / 1000]),
       };
     }
     function netAct(id, a) {
@@ -3519,7 +3524,7 @@ export function battle(fx, cfg) {
         if (a.t === 'ang') t.ang = clamp(+a.v || 0, angLo(t), 180 - angLo(t));
         else if (a.t === 'pow') t.pow = clamp(+a.v || 10, 10, 100);
         else if (a.t === 'w') { if (avail(t).includes(a.id)) t.w = a.id; }
-        else if (a.t === 'aim') aimAt([(clamp(+a.x, 0, 1) * C.cw - ox) / U + camX, (clamp(+a.y, 0, 1) * C.ch - oy) / U]);
+        else if (a.t === 'aim') aimAt(netCv ? [clamp(+a.x, 0, 1) * VW + camX, clamp(+a.y, 0, 1) * TH] : [(clamp(+a.x, 0, 1) * C.cw - ox) / U + camX, (clamp(+a.y, 0, 1) * C.ch - oy) / U]);
         else if (a.t === 'fire') { netL = netR = 0; shoot(); return; }
         else if (a.t === 'ex') { useExtra(t, a.k | 0); return; }
         else if (a.t === 'end') { if (t.shots > 1 && t.actN > 0) endActs(); return; }
@@ -3531,7 +3536,7 @@ export function battle(fx, cfg) {
       for (const q of T) if (q.p.net === id) { q.p = { ...q.p, net: null }; q.cpu = 2; pop(q.x, q.y - 90, 'Verbindung weg: Computer übernimmt', q.p.color); if (q === cur() && phase === 'aim' && !over) { netL = netR = 0; later(cpuTurn, 700); } }
       syncCtrl();
     }
-    if (cfg.net) { let st = null; try { st = C.cv.captureStream ? C.cv.captureStream(30) : null; } catch (e) { st = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
+    if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
     if (typeof window !== 'undefined') window.__tk = { bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
