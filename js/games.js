@@ -432,6 +432,7 @@ async function soloScore(k, p0) {
 }
 // Gegen den Computer (Tic-Tac-Toe, Strichkampf, Mauerlauf)
 function openTankHub() { import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' })); }
+export function openTankHubWith(auto) { return import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' }, auto)); }
 async function vsCpu(k, p0, cpu0) {
   const g = GAMES[k], p = p0 || await me(g.name), CPU = cpu0 || CPU0;
   if (!p) return;

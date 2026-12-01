@@ -208,7 +208,7 @@ export function battle(fx, cfg) {
       const lv = (k) => up[k] || 0;
       const boss = !!p.boss, egg = boss && !!p.egg;   // Easter Egg: Joel als winziger Riesenpanzer
       const hpMax = p.castle ? Math.round(O.hp * (2.2 + 1.1 * cfg.players.filter((q) => q.team === 1).length)) : (mode.id === 'glass' ? 40 : O.hp) * (boss ? Math.max(3, 1.45 + 1.2 * ((mode.waves ? cfg.players.filter((q) => !q.foe).length : N) - 1)) * (egg ? 2 : 1) : 1) + [0, 10, 20, 30][lv('armor')];
-      const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]) * (mode.ctf ? 1.7 : 1);   // Flaggen-Klau: mehr Sprit
+      const fuelMax = O.fuel >= 99 ? 99999 : 100 * O.fuel * SIZE * (1 + [0, 0.25, 0.5, 0.8][lv('engine')]) * (mode.ctf ? 3 : 1);   // Flaggen-Klau: viel mehr Sprit (Weg hin und zurück)
       const ammo = {}; arsenal.forEach((id) => { ammo[id] = ammoOf(id) * (boss && ammoOf(id) !== Infinity ? 2 : 1); });
       if (lv('ammo') >= 1 && ammo.big != null) ammo.big += 1;
       if (lv('ammo') >= 2 && ammo.cluster != null) ammo.cluster += 1;
@@ -603,7 +603,7 @@ export function battle(fx, cfg) {
       let step = dir * t.spd * dt;
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
-      if (T.some((o) => o !== t && !o.dead && !o.off && Math.abs(o.y - t.y) < 34 * (t.scale + o.scale) && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Panzer im Weg', ink); } return false; }   // nur Panzer auf gleicher Höhe blockieren (nicht einer unter der Brücke)
+      if (!ctf && T.some((o) => o !== t && !o.dead && !o.off && Math.abs(o.y - t.y) < 34 * (t.scale + o.scale) && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Panzer im Weg', ink); } return false; }   // nur Panzer auf gleicher Höhe blockieren (nicht einer unter der Brücke)
       // Steigung über die ganze Kette messen (sonst zieht sich die Kettenspitze an fast senkrechten Wänden hoch)
       const dA = driveAt(t, nx), climb = Math.max(g0 - dA, g0 - trackAt(t, nx)), slope = climb / Math.abs(nx - t.x);
       const fw = 14 * t.scale, wall = (tgAt(t, nx + dir * fw * 0.5) - tgAt(t, nx + dir * fw * 1.5)) / fw;   // Hang direkt vor der Kette
@@ -1948,6 +1948,7 @@ export function battle(fx, cfg) {
     }
     // Panzer dürfen nicht ineinander stecken (vor allem nicht im Riesenpanzer): der kleinere wird sanft herausgeschoben
     function separateTanks() {
+      if (ctf && phase === 'aim') return;   // Flaggen-Klau: Panzer fahren aneinander vorbei (sonst Stau in der Mitte)
       for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) {
         const p = T[a], q = T[b]; if (p.dead || q.dead || p.fallFrom != null || q.fallFrom != null) continue;
         const need = 26 * (p.scale + q.scale), dx = q.x - p.x; if (Math.abs(dx) >= need || Math.abs(q.y - p.y) > 40 * Math.max(p.scale, q.scale)) continue;
@@ -2284,14 +2285,14 @@ export function battle(fx, cfg) {
       }
       // nie ins Wasser (Meer, Pfütze, Tinte, Lava): am letzten trockenen Punkt vor dem Wasser anhalten
       if (ctf && goal != null && t.bt !== turnsDone && dryAt(t.x, 10)) {   // Flaggen-Klau: Wasser oder Steilwand im Weg → Zwerge bauen einen Weg Richtung Ziel
-        const dir = Math.sign(goal - t.x) || 1; let blk = false; for (let i = t.x + dir * 12; Math.abs(i - t.x) < Math.min(Math.abs(goal - t.x), 260); i += dir * 6) { if (!dryAt(i, 10) || gAt(i) < gAt(i - dir * 6) - 16) { blk = true; break; } }
-        if (blk && R() < 0.7) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuAim)) return; }
+        const dir = Math.sign(goal - t.x) || 1; let blk = false; for (let i = t.x + dir * 12; Math.abs(i - t.x) < Math.min(Math.abs(goal - t.x), 260); i += dir * 6) { if (!dryAt(i, 10) || gAt(i) < gAt(i - dir * 12) - 30) { blk = true; break; } }
+        if (blk && R() < 0.8) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuTurn)) return; }   // nach dem Bauen gleich losfahren (vorher: nur geschossen, nie gefahren)
       }
       if (goal != null && mode.castle && t.team === 0) { const cH = T.find((q) => q.castle); if (cH) goal = clamp(goal, cH.cx0 - 140, cH.cx0 + 140); }   // Verteidiger bleiben hinter den Mauern
       if (goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; let last = t.x; for (let i = t.x; dir > 0 ? i <= goal : i >= goal; i += dir * 6) { if (!dryAt(i, 10)) { goal = last - dir * 14; break; } last = i; } if (Math.abs(goal - t.x) < 8) goal = null; }
       if (t.boss && goal != null && dryAt(t.x, 10)) { const dir = Math.sign(goal - t.x) || 1; if (!dryAt(t.x + dir * 40 * t.scale, 10)) { t.bGoal = clamp(t.x + dir * 420, 40, TW - 40); if (startBuild(t, 'goal', cpuAim)) return; } }
       if (goal == null) { later(cpuAim, 300); return; }
-      cpuDrive = { goal, until: performance.now() + (ctf ? 7000 : 3500), safe: dryAt(t.x, 10) };
+      cpuDrive = { goal, until: performance.now() + (ctf ? 11000 : 3500), safe: dryAt(t.x, 10) };
     }
     // Computer mit Klasse: Ziel suchen (Landepunkt nahe tx/ty) und dann wie gewohnt zielen und feuern
     // Bosskampf: Team-Computer zielen mindestens wie „Schwer“
@@ -3140,9 +3141,9 @@ export function battle(fx, cfg) {
             const cd = cpuDrive; cpuDrive = null; syncCtrl();
             // Riesenpanzer kommt nicht weiter: radiert sich den Weg frei oder lässt eine Brücke bauen, dann weiter
             let goOn = false;
-            if (t.boss && !cd.broke && Math.abs(cd.goal - t.x) > 30 && t.fuel > 4) {
-              if (wet) { t.bGoal = cd.goal; goOn = startBuild(t, 'goal', () => { cpuDrive = { goal: cd.goal, until: performance.now() + 3500, safe: false, broke: true }; }); }
-              else if (bossBreak(t, dir)) { cpuDrive = { ...cd, broke: true, until: performance.now() + 3500 }; goOn = true; }
+            if ((t.boss || ctf) && !cd.broke && Math.abs(cd.goal - t.x) > 30 && t.fuel > 4) {
+              if (wet || ctf) { t.bGoal = cd.goal; goOn = startBuild(t, 'goal', () => { cpuDrive = { goal: cd.goal, until: performance.now() + 3500, safe: false, broke: true }; }); }
+              else if (t.boss && bossBreak(t, dir)) { cpuDrive = { ...cd, broke: true, until: performance.now() + 3500 }; goOn = true; }
             }
             if (!goOn) later(cpuAim, 350);
           }
