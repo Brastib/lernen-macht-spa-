@@ -44,7 +44,7 @@ export const WEAPONS = [
   { id: 'drill', name: 'Bohrer', k: 'drill', len: 120, r: 46, dmg: 44, n: 2, g: 'drill', c: '#5b6475', d: 'Bohrt sich nach unten und sprengt von unten.' },
   { id: 'magnet', name: 'Magnetkugel', k: 'magnet', r: 34, dmg: 26, n: 2, g: 'magnet', c: '#e0483e', d: 'Bleibt liegen, zieht eine Sekunde lang alle Panzer in der Nähe zu sich, zum Beispiel in ein Loch, und knallt dann.' },
   { id: 'gerase', name: 'Riesen-Radierer', k: 'gerase', r: 0, dmg: 10, n: 1, g: 'gerase', c: '#ff9fb0', d: 'Radiert auf der ganzen Karte alles weg, was höher liegt als die Einschlagstelle: das Gelände wird dort glatt. Alle Panzer auf dieser Höhe bekommen 10 Schaden.' },
-  { id: 'sandstorm', name: 'Sandsturm', k: 'sandstorm', r: 22, dmg: 14, n: 2, g: 'sandstorm', c: '#d9a441', d: 'Kleiner Knall, dann weht ein Sandsturm über die Stelle: schüttet echten Sand auf, begräbt Löcher und schleift alle in der Nähe ab (höchstens 12 extra).' },
+  { id: 'sandstorm', name: 'Sandsturm', k: 'sandstorm', r: 34, dmg: 18, n: 2, g: 'sandstorm', c: '#d9a441', d: 'Kleiner Knall, dann weht ein Sandsturm über die Stelle: schüttet jede Menge echten Sand auf, begräbt Löcher und schleift alle in großem Umkreis ab (höchstens 26 extra).' },
   // ---- Klassen-Waffen: nur für Panzer mit der passenden Klasse (cls) ----
   { id: 'pflaster', cls: 1, name: 'Heilpfeil', k: 'heal', team: true, r: 90, dmg: -22, n: Infinity, g: 'cross', c: '#2fbf71', d: 'Heilt dein Team im Umkreis um 22. Gegner bekommen nichts.' },
   { id: 'mheal', cls: 1, name: 'Sanitäter-Welle', heal: true, k: 'healall', dmg: -18, r: 0, n: 2, g: 'healrain', c: '#2fbf71', d: 'Dein ganzes Team bekommt +18 Leben und einen kleinen Schild, egal wo es steht.' },
