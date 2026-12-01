@@ -5,6 +5,7 @@ import { isDark, inkOf, rng } from './sketch.js';
 import { battle, paintTank, glyph } from './tanks.js';
 import { editMap } from './tankedit.js';
 import { netHost } from './net.js';
+import { CHAPTERS, MISSIONS, loadStory, saveStory, unlocked } from './tankstory.js';
 import { recordDuel, recordCpu, recordScore } from './profiles.js';
 import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
 
@@ -64,12 +65,12 @@ export function tankHub(openFx, players, me, auto = null) {
   function render() {
     fx.stage.replaceChildren();
     const tabs = h('div.gseg.tktabs');
-    const T = [['play', 'Spielen'], ['liga', 'Liga'], ['garage', 'Garage'], ['ladder', 'Rangliste'], ['arms', 'Waffen']];
+    const T = [['play', 'Spielen'], ['story', 'Story'], ['liga', 'Liga'], ['garage', 'Garage'], ['ladder', 'Rangliste'], ['arms', 'Waffen']];
     tabs.append(...T.map(([k, l]) => h('button' + (k === tab ? '.on' : ''), { text: l, on: { click: () => { tab = k; store.set('tkHubTab', k); render(); } } })));
     const body = h('div.tkhubbody');
     const hub = h('div.tkhub', null, h('div.tkhubin', null, tabs, body));
     fx.stage.append(hub);
-    ({ play: playTab, liga: ligaTab, garage: garageTab, ladder: ladderTab, arms: armsTab })[tab](body);
+    ({ play: playTab, story: storyTab, liga: ligaTab, garage: garageTab, ladder: ladderTab, arms: armsTab })[tab](body);
   }
 
   // ---------- Spielen ----------
@@ -313,7 +314,7 @@ export function tankHub(openFx, players, me, auto = null) {
       else if (!B.cpu) recordCpu('tanks', B, { w }, true);
     } catch (e) { /* Profile sind optional */ }
   }
-  function resultCard(res, mode, extra) {
+  function resultCard(res, mode, extra, doneLabel = 'Zur Tabelle', againLabel = '') {
     return new Promise((resolve) => {
       const tm = mode.teams || mode.coop;
       const w0 = res.ranking[0];
@@ -339,14 +340,61 @@ export function tankHub(openFx, players, me, auto = null) {
       }
       if (extra) card.append(extra);
       card.append(h('div.gresbtns', null,
-        h('button.btn', { text: extra ? 'Zur Tabelle' : 'Zum Menü', on: { click: () => resolve('done') } }),
-        extra ? null : h('button.btn.primary', { text: 'Nochmal', on: { click: () => resolve('again') } })));
+        h('button.btn', { text: extra ? doneLabel : 'Zum Menü', on: { click: () => resolve('done') } }),
+        extra && !againLabel ? null : h('button.btn.primary', { text: againLabel || 'Nochmal', on: { click: () => resolve('again') } })));
       fx.stage.querySelectorAll('.gres').forEach((el) => el.remove());
       fx.stage.append(h('div.gres.tkresbg', null, card));
     });
   }
 
   // ---------- Liga ----------
+  // ---------- Story-Kampagne ----------
+  function storyTab(body) {
+    const S = loadStory(), n = S.done.length, all = MISSIONS.length;
+    body.append(h('div.tkligahead', null,
+      h('div', null, h('b', { text: 'Der Tintenkaiser' }), h('small', { text: n >= all ? 'Kampagne geschafft! Du hast das Papierland befreit.' : `${n} von ${all} Missionen geschafft` })),
+      n < all ? h('button.btn.primary.tkgo', { on: { click: () => missionSheet(MISSIONS.findIndex((m, k) => !S.done.includes(k) && unlocked(S, k))) } }, icon('play'), h('span', { text: n ? 'Weiter' : 'Story starten' })) : null));
+    body.append(h('div.tkstbar', null, h('i', { style: { width: `${Math.round(n / all * 100)}%` } })));
+    for (const c of CHAPTERS) {
+      body.append(h('h3.tksec', { text: `Kapitel ${c.id}: ${c.name}` }), h('p.tksizehint', { text: c.d }));
+      body.append(h('div.tkstory', null, ...MISSIONS.map((m, k) => [m, k]).filter(([m]) => m.ch === c.id).map(([m, k]) => {
+        const done = S.done.includes(k), open = unlocked(S, k);
+        return h('button.tkmis' + (done ? '.done' : '') + (open ? '' : '.lock'), { disabled: !open, on: { click: () => missionSheet(k) } },
+          h('span.tkmisn', { text: done ? '✓' : String(k + 1) }),
+          h('span.tkmistx', null, h('b', { text: m.title }), h('small', { text: open ? `${MODE[m.mode].name} · ${findMap(m.map) ? findMap(m.map).name : m.map}` : 'Noch gesperrt' })));
+      })));
+    }
+  }
+  async function missionSheet(k) {
+    const m = MISSIONS[k]; if (!m) return;
+    const go = await sheet(`Mission ${k + 1}: ${m.title}`, (b, close) => b.append(
+      h('p.dlgtext', { text: m.text }),
+      h('p.tkmisgoal', null, h('b', { text: 'Ziel: ' }), h('span', { text: m.goal })),
+      h('small.tksizehint', { text: `${MODE[m.mode].name} · ${findMap(m.map) ? findMap(m.map).name : m.map}${m.allies && m.allies.length ? ` · mit ${m.allies.map((a) => a.name).join(', ')}` : ''}` }),
+      h('div.dlgactions', null, h('button.btn', { text: 'Später', on: { click: () => close(false) } }), h('button.btn.primary', { text: 'Los!', on: { click: () => close(true) } }))));
+    if (go) playMission(k);
+  }
+  async function playMission(k) {
+    const m = MISSIONS[k], mode = MODE[m.mode], me0 = ps[0];
+    for (;;) {
+      fx.stage.replaceChildren();
+      const roster = [{ name: me0.name, color: me0.color, cpu: 0, team: 0, cls: mode.coop ? 'assault' : '' }, ...(m.allies || []).map((a, j) => ({ ...a, team: 0, cls: mode.coop ? ['engineer', 'medic'][j % 2] : '' })), ...(m.foes || []).map((f) => ({ ...f, team: 1 }))];
+      const cfg = buildCfg(mode, m.map, m.weather, roster, { ...defOpts(), cpu: m.cpu || 2 });
+      if (m.boss) { const b = cfg.players.find((p) => p.boss); if (b) Object.assign(b, m.boss, { cpu: Math.min(4, (m.cpu || 2) + 1) }); }
+      cfg.noSave = true;
+      const res = await battle(fx, cfg);
+      if (!res || fx.signal.aborted) { if (!fx.signal.aborted) render(); return; }
+      const mine = res.ranking.find((r) => r.name === me0.name && !r.cpu), win = !!(mine && mine.place === 1 && !res.ranking[0].tie);
+      const S = loadStory(); let reward = '';
+      if (win && !S.done.includes(k)) { S.done.push(k); saveStory(S); const g = garage(me0.name), add = k === MISSIONS.length - 1 ? 10 : 2; g.bolts += add; saveGarage(me0.name, g); reward = `+${add} Schrauben für die Garage`; }
+      const last = k === MISSIONS.length - 1;
+      const extra = h('div.tkresextra', null, h('b', { text: win ? (last ? 'Der Tintenkaiser ist besiegt! Das Papierland ist frei!' : 'Mission geschafft!') : 'Mission nicht geschafft' }), h('small', { text: win ? (reward || 'Schon früher geschafft') + (last ? '' : ` · Nächste: ${MISSIONS[k + 1].title}`) : `Ziel: ${m.goal} Versuch es nochmal!` }));
+      const next = await resultCard(res, mode, extra, 'Zur Story', win ? (last ? '' : 'Nächste Mission') : 'Nochmal');
+      if (next !== 'again') { tab = 'story'; render(); return; }
+      if (!win) continue;
+      tab = 'story'; render(); return missionSheet(k + 1);
+    }
+  }
   function ligaTab(body) {
     const L = liga();
     if (!L) return ligaSetup(body);

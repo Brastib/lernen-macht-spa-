@@ -3292,7 +3292,7 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkfx .gstage { background: var(--bg); }
 .tkhub { flex: 1; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .tkhubin { max-width: 1040px; margin: 0 auto; padding: 12px 16px calc(env(safe-area-inset-bottom) + 28px); display: flex; flex-direction: column; gap: 10px; }
-.gseg.tktabs { grid-template-columns: repeat(5, minmax(0, 1fr)); position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.gseg.tktabs { grid-template-columns: repeat(6, minmax(0, 1fr)); position: sticky; top: 0; z-index: 2; background: var(--bg); }
 .tkhubbody { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tksec { margin: 12px 0 0; font-size: 15px; color: var(--muted); font-weight: 700; }
 .tkmodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -3749,3 +3749,16 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tknetcode small { font-size: 12px; font-weight: 600; }
 .tknetcode b { font: 800 32px/1.1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 3px; }
 .tkrnet { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 10px; background: color-mix(in srgb, #2fbf71 14%, transparent); color: #1f8a50; font-weight: 700; font-size: 13px; }
+/* Papierpanzer Story */
+.tkstbar { height: 8px; border-radius: 4px; background: var(--line, rgba(0,0,0,.1)); overflow: hidden; margin: 4px 0 8px; }
+.tkstbar i { display: block; height: 100%; background: var(--accent, #4f7cff); border-radius: 4px; }
+.tkstory { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.tkmis { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line, rgba(0,0,0,.12)); background: var(--surface, #fff); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.tkmis:disabled { opacity: .5; cursor: default; }
+.tkmis.done { border-color: #2fbf71; }
+.tkmisn { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--accent, #4f7cff); color: #fff; }
+.tkmis.done .tkmisn { background: #2fbf71; }
+.tkmis.lock .tkmisn { background: #8a8f98; }
+.tkmistx { display: flex; flex-direction: column; min-width: 0; }
+.tkmistx b, .tkmistx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tkmisgoal { margin: 8px 0 4px; }
