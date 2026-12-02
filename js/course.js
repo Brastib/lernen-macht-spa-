@@ -15,6 +15,7 @@ import * as db from './db.js';
 
 let D = null;              // aktueller Kurs
 let C = null;              // vorbereitete Daten des aktuellen Kurses
+let drill = false;         // gezieltes Üben: Schließen führt zurück, nicht zum Lernpfad
 const load = () => { try { return JSON.parse(localStorage.getItem(D.key)) || { done: {}, xp: 0 }; } catch { return { done: {}, xp: 0 }; } };
 const save = (s) => { try { localStorage.setItem(D.key, JSON.stringify(s)); } catch {} };
 
@@ -191,14 +192,14 @@ function css() {
 
 function shell(title, right) {
   root.innerHTML = '';
-  const top = h('div.cc-top', null, h('button.cc-x', { 'aria-label': 'Schließen', text: '✕', on: { click: () => (title === null ? close() : openPath()) } }), right);
+  const top = h('div.cc-top', null, h('button.cc-x', { 'aria-label': 'Schließen', text: '✕', on: { click: () => (title === null || drill ? close() : openPath()) } }), right);
   root.append(top);
   return top;
 }
 
 export async function openCourse(def) {
   css();
-  D = def; C = prepare(def);
+  D = def; C = prepare(def); drill = false;
   C.extraQs = []; C.extraTrain = [];
   if (def.extra) { try { const x = await def.extra(); C.extraQs = x.qs || []; C.extraTrain = x.train || []; } catch (e) { /* ohne Extras */ } }
   C.exam = null;
@@ -218,6 +219,21 @@ export async function openCourse(def) {
   openPath();
 }
 function close() { root?.remove(); root = null; }
+
+// Gezieltes Üben zu einzelnen Lektionen (z. B. aus dem Fehlertraining einer Klassenarbeit)
+export function courseLessons(def) { return prepare(def).ALL.map((l) => ({ id: l.id, t: l.t, unit: def.units[l.unit].name, color: l.color })); }
+export function openCourseDrill(def, ids, { title = 'Ähnliche Aufgaben', n = 12 } = {}) {
+  css();
+  D = def; C = prepare(def); C.extraQs = []; C.extraTrain = []; C.exam = null; drill = true;
+  const ls = C.ALL.filter((l) => ids.includes(l.id));
+  if (!ls.length) return false;
+  root?.remove();
+  root = h('div.cc');
+  document.body.append(root);
+  startLesson({ id: 't-drill', t: title, color: ls[0].color, learn: [`<div class="cc-tag">Aus deinen Fehlern</div>Jetzt kommen Aufgaben zu: <b>${ls.map((l) => l.t).join('</b>, <b>')}</b>. Rechenaufgaben haben neue Zahlen – so übst du genau das, was in der Arbeit schiefging.`],
+    pick: () => pickFrom(ls.flatMap((x) => qsOf(x, 4)), n) });
+  return true;
+}
 
 function openPath() {
   const st = load();
@@ -460,7 +476,7 @@ function finish(S) {
     h('h2', { text: 'Lektion geschafft!' }),
     h('p', { text: `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · +${xp} XP · ${Math.max(0, S.firstTry)} von ${n} beim ersten Versuch richtig` }),
     h('p', { text: msg })));
-  const go = h('button.cc-go', { text: 'Weiter zum Lernpfad', on: { click: openPath } });
+  const go = h('button.cc-go', { text: drill ? 'Fertig' : 'Weiter zum Lernpfad', on: { click: () => (drill ? close() : openPath()) } });
   root.append(body, h('div.cc-foot', null, go));
 }
 export { typedOk as _typedOk, qsOf as _qsOf };
