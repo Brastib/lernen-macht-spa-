@@ -1,6 +1,7 @@
 // Übersicht: Bereiche auf der Startseite, Schnellzugriff, Funktions-Suche und Spiele-Kategorien.
 import { h, icon, sheet } from './ui.js';
 import { TABS as KIT_TABS } from './kit.js';
+import { COURSES } from './courses.js';
 import { listProfiles, avatar } from './profiles.js';
 
 const store = {
@@ -50,6 +51,7 @@ export function features(a) {
     { id: 'alkane', area: 'Werkzeuge', name: 'Alkane benennen', ic: 'atom', kw: 'chemie iupac nomenklatur verzweigt methyl ethyl kette organik', run: () => { try { localStorage.setItem('chemSec', 'alk'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'chem' }); } },
     { id: 'dictcheck', area: 'Werkzeuge', name: 'Text prüfen', ic: 'search', kw: 'rechtschreibung fehler duden deutsch englisch spelling korrektur', run: () => { try { localStorage.setItem('dictMode', '"check"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
     { id: 'autocorrect', area: 'Einstellungen', name: 'Autokorrektur', ic: 'check', kw: 'rechtschreibung korrektur ausschalten einschalten deutsch englisch duden', run: () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
+    ...COURSES.map((c) => ({ id: 'course-' + c.id, area: 'Lernen', name: c.name, ic: c.ic, kw: c.kw + ' kurs', run: c.open })),
     { id: 'code', area: 'Werkzeuge', name: 'Programmieren', ic: 'code', kw: 'code python lua web', run: () => a.go({ view: 'code' }) },
     { id: 'zentrale', area: 'Spiele', name: 'Spielezentrale online', ic: 'user', kw: 'online freunde lobby spielersuche rangliste scoreboard profil', run: () => a.go({ view: 'zentrale' }) },
     { id: 'games', area: 'Spiele', name: 'Alle Spiele', ic: 'game', kw: 'games spielen pause turnier', run: () => a.go({ view: 'games' }) },

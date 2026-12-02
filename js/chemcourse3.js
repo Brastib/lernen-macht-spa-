@@ -149,14 +149,5 @@ export const LESSONS = {
   ],
 };
 
-// Gestufte Wiederholung: 1. Mal alles, 2. Mal kurz, 3. Mal Stichworte, ab 4. Mal ohne Erklärung
-const fixAbbr = (t) => t.replace(/z\. B\./g, 'z. B.');
-export function shortOf(learn) {
-  const parts = learn.map(fixAbbr).flatMap((t) => t.split(/<br>|(?<=[.!])\s+(?=[A-ZÄÖÜ<•⚠])/)).map((x) => x.trim()).filter((x) => /<b>/.test(x));
-  return parts.length ? parts.map((x) => '• ' + x.replace(/^•\s*/, '')).join('<br>') : learn[0];
-}
-export function tinyOf(learn) {
-  const b = [...learn.join(' ').matchAll(/<b>(.*?)<\/b>/g)].map((x) => x[1].replace(/<[^>]+>/g, '').replace(/[.:]$/, '').trim())
-    .filter((x) => x.length > 2 && !/^\d+\.?$/.test(x));
-  return [...new Set(b)].slice(0, 7);
-}
+// shortOf/tinyOf stecken jetzt im Kurs-Baukasten (js/course.js)
+export { shortOf, tinyOf } from './course.js';
