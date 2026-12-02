@@ -1,5 +1,6 @@
 // Papier-Spiele, Paket 1: Reaktionstest, Vier in einer Reihe, Kästchen erobern. Alles im Kritzel-Look.
 import { h } from './ui.js';
+import { netIdx, netCode } from './sketch.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
@@ -25,12 +26,12 @@ export function reaction(fx, A, B) {
     const halves = P.map((p, i) => {
       const lab = h('b.rxbig'), sub = h('small.rxsub');
       const el = h('button.rxhalf', { style: { '--pc': p.color }, 'aria-label': `${p.name} tippen` }, h('span.rxname', null, dot(p), h('b', { text: p.name })), lab, sub, h('span.rxscore'));
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(i); });
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); const ni = B ? netIdx(e, [A, B]) : -1; if (ni >= 0 && ni !== i) return; tap(i); });
       return { el, lab, sub };
     });
     const wrap = h('div.rxwrap' + (B ? '' : '.solo'), null, ...halves.map((x) => x.el));
     fx.stage.append(wrap);
-    const onKey = (e) => { if (e.repeat) return; if (!B && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); tap(0); } if (B && e.code === 'KeyA') tap(0); if (B && e.code === 'KeyL') tap(1); };
+    const onKey = (e) => { if (e.repeat) return; if (!B && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); tap(0); } const c = B ? netCode(e, [A, B], [['KeyA'], ['KeyL'], ['Space'], ['Enter']]) : e.code; if (B && c === 'KeyA') tap(0); if (B && c === 'KeyL') tap(1); };
     document.addEventListener('keydown', onKey);
     fx.signal.addEventListener('abort', () => { clearTimeout(timer); document.removeEventListener('keydown', onKey); });
     const setAll = (lab, sub, cls = '') => halves.forEach((x, i) => { x.lab.textContent = typeof lab === 'function' ? lab(i) : lab; x.sub.textContent = typeof sub === 'function' ? sub(i) : sub; x.el.className = 'rxhalf ' + cls; });
