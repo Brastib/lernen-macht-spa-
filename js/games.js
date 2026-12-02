@@ -92,8 +92,8 @@ export async function renderGames(ctx) {
   const tour = store.get('gTour', null);
   ctx.setHeader({
     back: { label: 'Bibliothek', go: () => ctx.go({ view: 'library' }) },
-    eyebrow: 'Pause', title: 'Games',
-    meta: tour && !tour.done ? `Turnier läuft · ${tour.matches.filter((m) => m.res).length} von ${tour.matches.length} Duellen` : 'Turnier und Duelle zu zweit',
+    eyebrow: 'Pause', title: 'Spiele',
+    meta: tour && !tour.done ? `Turnier läuft · ${tour.matches.filter((m) => m.res).length} von ${tour.matches.length} Duellen` : 'Allein, zu zweit oder als Gruppe',
     actions: [ctx.iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
       { label: 'Neues Profil', icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
       tour ? { label: 'Turnier beenden', icon: 'trash', onClick: async () => { if (await confirmSheet('Turnier beenden?', 'Tabelle und Ergebnisse dieses Turniers werden gelöscht.', 'Beenden')) { store.set('gTour', null); again(); } } } : null,
