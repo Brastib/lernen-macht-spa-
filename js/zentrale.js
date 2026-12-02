@@ -4,6 +4,7 @@ import { $, h, icon, sheet, toast, menu, confirmSheet } from './ui.js';
 import { listProfiles, avatar, editProfile, pickPlayers, getProfile } from './profiles.js';
 import { GAMES, CPU_GAMES, zentraleApi, openFx } from './games.js';
 import * as on from './online.js';
+import { hasTurn } from './ice.js';
 import { PARTY } from './p8.js';
 
 // Alle Spiele der Lobby: Duell-Spiele + Partyspiele (Schlüssel p_…)
@@ -235,6 +236,11 @@ async function startSearch() {
   const me = on.mainProfile();
   if (r.kind === 'host') { toast(`${r.guest.name} gefunden!`); setTimeout(() => zentraleApi.duel(selGame, pl(me), on.roomPlayers().find((p) => p.net === r.guest.code) || on.roomPlayers()[0]), 600); return; }
   if (r.kind === 'guest') return;   // Gast sieht gleich das Spiel des anderen
+  // jemand war da, aber das Netz hat die Verbindung blockiert: ehrlich sagen statt „niemand gefunden“
+  if (r.why === 'net') {
+    toast(hasTurn() ? 'Jemand wurde gefunden, aber die Verbindung kam nicht zustande. Versuch es gleich nochmal.' : 'Jemand wurde gefunden, aber eure Netze lassen keine direkte Verbindung zu. Dafür braucht die App den Spiele-Server (Verbindungshilfe).', 6000);
+    return;
+  }
   // niemand da: Bot
   if (m.cpu) { const b = botFor(); toast(`Niemand gefunden. ${b.name} spielt mit.`); zentraleApi.cpu(selGame, pl(me), b); }
   else if (m.solo) { toast('Niemand gefunden. Für dieses Spiel gibt es keinen Bot, du spielst auf Rekord.'); zentraleApi.solo(selGame, pl(me)); }

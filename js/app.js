@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '186';   // gleich wie VERSION in sw.js
+const APP_VERSION = '187';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -49,7 +49,7 @@ const INBOX = db.INBOX_BOOK;
 // ---------- Zustand ----------
 let nav = { view: 'library' };
 // Einladungslink der Spielezentrale: ?z=FREUNDESCODE öffnet direkt die Lobby
-try { const zq = new URLSearchParams(location.search).get('z'); if (zq != null) { nav = { view: 'zentrale', addFriend: zq.replace(/[^A-Za-z0-9]/g, '').slice(0, 6) }; history.replaceState(null, '', location.pathname); } } catch (e) { /* egal */ }
+try { const zq = new URLSearchParams(location.search).get('z'); if (zq != null) { nav = { view: 'zentrale', addFriend: zq.replace(/[^A-Za-z0-9]/g, '').slice(0, 6), srv: new URLSearchParams(location.search).get('s') || '' }; history.replaceState(null, '', location.pathname); } } catch (e) { /* egal */ }
 let pages = [];               // Seiten der offenen Buch-Ansicht
 let selecting = false;
 const selected = new Set();
@@ -113,7 +113,7 @@ async function render() {
   if (nav.view === 'code') return renderCodeList({ setHeader, btn, go });
   if (nav.view === 'reminders') return renderReminders({ setHeader, btn, go, saveFile });
   if (nav.view === 'games') { const launch = nav.launch; delete nav.launch; return import('./games.js').then((m) => m.renderGames({ setHeader, btn, iconBtn, go, launch })); }
-  if (nav.view === 'zentrale') { const addFriend = nav.addFriend; delete nav.addFriend; return import('./zentrale.js').then((m) => m.renderZentrale({ setHeader, btn, iconBtn, go }, { addFriend })); }
+  if (nav.view === 'zentrale') { const addFriend = nav.addFriend, srv = nav.srv; delete nav.addFriend; delete nav.srv; return (srv ? import('./online.js').then((o) => o.serverFromLink(srv)) : Promise.resolve()).then(() => import('./zentrale.js')).then((m) => m.renderZentrale({ setHeader, btn, iconBtn, go }, { addFriend })); }
   if (nav.view === 'kit') return renderKit({ setHeader, btn, iconBtn, go }, nav.tab);
   if (nav.view === 'timetable') return renderTimetable({ setHeader, btn, iconBtn, go });
   if (nav.view === 'messages') return renderMessages({ setHeader, btn, iconBtn, go });

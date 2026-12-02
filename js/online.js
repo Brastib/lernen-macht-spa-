@@ -3,6 +3,7 @@
 // Alles läuft direkt von Gerät zu Gerät über PeerJS (gleiche Technik wie Papierpanzer online, js/net.js).
 // Es gibt keinen eigenen Server: Freunde sieht man nur, wenn beide gerade die Zentrale offen haben.
 import { loadPeer } from './net.js';
+import { iceConfig, loadIce, hasTurn } from './ice.js';
 import { listProfiles, getProfile, statsOf, totals, recEvents, recordFor } from './profiles.js';
 import { mirrorHost, mirrorView } from './mirror.js';
 
@@ -99,6 +100,7 @@ export async function goOnline() {
   setState('connecting');
   peerP = (async () => {
     await loadPeer();
+    await loadIce(serverUrl() || (await findServer().catch(() => '')));
     const p = await new Promise((res, rej) => {
       const pp = new window.Peer(PRE + 'u-' + myCode(), peerOpts());
       const t = setTimeout(() => { try { pp.destroy(); } catch (e) { /* egal */ } rej(new Error('timeout')); }, 15000);
@@ -109,7 +111,7 @@ export async function goOnline() {
     p.on('connection', (conn) => wire(conn));
     p.on('call', onCall);
     p.on('error', (e) => {
-      if (e && e.type === 'peer-unavailable') { const m = /lmsz-u-([A-Z0-9]{6})/.exec(e.message || ''); if (m) { const c = links.get(m[1]); if (c && !c.open) links.delete(m[1]); emit(); } }
+      if (e && e.type === 'peer-unavailable') { const m = /lmsz-u-([A-Z0-9]{6})/.exec(e.message || ''); if (m) { const c = links.get(m[1]); if (c && !c.open) { c.__gone = true; links.delete(m[1]); } emit(); } }
     });
     p.on('disconnected', () => { setState('reconnecting'); setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (e) { /* egal */ } }, 1500); });
     p.on('open', () => setState('on'));
@@ -131,9 +133,17 @@ export function goOffline() {
   peer = null; setState('off');
 }
 function peerOpts() {
-  const o = { debug: 0 };
+  const o = { debug: 0, config: iceConfig() };   // mit TURN-Hilfe, damit sich auch Geräte in verschiedenen Netzen finden
   try { const hs = localStorage.getItem('ppPeerHost'); if (hs) { const [host, port] = hs.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false }); } } catch (e) { /* egal */ }
   return o;
+}
+// Freund ist online, aber die Verbindung kommt nicht zustande (meist verschiedene Netze ohne TURN-Hilfe)
+let blockT = 0;
+function netBlocked(code) {
+  if (Date.now() - blockT < 600000) return;
+  blockT = Date.now();
+  const f = friends().find((x) => x.code === code);
+  ui.toast(`Die Verbindung zu ${f ? f.name : 'deinem Freund'} wird vom Netz blockiert.` + (hasTurn() ? ' Versuch es gleich nochmal.' : ' Dafür braucht die App den Spiele-Server (Verbindungshilfe).'));
 }
 function connectTo(code, meta = {}) {
   if (!peer || peer.destroyed) return null;
@@ -142,7 +152,7 @@ function connectTo(code, meta = {}) {
   const c = peer.connect(PRE + 'u-' + code, { reliable: true, metadata: meta });
   c.__pending = true;
   links.set(code, c);
-  setTimeout(() => { if (!c.open) { c.__pending = false; if (links.get(code) === c) links.delete(code); try { c.close(); } catch (e) { /* egal */ } emit(); } }, 9000);
+  setTimeout(() => { if (!c.open) { if (!c.__gone) netBlocked(code); c.__pending = false; if (links.get(code) === c) links.delete(code); try { c.close(); } catch (e) { /* egal */ } emit(); } }, 9000);
   wire(c, code);
   return c;
 }
@@ -186,7 +196,12 @@ export async function addFriend(code) {
   if (await goOnline()) { const c = connectTo(code, { k: 'f' }); if (c) c.__add = true; }
   return '';
 }
-export function inviteLink() { return new URL('?z=' + myCode(), document.baseURI).href; }
+// Der Link nimmt die Server-Adresse mit (nur der Teil vor .workers.dev), damit Freunde gleich die Verbindungshilfe haben
+export function inviteLink() {
+  const m = /^https:\/\/spiele\.([a-z0-9-]+)\.workers\.dev$/.exec(serverUrl());
+  return new URL('?z=' + myCode() + (m ? '&s=' + m[1] : ''), document.baseURI).href;
+}
+export function serverFromLink(sub) { sub = String(sub || '').toLowerCase(); if (/^[a-z0-9-]{1,63}$/.test(sub) && !serverUrl()) setServer(`https://spiele.${sub}.workers.dev`); }
 
 // ---------- Räume: wer einlädt, ist Gastgeber; Gäste sehen sein Spiel gespiegelt ----------
 let room = null;       // Gastgeber: { guests: Map(code -> {conn, card, slot}), mirror }
@@ -329,15 +344,15 @@ export async function search(game, { wait = 25, onTick } = {}) {
   if (mm) cancelSearch();
   if (!(await goOnline())) return { kind: 'error', why: 'offline' };
   return new Promise((resolve) => {
-    let qpeer = null, done = false, t0 = Date.now(), tick = 0;
+    let qpeer = null, done = false, t0 = Date.now(), tick = 0, blocked = false;   // blocked: jemand war da, aber die Verbindung kam nicht zustande
     const finish = (r) => { if (done) return; done = true; clearInterval(tick); try { if (qpeer) qpeer.destroy(); } catch (e) { /* egal */ } mm = null; emit('mm'); resolve(r); };
     mm = { stop: () => finish({ kind: 'cancel' }) };
     emit('mm');
-    tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (onTick) onTick(s, wait); if (s >= wait) finish({ kind: 'bot' }); }, 500);
+    tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (onTick) onTick(s, wait); if (s >= wait) finish({ kind: 'bot', why: blocked ? 'net' : '' }); }, 500);
     const slotId = (k) => PRE + 'q-' + game + '-' + k;
     const tryHost = (k) => {
       if (done) return;
-      if (k > 2) { finish({ kind: 'bot' }); return; }
+      if (k > 2) { finish({ kind: 'bot', why: blocked ? 'net' : '' }); return; }
       const q = new window.Peer(slotId(k), peerOpts());
       q.once('open', () => {
         if (done) { try { q.destroy(); } catch (e) { /* egal */ } return; }
@@ -365,7 +380,7 @@ export async function search(game, { wait = 25, onTick } = {}) {
     };
     const tryJoin = (k) => {
       const c = peer.connect(slotId(k), { reliable: true });
-      const t = setTimeout(() => { try { c.close(); } catch (e) { /* egal */ } tryHost(k + 1); }, 6000);
+      const t = setTimeout(() => { blocked = true; try { c.close(); } catch (e) { /* egal */ } tryHost(k + 1); }, 8000);
       c.on('open', () => { try { c.send({ t: 'mm', card: myCard() }); } catch (e) { /* egal */ } });
       c.on('data', async (m) => {
         if (!m || done) return;
@@ -373,7 +388,7 @@ export async function search(game, { wait = 25, onTick } = {}) {
         if (m.t === 'mmok' && cleanFriendCode(m.code).length === 6) {
           try { c.close(); } catch (e) { /* egal */ }
           const err = await joinRoom(cleanFriendCode(m.code), 'mm');
-          finish(err ? { kind: 'bot' } : { kind: 'guest' });
+          finish(err ? { kind: 'bot', why: 'net' } : { kind: 'guest' });
         } else { try { c.close(); } catch (e) { /* egal */ } tryHost(k + 1); }
       });
     };

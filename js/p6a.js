@@ -3,7 +3,7 @@
 // Rennen und Kissenschlacht brauchen eine Tastatur (WASD = Spieler 1, Pfeiltasten = Spieler 2). Ohne Tastatur: Schloss.
 import { h, icon } from './ui.js';
 import { isPalm } from './pen.js';
-import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard } from './sketch.js';
+import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard, netIdx, netCode } from './sketch.js';
 
 export function banner(x, cw, ch, dark, txt, y = null) {
   const ink = inkOf(dark);
@@ -35,9 +35,11 @@ function keyboardGate(fx, title) {
     fx.signal.addEventListener('abort', () => { document.removeEventListener('keydown', on); resolve(false); }, { once: true });
   });
 }
-function keySet() {
+// online: Tasten beider Seiten steuern immer die eigene Figur (WASD/Leertaste = links, Pfeile/Enter = rechts)
+const NETKEYS = [['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space'], ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']];
+function keySet(players) {
   const keys = new Set();
-  const on = (e) => { const k = e.code; if (!/^(Key[WASDFQE]|Arrow|Space|Enter|ShiftRight|Minus|Period|Slash)/.test(k)) return; e.preventDefault(); if (e.type === 'keydown') keys.add(k); else keys.delete(k); };
+  const on = (e) => { const k = players ? netCode(e, players, NETKEYS) : e.code; if (!/^(Key[WASDFQE]|Arrow|Space|Enter|ShiftRight|Minus|Period|Slash)/.test(k)) return; e.preventDefault(); if (e.type === 'keydown') keys.add(k); else keys.delete(k); };
   document.addEventListener('keydown', on); document.addEventListener('keyup', on);
   return { keys, stop: () => { document.removeEventListener('keydown', on); document.removeEventListener('keyup', on); } };
 }
@@ -129,7 +131,7 @@ function raceRun(fx, A, B, track, R) {
     const stats = h('div.hsstats');
     const host = h('div.hsarea');
     fx.stage.replaceChildren(h('div.hswrap', null, h('div.hshud', null, stats), h('p.hshint', { text: solo ? 'W = Gas, S = Bremse, A/D = lenken. 3 Runden, so schnell du kannst.' : `${A.name}: W A S D · ${B.name}: Pfeiltasten. Wer zuerst 3 Runden fährt, gewinnt.` }), host));
-    const C = canvasBox(host), x = C.x; const K = keySet();
+    const C = canvasBox(host), x = C.x; const K = keySet(B ? [A, B] : null);
     let count = 3, t = 0, raf = 0, last = 0, over = false, msg = '', msgT = 0;
     const rec = store.get('gRaceBest', 0);
     const fmt = (s) => s ? s.toFixed(2).replace('.', ',') + ' s' : '–';
@@ -227,7 +229,7 @@ export function sumo(fx, A, B, o = {}) {
       const dark = isDark(), ink = inkOf(dark), R = rng((Math.random() * 1e9) | 0);
       const host = h('div.hsarea'), sc = h('div.hsstats');
       fx.stage.append(h('div.hswrap', null, h('div.hshud', null, sc), h('p.hshint', { text: cpu ? 'W A S D laufen, Leertaste = Kissen schwingen. Schubs den Computer aus dem Ring!' : `${A.name}: W A S D + Leertaste · ${B.name}: Pfeiltasten + Enter. Schubst euch aus dem Ring!` }), host));
-      const C = canvasBox(host), x = C.x, K = keySet();
+      const C = canvasBox(host), x = C.x, K = keySet(cpu ? null : [A, B]);
       const wins = [0, 0]; let round = 0, F, count, between, msg = '', over = false, raf = 0, last = 0, feathers = [];
       const upd = () => sc.replaceChildren(...[A, B].map((p, i) => h('span.hsstat.rcstat', { style: { '--pc': p.color } }, h('small', { text: p.name }), h('b', { text: `${wins[i]} ${wins[i] === 1 ? 'Runde' : 'Runden'}` }))));
       function newRound() {
@@ -244,7 +246,7 @@ export function sumo(fx, A, B, o = {}) {
           for (let k = 0; k < 8; k++) feathers.push({ x: (f.x + o2.x) / 2, y: (f.y + o2.y) / 2, vx: (R() - 0.5) * 220, vy: (R() - 0.5) * 220, r: R() * 6, t: 0 });
         }
       }
-      const onKey = (e) => { if (e.type !== 'keydown' || e.repeat) return; if (e.code === 'Space') swing(F[0]); if (e.code === 'Enter' && !cpu) swing(F[1]); };
+      const onKey = (e) => { if (e.type !== 'keydown' || e.repeat) return; const c = cpu ? e.code : netCode(e, [A, B], NETKEYS); if (c === 'Space') swing(F[0]); if (c === 'Enter' && !cpu) swing(F[1]); };
       document.addEventListener('keydown', onKey);
       const cleanup = () => { cancelAnimationFrame(raf); C.ro.disconnect(); K.stop(); document.removeEventListener('keydown', onKey); };
       fx.signal.addEventListener('abort', () => { cleanup(); resolve(null); }, { once: true });
@@ -451,11 +453,11 @@ export function space(fx, A, B, o = {}) {
     fx.stage.append(wrap);
     const rs = fx.stage.getBoundingClientRect(); wrap.classList.toggle('tall', rs.height > rs.width * 0.9);
     const ro = new ResizeObserver(() => { const r = wrap.getBoundingClientRect(); wrap.classList.toggle('tall', r.height > r.width * 0.9); }); ro.observe(wrap);
-    const C = canvasBox(host), x = C.x, K = keySet();
+    const C = canvasBox(host), x = C.x, K = keySet(cpu ? null : [A, B]);
     const held = [new Set(), new Set()];
     pads.forEach((pd, i) => pd.btns.forEach((b) => {
       const k = b.dataset.k;
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); held[i].add(k); b.classList.add('on'); if (k === 'f') fire(S[i]); });
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); const ni = netIdx(e, [A, B]); if (ni >= 0 && ni !== i) return; held[i].add(k); b.classList.add('on'); if (k === 'f') fire(S[i]); });
       const off = () => { held[i].delete(k); b.classList.remove('on'); }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
     }));
     const stars = Array.from({ length: 60 }, () => [R() * SW, R() * SH, R() * 2 + 0.6]);
@@ -463,7 +465,7 @@ export function space(fx, A, B, o = {}) {
     let shots = [], parts = [], count = 2.2, over = false, raf = 0, last = 0, msg = '', msgT = 0;
     const upd = () => pads.forEach((pd, i) => { pd.lives.textContent = cpu ? `Leben: ${S[0].lives} · Computer: ${S[1].lives}` : `Leben: ${'♥'.repeat(Math.max(0, S[i].lives)) || '0'}`; });
     function fire(s) { if (count > 0 || over || s.cool > 0 || s.boom > 0) return; s.cool = 0.32; shots.push({ x: s.x + Math.cos(s.a) * 18, y: s.y + Math.sin(s.a) * 18, vx: s.vx + Math.cos(s.a) * 420, vy: s.vy + Math.sin(s.a) * 420, t: 2.6, who: s.i }); }
-    const onKey = (e) => { if (e.type !== 'keydown' || e.repeat) return; if (e.code === 'Space') fire(S[0]); if (e.code === 'Enter' && !cpu) fire(S[1]); };
+    const onKey = (e) => { if (e.type !== 'keydown' || e.repeat) return; const c = cpu ? e.code : netCode(e, [A, B], NETKEYS); if (c === 'Space') fire(S[0]); if (c === 'Enter' && !cpu) fire(S[1]); };
     document.addEventListener('keydown', onKey);
     const cleanup = () => { cancelAnimationFrame(raf); C.ro.disconnect(); ro.disconnect(); K.stop(); document.removeEventListener('keydown', onKey); };
     fx.signal.addEventListener('abort', () => { cleanup(); resolve(null); }, { once: true });

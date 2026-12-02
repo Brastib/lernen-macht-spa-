@@ -191,9 +191,12 @@ export function mirrorHost(io) {
   // Eingaben eines Gastes ausführen
   const downs = new Map();
   const inRoots = (el) => !!el && roots().some((r) => r.contains(el));
+  // netName: welcher Online-Spieler die Eingabe gemacht hat (Spiele ordnen damit Figuren zu, siehe netIdx in sketch.js)
+  const tag = (ev, name) => { try { Object.defineProperty(ev, 'netName', { value: name || '' }); } catch (e) { /* egal */ } return ev; };
+  let curName = '';
   function fire(type, t, x, y, id, buttons) {
     const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, screenX: x, screenY: y, pointerId: id, pointerType: 'mouse', isPrimary: true, buttons, button: type === 'pointermove' ? -1 : 0, pressure: buttons ? 0.5 : 0, width: 1, height: 1 };
-    try { t.dispatchEvent(new PointerEvent(type, o)); } catch (e) { /* egal */ }
+    try { t.dispatchEvent(tag(new PointerEvent(type, o), curName)); } catch (e) { /* egal */ }
   }
   // darf dieser Gast das Element bedienen? (geheime Bereiche nur für die, die sie sehen)
   function seesIt(el, name) {
@@ -210,6 +213,7 @@ export function mirrorHost(io) {
       const x = +m.x, y = +m.y, id = FAKE + ((+m.slot || 0) % 9) * 10 + ((+m.id || 0) % 10);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       const gname = io.names ? io.names().guests.get(gid) : null;
+      curName = gname || '?';
       let under = force.get(id) || document.elementFromPoint(x, y);
       if (m.k === 'd') {
         // Tipp in einen geheimen Bereich: beim Gastgeber liegt dort etwas anderes, deshalb über den Pfad zielen
@@ -234,7 +238,7 @@ export function mirrorHost(io) {
         caps.delete(id); downs.delete(id); force.delete(id);
         if (m.k === 'u' && under && d.isConnected) {
           const c = common(d, under);
-          if (c && inRoots(c)) try { c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y })); } catch (e) { /* egal */ }
+          if (c && inRoots(c)) try { c.dispatchEvent(tag(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y }), curName)); } catch (e) { /* egal */ }
         }
       }
     } else if (m.t === 'k') {
@@ -242,7 +246,7 @@ export function mirrorHost(io) {
       if (o && me && o !== me && !m.path) return;
       const t = byPath(m.path) || document.activeElement || document.body;
       if (!seesIt(t, me || '')) return;
-      try { t.dispatchEvent(new KeyboardEvent(m.k === 'u' ? 'keyup' : 'keydown', { bubbles: true, cancelable: true, key: String(m.key || ''), code: String(m.code || ''), shiftKey: !!m.shift, repeat: !!m.rep })); } catch (e) { /* egal */ }
+      try { t.dispatchEvent(tag(new KeyboardEvent(m.k === 'u' ? 'keyup' : 'keydown', { bubbles: true, cancelable: true, key: String(m.key || ''), code: String(m.code || ''), shiftKey: !!m.shift, repeat: !!m.rep }), (io.names ? io.names().guests.get(gid) : '') || '?')); } catch (e) { /* egal */ }
     } else if (m.t === 'v') {
       const el = byPath(m.path);
       if (!el || !('value' in el) || !seesIt(el, (io.names ? io.names().guests.get(gid) : '') || '')) return;
