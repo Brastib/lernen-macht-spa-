@@ -82,19 +82,19 @@ export async function netHost(ev = {}) {
   const api = {
     code, link: guestLink(code), guests,
     send, broadcast: (m) => guests.forEach((g) => send(g.id, m)),
-    // ein laufendes Spiel verbinden: { stream, state(), act(id, a), leave(id) }
+    // ein laufendes Spiel verbinden: { stream, state(), act(id, a), leave(id) }; optional stateFor(id) = eigener Zustand pro Gast (Kartenkrieg)
     attach(gm) {
       game = gm; last.clear(); guests.forEach(callGuest);
       clearInterval(tmr);
       tmr = setInterval(() => {
         if (!game) return;
         let st; try { st = game.state(); } catch (e) { return; }
-        guests.forEach((g) => { const m = { t: 'st', ...st, mine: st.turnNet === g.id ? 1 : 0 }; const j = JSON.stringify(m); if (j !== last.get(g.id)) { last.set(g.id, j); send(g.id, m); } });
+        guests.forEach((g) => { let m; try { m = game.stateFor ? { t: 'st', ...game.stateFor(g.id) } : { t: 'st', ...st, mine: st.turnNet === g.id ? 1 : 0 }; } catch (e) { return; } const j = JSON.stringify(m); if (j !== last.get(g.id)) { last.set(g.id, j); send(g.id, m); } });
       }, 110);
     },
     detach() {
       clearInterval(tmr);
-      if (game) { try { const st = game.state(); guests.forEach((g) => send(g.id, { t: 'st', ...st, mine: 0, over: true })); } catch (e) { /* egal */ } }
+      if (game) { try { guests.forEach((g) => send(g.id, { t: 'st', ...(game.stateFor ? game.stateFor(g.id) : game.state()), mine: 0, over: true })); } catch (e) { /* egal */ } }
       guests.forEach((g) => { try { if (g.call) g.call.close(); } catch (e) { /* egal */ } g.call = null; });
       game = null; last.clear();
     },

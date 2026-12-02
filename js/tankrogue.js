@@ -28,7 +28,7 @@ export function rogue(fx, cfg) {
     let rand = rng((cfg.seed || Date.now()) >>> 0);
     const target = cfg.target || 0;   // 0 = endlos
     const P = cfg.players.map((p, i) => ({ ...p, i, cards: [], wins: 0, kills: 0, deaths: 0, dmg: 0, slot: -1 }));
-    let nh = 0; P.forEach((p) => { if (!p.cpu) p.slot = nh++; });
+    let nh = 0; P.forEach((p) => { if (!p.cpu && !p.net) p.slot = nh++; });   // Online-Gäste (p.net) steuern vom eigenen Gerät
 
     // ---------- DOM ----------
     const cv = h('canvas.trgcv'), layer = h('div.trglayer');
@@ -390,6 +390,8 @@ export function rogue(fx, cfg) {
     const keys = new Set();
     const pads = [0, 1].map(() => ({ mv: null, am: null, mx: 0, my: 0, ax: 0, ay: 0 }));
     let mouse = null;
+    const net = cfg.net || null, netIn = new Map(), netPick = new Map(), netHands = new Map();
+    let netCv = null, netCx = null, netRes = null;
     const onKD = (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       if (phase === 'pick' && pickKey) { pickKey(e); return; }
@@ -401,6 +403,13 @@ export function rogue(fx, cfg) {
     const K = (...c) => c.some((k) => keys.has(k));
     function inputOf(t) {
       const sl = t.p.slot, inp = { dir: 0, jump: false, fire: false, rot: 0, aimTo: null };
+      if (t.p.net) {   // Online-Gast: Eingaben kommen übers Netz
+        const n = netIn.get(t.p.net); if (!n) return inp;
+        inp.dir = n.dir; inp.jump = n.jump; inp.fire = n.fire; inp.rot = n.rot;
+        if (n.ang != null) inp.aimTo = n.ang;
+        else if (n.pt) inp.aimTo = Math.atan2(-(n.pt[1] * H - (t.y - 16)), n.pt[0] * W - t.x) / D2R;
+        return inp;
+      }
       if (sl === 0) {
         inp.dir = (K('KeyD') ? 1 : 0) - (K('KeyA') ? 1 : 0); inp.jump = K('KeyW'); inp.fire = K('KeyS', 'Space'); inp.rot = (K('KeyQ') ? 1 : 0) - (K('KeyE') ? 1 : 0);
         if (nh === 1) { inp.dir += (K('ArrowRight', 'KeyL') ? 1 : 0) - (K('ArrowLeft', 'KeyJ') ? 1 : 0); inp.jump = inp.jump || K('ArrowUp', 'KeyI'); inp.fire = inp.fire || K('ArrowDown', 'KeyK', 'Enter'); inp.rot += (K('KeyU', 'Comma') ? 1 : 0) - (K('KeyO', 'Period') ? 1 : 0); }
@@ -832,6 +841,7 @@ export function rogue(fx, cfg) {
       if (stormT > 0) { x.fillStyle = `rgba(40,10,30,${Math.min(0.25, stormT * 0.02)})`; x.fillRect(0, 0, W, H); }
       x.restore();
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (netCx) try { netCx.drawImage(cv, ox * dpr, oy * dpr, W * sc * dpr, H * sc * dpr, 0, 0, netCv.width, netCv.height); } catch (e) { /* egal */ }
       drawHud(); drawPads();
     }
 
@@ -906,14 +916,63 @@ export function rogue(fx, cfg) {
     }
     async function cardPhase(w) {
       phase = 'pick';
-      const picks = [];
-      for (const p of P) {
+      const picks = [], who = P.filter((p) => !(cfg.pick === 'lose' && w && w.p === p));
+      // Online-Gäste wählen gleichzeitig auf ihrem eigenen Gerät
+      const far = who.filter((p) => p.net && !p.cpu).map((p) => netPickFor(p, w && w.p === p).then((c) => { p.cards.push(c.id); picks.push([p, c]); }));
+      for (const p of who) {
         if (fx.signal.aborted) return;
-        if (cfg.pick === 'lose' && w && w.p === p) continue;
+        if (p.net && !p.cpu) continue;
         const c = await pickFor(p, w && w.p === p);
         p.cards.push(c.id); picks.push([p, c]);
       }
+      if (far.length) {
+        const wait = () => { if (!netHands.size) return; layer.replaceChildren(h('div.trgsum', null, h('b', { text: 'Warte auf Online-Spieler …' }),
+          h('div.trgsumrows', null, ...P.filter((p) => netHands.has(p.net)).map((p) => h('div.trgsumrow', null, h('span.gdot', { style: { background: p.color } }), h('span', { text: `${p.name} wählt eine Karte` })))))); };
+        wait(); const tw = setInterval(wait, 400);
+        await Promise.all(far); clearInterval(tw); layer.replaceChildren();
+      }
+      if (fx.signal.aborted) return;
+      picks.sort((a, b) => a[0].i - b[0].i);
       if (picks.length) await summary(picks);
+    }
+    // ---------- Online (js/net.js): Gäste sehen das Feld als Video und schicken Eingaben ----------
+    function netPickFor(p, roundWon) {
+      return new Promise((resolve) => {
+        const hand = drawHand(rand, 5), id = p.net;
+        netHands.set(id, { ids: hand.map((c) => c.id), won: roundWon ? 1 : 0 });
+        let tm = 0;
+        const fin = (k) => { if (!netPick.has(id)) return; clearTimeout(tm); netPick.delete(id); netHands.delete(id); resolve(hand[clamp(k | 0, 0, hand.length - 1)]); };
+        netPick.set(id, fin);
+        tm = setTimeout(() => fin(Math.floor(rand() * hand.length)), 45000);   // niemand wählt: Zufallskarte
+      });
+    }
+    function netAct(id, a) {
+      if (!a || typeof a !== 'object') return;
+      if (a.t === 'in') {
+        const num = (v) => (Number.isFinite(+v) ? +v : 0);
+        netIn.set(id, { dir: clamp(num(a.d), -1, 1), jump: !!a.j, fire: !!a.f, rot: clamp(num(a.r), -1, 1), ang: a.a != null && Number.isFinite(+a.a) ? +a.a : null,
+          pt: Array.isArray(a.p) && a.p.length === 2 ? [clamp(num(a.p[0]), 0, 1), clamp(num(a.p[1]), 0, 1)] : null });
+      } else if (a.t === 'pick') { const f = netPick.get(id); if (f) f(a.k); }
+    }
+    function netLeave(id) {   // Gast weg: Panzer fährt als Computer weiter
+      const p = P.find((q) => q.net === id); netIn.delete(id);
+      if (p) { p.cpu = 2; feed.push({ txt: `${p.name} ist weg, Computer übernimmt`, l: 4 }); }
+      const f = netPick.get(id); if (f) f(0);
+    }
+    function netState(id) {
+      const me = P.find((p) => p.net === id), hand = netHands.get(id);
+      const tk = (p) => tanks.find((t) => t.p === p);
+      return { kind: 'rogue', ph: phase, r: round, tg: target, pause: paused ? 1 : 0, cd: phase === 'count' ? Math.ceil(cd) : 0,
+        ban: banner && banner.l > 0 && /^(count|play|end)$/.test(phase) ? banner.txt : '', bc: banner && banner.c || '',
+        pl: P.map((p) => { const t = tk(p); return [p.name, p.color, p.wins, t ? Math.max(0, Math.round(t.hp / t.max * 100)) : 0, !t || t.dead ? 1 : 0, p.cards.length]; }),
+        me: me ? me.i : -1, cards: me ? me.cards : [], hand: hand ? hand.ids : null, won: hand ? hand.won : 0,
+        wait: phase === 'pick' ? P.filter((p) => netHands.has(p.net) && p !== me).map((p) => p.name) : [],
+        feed: feed.slice(-3).map((f) => f.txt), res: netRes };
+    }
+    if (net) {
+      let stream = null;
+      try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * H / W / 2) * 2; netCx = netCv.getContext('2d'); stream = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { netCv = null; netCx = null; stream = null; }
+      net.attach({ stream, state: () => netState(''), stateFor: netState, act: netAct, leave: netLeave });
     }
     function pause() {
       if (paused || phase === 'pick' || phase === 'over') return;
@@ -931,8 +990,9 @@ export function rogue(fx, cfg) {
       phase = 'over';
       const rows = P.slice().sort((a, b) => b.wins - a.wins || b.kills - a.kills || b.dmg - a.dmg);
       const top = rows[0], tie = rows[1] && rows[1].wins === top.wins;
+      netRes = { t: round === 0 ? 'Spiel beendet' : tie ? 'Unentschieden!' : `${top.name} gewinnt den Kartenkrieg!`, rows: rows.map((p) => [p.name, p.color, p.wins, p.kills, Math.round(p.dmg), p.cards]) };
       if (round > 0) {
-        const hum = P.filter((p) => !p.cpu);
+        const hum = P.filter((p) => !p.cpu && !p.net && p.id);
         try {
           if (hum.length === 2 && P.length === 2) recordDuel('tanks', hum[0], hum[1], { w: tie ? null : top === hum[0] ? 0 : 1 });
           else hum.forEach((p) => recordCpu('tanks', p, { w: tie && top.wins === p.wins ? null : top === p ? 0 : 1 }));
@@ -951,7 +1011,7 @@ export function rogue(fx, cfg) {
         layer.replaceChildren(box);
       });
     }
-    function cleanup() { ro.disconnect(); document.removeEventListener('keydown', onKD); document.removeEventListener('keyup', onKU); }
+    function cleanup() { ro.disconnect(); document.removeEventListener('keydown', onKD); document.removeEventListener('keyup', onKU); if (net) try { net.detach(); } catch (e) { /* egal */ } netCx = null; }
     fx.signal.addEventListener('abort', () => { cleanup(); done(null); }, { once: true });
 
     (async () => {
@@ -966,7 +1026,7 @@ export function rogue(fx, cfg) {
           if (fx.signal.aborted) return;
         }
         const again = await results();
-        layer.replaceChildren();
+        layer.replaceChildren(); netRes = null;
         if (!again) { cleanup(); done(true); return; }
         rand = rng((Date.now() ^ 0x5bd1e995) >>> 0);
       }

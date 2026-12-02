@@ -10,7 +10,7 @@ const FILES = [
   './panzer.css',
   './js/net.js',
   './js/tankstory.js',
-  './js/tankrogue.js', './js/rogcards.js',
+  './js/tankrogue.js', './js/rogcards.js', './js/rogueguest.js',
   './js/netguest.js',
   './js/online.js', './js/ice.js', './js/mirror.js', './js/zentrale.js', './zentrale.css',
   './vendor/peerjs.min.js',

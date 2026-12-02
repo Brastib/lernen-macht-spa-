@@ -173,6 +173,7 @@ function drawCenter(c, again) {
         m.party ? h('button.btn.primary.big.zmain', { disabled: !!(room && !room.host), on: { click: () => playParty(!!(room && room.host)) } }, icon('play'), h('span', { text: room && room.host ? `Mit deinem Raum spielen (${room.guests.length + 1})` : room ? 'Der Gastgeber startet' : 'Hier am Gerät spielen' })) : null,
         m.party && !room ? h('p.zdevnote', { text: `Online: Lade Freunde in deinen Raum ein (links bei Freunden). Ab ${g.min} Spielern geht es los. Geheime Begriffe sieht dann nur, wer sie sehen darf.` }) : null,
         selGame === 'tanks' ? h('button.btn.primary.big.zmain', { on: { click: () => playTanks() } }, icon('play'), h('span', { text: 'Papierpanzer öffnen' })) : null,
+        selGame === 'tanks' && room && room.host ? h('button.btn.big.zmain', { on: { click: () => playTanks('rogue') } }, icon('cards'), h('span', { text: 'Kartenkrieg mit dem Raum' })) : null,
         !m.party && (!room || !room.host) ? h('button.btn.primary.big.zmain', { disabled: room && !room.host, on: { click: () => startSearch() } }, icon('search'), h('span', { text: 'Spielersuche' })) : null,
         h('div.zmodes', null,
           m.solo ? h('button.btn', { on: { click: () => zentraleApi.solo(selGame, pl(me)) } }, icon('user'), h('span', { text: 'Allein' })) : null,
@@ -207,13 +208,13 @@ async function localDuel() {
   const r = await pickPlayers({ title: `${GAMES[selGame].name}: Wer spielt?`, min: 2, max: 2, key: 'zduel' });
   if (r && r.length === 2) zentraleApi.duel(selGame, r[0], r[1]);
 }
-async function playTanks() {
+async function playTanks(mode) {
   const room = on.roomInfo();
   if (room && room.host) {
     try {
       const m = await import('./tankhub.js');
       if (typeof m.startOnline === 'function') {
-        const r = await m.startOnline({ players: room.guests.map((c) => ({ name: c.name })), bots: 0 });
+        const r = await m.startOnline({ players: room.guests.map((c) => ({ name: c.name })), bots: 0, mode: mode || 'ffa' });
         if (r && r.code) { on.sendPanzerCode(r.code); return; }
       }
     } catch (e) { /* dann normal */ }

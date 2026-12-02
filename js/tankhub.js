@@ -35,7 +35,7 @@ export function tankHub(openFx, players, me, auto = null) {
   // ---------- Online: Gäste per Code ----------
   let net = null, netBusy = false, inMatch = false;
   fx.signal.addEventListener('abort', () => { if (net) net.close(); net = null; });
-  const netLobby = () => { if (net) net.broadcast({ t: 'lobby', mode: MODE[lob.mode].name, players: lob.roster.map((r) => [r.name, r.color, r.net ? 1 : 0, r.cpu ? 1 : 0]) }); };
+  const netLobby = () => { if (net) net.broadcast({ t: 'lobby', mode: tab === 'rogue' ? 'Kartenkrieg (Echtzeit)' : MODE[lob.mode].name, players: lob.roster.map((r) => [r.name, r.color, r.net ? 1 : 0, r.cpu ? 1 : 0]) }); };
   async function openNet() {
     if (net || netBusy) return; netBusy = true; render();
     try {
@@ -370,8 +370,11 @@ export function tankHub(openFx, players, me, auto = null) {
       row('Computer-Stärke', [[1, 'Leicht'], [2, 'Mittel'], [3, 'Schwer']], st.cpu, (v) => { st.cpu = v; }),
       row('Siege zum Gewinnen', [[3, '3'], [5, '5'], [7, '7'], [10, '10'], [0, 'Endlos']], st.target, (v) => { st.target = v; }),
       row('Wer wählt Karten?', [['all', 'Alle'], ['lose', 'Nur Verlierer']], st.who, (v) => { st.who = v; })));
-    const total = st.pick.length + st.bots;
-    const bad = !st.pick.length ? 'Wähle mindestens einen Spieler.' : total < 2 ? 'Mindestens zwei Panzer (nimm einen Computer dazu).' : '';
+    const onl = lob.roster.filter((r) => r.net);
+    body.append(h('h3.tksec', { text: 'Online mitspielen' }), netCard());
+    if (onl.length) body.append(h('div.tkchips', null, ...onl.map((r) => h('span.tkchip.on', null, h('span.gdot', { style: { background: r.color } }), h('b', { text: `${r.name} (online)` })))));
+    const total = st.pick.length + st.bots + onl.length;
+    const bad = !st.pick.length ? 'Wähle mindestens einen Spieler.' : total < 2 ? 'Mindestens zwei Panzer (nimm einen Computer dazu oder lade jemanden online ein).' : total > 8 ? 'Höchstens 8 Panzer: nimm Computer-Gegner raus.' : '';
     body.append(h('div.tkstartbar', null, h('small' + (bad ? '.tkwarn' : ''), { text: bad || `${total} Panzer · ${st.target ? `${st.target} Siege` : 'endlos'}` }),
       h('button.btn.primary.tkgo', { disabled: !!bad, on: { click: () => playRogue(st) } }, icon('play'), h('span', { text: 'Kartenkrieg starten' }))));
     body.append(h('h3.tksec', { text: 'Steuerung' }), h('div.tkrkeys', null,
@@ -387,10 +390,13 @@ export function tankHub(openFx, players, me, auto = null) {
   }
   async function playRogue(st) {
     const players = st.pick.map((n) => { const p = ps.find((q) => q.name === n); const g = garage(p.name); return { id: p.id, name: p.name, color: p.color, cpu: 0, body: g.body, pat: g.pat }; });
+    for (const r of lob.roster.filter((q) => q.net && net && net.guests.has(q.net))) players.push({ name: r.name, color: players.some((p) => p.color === r.color) ? (COLORS.find((c) => !players.some((p) => p.color === c)) || r.color) : r.color, cpu: 0, net: r.net });
     for (let k = 0; k < st.bots; k++) { const nm = BOT_NAMES.find((n) => !players.some((p) => p.name === n)) || `Bot ${k + 1}`; players.push({ name: nm, color: COLORS.find((c) => !players.some((p) => p.color === c)) || '#8a8f98', cpu: st.cpu }); }
     fx.stage.replaceChildren();
     const m = await import('./tankrogue.js');
-    await m.rogue(fx, { players, target: st.target, pick: st.who });
+    const online = !!(net && players.some((p) => p.net));
+    inMatch = true;
+    try { await m.rogue(fx, { players, target: st.target, pick: st.who, net: online ? net : null, debug: window.__rgDebug }); } finally { inMatch = false; }
     if (!fx.signal.aborted) render();
   }
   function storyTab(body) {
@@ -663,11 +669,12 @@ export function tankHub(openFx, players, me, auto = null) {
 
   // Start aus der Online-Spielezentrale: Modus/Karte setzen, Bots auffüllen, Online-Spiel öffnen, Code zurückgeben
   if (auto) {
-    if (auto.mode && MODE[auto.mode] && MODE[auto.mode].kind !== 'solo') lob.mode = auto.mode;
+    if (auto.mode === 'rogue') { const rs = store.get('tkRogue', null) || { pick: [], bots: 0, cpu: 2, target: 5, who: 'all' }; rs.pick = [ps[0].name]; rs.bots = Math.min(3, Math.max(0, auto.bots | 0)); store.set('tkRogue', rs); }
+    else if (auto.mode && MODE[auto.mode] && MODE[auto.mode].kind !== 'solo') lob.mode = auto.mode;
     if (auto.map && (auto.map === 'random' || findMap(auto.map))) lob.map = auto.map;
     lob.roster = [{ id: ps[0].id, name: ps[0].name, color: ps[0].color, cpu: 0, team: 0 }];
-    for (let k = 0; k < Math.min(6, Math.max(0, auto.bots | 0)); k++) lob.roster.push({ name: `Bot ${k + 1}`, color: COLORS.find((c) => !lob.roster.some((r) => r.color === c)) || '#8a8f98', cpu: 2, team: nextTeam() });
-    saveLob(); tab = 'play';
+    for (let k = 0; k < (auto.mode === 'rogue' ? 0 : Math.min(6, Math.max(0, auto.bots | 0))); k++) lob.roster.push({ name: `Bot ${k + 1}`, color: COLORS.find((c) => !lob.roster.some((r) => r.color === c)) || '#8a8f98', cpu: 2, team: nextTeam() });
+    saveLob(); tab = auto.mode === 'rogue' ? 'rogue' : 'play';
   }
   render();
   if (auto) openNet().then(() => { try { auto.onReady && auto.onReady(net ? { code: net.code, link: net.link } : null); } catch (e) { /* egal */ } });
