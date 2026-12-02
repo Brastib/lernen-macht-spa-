@@ -72,3 +72,35 @@
 /* Einstiege ruhiger: getönte statt knallblaue Knöpfe */
 .ghub > .ghero > .btn.primary { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .ghub > .ghero > .btn.primary:active { filter: brightness(.95); }
+
+/* ===== Kurz-Check / Abend-Check (js/checkin.js) ===== */
+.ckbody { display: flex; flex-direction: column; gap: 14px; }
+.cklead { margin: 0; color: var(--ink-2); line-height: 1.45; }
+.ckblock { background: var(--surface-3); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ckhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ckhead b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ckic { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft, rgba(49,87,224,.12)); color: var(--accent); }
+.ckic .ic { width: 17px; height: 17px; }
+.cksub { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.cklist { display: flex; flex-direction: column; gap: 8px; }
+.ckrow { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--surface); border-left: 4px solid var(--c, var(--line-strong)); }
+.ckrow.hot { background: color-mix(in srgb, var(--danger, #d23) 8%, var(--surface)); }
+.ckday { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.ckday b { font-size: 22px; }
+.ckday small { font-size: 11px; color: var(--muted); }
+.cktext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cktext b, .cktext small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cktext small { color: var(--muted); font-size: 13px; }
+.ckgo { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; }
+.ckchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ckchip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; font-size: 14px; max-width: 100%; }
+.ckchip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+.ckset { border-top: 1px solid var(--line); padding-top: 10px; }
+.ckset summary { cursor: pointer; font-weight: 650; color: var(--ink-2); padding: 4px 0; }
+.ckset .checkrow { margin-top: 10px; }
+.ckeve { display: flex; align-items: center; gap: 12px; margin: 12px 0 10px; }
+.ckeve .fieldlabel { margin: 0; }
+.ckeve .datewrap { width: 130px; }
+.ckcal { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ckcal .ic { width: 18px; height: 18px; }
+.ckbody .dlgactions { margin-top: 4px; }

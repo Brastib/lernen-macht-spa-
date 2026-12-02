@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '192';   // gleich wie VERSION in sw.js
+const APP_VERSION = '193';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -29,6 +29,8 @@ import { renderReminders, dueBanner, startReminderWatch, editReminder } from './
 import { AREAS, areaBar, homeTab, features, matchFeatures, quickRow, gameHome } from './nav.js';
 import { initAutocorrect } from './autocorrect.js';
 import { langTools, subjLang, prefetchDicts } from './dict.js';
+import { COURSES, courseFor } from './courses.js';
+import { bootCheckin, openCheckin } from './checkin.js';
 
 // ---------- Vorlagen ----------
 const PALETTE = ['#3b6fd8', '#d0493f', '#2f9e8f', '#6c5bd4', '#3f9b4f', '#c0752a', '#2f8fb3', '#b0577a', '#8a6d3b', '#5f6673'];
@@ -221,6 +223,7 @@ async function renderLibrary() {
     const [rems, exams, grades] = await Promise.all([db.listReminders(), db.listExams(), db.listGrades()]);
     const openRems = rems.filter((r) => !r.done).length;
     view.append(h('h2.section', { text: 'Planer' }), h('div.ptiles.rowtiles', null,
+      tile('', 'check', 'Kurz-Check', 'Was steht an? Tasche packen', () => openCheckin('manual')),
       tile('', 'grid', 'Stundenplan', 'Fächer, Räume, Zeiten', () => go({ view: 'timetable' })),
       tile('', 'bookmark', 'Arbeiten', exams.length ? plural(exams.filter((x) => x.date >= new Date().toISOString().slice(0, 10)).length, 'geplant', 'geplant') : 'Arbeiten und Präsentationen', () => go({ view: 'exams' })),
       tile('', 'speak', 'Präsentationen', (() => { const n = exams.filter((x) => /Präsentation|Referat/.test(x.kind || '') && x.date >= new Date().toISOString().slice(0, 10)).length; return n ? `${n} geplant · Karteikarten` : 'Karteikarten zum Ablesen'; })(), () => go({ view: 'talks' })),
@@ -240,10 +243,11 @@ async function renderLibrary() {
       const tl = keys.map((k) => KIT_TABS.find((t) => t[0] === k)).filter(Boolean).map(kitTile);
       if (title === 'Naturwissenschaften') {
         tl.push(tile('', 'atom', 'Alkane benennen', 'IUPAC-Namen üben, Moleküle bauen', () => { try { localStorage.setItem('chemSec', 'alk'); } catch (e) { /* egal */ } go({ view: 'kit', tab: 'chem' }); }));
-        tl.push(tile('', 'book', 'Chemie-Kurs', 'Lektionen Schritt für Schritt', () => chemCourse()));
       }
       view.append(h('h2.section', { text: title }), h('div.ptiles.rowtiles', null, ...tl));
     }
+    view.append(h('h2.section', { text: 'Kurse – Schritt für Schritt' }), h('div.ptiles.rowtiles', null,
+      ...COURSES.map((c) => tile('', c.ic, c.short, c.sub, () => c.open()))));
     view.append(h('h2.section', { text: 'Lernen & Sprache' }), h('div.ptiles.rowtiles', null,
       ...KIT_TABS.filter((t) => !used.has(t[0])).map(kitTile),
       tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Web, Python, Lua', () => go({ view: 'code' }))));
@@ -432,9 +436,10 @@ async function renderSubject() {
     }
     view.append(hwSec);
   }
-  if (isChem(s)) {
-    view.append(h('section.subsec', null, h('button.chemcourse', { on: { click: () => chemCourse() } },
-      h('span.ccbig', { text: '🧪' }), h('span', null, h('b', { text: 'Chemie-Kurs' }), h('small', { text: 'Schritt für Schritt von null: kurz erklärt, dann antippen' })), h('span.ccgo', { text: 'Los →' }))));
+  const crs = courseFor(s.name);
+  if (crs) {
+    view.append(h('section.subsec', null, h('button.chemcourse', { on: { click: () => crs.open() } },
+      h('span.ccbig', { text: crs.emoji }), h('span', null, h('b', { text: crs.name }), h('small', { text: 'Schritt für Schritt: kurz erklärt, dann üben – mit immer weniger Hilfe' })), h('span.ccgo', { text: 'Los →' }))));
   }
   // Lernkarten
   if (decks.length || (isChem(s) && books.length)) {
@@ -487,7 +492,7 @@ function newBookMenu(anchor) {
     'sep',
     { label: 'Lernkarten – Vokabeln lernen', icon: 'cards', onClick: () => newDeck() },
     { label: 'Fertige Lernkarten: Chemie-Klassenarbeit', icon: 'cards', onClick: () => chemSets() },
-    { label: 'Chemie-Kurs: Schritt für Schritt lernen', icon: 'bolt', onClick: () => chemCourse() },
+    ...(courseFor(nav.subject && nav.subject.name) ? [{ label: courseFor(nav.subject.name).name + ': Schritt für Schritt lernen', icon: 'bolt', onClick: () => courseFor(nav.subject.name).open() }] : []),
     { label: 'Hausaufgabe eintragen', icon: 'homework', onClick: () => editHomework({ subjectId: nav.subject.id }, { after: render }) },
   ]);
 }
@@ -499,7 +504,6 @@ async function chemSets() {
   toast(r.decks ? `${plural(r.decks, 'Stapel', 'Stapel')} mit ${plural(r.cards, 'Karte', 'Karten')} angelegt. Viel Erfolg!` : 'Die Chemie-Stapel sind schon da.', 4500);
   render();
 }
-async function chemCourse() { (await import('./chemcourse.js')).openChemCourse(); }
 function isChem(s) { return /chem/i.test(s.name || ''); }
 async function newDeck() {
   const s = nav.subject;
@@ -1047,6 +1051,8 @@ focusWatch();
 applyTheme();
 initAutocorrect();
 prefetchDicts();
+// Ordnungs-Helfer: kurzer Überblick beim ersten Öffnen am Tag und abends (nur auf der Startseite)
+bootCheckin({ go, saveFile, render: () => { if (nav.view === 'library') render(); }, busy: () => nav.view !== 'library' });
 startReminderWatch(() => {
   if ((nav.view === 'library' || nav.view === 'reminders') && !document.querySelector('.dlgscrim')) render();
 });
