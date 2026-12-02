@@ -10,7 +10,7 @@ function el(tag, attrs, ...kids) {
   if (attrs) for (const [k, v] of Object.entries(attrs)) {
     if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
     else if (k === 'text') e.textContent = v;
-    else if (k === 'style') Object.assign(e.style, v);
+    else if (k === 'style') for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) e.style.setProperty(sk, sv); else e.style[sk] = sv; }
     else if (v === false || v == null) continue;
     else e.setAttribute(k, v === true ? '' : v);
   }
@@ -55,9 +55,9 @@ function tankSvg() {
 async function connect(code, name) {
   let stream = null;
   link = await netJoin(code, name, {
-    onStream: (s) => { stream = s; const v = $('video.pgvideo'); if (v) { v.srcObject = s; v.play().catch(() => {}); } },
+    onStream: (s) => { stream = s; const v = $('video.pgvideo'); if (v) { v.srcObject = s; v.play().catch(() => {}); } if (rg) rg.stream(s); },
     onMsg: (m) => onMsg(m, code),
-    onClose: () => { link = null; joinScreen('Die Verbindung zum Gastgeber ist weg. Du kannst neu beitreten.'); },
+    onClose: () => { link = null; if (rg) { rg.close(); rg = null; } joinScreen('Die Verbindung zum Gastgeber ist weg. Du kannst neu beitreten.'); },
   });
   history.replaceState(null, '', '#' + code);
   waitScreen(code, null);
@@ -74,11 +74,25 @@ function waitScreen(code, lobby) {
 let waitCode = '';
 function onMsg(m, code) {
   waitCode = code;
-  if (m.t === 'lobby') { if (!$('.pg')) waitScreen(code, m); return; }
+  if (m.t === 'lobby') { if (!$('.pg') && !rg) waitScreen(code, m); return; }
   if (m.t === 'full') { link && link.close(); joinScreen('Das Spiel ist voll (höchstens 8 Panzer).'); return; }
-  if (m.t === 'bye') { link && link.close(); link = null; joinScreen('Der Gastgeber hat das Online-Spiel beendet.'); return; }
-  if (m.t === 'st') { if (!$('.pg')) gameScreen(); st = m; render(); return; }
+  if (m.t === 'bye') { if (rg) { rg.close(); rg = null; } link && link.close(); link = null; joinScreen('Der Gastgeber hat das Online-Spiel beendet.'); return; }
+  if (m.t === 'st' && m.kind === 'rogue') { rogueMsg(m, code); return; }
+  if (m.t === 'st') { if (rg) { rg.close(); rg = null; } if (!$('.pg')) gameScreen(); st = m; render(); return; }
   if (m.t === 'res') { const b = $('.pgover'); if (b) b.textContent = `Spiel vorbei: ${m.txt} gewinnt! Warte auf das nächste Spiel …`; }
+}
+
+// ---------- Kartenkrieg (Echtzeit, eigene Ansicht in js/rogueguest.js) ----------
+let rg = null, rgLoading = null, rgLast = null;
+function rogueMsg(m, code) {
+  rgLast = m;
+  if (rg) { if (rg.update(m) === 'over') { rg = null; waitScreen(code, null); } return; }
+  if (m.over) return;
+  if (!rgLoading) rgLoading = import('./rogueguest.js').then((mod) => {
+    rgLoading = null; ui.ctrl = null;
+    rg = mod.rogueGuest({ app, el, send: (a) => link && link.act(a), stream: connect.stream && connect.stream() });
+    if (rgLast && rg.update(rgLast) === 'over') { rg = null; waitScreen(code, null); }
+  }).catch(() => { rgLoading = null; });
 }
 
 // ---------- Spiel ----------
@@ -237,3 +251,4 @@ document.addEventListener('keydown', onKey); document.addEventListener('keyup', 
 window.addEventListener('blur', () => { if (driveKey) { driveKey = 0; send({ t: 'drive', d: 0 }); } });
 
 joinScreen();
+window.addEventListener('pagehide', () => { if (link) link.close(); });   // Tab zu: Gastgeber sofort Bescheid geben
