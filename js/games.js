@@ -132,7 +132,7 @@ export async function renderGames(ctx) {
   // Papierpanzer: großer eigener Bereich
   view.append(h('h2.section', { text: 'Papierpanzer', 'data-min': '1', 'data-max': '8' }), h('div.ghero.tkhero', null,
     h('span.gheroic', null, icon('tank')),
-    h('div.gherotx', null, h('b', { text: 'Papierpanzer-Arena' }), h('small', { text: '12 Modi, 12 Karten mit Wetter, 36 Waffen, bis zu 8 Panzer. Liga mit Tabelle und Rangverlauf, Garage mit Upgrades.' })),
+    h('div.gherotx', null, h('b', { text: 'Papierpanzer-Arena' }), h('small', { text: '12 Modi, 12 Karten mit Wetter, 36 Waffen, bis zu 8 Panzer. Liga mit Tabelle und Rangverlauf, Garage mit Upgrades. Neu: Kartenkrieg in Echtzeit mit 100 Karten.' })),
     h('button.btn.primary', { text: 'Öffnen', on: { click: () => openTankHub() } })));
 
   // Quiz allein
