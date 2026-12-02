@@ -378,7 +378,10 @@ export function tankHub(openFx, players, me, auto = null) {
       h('p', null, h('b', { text: 'Touch: ' }), h('span', { text: 'Pro Spieler zwei Sticks. Links fahren, nach oben schieben = springen (halten = Düse). Rechts zielen, Knopf ganz nach außen = Dauerfeuer. Zu zweit: Spieler 1 links, Spieler 2 rechts.' })),
       h('p', null, h('b', { text: 'Spieler 1: ' }), h('span', { text: ROGUE_KEYS.p1 })),
       h('p', null, h('b', { text: 'Spieler 2: ' }), h('span', { text: ROGUE_KEYS.p2 }))));
-    body.append(h('h3.tksec', { text: `Alle ${ROGUE_CARDS.length} Karten` }), h('div.tkrbook', null, ...ROGUE_CARDS.map((c) => h('div.tkrcard', { style: { '--c': ROGUE_CATS[c.cat].col } },
+    const cat = store.get('tkRogueCat', 'all'), shown = ROGUE_CARDS.filter((c) => cat === 'all' || c.cat === cat);
+    body.append(h('h3.tksec', { text: `Alle ${ROGUE_CARDS.length} Karten` }), h('div.tkchips.tkrcats', null,
+      ...[['all', 'Alle', '#8a8f98'], ...Object.entries(ROGUE_CATS).map(([k, v]) => [k, v.name, v.col])].map(([k, l, col]) => h('button.tkchip' + (cat === k ? '.on' : ''), { on: { click: () => { store.set('tkRogueCat', k); render(); } } }, h('span.gdot', { style: { background: col } }), h('b', { text: `${l} (${k === 'all' ? ROGUE_CARDS.length : ROGUE_CARDS.filter((c) => c.cat === k).length})` })))),
+      h('div.tkrbook', null, ...shown.map((c) => h('div.tkrcard', { style: { '--c': ROGUE_CATS[c.cat].col } },
       h('span.tkrcardtop', null, h('i', { text: ROGUE_CATS[c.cat].name }), h('em', { text: ROGUE_RARE[c.rar].name })), h('b', { text: c.name }), h('small', { text: c.d }),
       h('span.trgcardstats', null, ...c.up.map((t) => h('span.up', { text: t })), ...c.down.map((t) => h('span.down', { text: t })))))));
   }
