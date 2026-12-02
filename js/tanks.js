@@ -434,7 +434,7 @@ export function battle(fx, cfg) {
     newWind();
     if (mode.id === 'hill') moveHill();
     if (mode.waves && !cfg.resume) T.forEach((t) => { if (t.foe) { t.dead = true; t.off = true; t.hp = 0; } });
-    let shotHits = new Map(), trees = [], pendingFx = 0, scorches = [];
+    let shotHits = new Map(), trees = [], pendingFx = 0, scorches = [], barrels = [];
     let planes = [], flags = [];   // Luftangriff: Papierflieger mit Zwerg am Steuer, Fahnen am Fallschirm
     // ---------- Gespeichertes Spiel laden ----------
     const S0 = cfg.resume;
@@ -457,6 +457,7 @@ export function battle(fx, cfg) {
       if (solo && S0.targets) targets = S0.targets.map((q) => ({ ...q, y: q.y + dy }));
       scorches = (S0.scorches || []).map((q) => ({ ...q, y: q.y + dy }));
       crates = (S0.crates || []).map((c) => ({ ...c, y: c.y + dy }));
+      barrels = (S0.barrels || []).map((b) => ({ x: b.x, y: b.y + dy }));
       mines = (S0.mines || []).map((m) => ({ ...m, y: m.y + dy, o: T[m.o] || null }));
       trees = (S0.trees || []).map((tr) => ({ ...tr, o: T[tr.o] }));
       S0.tanks.forEach((q, k) => {
@@ -482,7 +483,7 @@ export function battle(fx, cfg) {
         v: 1, time: Date.now(), ctx: cfg.saveCtx || null, cfg: { players: cfg.players, mode: mode.id, map: map.id, weather: cfg.weather, opts: O },
         OFF, ground: Array.from(ground, r1), cTop: Array.from(cTop, r1), cBot: Array.from(cBot, r1), air: Array.from(airC).flatMap((v, i) => (v ? [i] : [])), sBot: sandOn ? Array.from(sBot, r1) : null, grains: grainsOn ? grainsEncode() : null, waterY: seaOn ? (seaRef === Infinity ? null : seaRef - OFF) : waterY === Infinity ? null : waterY - OFF, sea: seaOn ? 1 : 0, pool: Array.from(pool, r1), snow: Array.from(snow, r1), wetK, arsenal, wx,
         turn, turnsDone, wind, shots, wave, waveBreak, fk: fk ? { coins: fk.coins, acc: fk.acc, last: fk.last } : null, ctf: ctf ? { base: ctf.base, caps: ctf.caps, f: ctf.f.map((f) => ({ team: f.team, x: f.x, y: f.y - OFF, home: f.home, by: f.by ? f.by.i : -1 })) } : null, inkY: inkY === Infinity ? null : inkY - OFF, hill, targets: solo ? targets : null, scorches: scorches.slice(-20),
-        crates: crates.filter((c) => !c.fall && !c.gone), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
+        crates: crates.filter((c) => !c.fall && !c.gone), barrels: barrels.map((b) => ({ x: b.x, y: b.y })), mines: mines.filter((m) => !m.gone).map((m) => ({ x: m.x, y: m.y, armed: m.armed, o: m.o ? m.o.i : -1 })),
         trees: trees.map((tr) => ({ x: tr.x, o: tr.o.i, left: tr.left, grow: tr.grow })), deathOrder: deathOrder.map((t) => t.i),
         tanks: T.map((t) => ({ x: t.x, y: t.y, ang: t.ang, pow: t.pow, hp: t.hp, hpMax: t.hpMax, fuel: t.fuel, fuelMax: t.fuelMax, shield: t.shield, ex: t.ex, w: t.w, dead: t.dead, off: t.off || 0, score: t.score, kills: t.kills, dmg: t.dmg, deaths: t.deaths, poison: t.poison, liq: t.liq || null, sinkK: t.sinkK || 0, turns: t.turns, lotto: t.lotto || null, deathTurn: t.deathTurn, lastBy: t.lastBy ? t.lastBy.i : null,
           ammo: Object.fromEntries(Object.entries(t.ammo).map(([id, n]) => [id, n === Infinity ? -1 : n])) })),
@@ -1162,6 +1163,7 @@ export function battle(fx, cfg) {
       }, 320);
       fxLater(() => booms.push({ x: cx, y: cy - 44 * sc, r: 62 * sc, t: 0, big: true }), 420);
       fxLater(() => { booms.push({ x: cx + (R() - 0.5) * 40, y: cy - 20, r: 45 * sc, t: 0 }); shake = Math.max(shake, 7); }, 760);
+      for (let k = 0; k < 4; k++) fxLater(() => { miniBoom(cx + (R() - 0.5) * 70 * sc, cy - 10 - R() * 50 * sc, 0.7 + R() * 0.5); if (k === 1) pop(cx, t.y - 100 * sc, 'Munition geht hoch!', '#e0483e'); }, 1000 + k * 230);   // Munition im Wrack knallt nach
     }
     function kill(t, o, wasLead) {
       if (ctf) for (const f of ctf.f) if (f.by === t) { f.by = null; f.x = clamp(t.x, 20, TW - 20); f.y = t.y; pop(t.x, t.y - 120, 'Flagge fällt!', CTF_COL[f.team]); }
@@ -1523,11 +1525,56 @@ export function battle(fx, cfg) {
         if (w.spring && !t.dead && !t.boss && !t.castle) { const dir = Math.sign(t.x - cx) || (R() < 0.5 ? -1 : 1); t.fallFrom = t.y - 2; t.y -= 2; t.vy = -w.spring; t.slide = dir * 300 * (1 - d / rr * 0.5); pop(t.x, t.y - 80, 'Hui!', w.c); }
       }
       if (r > 0 && !w.heal) blastProps(cx, cy, r);
-      for (const q of turrets) { const d = Math.hypot(q.x - cx, q.y - 10 - cy); if (d < r + 16 && !w.heal && w.dmg > 0) { q.hp -= w.dmg * (1 - d / (r + 16)) + 6; if (q.hp <= 0) { debris(q.x, q.y - 8, 10, 0.7); pop(q.x, q.y - 50, q.dw ? 'Zwerg erwischt!' : 'Mörser kaputt', ink); } } }
-      crates = crates.filter((c) => { const hit = !c.fall && Math.hypot(c.x - cx, c.y - 12 - cy) < r + 10; if (hit) { debris(c.x, c.y - 12, 8, 0.6); pop(c.x, c.y - 40, 'Kiste kaputt', ink); } return !hit; });
+      for (const q of turrets) { const d = Math.hypot(q.x - cx, q.y - 10 - cy); if (d < r + 16 && !w.heal && w.dmg > 0) { q.hp -= w.dmg * (1 - d / (r + 16)) + 6; if (q.hp <= 0 && !q.blown) { q.blown = true; debris(q.x, q.y - 8, 10, 0.7); pop(q.x, q.y - 50, q.dw ? 'Zwerg erwischt!' : 'Mörser kaputt', ink); miniBoom(q.x, q.y - 12, q.dw ? 0.8 : 1.2); } } }
+      crates = crates.filter((c) => { const hit = !c.fall && Math.hypot(c.x - cx, c.y - 12 - cy) < r + 10; if (hit) { debris(c.x, c.y - 12, 8, 0.6); pop(c.x, c.y - 40, 'Kiste fliegt in die Luft!', '#e0483e'); if (!w.crateBoom) fxLater(() => explode(c.x, c.y - 12, CRATE_W, o), 110 + R() * 90); } return !hit; });
+      if (r > 0 && !w.heal) for (const b of barrels) if (!b.gone && Math.hypot(b.x - cx, b.y - 14 - cy) < r + 16) { b.gone = true; fxLater(() => barrelBoom(b, o), 80 + R() * 140); }
+      if (barrels.some((b) => b.gone)) barrels = barrels.filter((b) => !b.gone);
       if (solo) for (const q of targets) if (!q.hit && Math.hypot(q.x - cx, q.y - (q.air ? 0 : 30) - cy) < r + 22) { q.hit = true; pop(q.x, q.y - 60, 'Treffer!', '#2f9e5b'); sparkle(q.x, q.y - 30, '#f2b632'); }
       for (const m of mines) if (!m.gone && Math.abs(m.x - cx) < r + 10 && Math.abs(m.y - cy) < r + 10) { m.gone = true; later(() => explode(m.x, m.y - 4, W.mine, m.o), 120); }
       mines = mines.filter((m) => !m.gone || m.wait);
+    }
+    // Knallfässer: rote Fässer auf der Karte, gehen bei jeder Explosion hoch (Kettenreaktion!), Kisten explodieren klein
+    const BARREL_W = { id: 'barrel', name: 'Knallfass', k: 'std', r: 62, dmg: 24, c: '#ff5a3c', boom: true };
+    const CRATE_W = { id: 'crateboom', name: 'Kiste', k: 'std', r: 34, dmg: 8, c: '#ffb347', crateBoom: true };
+    let bpT = -1e9, bpN = 0;
+    function barrelBoom(b, o) {
+      const now = performance.now();   // Texte nicht übereinander: in einer Kette nur einmal „Kettenreaktion!“
+      if (now - bpT > 700) { bpN = 0; pop(b.x, b.y - 80, 'KNALLFASS!', '#e0483e'); } else if (++bpN === 1) { pop(b.x, b.y - 130, 'KETTENREAKTION!', '#ff8a3c'); shake = Math.max(shake, 22); flash = Math.max(flash, 0.25); }
+      bpT = now;
+      explode(b.x, b.y - 12, BARREL_W, o);
+      const grp = { cap: 14, hit: new Map() };
+      for (let j = 0; j < 7; j++) flames.push({ x: clamp(b.x + (j - 3) * 9, 2, TW - 2), y: gAt(clamp(b.x, 0, TW - 1)), life: (1.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, w: BARREL_W, t: 0, dir: j < 3 ? -1 : 1, grp });
+      parts.push({ x: b.x, y: b.y - 28, vx: (R() - 0.5) * 240, vy: -700, t: 0, life: 2.4, kind: 'chunk', r: 9, rot: 0, c: '#c0392b' });   // Deckel fliegt
+      for (let k = 0; k < 3; k++) fxLater(() => booms.push({ x: b.x + (R() - 0.5) * 90, y: b.y - 30 - R() * 70, r: 26 + R() * 22, t: 0, c: k % 2 ? '#ff8a3c' : '#ffd25a' }), 140 + k * 110);
+    }
+    // kleine Explosion ohne Schaden (Mörser/Zwerg kaputt, Munition im Wrack)
+    function miniBoom(cx, cy, k = 1) {
+      booms.push({ x: cx, y: cy, r: 30 * k, t: 0, c: '#ff8a3c' }); shake = Math.max(shake, 6 * k);
+      for (let j = 0; j < 16 * k; j++) { const a = R() * Math.PI * 2, sp = 160 + R() * 360; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, t: 0, life: 0.3 + R() * 0.35, kind: 'spark', c: j % 2 ? '#ffe27a' : '#ff7a1a', r: 2 }); }
+      smoke(cx, cy - 6, Math.round(3 * k));
+    }
+    function placeBarrels() {
+      if (solo) return;
+      const n = clamp(Math.round(TW / 560), 2, 7);
+      for (let tries = 0; tries < 200 && barrels.length < n; tries++) {
+        const bx = 60 + R() * (TW - 120);
+        if (!dryAt(bx, 24) || (fk && Math.abs(bx - TW / 2) > TW * 0.18)) continue;
+        if (T.some((t) => !t.off && Math.abs(t.x - bx) < (t.castle ? 230 : 130))) continue;
+        if (barrels.some((b) => Math.abs(b.x - bx) < 170)) continue;
+        if (ctf && ctf.f.some((f) => Math.abs(f.x - bx) < 120)) continue;
+        barrels.push({ x: bx, y: gAt(bx) });
+      }
+    }
+    function drawBarrel(b, tm) {
+      x.save(); x.translate(b.x, b.y); x.lineJoin = 'round'; x.strokeStyle = ink; x.lineWidth = 2;
+      x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(0, 1, 14, 3, 0, 0, Math.PI * 2); x.fill();
+      const g = x.createLinearGradient(-12, 0, 12, 0); g.addColorStop(0, '#9e2a22'); g.addColorStop(0.45, '#e0483e'); g.addColorStop(1, '#8a241d');
+      x.fillStyle = g; prect(x, -12, -30, 24, 30, 4, 0.3); x.fill(); x.stroke();
+      x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 2; x.beginPath(); x.moveTo(-12, -21); x.lineTo(12, -21); x.moveTo(-12, -9); x.lineTo(12, -9); x.stroke();
+      x.fillStyle = '#ffd84d'; x.beginPath(); x.moveTo(0, -19.5); x.lineTo(5, -10.5); x.lineTo(-5, -10.5); x.closePath(); x.fill();   // Warnzeichen
+      x.fillStyle = '#26262b'; x.fillRect(-0.8, -17.5, 1.6, 4); x.fillRect(-0.8, -12.6, 1.6, 1.4);
+      const on = Math.sin(tm / 260 + b.x) > 0.6; if (on) { x.fillStyle = 'rgba(255,240,200,.55)'; x.fillRect(-9, -28, 3, 5); }
+      x.restore();
     }
     // Boss-Explosion: Druckwelle, Blitz, starkes Wackeln, viele Pixel-Splitter, Nachbeben-Explosionen drumherum
     function bossBoom(cx, cy, r, light, o) {
@@ -2560,7 +2607,7 @@ export function battle(fx, cfg) {
       if (wid === 'mark') { const [px, py] = pivot(t), ma = clamp(Math.atan2(py - tgt.y + 14 * tgt.scale, tgt.x - px) * 180 / Math.PI, 0, 180), r = sim(t, ma, 60, W.mark); if (r.tank !== tgt && Math.hypot(r.x - tgt.x, r.y - tgt.y + 14 * tgt.scale) > 30 * tgt.scale) wid = t.base; else t.markA = ma; }   // Markierung nur bei freier Sicht
       let w = W[wid];
       let best = null;
-      const tx = tgt.x, ty = tgt.y - 12 * tgt.scale;   // Mitte des Panzers, nicht die Ketten (sonst trifft gerader Schuss den Boden)
+      let tx = tgt.x, ty = tgt.y - 12 * tgt.scale;   // Mitte des Panzers, nicht die Ketten (sonst trifft gerader Schuss den Boden)
       if (w.k === 'heal' || w.heal) best = { ang: 90, pow: 18, d: 0 };
       else if (w.k === 'flamer') {   // Flammenwerfer: Winkel und Kraft so wählen, dass der Strahl den Gegner trifft
         best = { ang: tx > t.x ? 30 : 150, pow: 50, d: 1e9 };
@@ -2568,7 +2615,11 @@ export function battle(fx, cfg) {
       }
       else if (w.k === 'mark') best = { ang: t.markA, pow: 60, d: 0 };
       else if (w.k === 'beam') { const [px, py] = pivot(t); best = { ang: clamp(Math.atan2(py - ty, tx - px) * 180 / Math.PI, 0, 180), pow: 60, d: 0 }; }
-      else best = arcBest(w);
+      else {
+        const bar = !w.nograv && ['std', 'bounce', 'roll', 'timer'].includes(w.k) && barrels.find((b) => Math.abs(b.x - tgt.x) < 75 && Math.abs(b.y - tgt.y) < 70 && Math.abs(b.x - t.x) > 170 && !mates.some((m) => Math.abs(m.x - b.x) < 110));
+        if (bar && R() < 0.65) { tx = bar.x; ty = bar.y - 14; pop(t.x, t.y - 100, 'Ziel: Knallfass!', '#e0483e'); }
+        best = arcBest(w);
+      }
       function arcBest(w) {
         let best = null; const left = tx < t.x;
         const [qx, qy] = pivot(t), da0 = Math.atan2(qy - ty, tx - qx) * 180 / Math.PI, da = da0 < -90 ? da0 + 360 : da0;   // gerade Schüsse (Präzisionsgewehr): fein um die direkte Linie suchen, auch flach (0–8°)
@@ -3426,6 +3477,7 @@ export function battle(fx, cfg) {
       if (!over) waterStep(dt);
       sandStep(dt); waveStep(dt); buildStep(dt);
       ripples.forEach((q) => { q.t += dt; }); ripples = ripples.filter((q) => q.t < (q.big ? 1.1 : 0.6));
+      for (const b of barrels) b.y = floorAt(b.x, b.y - 3);
       for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
@@ -3482,6 +3534,7 @@ export function battle(fx, cfg) {
         x.restore();
       }
         crates.forEach((c) => drawCrate(c, tm));
+        barrels.forEach((b) => drawBarrel(b, tm));
         drawTurrets();
         drawShards();
       }, true, PXL, null, 'props', !camMoved && pxN % 3 !== 0 && !propsBusy());
@@ -3611,6 +3664,7 @@ export function battle(fx, cfg) {
     if (mode.id === 'lotto' && !S0) { const pool = arsenal.filter((id) => !['tele', 'heal'].includes(id)); const t = cur(); t.lotto = pool[(R() * pool.length) | 0]; t.w = t.lotto; }
     msg = S0 ? `Weiter geht's: ${cur().p.name} ist dran` : solo ? 'Triff alle Zielscheiben!' : `${cur().p.name} fängt an`; msgT = 1.5;
     timeLeft = O.timer;
+    if (!cfg.resume && O.barrels !== false) placeBarrels();
     if (mode.waves && !cfg.resume && !wave) spawnWave();
     if (cfg.squads && !cfg.resume) { if (!(fk && fk.queue.length)) later(spawnSquads, 0); }
     if (fk && !cfg.resume) { castleWalls.forEach(([i, dep]) => fortifyCol(i, dep)); dirty = true; }
@@ -3658,7 +3712,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
