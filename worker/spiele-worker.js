@@ -1,5 +1,7 @@
 // Weltrangliste für die Spielezentrale der Lern-App (Cloudflare Worker + D1-Datenbank „spiele“, Bindung DB).
-// GET  /ping                 -> { ok: true }
+// GET  /ping                 -> { ok: true, turn: true|false }
+// GET  /turn                 -> { ok, iceServers }  Verbindungshilfe (Cloudflare TURN) für Geräte in verschiedenen Netzen.
+//                               Braucht die Geheimnisse TURN_KEY_ID und TURN_KEY_TOKEN (siehe ANLEITUNG.md).
 // GET  /top?game=ttt&n=50     -> Rangliste (ohne game: nach Trophäen)
 // POST /score {code, secret, card} -> eigenen Eintrag speichern. Der erste Upload legt das Geheimnis fest,
 //                                    danach darf nur dieses Gerät den Eintrag ändern.
@@ -17,10 +19,14 @@ export default {
     };
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (!env.DB) return json({ ok: false, error: 'Im Worker fehlt die D1-Bindung DB.' }, 500);
     const url = new URL(request.url);
+    if (!env.DB && url.pathname !== '/turn' && url.pathname !== '/ping') return json({ ok: false, error: 'Im Worker fehlt die D1-Bindung DB.' }, 500);
     try {
-      if (url.pathname === '/ping') return json({ ok: true });
+      if (url.pathname === '/ping') return json({ ok: true, turn: !!(env.TURN_KEY_ID && env.TURN_KEY_TOKEN) });
+      if (url.pathname === '/turn' && request.method === 'GET') {
+        if (origin && !ALLOWED.includes(origin)) return json({ ok: false, error: 'origin' }, 403);
+        return json(await turn(env));
+      }
       if (url.pathname === '/top' && request.method === 'GET') return json(await top(env, url));
       if (url.pathname === '/score' && request.method === 'POST') {
         if (origin && !ALLOWED.includes(origin)) return json({ ok: false, error: 'origin' }, 403);
@@ -81,4 +87,20 @@ async function top(env, url) {
     }).sort((a, b) => b.gw - a.gw || b.tr - a.tr).slice(0, n);
   }
   return { ok: true, rows };
+}
+
+// Kurzlebige TURN-Zugangsdaten (24 h). Pro Worker-Instanz ein paar Stunden zwischengespeichert, damit nicht jeder Aufruf Cloudflare fragt.
+let turnCache = null;
+async function turn(env) {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return { ok: false, error: 'kein turn' };
+  if (turnCache && Date.now() - turnCache.t < 6 * 3600e3) return { ok: true, iceServers: turnCache.ice };
+  const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+    method: 'POST', headers: { Authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }),
+  });
+  if (!r.ok) return { ok: false, error: 'turn ' + r.status };
+  const d = await r.json();
+  // Port 53 sperren Browser, das würde nur warten lassen
+  const ice = (d.iceServers || []).map((s) => ({ ...s, urls: [].concat(s.urls || []).filter((u) => !/:53(\?|$)/.test(u)) })).filter((s) => s.urls.length);
+  turnCache = { t: Date.now(), ice };
+  return { ok: true, iceServers: ice };
 }

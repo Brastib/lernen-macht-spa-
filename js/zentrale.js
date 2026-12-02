@@ -4,6 +4,14 @@ import { $, h, icon, sheet, toast, menu, confirmSheet } from './ui.js';
 import { listProfiles, avatar, editProfile, pickPlayers, getProfile } from './profiles.js';
 import { GAMES, CPU_GAMES, zentraleApi, openFx } from './games.js';
 import * as on from './online.js';
+import { hasTurn } from './ice.js';
+import { PARTY } from './p8.js';
+
+// Alle Spiele der Lobby: Duell-Spiele + Partyspiele (Schlüssel p_…)
+const ALL = {
+  ...Object.fromEntries(Object.entries(GAMES).map(([k, g]) => [k, { name: g.name, icon: g.icon, sub: g.sub }])),
+  ...Object.fromEntries(Object.entries(PARTY).map(([k, g]) => ['p_' + k, { name: g.name, icon: g.ic, sub: g.sub, party: k, min: g.min }])),
+};
 
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -23,6 +31,8 @@ const DEV = {
   archery: [2, 2, 2], flipper: [2, 2, 2], erasers: [1, 2, 2], parkour: [1, 2, 2],
   race: [0, 2, 1, 'Braucht eine Tastatur. Am iPad nur mit Tastatur.'], sumo: [0, 2, 1, 'Braucht eine Tastatur. Am iPad nur mit Tastatur.'],
   tanks: [2, 2, 2, 'Hat eine eigene Online-Seite mit Zoom fürs Handy.'],
+  p_stirn: [2, 2, 2, 'Online: Der Rater sieht den Begriff nicht. Tipps und Raten laufen übers Tippfeld.'], p_verbot: [2, 2, 2, 'Online: Erklären per Tippfeld, verbotene Wörter werden blockiert.'],
+  p_wuerfel: [1, 2, 2, 'Malen geht am besten mit Pencil oder Maus. Vormachen gibt es online nicht.'], p_post: [1, 2, 2, 'Malen geht am besten mit Pencil oder Maus. Jeder sieht nur seinen Schritt.'],
 };
 const DEVN = [['Handy', 'phone'], ['PC', 'pc'], ['iPad', 'ipad']];
 const RATE = ['eher nicht', 'geht', 'gut'];
@@ -36,7 +46,7 @@ const CAT = {
 };
 const BOTS = ['Bot Kritzel', 'Bot Radiergummi', 'Bot Spitzer', 'Bot Tintenklecks', 'Bot Lineal', 'Bot Büroklammer', 'Bot Textmarker'];
 const botFor = () => ({ name: BOTS[(Math.random() * BOTS.length) | 0], color: '#8a8f98' });
-const modesOf = (k) => ({ solo: zentraleApi.hasSolo(k), cpu: CPU_GAMES.includes(k), duel: k !== 'tanks' });
+const modesOf = (k) => (ALL[k] && ALL[k].party ? { party: true } : { solo: zentraleApi.hasSolo(k), cpu: CPU_GAMES.includes(k), duel: k !== 'tanks' });
 
 // ---------- Online im Hintergrund (Einladungen auch außerhalb der Zentrale) ----------
 let booted = false;
@@ -89,7 +99,7 @@ function panzerGuest(code) {
 
 // ---------- Lobby ----------
 let selGame = store.get('zGame', 'ttt');
-if (!GAMES[selGame]) selGame = 'ttt';
+if (!ALL[selGame]) selGame = 'ttt';
 let leftTab = 'friends', cat = '', q = '', rankGame = '', rankWho = 'friends';
 
 export async function renderZentrale(ctx, opts = {}) {
@@ -139,7 +149,7 @@ function drawCenter(c, again) {
   const sc = on.scoreOf(me.id), lv = on.levelOf(sc.tr);
   const st = on.status();
   const stTxt = { on: 'Online', connecting: 'Verbinde …', reconnecting: 'Verbinde neu …', twice: 'Schon auf einem anderen Gerät online', error: 'Offline (keine Verbindung)', off: 'Offline' }[st] || 'Offline';
-  const g = GAMES[selGame], m = modesOf(selGame), dev = DEV[selGame] || [1, 1, 1];
+  const g = ALL[selGame], m = modesOf(selGame), dev = DEV[selGame] || [1, 1, 1];
   const room = on.roomInfo();
   const profs = listProfiles();
   c.replaceChildren(...[
@@ -160,8 +170,10 @@ function drawCenter(c, again) {
       dev[3] ? h('p.zdevnote', { text: dev[3] }) : null,
       h('div.zplay', null,
         room && room.host && m.duel ? h('button.btn.primary.big.zmain', { on: { click: () => playRoom() } }, icon('play'), h('span', { text: `Mit ${room.guests[0].name} spielen` })) : null,
+        m.party ? h('button.btn.primary.big.zmain', { disabled: !!(room && !room.host), on: { click: () => playParty(!!(room && room.host)) } }, icon('play'), h('span', { text: room && room.host ? `Mit deinem Raum spielen (${room.guests.length + 1})` : room ? 'Der Gastgeber startet' : 'Hier am Gerät spielen' })) : null,
+        m.party && !room ? h('p.zdevnote', { text: `Online: Lade Freunde in deinen Raum ein (links bei Freunden). Ab ${g.min} Spielern geht es los. Geheime Begriffe sieht dann nur, wer sie sehen darf.` }) : null,
         selGame === 'tanks' ? h('button.btn.primary.big.zmain', { on: { click: () => playTanks() } }, icon('play'), h('span', { text: 'Papierpanzer öffnen' })) : null,
-        !room || !room.host ? h('button.btn.primary.big.zmain', { disabled: room && !room.host, on: { click: () => startSearch() } }, icon('search'), h('span', { text: 'Spielersuche' })) : null,
+        !m.party && (!room || !room.host) ? h('button.btn.primary.big.zmain', { disabled: room && !room.host, on: { click: () => startSearch() } }, icon('search'), h('span', { text: 'Spielersuche' })) : null,
         h('div.zmodes', null,
           m.solo ? h('button.btn', { on: { click: () => zentraleApi.solo(selGame, pl(me)) } }, icon('user'), h('span', { text: 'Allein' })) : null,
           m.cpu ? h('button.btn', { on: { click: () => zentraleApi.cpu(selGame, pl(me), botFor()) } }, icon('bot'), h('span', { text: 'Gegen Bot' })) : null,
@@ -184,6 +196,12 @@ function playRoom() {
   const me = on.mainProfile(), gs = on.roomPlayers();
   if (!gs.length) return;
   zentraleApi.duel(selGame, pl(me), gs[0]);
+}
+function playParty(withRoom) {
+  const me = on.mainProfile(), k = ALL[selGame].party;
+  const local = listProfiles().map(pl);
+  const all = withRoom ? [pl(me), ...on.roomPlayers(), ...local.filter((p) => p.id !== me.id)] : local;
+  import('./p8.js').then((m) => m.party(k, openFx, all));
 }
 async function localDuel() {
   const r = await pickPlayers({ title: `${GAMES[selGame].name}: Wer spielt?`, min: 2, max: 2, key: 'zduel' });
@@ -218,6 +236,11 @@ async function startSearch() {
   const me = on.mainProfile();
   if (r.kind === 'host') { toast(`${r.guest.name} gefunden!`); setTimeout(() => zentraleApi.duel(selGame, pl(me), on.roomPlayers().find((p) => p.net === r.guest.code) || on.roomPlayers()[0]), 600); return; }
   if (r.kind === 'guest') return;   // Gast sieht gleich das Spiel des anderen
+  // jemand war da, aber das Netz hat die Verbindung blockiert: ehrlich sagen statt „niemand gefunden“
+  if (r.why === 'net') {
+    toast(hasTurn() ? 'Jemand wurde gefunden, aber die Verbindung kam nicht zustande. Versuch es gleich nochmal.' : 'Jemand wurde gefunden, aber eure Netze lassen keine direkte Verbindung zu. Dafür braucht die App den Spiele-Server (Verbindungshilfe).', 6000);
+    return;
+  }
   // niemand da: Bot
   if (m.cpu) { const b = botFor(); toast(`Niemand gefunden. ${b.name} spielt mit.`); zentraleApi.cpu(selGame, pl(me), b); }
   else if (m.solo) { toast('Niemand gefunden. Für dieses Spiel gibt es keinen Bot, du spielst auf Rekord.'); zentraleApi.solo(selGame, pl(me)); }
@@ -315,12 +338,12 @@ function drawRight(c, onPick) {
   const fill = () => {
     chips.replaceChildren(...CATS.map(([k, l]) => h('button.zcat' + (cat === k ? '.on' : ''), { text: l, on: { click: () => { cat = k; fill(); } } })));
     const n = q.trim().toLowerCase();
-    const ks = Object.keys(GAMES).filter((k) => (!cat || CAT[k] === cat) && (!n || GAMES[k].name.toLowerCase().includes(n)));
+    const ks = Object.keys(ALL).filter((k) => (!cat || (CAT[k] || (ALL[k].party ? 'malen' : '')) === cat) && (!n || ALL[k].name.toLowerCase().includes(n)));
     list.replaceChildren(...ks.map((k) => {
-      const g = GAMES[k], d = DEV[k] || [1, 1, 1], m = modesOf(k);
+      const g = ALL[k], d = DEV[k] || [1, 1, 1], m = modesOf(k);
       return h('button.zgrow' + (k === selGame ? '.on' : ''), { on: { click: () => { selGame = k; store.set('zGame', k); fill(); onPick(); if (innerWidth < 900) document.querySelector('.zcenter')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
         h('span.zgic', null, icon(g.icon)),
-        h('span.zgtx', null, h('b', { text: g.name }), h('small', { text: [m.cpu ? 'Bot' : '', m.solo ? 'Allein' : '', m.duel ? 'Zu zweit' : ''].filter(Boolean).join(' · ') || 'Eigener Bereich' })),
+        h('span.zgtx', null, h('b', { text: g.name }), h('small', { text: m.party ? `Party · ${g.min} bis 8` : [m.cpu ? 'Bot' : '', m.solo ? 'Allein' : '', m.duel ? 'Zu zweit' : ''].filter(Boolean).join(' · ') || 'Eigener Bereich' })),
         h('span.zgdev', { title: DEVN.map(([nm], i) => `${nm}: ${RATE[d[i]]}`).join(', ') }, ...d.slice(0, 3).map((r, i) => h('i.r' + r, { title: `${DEVN[i][0]}: ${RATE[r]}` }))));
     }));
     if (!ks.length) list.append(h('p.zcalm', { text: 'Kein Spiel gefunden.' }));
