@@ -227,3 +227,20 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 .ptsecret { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 200px; min-height: 80px; }
 .ptplay.ptonl .ptmain { min-height: 120px; }
 .ptsecret.mirsecret { width: min(460px, 86%); min-height: 120px; }
+/* Schiffe versenken online: Hülle um das Setzen, damit es den Platz wie sonst füllt */
+.bswrap.bsnet { padding: 0; }
+.bswrap.bsnet > .bswrap { flex: 1; }
+.bswrap.bsnet.mirsecret { margin: 10px 16px; }
+.bsown { position: relative; }
+.bsownb { position: absolute; inset: 0; display: flex; }
+/* beim Gastgeber liegt das Brett des Gastes unsichtbar darunter, damit es gezeichnet und gesendet werden kann */
+.bsown > .mirsecret[data-gone] { display: flex !important; visibility: hidden; background: none !important; }
+/* Malraten online */
+.drword { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); text-align: center; }
+.drword small { color: var(--muted); font-size: 12px; }
+.drword b { font-size: 22px; overflow-wrap: anywhere; }
+.drguess { display: flex; gap: 8px; align-items: center; }
+.drguess .field { flex: 1; min-width: 0; }
+.drguess .btn { flex: none; }
+.hgnet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.hgnet > .hgpick { flex: 1; }

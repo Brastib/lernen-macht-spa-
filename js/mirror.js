@@ -82,7 +82,7 @@ export function mirrorHost(io) {
       if (ok) { el.classList.remove('mirsecret'); continue; }
       if (el.hasAttribute('data-gone')) {  // leer lassen statt entfernen, damit die Pfade gleich bleiben
         for (const at of [...el.attributes]) el.removeAttribute(at.name);
-        el.setAttribute('data-gone', ''); el.textContent = ''; continue;
+        el.setAttribute('data-gone', ''); el.className = 'mirsecret'; el.textContent = ''; continue;
       }
       el.textContent = '';                 // Geheimes gar nicht erst verschicken
       el.classList.add('mirsecret');
@@ -97,12 +97,17 @@ export function mirrorHost(io) {
       streams.delete(k);
     }
     for (const cv of cvs) {
+      if (!cv.width || !cv.height) continue;   // leere Zeichenfläche: nichts zu senden
       if (!streams.has(cv.__mid)) { try { streams.set(cv.__mid, { cv, stream: cv.captureStream(30) }); } catch (e) { continue; } }
     }
     for (const g of io.guests()) {
       const m = calls.get(g) || new Map();
       calls.set(g, m);
-      for (const [k, s] of streams) if (!m.has(k)) {
+      const nm = (io.nameOf ? io.nameOf(g) : '') || '';
+      for (const [k, s] of streams) {
+        // geheime Zeichenflächen (z. B. eigene Flotte) gar nicht erst an andere schicken
+        if (!seesIt(s.cv, nm)) { const c = m.get(k); if (c) { try { c.close(); } catch (e) { /* egal */ } m.delete(k); } continue; }
+        if (m.has(k)) continue;
         const c = io.call(g, s.stream, { mid: k });
         if (c) { m.set(k, c); tune(c, s.cv); }
       }
@@ -112,8 +117,18 @@ export function mirrorHost(io) {
     const go = () => { try { const pc = call.peerConnection; if (!pc) return; pc.getSenders().forEach((sd) => { if (!sd.track || sd.track.kind !== 'video') return; try { sd.track.contentHint = 'motion'; } catch (e) { /* egal */ } const pr = sd.getParameters(); if (!pr.encodings || !pr.encodings.length) pr.encodings = [{}]; pr.encodings[0].maxBitrate = 1800000; pr.encodings[0].maxFramerate = 30; pr.encodings[0].scaleResolutionDownBy = Math.max(1, cv.width / 1280); pr.degradationPreference = 'maintain-framerate'; sd.setParameters(pr).catch(() => {}); }); } catch (e) { /* egal */ } };
     setTimeout(go, 1200); setTimeout(go, 4000);
   }
+  let lastPoke = 0;
   function tick() {
     if (closed) return;
+    // ruhige Zeichenflächen (z. B. Spielbretter) liefern sonst kein Bild, bis sich etwas ändert
+    if (performance.now() - lastPoke > 700) {
+      lastPoke = performance.now();
+      for (const s of streams.values()) {
+        // ein Pixel unverändert neu setzen: markiert die Fläche als geändert, ohne dass man etwas sieht
+        try { const c = s.cv.getContext('2d'); if (c) { const d = c.getImageData(0, 0, 1, 1); c.putImageData(d, 0, 0); } } catch (e) { /* egal */ }
+        for (const t of s.stream.getVideoTracks()) if (t.requestFrame) try { t.requestFrame(); } catch (e) { /* egal */ }
+      }
+    }
     const meta = JSON.stringify({ w: innerWidth, h: innerHeight, th: effTheme(), hc: document.documentElement.className });
     // Eingabefelder ändern sich ohne Mutation: ab und zu trotzdem nachsehen
     if (!dirty && meta === lastMeta && performance.now() % 600 > 80) return;
@@ -162,7 +177,7 @@ export function mirrorHost(io) {
   const guard = (e) => {
     if (closed || !e.isTrusted || !io.guests().length) return;
     const t = e.target;
-    if (!t || !t.closest || !inRoots(t) || t.closest('.gtop, .dlg')) return;
+    if (!t || !t.closest || !inRoots(t) || t.closest('.gtop, .dlg, [data-only]:not(.mirsecret)')) return;   // eigener geheimer Bereich bleibt bedienbar
     const o = ownerNow();
     if (!o || o === hostName()) return;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -204,7 +219,8 @@ export function mirrorHost(io) {
         else if (under && !seesIt(under, gname || '')) return;
         if (!inRoots(under) || under.closest('.gtop')) return;   // Gäste schließen nicht das Spiel des Gastgebers
         const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
-        if (o && me && o !== me && !under.closest('.dlg')) return;
+        const own = under.closest('[data-only]');   // eigener geheimer Bereich (z. B. Ratefeld) geht auch, wenn ein anderer dran ist
+        if (o && me && o !== me && !under.closest('.dlg') && !(own && own.getAttribute('data-only').split('|').includes(me))) return;
         downs.set(id, under);
         fire('pointerdown', under, x, y, id, 1);
       } else if (m.k === 'm') {

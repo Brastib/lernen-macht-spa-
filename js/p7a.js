@@ -115,7 +115,7 @@ function drawGallows(x, X, Y, k, dark, n, fresh, lost, won) {
 }
 
 // ---------- eine Runde raten ----------
-function guessWord(fx, p, { word, hint, stats }) {
+function guessWord(fx, p, { word, hint, stats, net }) {
   return new Promise((resolve) => {
     const dark = isDark(), ink = inkOf(dark);
     const chars = [...word], need = new Set(chars.map(keyOf).filter(Boolean));
@@ -123,7 +123,7 @@ function guessWord(fx, p, { word, hint, stats }) {
     let fresh = 1, raf = 0, over = false, won = false, t0 = 0;
     const statEls = {};
     const stat = (k, label, v) => { const b = h('b', { text: String(v) }); statEls[k] = b; return h('span.hsstat', null, h('small', { text: label }), b); };
-    const hud = h('div.hshud', null, chip(p), h('div.hsstats', null, stat('f', 'Fehler', `0 / ${MAXF}`), ...(stats || []).map(([k, l, v]) => stat(k, l, v))));
+    const hud = h('div.hshud', null, chip(p, net ? h('small', { text: 'ist dran' }) : undefined), h('div.hsstats', null, stat('f', 'Fehler', `0 / ${MAXF}`), ...(stats || []).map(([k, l, v]) => stat(k, l, v))));
     const hintEl = h('p.hshint.hghint', { text: hint ? `Tipp: ${hint}` : 'Tippe Buchstaben an oder nutze die Tastatur.' });
     const host = h('div.hgboard');
     const keyBtns = new Map();
@@ -206,7 +206,7 @@ function guessWord(fx, p, { word, hint, stats }) {
 }
 
 // Geheimes Wort eintippen (Spieler denkt sich eins aus)
-function secretWord(fx, setter, guesser) {
+function secretWord(fx, setter, guesser, net) {
   return new Promise((resolve) => {
     const inp = h('input.input.hgsecret', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, maxLength: 30, placeholder: 'Geheimes Wort' });
     const tip = h('input.input', { type: 'text', autocomplete: 'off', maxLength: 60, placeholder: 'Tipp (freiwillig), zum Beispiel: Tier' });
@@ -215,11 +215,13 @@ function secretWord(fx, setter, guesser) {
     const ok = () => { const w = clean(inp.value); if (!usable(w)) { msg.textContent = 'Bitte ein Wort mit mindestens 2 Buchstaben (höchstens 30 Zeichen).'; return; } resolve({ word: w, hint: clean(tip.value) }); };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tip.focus(); } });
     tip.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
-    fx.stage.replaceChildren(h('div.hgpick', null,
+    const pick = h('div.hgpick', null,
       h('div.hshud', null, chip(setter, h('small', { text: 'denkt sich ein Wort aus' }))),
-      h('p.dlgtext', { text: `${guesser.name} schaut weg. Das Wort wird versteckt angezeigt.` }),
+      h('p.dlgtext', { text: net ? `Nur du siehst dieses Feld. ${guesser.name} sieht das Wort nicht.` : `${guesser.name} schaut weg. Das Wort wird versteckt angezeigt.` }),
       h('div.hgsecrow', null, inp, show), tip, msg,
-      h('div.dlgactions', null, h('button.btn.primary', { text: 'Fertig', on: { click: ok } }))));
+      h('div.dlgactions', null, h('button.btn.primary', { text: 'Fertig', on: { click: ok } })));
+    // online: das Eingabefeld (und damit das Wort) bekommt nur, wer es sich ausdenkt
+    fx.stage.replaceChildren(net ? h('div.hgnet', { 'data-only': setter.name, 'data-ph': `${setter.name} denkt sich ein Wort aus …` }, pick) : pick);
     fx.signal.addEventListener('abort', () => resolve(null), { once: true });
     setTimeout(() => inp.focus(), 80);
   });
@@ -244,18 +246,18 @@ export function hangman(fx, A, B, o = {}) {
     }
     // zu zweit: jeder rät 2 Wörter
     const P = [A, B].map((p) => ({ p, ok: 0, miss: 0 }));
-    const ROUNDS = 4;
+    const ROUNDS = 4, net = !!(A.net || B.net);   // online: kein Wegschauen nötig
     for (let r = 0; r < ROUNDS; r++) {
       const gi = r % 2, g = P[gi], s = P[1 - gi];
       let w;
       if (src.kind === 'self') {
-        const ok1 = await turnCard(fx, s.p, `${s.p.name} denkt sich ein Wort aus`, `${g.p.name} schaut bitte weg!`, 'Ich bin bereit', 'eye');
-        if (!ok1 || fx.signal.aborted) return null;
-        w = await secretWord(fx, s.p, g.p); if (!w || fx.signal.aborted) return null;
+        if (!net) { const ok1 = await turnCard(fx, s.p, `${s.p.name} denkt sich ein Wort aus`, `${g.p.name} schaut bitte weg!`, 'Ich bin bereit', 'eye');
+          if (!ok1 || fx.signal.aborted) return null; }
+        w = await secretWord(fx, s.p, g.p, net); if (!w || fx.signal.aborted) return null;
       } else w = next();
-      const ok2 = await turnCard(fx, g.p, `${g.p.name} rät`, `Wort ${Math.floor(r / 2) + 1} von 2. Stand: ${P[0].p.name} ${P[0].ok}, ${P[1].p.name} ${P[1].ok}`, 'Los geht’s', 'pen');
+      const ok2 = await turnCard(fx, g.p, net ? `${g.p.name} ist dran` : `${g.p.name} rät`, `Wort ${Math.floor(r / 2) + 1} von 2. Stand: ${P[0].p.name} ${P[0].ok}, ${P[1].p.name} ${P[1].ok}`, 'Los geht’s', 'pen');
       if (!ok2 || fx.signal.aborted) return null;
-      const res = await guessWord(fx, g.p, { ...w, stats: [['n', 'Geschafft', g.ok], ['r', 'Wort', `${Math.floor(r / 2) + 1} / 2`]] });
+      const res = await guessWord(fx, g.p, { ...w, net, stats: [['n', 'Geschafft', g.ok], ['r', 'Wort', `${Math.floor(r / 2) + 1} / 2`]] });
       if (!res || fx.signal.aborted) return null;
       if (res.ok) g.ok++;
       g.miss += res.miss;
