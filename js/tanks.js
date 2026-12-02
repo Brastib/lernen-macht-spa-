@@ -1169,6 +1169,7 @@ export function battle(fx, cfg) {
       if (ctf) for (const f of ctf.f) if (f.by === t) { f.by = null; f.x = clamp(t.x, 20, TW - 20); f.y = t.y; pop(t.x, t.y - 120, 'Flagge fällt!', CTF_COL[f.team]); }
       t.dead = true; t.hp = 0; t.deaths++; t.poison = 0; t.deathTurn = turnsDone; deathOrder.push(t);
       if (t.liq) { t.lost = 0; t.hurt = 0; } else tankBlast(t);
+      if (t.castle) castleCollapse(t);
       if (o && isFoe(o, t)) { o.kills++; if (scoreMode) addScore(o, 50 * (wasLead ? 2 : 1)); feed.push({ txt: `${o.p.name} erwischt ${t.p.name}`, c: o.p.color, t: 0 }); }
       else if (o && o !== t && o.team === t.team) feed.push({ txt: `${o.p.name} erwischt ${t.p.name} (eigenes Team)`, c: o.p.color, t: 0 });
       else if (o === t) feed.push({ txt: `${t.p.name} hat sich selbst erwischt`, c: t.p.color, t: 0 });
@@ -1546,6 +1547,18 @@ export function battle(fx, cfg) {
       for (let j = 0; j < 7; j++) flames.push({ x: clamp(b.x + (j - 3) * 9, 2, TW - 2), y: gAt(clamp(b.x, 0, TW - 1)), life: (1.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, w: BARREL_W, t: 0, dir: j < 3 ? -1 : 1, grp });
       parts.push({ x: b.x, y: b.y - 28, vx: (R() - 0.5) * 240, vy: -700, t: 0, life: 2.4, kind: 'chunk', r: 9, rot: 0, c: '#c0392b' });   // Deckel fliegt
       for (let k = 0; k < 3; k++) fxLater(() => booms.push({ x: b.x + (R() - 0.5) * 90, y: b.y - 30 - R() * 70, r: 26 + R() * 22, t: 0, c: k % 2 ? '#ff8a3c' : '#ffd25a' }), 140 + k * 110);
+    }
+    // Burg/Festung fällt: Explosionen laufen über die ganzen Mauern, Steine fliegen, Mauern brechen ein
+    function castleCollapse(t) {
+      const cx = t.x; msg = 'DIE FESTUNG FÄLLT!'; msgT = 2.4; flash = Math.max(flash, 0.5); shake = Math.max(shake, 30);
+      for (let k = 0; k < 11; k++) fxLater(() => {
+        const px = clamp(cx + (k % 2 ? 1 : -1) * (20 + Math.floor(k / 2) * 34), 4, TW - 4), py = gAt(px);
+        booms.push({ x: px, y: py - 20, r: 50 + R() * 30, t: 0, c: k % 2 ? '#ff8a3c' : '#ffd25a', big: true, ring: k % 3 === 0 });
+        carve(px, py + 6, 26 + R() * 10); dirty = true; shake = Math.max(shake, 16);
+        for (let j = 0; j < 12; j++) parts.push({ x: px, y: py - 10, vx: (R() - 0.5) * 520, vy: -200 - R() * 460, t: 0, life: 1.4, kind: 'chunk', r: 3 + R() * 5, rot: R() * 6, c: j % 3 ? '#9aa0a8' : '#5d6470' });
+        smoke(px, py - 20, 4);
+      }, 300 + k * 140);
+      fxLater(() => { booms.push({ x: cx, y: gAt(cx) - 60, r: 190, t: 0, c: '#ffd25a', ring: true, big: true }); flash = Math.max(flash, 0.6); shake = Math.max(shake, 34); liftTanks(); }, 300 + 11 * 140 + 120);
     }
     // kleine Explosion ohne Schaden (Mörser/Zwerg kaputt, Munition im Wrack)
     function miniBoom(cx, cy, k = 1) {
@@ -1975,6 +1988,7 @@ export function battle(fx, cfg) {
           const tx = clamp(s.x, 30, TW - 30); trees.push({ x: tx, o, left: 3, grow: 0 }); pop(tx, gAt(tx) - 60, 'Lebensbaum!', '#2f9e5b');
           treeHeal(trees[trees.length - 1], -w.dmg); break;
         }
+        case 'keg': { const ky = floorAt(s.x, s.y - 4); barrels.push({ x: clamp(s.x, 14, TW - 14), y: ky }); pop(s.x, ky - 50, 'Knallfass steht!', '#e0483e'); debris(s.x, ky, 4, 0.4); break; }
         case 'mine': { const my = floorAt(s.x, s.y - 4); mines.push({ x: s.x, y: my, o, armed: false }); pop(s.x, my - 40, 'Mine liegt', ink); break; }
         default: explode(s.x, s.y, w, o, { direct });
       }
@@ -2351,7 +2365,7 @@ export function battle(fx, cfg) {
       const cr = O.crates, every = mode.id === 'crates' ? 1 : cr === 2 ? 2 : mode.coop ? 3 : 4, maxC = mode.id === 'crates' ? 6 : 2 + (N >> 1);
       if (cr && turnsDone % every === every - 1 && crates.length < maxC) dropCrate();
       if (mode.id === 'crates' && cr === 0 && crates.length < 4) dropCrate();
-      if (wx === 'thunder' && R() < 0.3) later(() => { const px = 60 + R() * (TW - 120); pop(px, gAt(px) - 80, 'Gewitter!', '#e0a106'); lightning(px, null, { ...W.bolt, dmg: 18, r: 34 }); }, 500);
+      if (wx === 'thunder' && R() < 0.3) later(() => { const bb = barrels.length && R() < 0.5 ? barrels[(R() * barrels.length) | 0] : null, px = bb ? bb.x : 60 + R() * (TW - 120); pop(px, gAt(px) - 80, bb ? 'Blitz ins Fass!' : 'Gewitter!', '#e0a106'); lightning(px, null, { ...W.bolt, dmg: 18, r: 34 }); }, 500);
       timeLeft = O.timer;
       syncCtrl();
       saveGame(false);
@@ -2589,7 +2603,7 @@ export function battle(fx, cfg) {
       if (t.cls === 'assassin') { force = cpuAssassin(t, foes); if (force === 'done') return; if (force === 'end') { endActs(); return; } }
       const tgt = foes.map((q) => ({ q, v: Math.abs(q.x - t.x) * 0.6 + q.hp * 1.2 + (mode.id === 'bounty' && leader() === q ? -120 : 0) + (q.castle ? -800 : 0) + (ctf && ctf.f.some((f) => f.by === q) ? -700 : 0) + R() * 120 })).sort((a, b) => a.v - b.v)[0].q;
       // Waffe wählen
-      const attack = avail(t).filter((id) => W[id].k !== 'tele' && !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine', 'stab', 'dash'].includes(id) && !W[id].heal && W[id].k !== 'heal' && W[id].k !== 'shieldz' && !['turret', 'smooth', 'fortify', 'revive', 'pass', 'mshot', 'cloak', 'regen', 'bulwark', 'shadow', 'turbo', 'adren', 'mark', 'angel', 'cry', 'smoke', 'repair', 'fort'].includes(W[id].k) && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
+      const attack = avail(t).filter((id) => W[id].k !== 'tele' && !['dirt', 'wall', 'erase', 'tele', 'heal', 'mine', 'keg', 'stab', 'dash'].includes(id) && !W[id].heal && W[id].k !== 'heal' && W[id].k !== 'shieldz' && !['turret', 'smooth', 'fortify', 'revive', 'pass', 'mshot', 'cloak', 'regen', 'bulwark', 'shadow', 'turbo', 'adren', 'mark', 'angel', 'cry', 'smoke', 'repair', 'fort'].includes(W[id].k) && !(W[id].k === 'flamer' && Math.abs(tgt.x - t.x) > 300));
       if (!force && t.cls === 'sniper' && t.ammo.mark > 0 && !(tgt.marked > 0) && R() < 0.7) force = 'mark';
       if (!force && t.cls === 'rocket' && t.ammo.airstrike > 0 && R() < 0.35) force = 'airstrike';
       let wid = t.base;
@@ -3176,6 +3190,7 @@ export function battle(fx, cfg) {
         x.restore();
       }
       if (s.dead) return;
+      if (s.w.id === 'keg' && !s.dead) { x.save(); x.translate(s.x, s.y); x.rotate(tm / 110); x.translate(0, 15); drawBarrel({ x: 0, y: 0 }, tm); x.restore(); return; }
       if (s.w.id === 'shuri') { x.save(); x.translate(s.x, s.y); x.rotate(tm / 35 + (s.spin || 0)); x.fillStyle = '#a7afc2'; x.strokeStyle = '#1d2130'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? 2.6 : 8, a = k * Math.PI / 4; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); x.stroke(); x.fillStyle = ink; x.beginPath(); x.arc(0, 0, 1.2, 0, Math.PI * 2); x.fill(); x.restore(); return; }
       x.save(); x.translate(s.x, s.y);
       const bossS = s.o && s.o.boss && !s.w.heal, big = (['big', 'nuke'].includes(s.w.id) ? (s.w.id === 'nuke' ? 11 : 8) : s.w.mega ? 10 : s.sub ? 4 : 6) * (bossS ? 1.9 : 1);
@@ -3862,6 +3877,7 @@ export function glyph(c, w, S = 64, dark = isDark()) {
   else if (g === 'tornado') { c.strokeStyle = col; c.lineWidth = 2.6; [[5, 27, 6], [8, 21, 9], [11, 15, 11], [15, 9, 13], [20, 5, 0]].forEach(([y0, yy, rw], k) => { if (!rw) return; c.beginPath(); c.ellipse(16 + (4 - k) * 0.8 - 2, yy, rw, 2.6, 0, 0, Math.PI * 2); c.stroke(); }); c.beginPath(); c.moveTo(16, 24); c.lineTo(14, 29); c.stroke(); c.fillStyle = '#b8862e'; [[4, 26], [27, 24], [6, 12], [28, 10]].forEach(([a, b]) => c.fillRect(a, b, 2, 2)); }
   else if (g === 'quake') { c.beginPath(); c.moveTo(2, 20); for (let k = 0; k < 7; k++) c.lineTo(5 + k * 4, k % 2 ? 14 : 26); c.lineTo(30, 20); c.strokeStyle = col; c.lineWidth = 2.5; c.stroke(); }
   else if (g === 'heal') { c.fillStyle = col; c.beginPath(); c.roundRect(5, 10, 22, 12, 6); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillRect(14.5, 12, 3, 8); c.fillRect(12, 14.5, 8, 3); }
+  else if (g === 'keg') { c.fillStyle = '#e0483e'; c.beginPath(); c.roundRect(9, 5, 14, 22, 3); c.fill(); c.stroke(); c.beginPath(); c.moveTo(9, 12); c.lineTo(23, 12); c.moveTo(9, 20); c.lineTo(23, 20); c.stroke(); c.fillStyle = '#ffd84d'; c.beginPath(); c.moveTo(16, 13); c.lineTo(19.5, 19); c.lineTo(12.5, 19); c.closePath(); c.fill(); }
   else if (g === 'mine') { c.fillStyle = ink; c.beginPath(); c.arc(16, 22, 9, Math.PI, 0); c.closePath(); c.fill(); c.fillStyle = '#e0483e'; c.beginPath(); c.arc(16, 11, 2.5, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(3, 22); c.lineTo(29, 22); c.stroke(); }
   else if (g === 'timer') { ball(16, 17, 10, '#fff'); c.beginPath(); c.moveTo(16, 17); c.lineTo(16, 10); c.moveTo(16, 17); c.lineTo(21, 19); c.stroke(); c.fillStyle = col; c.fillRect(13, 3, 6, 4); }
   else if (g === 'leech') { c.fillStyle = col; c.beginPath(); c.arc(16, 13, 9, Math.PI, 0); c.lineTo(20, 22); c.lineTo(12, 22); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(16, 22); c.lineTo(16, 29); c.stroke(); }

@@ -30,6 +30,7 @@ export const WEAPONS = [
   { id: 'quake', name: 'Beben', k: 'quake', r: 380, dmg: 18, n: 1, g: 'quake', c: '#8a6a3a', d: 'Ebnet Hügel und Mauern ein und trifft alle in der Nähe ein bisschen.' },
   { id: 'heal', name: 'Heilpflaster', k: 'heal', r: 80, dmg: -35, n: 2, g: 'heal', c: '#2fbf71', d: 'Heilt alle Panzer im Umkreis um 35, auch Gegner.' },
   { id: 'mine', name: 'Mine', k: 'mine', r: 50, dmg: 45, n: 2, g: 'mine', c: '#5b6475', d: 'Bleibt liegen. Wer darüber fährt, fliegt in die Luft.' },
+  { id: 'keg', name: 'Knallfass', k: 'keg', r: 62, dmg: 24, n: 2, g: 'keg', c: '#e0483e', d: 'Wirft ein rotes Fass, das liegen bleibt. Knallt es daneben, fliegt es mit Kettenreaktion in die Luft.' },
   { id: 'timer', name: 'Zeitzünder', k: 'timer', fuse: 3, r: 62, dmg: 44, n: 2, g: 'timer', c: '#e0a106', d: 'Hüpft herum und knallt nach 3 Sekunden. Rollt in Löcher und hinter Deckung.' },
   { id: 'leech', name: 'Saugnapf', k: 'std', leech: 0.6, r: 38, dmg: 34, n: 2, g: 'leech', c: '#c2185b', d: 'Was du an Schaden machst, bekommst du zum Teil als Leben.' },
   { id: 'tele', name: 'Teleporter', k: 'tele', r: 0, dmg: 0, n: 2, g: 'tele', c: '#a46bff', d: 'Dein Panzer springt dorthin, wo die Kugel landet.' },
