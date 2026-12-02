@@ -1112,7 +1112,7 @@ export function battle(fx, cfg) {
     const pop = (px, py, text, color) => { if (typeof window !== 'undefined' && window.__pops) window.__pops.push((cur() && (cur().cls || 'B')) + ':' + text);
       const w = text.length * 12 + 24;
       for (const t of T) if (Math.abs(px - t.x) < 70 * t.scale + w / 2) py = Math.min(py, (t.tagY ?? t.y - 58 * t.scale) - 74);
-      for (let k = 0; k < 8; k++) { const hit = pops.find((q) => q.t < 1.4 && Math.abs(q.x - px) < (q.w + w) / 2 && Math.abs((q.y - q.t * 30) - py) < 28); if (!hit) break; py = hit.y - hit.t * 30 - 30; }
+      for (let k = 0; k < 8; k++) { const hit = pops.find((q) => q.t < 1.4 && Math.abs(q.x - px) < (q.w + w) / 2 && Math.abs((q.y - q.t * 30) - py) < 33); if (!hit) break; py = hit.y - hit.t * 30 - 35; }
       pops.push({ x: clamp(px, w / 2 + 6, TW - w / 2 - 6), y: Math.max(40, py), text, color, t: 0, w });
     };
     function sparkle(px, py, color) { for (let k = 0; k < 14; k++) parts.push({ x: px + (R() - 0.5) * 40, y: py + (R() - 0.5) * 20, vx: (R() - 0.5) * 60, vy: -40 - R() * 80, t: 0, life: 0.9, kind: 'spark', c: color, r: 2 + R() * 2 }); }
@@ -1175,6 +1175,7 @@ export function battle(fx, cfg) {
       else if (o === t) feed.push({ txt: `${t.p.name} hat sich selbst erwischt`, c: t.p.color, t: 0 });
       else feed.push({ txt: `${t.p.name} ist raus`, c: t.p.color, t: 0 });
       if (feed.length > 4) feed.shift();
+      if (!over && !solo && !t.boss && endCheck()) { legSlow = 1.5; flash = Math.max(flash, 0.6); shake = Math.max(shake, 26); pop(t.x, t.y - 150 * Math.max(1, t.scale * 0.6), 'ENTSCHEIDENDER TREFFER!', '#e0483e'); }   // Zeitlupe beim letzten Abschuss
     }
     // Krater: liegt der Kreis ganz unter der Oberfläche, entsteht eine Höhle (die Decke bleibt stehen), sonst ein offener Krater
     function carve(cx, cy, r) {
@@ -2378,12 +2379,28 @@ export function battle(fx, cfg) {
       const w0 = rank[0];
       msg = solo ? (targets.every((q) => q.hit) ? `Alle Scheiben mit ${shots} Schüssen!` : 'Keine Schüsse mehr') : ctf && !w0.tie ? `Team ${w0.team ? 'Rot' : 'Blau'} gewinnt ${ctf.caps[w0.team]} zu ${ctf.caps[1 - w0.team]}!` : fk ? (T.some((q) => q.castle && q.dead) ? `Festung ${w0.team ? 'Blau' : 'Rot'} ist gefallen! Team ${w0.team ? 'Rot' : 'Blau'} gewinnt!` : `Team ${w0.team ? 'Rot' : 'Blau'} hat die stärkere Festung!`) : mode.castle ? (w0.team === 0 ? 'Die Burg hält!' : 'Die Burg ist gefallen!') : mode.rush ? (w0.team === 0 ? 'Alle Bosse besiegt!' : 'Die Bosse gewinnen!') : mode.waves ? (w0.team === 0 ? 'Alle Wellen überlebt!' : `Welle ${wave} war zu stark`) : w0.tie ? 'Unentschieden' : mode.teams || mode.coop ? `${teamLabel(w0.team, w0)} gewinnt!` : `${w0.name} gewinnt!`; msgT = 9;
       syncCtrl();
+      if (!solo && w0 && !w0.tie) victoryFireworks(w0);
       later(() => {
         cleanup(); resultSent = true;
         let winner = null; if (N === 2 && !w0.tie) winner = w0.i;
         const detail = N === 2 ? (scoreMode ? `Punkte: ${Math.round(T[0].score)} zu ${Math.round(T[1].score)}` : `Leben: ${Math.max(0, Math.round(T[0].hp))} zu ${Math.max(0, Math.round(T[1].hp))}`) : '';
         resolve({ ranking: rank, winner, detail, solo: solo ? { shots, all: targets.every((q) => q.hit), hit: targets.filter((q) => q.hit).length } : null, mode: mode.id, map: map.id, wave, caps: ctf ? ctf.caps.slice() : null });
-      }, 1700);
+      }, solo ? 1700 : 2600);
+    }
+    // Sieger-Feuerwerk: Raketen steigen über den Gewinnern auf und platzen in ihrer Farbe
+    function victoryFireworks(w0) {
+      const tm = !!(mode.teams || mode.coop || mode.castle || fk || ctf);
+      let win = T.filter((t) => !t.castle && !t.off && (tm ? t.team === w0.team : t.i === w0.i));
+      if (!win.length) win = [T[w0.i] || T[0]];
+      for (let k = 0; k < 14; k++) later(() => {
+        if (!raf) return;
+        const t = win[k % win.length], c = k % 3 === 2 ? '#ffd84d' : t.p.color, fx0 = clamp(t.x + (R() - 0.5) * 300, 30, TW - 30), fy = Math.max(60, t.y - 170 - R() * 180);
+        parts.push({ x: fx0, y: t.y - 20, vx: (fx0 - t.x) * 0.4, vy: -900, t: 0, life: 0.25, kind: 'spark', c: '#ffffff', r: 3 });
+        later(() => {
+          booms.push({ x: fx0, y: fy, r: 46 + R() * 34, t: 0, c, ring: true, big: true }); shake = Math.max(shake, 5);
+          for (let j = 0; j < 34; j++) { const a = j / 34 * Math.PI * 2, sp = 220 + R() * 160; parts.push({ x: fx0, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.8 + R() * 0.5, kind: 'spark', c: j % 4 ? c : '#ffffff', r: 2.4 }); }
+        }, 260);
+      }, 150 + k * 150);
     }
     function teamLabel(team, row) { if (fk) return team === 0 ? 'Festung Blau' : 'Festung Rot'; if (mode.rush) return team === 0 ? 'Das Team' : 'Die Bosse'; if (mode.castle) return team === 0 ? 'Die Burg-Wache (Blau)' : 'Die Angreifer (Rot)'; if (mode.waves) return team === 0 ? 'Das Team' : `Welle ${wave}`; if (mode.coop) return team === 0 ? 'Das Team' : 'Der Riesenpanzer'; return `Team ${['Blau', 'Rot', 'Grün', 'Gelb'][team] || team + 1}`; }
     function ranking() {
