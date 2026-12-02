@@ -372,7 +372,7 @@ export function battle(fx, cfg) {
       later(() => { if (fk.queue.length) placeAsk(); else placeDone(); }, 900);
     }
     function placeDone() {
-      phase = 'aim'; msg = 'Haltet eure Festung! Treffer und Halten bringen Münzen für Mörser.'; msgT = 2.4; camHold = 0; syncCtrl(); saveGame(false);
+      phase = 'aim'; msg = 'Haltet eure Festung! Treffer und Halten bringen Münzen für Mörser.'; msgT = 2.4; camHold = 0; if (cfg.squads && !cfg.resume) spawnSquads(); syncCtrl(); saveGame(false);
       if (!human()) later(cpuTurn, 900);
     }
     function drawPlace() {
@@ -1523,7 +1523,7 @@ export function battle(fx, cfg) {
         if (w.spring && !t.dead && !t.boss && !t.castle) { const dir = Math.sign(t.x - cx) || (R() < 0.5 ? -1 : 1); t.fallFrom = t.y - 2; t.y -= 2; t.vy = -w.spring; t.slide = dir * 300 * (1 - d / rr * 0.5); pop(t.x, t.y - 80, 'Hui!', w.c); }
       }
       if (r > 0 && !w.heal) blastProps(cx, cy, r);
-      for (const q of turrets) { const d = Math.hypot(q.x - cx, q.y - 10 - cy); if (d < r + 16 && !w.heal && w.dmg > 0) { q.hp -= w.dmg * (1 - d / (r + 16)) + 6; if (q.hp <= 0) { debris(q.x, q.y - 8, 10, 0.7); pop(q.x, q.y - 50, 'Mörser kaputt', ink); } } }
+      for (const q of turrets) { const d = Math.hypot(q.x - cx, q.y - 10 - cy); if (d < r + 16 && !w.heal && w.dmg > 0) { q.hp -= w.dmg * (1 - d / (r + 16)) + 6; if (q.hp <= 0) { debris(q.x, q.y - 8, 10, 0.7); pop(q.x, q.y - 50, q.dw ? 'Zwerg erwischt!' : 'Mörser kaputt', ink); } } }
       crates = crates.filter((c) => { const hit = !c.fall && Math.hypot(c.x - cx, c.y - 12 - cy) < r + 10; if (hit) { debris(c.x, c.y - 12, 8, 0.6); pop(c.x, c.y - 40, 'Kiste kaputt', ink); } return !hit; });
       if (solo) for (const q of targets) if (!q.hit && Math.hypot(q.x - cx, q.y - (q.air ? 0 : 30) - cy) < r + 22) { q.hit = true; pop(q.x, q.y - 60, 'Treffer!', '#2f9e5b'); sparkle(q.x, q.y - 30, '#f2b632'); }
       for (const m of mines) if (!m.gone && Math.abs(m.x - cx) < r + 10 && Math.abs(m.y - cy) < r + 10) { m.gone = true; later(() => explode(m.x, m.y - 4, W.mine, m.o), 120); }
@@ -1962,6 +1962,7 @@ export function battle(fx, cfg) {
       gTopCol(gx);
     }
     // ---------- Mörser des Engineers ----------
+    const RPG = { id: 'rpg', name: 'Zwergen-Rakete', k: 'std', r: 30, dmg: 11, nowind: true, c: '#e0483e', g: 'rocket' };
     const MORTAR = { id: 'mortarshot', name: 'Mörser', k: 'std', r: 34, dmg: 16, nowind: true, c: '#5b6475', g: 'ball' };
     const MEDPACK = { id: 'medpack', name: 'Medic-Pack', k: 'heal', team: true, r: 80, dmg: -25, c: '#2fbf71', g: 'cross' };
     // Wurfbahn mit festem Winkel (Grad) von (x0,y0) nach (x1,y1): Geschwindigkeit [vx, vy] oder null
@@ -1994,7 +1995,7 @@ export function battle(fx, cfg) {
     }
     function placeTurret(s) {
       const o = s.o; if (!o) return;
-      if (turrets.filter((q) => q.o === o).length >= (fk ? 5 : 3)) { pop(s.x, s.y - 60, fk ? 'Höchstens 5 Mörser' : 'Höchstens 3 Mörser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
+      if (turrets.filter((q) => q.o === o && !q.dw).length >= (fk ? 5 : 3)) { pop(s.x, s.y - 60, fk ? 'Höchstens 5 Mörser' : 'Höchstens 3 Mörser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
       const x0 = clamp(s.x, 20, TW - 20), y0 = floorAt(x0, s.y - 4);
       if (y0 > hazardY() - 4) { pop(x0, y0 - 60, 'Nicht ins Wasser', ink); if (o.ammo.mortar !== Infinity) o.ammo.mortar++; return; }
       turrets.push({ x: x0, y: y0, o, hp: 40, ang: o.x < x0 ? 60 : 120, kick: 0 }); debris(x0, y0, 8, 0.5); pop(x0, y0 - 60, 'Mörser steht!', o.p.color);
@@ -2003,22 +2004,47 @@ export function battle(fx, cfg) {
       let k = 0; const reps = t.turbo ? 2 : 1; t.turbo = 0;
       for (let rep = 0; rep < reps; rep++) for (const q of turrets) {
         if (q.o !== t || q.hp <= 0) continue;
-        const foe = T.filter((f) => !f.dead && isFoe(t, f)).sort((a, b) => Math.abs(a.x - q.x) - Math.abs(b.x - q.x))[0]; if (!foe) continue;
-        const dx = foe.x - q.x, dy = (q.y - 16) - (foe.y - 12 * foe.scale), th = 62 * Math.PI / 180, c0 = Math.cos(th), den = 2 * c0 * c0 * (Math.abs(dx) * Math.tan(th) - dy);
+        const foe = T.filter((f) => !f.dead && !f.off && isFoe(t, f)).sort((a, b) => Math.abs(a.x - q.x) - Math.abs(b.x - q.x))[0]; if (!foe) continue;
+        if (q.dw && rep === 0 && Math.abs(foe.x - q.x) > 240) { const nx = clamp(q.x + Math.sign(foe.x - q.x) * (30 + R() * 25), 20, TW - 20); if (dryAt(nx, 6)) { q.x = nx; q.y = floorAt(nx, q.y - 40); q.face = Math.sign(foe.x - q.x) || 1; } }   // Zwerge laufen ein Stück vor
+        const dx = foe.x - q.x, dy = (q.y - 16) - (foe.y - 12 * foe.scale), th = (q.dw ? 38 + R() * 8 : 62) * Math.PI / 180, c0 = Math.cos(th), den = 2 * c0 * c0 * (Math.abs(dx) * Math.tan(th) - dy);
         if (den <= 0) continue;
         const v = Math.sqrt(grav * dx * dx / den) * (0.97 + R() * 0.06), dir = Math.sign(dx) || 1;
-        q.ang = dir > 0 ? 62 : 118;
-        const qq = q; fxLater(() => { if (qq.hp <= 0) return; qq.kick = 1; booms.push({ x: qq.x + dir * 8, y: qq.y - 20, r: 12, t: 0, muzzle: true, ang: th }); shells.push(mk(qq.x + dir * 8, qq.y - 22, dir * c0 * v, -Math.sin(th) * v, MORTAR, t, { sub: true })); phase = 'fly'; }, 250 + 450 * k++);
+        q.ang = dir > 0 ? th * 180 / Math.PI : 180 - th * 180 / Math.PI; q.face = dir;
+        const qq = q; fxLater(() => { if (qq.hp <= 0) return; qq.kick = 1; booms.push({ x: qq.x + dir * 8, y: qq.y - 20, r: 12, t: 0, muzzle: true, ang: th }); shells.push(mk(qq.x + dir * 8, qq.y - 22, dir * c0 * v, -Math.sin(th) * v, qq.dw ? RPG : MORTAR, t, { sub: true })); phase = 'fly'; }, 250 + 450 * k++);
       }
-      if (k) pop(t.x, t.y - 110, k > 1 ? `${k} Mörser feuern!` : 'Mörser feuert!', t.p.color);
+      if (k) pop(t.x, t.y - 110, turrets.some((q) => q.o === t && q.dw) ? (k > 1 ? `${k} Zwerge feuern!` : 'Zwerg feuert!') : k > 1 ? `${k} Mörser feuern!` : 'Mörser feuert!', t.p.color);
       return k;
     }
     function turretStep() {
-      for (const q of turrets) { if (q.hp <= 0) continue; const f = floorAt(q.x, q.y - 4); if (f > q.y) q.y = Math.min(f, q.y + 6); if (q.y > hazardY() + 4) { q.hp = 0; pop(q.x, q.y - 40, 'Mörser versunken', ink); } q.kick = Math.max(0, q.kick - 0.06); }
+      for (const q of turrets) { if (q.hp <= 0) continue; if (q.dw && q.o.dead) { const nt = T.find((o2) => !o2.dead && !o2.castle && !o2.off && o2.team === q.o.team); if (nt) q.o = nt; } const f = floorAt(q.x, q.y - 4); if (f > q.y) q.y = Math.min(f, q.y + 6); if (q.y > hazardY() + 4) { q.hp = 0; pop(q.x, q.y - 40, 'Mörser versunken', ink); } q.kick = Math.max(0, q.kick - 0.06); }
       turrets = turrets.filter((q) => q.hp > 0);
+    }
+    // Fußsoldat: Pixel-Zwerg mit Raketenrohr, Mütze in Teamfarbe
+    function drawDwarfTroop(q) {
+      const P = 4, f = q.face || 1, col = q.o.p.color, X0 = Math.round(q.x), Y0 = Math.round(q.y);
+      const px = (cx, cy, c, w = 1, hh = 1) => { x.fillStyle = c; x.fillRect(X0 + (f > 0 ? cx : -cx - w) * P, Y0 - cy * P, w * P, hh * P); };
+      px(-2, 2, '#3a2a1e', 2, 2); px(1, 2, '#3a2a1e', 2, 2);   // Stiefel
+      px(-2, 6, '#6b4a2e', 5, 4);   // Körper
+      px(-1, 8, '#f1c9a5', 3, 2);   // Gesicht
+      px(-2, 6, '#e8e2d6', 4, 2);   // Bart
+      px(-2, 10, col, 5, 2); px(-1, 12, col, 3, 1); px(0, 13, col, 1, 1);   // Mütze
+      px(1, 8, '#1d1d1d', 1, 1);   // Auge
+      x.save(); x.translate(X0, Y0 - 7 * P); x.rotate(-(q.ang || (f > 0 ? 40 : 140)) * Math.PI / 180);
+      x.fillStyle = '#3d4a2e'; x.fillRect(-4 - q.kick * 3, -3, 20, 6); x.fillStyle = '#e0483e'; x.fillRect(14 - q.kick * 3, -3, 3, 6); x.restore();
+      x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(X0 - 10, Y0 - 64, 20, 3); x.fillStyle = q.hp > q.hp0 * 0.5 ? '#3f9d58' : '#e0483e'; x.fillRect(X0 - 10, Y0 - 64, 20 * Math.max(0, q.hp) / q.hp0, 3);
+    }
+    function spawnSquads() {
+      for (const sq of cfg.squads || []) {
+        const lead = T.find((t) => t.team === sq.team && !t.castle && !t.off && !t.dead); if (!lead) continue;
+        for (let k = 0; k < (sq.n | 0); k++) {
+          let xx = lead.x; for (let s2 = 0; s2 < 30; s2++) { xx = clamp(lead.x + (k % 2 ? 1 : -1) * (45 + 26 * (k >> 1)) + (R() - 0.5) * 14 * s2, 20, TW - 20); if (dryAt(xx, 6) && !T.some((o) => !o.off && Math.abs(o.x - xx) < 26)) break; }
+          turrets.push({ x: xx, y: floorAt(xx, 0), o: lead, hp: 18, hp0: 18, ang: 40, kick: 0, dw: true, face: lead.x < TW / 2 ? 1 : -1 });
+        }
+      }
     }
     function drawTurrets() {
       for (const q of turrets) {
+        if (q.dw) { drawDwarfTroop(q); continue; }
         x.save(); x.translate(q.x, q.y); const col = q.o.p.color;
         x.fillStyle = '#4a4f5a'; x.fillRect(-14, -9, 28, 9); x.fillStyle = '#6b717c'; x.fillRect(-12, -8, 24, 3);
         x.fillStyle = col; x.fillRect(-14, -4, 28, 3);
@@ -3586,6 +3612,7 @@ export function battle(fx, cfg) {
     msg = S0 ? `Weiter geht's: ${cur().p.name} ist dran` : solo ? 'Triff alle Zielscheiben!' : `${cur().p.name} fängt an`; msgT = 1.5;
     timeLeft = O.timer;
     if (mode.waves && !cfg.resume && !wave) spawnWave();
+    if (cfg.squads && !cfg.resume) { if (!(fk && fk.queue.length)) later(spawnSquads, 0); }
     if (fk && !cfg.resume) { castleWalls.forEach(([i, dep]) => fortifyCol(i, dep)); dirty = true; }
     if (mode.castle && !cfg.resume) { castleWalls.forEach(([i, dep]) => fortifyCol(i, dep)); dirty = true; msg = 'Rot greift an, Blau verteidigt die Burg!'; msgT = 2.2; }
     if (ctf && !cfg.resume) { msg = 'Hol die Flagge der anderen und bring sie heim!'; msgT = 2.2; }

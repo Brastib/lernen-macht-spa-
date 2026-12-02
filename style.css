@@ -3762,3 +3762,16 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkmistx { display: flex; flex-direction: column; min-width: 0; }
 .tkmistx b, .tkmistx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tkmisgoal { margin: 8px 0 4px; }
+/* Papierpanzer Story: Gespräche */
+.tktalk { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; background: radial-gradient(ellipse at 50% 30%, #3a3f6b, #161a2e 70%); padding: 16px; cursor: pointer; }
+.tktalkstage { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.tktalkL, .tktalkR { flex: 1; min-width: 0; display: flex; align-items: flex-end; }
+.tktalkR { justify-content: flex-end; }
+.tktalkpic { width: min(42vw, 360px); height: auto; opacity: .45; filter: grayscale(.5); transition: opacity .25s, transform .25s, filter .25s; transform: scale(.92); transform-origin: bottom; }
+.tktalkpic.on { opacity: 1; filter: none; transform: scale(1); }
+.tktalkbub { position: relative; max-width: 760px; width: 100%; margin: 8px auto 0; padding: 14px 18px; border-radius: 18px; background: var(--surface, #fff); color: var(--ink, #111); box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.tktalkbub::before { content: ''; position: absolute; left: 48px; top: -12px; border: 12px solid transparent; border-top: 0; border-bottom-color: var(--surface, #fff); }
+.tktalkbub.right::before { left: auto; right: 48px; }
+.tktalkbub b { display: block; font-size: 15px; }
+.tktalkbub p { margin: 6px 0 10px; font-size: 18px; line-height: 1.35; }
+.tktalkbtns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
