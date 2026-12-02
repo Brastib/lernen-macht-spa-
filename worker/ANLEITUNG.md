@@ -80,17 +80,37 @@ Auch auf der Startseite bei „Jetzt / Als Nächstes“.
 - Das ist kein offizielles Angebot des Schulportals. Es nutzt denselben Weg wie die Open-Source-Apps „Lanis-Mobile“ und „pylanis“.
   Wenn das Schulportal seinen Login ändert, kann es aufhören zu klappen.
 
-# Weltrangliste für die Spielezentrale (zweiter Worker „spiele“)
+# Spiele-Server: Weltrangliste und Verbindungshilfe (zweiter Worker „spiele“)
 
-Die Datenbank `spiele` (D1) ist schon angelegt. Es fehlt nur der Worker. Dauer: etwa 5 Minuten, am besten am PC.
+Der Worker macht zwei Dinge:
+- **Weltrangliste** (Datenbank `spiele`, schon angelegt).
+- **Verbindungshilfe (TURN)**: Wenn Geräte in verschiedenen Netzen sind (z. B. Handy im Mobilfunk, PC bei einem Freund),
+  können sie sich oft nicht direkt erreichen. Dann reicht Cloudflare die Daten weiter. Ohne das finden sich Spieler an
+  verschiedenen Orten oft nicht. Im selben WLAN geht es auch ohne.
 
+Dauer: etwa 10 Minuten, am besten am PC.
+
+**A. Worker anlegen**
 1. https://dash.cloudflare.com → **Workers & Pages** → **Erstellen** → **Worker erstellen**.
 2. Name: `spiele` → **Bereitstellen** (Deploy).
 3. **Code bearbeiten**, alles löschen, diesen Code einfügen, **Bereitstellen**:
    https://raw.githubusercontent.com/Brastib/lernen-macht-spa-/main/worker/spiele-worker.js
 4. Zurück zum Worker → **Einstellungen** (Settings) → **Bindungen** (Bindings) → **Hinzufügen** → **D1-Datenbank**.
    Variablenname: `DB`, Datenbank: `spiele` → **Bereitstellen**.
-5. Testen: Die Adresse oben beim Worker (z. B. `https://spiele.deinname.workers.dev/ping`) im Browser öffnen. Da muss `{"ok":true}` stehen.
 
+**B. Verbindungshilfe (TURN) einschalten**
+5. Im Cloudflare-Dashboard links **Realtime** (früher „Calls“) → **TURN-Server** → **Erstellen** (Create TURN key). Name z. B. `spiele`.
+6. Cloudflare zeigt jetzt zwei Werte: die **Turn Token ID** und den **API-Token**. Der API-Token wird nur einmal gezeigt, also gleich weitermachen.
+7. Worker `spiele` → **Einstellungen** → **Variablen und Geheimnisse** → **Hinzufügen**, Typ **Geheimnis** (Secret):
+   - Name `TURN_KEY_ID`, Wert = Turn Token ID
+   - Name `TURN_KEY_TOKEN`, Wert = API-Token
+   → **Bereitstellen**.
+8. Testen: Die Adresse oben beim Worker mit `/ping` dahinter im Browser öffnen (z. B. `https://spiele.deinname.workers.dev/ping`).
+   Da muss `{"ok":true,"turn":true}` stehen. Bei `"turn":false` fehlen die Geheimnisse aus Schritt 7.
+
+Cloudflare hat für TURN ein kostenloses Kontingent; für ein paar Freunde reicht das normalerweise. Den aktuellen Stand zeigt das Dashboard unter Realtime.
+
+**C. In der App**
 Die App findet den Server von selbst, wenn der Vertretungsplan verbunden ist (gleicher Name vor `.workers.dev`).
-Sonst: Spielezentrale → **•••** → **Server für Weltrangliste** → Adresse eintragen. Freunde bekommen die Adresse automatisch, sobald ihr gleichzeitig online seid.
+Sonst: Spielezentrale → **•••** → **Server für Weltrangliste** → Adresse eintragen.
+Freunde bekommen die Adresse über deinen Einladungslink (Spielezentrale → Freundescode teilen). Deshalb den Link neu schicken, nachdem der Server läuft.

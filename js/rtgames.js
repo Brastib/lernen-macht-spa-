@@ -2,7 +2,7 @@
 // Tischtennis und Lufthockey (jeder steuert auf seiner Hälfte, auch gegen Computer),
 // Schlangenduell und Leuchtspur (je zwei Dreh-Knöpfe pro Spieler). Alles auf kariertem Papier mit Bleistift-Strichen.
 import { h, icon } from './ui.js';
-import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, bigText, chip, store, rng } from './sketch.js';
+import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, bigText, chip, store, rng, netIdx, netCode } from './sketch.js';
 
 const FL = 1000, FW = 600;   // Spielfeld (Tor-Achse × Breite)
 
@@ -64,7 +64,8 @@ function field(fx, A, B, o, kind) {
     C.cv.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const r = C.cv.getBoundingClientRect(), [X, Y] = toField(e.clientX - r.left, e.clientY - r.top);
-      const side = cpu ? 0 : X < FL / 2 ? 0 : 1;
+      const ni = netIdx(e, [A, B]);   // online: jeder steuert seinen eigenen Schläger, egal wo er tippt
+      const side = cpu ? 0 : ni >= 0 ? ni : X < FL / 2 ? 0 : 1;
       ptr.set(e.pointerId, side); setTarget(P[side], X, Y);
       try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ }
     });
@@ -77,7 +78,7 @@ function field(fx, A, B, o, kind) {
     C.cv.addEventListener('pointerup', up); C.cv.addEventListener('pointercancel', up);
     const keys = new Set();
     const onKey = (e) => {
-      const k = e.code, use = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k);
+      const k = netCode(e, [A, B], [['KeyW', 'KeyS', 'KeyA', 'KeyD'], ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']]), use = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k);
       if (!use) return; e.preventDefault();
       if (e.type === 'keydown') keys.add(k); else keys.delete(k);
     };
@@ -335,11 +336,11 @@ function gridGame(fx, A, B, o, kind) {
         else pd.sc.textContent = `${wins[i]} ${wins[i] === 1 ? 'Runde' : 'Runden'}`;
       });
     }
-    L.pads.forEach((pd, i) => pd.btns.forEach(({ b, d }) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 140); turn(i, d); })));
+    L.pads.forEach((pd, i) => pd.btns.forEach(({ b, d }) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); const ni = netIdx(e, list); if (ni >= 0 && ni !== i) return; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 140); turn(i, d); })));
     const onKey = (e) => {
       if (e.repeat) return;
       const map = list.length > 1 ? { KeyA: [0, -1], KeyS: [0, 1], KeyK: [1, -1], KeyL: [1, 1] } : { ArrowLeft: [0, -1], ArrowRight: [0, 1], KeyA: [0, -1], KeyS: [0, 1], KeyD: [0, 1] };
-      const m = map[e.code]; if (!m) return; e.preventDefault(); turn(m[0], m[1]);
+      const m = map[list.length > 1 ? netCode(e, list, [['KeyA', 'KeyS'], ['KeyK', 'KeyL'], ['ArrowLeft', 'ArrowRight']]) : e.code]; if (!m) return; e.preventDefault(); turn(m[0], m[1]);
     };
     document.addEventListener('keydown', onKey);
     const cleanup = () => { cancelAnimationFrame(raf); L.stop(); document.removeEventListener('keydown', onKey); };

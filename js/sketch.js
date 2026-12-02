@@ -82,4 +82,19 @@ export function turnCard(fx, p, title, sub, btn, ic) {
   });
 }
 // Namens-Chip mit Farbe
+// Online (Spielezentrale): welcher Spieler hat diese Eingabe gemacht? Eingaben von Gästen tragen netName,
+// alles ohne netName kommt vom Gastgeber-Gerät. -1 = nicht online, dann wie bisher entscheiden.
+export function netIdx(e, players) {
+  if (!players.some((p) => p && p.net)) return -1;
+  if (e && e.netName) return players.findIndex((p) => p && p.name === e.netName);
+  return players.findIndex((p) => p && !p.net);
+}
+// Tastatur online: jeder darf die Tasten beider Seiten nutzen, sie steuern immer die eigene Figur.
+// maps[i] = Tasten von Spieler i, weitere Listen sind Ersatztasten (gleiche Reihenfolge). Gibt den Code zurück, den das Spiel erwartet.
+export function netCode(e, players, maps) {
+  const i = netIdx(e, players);
+  if (i < 0 || !maps[i]) return e.code;
+  for (const m of maps) { const k = m.indexOf(e.code); if (k >= 0) return maps[i][k]; }
+  return e.code;
+}
 export const chip = (p, extra) => h('span.pkchip', null, h('span.gdot', { style: { background: p.color } }), h('b', { text: p.name }), extra || null);
