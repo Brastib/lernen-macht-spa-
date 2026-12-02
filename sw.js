@@ -16,6 +16,7 @@ const FILES = [
   './vendor/peerjs.min.js',
   './style.css',
   './design.css',
+  './ordnung.css',
   './manifest.webmanifest',
   './js/app.js',
   './js/db.js',

@@ -140,9 +140,6 @@ async function renderLibrary() {
     actions: [
       iconBtn('search', 'Suchen', () => searchFlow()),
       iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
-        { label: 'Arbeitsblatt scannen und ausfüllen', icon: 'page', onClick: () => worksheetScan() },
-        { label: 'Serien-Scan (ganzes Kapitel) …', icon: 'camera', onClick: () => serialFromLibrary() },
-        'sep',
         { label: 'Sicherung …', icon: 'save', onClick: () => backupSheet({ saveFile, onLoad: () => $('fileBackup').click(), after: render }) },
         { label: 'Sicherung laden', icon: 'restore', onClick: () => $('fileBackup').click() },
         'sep',
@@ -152,9 +149,13 @@ async function renderLibrary() {
         'sep',
         { label: 'Darstellung (hell/dunkel)', icon: 'moon', onClick: () => themeSheet() },
       ])),
-      btn('Notiz', 'pen', () => quickNote()),
-      btn('Arbeitsblatt', 'page', () => worksheetScan(), '.wideonly'),
-      btn('Fach', 'plus', () => addSubjectFlow()),
+      btn('Neu', 'plus', (e) => menu(e.currentTarget, [
+        { label: 'Notiz (leeres Blatt)', icon: 'pen', onClick: () => quickNote() },
+        { label: 'Arbeitsblatt scannen und ausfüllen', icon: 'page', onClick: () => worksheetScan() },
+        { label: 'Serien-Scan (ganzes Kapitel)', icon: 'camera', onClick: () => serialFromLibrary() },
+        'sep',
+        { label: 'Fach anlegen', icon: 'plus', onClick: () => addSubjectFlow() },
+      ]), '.newbtn'),
       btn('Scannen', 'camera', () => startScan(INBOX, 'camera'), '.primary'),
     ],
   });
@@ -219,7 +220,7 @@ async function renderLibrary() {
   if (tab === 'planer') {
     const [rems, exams, grades] = await Promise.all([db.listReminders(), db.listExams(), db.listGrades()]);
     const openRems = rems.filter((r) => !r.done).length;
-    view.append(h('h2.section', { text: 'Planer' }), h('div.ptiles', null,
+    view.append(h('h2.section', { text: 'Planer' }), h('div.ptiles.rowtiles', null,
       tile('', 'grid', 'Stundenplan', 'Fächer, Räume, Zeiten', () => go({ view: 'timetable' })),
       tile('', 'bookmark', 'Arbeiten', exams.length ? plural(exams.filter((x) => x.date >= new Date().toISOString().slice(0, 10)).length, 'geplant', 'geplant') : 'Arbeiten und Präsentationen', () => go({ view: 'exams' })),
       tile('', 'speak', 'Präsentationen', (() => { const n = exams.filter((x) => /Präsentation|Referat/.test(x.kind || '') && x.date >= new Date().toISOString().slice(0, 10)).length; return n ? `${n} geplant · Karteikarten` : 'Karteikarten zum Ablesen'; })(), () => go({ view: 'talks' })),
@@ -231,19 +232,34 @@ async function renderLibrary() {
 
   if (tab === 'werkzeuge') {
     const nCode = (await db.listCode()).length;
-    view.append(h('h2.section', { text: 'Werkzeuge' }), h('div.ptiles.kit.kitall', null,
-      ...KIT_TABS.map(([k, l, ic, sub]) => tile('', ic, l, sub, () => go({ view: 'kit', tab: k }))),
-      tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Spiele und Programme bauen: Web, Python, Lua', () => go({ view: 'code' }))));
-    view.append(h('h2.section', { text: 'Einstellungen' }), h('div.ptiles', null,
+    // Werkzeuge in Gruppen. Neue Werkzeuge aus kit.js landen automatisch in „Lernen & Sprache“.
+    const GROUPS = [['Mathe', ['calc', 'plot', 'units', 'formulas']], ['Naturwissenschaften', ['phys', 'chem']]];
+    const used = new Set(GROUPS.flatMap((g) => g[1]));
+    const kitTile = ([k, l, ic, sub]) => tile('', ic, l, sub, () => go({ view: 'kit', tab: k }));
+    for (const [title, keys] of GROUPS) {
+      const tl = keys.map((k) => KIT_TABS.find((t) => t[0] === k)).filter(Boolean).map(kitTile);
+      if (title === 'Naturwissenschaften') {
+        tl.push(tile('', 'atom', 'Alkane benennen', 'IUPAC-Namen üben, Moleküle bauen', () => { try { localStorage.setItem('chemSec', 'alk'); } catch (e) { /* egal */ } go({ view: 'kit', tab: 'chem' }); }));
+        tl.push(tile('', 'book', 'Chemie-Kurs', 'Lektionen Schritt für Schritt', () => chemCourse()));
+      }
+      view.append(h('h2.section', { text: title }), h('div.ptiles.rowtiles', null, ...tl));
+    }
+    view.append(h('h2.section', { text: 'Lernen & Sprache' }), h('div.ptiles.rowtiles', null,
+      ...KIT_TABS.filter((t) => !used.has(t[0])).map(kitTile),
+      tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Web, Python, Lua', () => go({ view: 'code' }))));
+    view.append(h('h2.section', { text: 'Einstellungen' }), h('div.ptiles.rowtiles.small', null,
       tile('', 'save', 'Sicherung', 'Alles sichern oder laden', () => backupSheet({ saveFile, onLoad: () => $('fileBackup').click(), after: render })),
       tile('', 'moon', 'Darstellung', 'Hell oder dunkel', () => themeSheet()),
       tile('', 'bolt', 'Lokale KI', 'Für Lernkarten aus Text', async () => (await import('./autocards.js')).aiSettingsSheet()),
-      tile('', 'search', 'Texterkennung', 'Text in allen Scans erkennen', async () => ocrFlow(await db.listAllPages()))));
+      tile('', 'search', 'Texterkennung', 'Text in allen Scans erkennen', async () => ocrFlow(await db.listAllPages())),
+      tile('', 'pen', 'Meine Schrift', 'Handschrift-Erkennung trainieren', async () => (await import('./myhand.js')).trainSheet()),
+      tile('', 'check', 'Autokorrektur', 'Ein, aus, eigene Fehlerliste', () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } go({ view: 'kit', tab: 'dict' }); })));
   }
 
   if (tab === 'spiele') {
-    view.append(h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: 'Spielezentrale online' }), h('small', { text: 'Profil, Freunde, Spielersuche, Rangliste. Freunde spielen am Handy oder PC mit.' })), icon('right')));
-    view.append(h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: 'Alle Spiele' }), h('small', { text: 'Turnier, Quiz, allein, Partyspiele und Duelle zu zweit' })), icon('right')));
+    view.append(h('div.ghubhome', null,
+      h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: 'Spielezentrale online' }), h('small', { text: 'Profil, Freunde, Spielersuche, Rangliste' })), icon('right')),
+      h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: 'Alle Spiele' }), h('small', { text: 'Allein, zu zweit, Party, Turnier, Quiz' })), icon('right'))));
     view.append(...gameHome(go));
   }
 
