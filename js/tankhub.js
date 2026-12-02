@@ -7,6 +7,11 @@ import { editMap } from './tankedit.js';
 import { netHost } from './net.js';
 import { CHAPTERS, MISSIONS, CAST, loadStory, saveStory, unlocked } from './tankstory.js';
 import { recordDuel, recordCpu, recordScore } from './profiles.js';
+import { CARDS as ROGUE_CARDS, CATS as ROGUE_CATS, RARE as ROGUE_RARE } from './rogcards.js';
+const ROGUE_KEYS = {
+  p1: 'A/D fahren · W springen (halten = Düse) · Q/E zielen · S oder Leertaste schießen · Maus zielt, Klick schießt',
+  p2: 'J/L oder ←/→ fahren · I oder ↑ springen · U/O oder ,/. zielen · K, ↓ oder Enter schießen',
+};
 import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
 
 const TEAM_NAMES = ['Blau', 'Rot', 'Grün', 'Gelb'];
@@ -65,12 +70,12 @@ export function tankHub(openFx, players, me, auto = null) {
   function render() {
     fx.stage.replaceChildren();
     const tabs = h('div.gseg.tktabs');
-    const T = [['play', 'Spielen'], ['story', 'Story'], ['liga', 'Liga'], ['garage', 'Garage'], ['ladder', 'Rangliste'], ['arms', 'Waffen']];
+    const T = [['play', 'Spielen'], ['rogue', 'Kartenkrieg'], ['story', 'Story'], ['liga', 'Liga'], ['garage', 'Garage'], ['ladder', 'Rangliste'], ['arms', 'Waffen']];
     tabs.append(...T.map(([k, l]) => h('button' + (k === tab ? '.on' : ''), { text: l, on: { click: () => { tab = k; store.set('tkHubTab', k); render(); } } })));
     const body = h('div.tkhubbody');
     const hub = h('div.tkhub', null, h('div.tkhubin', null, tabs, body));
     fx.stage.append(hub);
-    ({ play: playTab, story: storyTab, liga: ligaTab, garage: garageTab, ladder: ladderTab, arms: armsTab })[tab](body);
+    ({ play: playTab, rogue: rogueTab, story: storyTab, liga: ligaTab, garage: garageTab, ladder: ladderTab, arms: armsTab })[tab](body);
   }
 
   // ---------- Spielen ----------
@@ -349,6 +354,42 @@ export function tankHub(openFx, players, me, auto = null) {
 
   // ---------- Liga ----------
   // ---------- Story-Kampagne ----------
+  // ---------- Kartenkrieg (Echtzeit-Roguelike, js/tankrogue.js) ----------
+  function rogueTab(body) {
+    const st = store.get('tkRogue', { pick: ps.slice(0, 1).map((p) => p.name), bots: 1, cpu: 2, target: 5, who: 'all' });
+    st.pick = st.pick.filter((n) => ps.some((p) => p.name === n)).slice(0, 2);
+    const save = () => store.set('tkRogue', st);
+    body.append(h('div.ghero.tkligahero', null, h('span.gheroic', null, icon('cards')),
+      h('div.gherotx', null, h('b', { text: 'Kartenkrieg' }), h('small', { text: 'Echtzeit: alle fahren, springen und schießen gleichzeitig. Jeder startet nur mit der Standardkanone. Nach jeder Runde wählst du 1 von 5 Karten, die deinen Panzer verändern. Wer zuerst genug Runden gewinnt, gewinnt.' }))));
+    body.append(h('h3.tksec', { text: 'Wer spielt an diesem Gerät? (höchstens 2)' }), h('div.tkchips', null, ...ps.map((p) => h('button.tkchip' + (st.pick.includes(p.name) ? '.on' : ''), { on: { click: () => {
+      if (st.pick.includes(p.name)) st.pick = st.pick.filter((n) => n !== p.name); else { st.pick.push(p.name); if (st.pick.length > 2) st.pick.shift(); }
+      save(); render(); } } }, h('span.gdot', { style: { background: p.color } }), h('b', { text: p.name })))));
+    const row = (lab, vals, cur, set) => h('div.tkoptrow', null, h('span.tkoptlab', { text: lab }), h('div.tkoptvals', null, ...vals.map(([v, l]) => h('button' + (cur === v ? '.on' : ''), { text: l, on: { click: () => { set(v); save(); render(); } } }))));
+    body.append(h('div.tkopts', null,
+      row('Computer-Gegner', [0, 1, 2, 3].map((n) => [n, String(n)]), st.bots, (v) => { st.bots = v; }),
+      row('Computer-Stärke', [[1, 'Leicht'], [2, 'Mittel'], [3, 'Schwer']], st.cpu, (v) => { st.cpu = v; }),
+      row('Siege zum Gewinnen', [[3, '3'], [5, '5'], [7, '7'], [10, '10'], [0, 'Endlos']], st.target, (v) => { st.target = v; }),
+      row('Wer wählt Karten?', [['all', 'Alle'], ['lose', 'Nur Verlierer']], st.who, (v) => { st.who = v; })));
+    const total = st.pick.length + st.bots;
+    const bad = !st.pick.length ? 'Wähle mindestens einen Spieler.' : total < 2 ? 'Mindestens zwei Panzer (nimm einen Computer dazu).' : '';
+    body.append(h('div.tkstartbar', null, h('small' + (bad ? '.tkwarn' : ''), { text: bad || `${total} Panzer · ${st.target ? `${st.target} Siege` : 'endlos'}` }),
+      h('button.btn.primary.tkgo', { disabled: !!bad, on: { click: () => playRogue(st) } }, icon('play'), h('span', { text: 'Kartenkrieg starten' }))));
+    body.append(h('h3.tksec', { text: 'Steuerung' }), h('div.tkrkeys', null,
+      h('p', null, h('b', { text: 'Touch: ' }), h('span', { text: 'Pro Spieler zwei Sticks. Links fahren, nach oben schieben = springen (halten = Düse). Rechts zielen, Knopf ganz nach außen = Dauerfeuer. Zu zweit: Spieler 1 links, Spieler 2 rechts.' })),
+      h('p', null, h('b', { text: 'Spieler 1: ' }), h('span', { text: ROGUE_KEYS.p1 })),
+      h('p', null, h('b', { text: 'Spieler 2: ' }), h('span', { text: ROGUE_KEYS.p2 }))));
+    body.append(h('h3.tksec', { text: `Alle ${ROGUE_CARDS.length} Karten` }), h('div.tkrbook', null, ...ROGUE_CARDS.map((c) => h('div.tkrcard', { style: { '--c': ROGUE_CATS[c.cat].col } },
+      h('span.tkrcardtop', null, h('i', { text: ROGUE_CATS[c.cat].name }), h('em', { text: ROGUE_RARE[c.rar].name })), h('b', { text: c.name }), h('small', { text: c.d }),
+      h('span.trgcardstats', null, ...c.up.map((t) => h('span.up', { text: t })), ...c.down.map((t) => h('span.down', { text: t })))))));
+  }
+  async function playRogue(st) {
+    const players = st.pick.map((n) => { const p = ps.find((q) => q.name === n); const g = garage(p.name); return { id: p.id, name: p.name, color: p.color, cpu: 0, body: g.body, pat: g.pat }; });
+    for (let k = 0; k < st.bots; k++) { const nm = BOT_NAMES.find((n) => !players.some((p) => p.name === n)) || `Bot ${k + 1}`; players.push({ name: nm, color: COLORS.find((c) => !players.some((p) => p.color === c)) || '#8a8f98', cpu: st.cpu }); }
+    fx.stage.replaceChildren();
+    const m = await import('./tankrogue.js');
+    await m.rogue(fx, { players, target: st.target, pick: st.who });
+    if (!fx.signal.aborted) render();
+  }
   function storyTab(body) {
     const S = loadStory(), n = S.done.length, all = MISSIONS.length;
     body.append(h('div.tkligahead', null,
