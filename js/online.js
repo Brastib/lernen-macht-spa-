@@ -198,10 +198,16 @@ export async function addFriend(code) {
 }
 // Der Link nimmt die Server-Adresse mit (nur der Teil vor .workers.dev), damit Freunde gleich die Verbindungshilfe haben
 export function inviteLink() {
-  const m = /^https:\/\/spiele\.([a-z0-9-]+)\.workers\.dev$/.exec(serverUrl());
+  // s = „worker.konto“ (vor .workers.dev); alte Links mit nur „konto“ bedeuten spiele.konto
+  const m = /^https:\/\/([a-z0-9-]+\.[a-z0-9-]+)\.workers\.dev$/.exec(serverUrl());
   return new URL('?z=' + myCode() + (m ? '&s=' + m[1] : ''), document.baseURI).href;
 }
-export function serverFromLink(sub) { sub = String(sub || '').toLowerCase(); if (/^[a-z0-9-]{1,63}$/.test(sub) && !serverUrl()) setServer(`https://spiele.${sub}.workers.dev`); }
+export function serverFromLink(sub) {
+  sub = String(sub || '').toLowerCase();
+  if (serverUrl()) return;
+  if (/^[a-z0-9-]{1,63}\.[a-z0-9-]{1,63}$/.test(sub)) setServer(`https://${sub}.workers.dev`);
+  else if (/^[a-z0-9-]{1,63}$/.test(sub)) setServer(`https://spiele.${sub}.workers.dev`);
+}
 
 // ---------- Räume: wer einlädt, ist Gastgeber; Gäste sehen sein Spiel gespiegelt ----------
 let room = null;       // Gastgeber: { guests: Map(code -> {conn, card, slot}), mirror }
@@ -411,9 +417,10 @@ export function findServer() {
       const c = await (await import('./vplan.js')).vplanCfg();
       const m = /^https:\/\/[a-z0-9-]+\.([a-z0-9-]+)\.workers\.dev/.exec((c && c.url) || '');
       if (!m) return '';
-      const u = `https://spiele.${m[1]}.workers.dev`;
-      const r = await fetch(u + '/ping', { signal: AbortSignal.timeout(6000) });
-      if (r.ok && (await r.json()).ok) { store.set('zSrv', u); emit('srv'); return u; }
+      for (const name of ['spiele', 'lernen']) {   // Worker-Name aus der Anleitung, sonst der, den der Nutzer schon hatte
+        const u = `https://${name}.${m[1]}.workers.dev`;
+        try { const r = await fetch(u + '/ping', { signal: AbortSignal.timeout(6000) }); if (r.ok && (await r.json()).ok) { store.set('zSrv', u); emit('srv'); return u; } } catch (e) { /* nächster */ }
+      }
     } catch (e) { /* egal */ }
     return '';
   })().finally(() => { setTimeout(() => { findP = null; }, 60000); });
