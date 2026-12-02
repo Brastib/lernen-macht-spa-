@@ -5,7 +5,7 @@ import { isDark, inkOf, rng } from './sketch.js';
 import { battle, paintTank, glyph } from './tanks.js';
 import { editMap } from './tankedit.js';
 import { netHost } from './net.js';
-import { CHAPTERS, MISSIONS, loadStory, saveStory, unlocked } from './tankstory.js';
+import { CHAPTERS, MISSIONS, CAST, loadStory, saveStory, unlocked } from './tankstory.js';
 import { recordDuel, recordCpu, recordScore } from './profiles.js';
 import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
 
@@ -372,7 +372,47 @@ export function tankHub(openFx, players, me, auto = null) {
       h('p.tkmisgoal', null, h('b', { text: 'Ziel: ' }), h('span', { text: m.goal })),
       h('small.tksizehint', { text: `${MODE[m.mode].name} · ${findMap(m.map) ? findMap(m.map).name : m.map}${m.allies && m.allies.length ? ` · mit ${m.allies.map((a) => a.name).join(', ')}` : ''}` }),
       h('div.dlgactions', null, h('button.btn', { text: 'Später', on: { click: () => close(false) } }), h('button.btn.primary', { text: 'Los!', on: { click: () => close(true) } }))));
-    if (go) playMission(k);
+    if (!go) return;
+    if (m.talk && m.talk.length) { const ok = await talkScene(m.talk); if (ok === 'quit') { render(); return; } }
+    playMission(k);
+  }
+  // Gespräch vor der Mission: Figurenbilder links/rechts, Sprechblase, Tippen = weiter
+  function portrait(c, on) {
+    const cv = h('canvas.tktalkpic', { width: 360, height: 300 }), x = cv.getContext('2d'), dark = isDark(), ink = inkOf(dark);
+    const g = x.createRadialGradient(180, 170, 20, 180, 170, 170); g.addColorStop(0, c.color + '55'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 360, 300);
+    if (c.kind === 'dwarf') {
+      const P = 16, X0 = 180, Y0 = 280, f = c.side ? -1 : 1, px = (cx, cy, col, w = 1, hh = 1) => { x.fillStyle = col; x.fillRect(X0 + (f > 0 ? cx : -cx - w) * P, Y0 - cy * P, w * P, hh * P); };
+      px(-4, 1, '#3a2a1e', 3, 1); px(1, 1, '#3a2a1e', 3, 1); px(-4, 8, '#6b4a2e', 8, 7); px(-3, 12, '#f1c9a5', 6, 4); px(-4, 10, '#e8e2d6', 8, 3); px(-2, 8, '#e8e2d6', 4, 2);
+      px(-4, 14, c.color, 8, 2); px(-3, 15, c.color, 6, 1); px(-1, 16, c.color, 2, 1); px(-1, 12, '#1d1d1d', 1, 1); px(2, 12, '#1d1d1d', 1, 1);
+      x.save(); x.translate(X0 + f * 10, Y0 - 9 * P); x.rotate(f > 0 ? -0.45 : Math.PI + 0.45); x.fillStyle = '#3d4a2e'; x.fillRect(-60, -14, 170, 28); x.fillStyle = '#e0483e'; x.fillRect(100, -14, 14, 28); x.restore();
+    } else {
+      x.save(); x.translate(180, 250); const sc = c.kind === 'boss' ? 4.6 : 3.6; x.scale(c.side ? -sc : sc, sc);
+      paintTank(x, { color: c.color, body: c.kind === 'boss' ? 'crown' : 'classic', pat: c.kind === 'boss' ? 'gold' : '', ang: 40, roll: 0, kick: 0, wind: 1, tm: 0 }, dark, ink); x.restore();
+    }
+    cv.classList.toggle('on', !!on); return cv;
+  }
+  function talkScene(lines) {
+    return new Promise((resolve) => {
+      let i = 0; const me0 = ps[0];
+      const who = (k) => (k === 'du' ? { ...CAST.du, name: me0.name, color: me0.color || CAST.du.color } : CAST[k] || { name: k, color: '#888', kind: 'tank', side: 1 });
+      const wrap = h('div.tktalk'), L = h('div.tktalkL'), Rr = h('div.tktalkR'), bub = h('div.tktalkbub'), nm = h('b'), tx = h('p');
+      const next = h('button.btn.primary', { text: 'Weiter', on: { click: (e) => { e.stopPropagation(); step(); } } });
+      const skip = h('button.btn', { text: 'Überspringen', on: { click: (e) => { e.stopPropagation(); done('ok'); } } });
+      bub.append(nm, tx, h('div.tktalkbtns', null, skip, next));
+      wrap.append(h('div.tktalkstage', null, L, Rr), bub);
+      wrap.addEventListener('click', () => step());
+      function done(v) { wrap.remove(); resolve(v); }
+      function show() {
+        const [k, t] = lines[i], c = who(k);
+        const left = lines.map((l) => who(l[0])).filter((q) => !q.side), right = lines.map((l) => who(l[0])).filter((q) => q.side);
+        const lc = c.side ? (left[0] || null) : c, rc = c.side ? c : (right[0] || null);
+        L.replaceChildren(...(lc ? [portrait(lc, !c.side)] : [])); Rr.replaceChildren(...(rc ? [portrait(rc, !!c.side)] : []));
+        nm.textContent = c.name; nm.style.color = c.color; tx.textContent = t; bub.classList.toggle('right', !!c.side);
+        next.textContent = i === lines.length - 1 ? 'Los geht\u2019s!' : 'Weiter';
+      }
+      function step() { i++; if (i >= lines.length) done('ok'); else show(); }
+      fx.stage.append(wrap); show();
+    });
   }
   async function playMission(k) {
     const m = MISSIONS[k], mode = MODE[m.mode], me0 = ps[0];
@@ -381,7 +421,7 @@ export function tankHub(openFx, players, me, auto = null) {
       const roster = [{ name: me0.name, color: me0.color, cpu: 0, team: 0, cls: mode.coop ? 'assault' : '' }, ...(m.allies || []).map((a, j) => ({ ...a, team: 0, cls: mode.coop ? ['engineer', 'medic'][j % 2] : '' })), ...(m.foes || []).map((f) => ({ ...f, team: 1 }))];
       const cfg = buildCfg(mode, m.map, m.weather, roster, { ...defOpts(), cpu: m.cpu || 2 });
       if (m.boss) { const b = cfg.players.find((p) => p.boss); if (b) Object.assign(b, m.boss, { cpu: Math.min(4, (m.cpu || 2) + 1) }); }
-      cfg.noSave = true;
+      cfg.noSave = true; if (m.squads && m.squads.length) cfg.squads = m.squads;
       const res = await battle(fx, cfg);
       if (!res || fx.signal.aborted) { if (!fx.signal.aborted) render(); return; }
       const mine = res.ranking.find((r) => r.name === me0.name && !r.cpu), win = !!(mine && mine.place === 1 && !res.ranking[0].tie);
