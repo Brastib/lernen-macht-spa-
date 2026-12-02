@@ -555,7 +555,7 @@ export async function editExam(ex, { subjects, after }) {
 }
 
 function planPct(ex) { const t = ex.plan ? ex.plan.days.flatMap((d) => d.tasks) : []; return t.length ? Math.round(100 * t.filter((x) => x.done).length / t.length) : 0; }
-function examRow(ex, s, { subjects, after, onGrade, onPlan }) {
+function examRow(ex, s, { subjects, after, onGrade, onPlan, onFehler }) {
   const n = daysUntil(ex.date);
   const d = parseDate(ex.date);
   return h('div.examrow' + (n < 0 ? '.past' : n <= 3 ? '.soon' : ''), { style: s ? { '--c': s.color } : {} },
@@ -568,6 +568,7 @@ function examRow(ex, s, { subjects, after, onGrade, onPlan }) {
     n >= 0 && onPlan && /Präsentation|Referat/.test(ex.kind || '') ? h('button.btn.small', { on: { click: () => onPlan(ex, 'talk') } }, icon('cards'), h('span', { text: 'Karten' })) : null,
     n > 0 && onPlan ? h('button.btn.small.planbtn' + (ex.plan ? '.has' : ''), { style: ex.plan ? { '--p': planPct(ex) + '%' } : {}, on: { click: () => onPlan(ex) } },
       icon('list'), h('span', { text: ex.plan ? `Lernplan ${planPct(ex)} %` : 'Lernplan' })) : null,
+    n < 0 && onFehler && !/Präsentation|Referat/.test(ex.kind || '') ? h('button.btn.small', { on: { click: () => onFehler(ex) } }, icon('pen'), h('span', { text: 'Fehler' })) : null,
     n <= 0 && onGrade ? h('button.btn.small', { text: ex.gradeId ? 'Note ändern' : 'Note eintragen', on: { click: () => onGrade(ex) } }) : null);
 }
 
@@ -587,6 +588,7 @@ export async function renderExams(ctx) {
   view.textContent = '';
   const onGrade = (ex) => gradeForExam(ex, again);
   const onPlan = (ex, to = 'plan') => ctx.go({ view: to, examId: ex.id });
+  const onFehler = (ex) => import('./fehler.js').then((m) => m.openFehler({ examId: ex.id, onClose: again }));
   if (!exams.length) {
     view.append(h('section.empty', null, h('h2', { text: 'Noch nichts eingetragen' }),
       h('p', { text: 'Trag Klassenarbeiten und Präsentationen ein, auch wenn das Datum noch ungenau ist. Du siehst dann den Countdown, und die App erinnert dich jeden Tag ans Lernen.' }),
@@ -600,7 +602,7 @@ export async function renderExams(ctx) {
   }
   if (past.length) {
     const l = h('div.examlist');
-    for (const x of past.slice(0, 40)) l.append(examRow(x, sm.get(x.subjectId), { subjects, after: again, onGrade }));
+    for (const x of past.slice(0, 40)) l.append(examRow(x, sm.get(x.subjectId), { subjects, after: again, onGrade, onFehler }));
     view.append(h('details.donebox', null, h('summary', { text: `Vorbei (${past.length})` }), l));
   }
 }

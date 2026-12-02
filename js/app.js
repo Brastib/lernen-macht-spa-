@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '199';   // gleich wie VERSION in sw.js
+const APP_VERSION = '200';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -247,7 +247,8 @@ async function renderLibrary() {
       view.append(h('h2.section', { text: title }), h('div.ptiles.rowtiles', null, ...tl));
     }
     view.append(h('h2.section', { text: 'Kurse – Schritt für Schritt' }), h('div.ptiles.rowtiles', null,
-      ...COURSES.map((c) => tile('', c.ic, c.short, c.sub, () => c.open()))));
+      ...COURSES.map((c) => tile('', c.ic, c.short, c.sub, () => c.open())),
+      tile('', 'pen', 'Fehler aus Arbeiten', 'Fehler einrahmen, wiederholen, ähnliche Aufgaben', () => import('./fehler.js').then((m) => m.openFehler()))));
     view.append(h('h2.section', { text: 'Lernen & Sprache' }), h('div.ptiles.rowtiles', null,
       ...KIT_TABS.filter((t) => !used.has(t[0])).map(kitTile),
       tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Web, Python, Lua', () => go({ view: 'code' }))));
