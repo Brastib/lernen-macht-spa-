@@ -3292,7 +3292,7 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkfx .gstage { background: var(--bg); }
 .tkhub { flex: 1; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .tkhubin { max-width: 1040px; margin: 0 auto; padding: 12px 16px calc(env(safe-area-inset-bottom) + 28px); display: flex; flex-direction: column; gap: 10px; }
-.gseg.tktabs { grid-template-columns: repeat(6, minmax(0, 1fr)); position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.gseg.tktabs { grid-template-columns: repeat(7, minmax(0, 1fr)); position: sticky; top: 0; z-index: 2; background: var(--bg); }
 .tkhubbody { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tksec { margin: 12px 0 0; font-size: 15px; color: var(--muted); font-weight: 700; }
 .tkmodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -3762,6 +3762,77 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkmistx { display: flex; flex-direction: column; min-width: 0; }
 .tkmistx b, .tkmistx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tkmisgoal { margin: 8px 0 4px; }
+
+/* ---------- Kartenkrieg (Echtzeit-Roguelike, js/tankrogue.js) ---------- */
+.trg { position: relative; flex: 1; min-width: 0; min-height: 0; background: #0c0f1c; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.trgcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.trgpause { position: absolute; top: 8px; left: 8px; z-index: 3; width: 40px; height: 40px; border-radius: 20px; border: 0; display: grid; place-items: center; background: rgba(10,12,22,.55); color: #fff; }
+.trgpause .ic { width: 20px; height: 20px; }
+.trglayer { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: grid; place-items: center; }
+.trglayer > * { pointer-events: auto; }
+.trgpick { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; background: rgba(8,10,20,.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: gfade .25s ease; overflow-y: auto; }
+.trgpick.out { animation: trgout .38s ease forwards; }
+@keyframes trgout { to { opacity: 0; } }
+.trgpickhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; color: #fff; text-align: center; }
+.trgpickhead b { font: 800 24px var(--hand, 'Noteworthy','Marker Felt',system-ui); }
+.trgpickhead small { flex-basis: 100%; color: rgba(255,255,255,.7); }
+.trgpickhead .gdot { width: 14px; height: 14px; }
+.trgpickhint { color: rgba(255,255,255,.6); text-align: center; }
+.trgcards { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; max-width: 1100px; }
+.trgcard { --c: #4f7cff; position: relative; width: 186px; min-height: 250px; padding: 14px 13px 30px; border-radius: 16px; border: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; color: #26262b;
+  background: linear-gradient(#fbfaf5, #f3efe2); box-shadow: 0 0 0 2px var(--c), 0 10px 30px rgba(0,0,0,.45); background-image: linear-gradient(rgba(79,124,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(79,124,255,.08) 1px, transparent 1px), linear-gradient(#fbfaf5, #f3efe2); background-size: 14px 14px, 14px 14px, auto;
+  animation: trgin .45s cubic-bezier(.2,1.3,.4,1) both; animation-delay: var(--d); transition: transform .15s ease, box-shadow .15s ease; cursor: pointer; }
+.trgcard::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; border-radius: 16px 16px 0 0; background: var(--c); }
+.trgcard.re { box-shadow: 0 0 0 2px var(--c), 0 0 22px rgba(255,200,90,.55), 0 10px 30px rgba(0,0,0,.45); }
+.trgcard.sel, .trgcard:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--c), 0 16px 36px rgba(0,0,0,.5); }
+.trgcard.took { transform: translateY(-30px) scale(1.08); }
+@keyframes trgin { from { opacity: 0; transform: translateY(40px) rotate(4deg); } }
+.trgcardtop { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; margin-top: 2px; }
+.trgcardtop i { font-style: normal; font-weight: 700; color: var(--c); text-transform: uppercase; letter-spacing: .04em; }
+.trgcardtop em { font-style: normal; color: #77707a; }
+.trgcard.rr .trgcardtop em { color: #2b7de0; font-weight: 700; }
+.trgcard.re .trgcardtop em { color: #c07a00; font-weight: 800; }
+.trgcardname { font: 800 19px/1.15 'Noteworthy','Marker Felt','Segoe Print',system-ui; overflow-wrap: anywhere; hyphens: auto; }
+.trgcardd { font-size: 13px; line-height: 1.35; color: #4a4650; }
+.trgcardstats { display: flex; flex-direction: column; gap: 3px; margin-top: auto; font-size: 12.5px; font-weight: 700; }
+.trgcardstats .up { color: #1f8f4e; }
+.trgcardstats span { position: relative; padding-left: 12px; }
+.trgcardstats span::before { content: ''; position: absolute; left: 0; top: .45em; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+.trgcardstats .down { color: #d23c32; }
+.trgcardk { position: absolute; right: 10px; bottom: 8px; width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.08); color: #77707a; }
+@media (max-width: 700px), (max-height: 520px) {
+  .trgcards { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: 100%; padding: 12px 6px; scroll-snap-type: x mandatory; }
+  .trgcard { flex: 0 0 170px; min-height: 220px; scroll-snap-align: center; }
+  .trgpickhead b { font-size: 19px; }
+}
+.trgsum, .trgmenu, .trgres { width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 20px; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 12px; animation: gpop .3s cubic-bezier(.2,1.4,.4,1); }
+.trgsum > b, .trgmenu > b { font-size: 18px; text-align: center; }
+.trgsumrows, .trgdeck { display: flex; flex-direction: column; gap: 8px; }
+.trgsumrow { display: flex; align-items: center; gap: 8px; }
+.trgsumrow em, .trgdeckcards em { --c: #4f7cff; font-style: normal; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 10px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+.trgsumrow em { margin-left: auto; }
+.trgdeckrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.trgdeckcards { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.trgdeckcards small { color: var(--muted); }
+.trgres { align-items: center; text-align: center; }
+.trgrestrophy { width: 54px; height: 54px; border-radius: 27px; display: grid; place-items: center; background: color-mix(in srgb, #f2b632 22%, transparent); color: #c08a10; }
+.trgrestrophy .ic { width: 28px; height: 28px; }
+.trgrestitle { font: 800 22px 'Noteworthy','Marker Felt',system-ui; }
+.trgrestable { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.trgresrow { display: flex; align-items: flex-start; gap: 8px; padding: 10px; border-radius: 14px; background: var(--bg); }
+.trgresrow .gdot { margin-top: 5px; flex: none; }
+.trgresplace { width: 22px; flex: none; font-weight: 800; text-align: center; }
+.trgresname { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.trgresname small { color: var(--muted); }
+.tkrkeys { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.4; padding: 12px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.tkrkeys p { margin: 0; }
+.tkrbook { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.tkrcard { --c: #4f7cff; display: flex; flex-direction: column; gap: 5px; padding: 11px 12px; border-radius: 14px; background: var(--surface); box-shadow: inset 4px 0 0 var(--c), 0 0 0 1px var(--line); min-width: 0; }
+.tkrcard small { color: var(--muted); line-height: 1.35; }
+.tkrcard .trgcardstats { margin-top: 2px; }
+.tkrcardtop { display: flex; justify-content: space-between; font-size: 11px; }
+.tkrcardtop i { font-style: normal; font-weight: 700; color: var(--c); text-transform: uppercase; }
+.tkrcardtop em { font-style: normal; color: var(--muted); }
 /* Papierpanzer Story: Gespräche */
 .tktalk { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; background: radial-gradient(ellipse at 50% 30%, #3a3f6b, #161a2e 70%); padding: 16px; cursor: pointer; }
 .tktalkstage { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
