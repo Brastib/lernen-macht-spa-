@@ -1,7 +1,7 @@
 // Papier-Spiele, Paket 5: Karo-Billard (zu zweit / allein), Kritzelkick (Fußball zu zweit oder gegen Computer),
 // Bombenlabyrinth (Wände sprengen, den anderen erwischen). Alles im Kritzel-Look auf kariertem Papier.
 import { h, icon } from './ui.js';
-import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard } from './sketch.js';
+import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard, netIdx, netCode } from './sketch.js';
 
 function banner(x, cw, ch, dark, txt, y = null) {
   const ink = inkOf(dark);
@@ -240,7 +240,7 @@ export function kick(fx, A, B, o = {}) {
     // Eingabe Touch
     const ptr = new Map();
     C.cv.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); const [wx, wy] = toWorld(C, g, e); const side = cpu ? 0 : wx - 30 < FFL / 2 ? 0 : 1;
+      e.preventDefault(); const [wx, wy] = toWorld(C, g, e); const ni = netIdx(e, [A, B]); const side = cpu ? 0 : ni >= 0 ? ni : wx - 30 < FFL / 2 ? 0 : 1;
       ptr.set(e.pointerId, { side, t: performance.now(), x0: e.clientX, y0: e.clientY }); P[side].tx = wx - 30; P[side].ty = wy - 10;
       try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ }
     });
@@ -249,7 +249,7 @@ export function kick(fx, A, B, o = {}) {
     C.cv.addEventListener('pointerup', up); C.cv.addEventListener('pointercancel', up);
     const keys = new Set();
     const onKey = (e) => {
-      const k = e.code; if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(k)) return;
+      const k = netCode(e, [A, B], [['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'], ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Enter']]); if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(k)) return;
       e.preventDefault();
       if (e.type === 'keydown') { keys.add(k); if (!e.repeat) { if (k === 'Space') doKick(P[0]); if (k === 'Enter') doKick(P[cpu ? 0 : 1]); } } else keys.delete(k);
     };
@@ -471,17 +471,18 @@ export function bombs(fx, A, B, o = {}) {
     const dirOf = (q) => [...held[q.i]].pop() || null;   // zuletzt gedrückte Richtung zählt
     pads.forEach((pd, i) => {
       Object.entries(pd.btns).forEach(([d, b]) => {
-        const on = (e) => { e.preventDefault(); held[i].delete(d); held[i].add(d); b.classList.add('on'); };
+        const on = (e) => { e.preventDefault(); const ni = netIdx(e, [A, B]); if (ni >= 0 && ni !== i) return; held[i].delete(d); held[i].add(d); b.classList.add('on'); };
         const off = () => { held[i].delete(d); b.classList.remove('on'); };
         b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
       });
-      pd.bomb.addEventListener('pointerdown', (e) => { e.preventDefault(); placeBomb(pl[i]); pd.bomb.classList.add('on'); setTimeout(() => pd.bomb.classList.remove('on'), 150); });
+      pd.bomb.addEventListener('pointerdown', (e) => { e.preventDefault(); const ni = netIdx(e, [A, B]); if (ni >= 0 && ni !== i) return; placeBomb(pl[i]); pd.bomb.classList.add('on'); setTimeout(() => pd.bomb.classList.remove('on'), 150); });
     });
     const KEYS = cpu ? { KeyW: [0, 'up'], KeyS: [0, 'down'], KeyA: [0, 'left'], KeyD: [0, 'right'], ArrowUp: [0, 'up'], ArrowDown: [0, 'down'], ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'] }
       : { KeyW: [0, 'up'], KeyS: [0, 'down'], KeyA: [0, 'left'], KeyD: [0, 'right'], ArrowUp: [1, 'up'], ArrowDown: [1, 'down'], ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'] };
     const onKey = (e) => {
-      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) placeBomb(pl[e.code === 'Enter' && !cpu ? 1 : 0]); return; }
-      const m = KEYS[e.code]; if (!m) return; e.preventDefault();
+      const code = cpu ? e.code : netCode(e, [A, B], [['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space'], ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']]);
+      if (code === 'Space' || code === 'Enter') { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) placeBomb(pl[code === 'Enter' && !cpu ? 1 : 0]); return; }
+      const m = KEYS[code]; if (!m) return; e.preventDefault();
       if (e.type === 'keydown') { held[m[0]].delete(m[1]); held[m[0]].add(m[1]); } else held[m[0]].delete(m[1]);
     };
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKey);

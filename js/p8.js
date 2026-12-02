@@ -6,6 +6,45 @@ import { FONT, isDark, inkOf, paper, chip, turnCard, store } from './sketch.js';
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clean = (w) => String(w || '').replace(/\s+/g, ' ').trim();
+
+// ---------- Online (Spielezentrale): Geheimes nur für den richtigen Spieler, Raten und Tipps per Tippfeld ----------
+// data-only="Name" = nur dieser Spieler sieht es, data-hide="Name" = alle außer ihm, data-gone = bei anderen ganz weg (js/mirror.js)
+const norm = (w) => String(w || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// Rate-Treffer: gleich, oder bei längeren Wörtern ein Tippfehler erlaubt
+const hit = (guess, term) => { const g = norm(guess), t = norm(term); return !!g && (g === t || (t.length >= 5 && lev(g, t) <= 1) || g.split(' ').includes(t)); };
+// Tipp verrät den Begriff oder enthält ein verbotenes Wort?
+function badHint(hint, words) {
+  const toks = norm(hint).split(' ');
+  for (const w of words) for (const part of norm(w).split(' ')) {
+    if (!part) continue;
+    const stem = part.length >= 5 ? part.slice(0, part.length - 2) : part;
+    if (toks.some((t) => (part.length >= 5 ? t.startsWith(stem) : t === part))) return w;
+  }
+  return null;
+}
+function chatBox(rows, onMsg) {
+  const log = h('div.ptchat', { 'aria-live': 'polite' });
+  const add = (p, text, cls = '') => {
+    log.append(h('div.ptmsg' + (cls ? '.' + cls : ''), null, p ? h('b', { text: p.name, style: { color: p.color } }) : null, h('span', { text })));
+    while (log.children.length > 40) log.firstChild.remove();
+    log.scrollTop = 1e6;
+  };
+  const els = rows.map(({ p, role, ph }) => {
+    const inp = h('input.field.ptin', { maxLength: 80, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: ph });
+    const send = () => { const v = clean(inp.value); if (!v) return; inp.value = ''; const r = onMsg(p, v, role) || {}; if (r.reject) add(p, r.reject, 'bad'); else add(p, v, r.cls || role); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+    return h('div.ptchatrow', { 'data-only': p.name, 'data-gone': '' }, h('span.gdot', { style: { background: p.color } }), inp, h('button.btn.primary', { text: role === 'hint' ? 'Tipp geben' : 'Raten', on: { click: send } }));
+  });
+  if (!rows.length) log.append(h('div.ptmsg.sys', null, h('span', { text: 'Hier erscheinen Tipps und Rateversuche.' })));
+  return { el: h('div.ptchatbox', null, log, ...els), add };
+}
 const wait = (ms, sig) => new Promise((r) => { const t = setTimeout(r, ms); sig.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
 
 // ---------- Begriffe ----------
@@ -134,19 +173,28 @@ const nextTerm = (S) => { if (S.i >= S.pool.length) { shuffle(S.pool); S.i = 0; 
 async function stirn(fx, S) {
   const score = new Map();
   for (let r = 0; r < S.rounds; r++) for (const p of S.players) {
-    const ok = await turnCard(fx, p, `${p.name} rät`, 'Halte das iPad mit dem Bildschirm nach vorne an die Stirn. Die anderen erklären. Tippe rechts für „Richtig“ und links für „Weiter“.', 'Start', 'party');
+    const ok = await turnCard(fx, p, `${p.name} rät`, S.online ? `${p.name} sieht den Begriff nicht. Die anderen geben Tipps im Tippfeld, ${p.name} rät dort. Treffer zählen automatisch.` : 'Halte das iPad mit dem Bildschirm nach vorne an die Stirn. Die anderen erklären. Tippe rechts für „Richtig“ und links für „Weiter“.', 'Start', 'party');
     if (!ok || fx.signal.aborted) return null;
     const log = [];
     const ring = timerRing(S.secs);
-    const term = h('div.ptterm'); const sub = h('small.ptsub');
+    const term = h('div.ptterm', S.online ? { 'data-hide': p.name, 'data-ph': 'Du rätst! Lies die Tipps unten.' } : null); const sub = h('small.ptsub');
     const no = h('button.ptside.no', null, icon('close'), h('span', { text: 'Weiter' }));
-    const yes = h('button.ptside.yes', null, icon('check'), h('span', { text: 'Richtig!' }));
+    const yes = h('button.ptside.yes', S.online ? { 'data-hide': p.name, 'data-gone': '' } : null, icon('check'), h('span', { text: 'Richtig!' }));
     let cur = nextTerm(S), busy = false;
     const show = () => { term.textContent = cur.t; sub.textContent = `${p.name}: ${log.filter((q) => q.ok).length} richtig`; };
     const stopper = {};
     const flash = (ok) => { if (busy) return; busy = true; log.push({ t: cur.t, ok }); term.classList.add(ok ? 'ok' : 'skip'); setTimeout(() => { term.classList.remove('ok', 'skip'); cur = nextTerm(S); show(); busy = false; }, 450); };
     no.addEventListener('click', () => flash(false)); yes.addEventListener('click', () => flash(true));
-    fx.stage.replaceChildren(h('div.ptstirn', null, no, h('div.ptmid', null, ring.el, term, sub), yes));
+    const stirnEl = h('div.ptstirn', null, no, h('div.ptmid', null, ring.el, term, sub), yes);
+    if (S.online) {
+      const chat = chatBox(S.players.map((q) => (q === p ? { p: q, role: 'guess', ph: 'Dein Tipp: Wer oder was bin ich?' } : { p: q, role: 'hint', ph: `Tipp für ${p.name} (ohne den Begriff)` })), (q, v, role) => {
+        if (busy) return { reject: 'Moment …' };
+        if (role === 'hint') { const bad = badHint(v, [cur.t]); return bad ? { reject: 'Das verrät den Begriff. Sag es anders.' } : { cls: 'hint' }; }
+        if (hit(v, cur.t)) { const t = cur.t; setTimeout(() => { flash(true); chat.add(null, `Richtig: ${t}`, 'ok'); }, 0); return { cls: 'ok' }; }
+        return { cls: 'guess' };
+      });
+      fx.stage.replaceChildren(h('div.ptonline', null, stirnEl, chat.el));
+    } else fx.stage.replaceChildren(stirnEl);
     show();
     const res = await runTimer(S.secs, fx.signal, (l) => ring.set(l), stopper);
     if (!res) return null;
@@ -167,7 +215,7 @@ function summary(fx, p, title, log) {
 
 // ---------- Wort-Verbot und Kritzel-Würfel ----------
 const MODES = [['draw', 'Malen', 'pen'], ['talk', 'Erklären', 'mic'], ['act', 'Vormachen', 'party'], ['draw', 'Malen', 'pen'], ['talk', 'Erklären', 'mic'], ['act', 'Vormachen', 'party']];
-function rollDie(fx, p) {
+function rollDie(fx, p, online = false) {
   return new Promise((resolve) => {
     const face = h('div.ptdie', null, h('b', { text: '?' }));
     const lab = h('p.ptsub', { text: 'Tippe auf den Würfel.' });
@@ -175,7 +223,8 @@ function rollDie(fx, p) {
     face.addEventListener('click', async () => {
       if (rolled) return; rolled = true;
       let k = 0;
-      for (let i = 0; i < 14; i++) { k = (Math.random() * 6) | 0; face.firstChild.textContent = String(k + 1); face.style.transform = `rotate(${(Math.random() - 0.5) * 40}deg)`; await wait(60 + i * 12, fx.signal); }
+      const pool = online ? [0, 1, 3, 4] : [0, 1, 2, 3, 4, 5];
+      for (let i = 0; i < 14; i++) { k = pool[(Math.random() * pool.length) | 0]; face.firstChild.textContent = String(k + 1); face.style.transform = `rotate(${(Math.random() - 0.5) * 40}deg)`; await wait(60 + i * 12, fx.signal); }
       face.style.transform = '';
       const m = MODES[k]; face.replaceChildren(icon(m[2]), h('b', { text: m[1] }));
       lab.textContent = `${p.name} muss den Begriff ${m[0] === 'draw' ? 'malen' : m[0] === 'talk' ? 'erklären' : 'vormachen (ohne Worte)'}.`;
@@ -185,10 +234,10 @@ function rollDie(fx, p) {
     fx.signal.addEventListener('abort', () => resolve(null), { once: true });
   });
 }
-function peekTerm(fx, p, card, mode) {
+function peekTerm(fx, p, card, mode, online = false) {
   return new Promise((resolve) => {
     fx.stage.replaceChildren(h('div.hgpick.ptpeek', null, h('div.hshud', null, chip(p, h('small', { text: 'nur du schaust' }))),
-      h('div.ptterm', { text: card.t }),
+      h('div.ptterm', { text: card.t, 'data-only': online ? p.name : null, 'data-ph': `${p.name} schaut sich den Begriff an …` }),
       card.no.length && mode === 'verbot' ? h('div.ptno', null, h('small', { text: 'Verboten:' }), ...card.no.map((w) => h('span', { text: w }))) : null,
       h('div.dlgactions', null, h('button.btn.primary', { text: 'Verstanden, Zeit läuft', on: { click: () => resolve(true) } }))));
     fx.signal.addEventListener('abort', () => resolve(false), { once: true });
@@ -227,13 +276,13 @@ async function explainGame(fx, S, kind) {
     let mode = 'verbot';
     if (kind === 'wuerfel') {
       const ok0 = await turnCard(fx, p, `${p.name} ist dran`, 'Erst würfeln: malen, erklären oder vormachen.', 'Zum Würfel', 'dice'); if (!ok0 || fx.signal.aborted) return null;
-      const m = await rollDie(fx, p); if (!m) return null; mode = m[0];
+      const m = await rollDie(fx, p, S.online); if (!m) return null; mode = m[0];
     }
-    const ok = await turnCard(fx, p, kind === 'verbot' ? `${p.name} erklärt` : `${p.name}: ${mode === 'draw' ? 'malen' : mode === 'talk' ? 'erklären' : 'vormachen'}`, `Nur ${p.name} schaut gleich auf den Begriff. Die anderen raten.`, 'Begriff zeigen', 'eye');
+    const ok = await turnCard(fx, p, kind === 'verbot' ? `${p.name} erklärt` : `${p.name}: ${mode === 'draw' ? 'malen' : mode === 'talk' ? 'erklären' : 'vormachen'}`, S.online ? `Nur ${p.name} sieht gleich den Begriff. ${mode === 'draw' ? 'Malen' : 'Erklären per Tipp-Feld'}, die anderen raten im Tippfeld. Treffer zählen automatisch.` : `Nur ${p.name} schaut gleich auf den Begriff. Die anderen raten.`, 'Begriff zeigen', 'eye');
     if (!ok || fx.signal.aborted) return null;
     const log = [];
     let card = nextTerm(S);
-    if (kind === 'wuerfel' && !(await peekTerm(fx, p, card, mode))) return null;
+    if (kind === 'wuerfel' && !(await peekTerm(fx, p, card, mode, S.online))) return null;
     // Spielfläche
     const ring = timerRing(S.secs);
     const termEl = h('div.ptterm.small'), noEl = h('div.ptno');
@@ -252,9 +301,13 @@ async function explainGame(fx, S, kind) {
     const acts = h('div.ptacts', null,
       kind === 'verbot' ? h('button.btn.dangerfill', { on: { click: () => next('foul') } }, icon('mute'), h('span', { text: 'Verbotenes Wort!' })) : null,
       h('button.btn', { text: kind === 'verbot' ? 'Überspringen' : 'Aufgeben', on: { click: () => next('skip') } }));
+    if (S.online) {   // Online-Rater raten selbst im Tippfeld, die Knöpfe brauchen nur Erklärer und Leute am Gastgeber-Gerät
+      const netNames = others.filter((q) => q.net && q.name !== p.name).map((q) => q.name).join('|');
+      if (netNames) for (const el of [whoRow, acts]) { el.setAttribute('data-hide', netNames); el.setAttribute('data-gone', ''); }
+    }
     let pad = null, peek = null;
     const main = h('div.ptmain');
-    if (kind === 'verbot') { main.append(termEl, noEl); showCard(); }
+    if (kind === 'verbot') { if (S.online) main.append(h('div.ptsecret', { 'data-only': p.name, 'data-ph': `${p.name} erklärt. Rate unten im Tippfeld!` }, termEl, noEl)); else main.append(termEl, noEl); showCard(); }
     else {
       peek = h('button.btn.ptpeekbtn', { text: 'Begriff zeigen (halten)' });
       const sh = (v) => { termEl.textContent = v ? card.t : '• • •'; };
@@ -263,9 +316,19 @@ async function explainGame(fx, S, kind) {
       if (mode === 'draw') { const box = h('div.ptpadbox'); main.append(box); pad = drawPad(box, p.color); main.append(padTools(pad, p)); }
       else main.append(h('div.ptbig', null, icon(mode === 'talk' ? 'mic' : 'party'), h('b', { text: mode === 'talk' ? 'Erklären!' : 'Vormachen, ohne zu reden!' })));
     }
-    fx.stage.replaceChildren(h('div.hswrap.ptplay', null,
-      h('div.hshud', null, chip(p, h('small', { text: kind === 'verbot' ? 'erklärt' : mode === 'draw' ? 'malt' : mode === 'talk' ? 'erklärt' : 'macht vor' })), h('span.bsspacer'), peek ? h('div.ptpeekwrap', null, termEl, peek) : null, ring.el),
-      main, whoRow, acts));
+    let chat = null;
+    if (S.online) {
+      const rows = [...(mode === 'draw' ? [] : [{ p, role: 'hint', ph: kind === 'verbot' ? 'Erklären, ohne verbotene Wörter' : 'Erklären, ohne den Begriff' }]), ...others.map((q) => ({ p: q, role: 'guess', ph: 'Dein Tipp' }))];
+      chat = chatBox(rows, (q, v, role) => {
+        if (busy) return { reject: 'Moment …' };
+        if (role === 'hint') { const bad = badHint(v, [card.t, ...(kind === 'verbot' ? card.no : [])]); return bad ? { reject: kind === 'verbot' ? `Verboten: „${bad}“. Sag es anders.` : 'Das verrät den Begriff. Sag es anders.' } : { cls: 'hint' }; }
+        if (hit(v, card.t)) { const t = card.t; setTimeout(() => next('ok', q), 0); setTimeout(() => chat.add(q, `hat „${t}“ erraten!`, 'ok'), 0); return { cls: 'guess' }; }
+        return { cls: 'guess' };
+      });
+    }
+    fx.stage.replaceChildren(h('div.hswrap.ptplay' + (S.online ? '.ptonl' : ''), null,
+      h('div.hshud', null, chip(p, h('small', { text: kind === 'verbot' ? 'erklärt' : mode === 'draw' ? 'malt' : mode === 'talk' ? 'erklärt' : 'macht vor' })), h('span.bsspacer'), peek ? h('div.ptpeekwrap', S.online ? { 'data-only': p.name, 'data-gone': '' } : null, termEl, peek) : null, ring.el),
+      main, chat ? chat.el : null, whoRow, acts));
     const res = await runTimer(S.secs, fx.signal, (l) => ring.set(l), stopper);
     if (pad) pad.stop();
     if (!res) return null;
@@ -277,12 +340,12 @@ async function explainGame(fx, S, kind) {
 }
 
 // ---------- Kritzel-Stille-Post ----------
-function writeStep(fx, p, prompt, img, secs) {
+function writeStep(fx, p, prompt, img, secs, online = false) {
   return new Promise((resolve) => {
-    const inp = h('input.input.ptin', { maxLength: 60, autocomplete: 'off', placeholder: img ? 'Was ist das?' : 'Ein Begriff zum Malen' });
+    const inp = h('input.field.ptin', { maxLength: 60, autocomplete: 'off', placeholder: img ? 'Was ist das?' : 'Ein Begriff zum Malen' });
     const go = () => { const v = clean(inp.value); if (v) resolve(v); };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    fx.stage.replaceChildren(h('div.hgpick.ptwrite', null, h('div.hshud', null, chip(p, h('small', { text: img ? 'rät' : 'denkt sich etwas aus' }))),
+    fx.stage.replaceChildren(h('div.hgpick.ptwrite', online ? { 'data-only': p.name, 'data-ph': img ? `${p.name} rät, was auf dem Bild ist …` : `${p.name} denkt sich einen Begriff aus …` } : null, h('div.hshud', null, chip(p, h('small', { text: img ? 'rät' : 'denkt sich etwas aus' }))),
       h('p.dlgtext', { text: prompt }),
       img ? h('img.ptimg', { src: img, alt: 'Zeichnung' }) : null,
       h('div.hgsecrow', null, inp, img ? null : h('button.btn', { text: 'Zufall', on: { click: () => { inp.value = TERMS[(Math.random() * TERMS.length) | 0]; } } })),
@@ -291,11 +354,11 @@ function writeStep(fx, p, prompt, img, secs) {
     setTimeout(() => inp.focus(), 80);
   });
 }
-function drawStep(fx, p, word, secs) {
+function drawStep(fx, p, word, secs, online = false) {
   return new Promise((resolve) => {
     const ring = timerRing(secs), box = h('div.ptpadbox');
     const done = h('button.btn.primary', { text: 'Fertig' });
-    fx.stage.replaceChildren(h('div.hswrap.ptplay', null, h('div.hshud', null, chip(p, h('small', { text: 'malt' })), h('span.bsspacer'), h('div.ptterm.small', { text: word }), ring.el), h('div.ptmain', null, box), done));
+    fx.stage.replaceChildren(h('div.hswrap.ptplay', online ? { 'data-only': p.name, 'data-ph': `${p.name} malt gerade …` } : null, h('div.hshud', null, chip(p, h('small', { text: 'malt' })), h('span.bsspacer'), h('div.ptterm.small', { text: word }), ring.el), h('div.ptmain', null, box), done));
     const pad = drawPad(box, p.color);
     box.after(padTools(pad, p));
     const stopper = {};
@@ -307,17 +370,17 @@ async function post(fx, S) {
   const n = S.players.length, chain = [];
   const first = S.players[0];
   if (!(await turnCard(fx, first, `${first.name} fängt an`, 'Denk dir einen Begriff aus. Die anderen schauen weg.', 'Los', 'pen'))) return null;
-  let word = await writeStep(fx, first, 'Schreib einen Begriff, den der Nächste malen soll.', null, S.secs); if (!word) return null;
+  let word = await writeStep(fx, first, 'Schreib einen Begriff, den der Nächste malen soll.', null, S.secs, S.online); if (!word) return null;
   chain.push({ p: first, kind: 'word', v: word });
   for (let i = 1; i < n; i++) {
     const p = S.players[i], prev = chain[chain.length - 1];
     if (prev.kind === 'word') {
       if (!(await turnCard(fx, p, `${p.name} malt`, `Nur ${p.name} schaut. Male den Begriff, ohne Buchstaben.`, 'Los', 'pen'))) return null;
-      const url = await drawStep(fx, p, prev.v, S.secs); if (!url) return null;
+      const url = await drawStep(fx, p, prev.v, S.secs, S.online); if (!url) return null;
       chain.push({ p, kind: 'img', v: url });
     } else {
       if (!(await turnCard(fx, p, `${p.name} rät`, `Nur ${p.name} schaut. Was ist auf dem Bild?`, 'Bild zeigen', 'eye'))) return null;
-      const g = await writeStep(fx, p, 'Was ist das? Schreib deinen Tipp.', prev.v, S.secs); if (!g) return null;
+      const g = await writeStep(fx, p, 'Was ist das? Schreib deinen Tipp.', prev.v, S.secs, S.online); if (!g) return null;
       chain.push({ p, kind: 'word', v: g });
     }
   }
@@ -347,6 +410,7 @@ export async function party(kind, openFx, all) {
   for (;;) {
     const S = await setup(fx, kind, all); if (!S || fx.signal.aborted) return;
     S.i = 0;
+    S.online = S.players.some((p) => p.net);
     const score = kind === 'stirn' ? await stirn(fx, S) : kind === 'post' ? await post(fx, S) : await explainGame(fx, S, kind);
     if (!score || fx.signal.aborted) return;
     if (kind === 'post') continue;   // nach der Rückschau zurück zu den Einstellungen

@@ -3,6 +3,7 @@
 // und schicken nur ihre Eingaben (Winkel, Kraft, Feuer, Fahren …) zurück.
 // Zum Finden nutzt PeerJS seinen kostenlosen Vermittlungsdienst; die Spieldaten laufen direkt
 // zwischen den Geräten (falls das Netz das nicht erlaubt, über die TURN-Server von PeerJS).
+import { iceConfig } from './ice.js';
 const PREFIX = 'lmspanzer-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let libP = null;
@@ -19,7 +20,7 @@ export function loadPeer() {
 }
 // nur für Tests: eigener Vermittlungs-Server (localStorage ppPeerHost = "localhost:9000")
 function peerOpts() {
-  const o = { debug: 0 };
+  const o = { debug: 0, config: iceConfig() };   // TURN-Hilfe aus der Spielezentrale (js/ice.js), falls schon geholt
   try { const hs = localStorage.getItem('ppPeerHost'); if (hs) { const [host, port] = hs.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false }); } } catch (e) { /* egal */ }
   return o;
 }

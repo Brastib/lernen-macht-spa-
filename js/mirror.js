@@ -54,11 +54,40 @@ export function mirrorHost(io) {
       const v = inp.type === 'checkbox' || inp.type === 'radio' ? (inp.checked ? '1' : '0') : inp.value;
       if (inp.getAttribute('data-mv') !== v) inp.setAttribute('data-mv', v);
     }
+    markSecrets(rs);
     obs.takeRecords();
     let html = rs.map((r) => r.outerHTML).join('');
     html = html.replace(/<canvas\b/g, '<video').replace(/<\/canvas>/g, '</video>');
     html = html.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{1500,}/g, (m) => { const k = hash(m); assets.set(k, m); return 'mirasset:' + k; });
     return { html, cvs };
+  }
+  // Geheimes (data-only = nur für diese Namen, data-hide = nicht für diese Namen, mehrere mit |)
+  function guestNames() { const nm = io.names ? io.names() : null; return nm ? new Set(nm.guests.values()) : new Set(); }
+  function markSecrets(rs) {
+    const gn = guestNames();
+    for (const r of rs) for (const el of r.querySelectorAll('[data-only], [data-hide]')) {
+      const only = el.getAttribute('data-only'), hide = el.getAttribute('data-hide');
+      // beim Gastgeber verstecken, was nur für Online-Gäste ist (oder vor Spielern am Gastgeber-Gerät verborgen)
+      const sec = (only != null && only.split('|').every((n) => gn.has(n))) || (hide != null && hide.split('|').some((n) => !gn.has(n)));
+      if (el.classList.contains('mirsecret') !== sec) el.classList.toggle('mirsecret', sec);
+    }
+  }
+  function forGuest(html, name) {
+    if (!/data-(only|hide)=/.test(html)) return html;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    for (const el of t.content.querySelectorAll('[data-only], [data-hide]')) {
+      const only = el.getAttribute('data-only'), hide = el.getAttribute('data-hide');
+      const ok = (only == null || only.split('|').includes(name)) && !(hide != null && hide.split('|').includes(name));
+      if (ok) { el.classList.remove('mirsecret'); continue; }
+      if (el.hasAttribute('data-gone')) {  // leer lassen statt entfernen, damit die Pfade gleich bleiben
+        for (const at of [...el.attributes]) el.removeAttribute(at.name);
+        el.setAttribute('data-gone', ''); el.className = 'mirsecret'; el.textContent = ''; continue;
+      }
+      el.textContent = '';                 // Geheimes gar nicht erst verschicken
+      el.classList.add('mirsecret');
+    }
+    return t.innerHTML;
   }
   function syncCalls(cvs) {
     const live = new Set(cvs.map((c) => c.__mid));
@@ -68,12 +97,17 @@ export function mirrorHost(io) {
       streams.delete(k);
     }
     for (const cv of cvs) {
+      if (!cv.width || !cv.height) continue;   // leere Zeichenfläche: nichts zu senden
       if (!streams.has(cv.__mid)) { try { streams.set(cv.__mid, { cv, stream: cv.captureStream(30) }); } catch (e) { continue; } }
     }
     for (const g of io.guests()) {
       const m = calls.get(g) || new Map();
       calls.set(g, m);
-      for (const [k, s] of streams) if (!m.has(k)) {
+      const nm = (io.nameOf ? io.nameOf(g) : '') || '';
+      for (const [k, s] of streams) {
+        // geheime Zeichenflächen (z. B. eigene Flotte) gar nicht erst an andere schicken
+        if (!seesIt(s.cv, nm)) { const c = m.get(k); if (c) { try { c.close(); } catch (e) { /* egal */ } m.delete(k); } continue; }
+        if (m.has(k)) continue;
         const c = io.call(g, s.stream, { mid: k });
         if (c) { m.set(k, c); tune(c, s.cv); }
       }
@@ -83,8 +117,18 @@ export function mirrorHost(io) {
     const go = () => { try { const pc = call.peerConnection; if (!pc) return; pc.getSenders().forEach((sd) => { if (!sd.track || sd.track.kind !== 'video') return; try { sd.track.contentHint = 'motion'; } catch (e) { /* egal */ } const pr = sd.getParameters(); if (!pr.encodings || !pr.encodings.length) pr.encodings = [{}]; pr.encodings[0].maxBitrate = 1800000; pr.encodings[0].maxFramerate = 30; pr.encodings[0].scaleResolutionDownBy = Math.max(1, cv.width / 1280); pr.degradationPreference = 'maintain-framerate'; sd.setParameters(pr).catch(() => {}); }); } catch (e) { /* egal */ } };
     setTimeout(go, 1200); setTimeout(go, 4000);
   }
+  let lastPoke = 0;
   function tick() {
     if (closed) return;
+    // ruhige Zeichenflächen (z. B. Spielbretter) liefern sonst kein Bild, bis sich etwas ändert
+    if (performance.now() - lastPoke > 700) {
+      lastPoke = performance.now();
+      for (const s of streams.values()) {
+        // ein Pixel unverändert neu setzen: markiert die Fläche als geändert, ohne dass man etwas sieht
+        try { const c = s.cv.getContext('2d'); if (c) { const d = c.getImageData(0, 0, 1, 1); c.putImageData(d, 0, 0); } } catch (e) { /* egal */ }
+        for (const t of s.stream.getVideoTracks()) if (t.requestFrame) try { t.requestFrame(); } catch (e) { /* egal */ }
+      }
+    }
     const meta = JSON.stringify({ w: innerWidth, h: innerHeight, th: effTheme(), hc: document.documentElement.className });
     // Eingabefelder ändern sich ohne Mutation: ab und zu trotzdem nachsehen
     if (!dirty && meta === lastMeta && performance.now() % 600 > 80) return;
@@ -101,7 +145,7 @@ export function mirrorHost(io) {
     const add = {};
     let any = false;
     for (const k of html.match(/mirasset:[a-z0-9]+/g) || []) { const key = k.slice(9); if (!have.has(key) && assets.has(key)) { add[key] = assets.get(key); have.add(key); any = true; } }
-    io.send(g, { t: 'm', html, meta: JSON.parse(meta), assets: any ? add : null });
+    io.send(g, { t: 'm', html: forGuest(html, io.nameOf ? io.nameOf(g) : ''), meta: JSON.parse(meta), assets: any ? add : null });
   }
   tmr = setInterval(tick, 66);
 
@@ -133,7 +177,7 @@ export function mirrorHost(io) {
   const guard = (e) => {
     if (closed || !e.isTrusted || !io.guests().length) return;
     const t = e.target;
-    if (!t || !t.closest || !inRoots(t) || t.closest('.gtop, .dlg')) return;
+    if (!t || !t.closest || !inRoots(t) || t.closest('.gtop, .dlg, [data-only]:not(.mirsecret)')) return;   // eigener geheimer Bereich bleibt bedienbar
     const o = ownerNow();
     if (!o || o === hostName()) return;
     e.stopImmediatePropagation(); e.preventDefault();
@@ -147,20 +191,40 @@ export function mirrorHost(io) {
   // Eingaben eines Gastes ausführen
   const downs = new Map();
   const inRoots = (el) => !!el && roots().some((r) => r.contains(el));
+  // netName: welcher Online-Spieler die Eingabe gemacht hat (Spiele ordnen damit Figuren zu, siehe netIdx in sketch.js)
+  const tag = (ev, name) => { try { Object.defineProperty(ev, 'netName', { value: name || '' }); } catch (e) { /* egal */ } return ev; };
+  let curName = '';
   function fire(type, t, x, y, id, buttons) {
     const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, screenX: x, screenY: y, pointerId: id, pointerType: 'mouse', isPrimary: true, buttons, button: type === 'pointermove' ? -1 : 0, pressure: buttons ? 0.5 : 0, width: 1, height: 1 };
-    try { t.dispatchEvent(new PointerEvent(type, o)); } catch (e) { /* egal */ }
+    try { t.dispatchEvent(tag(new PointerEvent(type, o), curName)); } catch (e) { /* egal */ }
   }
+  // darf dieser Gast das Element bedienen? (geheime Bereiche nur für die, die sie sehen)
+  function seesIt(el, name) {
+    for (let x = el && el.closest('[data-only], [data-hide]'); x; x = x.parentElement && x.parentElement.closest('[data-only], [data-hide]')) {
+      const only = x.getAttribute('data-only'), hide = x.getAttribute('data-hide');
+      if ((only != null && !only.split('|').includes(name)) || (hide != null && hide.split('|').includes(name))) return false;
+    }
+    return true;
+  }
+  const force = new Map();
   function common(a, b) { for (let x = a; x; x = x.parentElement) if (x.contains(b)) return x; return null; }
   function input(gid, m) {
     if (m.t === 'p') {
       const x = +m.x, y = +m.y, id = FAKE + ((+m.slot || 0) % 9) * 10 + ((+m.id || 0) % 10);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      const under = document.elementFromPoint(x, y);
+      const gname = io.names ? io.names().guests.get(gid) : null;
+      curName = gname || '?';
+      let under = force.get(id) || document.elementFromPoint(x, y);
       if (m.k === 'd') {
+        // Tipp in einen geheimen Bereich: beim Gastgeber liegt dort etwas anderes, deshalb über den Pfad zielen
+        const pe = m.path ? byPath(m.path) : null;
+        force.delete(id);
+        if (pe && pe.closest('[data-only], [data-hide]')) { if (!seesIt(pe, gname || '')) return; under = pe; force.set(id, pe); }
+        else if (under && !seesIt(under, gname || '')) return;
         if (!inRoots(under) || under.closest('.gtop')) return;   // Gäste schließen nicht das Spiel des Gastgebers
         const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
-        if (o && me && o !== me && !under.closest('.dlg')) return;
+        const own = under.closest('[data-only]');   // eigener geheimer Bereich (z. B. Ratefeld) geht auch, wenn ein anderer dran ist
+        if (o && me && o !== me && !under.closest('.dlg') && !(own && own.getAttribute('data-only').split('|').includes(me))) return;
         downs.set(id, under);
         fire('pointerdown', under, x, y, id, 1);
       } else if (m.k === 'm') {
@@ -171,20 +235,21 @@ export function mirrorHost(io) {
         if (!d) return;
         const t = caps.get(id) || under || d;
         fire(m.k === 'c' ? 'pointercancel' : 'pointerup', t, x, y, id, 0);
-        caps.delete(id); downs.delete(id);
+        caps.delete(id); downs.delete(id); force.delete(id);
         if (m.k === 'u' && under && d.isConnected) {
           const c = common(d, under);
-          if (c && inRoots(c)) try { c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y })); } catch (e) { /* egal */ }
+          if (c && inRoots(c)) try { c.dispatchEvent(tag(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y }), curName)); } catch (e) { /* egal */ }
         }
       }
     } else if (m.t === 'k') {
       const o = ownerNow(), me = io.names ? io.names().guests.get(gid) : null;
       if (o && me && o !== me && !m.path) return;
       const t = byPath(m.path) || document.activeElement || document.body;
-      try { t.dispatchEvent(new KeyboardEvent(m.k === 'u' ? 'keyup' : 'keydown', { bubbles: true, cancelable: true, key: String(m.key || ''), code: String(m.code || ''), shiftKey: !!m.shift, repeat: !!m.rep })); } catch (e) { /* egal */ }
+      if (!seesIt(t, me || '')) return;
+      try { t.dispatchEvent(tag(new KeyboardEvent(m.k === 'u' ? 'keyup' : 'keydown', { bubbles: true, cancelable: true, key: String(m.key || ''), code: String(m.code || ''), shiftKey: !!m.shift, repeat: !!m.rep }), (io.names ? io.names().guests.get(gid) : '') || '?')); } catch (e) { /* egal */ }
     } else if (m.t === 'v') {
       const el = byPath(m.path);
-      if (!el || !('value' in el)) return;
+      if (!el || !('value' in el) || !seesIt(el, (io.names ? io.names().guests.get(gid) : '') || '')) return;
       if (el.type === 'checkbox' || el.type === 'radio') { el.checked = m.v === '1'; el.dispatchEvent(new Event('change', { bubbles: true })); }
       else { el.value = String(m.v).slice(0, 500); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
     }
@@ -299,9 +364,10 @@ export function mirrorView(parent, { send, slot = 0, idle = null }) {
     ids.set(e.pointerId, n);
     const p = toHost(e);
     if (zoom > 1) { fx = p.x / hw; fy = p.y / hh; }
-    send({ t: 'p', k: 'd', ...p, id: n, slot });
     // Eingabefeld angetippt? Dann eigenes Feld zum Tippen zeigen
     const el = doc && doc.elementFromPoint(p.x, p.y);
+    const sec = el && el.closest && el.closest('[data-only], [data-hide]') ? pathOf(el) : null;
+    send({ t: 'p', k: 'd', ...p, id: n, slot, ...(sec ? { path: sec } : {}) });
     if (el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea')) typeInto(el);
   });
   pad.addEventListener('pointermove', (e) => {

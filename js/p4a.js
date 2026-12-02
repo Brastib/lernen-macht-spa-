@@ -64,7 +64,7 @@ function drawSea(x, cw, ch, dark, { ships = [], shots = null, showShips = true, 
   return { X0, Y0, cs };
 }
 // Schiffe setzen (ziehen = verschieben, tippen = drehen)
-function placeFleet(fx, p, R, shapes) {
+function placeFleet(fx, p, R, shapes, net) {
   return new Promise((resolve) => {
     const dark = isDark();
     let ships = randomFleet(R, shapes);
@@ -73,7 +73,8 @@ function placeFleet(fx, p, R, shapes) {
     const btnOk = h('button.btn.primary', { text: 'Fertig', on: { click: () => { cleanup(); resolve(ships); } } });
     const host = h('div.bsplace');
     const wrap = h('div.bswrap.place', null, h('div.hshud', null, chip(p, h('small', { text: 'setzt die Flotte' })), h('span.bsspacer'), btnR, btnOk), info, host);
-    fx.stage.replaceChildren(wrap);
+    // online: nur der Spieler selbst sieht, wo seine Schiffe liegen
+    fx.stage.replaceChildren(net ? h('div.bswrap.bsnet', { 'data-only': p.name, 'data-ph': `${p.name} versteckt gerade die Flotte …` }, wrap) : wrap);
     const C = canvasBox(host); let geo = null, drag = null;
     const draw = () => { const x = C.begin(); geo = drawSea(x, C.cw, C.ch, dark, { ships, color: p.color }); if (drag && !drag.ok) { x.strokeStyle = '#e0483e'; x.lineWidth = 3; const s = drag.s; cellsOf(s).forEach(([a, b]) => x.strokeRect(geo.X0 + a * geo.cs + 2, geo.Y0 + b * geo.cs + 2, geo.cs - 4, geo.cs - 4)); } };
     const ro = new ResizeObserver(draw); ro.observe(host);
@@ -106,13 +107,14 @@ function placeFleet(fx, p, R, shapes) {
 export function ships(fx, A, B, o = {}) {
   return (async () => {
     const cpu = !!o.cpu, R = rng((Math.random() * 1e9) | 0), dark = isDark();
+    const net = !cpu && !!(A.net || B.net);   // online: jeder sieht nur die eigene Flotte, kein Wegschauen nötig
     const P = [A, B].map((p) => ({ p, fleet: null, shots: new Uint8Array(N * N), n: 0 }));
     // Flotten setzen
     for (const [i, q] of P.entries()) {
       const shapes = (!(cpu && i === 1) && shipFleet(q.p.name)) || STD_FLEET;
       if (cpu && i === 1) { q.fleet = randomFleet(R, shapes); continue; }
-      if (!cpu) { const ok = await turnCard(fx, q.p, `${q.p.name} setzt die Schiffe`, `${P[1 - i].p.name} schaut bitte weg!`, 'Ich bin bereit', 'grid'); if (!ok) return null; }
-      q.fleet = await placeFleet(fx, q.p, R, shapes); if (!q.fleet) return null;
+      if (!cpu && !net) { const ok = await turnCard(fx, q.p, `${q.p.name} setzt die Schiffe`, `${P[1 - i].p.name} schaut bitte weg!`, 'Ich bin bereit', 'grid'); if (!ok) return null; }
+      q.fleet = await placeFleet(fx, q.p, R, shapes, net); if (!q.fleet) return null;
     }
     // Computer-Gedächtnis
     const ai = { hits: [] };
@@ -149,27 +151,30 @@ export function ships(fx, A, B, o = {}) {
     let turn = R() < 0.5 ? 0 : 1;
     for (;;) {
       const me = P[turn], foe = P[1 - turn];
-      if (!(cpu && turn === 1) && !cpu) { const ok = await turnCard(fx, me.p, `${me.p.name} ist dran`, `${foe.p.name} schaut bitte weg!`, 'Los', 'target'); if (!ok) return null; }
+      if (!(cpu && turn === 1) && !cpu && !net) { const ok = await turnCard(fx, me.p, `${me.p.name} ist dran`, `${foe.p.name} schaut bitte weg!`, 'Los', 'target'); if (!ok) return null; }
       const res = await new Promise((resolve) => {
         const status = h('p.bshint');
         const bigHost = h('div.bsbig'), smallHost = h('div.bssmall');
+        // online: zwei kleine Bretter, jedes nur für seinen Besitzer sichtbar
+        const ownHosts = net ? P.map((q) => h('div.bsownb', { 'data-only': q.p.name, 'data-gone': '' })) : null;
         const left = (q) => q.fleet.filter((s) => !s.sunk).length;
         const legend = h('div.bslegend');
-        const wrap = h('div.bswrap', null, h('div.hshud', null, chip(me.p, h('small', { text: cpu && turn === 1 ? 'zielt …' : 'schießt' })), h('span.bsspacer'), legend), status, h('div.bsboards', null, bigHost, smallHost));
+        const wrap = h('div.bswrap', null, h('div.hshud', null, chip(me.p, h('small', { text: cpu && turn === 1 ? 'zielt …' : net ? 'ist dran' : 'schießt' })), h('span.bsspacer'), legend), status, h('div.bsboards', null, bigHost, net ? h('div.bssmall.bsown', null, ...ownHosts) : smallHost));
         fx.stage.replaceChildren(wrap);
-        const B1 = canvasBox(bigHost), B2 = canvasBox(smallHost);
+        const B1 = canvasBox(bigHost), B2 = net ? null : canvasBox(smallHost), BO = net ? ownHosts.map((o) => canvasBox(o)) : [];
         let geo = null, hover = null, busy = cpu && turn === 1, lastRes = '';
         const updLegend = () => legend.replaceChildren(h('span.hsstat', null, h('small', { text: 'Gegner-Schiffe' }), h('b', { text: String(left(foe)) })), h('span.hsstat', null, h('small', { text: 'Deine Schiffe' }), h('b', { text: String(left(me)) })), h('span.hsstat', null, h('small', { text: 'Schüsse' }), h('b', { text: String(me.n) })));
         const draw = () => {
           const vw = cpu ? P[0] : me, tg = cpu ? P[1] : foe;   // gegen den Computer immer aus deiner Sicht
           const x1 = B1.begin(); geo = drawSea(x1, B1.cw, B1.ch, dark, { ships: tg.fleet, shots: vw.shots, showShips: false, sunkOnly: true, hover, color: tg.p.color, label: `Meer von ${tg.p.name}` });
-          const x2 = B2.begin(); drawSea(x2, B2.cw, B2.ch, dark, { ships: vw.fleet, shots: tg.shots, color: vw.p.color, label: cpu ? 'Deine Flotte' : `Flotte von ${vw.p.name}` });
+          if (B2) { const x2 = B2.begin(); drawSea(x2, B2.cw, B2.ch, dark, { ships: vw.fleet, shots: tg.shots, color: vw.p.color, label: cpu ? 'Deine Flotte' : `Flotte von ${vw.p.name}` }); }
+          BO.forEach((b, i) => { const xo = b.begin(); drawSea(xo, b.cw, b.ch, dark, { ships: P[i].fleet, shots: P[1 - i].shots, color: P[i].p.color, label: `Deine Flotte (${P[i].p.name})` }); });
         };
         const ro = new ResizeObserver(draw); ro.observe(wrap);
         status.textContent = busy ? 'Der Computer überlegt …' : 'Tippe auf ein Feld im Meer des Gegners. Jeder hat einen Schuss pro Zug.';
         updLegend();
         const cell = (e) => { const r = B1.cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left - geo.X0) / geo.cs), Math.floor((e.clientY - r.top - geo.Y0) / geo.cs)]; };
-        const finish = (v) => { ro.disconnect(); B1.ro.disconnect(); B2.ro.disconnect(); resolve(v); };
+        const finish = (v) => { ro.disconnect(); B1.ro.disconnect(); if (B2) B2.ro.disconnect(); BO.forEach((b) => b.ro.disconnect()); resolve(v); };
         const after = async (r, x, y) => {
           const name = `${COLS[x]}${y + 1}`;
           lastRes = r;

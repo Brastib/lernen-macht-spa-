@@ -238,11 +238,12 @@ export function golf(fx, A, B) {
 // ======================================================================
 const WORDS = ('Haus Baum Sonne Auto Fahrrad Katze Hund Fisch Vogel Blume Apfel Banane Brille Buch Stift Schere Uhr Handy Lampe Stuhl Tisch Bett Tür Fenster Schlüssel Regenschirm Eis Pizza Kuchen Tasse Flasche Schiff Flugzeug Rakete Zug Ball Krone Herz Stern Mond Wolke Blitz Regen Schneemann Berg Insel Brücke Leiter Zelt Burg Gespenst Roboter Drache Pilz Kaktus Schnecke Spinne Biene Schmetterling Elefant Giraffe Schlange Maus Pinguin Hase Ente Frosch Schildkröte Hai Krake Igel Eule Pferd Kuh Schwein Gitarre Trommel Geschenk Kerze Ballon Kamera Fernseher Computer Kopfhörer Rucksack Schuh Hut Socke Hose Pullover Zahnbürste Taschenlampe Anker Bombe Pfeil Bogen Schwert Schild Hammer Säge Glühbirne Magnet Pflaster Spritze Lineal Zirkel Taschenrechner Globus Mikroskop Tafel Schulranzen Kran Bagger Traktor Feuer Vulkan Leuchtturm Windmühle Ampel Rutsche Schaukel Zahn Auge Nase Ohr Hand Fuß Skateboard Kekse Popcorn Burger Pommes Erdbeere Karotte Zitrone Ananas Wassermelone Würfel Puzzle Rätsel Krokodil Dino Einhorn Zauberer Pirat Ritter Astronaut Ufo Regenbogen Sanduhr Briefumschlag Paket Wecker').split(' ');
 const DCOL = ['#26262b', '#e0483e', '#2f7cf6', '#2fbf71', '#f2a20c', '#a46bff'];
+const normW = (s) => String(s).toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 function pickOptions(R, word, n = 8) { const set = new Set([word]); while (set.size < n) set.add(WORDS[(R() * WORDS.length) | 0]); return [...set].sort(() => R() - 0.5); }
 const keepDrawings = (list) => { try { localStorage.setItem('gDrawings', JSON.stringify(list.slice(-24))); return true; } catch (e) { return false; } };
 const drawings = () => store.get('gDrawings', []);
 // Gemeinsame Ratefläche: Bild (malen oder abspielen) + Antwort-Knöpfe + Zeit
-function guessRound(fx, { drawer, guesser, word, R, replay = null, time = 60, title }) {
+function guessRound(fx, { drawer, guesser, word, R, replay = null, time = 60, title, net = false }) {
   return new Promise((resolve) => {
     const dark = isDark(), ink = inkOf(dark);
     const opts = pickOptions(R, word);
@@ -263,11 +264,27 @@ function guessRound(fx, { drawer, guesser, word, R, replay = null, time = 60, ti
       h('button.drans.drok', { on: { pointerdown: (e) => { e.preventDefault(); if (!done) end(true, `Richtig: ${word}!`); } } }, icon('check'), h('span', { text: 'Richtig' })),
       h('button.drans.drno', { on: { pointerdown: (e) => { e.preventDefault(); if (done) return; wrong++; wrongEl.textContent = `${wrong}× falsch geraten`; msg = 'Falsch! Weiter raten'; msgT = 1; } } }, icon('close'), h('span', { text: 'Falsch' })),
       peek, wrongEl);
-    const ansBox = h('div.drsideans', null, h('small.drwho', null, chip(guesser, h('small', { text: replay ? 'rät: Was ist das?' : 'rät laut' }))), replay ? h('div.dranswers', null, ...ansEls) : judge,
-      replay ? null : h('small.drjudgehint', { text: `${drawer ? drawer.name : 'Der Maler'} drückt Richtig oder Falsch.` }));
+    // online: Wort nur für den Maler, Ratefeld nur für den Rater, Richtig/Falsch nicht beim Rater
+    let netEls = [];
+    if (net && !replay) {
+      judge.setAttribute('data-hide', guesser.name); judge.setAttribute('data-gone', '');
+      const gin = h('input.field.drguessin', { type: 'text', maxLength: 40, autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'Was ist das?' });
+      const send = () => {
+        const v = gin.value.trim(); if (!v || done) return; gin.value = '';
+        if (normW(v) === normW(word)) end(true, `Richtig: ${word}!`);
+        else { wrong++; wrongEl.textContent = `${wrong}× falsch geraten`; msg = `${v}? Leider nein`; msgT = 1.2; }
+      };
+      gin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+      netEls = [
+        h('div.drword', { 'data-only': drawer.name, 'data-gone': '' }, h('small', { text: 'Dein Wort' }), h('b', { text: word })),
+        h('div.drguess', { 'data-only': guesser.name, 'data-gone': '' }, gin, h('button.btn.primary', { text: 'Raten', on: { click: send } })),
+      ];
+    }
+    const ansBox = h('div.drsideans', null, h('small.drwho', null, chip(guesser, h('small', { text: replay ? 'rät: Was ist das?' : net ? 'rät' : 'rät laut' }))), ...netEls, replay ? h('div.dranswers', null, ...ansEls) : judge,
+      replay ? null : h('small.drjudgehint', { text: net ? `${guesser.name} tippt die Antwort ein.` : `${drawer ? drawer.name : 'Der Maler'} drückt Richtig oder Falsch.` }));
     const host = h('div.drboard');
     const wrap = h('div.hswrap.drwrap', null,
-      h('div.hshud', null, drawer ? chip(drawer, h('small', { text: 'malt' })) : h('span.pkchip', null, h('b', { text: title || 'Bilder raten' })), h('span.bsspacer'), h('span.hsstat', null, h('small', { text: 'Zeit' }), timeEl), h('button.btn.hsfin', { text: 'Aufgeben', on: { click: () => end(false, 'Aufgegeben') } })),
+      h('div.hshud', null, drawer ? chip(drawer, h('small', { text: net ? 'ist dran (malt)' : 'malt' })) : h('span.pkchip', null, h('b', { text: title || 'Bilder raten' })), h('span.bsspacer'), h('span.hsstat', null, h('small', { text: 'Zeit' }), timeEl), h('button.btn.hsfin', { text: 'Aufgeben', on: { click: () => end(false, 'Aufgegeben') } })),
       replay ? null : tools, h('div.drmain', null, host, ansBox));
     fx.stage.replaceChildren(wrap);
     const C = canvasBox(host), x = C.x;
@@ -325,15 +342,20 @@ export function paintGuess(fx, A, B) {
   return (async () => {
     const R = rng((Math.random() * 1e9) | 0);
     if (!B) return guessSolo(fx, A, R);
-    const P = [A, B], pts = [0, 0], ROUNDS = 4, used = new Set();
+    const P = [A, B], pts = [0, 0], ROUNDS = 4, used = new Set(), net = !!(A.net || B.net);
     for (let r = 0; r < ROUNDS; r++) {
       const di = r % 2, d = P[di], g = P[1 - di];
       let word; do { word = WORDS[(R() * WORDS.length) | 0]; } while (used.has(word)); used.add(word);
-      const ok1 = await turnCard(fx, d, `Runde ${r + 1} von ${ROUNDS}: ${d.name} malt`, `${g.name} schaut bitte weg! ${d.name} tippt auf den Knopf, um das geheime Wort zu sehen.`, 'Wort zeigen', 'pen');
-      if (!ok1) return null;
-      const ok2 = await turnCard(fx, d, word, `Merk dir das Wort. Dann darf ${g.name} wieder schauen. Mal es in 60 Sekunden, ohne Buchstaben!`, 'Los, malen!', 'pen');
-      if (!ok2) return null;
-      const res = await guessRound(fx, { drawer: d, guesser: g, word, R });
+      if (net) {   // online sieht nur der Maler das Wort (neben dem Bild), Wegschauen fällt weg
+        const ok = await turnCard(fx, d, `Runde ${r + 1} von ${ROUNDS}: ${d.name} ist dran`, `${d.name} malt, ${g.name} rät im Tippfeld. Das Wort steht nur beim Maler.`, 'Los, malen!', 'pen');
+        if (!ok) return null;
+      } else {
+        const ok1 = await turnCard(fx, d, `Runde ${r + 1} von ${ROUNDS}: ${d.name} malt`, `${g.name} schaut bitte weg! ${d.name} tippt auf den Knopf, um das geheime Wort zu sehen.`, 'Wort zeigen', 'pen');
+        if (!ok1) return null;
+        const ok2 = await turnCard(fx, d, word, `Merk dir das Wort. Dann darf ${g.name} wieder schauen. Mal es in 60 Sekunden, ohne Buchstaben!`, 'Los, malen!', 'pen');
+        if (!ok2) return null;
+      }
+      const res = await guessRound(fx, { drawer: d, guesser: g, word, R, net });
       if (!res) return null;
       if (res.ok) { pts[1 - di] += res.pts; pts[di] += Math.ceil(res.pts / 2); }
       if (res.strokes.length) { const list = drawings(); list.push({ word, by: d.name, s: res.strokes.map((s) => ({ c: s.c, w: s.w, p: s.p.slice(0, 600) })) }); if (!keepDrawings(list)) toast('Kein Platz, das Bild wurde nicht gespeichert.'); }
