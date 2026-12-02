@@ -199,14 +199,39 @@ export function enhanceGames(view, launch) {
     if (el.matches('h2.section, .gsechead')) { sec = h('div.gsec'); secs.push(sec); view.append(sec); }
     (sec || view).append(el);
   }
-  // Spiele nach oben: Turnier (wenn keins läuft) und Quiz rutschen unter die Spiele
   const head = (s) => s.querySelector('h2.section')?.textContent || '';
-  const lastGame = [...secs].reverse().find((s) => s.querySelector('.ptiles.gtiles > .ptile:not(.hubtile)'));
-  for (const s of [...secs].reverse()) {
-    const t = head(s);
-    if ((t === 'Turnier' && s.querySelector('.ghero')) || t === 'Für eine Arbeit üben') if (lastGame) lastGame.after(s);
+  // Große Einstiege (Zentrale, Papierpanzer, Turnier, Quiz) als eine Kachelreihe oben
+  const hub = h('div.ghub');
+  for (const hero of [...view.querySelectorAll('.ghero')]) {
+    const s = hero.closest('.gsec');
+    const hd = s?.querySelector('h2.section');
+    if (hd?.dataset.min) { hero.dataset.min = hd.dataset.min; hero.dataset.max = hd.dataset.max; }
+    hub.append(hero);
+    // kurze Texte, damit die Kacheln gleich hoch bleiben
+    const sm = hero.querySelector('.gherotx small');
+    const short = hero.matches('.zhero') ? 'Profil, Freunde, Spielersuche und Rangliste' : hero.matches('.tkhero') ? 'Modi, Karten, Waffen, Liga und Garage' : hero.matches('.qhero') ? 'Fragen aus deinen Lernkarten, auf Zeit' : /Turnier/.test(hero.textContent) ? 'Jeder gegen jeden, mit Tabelle' : '';
+    if (sm && short) { sm.title = sm.textContent; sm.textContent = short; }
+    if (s && ![...s.children].some((c) => c !== hd)) { s.remove(); secs.splice(secs.indexOf(s), 1); }
   }
-  secs.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  // Laufendes Turnier ganz nach oben
+  const tourSec = secs.find((s) => head(s) === 'Turnier');
+  // Spieler, Skin-Hub und Bestenliste ans Ende
+  const tailSecs = secs.filter((s) => ['Spieler', 'Skin-Hub', 'Bestenliste'].includes(head(s)));
+  for (const s of tailSecs) { s.classList.add('gtail'); view.append(s); }
+  if (tailSecs.length) tailSecs[0].before(h('div.gtailhead', null, h('h2.gtailtitle', { text: 'Spieler, Skins und Bestenliste' })));
+  // Spielart: welche Abschnitte zu welcher Wahl gehören
+  const MODES = [['allein', 'Allein', 'Gegen den Computer oder auf Rekord'], ['duell', 'Zu zweit', 'Duelle an einem iPad'], ['gruppe', 'Gruppe (3–8)', 'Partyspiele und Turniere']];
+  const modeOf = (t) => (t === 'Allein spielen' ? 'allein' : t === 'Duell zu zweit' ? 'duell' : /^Partyspiele|^Als Turnier/.test(t) ? 'gruppe' : '');
+  for (const s of secs) { const m = modeOf(head(s)); if (m) s.dataset.mode = m; }
+  // Spiele im Abschnitt alphabetisch, doppelte Namen (Rekord / gegen Computer) kenntlich machen
+  for (const box of view.querySelectorAll('.gsec .ptiles.gtiles')) {
+    const ts = [...box.children].filter((t) => t.matches('.ptile:not(.hubtile)'));
+    ts.sort((a, b) => tileName(a).localeCompare(tileName(b), 'de'));
+    box.append(...ts);
+    const seen = {};
+    for (const t of ts) seen[tileName(t)] = (seen[tileName(t)] || 0) + 1;
+    for (const t of ts) if (seen[tileName(t)] > 1 && /Computer/.test(t.querySelector('small')?.textContent || '')) t.querySelector('b')?.after(h('span.gtag', { text: 'vs. Computer' }));
+  }
   const tiles = [];
   for (const s of secs) {
     const ts = [...s.querySelectorAll('.ptiles.gtiles > .ptile:not(.hubtile)')];
@@ -234,6 +259,14 @@ export function enhanceGames(view, launch) {
   };
 
   // 2. Filterleiste
+  let mode = store.get('gMode', 'allein');
+  if (!MODES.some((m) => m[0] === mode)) mode = 'allein';
+  const modeSeg = h('div.gmodes', { role: 'tablist', 'aria-label': 'Spielart' }, ...MODES.map(([k, l, sub]) => h('button.gmode', { 'data-mode': k, role: 'tab', on: { click: () => {
+    mode = k; store.set('gMode', k);
+    const w = whoPlays();
+    if (w.n && (w.n === 1 ? 'allein' : w.n === 2 ? 'duell' : 'gruppe') !== k) store.set('gWho', null);
+    apply();
+  } } }, h('b', { text: l }), h('small', { text: sub }))));
   let cat = store.get('gCat', 'alle');
   if (!CATS.some((c) => c[0] === cat)) cat = 'alle';
   const input = h('input.field.gfind', { type: 'search', placeholder: 'Spiel suchen …', autocomplete: 'off', 'aria-label': 'Spiel suchen' });
@@ -246,22 +279,30 @@ export function enhanceGames(view, launch) {
     const rec = recentGames();
     const who = whoPlays(), n = who.n;
     const filtering = !!q || cat !== 'alle' || !!n;
+    if (n) mode = n === 1 ? 'allein' : n === 2 ? 'duell' : 'gruppe';
+    const useMode = !q;
     let shown = 0;
     for (const t of tiles) {
       const sec = t.closest('.gsec')?.querySelector('h2.section')?.textContent || '';
       const ok = (!q || norm(t.dataset.gname + ' ' + (t.querySelector('small')?.textContent || '')).includes(q))
         && (cat === 'alle' || (cat === 'zuletzt' ? rec.includes(t.dataset.gname + '|' + sec) : t.dataset.gcat === cat))
-        && fits(t, n) && !(t.dataset.onlywho && !n);
+        && fits(t, n) && !(t.dataset.onlywho && !n && mode !== 'gruppe');
       t.hidden = !ok;
       if (ok) shown++;
     }
     for (const s of secs) {
       const hd = s.querySelector('h2.section');
-      if (s.classList.contains('gamesec')) s.hidden = ![...s.querySelectorAll('.ptile[data-gname]')].some((t) => !t.hidden);
+      if (s.classList.contains('gamesec')) s.hidden = (useMode && s.dataset.mode && s.dataset.mode !== mode) || ![...s.querySelectorAll('.ptile[data-gname]')].some((t) => !t.hidden);
       else if (n && !q && cat === 'alle' && hd?.dataset.min) s.hidden = !fits(hd, n);
       else s.hidden = filtering;
       if (!s.hidden && hd?.dataset.min) shown++;
     }
+    for (const hero of hub.children) hero.hidden = (filtering && !n) || (n && hero.dataset.min ? !fits(hero, n) : false);
+    hub.hidden = ![...hub.children].some((x) => !x.hidden);
+    // nur sichtbare Spiele zählen fürs „Kein Spiel“
+    shown = [...view.querySelectorAll('.gamesec:not([hidden]) .ptile[data-gname]:not([hidden])')].length + [...hub.children].filter((x) => !x.hidden).length + (tourSec && !tourSec.hidden ? 1 : 0);
+    modeSeg.hidden = !!q;
+    for (const b of modeSeg.children) { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode ? 'true' : 'false'); }
     recentWrap.hidden = filtering || !recentWrap.childElementCount;
     empty.hidden = shown > 0;
     empty.textContent = n && !q && cat === 'alle' ? `Für ${n} Spieler gibt es hier kein Spiel.` : 'Kein Spiel passt dazu.';
@@ -300,7 +341,8 @@ export function enhanceGames(view, launch) {
       return c;
     })));
   }
-  view.prepend(h('div.gfilter', null, h('div.gfindrow', null, input, h('div.gwhowrap', null, whoBtn, whoClear), sizeBtn), chips), empty, recentWrap);
+  view.prepend(h('div.gfilter', null, h('div.gfindrow', null, input, h('div.gwhowrap', null, whoBtn, whoClear), sizeBtn), chips), hub, empty, recentWrap, modeSeg);
+  if (tourSec) recentWrap.before(tourSec);
   apply();
   markLast();
 
@@ -320,12 +362,12 @@ export function gameHome(go) {
   for (const c of Object.values(GAME_CAT)) counts[c] = (counts[c] || 0) + 1;
   const out = [];
   const rec = recentGames().slice(0, 4);
-  if (rec.length) out.push(h('h2.section', { text: 'Zuletzt gespielt' }), h('div.ptiles', null, ...rec.map((key, i) => {
+  if (rec.length) out.push(h('h2.section', { text: 'Zuletzt gespielt' }), h('div.ptiles.rowtiles', null, ...rec.map((key, i) => {
     const [name, sec] = key.split('|');
     return h('button.ptile' + (i === 0 ? '.glast' : ''), { on: { click: () => go({ view: 'games', launch: key }) } },
       h('span.ptileic', null, icon(CAT_IC[GAME_CAT[name]] || 'game')), h('b', { text: name }), h('small', { text: (sec || '').replace(/\s*\(.*\)$/, '') }));
   })));
-  out.push(h('h2.section', { text: 'Kategorien' }), h('div.ptiles', null, ...CATS.filter((c) => c[2]).map(([k, l, ic, sub]) =>
+  out.push(h('h2.section', { text: 'Kategorien' }), h('div.ptiles.rowtiles', null, ...CATS.filter((c) => c[2]).map(([k, l, ic, sub]) =>
     h('button.ptile', { on: { click: () => { store.set('gCat', k); go({ view: 'games' }); } } },
       h('span.ptileic', null, icon(ic)), h('b', { text: l }), h('small', { text: `${counts[k] || 0} Spiele · ${sub}` })))));
   return out;
