@@ -6,6 +6,91 @@ import { rnd, pick, nz, de, opts, sgn, coef } from './coursekit.js';
 const T = (q, ans, w, extra = {}) => ({ t: 'type', q, ans: [String(ans)], w, ...extra });
 
 const UNITS = [
+  { name: 'Klassenarbeit: Quadratische Funktionen', short: 'KA Parabeln', color: '#7a4fd0', lessons: [
+    { id: 'ka-punkt', t: 'Punkt auf der Normalparabel?', learn: [
+      'Normalparabel: <b>y = x²</b>. Scheitel <b>S(0|0)</b>, nach oben geöffnet, symmetrisch zur y-Achse. Wertetabelle: (±1|1), (±2|4), (±3|9).',
+      'Liegt <b>P(a|b)</b> drauf? <b>x-Wert einsetzen</b>: Ist <b>a² = b</b>, liegt P auf der Parabel, sonst nicht.',
+      'Achtung bei Minus: (−3)² = <b>+9</b>. Ein Punkt mit <b>negativem y</b> liegt nie auf y = x².'],
+      qs: [
+        { q: 'Liegt P(3|9) auf y = x²?', a: ['ja', 'nein'], w: '3² = 9.' },
+        { q: 'Liegt P(−2|−4) auf y = x²?', a: ['nein', 'ja'], w: '(−2)² = 4, nicht −4.' },
+        { q: 'Scheitelpunkt der Normalparabel?', a: ['S(0|0)', 'S(1|1)', 'S(0|1)'], w: 'Tiefster Punkt im Ursprung.' }],
+      gen: [() => { const a = nz(-6, 6), on = Math.random() < 0.5, b = on ? a * a : a * a + pick([-3, -1, 1, 2, 5]) * (Math.random() < 0.5 ? 1 : -1) || a * a + 1;
+        return { q: `Liegt P(${de(a)}|${de(b)}) auf der Normalparabel y = x²?`, a: b === a * a ? ['ja', 'nein'] : ['nein', 'ja'], w: `(${de(a)})² = ${a * a}${b === a * a ? ' ✓' : ' ≠ ' + de(b)}.` }; },
+        () => { const a = nz(-9, 9); return T(`P(${de(a)}|y) liegt auf y = x². Wie groß ist y?`, a * a, `y = (${de(a)})² = ${a * a}.`); }] },
+    { id: 'ka-tab', t: 'Wertetabelle', learn: [
+      'Für eine Wertetabelle setzt du nacheinander x-Werte ein, z. B. <b>−3 bis 3</b>, und rechnest y aus.',
+      'Bei <b>y = a·(x − d)² + e</b>: erst die <b>Klammer</b>, dann <b>hoch 2</b>, dann <b>mal a</b>, dann <b>+ e</b>.',
+      'Tipp: Die Werte sind <b>symmetrisch</b> um den Scheitel – links und rechts vom Scheitel kommt dasselbe y heraus.'],
+      qs: [
+        { q: 'y = x² + 1. Was ist y bei x = 2?', a: ['5', '3', '9'], w: '2² + 1 = 5.' },
+        { q: 'y = 2x². Was ist y bei x = −3?', a: ['18', '−18', '36'], w: '(−3)² = 9, mal 2 = 18.' }],
+      gen: [() => { const a = pick([1, 1, 2, -1, 0.5]), d = rnd(-3, 3), e = rnd(-4, 4), x = rnd(-4, 4);
+        const fa = a === 1 ? '' : a === -1 ? '−' : de(a) + '·', fx = d ? `(x ${d > 0 ? '−' : '+'} ${Math.abs(d)})²` : 'x²';
+        return T(`y = ${fa}${fx}${e ? sgn(e) : ''}. Wie groß ist y bei x = ${de(x)}?`, Math.round((a * (x - d) ** 2 + e) * 100) / 100, `y = ${de(a)} · (${de(x - d)})²${e ? sgn(e) : ''} = ${de(a * (x - d) ** 2 + e)}.`); }] },
+    { id: 'ka-zuord', t: 'Graph und Gleichung zuordnen', learn: [
+      '<b>y = a·(x − d)² + e</b>: Scheitel <b>S(d|e)</b>. a > 0: nach <b>oben</b> offen, a < 0: nach <b>unten</b>.',
+      '|a| > 1: <b>gestreckt</b> (schmaler). 0 < |a| < 1: <b>gestaucht</b> (breiter). a = 1: Normalparabel.',
+      'Vorgehen: 1. Scheitel ablesen. 2. Öffnung prüfen. 3. Vom Scheitel <b>1 nach rechts</b>: so viele Kästchen hoch/runter = <b>a</b>.'],
+      qs: [
+        { q: 'Parabel nach unten offen, Scheitel S(0|2), Form wie Normalparabel. Gleichung?', a: ['y = −x² + 2', 'y = x² + 2', 'y = −(x − 2)²'], w: 'a = −1, e = 2.' },
+        { q: 'Welche Parabel ist schmaler als die Normalparabel?', a: ['y = 3x²', 'y = 0,5x²', 'y = x² + 3'], w: '|a| > 1 → gestreckt.' },
+        { q: 'Vom Scheitel 1 nach rechts geht es 2 Kästchen hoch. a = ?', a: ['2', '1', '0,5'], w: 'Das ist der Streckfaktor.' }],
+      gen: [() => { const d = nz(-4, 4), e = rnd(-4, 4), a = pick([1, -1, 2, -2, 0.5]);
+        const eq = (A, D, E) => `y = ${A === 1 ? '' : A === -1 ? '−' : de(A)}(x ${D > 0 ? '−' : '+'} ${Math.abs(D)})²${E ? sgn(E) : ''}`;
+        const desc = `Scheitel S(${de(d)}|${de(e)}), ${a > 0 ? 'nach oben' : 'nach unten'} offen, ${Math.abs(a) === 1 ? 'Form der Normalparabel' : Math.abs(a) > 1 ? 'schmaler (gestreckt, |a| = 2)' : 'breiter (gestaucht, |a| = 0,5)'}`;
+        return { q: `${desc}. Welche Gleichung passt?`, a: opts(eq(a, d, e), [eq(a, -d, e), eq(-a, d, e), eq(a, e || 1, d)]), w: `S(${de(d)}|${de(e)}) → (x ${d > 0 ? '−' : '+'} ${Math.abs(d)})²${e ? sgn(e) : ''}, a = ${de(a)}.` }; }] },
+    { id: 'ka-qe', t: 'Quadratische Ergänzung', learn: [
+      'Ziel: <b>x² + bx + c</b> in die <b>Scheitelpunktform</b> (x − d)² + e bringen.',
+      'Rezept: 1. <b>Hälfte von b</b> nehmen, quadrieren: (b/2)². 2. Diese Zahl <b>addieren und wieder abziehen</b>. 3. Binomische Formel: x² + bx + (b/2)² = <b>(x + b/2)²</b>. 4. Rest zusammenrechnen.',
+      'Beispiel: x² + 6x + 5 = x² + 6x <b>+ 9 − 9</b> + 5 = <b>(x + 3)² − 4</b> → S(−3|−4).',
+      'Steht vor x² eine Zahl a, <b>erst a ausklammern</b> (nur aus den x-Teilen).'],
+      qs: [
+        { q: 'x² + 4x + 1: Welche Zahl ergänzt man?', a: ['4', '2', '16'], w: '(4/2)² = 4.' },
+        { q: 'x² − 8x + 10 = ?', a: ['(x − 4)² − 6', '(x − 8)² + 10', '(x + 4)² − 6'], w: '(8/2)² = 16, 10 − 16 = −6.' },
+        { q: 'Scheitel von y = x² + 6x + 5?', a: ['S(−3|−4)', 'S(3|−4)', 'S(−3|5)'], w: '(x + 3)² − 4.' }],
+      gen: [() => { const h = nz(-5, 5), b = 2 * h, c = rnd(-8, 12), e = c - h * h;
+        const sp = (H, E) => `(x ${H > 0 ? '+' : '−'} ${Math.abs(H)})²${E ? sgn(E) : ''}`;
+        return { q: `Schreibe in Scheitelpunktform: y = x²${coef(b)}${c ? sgn(c) : ''}`, a: opts(sp(h, e), [sp(-h, e), sp(h, c), sp(h, c + h * h)]), w: `(${de(b)}/2)² = ${h * h}: x²${coef(b)} + ${h * h} − ${h * h}${c ? sgn(c) : ''} = ${sp(h, e)}.` }; },
+        () => { const h = nz(-5, 5), c = rnd(-8, 12), e = c - h * h; return T(`y = x²${coef(2 * h)}${c ? sgn(c) : ''}. Wie groß ist die y-Koordinate des Scheitels?`, e, `(x ${h > 0 ? '+' : '−'} ${Math.abs(h)})²${sgn(e)} → e = ${de(e)}.`); }] },
+    { id: 'ka-zeich', t: 'Zeichnerisch lösen', learn: [
+      '<b>x² + px + q = 0 zeichnerisch</b>: Die Lösungen sind die <b>Nullstellen</b> – wo die Parabel die <b>x-Achse schneidet</b>.',
+      'Oder umstellen: <b>x² = −px − q</b>. Normalparabel und Gerade zeichnen. Die <b>x-Werte der Schnittpunkte</b> sind die Lösungen.',
+      '2 Schnittpunkte = 2 Lösungen · Berühren = 1 Lösung · kein Schnittpunkt = keine Lösung. Zeichnerisch ist es oft nur <b>ungefähr</b> genau.'],
+      qs: [
+        { q: 'Was sind die Lösungen zeichnerisch?', a: ['x-Werte der Schnittpunkte', 'y-Werte der Schnittpunkte', 'der Scheitelpunkt'], w: 'Nur die x-Werte.' },
+        { q: 'Parabel berührt die x-Achse nur im Scheitel. Wie viele Lösungen?', a: ['eine', 'zwei', 'keine'], w: 'Berühren = 1 Lösung.' },
+        { q: 'Scheitel S(0|3), nach oben offen. Nullstellen?', a: ['keine', 'zwei', 'eine'], w: 'Die Parabel liegt ganz über der x-Achse.' }],
+      gen: [() => { const d = rnd(-4, 4), e = pick([-9, -4, -1, 0, 1, 4]), up = Math.random() < 0.7;
+        const n = e === 0 ? 'eine' : (up ? e < 0 : e > 0) ? 'zwei' : 'keine';
+        return { q: `Parabel mit Scheitel S(${de(d)}|${de(e)}), nach ${up ? 'oben' : 'unten'} offen. Wie viele Nullstellen?`, a: opts(n, ['zwei', 'eine', 'keine'].filter((x) => x !== n)), w: e === 0 ? 'Scheitel auf der x-Achse.' : n === 'zwei' ? 'Sie läuft von der anderen Seite durch die x-Achse.' : 'Sie läuft von der x-Achse weg.' }; }] },
+    { id: 'ka-pq', t: 'pq-Formel rechnen', learn: [
+      '<b>x² + px + q = 0</b> → <b>x₁,₂ = −p/2 ± √((p/2)² − q)</b>',
+      'Schritte: 1. Normalform (vor x² eine 1, rechts 0). 2. <b>p und q mit Vorzeichen</b> ablesen. 3. Einsetzen. 4. Erst Wurzel, dann einmal <b>+</b> und einmal <b>−</b>.',
+      'Beispiel: x² − 2x − 8 = 0 → p = −2, q = −8. x = 1 ± √(1 + 8) = 1 ± 3 → <b>x₁ = 4, x₂ = −2</b>.',
+      'Probe: Lösung einsetzen, es muss 0 herauskommen.'],
+      qs: [
+        { q: 'x² − 6x + 5 = 0. Was ist p?', a: ['−6', '6', '5'], w: 'Vorzeichen gehört dazu.' },
+        { q: 'x² + 4x − 12 = 0. Was ist q?', a: ['−12', '12', '4'], w: 'Vorzeichen gehört dazu.' },
+        { q: '3x² + 12x − 15 = 0. Was zuerst?', a: ['durch 3 teilen', 'pq-Formel sofort', 'Wurzel ziehen'], w: 'Vor x² muss 1 stehen.' }],
+      gen: [() => { const r1 = rnd(-8, 8); let r2 = rnd(-8, 8); if (r2 === r1) r2 = r1 + 3; const p = -(r1 + r2), q = r1 * r2;
+        return T(`Löse x²${p ? coef(p) : ''}${q ? sgn(q) : ''} = 0. Gib die GRÖSSERE Lösung an.`, Math.max(r1, r2), `x = ${de(-p / 2)} ± √(${de((p / 2) ** 2)} ${q < 0 ? '+ ' + -q : '− ' + q}) = ${de(-p / 2)} ± ${de(Math.abs(r1 - r2) / 2)} → x₁ = ${de(Math.max(r1, r2))}, x₂ = ${de(Math.min(r1, r2))}.`); },
+        () => { const r1 = rnd(-8, 8); let r2 = rnd(-8, 8); if (r2 === r1) r2 = r1 - 2; const p = -(r1 + r2), q = r1 * r2;
+        return T(`Löse x²${p ? coef(p) : ''}${q ? sgn(q) : ''} = 0. Gib die KLEINERE Lösung an.`, Math.min(r1, r2), `x = ${de(-p / 2)} ± ${de(Math.abs(r1 - r2) / 2)} → x₁ = ${de(Math.max(r1, r2))}, x₂ = ${de(Math.min(r1, r2))}.`); },
+        () => { const k = pick([2, 3]), r1 = rnd(-5, 5); let r2 = rnd(-5, 5); if (r2 === r1) r2 = r1 + 1; const p = -(r1 + r2), q = r1 * r2;
+        return T(`Löse ${k}x²${p ? coef(k * p) : ''}${q ? sgn(k * q) : ''} = 0. Gib die GRÖSSERE Lösung an.`, Math.max(r1, r2), `Erst durch ${k} teilen: x²${p ? coef(p) : ''}${q ? sgn(q) : ''} = 0 → x₁ = ${de(Math.max(r1, r2))}, x₂ = ${de(Math.min(r1, r2))}.`); }] },
+    { id: 'ka-anz', t: 'Wie viele Lösungen? (Diskriminante)', learn: [
+      '<b>D = (p/2)² − q</b> (das unter der Wurzel).',
+      '<b>D > 0</b>: zwei Lösungen · <b>D = 0</b>: eine Lösung · <b>D < 0</b>: keine Lösung.',
+      'Sonderfälle ohne pq-Formel: <b>x² = 16</b> → x = ±4. <b>x² + 5x = 0</b> → x ausklammern: x(x + 5) = 0 → x = 0 oder x = −5.'],
+      qs: [
+        { q: 'x² + 2x + 5 = 0: Wie viele Lösungen?', a: ['keine', 'eine', 'zwei'], w: 'D = 1 − 5 = −4 < 0.' },
+        { q: 'x² − 6x + 9 = 0: Wie viele Lösungen?', a: ['eine', 'zwei', 'keine'], w: 'D = 9 − 9 = 0.' },
+        { q: 'x² − 7x = 0. Lösungen?', a: ['x = 0 und x = 7', 'x = 7', 'x = 0 und x = −7'], w: 'x(x − 7) = 0.' }],
+      gen: [() => { const h = nz(-5, 5), p = 2 * h, q = h * h + pick([-9, -4, -1, 0, 0, 2, 5]), D = h * h - q, n = D > 0 ? 'zwei' : D === 0 ? 'eine' : 'keine';
+        return { q: `x²${coef(p)}${q ? sgn(q) : ''} = 0: Wie viele Lösungen?`, a: opts(n, ['zwei', 'eine', 'keine'].filter((x) => x !== n)), w: `D = (${de(p)}/2)² − ${q < 0 ? '(' + q + ')' : q} = ${D}.` }; },
+        () => { const r = rnd(2, 12); return T(`x² = ${r * r}. Gib die positive Lösung an.`, r, `x = ±√${r * r} = ±${r}.`); }] },
+  ] },
   { name: 'Terme und Gleichungen', short: 'Terme & Gleichungen', color: '#3b6fd8', lessons: [
     { id: 'm-terme', t: 'Terme zusammenfassen', learn: [
       'Ein <b>Term</b> ist ein Rechenausdruck mit Zahlen und Variablen, z. B. 3x + 5.',
