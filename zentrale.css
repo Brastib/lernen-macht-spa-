@@ -244,3 +244,6 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 .drguess .btn { flex: none; }
 .hgnet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .hgnet > .hgpick { flex: 1; }
+.zrgw { display: inline-flex; align-items: center; gap: 4px; }
+.zaddf { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; min-height: 32px; font-size: 13px; white-space: nowrap; }
+.zaddf svg { width: 14px; height: 14px; }

@@ -183,9 +183,14 @@ function drawCenter(c, again) {
 }
 const stat = (n, l) => h('div.zstat', null, h('b', { text: String(n) }), h('small', { text: l }));
 const pl = (p) => ({ id: p.id, name: p.name, color: p.color, av: p.av || '' });
+const isFriend = (c) => on.friends().some((f) => f.code === c.code);
+function addBtn(c) {   // Mitspieler aus der Lobby als Freund speichern
+  if (!c || !c.code || isFriend(c)) return null;
+  return h('button.btn.zaddf', { title: `${c.name} als Freund hinzufügen`, on: { click: async (e) => { const err = await on.addFriendCard(c); toast(err || `${c.name} ist jetzt dein Freund.`); if (!err) e.currentTarget.remove(); } } }, icon('plus'), h('span', { text: 'Freund' }));
+}
 function roomBar(room) {
-  if (!room.host) return h('div.zroom', null, h('b', { text: `Du bist im Raum von ${room.hostCard.name}` }), h('button.btn', { text: 'Verlassen', on: { click: () => on.leaveRoom() } }));
-  return h('div.zroom', null, h('span.zroomlbl', { text: 'Dein Raum' }), h('div.zroomav', null, ...room.guests.map((c) => h('button.zrg', { title: `${c.name} rauswerfen`, on: { click: async () => { if (await confirmSheet(`${c.name} aus dem Raum nehmen?`, '', 'Rauswerfen')) on.kick(c.code); } } }, avatar(c, 'small'), h('span', { text: c.name })))),
+  if (!room.host) return h('div.zroom', null, h('b', { text: `Du bist im Raum von ${room.hostCard.name}` }), addBtn(room.hostCard), h('button.btn', { text: 'Verlassen', on: { click: () => on.leaveRoom() } }));
+  return h('div.zroom', null, h('span.zroomlbl', { text: 'Dein Raum' }), h('div.zroomav', null, ...room.guests.map((c) => h('span.zrgw', null, h('button.zrg', { title: `${c.name} rauswerfen`, on: { click: async () => { if (await confirmSheet(`${c.name} aus dem Raum nehmen?`, '', 'Rauswerfen')) on.kick(c.code); } } }, avatar(c, 'small'), h('span', { text: c.name })), addBtn(c)))),
     h('button.btn', { text: 'Raum schließen', on: { click: () => on.closeRoom() } }));
 }
 async function shareCode() {
@@ -254,9 +259,10 @@ function drawLeft(c) {
   c.replaceChildren(seg, leftTab === 'friends' ? friendsPanel(() => drawLeft(c)) : rankPanel(() => drawLeft(c)));
 }
 function friendsPanel(redraw) {
-  const inp = h('input.zin', { type: 'text', maxlength: 8, placeholder: 'Freundescode', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Freundescode' });
+  const inp = h('input.zin', { type: 'text', maxlength: 8, placeholder: 'Freundes- oder Lobby-Code', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Freundescode' });
   inp.addEventListener('input', () => { inp.value = on.cleanFriendCode(inp.value); });
-  const add = h('form.zadd', { on: { submit: async (e) => { e.preventDefault(); const err = await on.addFriend(inp.value); if (err) toast(err); else { inp.value = ''; toast('Hinzugefügt. Sobald ihr beide online seid, seht ihr euch.'); redraw(); } } } },
+  const add = h('form.zadd', { on: { submit: async (e) => { e.preventDefault(); const v = inp.value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(v)) { inp.value = ''; panzerGuest(v); return; }   // 4 Zeichen = Panzer-/Kartenkrieg-Lobby
+      const err = await on.addFriend(inp.value); if (err) toast(err); else { inp.value = ''; toast('Hinzugefügt. Sobald ihr beide online seid, seht ihr euch.'); redraw(); } } } },
     inp, h('button.btn.primary', { type: 'submit', 'aria-label': 'Freund hinzufügen' }, icon('plus')));
   const fs = on.friends().slice().sort((a, b) => (on.isOnline(b.code) - on.isOnline(a.code)) || (b.sc?.tr || 0) - (a.sc?.tr || 0));
   const room = on.roomInfo();
