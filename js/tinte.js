@@ -6,7 +6,9 @@ import { FONT, isDark, inkOf, paper, pline, shade, canvasBox, chip, rng, turnCar
 import { banner, fit, nearest, rectSegs, drawThing } from './p9.js';
 
 const TW = 1000, TH = 620, INK_MAX = 2400, CUPH = 110;   // Glas fasst immer mehr als alle Tropfen
-const NP = 150, PR = 3.8, EMIT = 55;            // Tropfen, Radius, Tropfen pro Sekunde
+const NP = 240, PR = 3, EMIT = 130;             // Teilchen, Kollisionsradius, Teilchen pro Sekunde
+// Wasser-Physik: Double-Density-Relaxation (Clavet 2005). 1 Schritt = 1/120 s, Längen in Welt-Einheiten.
+const FH = 13, RHO0 = 4, FK = 0.025, FKN = 0.05, FG = 900 / 14400, VISC = 0.06, VMAX = 3.2;
 const LINE = 2.2, STEP = 3;                    // halbe Liniendicke (Kollision), Abstand der Linienpunkte
 const NAMES = ['Klecksweg', 'Tintenfall', 'Federkiel', 'Löschblatt', 'Füllerbahn', 'Tropfenpfad', 'Kleckserei', 'Patronenpass', 'Schreibtischtal', 'Heftrand'];
 const BOOKC = ['#2f7cf6', '#e0483e', '#2fbf71', '#a46bff', '#ff9a3c', '#21b8c9'];
@@ -162,49 +164,92 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi) {
     fx.signal.addEventListener('abort', () => { cleanup(); resolve(null); }, { once: true });
 
     // ---------- Flüssigkeit ----------
-    const HC = PR * 2.2, hash = new Map();
+    const hash = new Map();
+    const hkey = (px, py) => (Math.floor(px / FH) + 1000) * 100000 + Math.floor((py + 1000) / FH);
+    function buildHash() { hash.clear(); for (let i = 0; i < drops.length; i++) { const d = drops[i]; if (d.out) continue; const k = hkey(d.x, d.y); let a = hash.get(k); if (!a) hash.set(k, (a = [])); a.push(i); } }
+    function near(i, fn) {
+      const d = drops[i], kx = Math.floor(d.x / FH) + 1000, ky = Math.floor((d.y + 1000) / FH);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { const a = hash.get((kx + ox) * 100000 + ky + oy); if (a) for (const j of a) if (j !== i) fn(j); }
+    }
+    // Hat der Weg dieses Schritts eine Strecke durchquert? Dann zurück auf die Seite, von der der Tropfen kam (kein Durchrutschen)
+    function crossed(d, sg) {
+      const x1 = d.px, y1 = d.py, x2 = d.x, y2 = d.y, x3 = sg[0], y3 = sg[1], x4 = sg[2], y4 = sg[3];
+      const den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4); if (Math.abs(den) < 1e-9) return;
+      const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den, u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / den;
+      if (t < 0 || t > 1 || u < 0 || u > 1) return;
+      const cxp = x1 + t * (x2 - x1), cyp = y1 + t * (y2 - y1), L = Math.hypot(x4 - x3, y4 - y3) || 1; let nx = -(y4 - y3) / L, ny = (x4 - x3) / L;
+      if ((x1 - cxp) * nx + (y1 - cyp) * ny < 0) { nx = -nx; ny = -ny; }
+      d.x = cxp + nx * sg[4]; d.y = cyp + ny * sg[4];
+    }
+    function wall(d) {   // aus Linien und Gegenständen herausschieben
+      for (const sg of cellSegs(d.px, d.py)) crossed(d, sg);
+      for (const sg of cellSegs(d.x, d.y)) {
+        const [qx, qy] = nearest(d.x, d.y, sg[0], sg[1], sg[2], sg[3]); let nx = d.x - qx, ny = d.y - qy; const dd = Math.hypot(nx, ny), r = sg[4];
+        if (dd >= r) continue;
+        if (dd === 0) { nx = 0; ny = -1; } else { nx /= dd; ny /= dd; }
+        d.x = qx + nx * r; d.y = qy + ny * r;
+      }
+    }
+    function fluidStep() {
+      for (const d of drops) if (!d.out) d.vy += FG;
+      buildHash();
+      for (let i = 0; i < drops.length; i++) {   // Zähigkeit
+        const a = drops[i]; if (a.out) continue;
+        near(i, (j) => { if (j < i) return; const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return;
+          const q = 1 - r / FH, nx = dx / r, ny = dy / r, u = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+          if (u > 0) { const I = q * VISC * u * 0.5; a.vx -= I * nx; a.vy -= I * ny; b.vx += I * nx; b.vy += I * ny; } });
+      }
+      for (const d of drops) { if (d.out) continue; d.px = d.x; d.py = d.y; d.x += d.vx; d.y += d.vy; }
+      buildHash();
+      for (let i = 0; i < drops.length; i++) {   // Dichte ausgleichen = Wasser drückt sich auseinander, fließt und wird flach
+        const a = drops[i]; if (a.out) continue; let rho = 0, rhoN = 0; const nb = [];
+        near(i, (j) => { const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return; const q = 1 - r / FH; rho += q * q; rhoN += q * q * q; nb.push(b, dx / r, dy / r, q); });
+        const pr = FK * (rho - RHO0), prN = FKN * rhoN; let mx = 0, my = 0;
+        for (let k = 0; k < nb.length; k += 4) { const b = nb[k], nx = nb[k + 1], ny = nb[k + 2], q = nb[k + 3], D = (pr * q + prN * q * q) * 0.5; b.x += nx * D; b.y += ny * D; mx -= nx * D; my -= ny * D; }
+        a.x += mx; a.y += my;
+      }
+      for (const d of drops) {
+        if (d.out) continue;
+        wall(d);
+        d.vx = d.x - d.px; d.vy = d.y - d.py; const sp = Math.hypot(d.vx, d.vy); if (sp > VMAX) { d.vx *= VMAX / sp; d.vy *= VMAX / sp; }
+        if (d.y > TH + 80 || d.x < -40 || d.x > TW + 40) d.out = true;
+      }
+    }
+    let simAcc = 0;
     function step(dt) {
       if (mode !== 'pour') return;
       runT += dt;
-      if (emitted < NP) { emitAcc += dt * EMIT; while (emitAcc >= 1 && emitted < NP) { emitAcc--; emitted++; drops.push({ x: sx + (Math.random() - 0.5) * 16, y: sy + 16 + Math.random() * 6, vx: (Math.random() - 0.5) * 16, vy: 120 }); } }
-      const N = 6, h2 = dt / N;   // viele kleine Schritte, damit keine Tropfen durch dünne Kanten rutschen
-      for (let k = 0; k < N; k++) {
-        for (const d of drops) { if (d.out) continue; d.vy += 900 * h2; const sp = Math.hypot(d.vx, d.vy); if (sp > 650) { d.vx *= 650 / sp; d.vy *= 650 / sp; } d.x += d.vx * h2; d.y += d.vy * h2; }
-        // Tropfen untereinander: auseinanderschieben, Geschwindigkeit angleichen (zäh wie Tinte)
-        hash.clear();
-        for (let i = 0; i < drops.length; i++) { const d = drops[i]; if (d.out) continue; const key = Math.floor(d.x / HC) * 4096 + Math.floor((d.y + 200) / HC); let a = hash.get(key); if (!a) hash.set(key, (a = [])); a.push(i); }
-        for (let i = 0; i < drops.length; i++) {
-          const a = drops[i]; if (a.out) continue; const kx = Math.floor(a.x / HC), ky = Math.floor((a.y + 200) / HC);
-          for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
-            const lst = hash.get((kx + ox) * 4096 + ky + oy); if (!lst) continue;
-            for (const j of lst) {
-              if (j <= i) continue; const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, m = PR * 2;
-              if (d2 >= m * m || d2 === 0) continue;
-              const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, push = (m - d) * 0.5;
-              a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
-              const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-              if (rv < 0) { const imp = rv * 0.5; a.vx += imp * nx; a.vy += imp * ny; b.vx -= imp * nx; b.vy -= imp * ny; }
-              a.vx += (b.vx - a.vx) * 0.02; a.vy += (b.vy - a.vy) * 0.02; b.vx += (a.vx - b.vx) * 0.02; b.vy += (a.vy - b.vy) * 0.02;
-            }
-          }
-        }
-        for (const d of drops) {
-          if (d.out) continue;
-          for (const s of cellSegs(d.x, d.y)) {
-            const [qx, qy] = nearest(d.x, d.y, s[0], s[1], s[2], s[3]); let nx = d.x - qx, ny = d.y - qy; const dd = Math.hypot(nx, ny), r = s[4];
-            if (dd >= r || dd === 0) continue;
-            nx /= dd; ny /= dd; d.x = qx + nx * r; d.y = qy + ny * r;
-            const vn = d.vx * nx + d.vy * ny;
-            if (vn < 0) { d.vx -= 1.1 * vn * nx; d.vy -= 1.1 * vn * ny; d.vx *= 0.995; d.vy *= 0.995; }
-          }
-          if (d.y > TH + 80) d.out = true;
-        }
-      }
+      if (emitted < NP) { emitAcc += dt * EMIT; while (emitAcc >= 1 && emitted < NP) { emitAcc--; emitted++; drops.push({ x: sx + (Math.random() - 0.5) * 14, y: sy + 14 + Math.random() * 4, vx: (Math.random() - 0.5) * 0.2, vy: 1.2 }); } }
+      simAcc += dt; let n = 0;
+      while (simAcc >= 1 / 120 && n < 4) { fluidStep(); simAcc -= 1 / 120; n++; }
+      if (n >= 4) simAcc = 0;
       const pct = drops.filter(inCup).length / NP; pctEl.textContent = `${Math.round(pct * 100)} %`;
-      const moving = drops.some((d) => !d.out && Math.hypot(d.vx, d.vy) > 28);
+      const moving = drops.some((d) => !d.out && Math.hypot(d.vx, d.vy) > 0.25);
       calmT = emitted >= NP && !moving ? calmT + dt : 0;
       if (calmT > 0.8 || runT > 20) result();
       window.__tinte = { runT, emitted, n: drops.length };
+    }
+    // Flüssigkeit zeichnen: weiche Punkte in ein kleines Bild, dann scharf abschneiden (Metaballs) → eine zusammenhängende Wasserfläche
+    const LS = 0.5, LW = Math.ceil(TW * LS), LH = Math.ceil((TH + 40) * LS);
+    const liq = document.createElement('canvas'); liq.width = LW; liq.height = LH;
+    const lx = liq.getContext('2d', { willReadFrequently: true });
+    const SPR = 11;   // Radius eines weichen Punkts (Welt)
+    const spr = document.createElement('canvas'); spr.width = spr.height = Math.ceil(SPR * 2 * LS);
+    { const c = spr.getContext('2d'), r = spr.width / 2, gr = c.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.5, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, spr.width, spr.height); }
+    const hex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c); const n = m ? parseInt(m[1], 16) : 0x3157e0; return [n >> 16, (n >> 8) & 255, n & 255]; };
+    function drawLiquid() {
+      lx.clearRect(0, 0, LW, LH);
+      const sw = spr.width;
+      for (const d of drops) if (!d.out) lx.drawImage(spr, d.x * LS - sw / 2, d.y * LS - sw / 2);
+      const img = lx.getImageData(0, 0, LW, LH), u = img.data;
+      const [r0, g0, b0] = hex(p.color), body = [r0 * 0.78, g0 * 0.78, b0 * 0.78], rim = [r0 * 0.45, g0 * 0.45, b0 * 0.45], top = [Math.min(255, r0 * 0.78 + 70), Math.min(255, g0 * 0.78 + 70), Math.min(255, b0 * 0.78 + 70)];
+      for (let i = 0; i < u.length; i += 4) {
+        const a = u[i + 3]; if (a < 90) { u[i + 3] = 0; continue; }
+        const c = a < 120 ? rim : a < 150 ? top : body;   // dunkle Kante, heller Rand innen = Oberfläche, dann Tinte
+        u[i] = c[0]; u[i + 1] = c[1]; u[i + 2] = c[2]; u[i + 3] = a < 100 ? 150 : 235;
+      }
+      lx.putImageData(img, 0, 0);
+      x.save(); x.imageSmoothingEnabled = true; x.drawImage(liq, 0, 0, LW / LS, LH / LS); x.restore();
     }
     function draw() {
       g = fit(C, TW, TH); x.setTransform(C.dpr, 0, 0, C.dpr, 0, 0);
@@ -233,9 +278,7 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi) {
       if (hover && mode === 'draw') { x.fillStyle = p.color; x.beginPath(); x.arc(hover[0], hover[1], LINE + 1, 0, Math.PI * 2); x.fill(); }
       // Tinte: weiche Tropfen, die zu einer Fläche verschmelzen
       if (drops.length) {
-        const blob = (r, dx, dy) => { x.beginPath(); for (const d of drops) { if (d.out) continue; x.moveTo(d.x + dx + r, d.y + dy); x.arc(d.x + dx, d.y + dy, r, 0, Math.PI * 2); } x.fill(); };
-        x.fillStyle = shade(p.color, dark ? -0.35 : -0.4); blob(PR * 2.15, 0, 1);      // dunkler Rand
-        x.fillStyle = shade(p.color, dark ? 0 : -0.12); blob(PR * 1.95, 0, 0);            // Tinte, Tropfen verschmelzen
+        drawLiquid();
       }
       x.restore();
       if (msgT > 0) banner(x, C.cw, C.ch, dark, msg, C.ch - 80);
