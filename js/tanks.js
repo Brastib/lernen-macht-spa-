@@ -504,7 +504,7 @@ export function battle(fx, cfg) {
         const nx = gx + ax, ny = gy + ay; if (nx < 0 || nx >= GW || ny < 0 || ny >= GH) continue;
         const nid = ny * GW + nx; if (G[nid] !== LAV) continue;
         G[nid] = STONE; GV[nid] = 0; gMark(nx, ny); gWakeCol(nx);
-        if (Math.random() < 0.35) parts.push({ x: gx * GC + 1.5, y: gy * GC, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'smoke', r: 3 + Math.random() * 3 });
+        if (Math.random() < 0.35) parts.push({ x: gx * GC + 1.5, y: gy * GC, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 });
         return true;
       }
       return false;
@@ -1522,7 +1522,7 @@ export function battle(fx, cfg) {
         a.vx = a.x - a.px; a.vy = a.y - a.py; const sp = Math.hypot(a.vx, a.vy); if (sp > WVMAX) { a.vx *= WVMAX / sp; a.vy *= WVMAX / sp; }
         // Lava: Wasser verdampft, Lava wird Stein
         const gx = clamp((a.x / GC) | 0, 0, GW - 1), gy = (a.y / GC) | 0;
-        if (lavaOn && gy >= 0 && gy + 1 < GH) { const id = gy * GW + gx, b = G[id + GW] === LAV ? id + GW : G[id] === LAV ? id : -1; if (b >= 0) { G[b] = STONE; GV[b] = 0; gMark(gx, (b / GW) | 0); gWakeCol(gx); if (Math.random() < 0.4) parts.push({ x: a.x, y: a.y - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'smoke', r: 3 + Math.random() * 3 }); continue; } }
+        if (lavaOn && gy >= 0 && gy + 1 < GH) { const id = gy * GW + gx, b = G[id + GW] === LAV ? id + GW : G[id] === LAV ? id : -1; if (b >= 0) { G[b] = STONE; GV[b] = 0; gMark(gx, (b / GW) | 0); gWakeCol(gx); if (Math.random() < 0.4) parts.push({ x: a.x, y: a.y - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 }); continue; } }
         if (a.y > TH + 20 || a.y > waterY + 4) { if (a.y > waterY + 4) gDisp += 0.5; continue; }
         // zur Ruhe gekommen und unten fest → wieder Pixel-Wasserzelle
         a.st = sp < 0.12 ? a.st + 1 / 120 : 0;
@@ -2221,7 +2221,7 @@ export function battle(fx, cfg) {
         const w = G[k - GW] === WAT ? k - GW : gx > 0 && G[k - 1] === WAT ? k - 1 : gx < GW - 1 && G[k + 1] === WAT ? k + 1 : G[k + GW] === WAT ? k + GW : -1;
         if (w < 0) continue;
         G[k] = STONE; GV[k] = 0; G[w] = 0; GV[w] = 0; gMark(gx, (k / GW) | 0); gMark(w % GW, (w / GW) | 0); gWakeCol(gx); gTopCol(gx); gTopCol(w % GW);
-        if (Math.random() < 0.3) parts.push({ x: gx * GC + 1.5, y: ((k / GW) | 0) * GC - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'smoke', r: 3 + Math.random() * 3 });
+        if (Math.random() < 0.3) parts.push({ x: gx * GC + 1.5, y: ((k / GW) | 0) * GC - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 });
       }
     }
     function lavaCool(dt) {
@@ -3485,10 +3485,22 @@ export function battle(fx, cfg) {
       x.strokeStyle = ink; x.globalAlpha = Math.max(0, 0.5 - k) ; x.lineWidth = 1.6; pcirc(x, b.x, b.y, r * (0.55 + k * 0.6), 9, 0.15); x.stroke();
       x.restore();
     }
+    const smG = new Map();
     function drawParts() {
+      smG.clear();
       for (const q of parts) {
         const a = 1 - q.t / q.life;
-        if (q.kind === 'smoke') { x.fillStyle = dark ? `rgba(160,165,180,${0.35 * a})` : `rgba(110,110,115,${0.3 * a})`; x.beginPath(); x.arc(q.x, q.y, q.r * (1 + q.t), 0, Math.PI * 2); x.fill(); }
+        if (q.kind === 'smoke' || q.kind === 'steam') {   // Pixel-Rauch/Dampf: erst in ein Raster sammeln (unten gezeichnet)
+          const st = q.kind === 'steam', R0 = q.r * (1 + q.t * (st ? 1.4 : 0.9)), w0 = (st ? 0.6 : 0.5) * a, SC = GC * 2;
+          const cx0 = Math.floor(q.x / SC), cy0 = Math.floor(q.y / SC), n = Math.ceil(R0 / SC), seed = (q.sd || (q.sd = 1 + ((Math.random() * 997) | 0)));
+          for (let oy = -n; oy <= n; oy++) for (let ox = -n; ox <= n; ox++) {
+            const d2 = (ox * ox + oy * oy) * SC * SC; if (d2 > R0 * R0) continue;
+            if (d2 > R0 * R0 * 0.5 && ((ox * 7 + oy * 13 + seed) & 3) === 0) continue;   // ausgefranster Rand
+            const k = (cx0 + ox) * 8192 + (cy0 + oy) + 4096; let c = smG.get(k); if (!c) smG.set(k, (c = { d: 0, s: 0, l: 0 }));
+            c.d += w0 * (1 - d2 / (R0 * R0) * 0.5); if (st) c.s += w0; if (oy < 0 && ox <= 0) c.l += w0;
+          }
+          continue;
+        }
         else if (q.kind === 'murk') { x.fillStyle = dark ? `rgba(170,150,100,${0.3 * a})` : `rgba(190,160,90,${0.32 * a})`; x.beginPath(); x.arc(q.x, q.y, q.r * (1 + q.t * 1.2), 0, Math.PI * 2); x.fill(); }
         else if (q.kind === 'dust') { x.fillStyle = dark ? `rgba(200,190,160,${0.4 * a})` : `rgba(150,120,80,${0.35 * a})`; x.beginPath(); x.arc(q.x, q.y, q.r * (1 + q.t), 0, Math.PI * 2); x.fill(); }
         else if (q.kind === 'spark') { x.globalCompositeOperation = 'lighter'; x.strokeStyle = q.c; x.globalAlpha = a; x.lineWidth = q.r; x.beginPath(); x.moveTo(q.x, q.y); x.lineTo(q.x - q.vx * 0.03, q.y - q.vy * 0.03); x.stroke(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
@@ -3499,6 +3511,12 @@ export function battle(fx, cfg) {
         else if (q.kind === 'drop') { x.fillStyle = q.c; x.globalAlpha = a; x.beginPath(); x.arc(q.x, q.y, q.r, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
         else { x.save(); x.translate(q.x, q.y); x.rotate(q.rot); x.globalAlpha = Math.min(1, a * 2); x.fillStyle = dark ? shade(q.c.startsWith('#') ? q.c : '#888888', -0.4) : q.c; x.fillRect(-q.r, -q.r, q.r * 2, q.r * 2); x.strokeStyle = ink; x.lineWidth = 0.8; x.strokeRect(-q.r, -q.r, q.r * 2, q.r * 2); x.restore(); }
       }
+      // Rauch-Raster zeichnen: jede Zelle einmal, Deckkraft in 3 Stufen, oben links heller → klarer Pixel-Look ohne Verschwimmen
+      if (smG.size) { const SC = GC * 2;
+        for (const [k, c] of smG) { const lv = c.d > 0.9 ? 3 : c.d > 0.45 ? 2 : c.d > 0.12 ? 1 : 0; if (!lv) continue;
+          const st = c.s > c.d * 0.5, lit = c.l > c.d * 0.35, al = [0, 0.22, 0.42, 0.62][lv];
+          const col = st ? (lit ? (dark ? '226,232,240' : '252,253,255') : dark ? '178,188,204' : '222,228,236') : lit ? (dark ? '150,156,172' : '146,146,152') : dark ? '98,102,116' : '96,96,102';
+          x.fillStyle = `rgba(${col},${al})`; x.fillRect(Math.floor(k / 8192) * SC, ((k % 8192) - 4096) * SC, SC, SC); } }
     }
     function drawWeather(tm, dt) {
       if (wx === 'rain' || wx === 'thunder' || wx === 'snow' || wx === 'storm') {
@@ -3746,7 +3764,7 @@ export function battle(fx, cfg) {
       for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
-      parts.forEach((q) => { q.t += dt; if (q.kind === 'smoke' || q.kind === 'dust' || q.kind === 'bubble' || q.kind === 'murk') { q.x += q.vx * dt + (q.kind === 'bubble' ? Math.sin(q.t * 9 + q.r) * 0.4 : 0); q.y += q.vy * dt; } else { q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.kind === 'chunk') { q.rot += dt * 6; const g = gAt(q.x); if (q.y > g) { q.y = g; q.vy *= -0.3; q.vx *= 0.5; } } else if (q.kind === 'grain') { if (q.x < 0 || q.x >= TW || q.y > GH * GC) { q.t = q.life; gParts--; } else if (q.vy > 0 && solidAt(q.x, q.y)) { placeGrain(q.x, q.y - 1, q.v); q.t = q.life; gParts--; } else if (q.t > q.life - 0.05) { placeGrain(q.x, q.y, q.v); gParts--; } } } });
+      parts.forEach((q) => { q.t += dt; if (q.kind === 'smoke' || q.kind === 'steam') { if (!q.lv) { q.lv = 1; q.life *= q.kind === 'steam' ? 1.2 : 1.7; } const k = Math.max(0, 1 - dt * 0.9); q.vy = (q.vy - (q.kind === 'steam' ? 70 : 38) * dt) * k; q.vx = (q.vx + wind * 9 * dt) * k; q.x += q.vx * dt + Math.sin(q.t * 2.3 + (q.sd || 0)) * 6 * dt; q.y += q.vy * dt; } else if (q.kind === 'dust' || q.kind === 'bubble' || q.kind === 'murk') { q.x += q.vx * dt + (q.kind === 'bubble' ? Math.sin(q.t * 9 + q.r) * 0.4 : 0); q.y += q.vy * dt; } else { q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.kind === 'chunk') { q.rot += dt * 6; const g = gAt(q.x); if (q.y > g) { q.y = g; q.vy *= -0.3; q.vx *= 0.5; } } else if (q.kind === 'grain') { if (q.x < 0 || q.x >= TW || q.y > GH * GC) { q.t = q.life; gParts--; } else if (q.vy > 0 && solidAt(q.x, q.y)) { placeGrain(q.x, q.y - 1, q.v); q.t = q.life; gParts--; } else if (q.t > q.life - 0.05) { placeGrain(q.x, q.y, q.v); gParts--; } } } });
       parts = parts.filter((q) => q.t < q.life); if (parts.length > 700) parts.splice(0, parts.length - 700);
       pops.forEach((q) => { q.t += dt; }); pops = pops.filter((q) => q.t < 1.6);
       beams.forEach((b) => { b.t += dt; }); beams = beams.filter((b) => b.t < 0.6);
