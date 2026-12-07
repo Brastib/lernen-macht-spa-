@@ -126,6 +126,7 @@ export function battle(fx, cfg) {
       if (a.length < GW / 40) { seaRef = Infinity; return; } a.sort((p, q) => p - q); seaRef = a[a.length >> 1] * GC;
     }
     function waterStep(dt) {
+      if (lavaOn) lavaCool(dt);
       if (lavaOn && (lavaPhT += dt) > 0.3) {   // Lava-Oberfläche flackert: obere Lavazeilen neu zeichnen
         lavaPhT = 0; lavaPh = (lavaPh + 1) % 7; lavaSeep(); let mt = GH;
         for (let gx = 0; gx < GW; gx++) { const w = wTop[gx]; if (w < mt && w < GH && G[w * GW + gx] === LAV) mt = w; }
@@ -165,7 +166,9 @@ export function battle(fx, cfg) {
         if (t.hurt > 0.9) t.snowCap = 0;
         if (t.fallFrom != null) continue;
         // Lava: wer sie berührt, schmilzt. Wasser/Tinte (Pfütze, Meer): wer ganz untergeht, ist raus.
-        const inLava = lavaOn ? inLavaCells(t) : t.y > lavaY + 3;
+        // Lavasee der Karte schmilzt sofort, Lava darüber (Pfütze vom Lavabrocken, Ufer) brennt nur: 4 Schaden pro Sekunde
+        const lavaN = lavaOn ? inLavaCells(t) : t.y > lavaY + 3 ? 99 : 0, inLava = lavaN > 0 && t.y > lavaY + 3;   // schmelzen nur im Lavasee der Karte (unter der Lavalinie)
+        if (lavaN > 0 && !inLava && !t.boss) { t.lavaT = (t.lavaT || 0) + 1; if (t.lavaT % 30 === 1) { dealDamage(t, 2, null); parts.push({ x: t.x + (R() - 0.5) * 30, y: t.y - 4, vx: (R() - 0.5) * 40, vy: -70 - R() * 60, t: 0, life: 0.5, kind: 'spark', c: '#ffb02e', r: 2 }); if (t.lavaT % 120 === 1) pop(t.x, t.y - 70, 'Heiß!', '#ff5a1a'); } }
         const pd = wDepthAt(t.x, t.y);
         const dep = Math.max(pd, t.y - waterY, t.y - inkY, 0);
         const inInk = t.y - inkY > t.y - waterY && t.y - inkY >= pd;
@@ -506,10 +509,10 @@ export function battle(fx, cfg) {
     }
     // Steckt ein Panzer in Lavazellen?
     function inLavaCells(t) {
-      if (!lavaOn) return false;
-      const gy0 = Math.floor((t.y - 8 * t.scale) / GC), gy1 = Math.floor((t.y - 1) / GC);
-      for (const ox of [-10, 0, 10]) { const gx = clamp(Math.floor((t.x + ox * t.scale) / GC), 0, GW - 1); for (let gy = Math.max(0, gy0); gy <= Math.min(GH - 1, gy1); gy++) if (G[gy * GW + gx] === LAV) return true; }
-      return false;
+      if (!lavaOn) return 0; let n = 0;
+      const gy0 = Math.floor((t.y - 12 * t.scale) / GC), gy1 = Math.floor((t.y - 1) / GC);
+      for (const ox of [-10, 0, 10]) { const gx = clamp(Math.floor((t.x + ox * t.scale) / GC), 0, GW - 1); for (let gy = Math.max(0, gy0); gy <= Math.min(GH - 1, gy1); gy++) if (G[gy * GW + gx] === LAV) n++; }
+      return n;
     }
     function seaFill() {
       if (!(waterY < TH)) return;
@@ -1023,7 +1026,7 @@ export function battle(fx, cfg) {
         if (b.T < c.st) { open++; continue; }
         if (c.ops) { paintCol(c); c.done = true; front = c; b.fi = ci; continue; }
         if (!c.started) {
-          c.started = true; if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } if (c.g1 < c.g0) sBot[c.i] = 0;
+          c.started = true; for (let i = c.i - 2; i <= c.i + 2; i++) if (i >= 0 && i < TW) snow[i] = 0;   // frisch gebaute/gegrabene Erde: Schneedecke weg, sonst wandert sie mit nach oben if (c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } if (c.g1 < c.g0) sBot[c.i] = 0;
           // neuer Weg liegt in einem alten Hohlraum (alte Brücke, Inselunterseite): darunter eine feste Decke lassen, sonst fällt man durch
           else if (!c.cave && hasCave(c.i) && c.g1 > cTop[c.i] - ROOF) { const nt = c.g1 + ROOF; if (nt < cBot[c.i] - 2) cTop[c.i] = nt; else cTop[c.i] = cBot[c.i] = 0; }
         }
@@ -1572,6 +1575,7 @@ export function battle(fx, cfg) {
       if (!opt.noCarve && r > 0) carve(cx, cy, r);
       if (w.deep) carve(cx, cy + r * 0.6, r * 0.9);
       if (w.flood) addWater(cx, w.flood);
+      if (w.lava) addLava(cx, w.lava);
       if (r > 0) wetBlast(cx, cy, r);
       const leg = legT > 0 && r > 0 && !w.heal;
       booms.push({ x: cx, y: cy, r: leg ? r * 1.35 : r, t: 0, c: w.c, ring: w.k === 'ring', big: r > 70 || leg, leg: leg ? legC : null });
@@ -2065,6 +2069,23 @@ export function battle(fx, cfg) {
       for (const t of T) if (!t.dead && inWater(t)) { dealDamage(t, 20, o, w); pop(t.x, t.y - 60, 'Strom!', '#e0a106'); for (let k = 0; k < 10; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - 10, vx: (R() - 0.5) * 300, vy: -R() * 200, t: 0, life: 0.3, kind: 'spark', c: '#ffe27a', r: 2 }); }
     }
     function addWater(px, amount) { const n = Math.round(amount * 4 / (GC * GC) * 1.4); for (let k = 0; k < n; k++) placeWater(px + (R() - 0.5) * 30); }
+    // Lava ausschütten (Lavabrocken): Zellen oben auf die Spalten legen, fließt dann langsam
+    function addLava(px, amount) {
+      const n = Math.round(amount * 4 / (GC * GC) * 1.4);
+      for (let k = 0; k < n; k++) {
+        const gx = clamp(Math.floor((px + (R() - 0.5) * 30) / GC), 1, GW - 2), cx = gx * GC + 1.5, top = Math.min(gAt(cx), wTop[gx] < GH ? wTop[gx] * GC : Infinity);
+        if (top >= TH) continue; const gy = Math.floor(top / GC) - 1; if (gy < 0 || G[gy * GW + gx]) continue;
+        G[gy * GW + gx] = LAV; if (gy < wTop[gx]) wTop[gx] = gy; gMark(gx, gy); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+      }
+      lavaOn = true; grainsOn = true;
+    }
+    // Lava über der Lavalinie (aus Waffen) erkaltet nach und nach zu Stein (im Schnitt nach ca. 7 s)
+    let coolT = 0;
+    function lavaCool(dt) {
+      if ((coolT += dt) < 1) return; coolT = 0;
+      const lim = Math.floor((lavaY - GC) / GC);
+      for (let k = 0; k < G.length; k++) { if (G[k] !== LAV) continue; const gy = (k / GW) | 0; if (gy >= lim) continue; if (Math.random() < 0.15) { G[k] = STONE; GV[k] = 0; gMark(k % GW, gy); gWakeCol(k % GW); } }
+    }
     // eine Wasserzelle oben auf die Spalte legen (Regen, Schmelzwasser, Wolkenbruch)
     function placeWater(px) {
       const gx = clamp(Math.floor(px / GC), 1, GW - 2), cx = gx * GC + 1.5, top = Math.min(gAt(cx), wTop[gx] < GH ? wTop[gx] * GC : Infinity);
@@ -3352,7 +3373,10 @@ export function battle(fx, cfg) {
           }
           if (p.x > TW + 220) p.x = -200; if (p.x < -220) p.x = TW + 200;
         }
-        if (wx === 'snow') { x.fillStyle = dark ? 'rgba(255,255,255,.85)' : '#ffffff'; x.strokeStyle = 'rgba(120,140,170,.6)'; x.lineWidth = 0.8; for (const p of rainP) { x.beginPath(); x.arc(p.x, p.y, 2 + p.s * 1.5, 0, Math.PI * 2); x.fill(); x.stroke(); } }
+        if (wx === 'snow') {   // Pixel-Flocken: am Raster ausgerichtet, große Flocken als kleines Kreuz
+          const c0 = dark ? '#e6eefa' : '#ffffff', c1 = dark ? '#9fb0c8' : '#c4d3e6';
+          for (const p of rainP) { const gx = Math.floor(p.x / GC) * GC, gy = Math.floor(p.y / GC) * GC; x.fillStyle = c1; x.fillRect(gx + 1, gy + 1, GC, GC); x.fillStyle = c0; x.fillRect(gx, gy, GC, GC); if (p.s > 0.6) { x.fillRect(gx - GC, gy, GC, GC); x.fillRect(gx + GC, gy, GC, GC); x.fillRect(gx, gy - GC, GC, GC); x.fillRect(gx, gy + GC, GC, GC); } }
+        }
         else if (wx === 'storm') { x.strokeStyle = dark ? 'rgba(220,200,150,.35)' : 'rgba(150,120,70,.35)'; x.lineWidth = 1.5; x.beginPath(); for (const p of rainP) { x.moveTo(p.x, p.y); x.lineTo(p.x - Math.sign(wind || 1) * 30 * p.s, p.y - 2); } x.stroke(); }
         else { x.strokeStyle = dark ? 'rgba(150,190,255,.45)' : 'rgba(70,110,180,.4)'; x.lineWidth = 1.3; x.beginPath(); for (const p of rainP) { x.moveTo(p.x, p.y); x.lineTo(p.x - wind * 4, p.y - 14 * p.s); } x.stroke(); }
       }
@@ -3964,6 +3988,8 @@ export function glyph(c, w, S = 64, dark = isDark()) {
   else if (g === 'leech') { c.fillStyle = col; c.beginPath(); c.arc(16, 13, 9, Math.PI, 0); c.lineTo(20, 22); c.lineTo(12, 22); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(16, 22); c.lineTo(16, 29); c.stroke(); }
   else if (g === 'tele') { c.strokeStyle = col; c.lineWidth = 2.2; [11, 7, 3].forEach((r) => { c.beginPath(); c.arc(16, 16, r, 0, Math.PI * 1.6); c.stroke(); }); }
   else if (g === 'bolt') { c.fillStyle = col; c.beginPath(); c.moveTo(18, 2); c.lineTo(8, 18); c.lineTo(15, 18); c.lineTo(12, 30); c.lineTo(24, 12); c.lineTo(17, 12); c.closePath(); c.fill(); c.stroke(); }
+  else if (g === 'wbomb') { ball(16, 18, 9); c.fillStyle = '#9fd3ff'; c.beginPath(); c.moveTo(16, 2); c.quadraticCurveTo(21, 9, 16, 11); c.quadraticCurveTo(11, 9, 16, 2); c.fill(); c.stroke(); }
+  else if (g === 'lavab') { c.fillStyle = '#3a2a26'; c.beginPath(); c.moveTo(7, 20); c.lineTo(10, 10); c.lineTo(19, 7); c.lineTo(26, 13); c.lineTo(25, 23); c.lineTo(15, 27); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(11, 14); c.lineTo(16, 17); c.lineTo(14, 22); c.moveTo(16, 17); c.lineTo(22, 15); c.stroke(); c.fillStyle = '#ffd166'; c.fillRect(15, 16, 2, 2); }
   else if (g === 'rain') { c.fillStyle = '#c9d3e2'; c.beginPath(); c.arc(11, 10, 6, 0, Math.PI * 2); c.arc(19, 9, 7, 0, Math.PI * 2); c.fill(); c.stroke(); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); [8, 14, 20, 26].forEach((a) => { c.moveTo(a, 19); c.lineTo(a - 2, 26); }); c.stroke(); }
   else if (g === 'saw') { c.fillStyle = '#c9ccd6'; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = k % 2 ? 8 : 12; c.lineTo(16 + Math.cos(a) * rr, 16 + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.arc(16, 16, 3, 0, Math.PI * 2); c.stroke(); }
   else if (g === 'push') { c.strokeStyle = col; c.lineWidth = 2.2; [5, 9, 13].forEach((r) => { c.beginPath(); c.arc(8, 16, r, -0.9, 0.9); c.stroke(); }); ball(7, 16, 3); }
