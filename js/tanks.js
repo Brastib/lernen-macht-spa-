@@ -3009,8 +3009,10 @@ export function battle(fx, cfg) {
         if (py >= g) {
           if (cv && py > cTop[i] && py < cBot[i]) { const nA = (j) => j >= 0 && j < TW && airC[j]; if (!fl && !airC[i] && !(nA(i - GC) && nA(i + GC))) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
           else {
-            const d = py - g, hh = eHash(gx, gy), v = hh & 3;
-            if (d < 6 && !cov) c = P.top[v]; else if (d < 9 && !cov) c = P.topD[v];
+            const hh = eHash(gx, gy), v = hh & 3, fly = cv && airC[i];   // fly: schwebende Plattform (Zwerge): Gras bleibt unten am alten Boden
+            const below = cv && py >= cBot[i], d = below ? py - cBot[i] : py - g;
+            if (fly && !below) { const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1); c = P.soil[k][v]; if (py - g < 4) { const r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 + (P.rim[0] - r0) * 0.3, g0 + (P.rim[1] - g0) * 0.3, b0 + (P.rim[2] - b0) * 0.3].map(Math.round)); } }
+            else if (d < 6 && !cov && (!below || airC[i])) c = P.top[v]; else if (d < 9 && !cov && (!below || airC[i])) c = P.topD[v];
             else {
               const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1);
               const bd = (d + Math.sin(i / 47 + Math.floor(d / 36) * 2) * 6) % 36;
@@ -3060,7 +3062,7 @@ export function battle(fx, cfg) {
       x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(mood.rim, 0.1); x.lineWidth = 22; x.beginPath(); sline(0); x.stroke(); x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 9; x.beginPath(); sline(0); x.stroke(); x.globalCompositeOperation = 'source-over';
       if (sandOn) { x.strokeStyle = sandCol()[2]; x.lineWidth = 9; x.beginPath(); sandRunsLine(4); x.stroke(); }
       // Grashalme
-      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
+      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = hasCave(i) && airC[i] ? cBot[i] : ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
       if (wetK > 0.05) { x.strokeStyle = `rgba(200,230,255,${0.55 * wetK})`; x.lineWidth = 1.4; x.beginPath(); sline(1.5); x.stroke(); }
     }
     function drawProps(tm) {
