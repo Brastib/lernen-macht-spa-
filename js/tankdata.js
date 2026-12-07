@@ -36,6 +36,8 @@ export const WEAPONS = [
   { id: 'tele', name: 'Teleporter', k: 'tele', r: 0, dmg: 0, n: 2, g: 'tele', c: '#a46bff', d: 'Dein Panzer springt dorthin, wo die Kugel landet.' },
   { id: 'bolt', name: 'Blitz', k: 'bolt', r: 44, dmg: 40, n: 2, g: 'bolt', c: '#f2b632', d: 'Kommt von oben, trifft auch unter Überhängen. Schlägt er ins Wasser, trifft er alle im Wasser.' },
   { id: 'rain', name: 'Wolkenbruch', k: 'rain', sub: 14, flood: 30, r: 12, dmg: 4, n: 2, g: 'rain', c: '#21b8c9', d: 'Schüttet viel Wasser aus. Füllt Mulden, wer untergeht, ist raus.' },
+  { id: 'wbomb', name: 'Wasserbombe', k: 'std', r: 24, dmg: 16, flood: 150, n: 2, g: 'wbomb', c: '#2f8fe0', d: 'Kleiner Knall, dann ein Schwall Wasser: macht eine Pfütze. Trifft sie Lava, wird die Lava zu Stein – so baust du eine Brücke über den Lavasee.' },
+  { id: 'lavab', name: 'Lavabrocken', k: 'std', r: 22, dmg: 18, lava: 120, n: 2, g: 'lavab', c: '#ff5a1a', d: 'Kleiner Einschlag, dann fließt langsam Lava aus. Wer darin steht, verbrennt: 4 Schaden pro Sekunde. Erkaltet nach ein paar Sekunden zu Stein.' },
   { id: 'saw', name: 'Kreissäge', k: 'saw', len: 320, r: 30, dmg: 24, n: 2, g: 'saw', c: '#8a8f98', d: 'Sägt weit am Boden entlang und trifft jeden Panzer auf dem Weg, nicht nur den ersten.' },
   { id: 'push', name: 'Druckwelle', k: 'push', r: 120, dmg: 12, n: 2, g: 'push', c: '#4f7cff', d: 'Wenig Schaden, schiebt aber alle weit weg.' },
   { id: 'snipe', name: 'Scharfschuss', k: 'snipe', r: 18, dmg: 30, bonus: 35, n: 2, g: 'snipe', c: '#26262b', d: 'Sehr schnell. Direkter Treffer macht extra Schaden.' },
