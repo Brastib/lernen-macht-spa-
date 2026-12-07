@@ -1535,11 +1535,11 @@ export function battle(fx, cfg) {
     function wpFlush() { for (const a of WP) wpSettle(a); WP.length = 0; wpOn = false; }
     // Teilchen als zusammenhängende Pixel-Wassermasse zeichnen: jedes Teilchen färbt seine Zelle und die Nachbarn an,
     // Zellen mit genug Anteil werden Wasser → keine einzelnen Punkte, sondern eine geschlossene Fläche (gleiche Farben wie Pfützen)
-    let wpGrid = null; const wpCells = [];
+    let wpGrid = null, wpCov = null; const wpCells = [];
     function drawWP() {
       if (!WP.length) return;
-      if (!wpGrid) wpGrid = new Float32Array(GW * GH);
-      for (const k of wpCells) wpGrid[k] = 0; wpCells.length = 0;
+      if (!wpGrid) { wpGrid = new Float32Array(GW * GH); wpCov = new Int16Array(GW).fill(-1); }
+      for (const k of wpCells) wpGrid[k] = 0; wpCells.length = 0; wpCov.fill(-1);
       for (const a of WP) {
         const gx = (a.x / GC) | 0, gy = (a.y / GC) | 0;
         for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
@@ -1549,12 +1549,18 @@ export function battle(fx, cfg) {
         }
       }
       const body = dark ? 'rgba(44,122,200,.88)' : 'rgba(58,144,224,.86)', top = dark ? 'rgba(79,159,232,.9)' : 'rgba(92,180,244,.88)', gl = dark ? 'rgba(168,217,255,.9)' : 'rgba(196,238,255,.95)';
+      const pB = new Path2D(), pT = new Path2D(), pG = new Path2D(), E = 0.35;   // je Farbe ein Pfad → keine doppelt deckenden Kanten, keine Gitterlinien
+      const colHas = new Int16Array(GW).fill(GH);   // höchste Teilchen-Zelle je Spalte
       for (const k of wpCells) {
         if (wpGrid[k] < 0.9) continue; const gx = k % GW, gy = (k / GW) | 0;
-        if (rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; const v = G[k]; if (v && v !== WAT) continue;
+        if (G[k] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;   // schon Wasserzelle/fest: nicht doppelt malen
+        if (gy < colHas[gx]) colHas[gx] = gy;
         const upW = gy > 0 && (wpGrid[k - GW] >= 0.9 || G[k - GW] === WAT);
-        x.fillStyle = upW ? body : (gx + gy) % 11 === 0 ? gl : top; x.fillRect(gx * GC, gy * GC, GC, GC);
+        (upW ? pB : (gx + gy) % 11 === 0 ? pG : pT).rect(gx * GC - E, gy * GC - E, GC + 2 * E, GC + 2 * E);
       }
+      // bewegtes Wasser über einer Pfütze: die alte Pfützen-Oberfläche wird zu normalem Wasser → nur EINE Oberfläche (die oberste)
+      for (let gx = 0; gx < GW; gx++) { const w = wTop[gx]; if (colHas[gx] < GH && w < GH && w > colHas[gx] && w - colHas[gx] < 30) { pB.rect(gx * GC - E, w * GC - E, GC + 2 * E, GC + 2 * E); wpCov[gx] = w; } }
+      x.fillStyle = body; x.fill(pB); x.fillStyle = top; x.fill(pT); x.fillStyle = gl; x.fill(pG);
     }
     function grainStep(dt) {
       gParts = 0; for (const q of parts) if (q.kind === 'grain') gParts++;
@@ -3110,7 +3116,7 @@ export function battle(fx, cfg) {
         const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
         x.save(); x.imageSmoothingEnabled = false; x.drawImage(wCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC);
         x.globalCompositeOperation = 'lighter'; x.strokeStyle = dark ? 'rgba(120,190,255,.35)' : 'rgba(220,240,255,.55)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); let pen = false;
-        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
+        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH && !(wpCov && wpCov[gx] === w)) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
         x.stroke(); x.restore();
       }
       for (const q of ripples) { const k = q.t / (q.big ? 1.1 : 0.6), rr = (q.big ? 26 : 9) * (0.3 + k); x.strokeStyle = dark ? 'rgba(200,225,255,.7)' : 'rgba(255,255,255,.85)'; x.globalAlpha = 1 - k; x.lineWidth = q.big ? 2 : 1.2; x.beginPath(); x.ellipse(q.x, q.y, rr, rr * 0.28, 0, 0, Math.PI * 2); x.stroke(); }
