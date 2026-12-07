@@ -10,8 +10,8 @@ const AP = 4.7, SL = 0.055, RIM = 16;   // Fläche pro Teilchen, Schräge der Gl
 const NP = 720, PR = 2, EMIT = 390;             // Teilchen, Kollisionsradius, Teilchen pro Sekunde (viele kleine = feiner Strahl)
 // Wasser-Physik: Double-Density-Relaxation (Clavet 2005). 1 Schritt = 1/120 s, Längen in Welt-Einheiten.
 // NEG: wenig Zusammenkleben (Wasser statt Schleim) → flache Oberfläche, kaum Hochkriechen am Glas, Strahl reißt in Tropfen
-const FH = 8.5, RHO0 = 4, FK = 0.016, FKN = 0.033, NEG = 0.2, CL = 0.3, FG = 900 / 14400, VISC = 0.06, VMAX = 3.2;
-const LINE = 2.2, STEP = 3;                    // halbe Liniendicke (Kollision), Abstand der Linienpunkte
+const FH = 8.5, RHO0 = 4, FK = 0.016, FKN = 0.033, NEG = 0.2, CL = 0.3, ITER = 1, XS = 0.05, FG = 900 / 14400, VISC = 0.06, VMAX = 3.2;
+const LINE = 2.2, STEP = 3, LPAD = 1.6;   // LPAD: Tinte bleibt sichtbar ÜBER dem Strich (gezeichnete Tinte ist etwas breiter als die Tropfen)                    // halbe Liniendicke (Kollision), Abstand der Linienpunkte
 const NAMES = ['Klecksweg', 'Tintenfall', 'Federkiel', 'Löschblatt', 'Füllerbahn', 'Tropfenpfad', 'Kleckserei', 'Patronenpass', 'Schreibtischtal', 'Heftrand'];
 const BOOKC = ['#2f7cf6', '#e0483e', '#2fbf71', '#a46bff', '#ff9a3c', '#21b8c9'];
 
@@ -135,7 +135,7 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
     const GC = 40, GX = Math.ceil(TW / GC) + 2, GY = Math.ceil((TH + 200) / GC) + 2;
     function buildGrid() {
       const all = fixed.map((s) => [...s, PR]);
-      strokes.forEach((s) => { for (let i = 1; i < s.pts.length; i++) all.push([s.pts[i - 1][0], s.pts[i - 1][1], s.pts[i][0], s.pts[i][1], PR + LINE]); });
+      strokes.forEach((s) => { for (let i = 1; i < s.pts.length; i++) all.push([s.pts[i - 1][0], s.pts[i - 1][1], s.pts[i][0], s.pts[i][1], PR + LINE + LPAD]); });
       segGrid = Array.from({ length: GX * GY }, () => []);
       for (const s of all) {
         const m = s[4] + 2, x0 = Math.floor((Math.min(s[0], s[2]) - m) / GC) + 1, x1 = Math.floor((Math.max(s[0], s[2]) + m) / GC) + 1;
@@ -228,16 +228,20 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
         const a = drops[i]; if (a.out) continue;
         near(i, (j) => { if (j < i) return; const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return;
           const q = 1 - r / FH, nx = dx / r, ny = dy / r, u = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-          if (u > 0) { const I = q * VISC * u * 0.5; a.vx -= I * nx; a.vy -= I * ny; b.vx += I * nx; b.vy += I * ny; } });
+          if (u > 0) { const I = q * VISC * u * 0.5; a.vx -= I * nx; a.vy -= I * ny; b.vx += I * nx; b.vy += I * ny; }
+          // XSPH: Nachbarn gleichen ihre Geschwindigkeit an → ruhiges, zusammenhängendes Fließen, kein Zittern im Glas
+          const xs = XS * q, ex = (b.vx - a.vx) * xs, ey = (b.vy - a.vy) * xs; a.vx += ex; a.vy += ey; b.vx -= ex; b.vy -= ey; });
       }
       for (const d of drops) { if (d.out) continue; d.px = d.x; d.py = d.y; d.x += d.vx; d.y += d.vy; d.ay = d.y; }
-      buildHash();
-      for (let i = 0; i < drops.length; i++) {   // Dichte ausgleichen = Wasser drückt sich auseinander, fließt und wird flach
-        const a = drops[i]; if (a.out) continue; let rho = 0, rhoN = 0; const nb = [];
-        near(i, (j) => { const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return; const q = 1 - r / FH; rho += q * q; rhoN += q * q * q; nb.push(b, dx / r, dy / r, q); });
-        const pr = FK * Math.max(rho - RHO0, -NEG), prN = FKN * rhoN; let mx = 0, my = 0;
-        for (let k = 0; k < nb.length; k += 4) { const b = nb[k], nx = nb[k + 1], ny = nb[k + 2], q = nb[k + 3], D = (pr * q + prN * q * q) * 0.5; b.x += nx * D; b.y += ny * D; mx -= nx * D; my -= ny * D; }
-        a.x += mx; a.y += my;
+      for (let it = 0; it < ITER; it++) {   // mehrmals ausgleichen → Wasser lässt sich kaum zusammendrücken
+        buildHash();
+        for (let i = 0; i < drops.length; i++) {   // Dichte ausgleichen = Wasser drückt sich auseinander, fließt und wird flach
+          const a = drops[i]; if (a.out) continue; let rho = 0, rhoN = 0; const nb = [];
+          near(i, (j) => { const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return; const q = 1 - r / FH; rho += q * q; rhoN += q * q * q; nb.push(b, dx / r, dy / r, q); });
+          const pr = FK * Math.max(rho - RHO0, -NEG), prN = FKN * rhoN; let mx = 0, my = 0;
+          for (let k = 0; k < nb.length; k += 4) { const b = nb[k], nx = nb[k + 1], ny = nb[k + 2], q = nb[k + 3], D = (pr * q + prN * q * q) * 0.5; b.x += nx * D; b.y += ny * D; mx -= nx * D; my -= ny * D; }
+          a.x += mx; a.y += my;
+        }
       }
       for (const d of drops) {
         if (d.out) continue;
@@ -323,12 +327,6 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
       // Glas
       x.fillStyle = dark ? 'rgba(160,200,255,.14)' : 'rgba(120,170,230,.16)';
       x.beginPath(); x.moveTo(cx - CW2 - SW, ct); x.lineTo(cx - CW2, cb); x.lineTo(cx + CW2, cb); x.lineTo(cx + CW2 + SW, ct); x.closePath(); x.fill();
-      // gemalte Linien (genau so dick wie bei der Kollision)
-      x.lineCap = 'round'; x.lineJoin = 'round';
-      strokes.forEach((s) => {
-        x.strokeStyle = K > 1 ? shade(TP[s.o].color, dark ? 0.2 : -0.25) : dark ? '#dfe4ee' : '#2b2f3a'; x.lineWidth = LINE * 2; x.beginPath();
-        s.pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke();
-      });
       if (hover && mode === 'draw') { x.fillStyle = TP[cp].color; x.beginPath(); x.arc(hover[0], hover[1], LINE + 1, 0, Math.PI * 2); x.fill(); }
       // Tinte: weiche Tropfen, die zu einer Fläche verschmelzen
       if (drops.length) {
@@ -341,6 +339,12 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
         for (let o = 0; o < K; o++) drawLiquid(o);
         x.restore();
       }
+      // gemalte Linien über der Tinte → Tinte liegt sichtbar auf dem Strich, nie darunter
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      strokes.forEach((s) => {
+        x.strokeStyle = K > 1 ? shade(TP[s.o].color, dark ? 0.2 : -0.25) : dark ? '#dfe4ee' : '#2b2f3a'; x.lineWidth = LINE * 2; x.beginPath();
+        s.pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke();
+      });
       // Glas-Umriss über der Tinte → Wasser sitzt im Glas
       x.strokeStyle = ink; x.lineWidth = 3; x.lineCap = 'round';
       glassSegs.forEach((s, i) => pline(x, s[0], s[1], s[2], s[3], 90 + i, 0.6));
