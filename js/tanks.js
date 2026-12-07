@@ -671,6 +671,24 @@ export function battle(fx, cfg) {
     // Lenkrakete mit dem Finger steuern: solange eine eigene Lenkrakete fliegt, folgt sie dem Finger
     let steer = null;
     const steerable = () => phase === 'fly' && shells.some((s) => !s.dead && s.w.home && s.o && !s.o.cpu);
+    // ---------- Cheat-Menü (A + D gleichzeitig): Wasser, Lava, Kisten per Tippen ins Feld (nicht online) ----------
+    let cheat = null, cheatEl = null;
+    function toggleCheat() {
+      if (cfg.net) { pop(cur().x, cur().y - 80, 'Cheats gehen online nicht', ink); return; }
+      if (cheatEl) { cheatEl.remove(); cheatEl = null; cheat = null; return; }
+      const mk2 = (id, txt) => { const b = h('button', { text: txt, style: { padding: '6px 10px', borderRadius: '10px', border: '1px solid rgba(0,0,0,.2)', font: `600 14px ${FONT}`, cursor: 'pointer' } }); b.onclick = () => { cheat = cheat === id ? null : id; paintC(); }; b.dataset.id = id; return b; };
+      const close = h('button', { text: '✕', style: { padding: '6px 10px', borderRadius: '10px', border: '1px solid rgba(0,0,0,.2)', cursor: 'pointer' } }); close.onclick = () => toggleCheat();
+      cheatEl = h('div.tkcheat', { style: { position: 'absolute', left: '8px', top: '8px', zIndex: 5, display: 'flex', gap: '6px', alignItems: 'center', padding: '6px 8px', borderRadius: '12px', background: dark ? 'rgba(30,32,40,.92)' : 'rgba(255,255,255,.94)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', font: `600 13px ${FONT}`, color: ink } },
+        h('span', { text: 'Cheats:' }), mk2('water', 'Wasser'), mk2('lava', 'Lava'), mk2('crate', 'Kiste'), close);
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.append(cheatEl); paintC();
+    }
+    function paintC() { if (cheatEl) cheatEl.querySelectorAll('button[data-id]').forEach((b) => { const on = b.dataset.id === cheat; b.style.background = on ? '#4f7cff' : ''; b.style.color = on ? '#fff' : ''; }); }
+    C.cv.addEventListener('pointerdown', (e) => {
+      if (!cheat || isPalm(e)) return; e.preventDefault(); e.stopImmediatePropagation();
+      const [px] = toW(e);
+      if (cheat === 'water') addWater(px, 320); else if (cheat === 'lava') addLava(px, 320); else dropCrate(px);
+    }, true);
     C.cv.addEventListener('pointerdown', (e) => { if (steerable() && !isPalm(e)) { steer = { id: e.pointerId, p: toW(e) }; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     C.cv.addEventListener('pointermove', (e) => { if (steer && steer.id === e.pointerId) { steer.p = toW(e); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     const steerEnd = (e) => { if (steer && steer.id === e.pointerId) { steer = null; e.stopImmediatePropagation(); } };
@@ -699,7 +717,7 @@ export function battle(fx, cfg) {
     function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy, lo = angLo(t); let a0 = Math.atan2(lo < 0 ? dy : Math.max(0, dy), dx) * 180 / Math.PI; if (a0 < -90) a0 += 360; t.ang = clamp(Math.round(a0), lo, 180 - lo); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
     const onKey = (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
-      if (e.code === 'KeyA' || e.code === 'KeyD') { if (e.code === 'KeyA') keyL = e.type === 'keydown' ? 1 : 0; else keyR = e.type === 'keydown' ? 1 : 0; e.preventDefault(); return; }
+      if (e.code === 'KeyA' || e.code === 'KeyD') { if (e.code === 'KeyA') keyL = e.type === 'keydown' ? 1 : 0; else keyR = e.type === 'keydown' ? 1 : 0; e.preventDefault(); if (e.type === 'keydown' && !e.repeat && keyL && keyR) toggleCheat(); return; }
       if (e.type !== 'keydown' || !canAct()) return; const t = cur();
       if (e.code === 'ArrowLeft') t.ang = Math.min(180 - angLo(t), t.ang + 1); else if (e.code === 'ArrowRight') t.ang = Math.max(angLo(t), t.ang - 1);
       else if (e.code === 'ArrowUp') t.pow = Math.min(100, t.pow + 1); else if (e.code === 'ArrowDown') t.pow = Math.max(10, t.pow - 1);
@@ -768,12 +786,12 @@ export function battle(fx, cfg) {
       if (mode.id === 'crates') { addScore(t, 30 * mul); txt += ` · +${30 * mul}`; }
       pop(c.x, c.y - 50, txt, t.p.color); syncCtrl();
     }
-    function dropCrate() {
+    function dropCrate(atX = null) {
       const pool = arsenal.filter((id) => id !== 'ball');
       const kinds = mode.coop ? ['b:shield', 'b:shield', 'b:hp', 'b:hp', 'b:dmg', 'b:team', 'hp', 'e:0', 'e:1', 'e:2', 'e:3', 'e:4', ...pool.slice(0, 4).map((id) => 'w:' + id)] : ['hp', 'hp', 'e:0', 'e:1', 'e:2', 'e:3', 'e:4', ...pool.map((id) => 'w:' + id)];   // Bosskampf: viele Buff-Kisten
       const roll = R(), boost = mode.id === 'crates' ? 1.7 : 1;
       const tier = roll < 0.07 * boost ? 'gold' : roll < 0.25 * boost ? 'epic' : 'normal';
-      let cx = 0; for (let k = 0; k < 30; k++) { cx = 80 + R() * (TW - 160); if (T.every((t) => Math.abs(t.x - cx) > 70) && dryAt(cx, 20)) break; }
+      let cx = 0; if (atX != null) cx = clamp(atX, 20, TW - 20); else for (let k = 0; k < 30; k++) { cx = 80 + R() * (TW - 160); if (T.every((t) => Math.abs(t.x - cx) > 70) && dryAt(cx, 20)) break; }
       crates.push({ x: cx, y: -30, fall: true, kind: tier === 'normal' ? kinds[(R() * kinds.length) | 0] : tier, tier, sway: R() * 6 });
       msg = tier === 'gold' ? 'Goldene Kiste!' : tier === 'epic' ? 'Epische Kiste!' : crates[crates.length - 1].kind.startsWith('b:') ? 'Buff-Kiste!' : 'Nachschub-Kiste!'; msgT = tier === 'normal' ? 1.1 : 1.6;
     }
