@@ -10,7 +10,7 @@ const AP = 4.7, SL = 0.055, RIM = 16;   // Fläche pro Teilchen, Schräge der Gl
 const NP = 720, PR = 2, EMIT = 390;             // Teilchen, Kollisionsradius, Teilchen pro Sekunde (viele kleine = feiner Strahl)
 // Wasser-Physik: Double-Density-Relaxation (Clavet 2005). 1 Schritt = 1/120 s, Längen in Welt-Einheiten.
 // NEG: wenig Zusammenkleben (Wasser statt Schleim) → flache Oberfläche, kaum Hochkriechen am Glas, Strahl reißt in Tropfen
-const FH = 8.5, RHO0 = 4, FK = 0.016, FKN = 0.033, NEG = 0.2, CL = 0.3, ITER = 1, XS = 0.05, FG = 900 / 14400, VISC = 0.06, VMAX = 3.2;
+const FH = 8.5, RHO0 = 4, FK = 0.016, FKN = 0.033, NEG = 0.2, CL = 0.3, ITER = 1, XS = 0.02, FG = 900 / 14400, VISC = 0.02, VMAX = 3.2;
 const LINE = 2.2, STEP = 3, LPAD = 1.6;   // LPAD: Tinte bleibt sichtbar ÜBER dem Strich (gezeichnete Tinte ist etwas breiter als die Tropfen)                    // halbe Liniendicke (Kollision), Abstand der Linienpunkte
 const NAMES = ['Klecksweg', 'Tintenfall', 'Federkiel', 'Löschblatt', 'Füllerbahn', 'Tropfenpfad', 'Kleckserei', 'Patronenpass', 'Schreibtischtal', 'Heftrand'];
 const BOOKC = ['#2f7cf6', '#e0483e', '#2fbf71', '#a46bff', '#ff9a3c', '#21b8c9'];
