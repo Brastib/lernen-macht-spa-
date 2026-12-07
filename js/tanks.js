@@ -64,7 +64,7 @@ export function battle(fx, cfg) {
     const GC = 3, GW = Math.ceil(TW / GC), GH = Math.ceil((TH + 40) / GC), G = new Uint8Array(GW * GH), GV = new Uint8Array(GW * GH), gTop = new Int16Array(GW).fill(GH), wTop = new Int16Array(GW).fill(GH);
     const WAT = 5, DIRT = 6, STONE = 7, STEEL = 8, LAV = 9;   // 9 = Lava (fließt wie Wasser, nur langsam)
     const LSLOW = 0.16;     // 5 = Wasser (1-4 = Sandkörner), 6 = gebaute Erde, 7 = Stein, 8 = Stahl (fallen nicht; Stein/Stahl halten Explosionen aus)
-    const WP = [], WPMAX = 1600, WH = 11.5, WRHO0 = 4, WK = 0.022, WKN = 0.046, WNEG = 0.2, WG = 900 / 14400, WVISC = 0.02, WPXS = 0.02, WVMAX = 2.3;
+    const WP = [], WPMAX = 1600, WH = 11.5, WRHO0 = 4, WK = 0.022, WKN = 0.046, WNEG = 0.6, WG = 900 / 14400, WVISC = 0.02, WPXS = 0.05, WVMAX = 2.3;
     const wHash = new Map(); let wpOn = false;
     const isS = (id) => { const v = G[id]; return v > 0 && v !== WAT && v !== LAV; };
     const CHK = 8, NCH = Math.ceil(GW / CHK), gAct = new Uint8Array(NCH), gNext = new Uint8Array(NCH);
@@ -1533,12 +1533,28 @@ export function battle(fx, cfg) {
     }
     // alle Teilchen sofort als Zellen ablegen (vor dem Speichern)
     function wpFlush() { for (const a of WP) wpSettle(a); WP.length = 0; wpOn = false; }
+    // Teilchen als zusammenhängende Pixel-Wassermasse zeichnen: jedes Teilchen färbt seine Zelle und die Nachbarn an,
+    // Zellen mit genug Anteil werden Wasser → keine einzelnen Punkte, sondern eine geschlossene Fläche (gleiche Farben wie Pfützen)
+    let wpGrid = null; const wpCells = [];
     function drawWP() {
       if (!WP.length) return;
-      x.fillStyle = dark ? 'rgba(79,159,232,.9)' : 'rgba(92,180,244,.9)';
-      for (const a of WP) { const gx = Math.floor(a.x / GC) * GC, gy = Math.floor(a.y / GC) * GC; x.fillRect(gx - 1, gy - 1, GC + 2, GC + 2); }
-      x.fillStyle = dark ? 'rgba(200,230,255,.55)' : 'rgba(235,248,255,.8)';   // helle Spritzer-Kanten bei schnellen Tropfen
-      for (const a of WP) if (Math.abs(a.vx) + Math.abs(a.vy) > 1.6) { const gx = Math.floor(a.x / GC) * GC, gy = Math.floor(a.y / GC) * GC; x.fillRect(gx, gy - 1, GC, 1.5); }
+      if (!wpGrid) wpGrid = new Float32Array(GW * GH);
+      for (const k of wpCells) wpGrid[k] = 0; wpCells.length = 0;
+      for (const a of WP) {
+        const gx = (a.x / GC) | 0, gy = (a.y / GC) | 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          const cx = gx + ox, cy = gy + oy; if (cx < 0 || cx >= GW || cy < 0 || cy >= GH) continue;
+          const k = cy * GW + cx, w = ox === 0 && oy === 0 ? 1 : ox === 0 || oy === 0 ? 0.45 : 0.25;
+          if (!wpGrid[k]) wpCells.push(k); wpGrid[k] += w;
+        }
+      }
+      const body = dark ? 'rgba(44,122,200,.88)' : 'rgba(58,144,224,.86)', top = dark ? 'rgba(79,159,232,.9)' : 'rgba(92,180,244,.88)', gl = dark ? 'rgba(168,217,255,.9)' : 'rgba(196,238,255,.95)';
+      for (const k of wpCells) {
+        if (wpGrid[k] < 0.9) continue; const gx = k % GW, gy = (k / GW) | 0;
+        if (rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; const v = G[k]; if (v && v !== WAT) continue;
+        const upW = gy > 0 && (wpGrid[k - GW] >= 0.9 || G[k - GW] === WAT);
+        x.fillStyle = upW ? body : (gx + gy) % 11 === 0 ? gl : top; x.fillRect(gx * GC, gy * GC, GC, GC);
+      }
     }
     function grainStep(dt) {
       gParts = 0; for (const q of parts) if (q.kind === 'grain') gParts++;
