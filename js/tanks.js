@@ -3475,7 +3475,7 @@ export function battle(fx, cfg) {
       x.save();
       if (b.leg && k < 0.8) { x.save(); x.globalCompositeOperation = 'lighter'; const q = k / 0.8; x.strokeStyle = rgba(b.leg, 0.9 * (1 - q)); x.lineWidth = 14 * (1 - q) + 2; x.beginPath(); x.arc(b.x, b.y, r * (0.5 + q * 2.6), 0, Math.PI * 2); x.stroke(); x.lineWidth = 3; for (let j = 0; j < 14; j++) { const an = j / 14 * Math.PI * 2 + b.x * 0.01, r0 = r * (0.4 + q), r1 = r * (1 + q * 2.4); x.beginPath(); x.moveTo(b.x + Math.cos(an) * r0, b.y + Math.sin(an) * r0); x.lineTo(b.x + Math.cos(an) * r1, b.y + Math.sin(an) * r1); x.stroke(); } x.restore(); }
       // Pixel-Explosion aus Einzelteilen: beim ersten Bild Feuerfetzen losschicken, jeder mit eigener Richtung, Größe und Windempfindlichkeit
-      if (!b.fs) { b.fs = 1; const n = Math.min(90, 24 + (r / 1.5) | 0);
+      if (!b.fs) { b.fs = 1; gasBlob(b.x, b.y - r * 0.15, r * 0.6, GASF, 0.95, 18, 26); gasBlob(b.x, b.y - r * 0.35, r * 0.9, GASS, 0.5, 260, 240); const n = Math.min(30, 8 + (r / 4) | 0);
         for (let m = 0; m < n; m++) { const a = Math.random() * Math.PI * 2, sp = (25 + Math.random() * Math.random() * 190) * Math.min(1.9, r / 42);
           parts.push({ x: b.x + Math.cos(a) * r * 0.15, y: b.y + Math.sin(a) * r * 0.15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8 - 30, t: 0, life: 0.5 + Math.random() * 0.6, kind: 'fire', sz: 1 + ((Math.random() * 3) | 0) }); } }
       // kurzer heller Blitz in der Mitte (Pixel)
@@ -3485,6 +3485,60 @@ export function battle(fx, cfg) {
       if (k < 0.5) { const q = k / 0.5, rr = r * (0.4 + q * 1.5), al = 0.8 * (1 - q) ** 2; x.fillStyle = b.ring ? `rgba(255,107,90,${al})` : `rgba(255,255,255,${al})`;
         const n = Math.max(12, Math.round(rr * 2 * Math.PI / GC)); for (let m = 0; m < n; m++) { const a = m / n * Math.PI * 2; x.fillRect(Math.floor((b.x + Math.cos(a) * rr) / GC) * GC, Math.floor((b.y + Math.sin(a) * rr) / GC) * GC, GC, GC); } }
       x.restore();
+    }
+    // ---------- Gas wie in Sandbox-Spielen: Feuer, Rauch und Dampf als Pixel-Zellen im Raster ----------
+    // Jede Zelle steigt auf (Feuer schnell, Dampf mittel, Rauch langsam), weicht schräg und seitlich aus, wenn oben etwas ist,
+    // wird im Freien vom Wind verweht und löst sich langsam auf. Feuer brennt kurz und wird zu Rauch. Fels, Erde und Wasser
+    // sind fest → Gas staut sich unter Höhlendecken und kriecht an ihnen entlang, nichts glitcht durch.
+    const GASF = 1, GASS = 2, GASD = 3;   // Feuer, Rauch, Dampf
+    const gasT = new Uint8Array(GW * GH), gasL = new Uint16Array(GW * GH); let gasA = [], gasAcc = 0;
+    const gasBlocked = (gx, gy) => gx < 0 || gx >= GW || gy >= GH || (gy >= 0 && (G[gy * GW + gx] || gasT[gy * GW + gx] || rockAt(gx * GC + 1.5, gy * GC + 1.5)));
+    function gasAdd(px, py, type, life) {
+      const gx = Math.floor(px / GC), gy = Math.floor(py / GC); if (gy < 0 || gasA.length > 5000 || gasBlocked(gx, gy)) return false;
+      const k = gy * GW + gx; gasT[k] = type; gasL[k] = life; gasA.push(k); return true;
+    }
+    function gasBlob(px, py, rad, type, fill, lifeMin, lifeVar) {
+      const n = Math.ceil(rad / GC), cx = Math.floor(px / GC), cy = Math.floor(py / GC);
+      for (let oy = -n; oy <= n; oy++) for (let ox = -n; ox <= n; ox++) { if ((ox * ox + oy * oy) * GC * GC > rad * rad || Math.random() > fill) continue; gasAdd((cx + ox) * GC + 1.5, (cy + oy) * GC + 1.5, type, lifeMin + ((Math.random() * lifeVar) | 0)); }
+    }
+    function gasTick() {
+      const next = [], wdir = wind > 0.5 ? 1 : wind < -0.5 ? -1 : 0, wp = Math.min(0.7, Math.abs(wind) / 30);
+      // von oben nach unten abarbeiten, damit eine Zelle pro Takt nur einmal zieht
+      gasA.sort((a, b) => a - b);
+      for (const k of gasA) {
+        const t = gasT[k]; if (!t) continue;
+        let L = gasL[k] - 1; const gx = k % GW, gy = (k / GW) | 0;
+        if (L <= 0) { if (t === GASF && Math.random() < 0.7) { gasT[k] = GASS; gasL[k] = 240 + ((Math.random() * 240) | 0); next.push(k); } else gasT[k] = 0; continue; }
+        if (t !== GASF && L < 60 && Math.random() < 0.03) { gasT[k] = 0; continue; }   // löst sich auf (Löcher am Rand)
+        gasL[k] = L;
+        const up = t === GASF ? 0.55 : t === GASD ? 0.32 : 0.2; let nx = gx, ny = gy;
+        const open = gy * GC < gAt(gx * GC + 1.5) - 2;   // im Freien (über dem Boden) weht Wind
+        if (open && wdir && Math.random() < wp && !gasBlocked(gx + wdir, gy)) nx = gx + wdir;
+        else if (Math.random() < up) {
+          const d = Math.random() < 0.5 ? -1 : 1;
+          if (gy - 1 < 0) { gasT[k] = 0; continue; }
+          if (!gasBlocked(gx, gy - 1) && Math.random() > 0.1) ny = gy - 1;
+          else if (!gasBlocked(gx + d, gy - 1)) { nx = gx + d; ny = gy - 1; }
+          else if (!gasBlocked(gx - d, gy - 1)) { nx = gx - d; ny = gy - 1; }
+          else if (!gasBlocked(gx + d, gy)) nx = gx + d;   // unter einer Decke: seitlich weiterkriechen
+          else if (!gasBlocked(gx - d, gy)) nx = gx - d;
+        } else if (Math.random() < 0.12) { const d = Math.random() < 0.5 ? -1 : 1; if (!gasBlocked(gx + d, gy)) nx = gx + d; }   // wabern
+        if (nx !== gx || ny !== gy) { const nk = ny * GW + nx; gasT[nk] = t; gasL[nk] = L; gasT[k] = 0; next.push(nk); } else next.push(k);
+      }
+      gasA = next;
+    }
+    function gasStep(dt) { if (!gasA.length) return; gasAcc = Math.min(gasAcc + dt, 0.1); while (gasAcc >= 1 / 60) { gasAcc -= 1 / 60; gasTick(); } }
+    function drawGas() {
+      if (!gasA.length) return;
+      const P = {}, E = 0.3, tick = (performance.now() / 70) | 0;
+      for (const k of gasA) {
+        const t = gasT[k]; if (!t) continue; const L = gasL[k], gx = k % GW, gy = (k / GW) | 0; let c;
+        if (t === GASF) { const f = (L + gHash(gx + tick, gy)) % 7; c = L > 22 ? (f < 2 ? '255,248,214,1' : '255,209,102,1') : L > 12 ? (f < 2 ? '255,209,102,1' : '255,138,30,1') : L > 5 ? '224,64,26,1' : '120,36,20,.9'; }
+        else if (t === GASD) c = L > 90 ? (dark ? '232,238,246,.75' : '255,255,255,.8') : L > 40 ? (dark ? '200,210,224,.55' : '236,242,248,.6') : (dark ? '170,180,196,.35' : '220,228,238,.38');
+        else { const hq = gHash(gx, gy) === 1; c = L > 160 ? (hq ? (dark ? '86,88,98,.8' : '70,70,76,.78') : dark ? '104,108,120,.78' : '92,92,98,.75') : L > 70 ? (hq ? (dark ? '120,124,138,.6' : '110,110,116,.58') : dark ? '138,142,156,.55' : '128,128,134,.55') : (dark ? '150,154,168,.32' : '150,150,156,.32'); }
+        (P[c] || (P[c] = new Path2D())).rect(gx * GC - E, gy * GC - E, GC + 2 * E, GC + 2 * E);
+      }
+      for (const c in P) { x.fillStyle = `rgba(${c})`; x.fill(P[c]); }
     }
     // ---------- Einzelteile der Explosion: jedes Stück hat eigene Physik ----------
     // Wind wirkt nur im Freien (in Höhlen und unter Überhängen kaum), jedes Teil reagiert etwas anders darauf (q.wk).
@@ -3507,6 +3561,8 @@ export function battle(fx, cfg) {
       q.t += dt; const K = q.kind;
       if (q.wk == null) q.wk = 0.6 + Math.random() * 0.8;
       if (K === 'smoke' || K === 'steam') {
+        // Rauch/Dampf wird zu Gas-Zellen im Raster (Sandbox-Gas)
+        if (!q.kid) { const rr = Math.max(GC, (q.r || 4) * 0.9); gasBlob(q.x, q.y, rr, K === 'steam' ? GASD : GASS, 0.9, K === 'steam' ? 120 : 240, K === 'steam' ? 100 : 240); q.t = q.life; return; }
         if (!q.lv) {
           q.lv = 1; q.life *= K === 'steam' ? 1.2 : 1.7;
           // große Wolke → viele einzelne Rauch-Fetzen, jeder mit eigener Bahn, eigenem Auftrieb und Windgefühl
@@ -3821,6 +3877,7 @@ export function battle(fx, cfg) {
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
       for (const q of parts) partStep(q, dt);
+      gasStep(dt);
       parts = parts.filter((q) => q.t < q.life); if (parts.length > 1400) parts.splice(0, parts.length - 1400);
       pops.forEach((q) => { q.t += dt; }); pops = pops.filter((q) => q.t < 1.6);
       beams.forEach((b) => { b.t += dt; }); beams = beams.filter((b) => b.t < 0.6);
@@ -3946,6 +4003,7 @@ export function battle(fx, cfg) {
       }
       for (const b of beams) { const a = 1 - b.t / 0.6; x.strokeStyle = b.c; x.globalAlpha = a * 0.35; x.lineWidth = b.wide ? 90 : 12; x.beginPath(); x.moveTo(b.x0, b.y0); x.lineTo(b.x1, b.y1); x.stroke(); x.globalAlpha = a; x.lineWidth = b.wide ? 26 : 3; x.strokeStyle = '#fff'; x.stroke(); x.globalAlpha = 1; }
       for (const b of bolts) { const a = 1 - b.t / 0.5; x.strokeStyle = '#ffe27a'; x.globalAlpha = a * 0.4; x.lineWidth = 12; x.beginPath(); b.pts.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); x.globalAlpha = a; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.globalAlpha = 1; }
+      drawGas();
       if (booms.length || parts.length) pix(() => { booms.forEach(drawBoom); drawParts(); }, booms.length ? 'band' : false);   // Pixel-Explosionen
       drawWeather(tm, dt);
       drawVignette(x, camX, 0, VW, TH, mood);
