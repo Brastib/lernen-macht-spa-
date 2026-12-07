@@ -1550,7 +1550,7 @@ export function battle(fx, cfg) {
           if (!wpGrid[k]) wpCells.push(k); wpGrid[k] += w;
         }
       }
-      const body = dark ? 'rgba(44,122,200,.88)' : 'rgba(58,144,224,.86)', top = dark ? 'rgba(79,159,232,.9)' : 'rgba(92,180,244,.88)', gl = dark ? 'rgba(168,217,255,.9)' : 'rgba(196,238,255,.95)';
+      const body = dark ? 'rgb(44,122,200)' : 'rgb(58,144,224)', top = dark ? 'rgb(79,159,232)' : 'rgb(92,180,244)', gl = dark ? 'rgb(168,217,255)' : 'rgb(196,238,255)';   // deckend: Hintergrund (Höhlenwand/Himmel) färbt das Wasser nicht
       const pB = new Path2D(), pT = new Path2D(), pG = new Path2D(), E = 0.35;   // je Farbe ein Pfad → keine doppelt deckenden Kanten, keine Gitterlinien
       const colHas = new Int16Array(GW).fill(GH);   // höchste Teilchen-Zelle je Spalte
       for (const k of wpCells) {
@@ -1622,7 +1622,7 @@ export function battle(fx, cfg) {
       a0 = Math.max(0, a0); a1 = Math.min(GW - 1, a1); b0 = Math.max(0, b0); b1 = Math.min(GH - 1, b1); if (a1 < a0 || b1 < b0) return;
       if (!wCan) { wCan = document.createElement('canvas'); wCan.width = GW; wCan.height = GH; wCtx = wCan.getContext('2d'); }
       const w = a1 - a0 + 1, h = b1 - b0 + 1, img = gCtx.createImageData(w, h), u = new Uint32Array(img.data.buffer), wy = waterY;
-      const wimg = wCtx.createImageData(w, h), wu = new Uint32Array(wimg.data.buffer), WC = dark ? [0xe0e8a24f, 0xd8c87a2c, 0xe0a0581c, 0xf0ffd9a8, 0xe8884816, 0xf0703a10] : [0xd0f4b45c, 0xd8e0903a, 0xe0c0742a, 0xf0ffeec4, 0xe8a85a1e, 0xf0904814];   // ABGR: Oberfläche, flach, tief, Glanz, sehr tief, Meeresgrund
+      const wimg = wCtx.createImageData(w, h), wu = new Uint32Array(wimg.data.buffer), WC = dark ? [0xffe8a24f, 0xffc87a2c, 0xffa0581c, 0xffffd9a8, 0xff884816, 0xff703a10] : [0xfff4b45c, 0xffe0903a, 0xffc0742a, 0xffffeec4, 0xffa85a1e, 0xff904814];   // ABGR: Oberfläche, flach, tief, Glanz, sehr tief, Meeresgrund
       for (let gy = b0; gy <= b1; gy++) {
         const row = gy * GW, o = (gy - b0) * w, wet = gy * GC > wy ? 16 : 0;
         for (let gx = a0; gx <= a1; gx++) {
