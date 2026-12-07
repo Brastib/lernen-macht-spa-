@@ -225,14 +225,14 @@ export function rogue(fx, cfg) {
 
     // ---------- Explosionen ----------
     function boomFx(px, py, r, small) {
-      const n = Math.min(60, 10 + r / 3);
-      parts.push({ k: 'flash', x: px, y: py, l: 0.16, m: 0.16, s: r * 2.6 });
+      const n = Math.min(28, 6 + r / 5) * (parts.length > 500 ? 0.4 : 1);   // ruhiger: weniger Partikel
+      parts.push({ k: 'flash', x: px, y: py, l: 0.12, m: 0.12, s: r * 1.9 });
       parts.push({ k: 'ring', x: px, y: py, l: 0.4, m: 0.4, s: r * 1.9, c: '#ffe2a8' });
       for (let k = 0; k < n; k++) { const a = rand() * 6.28, sp = rand() * r * 5; parts.push({ k: 'fire', x: px + Math.cos(a) * r * 0.3, y: py + Math.sin(a) * r * 0.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, l: 0.35 + rand() * 0.4, m: 0.75, s: r * (0.25 + rand() * 0.35) }); }
       for (let k = 0; k < n * 0.5; k++) { const a = rand() * 6.28, sp = rand() * r * 2; parts.push({ k: 'smoke', x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, l: 0.9 + rand() * 1.1, m: 2, s: r * (0.3 + rand() * 0.4) }); }
       for (let k = 0; k < n * 0.8; k++) { const a = rand() * 6.28, sp = 200 + rand() * r * 9; parts.push({ k: 'spark', x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 0.25 + rand() * 0.45, m: 0.7, c: rand() < 0.5 ? '#fff3c4' : '#ffb347' }); }
       if (!small) for (let k = 0; k < n * 0.4; k++) { const a = Math.PI + rand() * Math.PI, sp = 150 + rand() * r * 6; parts.push({ k: 'chunk', x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 1.4, m: 1.4, s: 2 + rand() * 4, rot: rand() * 6, c: mix(mood.mtn[2], '#5a3a28', 0.5) }); }
-      shake = Math.max(shake, Math.min(22, r / 5));
+      shake = Math.max(shake, Math.min(9, r / 10));
     }
     function boom(px, py, o, dmg, r, opt = {}) {
       const os = o ? o.s : null, shot = opt.kind === 'shot' && !opt.mini && !opt.after;
@@ -241,7 +241,7 @@ export function rogue(fx, cfg) {
       if (scorch.length > 70) scorch.shift();
       scorch.push([px, py, r * 1.15]);
       boomFx(px, py, r);
-      if (r > 90) for (let k = 0; k < 4; k++) later.push({ t: 0.08 + rand() * 0.3, f: () => boomFx(px + (rand() - 0.5) * r * 1.2, py + (rand() - 0.7) * r * 0.8, r * (0.3 + rand() * 0.25), true) });
+      if (r > 130) for (let k = 0; k < 2; k++) later.push({ t: 0.08 + rand() * 0.3, f: () => boomFx(px + (rand() - 0.5) * r * 1.2, py + (rand() - 0.7) * r * 0.8, r * (0.3 + rand() * 0.25), true) });
       if (dmg > 0 || opt.kind === 'death') for (const t of tanks) {
         if (t.dead) continue;
         const d = Math.hypot(t.x - px, cyOf(t) - py), rr = r + R(t);
@@ -254,7 +254,7 @@ export function rogue(fx, cfg) {
         if (os && os.frostBoom && !self) t.slowT = Math.max(t.slowT, 1.5 * os.frostBoom);
         let kn = (os ? os.knock : 1) * (opt.kind === 'death' ? 0.6 : 1) * Math.pow(0.3, t.s.anchor);
         if (os && os.suck && !self) kn *= -0.8;
-        const imp = (160 + Math.max(dmg, 20) * 7) * kn * k, ang = Math.atan2(cyOf(t) - py - 10, t.x - px);
+        const imp = (110 + Math.max(dmg, 20) * 4.5) * kn * k, ang = Math.atan2(cyOf(t) - py - 10, t.x - px);
         t.vx += Math.cos(ang) * imp; t.vy += Math.min(-120 * k * Math.abs(kn), Math.sin(ang) * imp - 140 * k * Math.abs(kn)); t.onG = false;
       }
       // Türme können zerstört werden
@@ -491,14 +491,14 @@ export function rogue(fx, cfg) {
       const tg = foes.reduce((a, b) => (Math.abs(b.x - t.x) < Math.abs(a.x - t.x) ? b : a));
       ai.t -= dt;
       if (ai.t <= 0) {
-        ai.t = 0.25 + rand() * 0.35;
+        ai.t = 0.35 + rand() * 0.45;
         const dx = tg.x - t.x, d = Math.abs(dx), close = t.s.ram || t.s.aura ? 60 : 0, want = (close ? 80 : 300) + (ai.want = ai.want || rand() * 260) * (close ? 0.2 : 1);
         ai.dir = d > want + 90 ? Math.sign(dx) : d < want - 130 ? -Math.sign(dx) : rand() < 0.45 ? 0 : rand() < 0.5 ? -1 : 1;
         if ((t.x < 80 && ai.dir < 0) || (t.x > W - 80 && ai.dir > 0)) ai.dir = -ai.dir;
-        ai.err = (rand() - 0.5) * [0, 18, 9, 3.5][lv] + (t.blindT > 0 ? (rand() - 0.5) * 50 : 0);
-        ai.jump = rand() < 0.04 * lv ? 0.2 : 0;
+        ai.err = (rand() - 0.5) * [0, 34, 20, 10, 6][lv] + (t.blindT > 0 ? (rand() - 0.5) * 50 : 0);
+        ai.jump = rand() < 0.025 * lv ? 0.2 : 0;
         // ausweichen: Kugel fliegt auf mich zu
-        for (const b of bullets) if (b.o !== t && Math.hypot(b.x - t.x, b.y - t.y) < 260 && (b.vx * (t.x - b.x) > 0) && rand() < 0.22 * lv) { ai.jump = 0.25; break; }
+        for (const b of bullets) if (b.o !== t && Math.hypot(b.x - t.x, b.y - t.y) < 260 && (b.vx * (t.x - b.x) > 0) && rand() < 0.08 * lv) { ai.jump = 0.25; break; }
       }
       inp.dir = ai.dir;
       if (ai.dir && gAt(t.x + ai.dir * 34) < t.y - 12) ai.jump = 0.3;
@@ -506,7 +506,8 @@ export function rogue(fx, cfg) {
       if (t.s.jet && t.y > cyOf(tg) + 160 && rand() < 0.02 * lv) ai.jump = 0.5;
       inp.aimTo = solveAim(t, tg) + ai.err;
       let d = inp.aimTo - t.ang; while (d > 180) d -= 360; while (d < -180) d += 360;
-      inp.fire = Math.abs(d) < 8 && roundT > 0.6 + (3 - lv) * 0.25 && !(t.s.cloak && t.cloaked && Math.abs(tg.x - t.x) > 500);
+      if (ai.rest > 0) ai.rest -= dt; else if (rand() < dt * 0.35) ai.rest = 0.6 + rand() * 0.9;   // Bots machen Feuerpausen
+      inp.fire = !(ai.rest > 0) && Math.abs(d) < 5 && roundT > 1.4 + (3 - lv) * 0.4 && !(t.s.cloak && t.cloaked && Math.abs(tg.x - t.x) > 500);
       return inp;
     }
 
@@ -648,7 +649,7 @@ export function rogue(fx, cfg) {
         else if (p.k === 'chunk') { p.vy += G * dt; p.rot += dt * 8; if (p.y > gAt(p.x) && p.vy > 0) { p.vy *= -0.35; p.vx *= 0.6; } }
         if (p.vx != null) { p.x += p.vx * dt; p.y += p.vy * dt; }
       }
-      if (parts.length > 1400) parts.splice(0, parts.length - 1400);
+      if (parts.length > 700) parts.splice(0, parts.length - 700);
       for (let i = bolts.length - 1; i >= 0; i--) { bolts[i].l -= dt; if (bolts[i].l <= 0) bolts.splice(i, 1); }
       for (let i = feed.length - 1; i >= 0; i--) { feed[i].l -= dt; if (feed[i].l <= 0) feed.splice(i, 1); }
       if (banner) { banner.l -= dt / Math.max(0.35, ts); if (banner.l <= 0) banner = null; }

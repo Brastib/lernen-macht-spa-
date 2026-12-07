@@ -196,6 +196,15 @@ export async function addFriend(code) {
   if (await goOnline()) { const c = connectTo(code, { k: 'f' }); if (c) c.__add = true; }
   return '';
 }
+// Mitspieler aus dem Raum (per Lobby-Code beigetreten) direkt als Freund speichern – mit echtem Namen
+export async function addFriendCard(card) {
+  if (!card || !card.code || card.code === myCode()) return 'Das geht nicht.';
+  if (friends().some((f) => f.code === card.code)) return 'Den hast du schon als Freund.';
+  upsertFriend({ code: card.code, name: card.name || 'Freund', color: card.color || '#8a8f98', av: card.av || '', sc: card.sc || { tr: 0 } }, true);
+  emit('friends');
+  if (await goOnline()) { const c = connectTo(card.code, { k: 'f' }); if (c) c.__add = true; }
+  return '';
+}
 // Der Link nimmt die Server-Adresse mit (nur der Teil vor .workers.dev), damit Freunde gleich die Verbindungshilfe haben
 export function inviteLink() {
   // s = „worker.konto“ (vor .workers.dev); alte Links mit nur „konto“ bedeuten spiele.konto
