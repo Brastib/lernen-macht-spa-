@@ -2,9 +2,9 @@
 // Jedes Spiel: run(fx, A, B) → Promise<{ w: 0|1|null, detail } | null bei Abbruch>
 import { FONT, isDark, inkOf, paper, pline, pcirc, hatch, shade, canvasBox, turnCard } from './sketch.js';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Gemeinsamer Rahmen: Canvas, Schleife, Abbruch. step(dt, now) → true = fertig
-function arena(fx, draw, step) {
+export function arena(fx, draw, step) {
   fx.stage.replaceChildren();
   const C = canvasBox(fx.stage);
   let last = performance.now(), raf = 0, done = false;
@@ -23,20 +23,20 @@ function arena(fx, draw, step) {
   }).then((r) => r);
 }
 // Zeiger auf dem Canvas in CSS-Pixeln
-function onPointer(cv, fn) {
+export function onPointer(cv, fn) {
   const at = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.addEventListener('pointerdown', (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } fn('down', ...at(e), e); });
   cv.addEventListener('pointermove', (e) => fn('move', ...at(e), e));
   cv.addEventListener('pointerup', (e) => fn('up', ...at(e), e));
   cv.addEventListener('pointercancel', (e) => fn('up', ...at(e), e));
 }
-function label(x, txt, cx, cy, size, col, align = 'center') { x.font = `700 ${size}px ${FONT}`; x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(txt, cx, cy); }
-function banner(x, cw, ch, txt, col, dark) {
+export function label(x, txt, cx, cy, size, col, align = 'center') { x.font = `700 ${size}px ${FONT}`; x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(txt, cx, cy); }
+export function banner(x, cw, ch, txt, col, dark) {
   x.save(); x.font = `800 ${Math.min(72, cw / 9)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 8; x.strokeStyle = dark ? '#1b1f28' : '#fbfaf5'; x.strokeText(txt, cw / 2, ch * 0.24); x.fillStyle = col; x.fillText(txt, cw / 2, ch * 0.24); x.restore();
 }
 // Countdown-Phase: liefert Text für die ersten 3 s
-const cdText = (t) => (t < 1 ? '3' : t < 2 ? '2' : t < 3 ? '1' : t < 3.6 ? 'Los!' : '');
+export const cdText = (t) => (t < 1 ? '3' : t < 2 ? '2' : t < 3 ? '1' : t < 3.6 ? 'Los!' : '');
 
 // ---------- Tauziehen ----------
 // Beide tippen auf ihre Hälfte. Volltreffer: tippen, wenn der eigene Kraftring voll ist = doppelter Zug.
