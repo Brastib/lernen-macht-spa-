@@ -3471,24 +3471,27 @@ export function battle(fx, cfg) {
       const r = Math.max(10, b.r);
       if (!b.puffs) b.puffs = Array.from({ length: 7 + Math.min(8, r / 12 | 0) }, () => { const a = R() * Math.PI * 2, d = R() * 0.55; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.8 - 0.15, s: 0.35 + R() * 0.3, up: 0.2 + R() * 0.4 }; });
       x.save();
-      // Lichtschein
-      if (k < 0.5) { x.globalCompositeOperation = 'lighter'; const lg = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, r * 2.2); lg.addColorStop(0, `rgba(255,190,90,${0.5 * (1 - k * 2)})`); lg.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = lg; x.fillRect(b.x - r * 2.2, b.y - r * 2.2, r * 4.4, r * 4.4); x.globalCompositeOperation = 'source-over'; }
       if (b.leg && k < 0.8) { x.save(); x.globalCompositeOperation = 'lighter'; const q = k / 0.8; x.strokeStyle = rgba(b.leg, 0.9 * (1 - q)); x.lineWidth = 14 * (1 - q) + 2; x.beginPath(); x.arc(b.x, b.y, r * (0.5 + q * 2.6), 0, Math.PI * 2); x.stroke(); x.lineWidth = 3; for (let j = 0; j < 14; j++) { const an = j / 14 * Math.PI * 2 + b.x * 0.01, r0 = r * (0.4 + q), r1 = r * (1 + q * 2.4); x.beginPath(); x.moveTo(b.x + Math.cos(an) * r0, b.y + Math.sin(an) * r0); x.lineTo(b.x + Math.cos(an) * r1, b.y + Math.sin(an) * r1); x.stroke(); } x.restore(); }
-      // Druckwelle
-      if (k < 0.6) { const q = k / 0.6; x.strokeStyle = b.ring ? `rgba(255,107,90,${1 - q})` : `rgba(255,255,255,${0.85 * (1 - q) ** 2})`; x.lineWidth = (b.ring ? 6 : 4) * (1 - q) + 1; x.beginPath(); x.arc(b.x, b.y, r * (0.4 + q * 1.5), 0, Math.PI * 2); x.stroke(); }
-      // Feuerball aus Wolken, wird zu Rauch
-      for (const p of b.puffs) {
-        const grow = r * (p.s + k * 0.55), px = b.x + p.dx * r * (0.6 + k), py = b.y + p.dy * r * (0.6 + k) - k * r * p.up;
-        const hot = Math.max(0, 1 - k * 1.7), a = (1 - k) ** 1.3;
-        const g = x.createRadialGradient(px, py, 0, px, py, grow);
-        if (hot > 0) { g.addColorStop(0, `rgba(255,${200 + 55 * hot | 0},${120 + 120 * hot | 0},${a})`); g.addColorStop(0.55, `rgba(255,${110 + 60 * hot | 0},30,${a * 0.9})`); g.addColorStop(1, `rgba(140,60,40,0)`); }
-        else { const c0 = dark ? 150 : 110; g.addColorStop(0, `rgba(${c0},${c0},${c0 + 6},${a * 0.7})`); g.addColorStop(1, `rgba(${c0},${c0},${c0 + 6},0)`); }
-        x.fillStyle = g; x.beginPath(); x.arc(px, py, grow, 0, Math.PI * 2); x.fill();
+      // Pixel-Explosion wie Lava und Wasser: Feuerball aus Rasterzellen, heiß = hell/gelb, abkühlend orange → rot → Pixel-Rauch
+      const hot = Math.max(0, 1 - k * 1.6), fade = (1 - k) ** 1.2, tick = (b.t * 14) | 0;
+      const pz = b.puffs.map((p) => ({ x: b.x + p.dx * r * (0.6 + k), y: b.y + p.dy * r * (0.6 + k) - k * r * p.up, g: r * (p.s + k * 0.55) }));
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of pz) { x0 = Math.min(x0, p.x - p.g); x1 = Math.max(x1, p.x + p.g); y0 = Math.min(y0, p.y - p.g); y1 = Math.max(y1, p.y + p.g); }
+      const cA = Math.floor(x0 / GC), cB = Math.ceil(x1 / GC), rA = Math.floor(y0 / GC), rB = Math.ceil(y1 / GC);
+      const cols = hot > 0 ? ['255,248,214', '255,209,102', '255,138,30', '224,64,26', '120,36,20'] : null, sm = dark ? '150,154,168' : '112,112,118';
+      for (let gy = rA; gy <= rB; gy++) for (let gx = cA; gx <= cB; gx++) {
+        const px = gx * GC + 1.5, py = gy * GC + 1.5; let f = 0;
+        for (const p of pz) { const d = Math.hypot(px - p.x, py - p.y) / p.g; if (d < 1) f = Math.max(f, 1 - d); }
+        if (f <= 0) continue;
+        const n = (gHash(gx + tick, gy) - 2.5) * 0.06; f += n;   // flackern
+        if (f < 0.08) continue;
+        if (cols) { const tmp = f * (0.35 + hot * 0.9) + (k < 0.15 ? 0.3 * (1 - k / 0.15) : 0); const c = tmp > 0.8 ? cols[0] : tmp > 0.55 ? cols[1] : tmp > 0.35 ? cols[2] : tmp > 0.18 ? cols[3] : cols[4];
+          const al = tmp > 0.18 ? Math.min(1, fade + 0.15) : 0.55 * fade; x.fillStyle = `rgba(${c},${al > 0.66 ? 1 : al > 0.33 ? 0.66 : 0.33})`; }
+        else { const al = f * fade; if (al < 0.06) continue; x.fillStyle = `rgba(${sm},${al > 0.3 ? 0.5 : al > 0.15 ? 0.33 : 0.18})`; }
+        x.fillRect(gx * GC, gy * GC, GC, GC);
       }
-      // heller Kern
-      if (k < 0.22) { x.fillStyle = `rgba(255,255,240,${0.95 * (1 - k / 0.22)})`; x.beginPath(); x.arc(b.x, b.y, r * (0.35 + k), 0, Math.PI * 2); x.fill(); }
-      // Papier-Umriss (Stil der App)
-      x.strokeStyle = ink; x.globalAlpha = Math.max(0, 0.5 - k) ; x.lineWidth = 1.6; pcirc(x, b.x, b.y, r * (0.55 + k * 0.6), 9, 0.15); x.stroke();
+      // Druckwelle als Pixel-Ring
+      if (k < 0.5) { const q = k / 0.5, rr = r * (0.4 + q * 1.5), al = 0.8 * (1 - q) ** 2; x.fillStyle = b.ring ? `rgba(255,107,90,${al})` : `rgba(255,255,255,${al})`;
+        const n = Math.max(12, Math.round(rr * 2 * Math.PI / GC)); for (let m = 0; m < n; m++) { const a = m / n * Math.PI * 2; x.fillRect(Math.floor((b.x + Math.cos(a) * rr) / GC) * GC, Math.floor((b.y + Math.sin(a) * rr) / GC) * GC, GC, GC); } }
       x.restore();
     }
     const smG = new Map();
