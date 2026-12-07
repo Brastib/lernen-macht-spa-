@@ -366,6 +366,7 @@ export function tankHub(openFx, players, me, auto = null) {
       save(); render(); } } }, h('span.gdot', { style: { background: p.color } }), h('b', { text: p.name })))));
     const row = (lab, vals, cur, set) => h('div.tkoptrow', null, h('span.tkoptlab', { text: lab }), h('div.tkoptvals', null, ...vals.map(([v, l]) => h('button' + (cur === v ? '.on' : ''), { text: l, on: { click: () => { set(v); save(); render(); } } }))));
     body.append(h('div.tkopts', null,
+      row('Spielart', [['real', 'Echtzeit'], ['turn', 'Runden (abwechselnd)']], st.mode || 'real', (v) => { st.mode = v; }),
       row('Computer-Gegner', [0, 1, 2, 3].map((n) => [n, String(n)]), st.bots, (v) => { st.bots = v; }),
       row('Computer-Stärke', [[1, 'Leicht'], [2, 'Mittel'], [3, 'Schwer']], st.cpu, (v) => { st.cpu = v; }),
       row('Siege zum Gewinnen', [[3, '3'], [5, '5'], [7, '7'], [10, '10'], [0, 'Endlos']], st.target, (v) => { st.target = v; }),
@@ -374,10 +375,11 @@ export function tankHub(openFx, players, me, auto = null) {
     body.append(h('h3.tksec', { text: 'Online mitspielen' }), netCard());
     if (onl.length) body.append(h('div.tkchips', null, ...onl.map((r) => h('span.tkchip.on', null, h('span.gdot', { style: { background: r.color } }), h('b', { text: `${r.name} (online)` })))));
     const total = st.pick.length + st.bots + onl.length;
-    const bad = !st.pick.length ? 'Wähle mindestens einen Spieler.' : total < 2 ? 'Mindestens zwei Panzer (nimm einen Computer dazu oder lade jemanden online ein).' : total > 8 ? 'Höchstens 8 Panzer: nimm Computer-Gegner raus.' : '';
-    body.append(h('div.tkstartbar', null, h('small' + (bad ? '.tkwarn' : ''), { text: bad || `${total} Panzer · ${st.target ? `${st.target} Siege` : 'endlos'}` }),
+    const bad = !st.pick.length ? 'Wähle mindestens einen Spieler.' : st.mode === 'turn' && onl.length ? 'Runden-Modus geht noch nicht online – stell auf Echtzeit.' : total < 2 ? 'Mindestens zwei Panzer (nimm einen Computer dazu oder lade jemanden online ein).' : total > 8 ? 'Höchstens 8 Panzer: nimm Computer-Gegner raus.' : '';
+    body.append(h('div.tkstartbar', null, h('small' + (bad ? '.tkwarn' : ''), { text: bad || `${total} Panzer · ${st.mode === 'turn' ? 'Runden · ' : ''}${st.target ? `${st.target} Siege` : 'endlos'}` }),
       h('button.btn.primary.tkgo', { disabled: !!bad, on: { click: () => playRogue(st) } }, icon('play'), h('span', { text: 'Kartenkrieg starten' }))));
     body.append(h('h3.tksec', { text: 'Steuerung' }), h('div.tkrkeys', null,
+      h('p', null, h('b', { text: 'Runden: ' }), h('span', { text: 'Abwechselnd, wie bei Angry Birds: Am eigenen Panzer ziehen und loslassen = Sprung (einmal pro Zug). Woanders ziehen und loslassen = Schuss, je weiter gezogen, desto stärker. Die Flugbahn siehst du vorher. Nach dem Schuss ist der Nächste dran.' })),
       h('p', null, h('b', { text: 'Touch: ' }), h('span', { text: 'Pro Spieler zwei Sticks. Links fahren, nach oben schieben = springen (halten = Düse). Rechts zielen, Knopf ganz nach außen = Dauerfeuer. Zu zweit: Spieler 1 links, Spieler 2 rechts.' })),
       h('p', null, h('b', { text: 'Spieler 1: ' }), h('span', { text: ROGUE_KEYS.p1 })),
       h('p', null, h('b', { text: 'Spieler 2: ' }), h('span', { text: ROGUE_KEYS.p2 }))));
@@ -396,7 +398,7 @@ export function tankHub(openFx, players, me, auto = null) {
     const m = await import('./tankrogue.js');
     const online = !!(net && players.some((p) => p.net));
     inMatch = true;
-    try { await m.rogue(fx, { players, target: st.target, pick: st.who, net: online ? net : null, debug: window.__rgDebug }); } finally { inMatch = false; }
+    try { await m.rogue(fx, { players, target: st.target, pick: st.who, turns: st.mode === 'turn' && !online, net: online ? net : null, debug: window.__rgDebug }); } finally { inMatch = false; }
     if (!fx.signal.aborted) render();
   }
   function storyTab(body) {
