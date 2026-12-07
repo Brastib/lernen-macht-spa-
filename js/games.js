@@ -55,6 +55,7 @@ export const GAMES = {
   voelkerball: { name: 'Völkerball', icon: 'dodge', sub: 'Laufen, ausweichen, treffen – 3 Leben', run: (...a) => import('./duo3.js').then((m) => m.voelkerball(...a)) },
   ballon: { name: 'Ballon-Lanzen', icon: 'balloon', sub: 'Flattern, höher sein, Ballons zerstechen', run: (...a) => import('./duo3.js').then((m) => m.ballonLanzen(...a)) },
   lava: { name: 'Lava steigt', icon: 'lava', sub: 'Hüpfen, steuern, schneller als die Lava', run: (...a) => import('./duo3.js').then((m) => m.lavaSteigt(...a)) },
+  tinteteam: { name: 'Tintenbahn im Team', icon: 'inkpath', sub: 'Zusammen: zwei Tinten, ein Glas', run: (...a) => import('./tinte.js').then((m) => m.inkTeam(...a)) },
   wortjagd: { name: 'Wortjagd', icon: 'wordle', sub: 'Wort mit 5 Buchstaben in 5 Versuchen', run: (...a) => import('./wortjagd.js').then((m) => m.wortjagd(...a)) },
   hang: { name: 'Galgenmännchen', icon: 'gallows', sub: 'Wörter raten, auch eigene Vokabeln', run: (...a) => import('./p7a.js').then((m) => m.hangman(...a)) },
   parkour: { name: 'Kritzel-Parkour', icon: 'parkour', sub: 'Hindernis-Kurs auf Zeit', run: (...a) => import('./p7b.js').then((m) => m.parkour(...a)) },
