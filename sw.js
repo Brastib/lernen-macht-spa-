@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v204';
+const VERSION = 'v205';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -34,7 +34,7 @@ const FILES = [
   './serial.css',
   './js/reader.js',
   './js/tools.js',
-  './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/fehler.js', './js/wortjagd.js', './js/duo1.js', './js/duo2.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
+  './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/fehler.js', './js/wortjagd.js', './js/duo1.js', './js/duo2.js', './js/tinte.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
   './js/homework.js',
   './js/pdfio.js',
   './js/mathfn.js',
