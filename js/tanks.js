@@ -1550,7 +1550,7 @@ export function battle(fx, cfg) {
           if (!wpGrid[k]) wpCells.push(k); wpGrid[k] += w;
         }
       }
-      const body = dark ? 'rgba(44,122,200,.88)' : 'rgba(58,144,224,.86)', top = dark ? 'rgba(79,159,232,.9)' : 'rgba(92,180,244,.88)', gl = dark ? 'rgba(168,217,255,.9)' : 'rgba(196,238,255,.95)';
+      const body = dark ? 'rgb(44,122,200)' : 'rgb(58,144,224)', top = dark ? 'rgb(79,159,232)' : 'rgb(92,180,244)', gl = dark ? 'rgb(168,217,255)' : 'rgb(196,238,255)';   // deckend: Hintergrund (Höhlenwand/Himmel) färbt das Wasser nicht
       const pB = new Path2D(), pT = new Path2D(), pG = new Path2D(), E = 0.35;   // je Farbe ein Pfad → keine doppelt deckenden Kanten, keine Gitterlinien
       const colHas = new Int16Array(GW).fill(GH);   // höchste Teilchen-Zelle je Spalte
       for (const k of wpCells) {
@@ -1622,7 +1622,7 @@ export function battle(fx, cfg) {
       a0 = Math.max(0, a0); a1 = Math.min(GW - 1, a1); b0 = Math.max(0, b0); b1 = Math.min(GH - 1, b1); if (a1 < a0 || b1 < b0) return;
       if (!wCan) { wCan = document.createElement('canvas'); wCan.width = GW; wCan.height = GH; wCtx = wCan.getContext('2d'); }
       const w = a1 - a0 + 1, h = b1 - b0 + 1, img = gCtx.createImageData(w, h), u = new Uint32Array(img.data.buffer), wy = waterY;
-      const wimg = wCtx.createImageData(w, h), wu = new Uint32Array(wimg.data.buffer), WC = dark ? [0xe0e8a24f, 0xd8c87a2c, 0xe0a0581c, 0xf0ffd9a8, 0xe8884816, 0xf0703a10] : [0xd0f4b45c, 0xd8e0903a, 0xe0c0742a, 0xf0ffeec4, 0xe8a85a1e, 0xf0904814];   // ABGR: Oberfläche, flach, tief, Glanz, sehr tief, Meeresgrund
+      const wimg = wCtx.createImageData(w, h), wu = new Uint32Array(wimg.data.buffer), WC = dark ? [0xffe8a24f, 0xffc87a2c, 0xffa0581c, 0xffffd9a8, 0xff884816, 0xff703a10] : [0xfff4b45c, 0xffe0903a, 0xffc0742a, 0xffffeec4, 0xffa85a1e, 0xff904814];   // ABGR: Oberfläche, flach, tief, Glanz, sehr tief, Meeresgrund
       for (let gy = b0; gy <= b1; gy++) {
         const row = gy * GW, o = (gy - b0) * w, wet = gy * GC > wy ? 16 : 0;
         for (let gx = a0; gx <= a1; gx++) {
@@ -1713,8 +1713,8 @@ export function battle(fx, cfg) {
       if (waterY < TH && r > 0 && cy > waterY - r && cy < waterY + 70) waterBurst(cx, r);
       if (!opt.noCarve && r > 0) carve(cx, cy, r);
       if (w.deep) carve(cx, cy + r * 0.6, r * 0.9);
-      if (w.flood) addWater(cx, w.flood);
-      if (w.lava) addLava(cx, w.lava);
+      if (w.flood) addWater(cx, w.flood, Math.min(cy, floorAt(cx, cy - 4)) - 4);   // am Einschlagort (auch in Höhlen), nicht oben auf der Oberfläche
+      if (w.lava) addLava(cx, w.lava, Math.min(cy, floorAt(cx, cy - 4)) - 4);
       if (r > 0) wetBlast(cx, cy, r);
       const leg = legT > 0 && r > 0 && !w.heal;
       booms.push({ x: cx, y: cy, r: leg ? r * 1.35 : r, t: 0, c: w.c, ring: w.k === 'ring', big: r > 70 || leg, leg: leg ? legC : null });
@@ -2059,7 +2059,7 @@ export function battle(fx, cfg) {
           break;
         }
         case 'bolt': lightning(s.x, o, w); waterShock(s.x, o, w); break;
-        case 'tele': { if (o && !o.dead) { sparkle(o.x, o.y - 20, '#a46bff'); o.x = clamp(s.x, 30, TW - 30); o.y = Math.min(o.y, gAt(o.x)); o.fallFrom = null; o.vy = 0; o.y = gAt(o.x); sparkle(o.x, o.y - 20, '#a46bff'); pop(o.x, o.y - 70, 'Hops!', '#a46bff'); } break; }
+        case 'tele': { if (o && !o.dead) { sparkle(o.x, o.y - 20, '#a46bff'); o.x = clamp(s.x, 30, TW - 30); o.fallFrom = null; o.vy = 0; o.y = floorAt(o.x, s.y - 6); /* auch in Höhlen: auf dem Boden am Einschlag */ sparkle(o.x, o.y - 20, '#a46bff'); pop(o.x, o.y - 70, 'Hops!', '#a46bff'); } break; }
         case 'erase': {   // Radierer radiert im Zickzack Linie für Linie, Panzer im Weg bekommen Schaden
           const pts = [], rows = w.rows || 4, half = w.r, y0 = s.y - 14;
           for (let k = 0; k < rows; k++) { const y = y0 + k * 22, l = k % 2 ? s.x + half : s.x - half, r2 = k % 2 ? s.x - half : s.x + half; pts.push([l, y], [r2, y + 8]); }
@@ -2093,7 +2093,7 @@ export function battle(fx, cfg) {
           else for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) { const u = Math.abs(i - s.x) / 22, hh = 160 * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3); ground[i] = Math.max(OFF + 50, Math.min(ground[i], gAt(s.x) - hh)); }
           debris(s.x, s.y, 12, 0.6); liftTanks(); break;
         }
-        case 'fire': { explode(s.x, s.y, { ...w, dmg: w.id === 'meteor' ? w.dmg : 10 }, o, { direct }); const grp = w.grp || { cap: w.burnCap || 28, hit: new Map() }; for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: gAt(s.x), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1, grp }); break; }
+        case 'fire': { explode(s.x, s.y, { ...w, dmg: w.id === 'meteor' ? w.dmg : 10 }, o, { direct }); const grp = w.grp || { cap: w.burnCap || 28, hit: new Map() }; for (let k = 0; k < w.drops; k++) flames.push({ x: s.x + (k - w.drops / 2) * 5, y: floorAt(s.x, s.y - 4), life: (2.6 + R()) * (wx === 'rain' || wx === 'thunder' ? 0.55 : 1), o, t: 0, dir: k < w.drops / 2 ? -1 : 1, grp }); break; }
         case 'heal': heal(s.x, s.y, w, o); break;
         case 'turret': placeTurret(s); break;
         case 'angel': { const q = T.filter((q2) => !q2.dead && o && !isFoe(o, q2) && !q2.boss && Math.hypot(q2.x - s.x, q2.y - 12 - s.y) < 90).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0]; if (q) { q.angel = 1; sparkle(q.x, q.y - 20, '#f5d76e'); pop(q.x, q.y - 100, 'Schutzengel', '#f5d76e'); } else pop(s.x, s.y - 50, 'Kein Freund da', ink); break; }
@@ -2207,10 +2207,19 @@ export function battle(fx, cfg) {
       if (!(poolDepth(px) > 1 || gAt(px) > waterY - 2)) return;
       for (const t of T) if (!t.dead && inWater(t)) { dealDamage(t, 20, o, w); pop(t.x, t.y - 60, 'Strom!', '#e0a106'); for (let k = 0; k < 10; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - 10, vx: (R() - 0.5) * 300, vy: -R() * 200, t: 0, life: 0.3, kind: 'spark', c: '#ffe27a', r: 2 }); }
     }
-    function addWater(px, amount, py = null) { const n = Math.round(amount * 4 / (GC * GC) * 1.4); const y0 = py ?? gAt(px) - 8; for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, rr = Math.random() * 14; if (!wpAdd(px + Math.cos(a) * rr, y0 - Math.abs(Math.sin(a) * rr), (Math.random() - 0.5) * 2.2, -0.6 - Math.random() * 1.6)) placeWater(px + (R() - 0.5) * 30); } }
+    function addWater(px, amount, py = null) { const n = Math.round(amount * 4 / (GC * GC) * 1.4); const y0 = py ?? gAt(px) - 8; for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, rr = Math.random() * 14; if (!wpAdd(px + Math.cos(a) * rr, y0 - Math.abs(Math.sin(a) * rr), (Math.random() - 0.5) * 2.2, -0.6 - Math.random() * 1.6) && py == null) placeWater(px + (R() - 0.5) * 30); } }
     // Lava ausschütten (Lavabrocken): Zellen oben auf die Spalten legen, fließt dann langsam
-    function addLava(px, amount) {
+    function addLava(px, amount, py = null) {
       const n = Math.round(amount * 4 / (GC * GC) * 1.4);
+      if (py != null) {   // am Einschlagort: freie Zellen rund um den Punkt füllen (wächst, bis genug Lava da ist) → auch in Höhlen richtig
+        const cx0 = Math.floor(px / GC), cy0 = Math.floor(py / GC); let placed = 0;
+        for (let rad = 1; rad <= 12 && placed < n; rad++) for (let oy = -rad; oy <= rad && placed < n; oy++) for (let ox = -rad; ox <= rad && placed < n; ox++) {
+          if (ox * ox + oy * oy > rad * rad) continue; const gx = cx0 + ox, gy = cy0 + oy; if (gx < 1 || gx >= GW - 1 || gy < 0 || gy >= GH) continue;
+          const id = gy * GW + gx; if (G[id] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;
+          G[id] = LAV; GV[id] = 0; placed++; gMark(gx, gy); gTopCol(gx); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+        }
+        lavaOn = true; grainsOn = true; return;
+      }
       for (let k = 0; k < n; k++) {
         const gx = clamp(Math.floor((px + (R() - 0.5) * 30) / GC), 1, GW - 2), cx = gx * GC + 1.5, top = Math.min(gAt(cx), wTop[gx] < GH ? wTop[gx] * GC : Infinity);
         if (top >= TH) continue; const gy = Math.floor(top / GC) - 1; if (gy < 0 || G[gy * GW + gx]) continue;
@@ -2411,8 +2420,9 @@ export function battle(fx, cfg) {
       }
       if (s.mode === 'saw') {
         const nx = s.x + s.dir * 300 * d; s.dist += 300 * d; s.spin = (s.spin || 0) + d * 30;
-        for (let i = Math.round(Math.min(s.x, nx)) - 10; i <= Math.round(Math.max(s.x, nx)) + 10; i++) if (i >= 0 && i < TW) ground[i] = Math.min(TH - 6, ground[i] + 0.9);
-        s.x = nx; s.y = gAt(s.x) - 8;
+        const surf = Math.abs(s.y + 8 - gAt(s.x)) < 14;   // an der Oberfläche: Boden absägen; in Höhlen: am Höhlenboden entlang (nicht nach oben springen)
+        if (surf) { for (let i = Math.round(Math.min(s.x, nx)) - 10; i <= Math.round(Math.max(s.x, nx)) + 10; i++) if (i >= 0 && i < TW) ground[i] = Math.min(TH - 6, ground[i] + 0.9); }
+        s.x = nx; s.y = surf ? gAt(s.x) - 8 : floorAt(s.x, s.y - 2) - 8;
         if (R() < 0.6) parts.push({ x: s.x, y: s.y + 6, vx: -s.dir * (60 + R() * 120), vy: -60 - R() * 120, t: 0, life: 0.5, kind: 'spark', c: '#ffcf5a', r: 1.5 });
         for (const t of T) if (!t.dead && !s.hit.has(t) && Math.abs(t.x - s.x) < 28 * t.scale) { s.hit.add(t); dealDamage(t, w.dmg, s.o, w); pop(t.x, t.y - 60, 'Ritsch!', ink); }
         liftTanks();
@@ -2999,8 +3009,10 @@ export function battle(fx, cfg) {
         if (py >= g) {
           if (cv && py > cTop[i] && py < cBot[i]) { const nA = (j) => j >= 0 && j < TW && airC[j]; if (!fl && !airC[i] && !(nA(i - GC) && nA(i + GC))) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
           else {
-            const d = py - g, hh = eHash(gx, gy), v = hh & 3;
-            if (d < 6 && !cov) c = P.top[v]; else if (d < 9 && !cov) c = P.topD[v];
+            const hh = eHash(gx, gy), v = hh & 3, fly = cv && airC[i];   // fly: schwebende Plattform (Zwerge): Gras bleibt unten am alten Boden
+            const below = cv && py >= cBot[i], d = below ? py - cBot[i] : py - g;
+            if (fly && !below) { const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1); c = P.soil[k][v]; if (py - g < 4) { const r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 + (P.rim[0] - r0) * 0.3, g0 + (P.rim[1] - g0) * 0.3, b0 + (P.rim[2] - b0) * 0.3].map(Math.round)); } }
+            else if (d < 6 && !cov && (!below || airC[i])) c = P.top[v]; else if (d < 9 && !cov && (!below || airC[i])) c = P.topD[v];
             else {
               const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1);
               const bd = (d + Math.sin(i / 47 + Math.floor(d / 36) * 2) * 6) % 36;
@@ -3050,7 +3062,7 @@ export function battle(fx, cfg) {
       x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(mood.rim, 0.1); x.lineWidth = 22; x.beginPath(); sline(0); x.stroke(); x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 9; x.beginPath(); sline(0); x.stroke(); x.globalCompositeOperation = 'source-over';
       if (sandOn) { x.strokeStyle = sandCol()[2]; x.lineWidth = 9; x.beginPath(); sandRunsLine(4); x.stroke(); }
       // Grashalme
-      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
+      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = hasCave(i) && airC[i] ? cBot[i] : ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
       if (wetK > 0.05) { x.strokeStyle = `rgba(200,230,255,${0.55 * wetK})`; x.lineWidth = 1.4; x.beginPath(); sline(1.5); x.stroke(); }
     }
     function drawProps(tm) {
@@ -3511,7 +3523,7 @@ export function battle(fx, cfg) {
         if (L <= 0) { if (t === GASF && Math.random() < 0.7) { gasT[k] = GASS; gasL[k] = 240 + ((Math.random() * 240) | 0); next.push(k); } else gasT[k] = 0; continue; }
         if (t !== GASF && L < 60 && Math.random() < 0.03) { gasT[k] = 0; continue; }   // löst sich auf (Löcher am Rand)
         gasL[k] = L;
-        const up = t === GASF ? 0.55 : t === GASD ? 0.32 : 0.2; let nx = gx, ny = gy;
+        const up = t === GASF ? 0.75 : t === GASD ? 0.6 : 0.35; let nx = gx, ny = gy;
         const open = gy * GC < gAt(gx * GC + 1.5) - 2;   // im Freien (über dem Boden) weht Wind
         if (open && wdir && Math.random() < wp && !gasBlocked(gx + wdir, gy)) nx = gx + wdir;
         else if (Math.random() < up) {
