@@ -62,11 +62,12 @@ export function battle(fx, cfg) {
     }   // Karten sind für 1200×696 gebaut und werden skaliert   // Karten sind für 1200×696 gebaut und werden skaliert
     // ---------- Körner-Sand (wie ein Sandbox-Spiel): jede Zelle GC×GC px ist ein Korn ----------
     const GC = 3, GW = Math.ceil(TW / GC), GH = Math.ceil((TH + 40) / GC), G = new Uint8Array(GW * GH), GV = new Uint8Array(GW * GH), gTop = new Int16Array(GW).fill(GH), wTop = new Int16Array(GW).fill(GH);
-    const WAT = 5, DIRT = 6, STONE = 7, STEEL = 8, LAV = 9;   // 9 = Lava (fließt wie Wasser, nur langsam)
+    const WAT = 5, DIRT = 6, STONE = 7, STEEL = 8, LAV = 9, PLANT = 10;   // 10 = Pflanzen-Pixel (Farbe in GV)   // 9 = Lava (fließt wie Wasser, nur langsam)
     const LSLOW = 0.16;     // 5 = Wasser (1-4 = Sandkörner), 6 = gebaute Erde, 7 = Stein, 8 = Stahl (fallen nicht; Stein/Stahl halten Explosionen aus)
     const WP = [], WPMAX = 1600, WH = 11.5, WRHO0 = 4, WK = 0.022, WKN = 0.046, WNEG = 0.6, WG = 900 / 14400, WVISC = 0.02, WPXS = 0.05, WVMAX = 2.3;
     const wHash = new Map(); let wpOn = false;
-    const isS = (id) => { const v = G[id]; return v > 0 && v !== WAT && v !== LAV; };
+    const crMask = new Uint8Array(GW * GH), crMaskL = [];   // Kisten: Wasser kann nicht hinein
+    const isS = (id) => { const v = G[id]; return v > 0 && v !== WAT && v !== LAV && v !== PLANT; };
     const CHK = 8, NCH = Math.ceil(GW / CHK), gAct = new Uint8Array(NCH), gNext = new Uint8Array(NCH);
     let wTick = 1, rainAcc = 0, evapT = 0, meltAcc = 0, wCan = null, wCtx = null, grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null, lavaOn = false, lavaPh = 0, lavaPhT = 0;
     const gAt = (px) => { const g = ground[clamp(Math.round(px), 0, TW - 1)]; if (!grainsOn) return g; const t = gTop[clamp(Math.floor(px / GC), 0, GW - 1)] * GC; return t < g ? t : g; };
@@ -163,6 +164,7 @@ export function battle(fx, cfg) {
       for (const t of T) {
         if (t.dead) continue;
         if (t.castle) { t.slide = 0; if (t.cx0 != null) t.x = t.cx0; }
+        if (grainsOn) plantCrush(t);
         if (ctf) ctfTouch(t);
         if (wx === 'snow') t.snowCap = Math.min(7, (t.snowCap || 0) + dt * 0.35); else t.snowCap = Math.max(0, (t.snowCap || 0) - dt * 0.5);
         if (t.hurt > 0.9) t.snowCap = 0;
@@ -481,7 +483,58 @@ export function battle(fx, cfg) {
       deathOrder = (S0.deathOrder || []).map((i) => T[i]).filter(Boolean);
     }
     if (S0 && S0.grains) { sBot.fill(0); sandOn = false; grainsDecode(S0.grains, OFF - S0.OFF); lavaOn = G.includes(LAV); if (S0.sea) { seaOn = true; seaRef = waterY; waterY = Infinity; } else seaFill(); grainsInit(false); } else { convertSand(); seaFill(); lavaFill(); grainsInit(!S0); }
+    let plantsDone = false;   // Pflanzen werden beim ersten Bild in Pixel umgewandelt (dann ist die Zeichenfläche bereit)
     // Meer der Karte als Pixelwasser: alles unter der Wasserlinie, was nicht Fels ist, wird Wasserzelle
+    // ---------- Pflanzen als Teil der Karte: Pixel im Raster (Wasser fließt drumherum, Panzer fahren sie platt) ----------
+    const plantPal = [];
+    function plantsToCells() {
+      const PL = ['tree', 'bush', 'flower', 'pine', 'cactus', 'dead', 'palm'];
+      const can = document.createElement('canvas'); can.width = GW; can.height = GH; const c = can.getContext('2d', { willReadFrequently: true });
+      c.setTransform(1 / GC, 0, 0, 1 / GC, 0, 0); c.imageSmoothingEnabled = false;
+      const main = x; x = c; let any = false;
+      try {
+        for (const q of props) {
+          if (q.gone || !PL.includes(q.k)) continue;
+          const hw = 8 * q.s, g = Math.max(gAt(q.x - hw), gAt(q.x), gAt(q.x + hw)); if (g >= TH - 4) continue;
+          const sw = 0, k = q.k; x.save(); x.translate(q.x, g + 3); x.scale(q.s * q.f, q.s); x.strokeStyle = ink; x.lineWidth = 1.6; x.lineCap = 'round'; x.lineJoin = 'round';
+          const blob = (cx, cy, r, cc) => { x.fillStyle = cc; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); x.stroke(); };
+          if (k === 'tree') { x.fillStyle = '#a87a4a'; x.fillRect(-2.5, -18, 5, 18); x.strokeRect(-2.5, -18, 5, 18); blob(sw, -26, 11, '#4fae5a'); blob(-7 + sw, -20, 7, '#3f9a4b'); blob(7 + sw, -21, 7, '#5cbf63'); }
+          else if (k === 'bush') { blob(-6, -5, 7, '#3f9a4b'); blob(5, -6, 8, '#4fae5a'); blob(0, -10, 6, '#5cbf63'); }
+          else if (k === 'flower') { x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(sw, -8, sw, -14); x.stroke(); blob(sw, -16, 3.5, ['#ff6b8a', '#f2b632', '#a46bff'][Math.round(q.x) % 3]); }
+          else if (k === 'pine') { x.fillStyle = '#7a5a35'; x.fillRect(-2, -8, 4, 8); [[-13, -8, -24], [-10, -18, -34], [-7, -28, -42]].forEach(([w0, y0, y1]) => { x.fillStyle = '#2f7a4b'; x.beginPath(); x.moveTo(w0 + sw * 0.3, y0); x.lineTo(sw, y1); x.lineTo(-w0 + sw * 0.3, y0); x.closePath(); x.fill(); x.stroke(); }); if (wx === 'snow' || map.id === 'glacier' || map.id === 'peaks') { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(-4 + sw, -38); x.lineTo(sw, -42); x.lineTo(4 + sw, -38); x.closePath(); x.fill(); } }
+          else if (k === 'cactus') { x.fillStyle = '#5c9e3f'; x.beginPath(); x.roundRect(-4, -30, 8, 30, 4); x.fill(); x.stroke(); x.beginPath(); x.roundRect(-13, -22, 6, 12, 3); x.fill(); x.stroke(); x.beginPath(); x.roundRect(7, -26, 6, 10, 3); x.fill(); x.stroke(); }
+          else if (k === 'dead') { x.strokeStyle = '#3a2f2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.moveTo(0, -16); x.lineTo(-8, -24); x.moveTo(0, -20); x.lineTo(7, -28); x.stroke(); }
+          else if (k === 'palm') { x.strokeStyle = '#8a6a3a'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(4, -18, 2 + sw, -36); x.stroke(); x.strokeStyle = '#2f9e5b'; x.lineWidth = 3; for (const a of [-2.6, -2, -1.2, -0.5]) { x.beginPath(); x.moveTo(2 + sw, -36); x.quadraticCurveTo(2 + sw + Math.cos(a) * 12, -36 + Math.sin(a) * 12 - 4, 2 + sw + Math.cos(a) * 20, -36 + Math.sin(a) * 6 + 6); x.stroke(); } }
+          x.restore(); q.gone = true; any = true;
+        }
+      } finally { x = main; }
+      if (!any) return;
+      const d = c.getImageData(0, 0, GW, GH).data, idx = new Map();
+      for (let id = 0, j = 0; id < GW * GH; id++, j += 4) {
+        if (d[j + 3] < 150 || G[id]) continue; const gx = id % GW, gy = (id / GW) | 0; if (rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;
+        const col = (0xff << 24 | (d[j + 2] & 0xf0) << 16 | (d[j + 1] & 0xf0) << 8 | (d[j] & 0xf0)) >>> 0;
+        let pi = idx.get(col); if (pi == null) { if (plantPal.length >= 250) pi = 0; else { pi = plantPal.length; plantPal.push(col); idx.set(col, pi); } }
+        G[id] = PLANT; GV[id] = pi;
+      }
+      grainsOn = true; gDirty = null; gCan = null;
+    }
+    // Panzer fahren Pflanzen platt, Explosionen reißen sie weg; was nicht mehr auf etwas steht, fällt auseinander
+    function plantBreak(id, sp = 1) {
+      const gx = id % GW, gy = (id / GW) | 0, c = plantPal[GV[id]] || 0xff4fae5a; G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx);
+      if (Math.random() < 0.35) parts.push({ x: gx * GC + 1.5, y: gy * GC + 1.5, vx: (Math.random() - 0.5) * 120 * sp, vy: -40 - Math.random() * 90 * sp, t: 0, life: 0.9, kind: 'chunk', r: 1.2 + Math.random() * 1.2, rot: Math.random() * 6, c: `rgb(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255})` });
+    }
+    function plantCrush(t) {
+      const s = t.scale, x0 = Math.floor((t.x - 24 * s) / GC), x1 = Math.ceil((t.x + 24 * s) / GC), y0 = Math.floor((t.y - 26 * s) / GC), y1 = Math.floor((t.y + 1) / GC);
+      for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; if (G[id] === PLANT) plantBreak(id, 0.6); }
+    }
+    function plantLoose(a, b) {   // Pflanzen-Pixel, die nicht mehr (über andere Pflanzen-Pixel) auf Boden stehen, brechen ab
+      a = Math.max(0, a - 20); b = Math.min(GW - 1, b + 20);
+      const solidBelow = (gx, gy) => { if (gy + 1 >= GH) return true; const v = G[(gy + 1) * GW + gx]; return (v && v !== WAT && v !== LAV && v !== PLANT) || rockAt(gx * GC + 1.5, (gy + 1) * GC + 1.5); };
+      const seen = new Set(), st = [];
+      for (let gy = 0; gy < GH; gy++) for (let gx = a; gx <= b; gx++) { const id = gy * GW + gx; if (G[id] === PLANT && solidBelow(gx, gy)) { seen.add(id); st.push(id); } }
+      while (st.length) { const id = st.pop(), gx = id % GW; for (const o of [-GW - 1, -GW, -GW + 1, -1, 1, GW - 1, GW, GW + 1]) { const n = id + o, nx = n % GW; if (n < 0 || n >= G.length || Math.abs(nx - gx) > 1 || nx < a || nx > b) continue; if (G[n] === PLANT && !seen.has(n)) { seen.add(n); st.push(n); } } }
+      for (let gy = 0; gy < GH; gy++) for (let gx = a; gx <= b; gx++) { const id = gy * GW + gx; if (G[id] === PLANT && !seen.has(id)) plantBreak(id, 0.4); }
+    }
     // Lava der Karte als Pixel-Lava: alles unter der Lavalinie, was nicht Fels ist, wird Lavazelle (fließt langsam nach)
     function lavaFill() {
       if (!(lavaY < TH)) return;
@@ -1375,11 +1428,11 @@ export function battle(fx, cfg) {
     }
     // ---------- Körner-Sand: Simulation ----------
     function gFree(gx, gy) { if (gx < 0 || gx >= GW || gy >= GH) return false; const v = G[gy * GW + gx]; return (!v || v === WAT || v === LAV) && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
-    function wFree(gx, gy) { return gx >= 0 && gx < GW && gy < GH && !G[gy * GW + gx] && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
+    function wFree(gx, gy) { return gx >= 0 && gx < GW && gy < GH && !G[gy * GW + gx] && !crMask[gy * GW + gx] && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
     function gWakeCol(gx) { const c = Math.floor(gx / CHK); for (let k = c - 1; k <= c + 1; k++) if (k >= 0 && k < NCH) gNext[k] = 1; };
     function gWake(px0, px1) { for (let c = Math.max(0, Math.floor(px0 / GC / CHK) - 1); c <= Math.min(NCH - 1, Math.floor(px1 / GC / CHK) + 1); c++) gNext[c] = gAct[c] = Math.max(gAct[c], 1); }
     function gMark(gx, gy) { const d = gDirty; if (!d) gDirty = [gx, gx, gy, gy]; else { if (gx < d[0]) d[0] = gx; if (gx > d[1]) d[1] = gx; if (gy < d[2]) d[2] = gy; if (gy > d[3]) d[3] = gy; } }
-    function gTopCol(gx) { let w = GH, gy = 0; for (; gy < GH; gy++) { const v = G[gy * GW + gx]; if (!v) continue; if (v === WAT || v === LAV) { if (w === GH) w = gy; } else break; } gTop[gx] = gy; wTop[gx] = w; }
+    function gTopCol(gx) { let w = GH, gy = 0; for (; gy < GH; gy++) { const v = G[gy * GW + gx]; if (!v) continue; if (v === PLANT) continue; if (v === WAT || v === LAV) { if (w === GH) w = gy; } else break; } gTop[gx] = gy; wTop[gx] = w; }
     function gHash(gx, gy) { let h = Math.imul(gx, 374761393) + Math.imul(gy, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return ((h >>> 0) % 4) + 1; }
     // Sand aus der alten Schicht (ground..sBot) in Körner umwandeln; der Fels beginnt dann bei sBot
     function convertSand() {
@@ -1482,7 +1535,7 @@ export function battle(fx, cfg) {
     // ---------- Wasser-Teilchen: fließendes Wasser wie in der Tintenbahn (Clavet-Flüssigkeit) ----------
     // Ruhiges Wasser liegt als Pixel-Zellen im Raster. Sobald Wasser fällt, fließt oder wegspritzt, wird es zu Teilchen,
     // die echt fließen. Kommt ein Teilchen zur Ruhe, wird es wieder eine Wasserzelle. So bleiben Pfützen und Meere schnell.
-    const wSolid = (px, py) => { if (py >= TH + 30 || px < 1 || px >= TW - 1) return true; if (py < 0) return false; const gx = (px / GC) | 0, gy = (py / GC) | 0; const v = gy < GH ? G[gy * GW + gx] : 0; if (v && v !== LAV) return true; return rockAt(px, py); };
+    const wSolid = (px, py) => { if (py >= TH + 30 || px < 1 || px >= TW - 1) return true; if (py < 0) return false; const gx = (px / GC) | 0, gy = (py / GC) | 0; const v = gy < GH ? G[gy * GW + gx] : 0; if (v && v !== LAV) return true; if (gy < GH && crMask[gy * GW + gx]) return true; return rockAt(px, py); };
     function wpAdd(px, py, vx = 0, vy = 0) { if (WP.length >= WPMAX || wSolid(px, py)) return false; WP.push({ x: px, y: py, px, py, vx, vy, st: 0 }); wpOn = true; grainsOn = true; return true; }
     function wpNear(i, fn) {
       const a = WP[i], kx = Math.floor(a.x / WH), ky = Math.floor((a.y + 200) / WH);
@@ -1588,6 +1641,7 @@ export function battle(fx, cfg) {
         gTopCol(gx);
       }
       gWake(cx - r - 12, cx + r + 12);
+      plantLoose(a - 6, b + 6);
     }
     // gelandetes Korn wieder ablegen (auf dem nächsten freien Platz darüber)
     function placeGrain(px, py, v) {
@@ -1632,6 +1686,7 @@ export function battle(fx, cfg) {
             continue;
           }
           if (v === WAT) { const upw = gy > 0 && G[row - GW + gx]; let dd = 0; while (dd < 61 && gy - dd - 1 >= 0 && G[(gy - dd - 1) * GW + gx] === WAT) dd++; /* Tiefe = Wasser direkt darüber, nicht die Pfütze ganz oben in der Spalte → keine dunklen Streifen in Höhlen */ wu[o + gx - a0] = !upw ? WC[(gx + (gy >> 1)) % 11 === 0 ? 3 : 0] : dd > 60 ? WC[5] : dd > 24 ? WC[4] : gy > 6 && G[row - 6 * GW + gx] === WAT ? WC[2] : WC[1]; continue; }
+          if (v === PLANT) { u[o + gx - a0] = plantPal[GV[row + gx]] || (gHash(gx, gy) & 1 ? 0xff5aae4f : 0xff4b9a3f); continue; }
           if (v === LAV) {   // Pixel-Lava: oben hell glühend, darunter orange, tiefer gleichmäßig rot (keine dunklen Flecken); oben flackert sie
             const dd = gy - wTop[gx], hq = gHash(gx * 3 + (dd < 6 ? lavaPh : 0), gy);
             u[o + gx - a0] = dd <= 0 ? (hq === 1 ? 0xff3ab0ff : 0xff66d1ff) : dd <= 3 ? (hq === 1 ? 0xff3aa0ff : 0xff1e8aff) : dd <= 10 ? (hq === 1 ? 0xff1e8aff : 0xff1e74f4) : (hq === 1 ? 0xff1e6af0 : 0xff1a5ae4);
@@ -3695,6 +3750,7 @@ export function battle(fx, cfg) {
     }
     function frame(tm) {
       if (fx.signal.aborted) return;
+      if (!plantsDone) { plantsDone = true; if (!S0) plantsToCells(); else if (G.includes(PLANT)) { for (const q of props) if (['tree', 'bush', 'flower', 'pine', 'cactus', 'dead', 'palm'].includes(q.k)) q.gone = true; } }
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
       const dt = legSlow > 0 ? rdt * 0.35 : rdt;
@@ -3886,6 +3942,13 @@ export function battle(fx, cfg) {
       ripples.forEach((q) => { q.t += dt; }); ripples = ripples.filter((q) => q.t < (q.big ? 1.1 : 0.6));
       for (const b of barrels) b.y = floorAt(b.x, b.y - 3);
       for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
+      // Kisten verdrängen Wasser: Wasserzellen im Kistenkörper werden zu Teilchen über der Kiste (fließen dann zur Seite ab)
+      for (const k of crMaskL) crMask[k] = 0; crMaskL.length = 0;
+      if (grainsOn) for (const c of crates) { if (c.gone) continue;
+        const x0 = Math.floor((c.x - 15) / GC), x1 = Math.floor((c.x + 15) / GC), y0 = Math.floor((c.y - 28) / GC), y1 = Math.floor((c.y - 1) / GC);
+        for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; crMask[id] = 1; crMaskL.push(id);
+          if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); if (!wpAdd(gx * GC + 1.5, c.y - 30 - Math.random() * 4, (gx * GC < c.x ? -1 : 1) * (0.4 + Math.random() * 0.6), -0.3)) placeWater(c.x + (gx * GC < c.x ? -20 : 20)); }
+          else if (G[id] === PLANT) plantBreak(id, 0.5); } }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
       for (const q of parts) partStep(q, dt);
