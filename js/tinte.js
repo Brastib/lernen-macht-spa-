@@ -6,7 +6,7 @@ import { FONT, isDark, inkOf, paper, pline, shade, canvasBox, chip, rng, turnCar
 import { banner, fit, nearest, rectSegs, drawThing } from './p9.js';
 
 const TW = 1000, TH = 620, INK_MAX = 2400;
-const AP = 5.4, SL = 0.055, RIM = 16;   // Fläche pro Teilchen, Schräge der Glaswand, unsichtbare Wand über dem Rand (gegen Überschwappen)
+const AP = 4.7, SL = 0.055, RIM = 16;   // Fläche pro Teilchen, Schräge der Glaswand, unsichtbare Wand über dem Rand (gegen Überschwappen)
 const NP = 720, PR = 2, EMIT = 390;             // Teilchen, Kollisionsradius, Teilchen pro Sekunde (viele kleine = feiner Strahl)
 // Wasser-Physik: Double-Density-Relaxation (Clavet 2005). 1 Schritt = 1/120 s, Längen in Welt-Einheiten.
 // NEG: wenig Zusammenkleben (Wasser statt Schleim) → flache Oberfläche, kaum Hochkriechen am Glas, Strahl reißt in Tropfen
@@ -277,7 +277,7 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
     function drawLiquid(own = 0) {
       lx.clearRect(0, 0, LW, LH); lx.globalCompositeOperation = 'lighter';
       const sw = spr.width;
-      for (const d of drops) if (!d.out && !d.inb && d.o === own) lx.drawImage(spr, d.x * LS - sw / 2, d.y * LS - sw / 2);
+      for (const d of drops) if (!d.out && d.o === own) lx.drawImage(spr, d.x * LS - sw / 2, d.y * LS - sw / 2);
       lx.globalCompositeOperation = 'source-over';
       const img = lx.getImageData(0, 0, LW, LH), u = img.data;
       for (let i = 0, j = 3; i < fld.length; i++, j += 4) fld[i] = u[j];
@@ -306,39 +306,6 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
       lx.putImageData(img, 0, 0);
       x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(liq, 0, 0, LW / LS, LH / LS); x.restore();
     }
-    // Wasser im Glas: ruhige Teilchen werden als eine Wassermasse mit glatter Oberfläche gezeichnet
-    // (Höhe aus der Menge pro Spalte, geglättet → flach wie echtes Wasser, leichte Wellen beim Einschenken)
-    const NC = 22, hs = new Float32Array(NC);
-    function glassBody() {
-      const cw = (2 * CW2) / NC, cnt = new Float32Array(NC), oc = TP.map(() => 0); let tot = 0, sp = 0;
-      for (const d of drops) {
-        d.inb = !d.out && inCup(d) && d.y > ct + 4 && Math.hypot(d.vx, d.vy) < 1.1;
-        if (!d.inb) continue;
-        const c = Math.max(0, Math.min(NC - 1, Math.floor((d.x - (cx - CW2)) / cw))); cnt[c]++; oc[d.o]++; tot++; sp += Math.hypot(d.vx, d.vy);
-      }
-      if (!tot) { hs.fill(0); return null; }
-      let h = Array.from(cnt, (n) => n * AP / cw);
-      for (let r = 0; r < 4; r++) h = h.map((v, i) => (h[Math.max(0, i - 1)] + 2 * v + h[Math.min(NC - 1, i + 1)]) / 4);
-      // je ruhiger das Wasser, desto flacher die Oberfläche (Wellen nur beim Einschenken)
-      const mean = h.reduce((a, v) => a + v, 0) / NC, wave = Math.min(1, (sp / tot) * 3);
-      for (let i = 0; i < NC; i++) hs[i] += (Math.min(CUPH, mean + (h[i] - mean) * wave) - hs[i]) * 0.3;
-      const col = [0, 0, 0]; TP.forEach((t, o) => { const c = hex(t.color); for (let k = 0; k < 3; k++) col[k] += c[k] * oc[o] / tot; });
-      return col;
-    }
-    function drawBody([r0, g0, b0]) {
-      const cw = (2 * CW2) / NC, wx = (hh) => hh * SL, top = [];
-      top.push([cx - CW2 - wx(hs[0]) + 1, cb - hs[0]]);
-      for (let i = 0; i < NC; i++) top.push([cx - CW2 + (i + 0.5) * cw, cb - hs[i]]);
-      top.push([cx + CW2 + wx(hs[NC - 1]) - 1, cb - hs[NC - 1]]);
-      const yMin = Math.min(...top.map((q) => q[1]));
-      if (cb - yMin < 1) return;
-      const c = (f, a) => `rgba(${Math.round(Math.min(255, r0 * f + a))},${Math.round(Math.min(255, g0 * f + a))},${Math.round(Math.min(255, b0 * f + a))},`;
-      const gr = x.createLinearGradient(0, yMin, 0, cb); gr.addColorStop(0, c(0.95, 22) + '.9)'); gr.addColorStop(Math.min(1, 22 / Math.max(1, cb - yMin)), c(0.6, 0) + '.95)'); gr.addColorStop(1, c(0.5, 0) + '.97)');
-      x.beginPath(); x.moveTo(cx - CW2, cb); top.forEach((q) => x.lineTo(q[0], q[1])); x.lineTo(cx + CW2, cb); x.closePath(); x.fillStyle = gr; x.fill();
-      x.lineJoin = 'round'; x.lineCap = 'round';
-      x.beginPath(); top.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.strokeStyle = c(0.45, 0) + '.9)'; x.lineWidth = 1.4; x.stroke();
-      x.beginPath(); top.forEach((q, i) => (i ? x.lineTo(q[0], q[1] + 2.2) : x.moveTo(q[0] + 2, q[1] + 2.2))); x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1.3; x.stroke();
-    }
     function draw() {
       g = fit(C, TW, TH); x.setTransform(C.dpr, 0, 0, C.dpr, 0, 0);
       paper(x, C.cw, C.ch, dark, 24 * g.U, g.ox, g.oy);
@@ -365,7 +332,6 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
       if (hover && mode === 'draw') { x.fillStyle = TP[cp].color; x.beginPath(); x.arc(hover[0], hover[1], LINE + 1, 0, Math.PI * 2); x.fill(); }
       // Tinte: weiche Tropfen, die zu einer Fläche verschmelzen
       if (drops.length) {
-        const body = glassBody();
         // nichts darf durch die Glaswand ragen: schmale Streifen außen an den Wänden und unter dem Boden ausschneiden
         x.save(); x.beginPath(); x.rect(-50, -50, TW + 100, TH + 150);
         x.moveTo(cx - CW2 - SW, ct); x.lineTo(cx - CW2, cb); x.lineTo(cx - CW2 - 16, cb + 12); x.lineTo(cx - CW2 - SW - 16, ct); x.closePath();
@@ -374,8 +340,7 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
         x.clip('evenodd');
         for (let o = 0; o < K; o++) drawLiquid(o);
         x.restore();
-        if (body) drawBody(body);
-      } else hs.fill(0);
+      }
       // Glas-Umriss über der Tinte → Wasser sitzt im Glas
       x.strokeStyle = ink; x.lineWidth = 3; x.lineCap = 'round';
       glassSegs.forEach((s, i) => pline(x, s[0], s[1], s[2], s[3], 90 + i, 0.6));
