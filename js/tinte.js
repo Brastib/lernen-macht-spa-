@@ -10,7 +10,7 @@ const AP = 4.7, SL = 0.055, RIM = 16;   // Fläche pro Teilchen, Schräge der Gl
 const NP = 720, PR = 2, EMIT = 390;             // Teilchen, Kollisionsradius, Teilchen pro Sekunde (viele kleine = feiner Strahl)
 // Wasser-Physik: Double-Density-Relaxation (Clavet 2005). 1 Schritt = 1/120 s, Längen in Welt-Einheiten.
 // NEG: wenig Zusammenkleben (Wasser statt Schleim) → flache Oberfläche, kaum Hochkriechen am Glas, Strahl reißt in Tropfen
-const FH = 8.5, RHO0 = 4, FK = 0.016, FKN = 0.033, NEG = 0.2, CL = 0.3, FG = 900 / 14400, VISC = 0.06, VMAX = 3.2;
+const FH = 8.5, RHO0 = 4, FK = 0.016, FKN = 0.033, NEG = 0.2, CL = 0.3, ITER = 1, XS = 0.05, FG = 900 / 14400, VISC = 0.06, VMAX = 3.2;
 const LINE = 2.2, STEP = 3;                    // halbe Liniendicke (Kollision), Abstand der Linienpunkte
 const NAMES = ['Klecksweg', 'Tintenfall', 'Federkiel', 'Löschblatt', 'Füllerbahn', 'Tropfenpfad', 'Kleckserei', 'Patronenpass', 'Schreibtischtal', 'Heftrand'];
 const BOOKC = ['#2f7cf6', '#e0483e', '#2fbf71', '#a46bff', '#ff9a3c', '#21b8c9'];
@@ -228,16 +228,20 @@ function inkLevel(fx, p, L, li, nL, P, pts, pi, team = null) {
         const a = drops[i]; if (a.out) continue;
         near(i, (j) => { if (j < i) return; const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return;
           const q = 1 - r / FH, nx = dx / r, ny = dy / r, u = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-          if (u > 0) { const I = q * VISC * u * 0.5; a.vx -= I * nx; a.vy -= I * ny; b.vx += I * nx; b.vy += I * ny; } });
+          if (u > 0) { const I = q * VISC * u * 0.5; a.vx -= I * nx; a.vy -= I * ny; b.vx += I * nx; b.vy += I * ny; }
+          // XSPH: Nachbarn gleichen ihre Geschwindigkeit an → ruhiges, zusammenhängendes Fließen, kein Zittern im Glas
+          const xs = XS * q, ex = (b.vx - a.vx) * xs, ey = (b.vy - a.vy) * xs; a.vx += ex; a.vy += ey; b.vx -= ex; b.vy -= ey; });
       }
       for (const d of drops) { if (d.out) continue; d.px = d.x; d.py = d.y; d.x += d.vx; d.y += d.vy; d.ay = d.y; }
-      buildHash();
-      for (let i = 0; i < drops.length; i++) {   // Dichte ausgleichen = Wasser drückt sich auseinander, fließt und wird flach
-        const a = drops[i]; if (a.out) continue; let rho = 0, rhoN = 0; const nb = [];
-        near(i, (j) => { const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return; const q = 1 - r / FH; rho += q * q; rhoN += q * q * q; nb.push(b, dx / r, dy / r, q); });
-        const pr = FK * Math.max(rho - RHO0, -NEG), prN = FKN * rhoN; let mx = 0, my = 0;
-        for (let k = 0; k < nb.length; k += 4) { const b = nb[k], nx = nb[k + 1], ny = nb[k + 2], q = nb[k + 3], D = (pr * q + prN * q * q) * 0.5; b.x += nx * D; b.y += ny * D; mx -= nx * D; my -= ny * D; }
-        a.x += mx; a.y += my;
+      for (let it = 0; it < ITER; it++) {   // mehrmals ausgleichen → Wasser lässt sich kaum zusammendrücken
+        buildHash();
+        for (let i = 0; i < drops.length; i++) {   // Dichte ausgleichen = Wasser drückt sich auseinander, fließt und wird flach
+          const a = drops[i]; if (a.out) continue; let rho = 0, rhoN = 0; const nb = [];
+          near(i, (j) => { const b = drops[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= FH || r === 0) return; const q = 1 - r / FH; rho += q * q; rhoN += q * q * q; nb.push(b, dx / r, dy / r, q); });
+          const pr = FK * Math.max(rho - RHO0, -NEG), prN = FKN * rhoN; let mx = 0, my = 0;
+          for (let k = 0; k < nb.length; k += 4) { const b = nb[k], nx = nb[k + 1], ny = nb[k + 2], q = nb[k + 3], D = (pr * q + prN * q * q) * 0.5; b.x += nx * D; b.y += ny * D; mx -= nx * D; my -= ny * D; }
+          a.x += mx; a.y += my;
+        }
       }
       for (const d of drops) {
         if (d.out) continue;
