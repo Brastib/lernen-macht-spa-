@@ -4,7 +4,7 @@
 import { h } from './ui.js';
 import { FONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard } from './sketch.js';
 
-function banner(x, cw, ch, dark, txt, y = null) {
+export function banner(x, cw, ch, dark, txt, y = null) {
   const ink = inkOf(dark);
   x.save(); const fs = Math.round(Math.max(20, Math.min(34, cw / 16)));
   x.font = `800 ${fs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -13,12 +13,12 @@ function banner(x, cw, ch, dark, txt, y = null) {
   prect(x, cw / 2 - w / 2, yy, w, hh, 31, 1.1); x.fill(); x.stroke();
   x.fillStyle = ink; x.fillText(txt, cw / 2, yy + hh / 2 + 1, w - 20); x.restore();
 }
-const fit = (C, W, H, m = 8) => { const U = Math.min((C.cw - 2 * m) / W, (C.ch - 2 * m) / H); return { U, ox: (C.cw - W * U) / 2, oy: (C.ch - H * U) / 2 }; };
+export const fit = (C, W, H, m = 8) => { const U = Math.min((C.cw - 2 * m) / W, (C.ch - 2 * m) / H); return { U, ox: (C.cw - W * U) / 2, oy: (C.ch - H * U) / 2 }; };
 const toWorld = (C, g, e) => { const r = C.cv.getBoundingClientRect(); return [(e.clientX - r.left - g.ox) / g.U, (e.clientY - r.top - g.oy) / g.U]; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = (ms, sig) => new Promise((r) => { const t = setTimeout(r, ms); sig?.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
 // nächster Punkt auf Strecke a-b
-function nearest(px, py, ax, ay, bx, by) {
+export function nearest(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
   const t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0;
   return [ax + dx * t, ay + dy * t];
@@ -42,13 +42,13 @@ function collide(b, r, segs, bounce = 0.3, fric = 0.15) {
   return hit;
 }
 // gedrehtes Rechteck als 4 Strecken
-function rectSegs(o) {
+export function rectSegs(o) {
   const c = Math.cos(o.a || 0), s = Math.sin(o.a || 0), cx = o.x + o.w / 2, cy = o.y + o.h / 2;
   const P = [[-o.w / 2, -o.h / 2], [o.w / 2, -o.h / 2], [o.w / 2, o.h / 2], [-o.w / 2, o.h / 2]].map(([px, py]) => [cx + px * c - py * s, cy + px * s + py * c]);
   return P.map((p, i) => [p[0], p[1], P[(i + 1) % 4][0], P[(i + 1) % 4][1]]);
 }
 // Gegenstände auf dem Papier (Buch, Lineal, Radiergummi), gedreht um die Mitte
-function drawThing(x, o, ink, dark, seed) {
+export function drawThing(x, o, ink, dark, seed) {
   x.save(); x.translate(o.x + o.w / 2, o.y + o.h / 2); x.rotate(o.a || 0);
   const W = o.w, H = o.h, X = -W / 2, Y = -H / 2;
   x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(X + 4, Y + 5, W, H);
