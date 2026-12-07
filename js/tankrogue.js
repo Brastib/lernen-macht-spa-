@@ -134,7 +134,7 @@ export function rogue(fx, cfg) {
       const n = s.pellets, tw = s.twin;
       for (let k = 0; k < n; k++) {
         const aa = a + (n > 1 ? (k / (n - 1) - 0.5) * s.spread * 2 : 0) + (rand() - 0.5) * 0.02;
-        const v = s.bspeed * (s.accel ? 0.45 : 1) * (n > 1 ? 0.92 + rand() * 0.16 : 1);
+        const v = s.bspeed * (s.accel ? 0.45 : 1) * (n > 1 ? 0.92 + rand() * 0.16 : 1) * (t.powK || 1);
         for (let j = 0; j <= tw; j++) {
           const off = tw ? (j - tw / 2) * 10 : 0;
           const b = mk(bx + Math.sin(a) * off, by + Math.cos(a) * off, aa, v);
@@ -389,6 +389,91 @@ export function rogue(fx, cfg) {
     // ---------- Eingaben ----------
     const keys = new Set();
     const pads = [0, 1].map(() => ({ mv: null, am: null, mx: 0, my: 0, ax: 0, ay: 0 }));
+    // ---------- Runden-Modus: abwechselnd, Sprung und Schuss mit der Schleuder (zurückziehen, loslassen) ----------
+    const TURN = !!cfg.turns, SLING = 230;   // SLING: volle Kraft bei so viel Zug (Welt-Einheiten)
+    let tAct = null, tState = 'aim', tWait = 0, tJumped = false, sling = null;
+    function nextTurn() {
+      const al = tanks.filter((t) => !t.dead); if (!al.length) { tAct = null; return; }
+      if (tAct) tAct.powK = 1;
+      const k = tAct ? tanks.indexOf(tAct) : -1;
+      let n = null; for (let j = 1; j <= tanks.length; j++) { const q = tanks[(k + j) % tanks.length]; if (!q.dead) { n = q; break; } }
+      tAct = n; tJumped = false; tWait = 0; sling = null;
+      tState = n.p.cpu ? 'cpu' : 'aim'; if (n.p.cpu) tWait = 1.1;
+      banner = { txt: `${n.p.name} ist dran`, l: 1.1, c: n.p.color };
+    }
+    const slingVec = () => { const lx = sling.sx - sling.cx, ly = sling.sy - sling.cy, d = Math.hypot(lx, ly), k = Math.min(1, d / SLING); return { lx, ly, d, k, a: Math.atan2(-ly, lx) }; };
+    function slingDown(px, py, id) {
+      if (phase !== 'play' || !tAct || tAct.p.cpu || tState !== 'aim' || sling) return false;
+      const w = toWorld(px, py), near = Math.hypot(w.x - tAct.x, w.y - cyOf(tAct)) < 75 * tAct.s.size;
+      sling = { id, sx: w.x, sy: w.y, cx: w.x, cy: w.y, kind: near && !tJumped && tAct.onG ? 'jump' : 'shot' };
+      return true;
+    }
+    function slingMove(px, py, id) {
+      if (!sling || sling.id !== id) return;
+      const w = toWorld(px, py); sling.cx = w.x; sling.cy = w.y;
+      if (sling.kind === 'shot') { const v = slingVec(); if (v.d > 12) tAct.ang = ((v.a / D2R) % 360 + 360) % 360; }
+    }
+    function slingUp(id) {
+      if (!sling || sling.id !== id) return;
+      const v = slingVec(), kind = sling.kind; sling = null;
+      if (v.d < 25 || !tAct || tAct.dead || phase !== 'play') return;   // zu kurz: abgebrochen
+      const t = tAct;
+      if (kind === 'jump') {
+        const sp = 300 + 1000 * v.k;
+        t.vx = Math.cos(v.a) * sp; t.vy = -Math.sin(v.a) * sp; t.onG = false; tJumped = true;
+        for (let k = 0; k < 8; k++) parts.push({ k: 'smoke', x: t.x + (rand() - 0.5) * 30, y: t.y, vx: (rand() - 0.5) * 90, vy: -20 - rand() * 50, l: 0.6, m: 0.6, s: 10 + rand() * 8 });
+        return;
+      }
+      t.ang = ((v.a / D2R) % 360 + 360) % 360; t.powK = 0.35 + 0.9 * v.k;
+      t.ammo = t.s.mag; t.gap = 0; t.rel = 0; fire(t);
+      tState = 'fly'; tWait = 0;
+    }
+    function stepTurn(dt) {
+      if (!tAct || tAct.dead) { if (tState !== 'fly' || !bullets.length) nextTurn(); if (!tAct) return; }
+      if (tState === 'cpu') {
+        tWait -= dt; if (tWait > 0) return;
+        const t = tAct, foe = nearest(t, foesOf(t, true));
+        if (foe) { const miss = (4 - (t.p.cpu || 2)) * 5; t.ang = solveAim(t, foe.t) + (rand() - 0.5) * 2 * miss; t.powK = 1; t.ammo = t.s.mag; t.gap = 0; t.rel = 0; fire(t); }
+        tState = 'fly'; tWait = 0; return;
+      }
+      if (tState === 'fly') {
+        tWait += dt;
+        const calm = !bullets.length && !later.length && tanks.every((q) => q.dead || q.onG);
+        if ((calm && tWait > 0.7) || tWait > 7) nextTurn();
+      }
+    }
+    function drawSling() {
+      if (!TURN || phase !== 'play' || !tAct || tAct.dead) return;
+      const t = tAct, S = (wx, wy) => [ox + wx * sc, oy + wy * sc];
+      // Ring um den Panzer, der dran ist
+      const [tx, ty] = S(t.x, cyOf(t));
+      x.strokeStyle = t.p.color; x.lineWidth = 3; x.setLineDash([6, 6]); x.beginPath(); x.arc(tx, ty, 75 * t.s.size * sc, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+      if (tState === 'aim' && !t.p.cpu && !sling) {
+        const tip = tJumped || !t.onG ? 'Ziehen und loslassen = Schuss' : 'Am Panzer ziehen = Sprung · woanders ziehen = Schuss';
+        x.font = '600 15px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const w = x.measureText(tip).width + 28, by = ch - 34;
+        x.fillStyle = 'rgba(10,12,22,.62)'; x.beginPath(); x.roundRect(cw / 2 - w / 2, by - 18, w, 36, 18); x.fill();
+        x.fillStyle = '#fff'; x.fillText(tip, cw / 2, by);
+      }
+      if (!sling) return;
+      const v = slingVec(), [a1, a2] = S(sling.sx, sling.sy), [b1, b2] = S(sling.cx, sling.cy);
+      x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 3; x.beginPath(); x.moveTo(a1, a2); x.lineTo(b1, b2); x.stroke();
+      x.fillStyle = t.p.color; x.beginPath(); x.arc(b1, b2, 9, 0, Math.PI * 2); x.fill();
+      if (v.d < 25) return;
+      // Flugbahn vorhersagen
+      let px, py, vx, vy, g;
+      if (sling.kind === 'jump') { const sp = 300 + 1000 * v.k; px = t.x; py = t.y; vx = Math.cos(v.a) * sp; vy = -Math.sin(v.a) * sp; g = G * t.s.tgrav; }
+      else { const sz = t.s.size, sp = t.s.bspeed * (t.s.accel ? 0.45 : 1) * (0.35 + 0.9 * v.k); px = t.x + Math.cos(v.a) * 38 * sz; py = t.y - 18 * sz - Math.sin(v.a) * 38 * sz; vx = Math.cos(v.a) * sp; vy = -Math.sin(v.a) * sp; g = BG * t.s.grav; }
+      x.fillStyle = sling.kind === 'jump' ? 'rgba(255,255,255,.85)' : t.p.color;
+      for (let k = 1; k <= 26; k++) {
+        const tt = k * 0.045, wx = px + vx * tt, wy = py + vy * tt + 0.5 * g * tt * tt;
+        if (wx < 0 || wx > W || (k > 3 && wy > gAt(wx))) break;
+        const [qx, qy] = S(wx, wy); x.globalAlpha = 1 - k / 30; x.beginPath(); x.arc(qx, qy, 4.5, 0, Math.PI * 2); x.fill();
+      }
+      x.globalAlpha = 1;
+      x.font = '700 14px system-ui'; x.textAlign = 'center'; x.fillStyle = '#fff';
+      x.fillText(`${sling.kind === 'jump' ? 'Sprung' : 'Schuss'} ${Math.round(v.k * 100)} %`, b1, b2 - 22);
+    }
     let mouse = null;
     const net = cfg.net || null, netIn = new Map(), netPick = new Map(), netHands = new Map();
     let netCv = null, netCx = null, netRes = null;
@@ -435,6 +520,7 @@ export function rogue(fx, cfg) {
     const onPD = (e) => {
       if (phase === 'pick' || paused) return;
       const rc = cv.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top;
+      if (TURN) { if (slingDown(px, py, e.pointerId)) { cv.setPointerCapture(e.pointerId); e.preventDefault(); } return; }
       if (e.pointerType === 'mouse') { mouse = toWorld(px, py); mouse.down = e.button === 0; return; }
       touch = true;
       const L = padLayout();
@@ -446,6 +532,7 @@ export function rogue(fx, cfg) {
     };
     const onPM = (e) => {
       const rc = cv.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top;
+      if (TURN) { slingMove(px, py, e.pointerId); return; }
       if (e.pointerType === 'mouse') { const d = mouse && mouse.down; mouse = toWorld(px, py); mouse.down = d; return; }
       const L = padLayout();
       pads.forEach((pd, s) => {
@@ -456,6 +543,7 @@ export function rogue(fx, cfg) {
       });
     };
     const onPU = (e) => {
+      if (TURN) { if (e.type === 'pointercancel') { if (sling && sling.id === e.pointerId) sling = null; } else slingUp(e.pointerId); return; }
       if (e.pointerType === 'mouse') { if (mouse) mouse.down = false; return; }
       pads.forEach((pd) => { if (pd.mv === e.pointerId) { pd.mv = null; pd.mx = pd.my = 0; } if (pd.am === e.pointerId) { pd.am = null; pd.ax = pd.ay = 0; } });
     };
@@ -518,7 +606,7 @@ export function rogue(fx, cfg) {
       t.hurt = Math.max(0, t.hurt - dt * 3); t.kick = Math.max(0, t.kick - dt * 6); t.phT = Math.max(0, t.phT - dt); t.slowT = Math.max(0, t.slowT - dt);
       if (t.dead) { t.vy += G * dt; t.x = clamp(t.x + t.vx * dt, 20, W - 20); t.y += t.vy * dt; const gy = gAt(t.x); if (t.y >= gy) { t.y = gy; t.vy = 0; t.vx *= 0.8; } if (rand() < 0.15) parts.push({ k: 'smoke', x: t.x + (rand() - 0.5) * 20, y: t.y - 20, vx: 0, vy: -40, l: 1.4, m: 1.4, s: 10 }); return; }
       for (const k of ['blinkT', 'adrT', 'weakT', 'shredT', 'blindT', 'cloudT', 'ramT', 'dropT']) if (t[k] > 0) t[k] -= dt;
-      const inp = phase === 'play' || phase === 'end' ? (t.p.cpu ? botInput(t, dt) : inputOf(t)) : NOIN;
+      const inp = !TURN && (phase === 'play' || phase === 'end') ? (t.p.cpu ? botInput(t, dt) : inputOf(t)) : NOIN;
       // Zielen
       if (inp.aimTo != null) { let d = inp.aimTo - t.ang; while (d > 180) d -= 360; while (d < -180) d += 360; t.ang += clamp(d, -420 * dt, 420 * dt); }
       t.ang += inp.rot * 150 * dt;
@@ -533,7 +621,7 @@ export function rogue(fx, cfg) {
       t.cloaked = !!s.cloak && t.idle > 1.5 / s.cloak;
       // Fahren
       const sp = s.speed * (t.slowT > 0 ? 0.5 : 1) * (t.adrT > 0 ? 1.7 : 1), want = inp.dir * sp;
-      t.vx += (want - t.vx) * Math.min(1, dt * (t.onG ? 10 : 2.5));
+      if (!(TURN && !t.onG)) t.vx += (want - t.vx) * Math.min(1, dt * (t.onG ? 10 : 2.5));
       if (inp.dir) t.roll += inp.dir * dt * 8;
       let nx = clamp(t.x + t.vx * dt, 34 * s.size, W - 34 * s.size);
       if (gAt(nx) < t.y - (s.climb ? 70 : 16) * Math.max(0.8, s.size)) { nx = t.x; t.vx = 0; }
@@ -616,6 +704,7 @@ export function rogue(fx, cfg) {
       time += dt; if (phase === 'play') roundT += dt;
       if (phase === 'count') { cd -= dt; if (cd <= 0) { phase = 'play'; banner = { txt: 'LOS!', l: 0.8 }; } }
       for (const t of tanks) stepTank(t, dt);
+      if (TURN && phase === 'play') stepTurn(dt);
       // Panzer schieben sich auseinander
       for (let i = 0; i < tanks.length; i++) for (let j = i + 1; j < tanks.length; j++) {
         const a = tanks[i], b = tanks[j]; if (a.dead || b.dead) continue;
@@ -630,7 +719,7 @@ export function rogue(fx, cfg) {
       }
       for (let i = later.length - 1; i >= 0; i--) { const l = later[i]; l.t -= dt; if (l.t <= 0) { later.splice(i, 1); l.f(); } }
       // Tintensturm: nach 60 s fallen Bomben vom Himmel
-      if (phase === 'play' && roundT > 60) {
+      if (!TURN && phase === 'play' && roundT > 60) {
         if (!stormT) banner = { txt: 'Tintensturm!', l: 1.6 };
         stormT += dt;
         if (rand() < dt * Math.min(6, 1.2 + (roundT - 60) * 0.08)) bullets.push({ x: 40 + rand() * (W - 80), y: -20, vx: (rand() - 0.5) * 60, vy: 200, o: null, dmg: 22, r: 7, ex: 60, bnc: 0, hom: 0, drl: 0, acc: 0, grav: 1, life: 6, age: 1, tr: [], col: '#2b2b33', storm: true });
@@ -784,7 +873,7 @@ export function rogue(fx, cfg) {
       x.restore();
     }
     function drawPads() {
-      if (!touch || !nh || phase === 'pick') return;
+      if (TURN || !touch || !nh || phase === 'pick') return;
       const L = padLayout();
       L.forEach((l, s) => {
         const pd = pads[s], p = P.find((q) => q.slot === s), col = p ? p.color : '#ffffff';
@@ -824,7 +913,7 @@ export function rogue(fx, cfg) {
     }
     function draw() {
       sc = Math.min(cw / W, ch / H); ox = (cw - W * sc) / 2; oy = (ch - H * sc) / 2;
-      if (touch && nh && ch - H * sc > 200) oy = Math.max(8, (ch - H * sc) / 2 - 90);
+      if (!TURN && touch && nh && ch - H * sc > 200) oy = Math.max(8, (ch - H * sc) / 2 - 90);
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.fillStyle = mix(mood.sky[0], '#000000', 0.3); x.fillRect(0, 0, cw, ch);
       const sh = shake > 0.3 ? [(Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake] : [0, 0];
@@ -843,7 +932,7 @@ export function rogue(fx, cfg) {
       x.restore();
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (netCx) try { netCx.drawImage(cv, ox * dpr, oy * dpr, W * sc * dpr, H * sc * dpr, 0, 0, netCv.width, netCv.height); } catch (e) { /* egal */ }
-      drawHud(); drawPads();
+      drawHud(); drawPads(); drawSling();
     }
 
     // ---------- Schleife ----------
@@ -868,7 +957,7 @@ export function rogue(fx, cfg) {
       const order = P.slice().sort(() => rand() - 0.5);
       tanks = order.map((p, k) => mkTank(p, order.length === 1 ? W / 2 : 120 + (W - 240) * k / (order.length - 1)));
       for (const t of tanks) if (t.s.turret) { const ux = clamp(t.x + (t.x < W / 2 ? 75 : -75), 30, W - 30); turrets.push({ x: ux, y: gAt(ux), o: t, hp: 45 * t.s.turret, cd: 2, ang: t.x < W / 2 ? 40 : 140, k: t.s.turret }); }
-      phase = 'count'; cd = 3; ts = 1; banner = { txt: `Runde ${round}`, l: 0 };
+      phase = 'count'; cd = 3; ts = 1; banner = { txt: `Runde ${round}`, l: 0 }; tAct = null; sling = null;
       return new Promise((r) => { roundDone = r; });
     }
     let pickKey = null;
