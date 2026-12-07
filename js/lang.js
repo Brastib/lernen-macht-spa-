@@ -52,12 +52,14 @@ export function loadSpell(l) {
       const txt = await (await getFile(FILES[l][0])).text();
       const freq = new Map();   // Schreibweise -> Häufigkeit (Zipf × 10)
       const lower = new Map();  // kleingeschrieben -> [Schreibweisen]
+      let n = 0;   // in Häppchen einlesen, damit die App (und Spiele) beim Laden nicht hängen
       for (const line of txt.split('\n')) {
         const t = line.indexOf('\t');
         if (t < 0) continue;
         const z = +line.slice(0, t);
         for (const w of line.slice(t + 1).split(' ')) {
           if (!w) continue;
+          if (++n % 12000 === 0) await new Promise((r) => setTimeout(r, 0));
           freq.set(w, z);
           const k = w.toLowerCase();
           const a = lower.get(k);
