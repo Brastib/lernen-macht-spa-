@@ -64,6 +64,8 @@ export function battle(fx, cfg) {
     const GC = 3, GW = Math.ceil(TW / GC), GH = Math.ceil((TH + 40) / GC), G = new Uint8Array(GW * GH), GV = new Uint8Array(GW * GH), gTop = new Int16Array(GW).fill(GH), wTop = new Int16Array(GW).fill(GH);
     const WAT = 5, DIRT = 6, STONE = 7, STEEL = 8, LAV = 9;   // 9 = Lava (fließt wie Wasser, nur langsam)
     const LSLOW = 0.16;     // 5 = Wasser (1-4 = Sandkörner), 6 = gebaute Erde, 7 = Stein, 8 = Stahl (fallen nicht; Stein/Stahl halten Explosionen aus)
+    const WP = [], WPMAX = 1600, WH = 11.5, WRHO0 = 4, WK = 0.022, WKN = 0.046, WNEG = 0.6, WG = 900 / 14400, WVISC = 0.02, WPXS = 0.05, WVMAX = 2.3;
+    const wHash = new Map(); let wpOn = false;
     const isS = (id) => { const v = G[id]; return v > 0 && v !== WAT && v !== LAV; };
     const CHK = 8, NCH = Math.ceil(GW / CHK), gAct = new Uint8Array(NCH), gNext = new Uint8Array(NCH);
     let wTick = 1, rainAcc = 0, evapT = 0, meltAcc = 0, wCan = null, wCtx = null, grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null, lavaOn = false, lavaPh = 0, lavaPhT = 0;
@@ -692,6 +694,7 @@ export function battle(fx, cfg) {
         if (dx * dx + dy * dy > rr * rr) continue; const gx = cx0 + dx, gy = cy0 + dy;
         if (gx < 1 || gx >= GW - 1 || gy < 0 || gy >= GH) continue; const id = gy * GW + gx;
         if (G[id] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;
+        if (v === WAT) { wpAdd(gx * GC + 1.5, gy * GC + 1.5, 0, 0.3); continue; }
         G[id] = v; GV[id] = 0; gMark(gx, gy); gTopCol(gx); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
       }
       grainsOn = true; if (v === LAV) lavaOn = true;
@@ -1410,6 +1413,10 @@ export function battle(fx, cfg) {
               if (GV[id] === wTick) continue;
               if (py > wy || (!seaOn && (gx === 0 || gx === GW - 1 || gy + 1 >= GH))) { G[id] = 0; gMark(gx, gy); gWakeCol(gx); if (py > lavaY && Math.random() < 0.2) parts.push({ x: px, y: lavaY - 4, vx: 0, vy: -60, t: 0, life: 0.9, kind: 'smoke', r: 4 }); else if (py > wy) gDisp += 0.5; continue; }
               if (lavaOn && lavaTouch(gx, gy)) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); continue; }   // Wasser trifft Lava: verdampft, Lava erstarrt zu Stein
+              // kann fallen oder schräg abfließen → wird ein echtes Wasser-Teilchen (solange Platz ist)
+              if (WP.length < WPMAX && !gQuiet && (wFree(gx, gy + 1) || (wFree(gx - 1, gy + 1) && wFree(gx - 1, gy)) || (wFree(gx + 1, gy + 1) && wFree(gx + 1, gy)))) {
+                G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); WP.push({ x: px, y: py, px, py, vx: (Math.random() - 0.5) * 0.2, vy: 0.3, st: 0 }); wpOn = true; continue;
+              }
               let nx = gx, ny = gy;
               if (wFree(gx, gy + 1)) { ny = gy + 1; if (wFree(gx, gy + 2)) ny = gy + 2; }
               else {
@@ -1470,10 +1477,89 @@ export function battle(fx, cfg) {
       wTick = wTick >= 250 ? 1 : wTick + 1;
       if (gDisp > 0 && waterY < TH) { waterY = Math.max(OFF + THL * 0.35, waterY - gDisp * GC * GC * 2 / TW); gDisp = 0; }
     }
+    // ---------- Wasser-Teilchen: fließendes Wasser wie in der Tintenbahn (Clavet-Flüssigkeit) ----------
+    // Ruhiges Wasser liegt als Pixel-Zellen im Raster. Sobald Wasser fällt, fließt oder wegspritzt, wird es zu Teilchen,
+    // die echt fließen. Kommt ein Teilchen zur Ruhe, wird es wieder eine Wasserzelle. So bleiben Pfützen und Meere schnell.
+    const wSolid = (px, py) => { if (py >= TH + 30 || px < 1 || px >= TW - 1) return true; if (py < 0) return false; const gx = (px / GC) | 0, gy = (py / GC) | 0; const v = gy < GH ? G[gy * GW + gx] : 0; if (v && v !== LAV) return true; return rockAt(px, py); };
+    function wpAdd(px, py, vx = 0, vy = 0) { if (WP.length >= WPMAX || wSolid(px, py)) return false; WP.push({ x: px, y: py, px, py, vx, vy, st: 0 }); wpOn = true; grainsOn = true; return true; }
+    function wpNear(i, fn) {
+      const a = WP[i], kx = Math.floor(a.x / WH), ky = Math.floor((a.y + 200) / WH);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { const l = wHash.get((kx + ox) * 4096 + ky + oy); if (l) for (const j of l) if (j !== i) fn(j); }
+    }
+    function wpBuild() { wHash.clear(); for (let i = 0; i < WP.length; i++) { const a = WP[i], k = Math.floor(a.x / WH) * 4096 + Math.floor((a.y + 200) / WH); let l = wHash.get(k); if (!l) wHash.set(k, (l = [])); l.push(i); } }
+    // Teilchen wird wieder Wasserzelle (am Ruheort oder knapp darüber)
+    function wpSettle(a) {
+      const gx = clamp((a.x / GC) | 0, 0, GW - 1); let gy = clamp((a.y / GC) | 0, 0, GH - 1);
+      for (let k = 0; k < 4 && gy >= 0 && (G[gy * GW + gx] || rockAt(gx * GC + 1.5, gy * GC + 1.5)); k++) gy--;
+      if (gy < 0 || G[gy * GW + gx] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) return false;
+      G[gy * GW + gx] = WAT; GV[gy * GW + gx] = wTick; grainsOn = true; if (gy < wTop[gx]) wTop[gx] = gy; gMark(gx, gy); gWakeCol(gx); return true;
+    }
+    function wpStep() {
+      if (!WP.length) { wpOn = false; return; }
+      for (const a of WP) a.vy += WG;
+      wpBuild();
+      for (let i = 0; i < WP.length; i++) {   // Zähigkeit + Glättung (XSPH)
+        const a = WP[i];
+        wpNear(i, (j) => { if (j < i) return; const b = WP[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= WH || r === 0) return;
+          const q = 1 - r / WH, nx = dx / r, ny = dy / r, u = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+          if (u > 0) { const I = q * WVISC * u * 0.5; a.vx -= I * nx; a.vy -= I * ny; b.vx += I * nx; b.vy += I * ny; }
+          const xs = WPXS * q, ex = (b.vx - a.vx) * xs, ey = (b.vy - a.vy) * xs; a.vx += ex; a.vy += ey; b.vx -= ex; b.vy -= ey; });
+      }
+      for (const a of WP) { a.px = a.x; a.py = a.y; a.x += a.vx; a.y += a.vy; }
+      wpBuild();
+      for (let i = 0; i < WP.length; i++) {   // Dichte ausgleichen
+        const a = WP[i]; let rho = 0, rhoN = 0; const nb = [];
+        wpNear(i, (j) => { const b = WP[j], dx = b.x - a.x, dy = b.y - a.y, r = Math.hypot(dx, dy); if (r >= WH || r === 0) return; const q = 1 - r / WH; rho += q * q; rhoN += q * q * q; nb.push(b, dx / r, dy / r, q); });
+        const pr = WK * Math.max(rho - WRHO0, -WNEG), prN = WKN * rhoN; let mx = 0, my = 0;
+        for (let k = 0; k < nb.length; k += 4) { const b = nb[k], nx = nb[k + 1], ny = nb[k + 2], q = nb[k + 3], D = (pr * q + prN * q * q) * 0.5; b.x += nx * D; b.y += ny * D; mx -= nx * D; my -= ny * D; }
+        a.x += mx; a.y += my;
+      }
+      let w = 0;
+      for (let i = 0; i < WP.length; i++) {
+        const a = WP[i];
+        // Gelände und Körner: zuerst nur waagerecht/senkrecht zurück, sonst ganz zurück (kein Durchrutschen)
+        if (wSolid(a.x, a.y)) { if (!wSolid(a.x, a.py)) a.y = a.py; else if (!wSolid(a.px, a.y)) a.x = a.px; else { a.x = a.px; a.y = a.py; } }
+        a.vx = a.x - a.px; a.vy = a.y - a.py; const sp = Math.hypot(a.vx, a.vy); if (sp > WVMAX) { a.vx *= WVMAX / sp; a.vy *= WVMAX / sp; }
+        // Lava: Wasser verdampft, Lava wird Stein
+        const gx = clamp((a.x / GC) | 0, 0, GW - 1), gy = (a.y / GC) | 0;
+        if (lavaOn && gy >= 0 && gy + 1 < GH) { const id = gy * GW + gx, b = G[id + GW] === LAV ? id + GW : G[id] === LAV ? id : -1; if (b >= 0) { G[b] = STONE; GV[b] = 0; gMark(gx, (b / GW) | 0); gWakeCol(gx); if (Math.random() < 0.4) parts.push({ x: a.x, y: a.y - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'smoke', r: 3 + Math.random() * 3 }); continue; } }
+        if (a.y > TH + 20 || a.y > waterY + 4) { if (a.y > waterY + 4) gDisp += 0.5; continue; }
+        // zur Ruhe gekommen und unten fest → wieder Pixel-Wasserzelle
+        a.st = sp < 0.12 ? a.st + 1 / 120 : 0;
+        if (a.st > 0.25 && wSolid(a.x, a.y + GC) && wpSettle(a)) continue;
+        WP[w++] = a;
+      }
+      WP.length = w;
+    }
+    // alle Teilchen sofort als Zellen ablegen (vor dem Speichern)
+    function wpFlush() { for (const a of WP) wpSettle(a); WP.length = 0; wpOn = false; }
+    // Teilchen als zusammenhängende Pixel-Wassermasse zeichnen: jedes Teilchen färbt seine Zelle und die Nachbarn an,
+    // Zellen mit genug Anteil werden Wasser → keine einzelnen Punkte, sondern eine geschlossene Fläche (gleiche Farben wie Pfützen)
+    let wpGrid = null; const wpCells = [];
+    function drawWP() {
+      if (!WP.length) return;
+      if (!wpGrid) wpGrid = new Float32Array(GW * GH);
+      for (const k of wpCells) wpGrid[k] = 0; wpCells.length = 0;
+      for (const a of WP) {
+        const gx = (a.x / GC) | 0, gy = (a.y / GC) | 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          const cx = gx + ox, cy = gy + oy; if (cx < 0 || cx >= GW || cy < 0 || cy >= GH) continue;
+          const k = cy * GW + cx, w = ox === 0 && oy === 0 ? 1 : ox === 0 || oy === 0 ? 0.45 : 0.25;
+          if (!wpGrid[k]) wpCells.push(k); wpGrid[k] += w;
+        }
+      }
+      const body = dark ? 'rgba(44,122,200,.88)' : 'rgba(58,144,224,.86)', top = dark ? 'rgba(79,159,232,.9)' : 'rgba(92,180,244,.88)', gl = dark ? 'rgba(168,217,255,.9)' : 'rgba(196,238,255,.95)';
+      for (const k of wpCells) {
+        if (wpGrid[k] < 0.9) continue; const gx = k % GW, gy = (k / GW) | 0;
+        if (rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; const v = G[k]; if (v && v !== WAT) continue;
+        const upW = gy > 0 && (wpGrid[k - GW] >= 0.9 || G[k - GW] === WAT);
+        x.fillStyle = upW ? body : (gx + gy) % 11 === 0 ? gl : top; x.fillRect(gx * GC, gy * GC, GC, GC);
+      }
+    }
     function grainStep(dt) {
       gParts = 0; for (const q of parts) if (q.kind === 'grain') gParts++;
       gAcc = Math.min(gAcc + dt, 0.1); let ticks = 0, mv = 0;
-      while (gAcc >= 1 / 60) { gAcc -= 1 / 60; grainTick(); mv += gMoves; ticks++; }
+      while (gAcc >= 1 / 60) { gAcc -= 1 / 60; grainTick(); if (wpOn) { wpStep(); wpStep(); } mv += gMoves + (WP.length ? 3 : 0); ticks++; }
       if (ticks) sandMoved = mv > 2 || gParts > 0 ? mv + gParts + 1 : 0;
     }
     // Explosion: Körner im Kreis fliegen weg, darüber liegender Sand rutscht nach
@@ -1487,6 +1573,7 @@ export function battle(fx, cfg) {
           const px = gx * GC + 1.5, py = gy * GC + 1.5, dx = px - cx, dy = py - cy, d2 = dx * dx + dy * dy; if (d2 > r * r) continue;
           if (v === STONE || v === STEEL) { const k = v === STONE ? 0.55 : 0.28; if (d2 > r * r * k * k) continue; }   // Stein/Stahl: nur nahe der Mitte kaputt
           G[id] = 0; GV[id] = 0; gMark(gx, gy);
+          if (v === WAT && WP.length < WPMAX) { const d = Math.sqrt(d2) || 1, sp = 1.2 + Math.random() * 2; WP.push({ x: px, y: py, px, py, vx: dx / d * sp, vy: Math.min(-0.6, dy / d * sp) - Math.random(), st: 0 }); wpOn = true; continue; }
           if (v >= DIRT) { if (cap > 0 && Math.random() < 0.15) { cap--; parts.push({ x: px, y: py, vx: (Math.random() - 0.5) * 200, vy: -120 - Math.random() * 160, t: 0, life: 0.8, kind: 'chunk', r: 1.5 + Math.random() * 2, rot: Math.random() * 6, c: map.soil[1] }); } continue; }
           if (cap > 0 && Math.random() < 0.7) { cap--; gParts++; const d = Math.sqrt(d2) || 1, sp = 160 + Math.random() * 300; parts.push({ x: px, y: py, vx: dx / d * sp * 0.8 + (Math.random() - 0.5) * 60, vy: Math.min(-80, dy / d * sp) - 120 - Math.random() * 160, t: 0, life: 6, kind: 'grain', v }); }
         }
@@ -1573,7 +1660,7 @@ export function battle(fx, cfg) {
       let lt = -99; for (let gx = a; gx < b; gx++) { const tp = gTop[gx]; if (tp < GH && tp * GC < ground[Math.min(TW - 1, gx * GC + 1)] - 1) { if (Math.abs(tp - lt) > 3) pen = false; lt = tp; pen ? x.lineTo(gx * GC + 1.5, tp * GC + 1) : x.moveTo(gx * GC + 1.5, tp * GC + 1); pen = true; } else pen = false; }
       x.stroke(); x.restore();
     }
-    function grainsEncode() { const out = []; let v = G[0], n = 0; for (let k = 0; k < G.length; k++) { if (G[k] === v) n++; else { out.push(v, n); v = G[k]; n = 1; } } out.push(v, n); return out; }
+    function grainsEncode() { wpFlush(); const out = []; let v = G[0], n = 0; for (let k = 0; k < G.length; k++) { if (G[k] === v) n++; else { out.push(v, n); v = G[k]; n = 1; } } out.push(v, n); return out; }
     function grainsDecode(a, dy) { G.fill(0); GV.fill(0); const sh = Math.round(dy / GC) * GW; let k = 0; for (let j = 0; j + 1 < a.length; j += 2) { const v = a[j], n = a[j + 1]; if (v) for (let q = 0; q < n; q++) { const id = k + q + sh; if (id >= 0 && id < G.length) G[id] = v; } k += n; } }
     function grainsInit(settle) {
       for (let gx = 0; gx < GW; gx++) gTopCol(gx);
@@ -2112,7 +2199,7 @@ export function battle(fx, cfg) {
       if (!(poolDepth(px) > 1 || gAt(px) > waterY - 2)) return;
       for (const t of T) if (!t.dead && inWater(t)) { dealDamage(t, 20, o, w); pop(t.x, t.y - 60, 'Strom!', '#e0a106'); for (let k = 0; k < 10; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - 10, vx: (R() - 0.5) * 300, vy: -R() * 200, t: 0, life: 0.3, kind: 'spark', c: '#ffe27a', r: 2 }); }
     }
-    function addWater(px, amount) { const n = Math.round(amount * 4 / (GC * GC) * 1.4); for (let k = 0; k < n; k++) placeWater(px + (R() - 0.5) * 30); }
+    function addWater(px, amount, py = null) { const n = Math.round(amount * 4 / (GC * GC) * 1.4); const y0 = py ?? gAt(px) - 8; for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, rr = Math.random() * 14; if (!wpAdd(px + Math.cos(a) * rr, y0 - Math.abs(Math.sin(a) * rr), (Math.random() - 0.5) * 2.2, -0.6 - Math.random() * 1.6)) placeWater(px + (R() - 0.5) * 30); } }
     // Lava ausschütten (Lavabrocken): Zellen oben auf die Spalten legen, fließt dann langsam
     function addLava(px, amount) {
       const n = Math.round(amount * 4 / (GC * GC) * 1.4);
@@ -3739,7 +3826,7 @@ export function battle(fx, cfg) {
       if (solo) for (const q of targets) if (!q.hit) drawTarget(q, tm);
       drawAim(tm);
       drawPaint(tm);
-      drawPools(tm);
+      drawPools(tm); drawWP();
       drawHazard(tm);
       if (shells.length) pix(() => shells.forEach((s) => drawShell(s, tm)), false);
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
