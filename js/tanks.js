@@ -74,7 +74,7 @@ export function battle(fx, cfg) {
     const crMask = new Uint8Array(GW * GH), crMaskL = [];   // Kisten: Wasser kann nicht hinein
     const isS = (id) => { const v = G[id]; return v > 0 && v !== WAT && v !== LAV && v !== PLANT; };
     const CHK = 8, NCH = Math.ceil(GW / CHK), gAct = new Uint8Array(NCH), gNext = new Uint8Array(NCH);
-    let wTick = 1, rainAcc = 0, evapT = 0, meltAcc = 0, wCan = null, wCtx = null, grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null, lavaOn = false, lavaPh = 0, lavaPhT = 0;
+    let gSolid = 0, wTick = 1, rainAcc = 0, evapT = 0, meltAcc = 0, wCan = null, wCtx = null, grainsOn = false, gAcc = 0, gMoves = 0, gFlip = 0, gDirty = null, gDisp = 0, gParts = 0, gQuiet = false, gCan = null, gCtx = null, gPal = null, gPaintWY = null, lavaOn = false, lavaPh = 0, lavaPhT = 0;
     const gAt = (px) => { const g = ground[clamp(Math.round(px), 0, TW - 1)]; if (!grainsOn) return g; const t = gTop[clamp(Math.floor(px / GC), 0, GW - 1)] * GC; return t < g ? t : g; };
     const hasCave = (i) => cBot[i] > cTop[i] + 1;
     const airC = new Uint8Array(TW);   // Hohlraum unter einer Zwergen-Brücke: Luft statt Höhlenwand
@@ -1693,7 +1693,7 @@ export function battle(fx, cfg) {
             if (rockAt(px, py)) {   // in Fels geraten (Bau): nach oben schieben
               let ny = gy - 1; while (ny >= 0 && (G[ny * GW + gx] || rockAt(px, ny * GC + 1.5))) ny--;
               G[id] = 0; GV[id] = 0; if (ny >= 0) { G[ny * GW + gx] = v; gMark(gx, ny); }
-              gMark(gx, gy); gWakeCol(gx); gMoves++; continue;
+              gMark(gx, gy); gWakeCol(gx); gMoves++; gSolid++; continue;
             }
             if (v === WAT) {   // Wasser: fällt, fließt schräg ab, breitet sich unter Druck seitlich aus
               if (GV[id] === wTick) continue;
@@ -1747,7 +1747,7 @@ export function battle(fx, cfg) {
               gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); gMoves++; continue;
             }
             const wet = py > wy;
-            if (gy + 1 >= GH) { if (flt) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gMoves++; } continue; }
+            if (gy + 1 >= GH) { if (flt) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gMoves++; gSolid++; } continue; }
             if (wet && Math.random() < 0.5) { if (gFree(gx, gy + 1)) gNext[Math.floor(gx / CHK)] = 1; continue; }
             const steps = wet ? 1 : 1 + (GV[id] >> 4); let ny = gy;
             for (let k = 0; k < steps; k++) { if (ny + 1 < GH && gFree(gx, ny + 1)) ny++; else break; }
@@ -1763,7 +1763,7 @@ export function battle(fx, cfg) {
             if (wasW && Math.random() < 0.5) { gNext[Math.floor(gx / CHK)] = 1; continue; }
             G[nid] = v; GV[nid] = Math.min(63, wasW ? 2 : GV[id] + 1); G[id] = wasW ? liq : 0; GV[id] = 0;
             if (!wet && ny * GC + 1.5 > wy && !gQuiet) { gDisp++; if (Math.random() < 0.06) { splashW(nx * GC, 1.5); parts.push({ x: nx * GC, y: wy, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 140, t: 0, life: 0.7, kind: 'drop', c: '#7fc0ff', r: 1.8 }); } if (Math.random() < 0.02) parts.push({ x: nx * GC, y: wy + 8, vx: (Math.random() - 0.5) * 10, vy: 12, t: 0, life: 2, kind: 'murk', r: 5 + Math.random() * 5 }); }
-            gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); gMoves++;
+            gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); gMoves++; gSolid++;
           }
         }
         for (let gx = Math.max(0, x0 - 1); gx <= Math.min(GW - 1, x1 + 1); gx++) gTopCol(gx);
@@ -1867,7 +1867,8 @@ export function battle(fx, cfg) {
     function grainStep(dt) {
       gParts = 0; for (const q of parts) if (q.kind === 'grain') gParts++;
       gAcc = Math.min(gAcc + dt, 0.1); let ticks = 0, mv = 0;
-      while (gAcc >= 1 / 60) { gAcc -= 1 / 60; grainTick(); if (wpOn) { wpStep(); wpStep(); } mv += gMoves + (WP.length ? 3 : 0); ticks++; }
+      // Zug wartet nur auf rieselnden Sand/Steine, nicht auf fließendes Wasser oder Lava (die fließen im nächsten Zug weiter)
+      while (gAcc >= 1 / 60) { gAcc -= 1 / 60; gSolid = 0; grainTick(); if (wpOn) { wpStep(); wpStep(); } mv += gSolid; ticks++; }
       if (ticks) sandMoved = mv > 2 || gParts > 0 ? mv + gParts + 1 : 0;
     }
     // Explosion: Körner im Kreis fliegen weg, darüber liegender Sand rutscht nach
