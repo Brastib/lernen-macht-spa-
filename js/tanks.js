@@ -606,7 +606,10 @@ export function battle(fx, cfg) {
     function moveHill() { let hx = TW / 2; for (let s = 0; s < 40; s++) { hx = 120 + R() * (TW - 240); if (dryAt(hx, 30)) break; } hill = { x: hx, w: 150, t: 0 }; }
 
     // ---------- Oberfläche ----------
-    const angLo = (t) => (t && t.cls === 'sniper' ? -60 : 0);   // Sniper darf bis 60° nach unten zielen (von oben runterballern)
+    // Zielbereich: normal 0–180°, Sniper bis 60° nach unten; auf einer Schräge darf man zur abfallenden Seite so weit nach unten zielen, wie der Hang geneigt ist (+5°)
+    const slopeDeg = (t) => (t && !t.dead ? Math.round(tilt(t) * 180 / Math.PI) : 0);
+    const angLo = (t) => Math.min(t && t.cls === 'sniper' ? -60 : 0, slopeDeg(t) > 3 ? -(slopeDeg(t) + 5) : 0);
+    const angHi = (t) => Math.max(t && t.cls === 'sniper' ? 240 : 180, slopeDeg(t) < -3 ? 180 - slopeDeg(t) + 5 : 180);
     const angIn = h('input.tkrange', { type: 'range', min: 0, max: 180, step: 1, 'aria-label': 'Winkel' });
     const powIn = h('input.tkrange', { type: 'range', min: 10, max: 100, step: 1, 'aria-label': 'Kraft' });
     const angV = h('b'), powV = h('b');
@@ -663,7 +666,7 @@ export function battle(fx, cfg) {
 
     function syncCtrl() {
       const t = cur(), dis = !canAct();
-      angIn.min = String(angLo(t)); angIn.max = String(180 - angLo(t)); angIn.value = String(Math.round(t.ang)); powIn.value = String(Math.round(t.pow)); angV.textContent = `${Math.round(t.ang)}°`; powV.textContent = String(Math.round(t.pow));
+      angIn.min = String(angLo(t)); angIn.max = String(angHi(t)); if (t.ang < angLo(t)) t.ang = angLo(t); if (t.ang > angHi(t)) t.ang = angHi(t); angIn.value = String(Math.round(t.ang)); powIn.value = String(Math.round(t.pow)); angV.textContent = `${Math.round(t.ang)}°`; powV.textContent = String(Math.round(t.pow));
       const w = W[t.w];
       glyph(wCv.getContext('2d'), w, 64, dark);
       wName.textContent = w.name; wAmmo.textContent = mode.id === 'lotto' ? 'Lotto-Waffe' : t.ammo[t.w] === Infinity ? 'unbegrenzt' : `noch ${t.ammo[t.w]}`;
@@ -797,12 +800,12 @@ export function battle(fx, cfg) {
     C.cv.addEventListener('wheel', (e) => { if (!bigMap) return; e.preventDefault(); camX = camGoal = camClamp(camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / U); camHold = 1; }, { passive: false });
     const endPtr = (e) => { if (paint && paint.ptr === e.pointerId) { paint.ptr = null; if (paint.stroke && paint.stroke.length) paint.undo.push(paint.stroke); paint.stroke = null; paint.last = null; if (e.pointerType === 'touch') paint.cur = null; paintBar(); } if (panPtr === e.pointerId) { panPtr = null; panLast = 0; } if (aiming === e.pointerId) aiming = null; if (driving === e.pointerId) { driving = null; dragX = null; } };
     C.cv.addEventListener('pointerup', endPtr); C.cv.addEventListener('pointercancel', endPtr);
-    function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy, lo = angLo(t); let a0 = Math.atan2(lo < 0 ? dy : Math.max(0, dy), dx) * 180 / Math.PI; if (a0 < -90) a0 += 360; t.ang = clamp(Math.round(a0), lo, 180 - lo); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
+    function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy, lo = angLo(t), hi = angHi(t); let a0 = Math.atan2(lo < 0 || hi > 180 ? dy : Math.max(0, dy), dx) * 180 / Math.PI; if (a0 < -90) a0 += 360; t.ang = clamp(Math.round(a0), lo, hi); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
     const onKey = (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
       if (e.code === 'KeyA' || e.code === 'KeyD') { if (e.code === 'KeyA') keyL = e.type === 'keydown' ? 1 : 0; else keyR = e.type === 'keydown' ? 1 : 0; e.preventDefault(); if (e.type === 'keydown' && !e.repeat && keyL && keyR) toggleCheat(); return; }
       if (e.type !== 'keydown' || !canAct()) return; const t = cur();
-      if (e.code === 'ArrowLeft') t.ang = Math.min(180 - angLo(t), t.ang + 1); else if (e.code === 'ArrowRight') t.ang = Math.max(angLo(t), t.ang - 1);
+      if (e.code === 'ArrowLeft') t.ang = Math.min(angHi(t), t.ang + 1); else if (e.code === 'ArrowRight') t.ang = Math.max(angLo(t), t.ang - 1);
       else if (e.code === 'ArrowUp') t.pow = Math.min(100, t.pow + 1); else if (e.code === 'ArrowDown') t.pow = Math.max(10, t.pow - 1);
       else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); shoot(); return; } else if (e.code === 'KeyW') { togglePanel(); return; } else return;
       e.preventDefault(); syncCtrl();
@@ -828,6 +831,12 @@ export function battle(fx, cfg) {
       // sanft anfahren: Tempo steigt in gut 0,2 s auf volle Fahrt, beim Richtungswechsel neu
       t.spd = t.spdDir === dir ? Math.min(SPEED * (t.egg ? 2 : 1), (t.spd || 0) + 280 * dt * (t.egg ? 2 : 1)) : 28; if (t.spdDir !== dir) t.pitchV = (t.pitchV || 0) - dir * 2.2; t.spdDir = dir; t.driveT = 0.12;
       let step = dir * t.spd * dt;
+      if ((dir < 0 && t.x + step < 26) || (dir > 0 && t.x + step > TW - 26)) {   // Kartenrand: Panzer kommt auf der anderen Seite raus
+        const tx = dir < 0 ? TW - 30 : 30;
+        if (T.some((o) => o !== t && !o.dead && !o.off && Math.abs(o.x - tx) < 50 * (t.scale + o.scale) / 2)) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Drüben ist besetzt', ink); } return false; }
+        sparkle(t.x, t.y - 20, '#a46bff'); t.x = tx; t.y = trackAt(t); t.fallFrom = null; t.vy = 0; t.slide = 0; sparkle(t.x, t.y - 20, '#a46bff'); pop(t.x, t.y - 70, 'Durch den Rand!', '#a46bff');
+        if (O.fuel < 99) t.fuel = Math.max(0, t.fuel - 2 * fuelCost(t)); pickCrates(t); checkMines(); return true;
+      }
       const nx = clamp(t.x + step, 26, TW - 26);
       if (Math.abs(nx - t.x) < 0.01) return false;
       if (!ctf && T.some((o) => o !== t && !o.dead && !o.off && !o.castle && Math.abs(o.y - t.y) < 34 * (t.scale + o.scale) && Math.abs(nx - o.x) < 30 * (t.scale + o.scale) && Math.abs(nx - o.x) < Math.abs(t.x - o.x))) { if (!t.bump) { t.bump = 1; pop(t.x, t.y - 60, 'Panzer im Weg', ink); } return false; }   // nur Panzer auf gleicher Höhe blockieren (nicht einer unter der Brücke)
@@ -2514,7 +2523,8 @@ export function battle(fx, cfg) {
         if (up > 0 && up / Math.max(0.01, Math.abs(nx - s.x)) > 2.5) s.sp = 0;
         const hitT = T.find((t) => !t.dead && t !== s.o && Math.abs(nx - t.x) < 28 * t.scale);
         s.x = nx; s.y = floorAt(s.x, s.y) - 6; s.spin = (s.spin || 0) + s.dir * s.sp * d / 8;
-        if (hitT || s.sp < 12 || s.rt > 2.4 || s.x < 4 || s.x > TW - 4) { s.dead = true; explode(s.x, s.y, w, s.o, { direct: hitT }); }
+        if (!hitT && (s.x < 4 || s.x > TW - 4)) { s.x = s.x < 4 ? TW - 6 : 6; s.y = Math.min(s.y, gAt(s.x) - 2); s.trail = []; }   // rollt durch den Rand
+        if (hitT || s.sp < 12 || s.rt > 2.4) { s.dead = true; explode(s.x, s.y, w, s.o, { direct: hitT }); }
         return;
       }
       if (s.mode === 'saw') {
@@ -2579,8 +2589,9 @@ export function battle(fx, cfg) {
         return;
       }
       s.x += s.vx * d; s.y += s.vy * d;
+      if (s.x < 0 || s.x >= TW) { s.wrapN = (s.wrapN || 0) + 1; if (s.wrapN > 4) { s.dead = true; return; } sparkle(s.x < 0 ? 4 : TW - 4, s.y, '#a46bff'); s.x += s.x < 0 ? TW : -TW; s.trail = []; sparkle(s.x < TW / 2 ? 4 : TW - 4, s.y, '#a46bff'); }   // Kartenrand: auf der anderen Seite wieder rein
       if (w.k === 'timer' && s.age >= w.fuse) { s.dead = true; explode(s.x, Math.min(s.y, floorAt(s.x, s.y - 4)), w, s.o); return; }
-      if (s.x < -80 || s.x > TW + 80 || s.y > TH + 60) { s.dead = true; if (w.k === 'ghost' && s.x > 0 && s.x < TW) explode(s.x, gAt(s.x), w, s.o); return; }
+      if (s.y > TH + 60) { s.dead = true; if (w.k === 'ghost' && s.x > 0 && s.x < TW) explode(s.x, gAt(s.x), w, s.o); return; }
       if (s.y < TH && s.y > Math.min(waterY, lavaY, inkY) && !s.splash && s.x > 0 && s.x < TW) { s.splash = true; if (hazardY() === waterY) { splashW(s.x, 6); ripples.push({ x: s.x, y: waterY, t: 0, big: 1 }); } for (let k = 0; k < 10; k++) parts.push({ x: s.x, y: hazardY(), vx: (R() - 0.5) * 160, vy: -R() * 220, t: 0, life: 0.8, kind: 'drop', c: lavaY < waterY ? '#ff7a1a' : inkY < waterY ? '#3d3dbd' : '#4fa3ff', r: 2.5 }); }
       if (!s.psplash && s.vy > 0 && s.y > poolTop(s.x) && s.y < gAt(s.x)) { s.psplash = true; const py = poolTop(s.x); for (let k = 0; k < 12; k++) parts.push({ x: s.x, y: py, vx: (R() - 0.5) * 180, vy: -R() * 240, t: 0, life: 0.8, kind: 'drop', c: '#6fb0ff', r: 2.3 }); ripples.push({ x: s.x, y: py, t: 0, big: 1 }); }
       if (solo) { const q = targets.find((q2) => !q2.hit && Math.abs(q2.x - s.x) < 22 && (q2.air ? Math.abs(q2.y - s.y) < 22 : s.y > q2.y - 60 && s.y < q2.y)); if (q) { impact(s); return; } }
@@ -2780,10 +2791,11 @@ export function battle(fx, cfg) {
     // ---------- Computer ----------
     function sim(t, ang, pow, w) {
       const a = ang * Math.PI / 180, v = pow * 8.4 * speedK(w) * (t.egg ? Math.SQRT2 : 1); let [px, py] = muzzle(t, ang); let vx = Math.cos(a) * v, vy = -Math.sin(a) * v;
-      const d = 1 / 60, path = []; let dug = 0;
+      const d = 1 / 60, path = []; let dug = 0, wr = 0;
       for (let k = 0; k < 900; k++) {
         if (w.k === 'shot') vy += grav * 0.3 * d; else { if (!w.nowind) vx += wind * 60 * d; if (!w.nograv) vy += grav * d * (w.lowg ? 0.35 : 1); } px += vx * d; py += vy * d; if (k % 2 === 0) path.push([px, py]);
-        if (px < 0 || px >= TW || py > TH) return { x: px, y: py, path, out: true };
+        if (px < 0 || px >= TW) { if (++wr > 2) return { x: px, y: py, path, out: true }; px += px < 0 ? TW : -TW; }   // Rand = Teleporter
+        if (py > TH) return { x: px, y: py, path, out: true };
         if (w.k !== 'ghost' && solidAt(px, py) && !(w.pierce && (dug += Math.hypot(vx, vy) * d) < w.pierce)) return { x: px, y: py, path };
         const hitT = T.find((q) => !q.dead && (q !== t || k > 15) && !(w.pierce && q !== t && !isFoe(t, q)) && Math.abs(px - q.x) < 26 * q.scale + (w.pierce ? 12 : 0) && py > q.y - 32 * q.scale - (w.pierce ? 12 : 0) && py < q.y + 6 + (w.pierce ? 12 : 0));
         if (hitT) return { x: px, y: py, path, tank: hitT };
@@ -3001,7 +3013,7 @@ export function battle(fx, cfg) {
       function arcBest(w) {
         let best = null; const left = tx < t.x;
         const [qx, qy] = pivot(t), da0 = Math.atan2(qy - ty, tx - qx) * 180 / Math.PI, da = da0 < -90 ? da0 + 360 : da0;   // gerade Schüsse (Präzisionsgewehr): fein um die direkte Linie suchen, auch flach (0–8°)
-        const A0 = w.nograv ? clamp(da - 10, angLo(t), 180 - angLo(t)) : left ? 92 : 8, A1 = w.nograv ? clamp(da + 10, angLo(t), 180 - angLo(t)) : left ? 172 : 88, AS = w.nograv ? 0.5 : 2, P0 = w.nograv ? 60 : 16;
+        const A0 = w.nograv ? clamp(da - 10, angLo(t), angHi(t)) : left ? 92 : 8, A1 = w.nograv ? clamp(da + 10, angLo(t), angHi(t)) : left ? 172 : 88, AS = w.nograv ? 0.5 : 2, P0 = w.nograv ? 60 : 16;
         for (let ang = A0; ang <= A1; ang += AS) for (let pow = P0; pow <= 100; pow += w.nograv ? 100 : 2) {
           const r = sim(t, ang, pow, w); let d = Math.hypot(r.x - tx, r.y - ty);
           if (r.tank === tgt) d = 0; else if (r.out) d += 200;
@@ -3024,7 +3036,7 @@ export function battle(fx, cfg) {
       if (best.d > 400 && w.k !== 'heal' && !force) wid = t.base;
       t.w = wid;
       const err = [0, 16, 8, 3.5, 1.2][aimLv(t)] * (best.d > 80 ? 1.4 : 1);
-      const goalA = clamp(best.ang + (R() - 0.5) * err * 0.6, angLo(t), 180 - angLo(t)), goalP = clamp(best.pow + (R() - 0.5) * err, 10, 100);
+      const goalA = clamp(best.ang + (R() - 0.5) * err * 0.6, angLo(t), angHi(t)), goalP = clamp(best.pow + (R() - 0.5) * err, 10, 100);
       const a0 = t.ang, p0 = t.pow; let k = 0;
       const anim = () => { if (over) return; k = Math.min(1, k + 0.07); t.ang = a0 + (goalA - a0) * k; t.pow = p0 + (goalP - p0) * k; syncCtrl(); if (k < 1) later(anim, 30); else later(shoot, 350); };
       anim();
@@ -4205,7 +4217,7 @@ export function battle(fx, cfg) {
       return {
         crop: netCv ? [0, 0, 1, 1] : [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, TH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
         turn: t.p.name, turnNet: phase === 'place' ? (placeLeader() || {}).p?.net || null : t.p.net || null, buy: fk ? [fk.coins[t.team], MCOST] : null, color: t.p.color, phase, over, msg: msgT > 0.05 ? msg : '',
-        info: `${infoTop.textContent} · ${infoSub.textContent}`, ang: Math.round(t.ang), pow: Math.round(t.pow), lo: angLo(t), w: t.w, wn: W[t.w].name,
+        info: `${infoTop.textContent} · ${infoSub.textContent}`, ang: Math.round(t.ang), pow: Math.round(t.pow), lo: angLo(t), hi: angHi(t), w: t.w, wn: W[t.w].name,
         weps: (lot ? [t.w] : armOf(t)).map((id) => [id, W[id].name, dashGone(t, id) ? 0 : t.ammo[id] === Infinity ? -1 : t.ammo[id] ?? 0]),
         ex: EXTRAS.map((e, k) => [e.name, t.ex[k], !t.ex[k] || t.usedEx || (e.id === 'fuel' && O.fuel >= 99) ? 1 : 0]),
         dw: t.bt !== turnsDone && !t.boss ? 1 : 0, fuel: O.fuel >= 99 ? -1 : Math.max(0, Math.round(t.fuel)), fuelMax: Math.round(t.fuelMax),
@@ -4220,7 +4232,7 @@ export function battle(fx, cfg) {
       netNow = id;
       try {
         if (!canAct()) return;
-        if (a.t === 'ang') t.ang = clamp(+a.v || 0, angLo(t), 180 - angLo(t));
+        if (a.t === 'ang') t.ang = clamp(+a.v || 0, angLo(t), angHi(t));
         else if (a.t === 'pow') t.pow = clamp(+a.v || 10, 10, 100);
         else if (a.t === 'w') { if (avail(t).includes(a.id)) t.w = a.id; }
         else if (a.t === 'buy') buyMortar(cur());
