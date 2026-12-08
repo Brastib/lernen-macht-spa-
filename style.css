@@ -3846,3 +3846,17 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tktalkbub b { display: block; font-size: 15px; }
 .tktalkbub p { margin: 6px 0 10px; font-size: 18px; line-height: 1.35; }
 .tktalkbtns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* Blätter beschriften */
+.tile .sheet { position: relative; }
+.ptag { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 3px 9px; border-radius: 999px; background: var(--c); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.plabel { position: absolute; left: 6px; top: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1px var(--line); opacity: .85; }
+.plabel .ic { width: 16px; height: 16px; }
+.selecting .plabel { display: none; }
+.labelbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.labelbar .pchip.on { background: var(--ink, #222); color: var(--surface); box-shadow: none; }
+.labelknown { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.labelknown .pchip { min-height: 32px; font-size: 14px; }
+.labelcolors { display: flex; gap: 10px; margin: 6px 0 4px; }
+.lcol { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.lcol.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--c); }

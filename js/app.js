@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '223';   // gleich wie VERSION in sw.js
+const APP_VERSION = '224';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -11,6 +11,8 @@ import { detectPage, defaultCorners } from './scanner.js';
 import { startScan, setOnSaved } from './scan.js';
 import { openReader, readerOpen, readerPages, invalidate, tocSheet } from './reader.js';
 import { $, h, icon, toast, busy, kb, fmtBytes, plural, sheet, confirmSheet, promptSheet, menu, saveFile, shareReady } from './ui.js';
+const LABEL_COLORS = { grau: '#8a8f98', rot: '#e0483e', orange: '#f08a24', gelb: '#e8b923', gruen: '#3fa55a', blau: '#3a7bd5', lila: '#8a5cd6' };
+let labelFilter = null, labelFilterBook = null;
 import { renderDeck, newDeckFlow, startStudy, dueCount, addCardsFlow } from './cards.js';
 import { playerCard, profileSheet } from './game.js';
 import { renderKit, TABS as KIT_TABS, focusWatch } from './kit.js';
@@ -545,6 +547,7 @@ async function renderBook() {
   const b = nav.book, s = nav.subject;
   const isInbox = b.id === INBOX;
   pages = await db.listPages(b.id);
+  if (labelFilterBook !== b.id) { labelFilter = null; labelFilterBook = b.id; }
   const k = KINDS[b.kind];
   const actions = [];
   if (!isInbox) actions.push(iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
@@ -552,6 +555,7 @@ async function renderBook() {
       const t = await promptSheet(`${k?.label || 'Buch'} umbenennen`, { label: 'Titel', value: b.title });
       if (t) { await db.updateBook(b.id, { title: t }); b.title = t; render(); }
     } },
+    { label: 'Blätter beschriften …', icon: 'edit', onClick: () => { setSelecting(true); toast('Blätter antippen, dann „Beschriften“'); } },
     { label: 'Inhaltsverzeichnis', icon: 'list', onClick: async () => { const i = await tocSheet(pages, b.title); if (i != null) openBook(i); } },
     { label: 'Als PDF speichern', icon: 'pdf', onClick: () => pdfExportFlow(pages, b.title) },
     { label: 'Neue Aufgaben wie dieses Blatt (KI) …', icon: 'page', onClick: async () => { const sel = selecting && selected.size ? pages.filter((p) => selected.has(p.id)) : pages.length <= 3 ? pages : null; if (!sel || sel.length > 3) { toast('Tipp auf „Auswählen“ und markiere das Arbeitsblatt (1 bis 3 Seiten).', 5000); return; } const m = await import('./morework.js'); m.moreTasksFlow(sel, { title: b.title, after: () => render() }); } },
@@ -602,10 +606,22 @@ async function renderBook() {
       h('p', { text: b.kind === 'notebook' ? 'Tipp auf „Neue Seite“ und schreib mit dem Pencil los.' : 'Scanne die erste Seite oder importiere Fotos.' })));
     return;
   }
+  const labels = [...new Map(pages.filter((p) => p.label).map((p) => [p.label.toLowerCase(), p])).values()];
+  if (labelFilter && !labels.some((p) => p.label.toLowerCase() === labelFilter)) labelFilter = null;
+  if (labels.length) {
+    const bar = h('div.labelbar');
+    bar.append(h('button.pchip' + (!labelFilter ? '.on' : ''), { text: 'Alle', on: { click: () => { labelFilter = null; renderBookGridOnly(); } } }));
+    for (const p of labels.sort((x, y) => x.label.localeCompare(y.label, 'de'))) {
+      const k = p.label.toLowerCase();
+      bar.append(h('button.pchip' + (labelFilter === k ? '.on' : ''), { style: { '--c': LABEL_COLORS[p.labelColor] || LABEL_COLORS.grau }, on: { click: () => { labelFilter = labelFilter === k ? null : k; renderBookGridOnly(); } } }, h('i'), h('span', { text: p.label })));
+    }
+    view.append(bar);
+  }
   const grid = h('div.grid');
-  const byDate = (b.kind === 'folder' || isInbox) && pages.length > 3;
+  const byDate = (b.kind === 'folder' || isInbox) && pages.length > 3 && !labelFilter;
   let lastGroup = null;
   pages.forEach((p, i) => {
+    if (labelFilter && (p.label || '').toLowerCase() !== labelFilter) return;
     if (byDate) { const g = dateGroup(p.created || 0); if (g !== lastGroup) { lastGroup = g; grid.append(h('h3.gridgroup', { text: g })); } }
     const img = h('img', { alt: `Seite ${i + 1}` });
     setThumb(img, p.id);
@@ -613,14 +629,45 @@ async function renderBook() {
       if (selecting) { toggleSel(p.id); return; }
       openBook(i);
     } } },
-      h('span.sheet', null, img, h('span.check', null, icon('select')), p.mark ? h('span.ribbon') : null),
+      h('span.sheet', null, img, h('span.check', null, icon('select')), p.mark ? h('span.ribbon') : null,
+        p.label ? h('span.ptag', { style: { '--c': LABEL_COLORS[p.labelColor] || LABEL_COLORS.grau }, text: p.label }) : null,
+        h('span.plabel', { role: 'button', 'aria-label': 'Blatt beschriften', title: 'Beschriften', on: { click: (e) => { e.stopPropagation(); if (!selecting) labelFlow([p]); } } }, icon('edit'))),
       h('span.cap', null,
-        h('b', { text: p.mark ? `${i + 1} · ${p.mark}` : `Seite ${i + 1}` }),
+        h('b', { text: p.label ? `${i + 1} · ${p.label}` : p.mark ? `${i + 1} · ${p.mark}` : `Seite ${i + 1}` }),
         h('small', { text: (b.kind === 'folder' || isInbox ? fmtDay(p.created || 0) + ' · ' : '') + (p.kind === 'blank' ? (PAPERS[p.paper] || 'Blatt') : `Scan · ${kb(p.size)}`) + (p.strokes ? ' · beschriftet' : '') })));
     grid.append(tile);
   });
   view.append(grid);
   view.classList.toggle('selecting', selecting);
+}
+
+// ---------- Blätter beschriften (z. B. „Bruchrechnen“, „Test 1“), mit Farbe; oben in der Mappe danach filtern ----------
+async function labelFlow(list) {
+  if (!list.length) return;
+  const first = list[0], known = [...new Set(pages.filter((p) => p.label).map((p) => p.label))].slice(0, 12);
+  const res = await sheet(list.length > 1 ? `${list.length} Blätter beschriften` : 'Blatt beschriften', (body, close) => {
+    let color = first.labelColor || 'blau';
+    const input = h('input.field', { type: 'text', value: list.length === 1 ? first.label || '' : '', placeholder: 'z. B. Brüche, Test 1, Hausaufgabe', autocomplete: 'off', id: 'labelField', maxlength: 40 });
+    const sw = h('div.labelcolors');
+    const drawSw = () => { sw.textContent = ''; for (const [k, c] of Object.entries(LABEL_COLORS)) sw.append(h('button.lcol' + (k === color ? '.on' : ''), { style: { '--c': c }, 'aria-label': k, on: { click: () => { color = k; drawSw(); } } })); };
+    drawSw();
+    const submit = () => { const v = input.value.trim(); if (v) close({ label: v, color }); else input.focus(); };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    body.append(h('label.fieldlabel', { for: 'labelField', text: 'Beschriftung' }), input);
+    if (known.length) { const kn = h('div.labelknown'); for (const t of known) kn.append(h('button.pchip', { text: t, on: { click: () => { input.value = t; const q = pages.find((p) => p.label === t); if (q && q.labelColor) { color = q.labelColor; drawSw(); } } } })); body.append(kn); }
+    body.append(h('p.fieldlabel', { text: 'Farbe' }), sw,
+      h('div.dlgactions', null,
+        list.some((p) => p.label) ? h('button.btn.danger', { text: 'Entfernen', on: { click: () => close('clear') } }) : null,
+        h('button.btn', { text: 'Abbrechen', on: { click: () => close(null) } }),
+        h('button.btn.primary', { text: 'Sichern', on: { click: submit } })));
+  });
+  if (!res) return;
+  for (const p of list) {
+    const patch = res === 'clear' ? { label: null, labelColor: null } : { label: res.label, labelColor: res.color };
+    Object.assign(p, patch); await db.updatePage(p.id, patch);
+  }
+  toast(res === 'clear' ? 'Beschriftung entfernt' : 'Beschriftet');
+  if (selecting) { const keep = new Set(selected); await renderBookGridOnly(); keep.forEach((id) => selected.add(id)); setSelecting(true); } else renderBookGridOnly();
 }
 
 // Nach Lesezeichen-Änderung im Leser die Kacheln still neu zeichnen
@@ -676,7 +723,7 @@ function toggleSel(id) {
 function updateSel() {
   const n = selected.size;
   $('selCount').textContent = n ? plural(n, 'Seite', 'Seiten') + ' ausgewählt' : 'Seiten antippen';
-  for (const id of ['selLeft', 'selRight', 'selMove', 'selDelete', 'selPdf', 'selClean']) $(id).disabled = !n;
+  for (const id of ['selLeft', 'selRight', 'selMove', 'selDelete', 'selPdf', 'selClean', 'selLabel']) $(id).disabled = !n;
 }
 async function shift(d) {
   const ids = pages.map((p) => p.id);
@@ -695,6 +742,7 @@ async function shift(d) {
 $('selLeft').addEventListener('click', () => shift(-1));
 $('selRight').addEventListener('click', () => shift(1));
 $('selDone').addEventListener('click', () => setSelecting(false));
+$('selLabel').addEventListener('click', () => labelFlow(pages.filter((p) => selected.has(p.id))));
 $('selPdf').addEventListener('click', () => pdfExportFlow(pages, nav.book.title));
 $('selClean').addEventListener('click', () => cleanFlow(pages.filter((p) => selected.has(p.id))));
 $('selDelete').addEventListener('click', async () => {
@@ -769,6 +817,15 @@ async function searchFlow() {
             close(true); nav = { view: 'book', book: b, subject: s }; await render();
             const i = pages.findIndex((x) => x.id === p.id); if (i >= 0) openBook(i);
           } } }, icon('bookmark'), h('span', { text: p.mark }), h('small', { text: `${b.title} · S. ${p.index + 1}` })));
+        }
+        // Beschriftungen von Blättern
+        for (const p of all.filter((x) => x.label && norm(x.label).includes(q)).slice(0, 20)) {
+          const b = p.bookId === INBOX ? { id: INBOX, title: 'Eingang', kind: 'inbox' } : bookMap.get(p.bookId); if (!b) continue;
+          const s = sub.get(b.subjectId);
+          list.append(h('button.target', { on: { click: async () => {
+            close(true); nav = { view: 'book', book: b, subject: s }; labelFilter = null; await render();
+            const i = pages.findIndex((x) => x.id === p.id); if (i >= 0) openBook(i);
+          } } }, icon('edit'), h('span', { text: p.label }), h('small', { text: `Beschriftung · ${b.title} · S. ${p.index + 1}` })));
         }
         // Text auf Seiten (Texterkennung und Textfelder)
         let nText = 0;
