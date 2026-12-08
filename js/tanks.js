@@ -1330,6 +1330,12 @@ export function battle(fx, cfg) {
       for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(TW, Math.ceil(cx + r)); i++) {
         const d = Math.sqrt(Math.max(0, r * r - (i - cx) ** 2)); carveCol(i, cy - d, cy + d);
       }
+      // seitlich offene Höhle (Krater in einen steilen Hang): ist ein Überhang → dahinter Luft statt dunkler Höhlenwand, keine senkrechte Kante
+      { const a0 = Math.max(1, Math.floor(cx - r) - 1), a1 = Math.min(TW - 2, Math.ceil(cx + r) + 1);
+        for (let pass = 0; pass < 2; pass++) for (let n = 0; n <= a1 - a0; n++) {
+          const i = pass ? a1 - n : a0 + n, j = pass ? i + 1 : i - 1; if (!hasCave(i) || airC[i]) continue;
+          if ((!hasCave(j) && ground[j] > cTop[i] + 2) || (hasCave(j) && airC[j] && cBot[j] > cTop[i] + 2 && cTop[j] < cBot[i] - 2)) airC[i] = 1;
+        } }
       if (sandOn) sandSupport(Math.max(0, Math.floor(cx - r)), Math.min(TW, Math.ceil(cx + r)) - 1);
       if (grainsOn) grainCarve(cx, cy, r);
     }
