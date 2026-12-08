@@ -22,21 +22,6 @@ const UNITS = [
         { q: 'Was ist der Name „Jesus Christus“ deshalb schon?', a: ['ein urchristliches Glaubensbekenntnis', 'ein Gebet aus dem Mittelalter', 'ein Ortsname'], w: 'Wer ihn ausspricht, bekennt: Jesus ist der Gesalbte.' },
         { t: 'match', q: 'Was steckt im Namen? Ordne zu:', pairs: [['Jesus', 'das Menschliche (historischer Jesus von Nazareth)'], ['Christus', 'das Göttliche']] },
         { t: 'type', q: 'Christus bedeutet „der …“?', ans: ['Gesalbte', 'gesalbte'], w: 'Christus = der Gesalbte.' }] },
-    { id: 'r-bilder', t: 'Vier Jesus-Bilder (S. 68)', learn: [
-      '<b>Matthias Grünewald: Kreuzigung</b> (Tauberbischofsheimer Altar, <b>1523/24</b>): Jesus hängt <b>leidend</b> am Kreuz, mit Dornenkrone und Schild <b>INRI</b>. Links <b>Maria</b> (trauernd), rechts <b>Johannes</b> (betend). Dunkler Hintergrund – es geht um <b>Leid und Tod</b>.',
-      '<b>Dieric Bouts: Auferstehung</b> (<b>1450/60</b>): Jesus steigt im <b>roten Mantel</b> aus dem Grab, man sieht seine Wunden, er segnet. Ein <b>Engel</b> steht dabei, die <b>Wächter</b> liegen erschrocken oder schlafend am Boden. Hier geht es um <b>Sieg über den Tod</b>.',
-      '<b>Georg Baselitz: Der Tanz ums Kreuz</b> (<b>1983</b>): ein <b>modernes</b> Bild mit kräftigen, groben Farbflächen – nicht naturgetreu gemalt. <b>Christliches Grabmal aus dem frühen Christentum</b>: die <b>älteste</b> der vier Darstellungen.',
-      '<b>Zeitliche Reihenfolge</b>: frühchristliches Grabmal → Bouts (1450/60) → Grünewald (1523/24) → Baselitz (1983). <b>Gemeinsam</b>: Alle zeigen Jesus bzw. das Kreuz. <b>Unterschiede</b>: Leid (Kreuzigung) oder Sieg (Auferstehung), naturgetreu oder modern/abstrakt, und je nach Zeit ein anderer Stil.'],
-      qs: [
-        { q: 'Wer malte die Kreuzigung des Tauberbischofsheimer Altars?', a: ['Matthias Grünewald', 'Dieric Bouts', 'Georg Baselitz'], w: '1523/24.' },
-        { q: 'Was zeigt das Bild von Dieric Bouts?', a: ['die Auferstehung', 'die Kreuzigung', 'das Abendmahl'], w: 'Jesus steigt aus dem Grab, 1450/60.' },
-        { q: 'Welches der Bilder ist das jüngste?', a: ['Baselitz: Der Tanz ums Kreuz (1983)', 'Grünewald: Kreuzigung', 'Bouts: Auferstehung'], w: '1983 = 20. Jahrhundert.' },
-        { q: 'Welche Darstellung ist die älteste?', a: ['das frühchristliche Grabmal', 'Bouts: Auferstehung', 'Grünewald: Kreuzigung'], w: 'Aus der Zeit des frühen Christentums.' },
-        { q: 'Wer steht bei Grünewald links und rechts unter dem Kreuz?', a: ['Maria und Johannes', 'Petrus und Paulus', 'zwei Soldaten'], w: 'Maria trauert, Johannes betet.' },
-        { q: 'Was bedeutet das Schild INRI?', a: ['Jesus von Nazareth, König der Juden', 'Im Namen Gottes', 'Jesus ist Gottes Sohn'], w: 'Lateinisch: Iesus Nazarenus Rex Iudaeorum.' },
-        { q: 'Welcher Unterschied passt zwischen Grünewald und Bouts?', a: ['Leid am Kreuz – Sieg über den Tod', 'alt – modern', 'bunt – schwarz-weiß'], w: 'Kreuzigung gegen Auferstehung.' },
-        { t: 'order', sep: ' → ', q: 'Ordne die Darstellungen nach ihrer Entstehungszeit (älteste zuerst):', seq: ['Christliches Grabmal (frühes Christentum)', 'Dieric Bouts: Auferstehung (1450/60)', 'Matthias Grünewald: Kreuzigung (1523/24)', 'Georg Baselitz: Der Tanz ums Kreuz (1983)'] },
-        { t: 'match', q: 'Ordne Künstler und Jahr zu:', pairs: [['Bouts', '1450/60'], ['Grünewald', '1523/24'], ['Baselitz', '1983']] }] },
     { id: 'r-kreuzweg', t: 'Kreuzweg – Geteiltes Leid ist halbes Leid (S. 70)', learn: [
       'In vielen <b>katholischen Kirchen</b> gibt es einen <b>Kreuzweg</b>: An mehreren Orten im Kirchenraum hängen Bilder der <b>Leidensgeschichte Jesu</b> (Stationen). In der <b>Passionszeit</b> (vor Ostern) geht man sie nacheinander ab.',
       'Dabei denkt man an das <b>Leiden Jesu</b> und an das <b>Leid der Menschen heute</b>. Weil Jesus als <b>Mensch</b> gelitten hat, kann er unseren Schmerz <b>verstehen</b>. Weil er zugleich <b>Gott</b> ist, kann man sich an ihn wenden und um <b>Beistand</b> bitten.',
@@ -167,21 +152,13 @@ const UNITS = [
         { t: 'match', q: 'Ordne das Argument zu:', pairs: [['Gebot (dagegen)', 'Du sollst nicht töten'], ['Nächstenliebe (dafür)', 'Unschuldige schützen'], ['Bergpredigt (dagegen)', 'Gewaltlosigkeit'], ['Verantwortung (dafür)', 'Schuld auf sich nehmen']] }] },
   ] },
   { name: 'Buch-Aufgaben', short: 'Aufgaben', color: '#d97a1f', lessons: [
-    { id: 'a-68', t: 'Aufgaben S. 68: Jesus der Christus', learn: [
-      '<b>Nr. 1a Beschreiben</b>: Sag, <b>wer</b> zu sehen ist, <b>was</b> passiert, <b>Farben</b> und <b>Stimmung</b>. Beispiel Grünewald: „Jesus hängt tot am Kreuz, sein Körper ist voller Wunden. Links trauert Maria im roten Mantel, rechts betet Johannes. Der Hintergrund ist dunkel, die Stimmung ist traurig und schwer.“',
-      '<b>Nr. 1b Unterschiede/Gemeinsamkeiten</b>: Gemeinsam: Jesus/das Kreuz steht im Mittelpunkt. Unterschiede: <b>Tod</b> (Grünewald) oder <b>Auferstehung</b> (Bouts), <b>genau gemalt</b> oder <b>modern und grob</b> (Baselitz), dunkel oder hell und farbig.',
-      '<b>Nr. 1c Reihenfolge mit Begründung</b>: Grabmal zuerst (frühes Christentum), dann Bouts und Grünewald (Mittelalter/Renaissance: naturgetreu, religiöse Altarbilder), zuletzt Baselitz (modern: nicht naturgetreu, kräftige Farbflächen).',
-      '<b>Nr. 3 Name in eigenen Worten</b>: „Jesus ist der Vorname. Christus ist kein Nachname, sondern ein Titel und heißt ‚der Gesalbte‘. Wer ‚Jesus Christus‘ sagt, bekennt also: Dieser Mensch Jesus aus Nazareth ist der von Gott gesandte Retter. Im Namen steckt der Mensch und Gott.“'],
+    { id: 'a-68', t: 'Aufgabe S. 68: Der Name Jesus Christus', learn: [
+      '<b>Nr. 3 Name in eigenen Worten</b>: „Jesus ist der Vorname. Christus ist kein Nachname, sondern ein Titel und heißt ‚der Gesalbte‘. Wer ‚Jesus Christus‘ sagt, bekennt also: Dieser Mensch Jesus aus Nazareth ist der von Gott gesandte Retter. Im Namen steckt das Menschliche (Jesus) und das Göttliche (Christus).“'],
       qs: [
-        { q: 'Nr. 1a: Was gehört in eine gute Bildbeschreibung?', a: ['Personen, Handlung, Farben und Stimmung', 'nur der Name des Malers', 'nur, ob man das Bild schön findet'], w: 'Erst beschreiben, dann deuten.' },
-        { q: 'Beschreibe Grünewalds Bild: Welcher Satz passt?', a: ['Jesus hängt verwundet am Kreuz, Maria trauert, Johannes betet, der Hintergrund ist dunkel.', 'Jesus steigt fröhlich aus dem Grab, ein Engel jubelt.', 'Man sieht nur bunte Farbflächen ohne Personen.'], w: 'Das ist die Kreuzigung (Bild A).' },
-        { q: 'Beschreibe Bouts’ Bild: Welcher Satz passt?', a: ['Jesus im roten Mantel steigt aus dem Grab, Wächter liegen erschrocken am Boden, ein Engel steht dabei.', 'Jesus wird ans Kreuz genagelt.', 'Jesus hält das Abendmahl mit seinen Jüngern.'], w: 'Das ist die Auferstehung.' },
-        { q: 'Nr. 1b: Was ist eine GEMEINSAMKEIT aller vier Darstellungen?', a: ['Sie zeigen Jesus bzw. das Kreuz', 'Sie wurden im selben Jahr gemalt', 'Alle sind schwarz-weiß'], w: 'Alle stellen Jesus Christus dar.' },
-        { q: 'Nr. 1b: Welcher Unterschied ist richtig?', a: ['Grünewald zeigt das Leiden, Bouts den Sieg über den Tod', 'Grünewald ist moderner als Baselitz', 'Bouts malte 1983'], w: 'Kreuzigung vs. Auferstehung.' },
-        { q: 'Nr. 1c: Woran erkennt man, dass Baselitz das jüngste Bild ist?', a: ['moderner Stil: nicht naturgetreu, grobe kräftige Farben', 'Es ist ein Grabmal', 'Es hat einen Goldhintergrund'], w: '1983 = moderne Kunst.' },
-        { t: 'order', sep: ' → ', q: 'Nr. 1c: Ordne nach Entstehungszeit:', seq: ['Grabmal (frühes Christentum)', 'Bouts 1450/60', 'Grünewald 1523/24', 'Baselitz 1983'] },
         { q: 'Nr. 3: Welche Antwort gibt die Bedeutung am besten in eigenen Worten wieder?', a: ['Jesus ist der Vorname, Christus ein Titel („der Gesalbte“) – der Name bekennt, dass Jesus der Retter von Gott ist.', 'Jesus und Christus sind Vater und Sohn.', 'Christus war der Nachname von Josef.'], w: 'Vorname + Titel = Bekenntnis.' },
-        { t: 'type', q: 'Nr. 3: Ergänze: Christus ist kein Nachname, sondern ein …', ans: ['Titel'], w: 'Christus = Titel („der Gesalbte“).' }] },
+        { t: 'type', q: 'Nr. 3: Ergänze: Christus ist kein Nachname, sondern ein …', ans: ['Titel'], w: 'Christus = Titel („der Gesalbte“).' },
+        { t: 'type', q: 'Christus bedeutet „der …“', ans: ['Gesalbte'], w: 'Christus = der Gesalbte.' },
+        { t: 'match', q: 'Was steckt im Namen?', pairs: [['Jesus', 'das Menschliche (Jesus von Nazareth)'], ['Christus', 'das Göttliche'], ['Jesus Christus', 'urchristliches Glaubensbekenntnis']] }] },
     { id: 'a-70', t: 'Aufgaben S. 70: Kreuzweg', learn: [
       '<b>Nr. 1 Reihenfolge</b> (Buchstaben): <b>K – F – M – J – H – D – G – L – I – A – C – N – B – E</b>. Merke in Blöcken: <b>Einzug, Abendmahl, Verhaftung</b> (K F M) · <b>Verhör, Urteil, Spott</b> (J H D) · <b>Kreuzweg</b> (G L) · <b>Kreuzigung, Kleider, Tod</b> (I A C) · <b>Grab, leeres Grab, Begegnung</b> (N B E).',
       '<b>Bilder A–E</b>: Jesus steht bei Menschen, die heute leiden. A Trauer am Grab, B Gefängnis, C Krankheit, D Rollstuhl, E Mobbing. Aussage: Jesus hat selbst gelitten, er versteht unser Leid und lässt niemanden allein.'],
