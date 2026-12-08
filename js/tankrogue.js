@@ -6,6 +6,7 @@ import { isDark, inkOf, rng, FONT } from './sketch.js';
 import { paintTank } from './tanks.js';
 import { MOODS, mix, rgba, makeSky, drawMountains } from './tankfx.js';
 import { CATS, RARE, CARD, statsFor, drawHand } from './rogcards.js';
+import { MAP as TMAP } from './tankdata.js';
 import { recordDuel, recordCpu } from './profiles.js';
 
 // Arena-Größe: am Handy kleiner, damit die Panzer größer erscheinen (wird beim Start gesetzt)
@@ -35,7 +36,7 @@ export function rogue(fx, cfg) {
     const pauseBtn = h('button.trgpause', { 'aria-label': 'Pause', on: { click: () => pause() } }, icon('pause'));
     const wrap = h('div.trg', null, cv, pauseBtn, layer);
     fx.stage.replaceChildren(wrap);
-    const x = cv.getContext('2d');
+    let x = cv.getContext('2d');   // let: Figuren werden zum Verpixeln kurz auf eine kleine Leinwand gezeichnet
     let cw = 1, ch = 1, dpr = 1, sc = 1, ox = 0, oy = 0;
     const size = () => { const r = wrap.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); cw = Math.max(1, r.width); ch = Math.max(1, r.height); cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); bgKey = ''; tDirty = true; };
     const ro = new ResizeObserver(size); ro.observe(wrap);
@@ -44,7 +45,7 @@ export function rogue(fx, cfg) {
     const ground = new Float32Array(NC);
     let tanks = [], bullets = [], mines = [], parts = [], bolts = [], later = [], scorch = [], hazards = [], turrets = [];
     let phase = 'idle', cd = 0, endT = 0, ts = 1, shake = 0, time = 0, roundT = 0, stormT = 0, round = 0, winner = null, paused = false, banner = null, feed = [];
-    let mood = MOODS.meadow, moodSeed = 1, roundDone = null;
+    let mood = MOODS.meadow, moodSeed = 1, roundDone = null, moodId = 'meadow';
     let touch = navigator.maxTouchPoints > 0;
     let bgCan = null, bgKey = '', tCan = null, tDirty = true;
 
@@ -747,39 +748,46 @@ export function rogue(fx, cfg) {
 
     // ---------- Zeichnen ----------
     const dirtTop = () => mix(mood.mtn[1], '#9a6a44', 0.55), dirtBot = () => mix(mood.mtn[2], '#120c14', 0.55);
+    // Gelände im Pixel-Look wie in der Papierpanzer-Arena: 3-px-Zellen, Gras/Schnee/Sand oben in Kartenfarbe, Erde mit Körnung, leuchtende Kante
+    const hexRGB = (c) => { const v = parseInt(c.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
     function drawTerrain() {
-      const q = Math.min(1.6, sc * dpr);
-      if (!tCan || tCan.width !== Math.round(W * q)) { tCan = document.createElement('canvas'); tCan.width = Math.round(W * q); tCan.height = Math.round(H * q); tDirty = true; }
+      const PC = 3, PW = Math.ceil(W / PC), PH = Math.ceil(H / PC);
+      if (!tCan || tCan.width !== PW || tCan.height !== PH) { tCan = document.createElement('canvas'); tCan.width = PW; tCan.height = PH; tDirty = true; }
       if (!tDirty) return;
       tDirty = false;
-      const t = tCan.getContext('2d'); t.setTransform(q, 0, 0, q, 0, 0); t.clearRect(0, 0, W, H);
-      const path = () => { t.beginPath(); t.moveTo(0, H); for (let i = 0; i < NC; i++) t.lineTo(i * CW, ground[i]); t.lineTo(W, H); t.closePath(); };
-      path();
-      const g = t.createLinearGradient(0, 250, 0, H); g.addColorStop(0, dirtTop()); g.addColorStop(1, dirtBot()); t.fillStyle = g; t.fill();
-      t.save(); path(); t.clip();
-      // Erdschichten
-      t.beginPath(); for (let i = 0; i < NC; i++) i ? t.lineTo(i * CW, ground[i] + 9) : t.moveTo(0, ground[0] + 9); t.strokeStyle = rgba(mix(mood.rim, dirtTop(), 0.55), 0.55); t.lineWidth = 16; t.stroke();
-      for (const [d, a] of [[48, 0.07], [110, 0.06], [190, 0.05], [290, 0.045]]) { t.beginPath(); for (let i = 0; i < NC; i += 2) { const y = ground[i] * 0.7 + (H * 0.68) * 0.3 + d + Math.sin(i * 0.04 + d) * 8; i ? t.lineTo(i * CW, y) : t.moveTo(0, y); } t.strokeStyle = `rgba(0,0,0,${a * 2})`; t.lineWidth = 2; t.stroke(); }
-      // Schraffur (Papier-Look)
-      t.strokeStyle = 'rgba(0,0,0,.12)'; t.lineWidth = 1.2; t.beginPath(); for (let d = -H; d < W; d += 14) { t.moveTo(d, H); t.lineTo(d + H * 0.6, 0); } t.stroke();
-      // Brandflecken
-      for (const [sx, sy, r] of scorch) { const rg = t.createRadialGradient(sx, sy, 0, sx, sy, r); rg.addColorStop(0, 'rgba(10,6,4,.55)'); rg.addColorStop(0.6, 'rgba(20,10,6,.25)'); rg.addColorStop(1, 'rgba(20,10,6,0)'); t.fillStyle = rg; t.fillRect(sx - r, sy - r, r * 2, r * 2); }
-      t.restore();
-      // Leuchtkante
-      t.beginPath(); for (let i = 0; i < NC; i++) i ? t.lineTo(i * CW, ground[i]) : t.moveTo(0, ground[0]);
-      t.strokeStyle = 'rgba(0,0,0,.6)'; t.lineWidth = 5; t.stroke();
-      t.shadowColor = mood.rim; t.shadowBlur = 14; t.strokeStyle = mood.rim; t.lineWidth = 2.6; t.stroke(); t.shadowBlur = 0;
+      const t = tCan.getContext('2d'), img = t.createImageData(PW, PH), u = new Uint32Array(img.data.buffer), md = TMAP[moodId] || TMAP.meadow;
+      const tp = hexRGB(md.top), s0 = hexRGB(md.soil[0]), s1 = hexRGB(md.soil[1]), rimC = hexRGB(mood.rim);
+      const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+      const put = (o, c, v) => { u[o] = 0xff000000 | (Math.max(0, Math.min(255, c[2] * v)) << 16) | (Math.max(0, Math.min(255, c[1] * v)) << 8) | Math.max(0, Math.min(255, c[0] * v)); };
+      for (let px = 0; px < PW; px++) {
+        const wx = px * PC + 1.5, i = Math.min(NC - 1, Math.max(0, Math.round(wx / CW))), g = ground[i];
+        for (let py = Math.max(0, Math.floor(g / PC)); py < PH; py++) {
+          const wy = py * PC + 1.5; if (wy < g) continue;
+          const dd = wy - g, hh = (Math.imul(px, 374761393) ^ Math.imul(py, 668265263)) >>> 0, n = ((hh >>> 7) & 3) - 1.5;
+          let c = dd < 2 ? lerp(tp, rimC, 0.35) : dd < 7 ? tp : dd < 10 ? lerp(tp, s0, 0.5) : lerp(s0, s1, Math.min(1, dd / 300));
+          let v = 1 + n * 0.035;
+          for (const [sx, sy, r] of scorch) { const q = Math.hypot(wx - sx, wy - sy); if (q < r) v *= 0.55 + 0.45 * (q / r); }
+          if (dd >= 10 && ((hh >>> 3) & 31) === 0) v *= 0.82;   // kleine Steinchen
+          put(py * PW + px, c, v);
+        }
+      }
+      t.putImageData(img, 0, 0);
     }
+    let plCan = null, bgPix = null;
     function drawBg() {
       const q = Math.min(1.4, sc * dpr), key = `${moodSeed}|${q}`;
       if (key !== bgKey) {
         bgKey = key; bgCan = makeSky(mood, W, H, HOR, q, moodSeed);
         const b = bgCan.getContext('2d'); b.setTransform(q, 0, 0, q, 0, 0); drawMountains(b, mood, 0, W, H, HOR, moodSeed % 1000);
+        // Hintergrund verpixeln + Farbstufen wie in der Arena
+        bgPix = document.createElement('canvas'); bgPix.width = Math.ceil(W / 4); bgPix.height = Math.ceil(H / 4); const bp = bgPix.getContext('2d'); bp.drawImage(bgCan, 0, 0, bgPix.width, bgPix.height);
+        try { const im = bp.getImageData(0, 0, bgPix.width, bgPix.height), uu = new Uint32Array(im.data.buffer); for (let k = 0; k < uu.length; k++) uu[k] = (uu[k] & 0x00f0f0f0) | 0xff000000; bp.putImageData(im, 0, 0); } catch (e) { /* egal */ }
       }
-      x.drawImage(bgCan, 0, 0, W, H);
+      x.save(); x.imageSmoothingEnabled = false; x.drawImage(bgPix || bgCan, 0, 0, W, H); x.restore();
     }
-    function drawTank(t) {
+    function drawTank(t, mode = 'all') {
       const s = t.s, sz = s.size * 1.08;
+      if (mode !== 'ui') {
       x.save(); x.translate(t.x, t.y);
       if (t.phT > 0 && !t.dead) x.globalAlpha = 0.45 + 0.35 * Math.sin(time * 40);
       if (t.cloaked) x.globalAlpha = 0.14;
@@ -791,7 +799,8 @@ export function rogue(fx, cfg) {
       if (t.slowT > 0 && !t.dead) { x.fillStyle = 'rgba(160,220,255,.35)'; x.beginPath(); x.ellipse(0, -10, 32, 18, 0, 0, Math.PI * 2); x.fill(); }
       if (t.hurt > 0.5 && !t.dead) { x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,240,220,${(t.hurt - 0.5) * 0.9})`; x.beginPath(); x.ellipse(0, -10, 30, 16, 0, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }
       x.restore();
-      if (t.dead || t.cloaked) return;
+      }
+      if (t.dead || t.cloaked || mode === 'body') return;
       const cy = cyOf(t), r = R(t);
       if (s.aura) { x.strokeStyle = `rgba(255,60,80,${0.25 + 0.15 * Math.sin(time * 4)})`; x.lineWidth = 2; x.setLineDash([3, 7]); x.beginPath(); x.arc(t.x, t.y - 10, 170, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
       if (t.mirUp) { x.strokeStyle = 'rgba(230,243,255,.75)'; x.lineWidth = 2.5; x.beginPath(); x.arc(t.x, cy, r * 1.25, -1.2 + time, 0.2 + time); x.stroke(); x.beginPath(); x.arc(t.x, cy, r * 1.25, 1.9 + time, 3.3 + time); x.stroke(); }
@@ -920,14 +929,23 @@ export function rogue(fx, cfg) {
       x.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (ox + sh[0] * sc), dpr * (oy + sh[1] * sc));
       x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
       drawBg();
-      drawTerrain(); x.drawImage(tCan, 0, 0, W, H);
+      drawTerrain(); x.save(); x.imageSmoothingEnabled = false; x.drawImage(tCan, 0, 0, tCan.width * 3, tCan.height * 3); x.restore();
+      { x.save(); x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 9; x.beginPath(); for (let i = 0; i < NC; i += 2) i ? x.lineTo(i * CW, ground[i]) : x.moveTo(0, ground[0]); x.stroke(); x.restore(); }   // weiche Leuchtkante wie in der Arena
       for (const m of mines) { const blink = m.arm <= 0 && Math.sin(time * 10) > 0; x.fillStyle = '#2b2b33'; x.strokeStyle = m.o.p.color; x.lineWidth = 2; x.beginPath(); x.ellipse(m.x, m.y - 3, 10, 5, 0, Math.PI, 0); x.fill(); x.stroke(); x.fillStyle = blink ? '#ff4a3a' : '#6b2a24'; x.beginPath(); x.arc(m.x, m.y - 8, 2.5, 0, Math.PI * 2); x.fill(); }
       drawHazards(); drawTurrets();
-      for (const t of tanks) if (t.dead) drawTank(t);
-      for (const t of tanks) if (!t.dead) drawTank(t);
-      drawParts(false);
-      x.save(); x.globalCompositeOperation = 'lighter'; drawParts(true); x.restore();
-      drawBullets(); drawBolts();
+      // Panzer, Teilchen, Geschosse im Pixel-Look (wie die Arena): kleiner zeichnen, hart vergrößern
+      { const PS = 1.5, pw = Math.ceil(W / PS), ph = Math.ceil(H / PS);
+        if (!plCan || plCan.width !== pw) { plCan = document.createElement('canvas'); plCan.width = pw; plCan.height = ph; }
+        const main = x, pc = plCan.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pw, ph); pc.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); x = pc;
+        try {
+          for (const t of tanks) if (t.dead) drawTank(t, 'body');
+          for (const t of tanks) if (!t.dead) drawTank(t, 'body');
+          drawParts(false);
+          x.save(); x.globalCompositeOperation = 'lighter'; drawParts(true); x.restore();
+          drawBullets(); drawBolts();
+        } finally { x = main; }
+        x.save(); x.imageSmoothingEnabled = false; x.drawImage(plCan, 0, 0, pw * PS, ph * PS); x.restore(); }
+      for (const t of tanks) drawTank(t, 'ui');
       if (stormT > 0) { x.fillStyle = `rgba(40,10,30,${Math.min(0.25, stormT * 0.02)})`; x.fillRect(0, 0, W, H); }
       x.restore();
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -952,7 +970,7 @@ export function rogue(fx, cfg) {
     // ---------- Runden ----------
     function startRound() {
       round++; roundT = 0; stormT = 0; time = 0;
-      const mid = MOOD_IDS[Math.floor(rand() * MOOD_IDS.length)]; mood = MOODS[mid]; moodSeed = 1 + Math.floor(rand() * 9999); bgKey = '';
+      const mid = MOOD_IDS[Math.floor(rand() * MOOD_IDS.length)]; mood = MOODS[mid]; moodId = mid; moodSeed = 1 + Math.floor(rand() * 9999); bgKey = '';
       genGround(); bullets = []; mines = []; parts = []; bolts = []; later = []; feed = []; hazards = []; turrets = []; winner = null;
       const order = P.slice().sort(() => rand() - 0.5);
       tanks = order.map((p, k) => mkTank(p, order.length === 1 ? W / 2 : 120 + (W - 240) * k / (order.length - 1)));

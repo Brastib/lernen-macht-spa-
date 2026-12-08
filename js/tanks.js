@@ -35,7 +35,8 @@ export function battle(fx, cfg) {
     const VW = N <= 2 ? 1200 : N <= 4 ? 1500 : 1800, TW = Math.round(VW * SIZE), THL = Math.round(VW * 0.54);
     // Hochkant: mehr Himmel oben, das Gelände bleibt gleich
     const tall = typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.1;
-    const TH = tall ? Math.round(VW * 0.95) : THL, OFF = TH - THL;
+    // Hohe/tiefe Karten (map.tall = 2…4): die Welt ist mehrere Bildschirme hoch, die Kamera fährt auch hoch und runter
+    const KT = Math.max(1, map.tall || 1), VH = tall ? Math.round(VW * 0.95) : THL, OFF = VH - THL, TH = OFF + THL * KT;
     const grav = GRAV * (O.grav || map.grav || 1);
     const windK = (map.wind ?? 1) * [0, 1, 1.8, 2.6][O.wind];
     // ---------- Wetter ----------
@@ -53,7 +54,7 @@ export function battle(fx, cfg) {
     const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
     let sandOn = false, sandMoved = 0, sandFlip = 0, flyT = 0, softT = 0;
     const airInit = new Uint8Array(TW), srcs = [], pools0 = [];   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
-    { const f = map.gen(R, Math.round(1200 * SIZE), 696), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
+    { const f = map.gen(R, Math.round(1200 * SIZE), 696 * KT), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
       for (let i = 0; i < TW; i++) {
         const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
         if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); if (c[2] === 'air') airInit[i] = 1; } }
@@ -102,8 +103,8 @@ export function battle(fx, cfg) {
     const tgAt = (t, px) => floorAt(px, t.y - 3);
     // Boden unter der ganzen Kette: Löcher, die schmaler als die Kette sind, werden überfahren
     const trackAt = (t, px = t.x) => { const w = 14 * t.scale; let g = Infinity; for (let k = -w; k <= w; k += w / 2) g = Math.min(g, tgAt(t, px + k)); return g; };
-    const inCave = (t) => t.y > gAt(t.x) + 6;
-    let waterY = map.water ? OFF + THL * map.water : Infinity, waterVis = null; const lavaY = map.lava ? OFF + THL * map.lava : Infinity;
+    const inCave = (t) => t.y > gAt(t.x) + 6 && hasCave(Math.round(clamp(t.x, 0, TW - 1)));   // nur echte Höhle (im Sand eingesunken zählt nicht)
+    let waterY = map.water ? OFF + THL * KT * map.water : Infinity, waterVis = null; const lavaY = map.lava ? OFF + THL * KT * map.lava : Infinity;
     let inkY = mode.id === 'ink' ? TH + 10 : Infinity;
     // Meer/Seen der Karte sind Wasserzellen (seaOn); seaRef = ungefähre Meereshöhe für Entscheidungen (Computer, Startplätze, Regen)
     let seaOn = false, seaRef = Infinity, seaT = 0;
@@ -679,10 +680,11 @@ export function battle(fx, cfg) {
     host.append(panel, dwm, pbar);
     let U = 1, ox = 0, oy = 0;
     // Kamera: zeigt einen Ausschnitt der Breite VW, fährt mit Panzer und Geschoss mit. camHold = Nutzer hat selbst verschoben
-    let camX = 0, camGoal = 0, camHold = 0, panPtr = null, panLast = 0;
+    let camHoldY = 0, panLastY = 0, camX = 0, camGoal = 0, camHold = 0, panPtr = null, panLast = 0, camY = Math.max(0, TH - VH), camGoalY = camY;
+    const camClampY = (v) => clamp(v, 0, Math.max(0, TH - VH));
     const bigMap = TW > VW + 2;
     const camClamp = (v) => clamp(v, 0, Math.max(0, TW - VW));
-    const mmRect = () => { const w = Math.min(C.cw - 24, 420), hh = 30; return { x: (C.cw - w) / 2, y: oy + THL * 0 + TH * U - hh - 8, w, h: hh }; };
+    const mmRect = () => { const w = Math.min(C.cw - 24, 420), hh = 30; return { x: (C.cw - w) / 2, y: oy + VH * U - hh - 8, w, h: hh }; };
     const cur = () => T[turn];
     const human = () => !cur().cpu;
     let netNow = null, netL = 0, netR = 0;   // Online: Eingaben eines Gastes (netNow = gerade handelnder Gast)
@@ -759,7 +761,7 @@ export function battle(fx, cfg) {
     };
     hold(bL, (v) => { keyL = v; }); hold(bR, (v) => { keyR = v; });
     let aiming = null, driving = null;
-    const toW = (e) => { const r = C.cv.getBoundingClientRect(); return [(e.clientX - r.left - ox) / U + camX, (e.clientY - r.top - oy) / U]; };
+    const toW = (e) => { const r = C.cv.getBoundingClientRect(); return [(e.clientX - r.left - ox) / U + camX, (e.clientY - r.top - oy) / U + camY]; };
     const inMM = (e) => { if (!bigMap) return null; const r = C.cv.getBoundingClientRect(), m = mmRect(), px = e.clientX - r.left, py = e.clientY - r.top; return px >= m.x - 6 && px <= m.x + m.w + 6 && py >= m.y - 8 && py <= m.y + m.h + 8 ? (px - m.x) / m.w : null; };
     const panTo = (f) => { camX = camGoal = camClamp(f * TW - VW / 2); camHold = 1; };
     // Lenkrakete mit dem Finger steuern: solange eine eigene Lenkrakete fliegt, folgt sie dem Finger
@@ -817,16 +819,16 @@ export function battle(fx, cfg) {
         try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } return;
       }
       const mm = inMM(e); if (mm != null) { e.preventDefault(); panPtr = e.pointerId; panTo(mm); try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } return; }
-      if (bigMap && (aiming != null || driving != null) && e.pointerId !== aiming && e.pointerId !== driving) { aiming = null; driving = null; dragX = null; panPtr = e.pointerId; panLast = e.clientX; camHold = 1; return; }   // zweiter Finger: Karte verschieben
-      if (!canAct()) { if (bigMap) { panPtr = e.pointerId; panLast = e.clientX; camHold = 1; } return; }
+      if ((bigMap || KT > 1) && (aiming != null || driving != null) && e.pointerId !== aiming && e.pointerId !== driving) { aiming = null; driving = null; dragX = null; panPtr = e.pointerId; panLast = e.clientX; panLastY = e.clientY; camHold = 1; return; }   // zweiter Finger: Karte verschieben
+      if (!canAct()) { if (bigMap || KT > 1) { panPtr = e.pointerId; panLast = e.clientX; panLastY = e.clientY; camHold = 1; } return; }
       e.preventDefault(); if (!panel.hidden) togglePanel(false);
       const [wx2, wy] = toW(e), t = cur();
       if (t.fuel > 0 && Math.abs(wx2 - t.x) < 42 * t.scale && wy > t.y - 50 * t.scale && wy < t.y + 22) { driving = e.pointerId; dragX = wx2; }
       else { aiming = e.pointerId; aimAt([wx2, wy]); }
       try { C.cv.setPointerCapture(e.pointerId); } catch (er) { /* egal */ }
     });
-    C.cv.addEventListener('pointermove', (e) => { if (paint) { if (e.pointerType !== 'touch' || paint.ptr === e.pointerId) paint.cur = toW(e); if (paint.ptr === e.pointerId) { e.preventDefault(); for (const ev of pointsOf(e)) { const w2 = toW(ev); paintLine(w2[0], w2[1]); } } if (panPtr !== e.pointerId) return; } if (panPtr === e.pointerId) { const mm = inMM(e); if (mm != null && panLast === 0) panTo(mm); else { camX = camGoal = camClamp(camX - (e.clientX - panLast) / U); panLast = e.clientX; } return; } if (aiming === e.pointerId) aimAt(toW(e)); else if (driving === e.pointerId) dragX = toW(e)[0]; });
-    C.cv.addEventListener('wheel', (e) => { if (!bigMap) return; e.preventDefault(); camX = camGoal = camClamp(camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / U); camHold = 1; }, { passive: false });
+    C.cv.addEventListener('pointermove', (e) => { if (paint) { if (e.pointerType !== 'touch' || paint.ptr === e.pointerId) paint.cur = toW(e); if (paint.ptr === e.pointerId) { e.preventDefault(); for (const ev of pointsOf(e)) { const w2 = toW(ev); paintLine(w2[0], w2[1]); } } if (panPtr !== e.pointerId) return; } if (panPtr === e.pointerId) { const mm = inMM(e); if (mm != null && panLast === 0) panTo(mm); else { camX = camGoal = camClamp(camX - (e.clientX - panLast) / U); panLast = e.clientX; if (KT > 1) { camY = camGoalY = camClampY(camY - (e.clientY - panLastY) / U); panLastY = e.clientY; camHoldY = 2.5; } } return; } if (aiming === e.pointerId) aimAt(toW(e)); else if (driving === e.pointerId) dragX = toW(e)[0]; });
+    C.cv.addEventListener('wheel', (e) => { if (KT > 1 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) { e.preventDefault(); camY = camGoalY = camClampY(camY + e.deltaY / U); camHoldY = 2.5; return; } if (!bigMap) return; e.preventDefault(); camX = camGoal = camClamp(camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / U); camHold = 1; }, { passive: false });
     const endPtr = (e) => { if (paint && paint.ptr === e.pointerId) { paint.ptr = null; if (paint.stroke && paint.stroke.length) paint.undo.push(paint.stroke); paint.stroke = null; paint.last = null; if (e.pointerType === 'touch') paint.cur = null; paintBar(); } if (panPtr === e.pointerId) { panPtr = null; panLast = 0; } if (aiming === e.pointerId) aiming = null; if (driving === e.pointerId) { driving = null; dragX = null; } };
     C.cv.addEventListener('pointerup', endPtr); C.cv.addEventListener('pointercancel', endPtr);
     function aimAt([wx2, wy]) { const t = cur(), [px, py] = pivot(t), dx = wx2 - px, dy = py - wy, lo = angLo(t), hi = angHi(t); let a0 = Math.atan2(lo < 0 || hi > 180 ? dy : Math.max(0, dy), dx) * 180 / Math.PI; if (a0 < -90) a0 += 360; t.ang = clamp(Math.round(a0), lo, hi); t.pow = clamp(Math.round(Math.hypot(dx, dy) / 3.2), 10, 100); syncCtrl(); }
@@ -961,7 +963,7 @@ export function battle(fx, cfg) {
       if (kind !== 'bunker' && inCave(t)) return { err: 'Im Tunnel können die Zwerge nicht bauen' };
       if (kind === 'wall') {
         const cx = t.x + dirF * 78 * S, half = 26 * S, gb = gAt(cx);
-        for (let i = Math.round(cx - half); i <= Math.round(cx + half); i++) { if (i < 2 || i >= TW - 2) continue; const u = Math.abs(i - cx) / half, prof = u < 0.45 ? 1 : Math.cos((u - 0.45) / 0.55 * Math.PI / 2); if (ground[i] >= FLOOR - 1 || ground[i] - gb > 60) continue; const g1 = Math.min(ground[i], gb - 84 * S * prof); if (g1 < ground[i] - 0.5) out.push({ i, g1, cave: null }); }
+        for (let i = Math.round(cx - half); i <= Math.round(cx + half); i++) { if (i < 2 || i >= TW - 2) continue; const u = Math.abs(i - cx) / half, prof = u < 0.45 ? 1 : Math.cos((u - 0.45) / 0.55 * Math.PI / 2); if (ground[i] >= FLOOR - 1 || ground[i] - gb > 60) continue; const g1 = Math.min(ground[i], Math.max(gb - 84 * S * prof, ground[i] - 96 * S * prof));   /* am Hang: Mauer folgt dem Boden statt als dünne Säule hochzuragen */ if (g1 < ground[i] - 0.5) out.push({ i, g1, cave: null }); }
         if (!out.length) return { err: 'Hier ist kein Boden für eine Mauer' };
         return { cols: dirF > 0 ? out : out.reverse(), name: 'Schutzwall' };
       }
@@ -1003,7 +1005,7 @@ export function battle(fx, cfg) {
       }
       const boss = kind === 'boss' ? T.find((q) => q.boss && !q.dead) : null; if (kind === 'boss' && !boss) return { err: 'Kein Boss da' };
       const cr = boss ? { x: boss.x - Math.sign(boss.x - t.x) * 120, y: trackAt(boss), fall: false } : kind === 'goal' ? (t.bGoal != null ? { x: t.bGoal, y: t.y, fall: false } : null) : nearCrate(t); if (!cr) return { err: 'Keine Kiste da' };
-      const dir = Math.sign(cr.x - t.x) || 1, x0 = t.x + dir * 22 * S, x1 = Math.abs(cr.x - t.x) > (t.cls === 'engineer' ? 1400 : 900) ? t.x + dir * (t.cls === 'engineer' ? 1400 : 900) : cr.x, y0 = t.y, y1 = clamp(cr.fall ? floorAt(cr.x, cr.y) : cr.y, t.y - 300, t.y + 300);
+      const dir = Math.sign(cr.x - t.x) || 1, x0 = t.x + dir * 22 * S, x1 = Math.abs(cr.x - t.x) > (t.cls === 'engineer' ? 1400 : 900) ? t.x + dir * (t.cls === 'engineer' ? 1400 : 900) : cr.x, y0 = t.y, y1r = clamp(cr.fall ? floorAt(cr.x, cr.y) : cr.y, t.y - 300, t.y + 300), y1 = y0 + clamp(y1r - y0, -Math.abs(x1 - x0) * 0.9, Math.abs(x1 - x0) * 0.9);   // Weg höchstens ~42° steil: keine Säulen
       for (let i = Math.round(x0); dir > 0 ? i <= x1 : i >= x1; i += dir) {
         if (i < 2 || i >= TW - 2) break;
         const ly = y0 + (y1 - y0) * ((i - x0) / ((x1 - x0) || 1)), g = ground[i];
@@ -1018,8 +1020,8 @@ export function battle(fx, cfg) {
       const pl = planBuild(t, kind);
       if (pl.err) { if (!t.cpu) pop(t.x, t.y - 70, pl.err, ink); return false; }
       t.bt = turnsDone;
-      const n = pl.cols.length, dur = clamp(n / 70, 1.6, 4.5);
-      pl.cols.forEach((c, k) => { c.g0 = ground[c.i]; c.st = 0.9 + (k / n) * dur; });
+      const n = pl.cols.length, dur = clamp(n / 90, 1.2, 3.4);
+      pl.cols.forEach((c, k) => { c.g0 = ground[c.i]; c.st = 0.7 + (k / n) * dur; });
       const dir = Math.sign(pl.cols[0].i - t.x) || 1;
       build = { t, kind, cols: pl.cols, T: 0, dur, fx: t.x, dir, dw: [0, 1, 2].map((k) => ({ x: t.x + (k - 1) * 4, y: t.y - 24 * t.scale, vx: (k - 1) * 70 + dir * 50, vy: -280 - k * 20, ph: 'jump', face: dir, sw: k * 2.1, off: 10 + k * 13, hop: 0 })) };
       build.after = after; phase = 'build'; syncCtrl(); pop(t.x, t.y - 70, `${pl.name}: los geht's!`, t.p.color); return true;
@@ -1173,7 +1175,7 @@ export function battle(fx, cfg) {
         }
         const k = clamp((b.T - c.st) / 0.3, 0, 1), e = k * k * (3 - 2 * k);
         ground[c.i] = c.g0 + (c.g1 - c.g0) * e; front = c; if (grainsOn) gNext[Math.floor(c.i / GC / CHK)] = 1;
-        if (k >= 1) c.done = true; else open++;
+        if (k >= 1) { c.done = true; for (let q = Math.max(0, c.i - 8); q <= Math.min(TW - 1, c.i + 8); q++) dmgC[q] = 1; spkDirty = true; } else open++;
         if (R() < 0.04) parts.push({ x: c.i, y: ground[c.i], vx: (R() - 0.5) * 80, vy: -60 - R() * 80, t: 0, life: 0.7, kind: 'chunk', r: 1.5 + R() * 2, rot: R() * 6, c: map.soil[1] });
       }
       if (front) b.fx = front.i;
@@ -1181,21 +1183,22 @@ export function battle(fx, cfg) {
       for (const d of b.dw) {
         if (d.ph === 'jump' || d.ph === 'in') {
           d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
-          if (d.ph === 'in') { if (d.vy > 0 && d.y >= t.y - 20 * t.scale) d.ph = 'gone'; continue; }
+          if (d.ph === 'in') { d.inT = (d.inT || 0) + dt; if ((d.vy > 0 && d.y >= t.y - 20 * t.scale) || d.inT > 1.4) d.ph = 'gone'; continue; }   // spätestens nach 1,4 s ist er drin
           const fl = floorAt(d.x, d.y - 6); if (d.vy > 0 && d.y >= fl) { d.y = fl; d.ph = 'walk'; }
           if (d.y > hazardY() - 6 || d.y > t.y + 140) { d.x = t.x + (d.off - 22) * 0.4; d.y = trackAt(t); d.vx = 0; d.vy = 0; d.ph = 'walk'; }   // nie ins Wasser oder in den Abgrund
           continue;
         }
         if (d.ph === 'gone') continue;
         if (b.kind === 'paint') { paintDw(b, d, b.dw.indexOf(d), dt, all); continue; }
+        if (all && (d.backT = (d.backT || 0) + dt) > 2.2) { d.ph = 'in'; d.vx = clamp((t.x - d.x) * 1.4, -320, 320); d.vy = -300 - Math.min(200, Math.max(0, d.y - t.y) * 2); continue; }   // findet keinen Weg zurück: Sprung in den Panzer
         const goal = all ? t.x + (d.off - 22) * 0.6 : b.fx - b.dir * d.off;
-        const dx = goal - d.x, sp = 150;
+        const dx = goal - d.x, sp = 190;
         let stuck = false;
         if (Math.abs(dx) > 3) { const nx = d.x + clamp(dx, -sp * dt, sp * dt), fn = floorAt(nx, d.y - 12); d.face = Math.sign(dx); if (fn > hazardY() - 6 || fn > d.y + 34) stuck = true; else { d.x = nx; d.walk = (d.walk || 0) + dt * 14; d.work = false; } }
-        if (stuck) { d.work = !all; if (all) { d.ph = 'in'; d.vx = (t.x - d.x) * 2.5; d.vy = -260; continue; } }
-        if (!stuck && Math.abs(dx) <= 3) { d.work = !all; if (all && Math.abs(t.x - d.x) < 26) { d.ph = 'in'; d.vx = (t.x - d.x) * 2.5; d.vy = -230; continue; } }
+        if (stuck) { d.work = !all; if (all) { d.ph = 'in'; d.vx = clamp((t.x - d.x) * 2.2, -240, 240); d.vy = -260 - Math.min(160, Math.max(0, d.y - t.y)); continue; } }
+        if (!stuck && Math.abs(dx) <= 3) { d.work = !all; if (all && Math.abs(t.x - d.x) < 26) { d.ph = 'in'; d.vx = clamp((t.x - d.x) * 2.5, -160, 160); d.vy = -230; continue; } }
         if (d.work) { d.sw += dt * 13; if (R() < 0.06) parts.push({ x: d.x + d.face * 8, y: d.y - 4, vx: d.face * (20 + R() * 60), vy: -60 - R() * 60, t: 0, life: 0.5, kind: 'dust', r: 2.5 }); }
-        const fl = floorAt(d.x, d.y - 12); d.y += (fl - d.y) * Math.min(1, dt * 16); if (d.y > fl + 40) d.y = fl;
+        const fl = floorAt(d.x, d.y - 12); if (fl < d.y - 5 && fl > d.y - 22 && d.ph === 'walk' && !d.work) { d.ph = 'jump'; d.vy = -120 - (d.y - fl) * 5; d.vx = d.face * 40; continue; }   /* kleine Stufe: hochhüpfen; wächst der Boden unter ihm (Mauer), fährt er einfach mit hoch */ if (fl < d.y - 5) d.y = fl; d.y += (fl - d.y) * Math.min(1, dt * 16); if (d.y > fl + 40) d.y = fl;
       }
       if ((all && b.dw.every((d) => d.ph === 'gone')) || b.T > b.dur + 9) {
         for (const c of b.cols) { if (c.ops) { if (!c.done) paintCol(c); continue; } if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } ground[c.i] = c.g1; }
@@ -1262,22 +1265,37 @@ export function battle(fx, cfg) {
       if (ladFx) { ladFx.t -= 1 / 60; if (ladFx.t <= 0) ladFx = null; else drawLadders(ladFx.lad, ladFx.plats, Math.min(1, ladFx.t)); }
       if (!build) return; const col = build.t.p.color;
       if (build.lad) drawLadders(build.lad, build.plats, 1);
-      for (const d of build.dw) {
-        if (d.ph === 'gone') continue;
-        x.save(); x.translate(d.x, d.y); x.scale(d.face || 1, 1); x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = ink; x.lineWidth = 1.5;
-        const air = d.ph === 'jump' || d.ph === 'in', st = air ? 0.6 : Math.sin(d.walk || 0), bob = air ? 0 : Math.abs(st) * -1.2;
-        // Beine
-        x.beginPath(); x.moveTo(-2, -7 + bob); x.lineTo(-2 - st * 3, 0); x.moveTo(2, -7 + bob); x.lineTo(2 + st * 3, 0); x.stroke();
-        // Werkzeug (Schaufel / Hammer im Wechsel)
-        const sw = d.work ? Math.sin(d.sw) * 0.9 - 0.3 : 0.5;
-        x.save(); x.translate(4, -12 + bob); x.rotate(-sw); x.beginPath(); x.moveTo(0, 0); x.lineTo(10, -4); x.stroke(); x.fillStyle = '#9aa3b2'; x.beginPath(); x.ellipse(11.5, -4.5, 3.2, 2.2, -0.4, 0, Math.PI * 2); x.fill(); x.stroke(); x.restore();
-        // Körper
-        x.fillStyle = col; x.beginPath(); x.roundRect(-5, -16 + bob, 10, 10, 3.5); x.fill(); x.stroke();
-        x.fillStyle = '#6b4a2b'; x.fillRect(-5, -9.5 + bob, 10, 2);
-        // Kopf, Bart, Mütze
-        x.fillStyle = '#f2c9a0'; x.beginPath(); x.arc(0, -20 + bob, 4.4, 0, Math.PI * 2); x.fill(); x.stroke();
-        x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(-4.2, -19 + bob); x.quadraticCurveTo(1, -9 + bob, 4.4, -19 + bob); x.closePath(); x.fill(); x.stroke();
-        x.fillStyle = shade(col, -0.25); x.beginPath(); x.moveTo(-5, -22.5 + bob); x.quadraticCurveTo(-1, -33 + bob, -5 + Math.sin(tm / 260 + d.sw) * 1.5, -35 + bob); x.quadraticCurveTo(3, -31 + bob, 5, -22.5 + bob); x.closePath(); x.fill(); x.stroke();
+      const k0 = build.dw.length;
+      for (let di = 0; di < k0; di++) {
+        const d = build.dw[di]; if (d.ph === 'gone') continue;
+        // Pixel-Zwerg (gleicher Look wie Gelände und Panzer): Zipfelmütze in Teamfarbe, Gesicht, Bart, Kittel, Gürtel, Stiefel, Werkzeug
+        const u = 1.5, air = d.ph === 'jump' || d.ph === 'in', fr = air ? 1 : d.work ? 0 : Math.floor((d.walk || 0) / 2.2) % 4, bob = !air && (fr === 1 || fr === 3) ? -u : 0;
+        x.save(); x.translate(Math.round(d.x), Math.round(d.y)); x.scale(d.face || 1, 1);
+        const P = (c, px, py, w = 1, hh = 1) => { x.fillStyle = c; x.fillRect(px * u, py * u + bob, w * u, hh * u); };
+        const hat = col, hatD = shade(col, -0.3), skin = '#f2c49a', skinD = '#d9a277', beard = di === 1 ? '#d9d2c4' : di === 2 ? '#b87333' : '#f4f1ea', coat = di === 2 ? '#5b7a3a' : di === 1 ? '#7a4f9a' : '#3f6fb0', boot = '#3b2a1e';
+        // Beine/Stiefel (4 Bilder Laufzyklus, in der Luft angezogen)
+        const lg = air ? [[-3, -3], [1, -3]] : fr === 0 ? [[-3, -2], [1, -2]] : fr === 1 ? [[-4, -2], [2, -3]] : fr === 2 ? [[-3, -2], [1, -2]] : [[-2, -3], [0, -2]];
+        for (const [lx, ly] of lg) { P(boot, lx, ly, 2, -ly); P(shade(boot, 0.15), lx, ly, 2, 1); }
+        // Kittel + Gürtel
+        P(coat, -4, -9, 8, 6); P(shade(coat, -0.25), -4, -9, 1, 6); P(shade(coat, 0.18), 2, -9, 1, 5);
+        P('#5a3a22', -4, -5, 8, 1); P('#f2c14e', 0, -5, 1, 1);
+        // Arm
+        const sw = d.work ? Math.sin(d.sw) : air ? -0.6 : Math.sin((d.walk || 0) * 0.7) * 0.25;
+        // Werkzeug: Spitzhacke / Hammer / Schaufel
+        x.save(); x.translate(2 * u, -8 * u + bob); x.rotate(-0.4 - sw * 0.9);
+        x.fillStyle = '#8a5a32'; x.fillRect(0, -u * 0.5, 9 * u, u);
+        x.fillStyle = '#b8c0cc'; if (di === 0) { x.fillRect(8 * u, -3 * u, u, 6 * u); x.fillStyle = '#8b93a0'; x.fillRect(8 * u, -3 * u, u, u); } else if (di === 1) { x.fillRect(7.5 * u, -2 * u, 2.5 * u, 4 * u); x.fillStyle = '#8b93a0'; x.fillRect(7.5 * u, 1 * u, 2.5 * u, u); } else { x.fillRect(8 * u, -1.5 * u, 3 * u, 3 * u); x.fillStyle = '#8b93a0'; x.fillRect(10 * u, -1.5 * u, u, 3 * u); }
+        x.fillStyle = skinD; x.fillRect(-u, -u, 2 * u, 2 * u); x.restore();
+        // Kopf: Gesicht, Nase, Auge
+        P(skin, -3, -13, 6, 4); P(skinD, -3, -13, 1, 4); P('#2a1d14', 1, -12, 1, 1); P('#e8a07a', 3, -11, 1, 1);
+        // Bart (fällt über den Kittel)
+        P(beard, -3, -10, 6, 2); P(beard, -2, -8, 5, 2); P(beard, -1, -6, 3, 1); P(shade(beard, -0.15), -3, -10, 1, 2);
+        // Zipfelmütze (Spitze wippt beim Laufen)
+        const tip = Math.round(Math.sin(tm / 230 + di * 2) * (air ? 1.5 : 0.8));
+        P(hat, -4, -14, 8, 1); P(hat, -3, -16, 6, 2); P(hat, -2, -18, 4, 2); P(hat, -2 - 1 + tip, -20, 3, 2); P(hatD, -4 + tip, -21, 2, 1);
+        P(hatD, -3, -16, 1, 2); P('#ffffff', -4, -14, 8, 1); x.globalAlpha = 0.85; P(hatD, -4, -14, 8, 1); x.globalAlpha = 1;
+        // Umriss-Schatten unter den Füßen
+        if (!air) { x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(-4 * u, 0, 8 * u, u * 0.7); }
         x.restore();
       }
     }
@@ -1384,6 +1402,8 @@ export function battle(fx, cfg) {
       spkDirty = false;
       for (let pass = 0; pass < 2; pass++) for (let i = 6; i < TW - 6; i++) {
         if (!dmgC[i]) continue; const L = ground[i - 6], R = ground[i + 6];
+        if (hasCave(i)) { let a0 = i, b0 = i; while (a0 > 0 && hasCave(a0 - 1) && i - a0 < 8) a0--; while (b0 < TW - 1 && hasCave(b0 + 1) && b0 - i < 8) b0++; if (b0 - a0 + 1 <= 3) { for (let q = a0; q <= b0; q++) { cTop[q] = cBot[q] = 0; airC[q] = 0; } continue; } }   // schmaler senkrechter Höhlenschlitz (auch mehrere nebeneinander wie ein Kamm): zu
+        if (!hasCave(i) && ground[i] > L + 10 && ground[i] > R + 10 && !build) { ground[i] = Math.max(L, R); continue; }   // schmale Grube: zuschütten
         if (!(ground[i] < L - 8 && ground[i] < R - 8)) continue;
         if (hasCave(i)) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; airC[i] = 0; if (!(ground[i] < L - 8 && ground[i] < R - 8)) continue; }   // dünne Decke über einer Höhle: bricht ein
         ground[i] = Math.min(L, R);
@@ -2851,6 +2871,8 @@ export function battle(fx, cfg) {
         // Bosskampf: Bauen ist wichtig. Ohne Deckung zum Boss hin eine Mauer oder einen Bunker bauen
         if (mode.coop && t.team === 0 && t.cls !== 'assassin') { const bs = T.find((q) => q.boss && !q.dead); if (bs && Math.abs(bs.x - t.x) < 700 && !coverTo(t, bs) && R() < (t.cls === 'dwarf' || t.cls === 'engineer' ? 0.75 : 0.45) && startBuild(t, t.hp < t.hpMax * 0.6 || R() < 0.4 ? 'bunker' : 'wall', cpuAim)) { t.cbt = turnsDone; return; } }
       }
+      // Test-/Trainingsmodus „Zwerge bauen immer“: jede Runde das Sinnvollste bauen
+      if (O.buildAll && t.bt !== turnsDone && !t.boss) { const k0 = cpuBuildChoice(t); if (k0) for (const k of [k0, ...['wall', 'bunker', 'path'].filter((q) => q !== k0)]) { if (k === 'path' && !nearCrate(t)) continue; t.lastBuild = k; if (k === 'goal' || k === 'path' ? startBuild(t, k, cpuTurn) : startBuild(t, k, cpuAim)) { t.cbt = turnsDone; return; } t.lastBuild = 'fehlgeschlagen:' + k; } }
       if (t.cls === 'dwarf' && t.bt !== turnsDone && R() < 0.5) { const bs = T.find((q) => q.boss && !q.dead); if (bs && Math.abs(bs.x - t.x) > 320 && startBuild(t, 'boss', cpuTurn)) return; }
       {
       }
@@ -2912,6 +2934,21 @@ export function battle(fx, cfg) {
     function cpuShot(t, wid, tx, ty) { cpuFire(t, wid, cpuBest(t, W[wid], tx, ty)); }
     // Computer fährt zuerst näher ran (einmal pro Aktion), statt ins Leere zu schießen. true = fährt los
     // Liegt zwischen Panzer und Boss ein Hügel oder eine Mauer, die höher als der Panzer ist? (= Deckung)
+    // Was bauen die Zwerge jetzt am sinnvollsten? (Computer)
+    function cpuBuildChoice(t) {
+      const foe = nearFoe(t); if (!foe) return null;
+      const cr = nearCrate(t), reach = t.fuel * FUEL_PX * 0.8, dist = Math.abs(foe.x - t.x);
+      const inB = inCave(t), covered = coverTo(t, foe);
+      if (t.hp < t.hpMax * 0.45 && !inB) return 'bunker';                          // angeschlagen: eingraben
+      if (cr && Math.abs(cr.x - t.x) > reach && Math.abs(cr.x - t.x) < 700) {        // Kiste außer Reichweite oder hinter Lücke: Weg bauen
+        let gap = false; const dir = Math.sign(cr.x - t.x) || 1; for (let i = Math.round(t.x); dir > 0 ? i < cr.x : i > cr.x; i += dir * 6) if (!dryAt(i, 4) || Math.abs(gAt(i) - gAt(i - dir * 6)) > 30) { gap = true; break; }
+        if (gap) return 'path';
+      }
+      if (!covered && dist < 900 && !inB) return 'wall';                            // keine Deckung zum Gegner: Mauer dazwischen
+      if (inB) return t.hp < t.hpMax * 0.7 ? 'bunker' : null;                       // schon im Bunker: tiefer, wenn nötig
+      if (dist > 700) { t.bGoal = clamp(t.x + Math.sign(foe.x - t.x) * 300, 40, TW - 40); return 'goal'; }   // weit weg: Weg nach vorn
+      return t.hp < t.hpMax * 0.8 ? 'bunker' : 'wall';
+    }
     function coverTo(t, q) { const dir = Math.sign(q.x - t.x) || 1; for (let i = t.x + dir * 30; dir > 0 ? i < Math.min(q.x - 40, t.x + 200) : i > Math.max(q.x + 40, t.x - 200); i += dir * 6) if (gAt(i) < t.y - 34 * t.scale) return true; return false; }
     function cpuApproach(t, gx) {
       const key = turnsDone + ':' + (t.actN || 0); if (t.cMv === key || t.fuel < 4) return false;
@@ -3366,7 +3403,7 @@ export function battle(fx, cfg) {
     // Pixel-Ebene: Dinge werden in ein kleines Bild gezeichnet und hart vergrößert (1 Pixel = sc Weltpunkte).
     // Gelände-Dinge wie Erde/Sand (3), Panzer und Zwerge feiner (1,5) für mehr Details.
     const PXL = GC, PXT = 1.5, pxC = {};
-    let pxCam = -1, pxN = 0;
+    let pxCam = -1, pxCamY = -1, pxN = 0;
     // Deko muss jedes Bild neu: fliegende Splitter, fallende Kisten, wachsende Bäume
     const propsBusy = () => shards.some((q) => !q.stuck) || crates.some((c) => c.vy || c.fall || c.para) || trees.some((t) => t.grow < 1) || turrets.some((q) => q.kick > 0);
     // Explosionen/Rauch: Deckkraft in Stufen und Farben grob gerastert (Pixel-Feuerringe statt weicher Verläufe)
@@ -3399,7 +3436,7 @@ export function battle(fx, cfg) {
       if (reuse && c && c.ok) { x.save(); x.imageSmoothingEnabled = false; x.drawImage(c.can, 0, 0, c.w, c.hh, c.ox * sc, c.oy * sc, c.w * sc, c.hh * sc); x.restore(); return; }
       let ox, oy, w, hh;
       if (box) { ox = Math.floor(box[0] / sc) - 2; oy = Math.floor(box[1] / sc) - 2; w = Math.ceil(box[2] / sc) + 2 - ox; hh = Math.ceil(box[3] / sc) + 2 - oy; if (w < 3 || hh < 3) return; }
-      else { ox = Math.floor(camX / sc); oy = 0; w = Math.ceil(VW / sc) + 2; hh = Math.ceil(TH / sc) + 2; }
+      else { ox = Math.floor(camX / sc); oy = Math.floor(camY / sc); w = Math.ceil(VW / sc) + 2; hh = Math.ceil(VH / sc) + 2; }
       const rd = !!crisp;
       if (!c || c.can.width < w || c.can.height < hh || c.rd !== rd) {
         const can = document.createElement('canvas'); can.width = Math.ceil(w / 64) * 64; can.height = Math.ceil(hh / 64) * 64;
@@ -4051,7 +4088,7 @@ export function battle(fx, cfg) {
         const x0 = Math.floor((c.x - 12) / GC), x1 = Math.floor((c.x + 12) / GC), y0 = Math.floor((c.y - 26) / GC), y1 = Math.floor((c.y - 1) / GC);
         for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; crMask[id] = 1; crMaskL.push(id);
           if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); if (!wpAdd(gx * GC + 1.5, c.y - 28 - Math.random() * 4, (gx * GC < c.x ? -1 : 1) * (0.4 + Math.random() * 0.6), -0.3)) placeWater(c.x + (gx * GC < c.x ? -18 : 18)); } } }
-      if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
+      if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= Math.min(tgAt(t, t.x), trackAt(t)) - 2) pickCrates(t); /* auch wenn der Panzer auf einer Kante steht */ });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
       for (const q of parts) partStep(q, dt);
       gasStep(dt);
@@ -4065,7 +4102,7 @@ export function battle(fx, cfg) {
       msgT = Math.max(0, msgT - dt); shake = Math.max(0, shake - dt * 30); flash = Math.max(0, flash - dt * 2);
       // Zeichnen
       x.setTransform(C.dpr, 0, 0, C.dpr, 0, 0);
-      U = Math.min(C.cw / VW, C.ch / TH); ox = (C.cw - VW * U) / 2; oy = (C.ch - TH * U) / 2;
+      U = Math.min(C.cw / VW, C.ch / VH); ox = (C.cw - VW * U) / 2; oy = (C.ch - VH * U) / 2;
       if (bigMap) {
         // Ziel der Kamera: fliegendes Geschoss, sonst der Panzer, der dran ist
         const sh = shells.find((q) => !q.dead && !(q.wait > 0));
@@ -4073,12 +4110,17 @@ export function battle(fx, cfg) {
         if (!camHold) { const fx2 = sh ? sh.x : erasers.length ? erasers[0].x : twisters.length ? twisters[0].x : wclouds.length ? wclouds[0].x : storms.length ? storms[0].x : build ? build.fx : cur().x; camGoal = camClamp(fx2 - VW / 2); }
         camX += (camGoal - camX) * Math.min(1, dt * (sh ? 5 : 3));
       }
+      if (KT > 1) {   // hohe Karte: Kamera folgt auch nach oben/unten (Geschoss, Bau, sonst der Panzer am Zug)
+        const sh = shells.find((q) => !q.dead && !(q.wait > 0)), fy = sh ? sh.y : build ? floorAt(build.fx, build.t.y - 40) : cur() ? cur().y : TH;
+        if (!camHoldY) camGoalY = camClampY(fy - VH * (sh ? 0.5 : 0.6)); camY += (camGoalY - camY) * Math.min(1, dt * (sh ? 4 : 2.5)); if (Math.abs(camGoalY - camY) < 0.3) camY = camGoalY;
+        if (camHoldY > 0) camHoldY = Math.max(0, camHoldY - dt);
+      }
       x.fillStyle = dark ? '#151821' : '#f1efe8'; x.fillRect(0, 0, C.cw, C.ch);
       const sx = shake ? (R() - 0.5) * shake : 0, sy = shake ? (R() - 0.5) * shake : 0;
-      x.setTransform(C.dpr * U, 0, 0, C.dpr * U, C.dpr * (ox + sx - camX * U), C.dpr * (oy + sy));
-      x.save(); x.beginPath(); x.rect(camX, 0, VW, TH); x.clip();
+      x.setTransform(C.dpr * U, 0, 0, C.dpr * U, C.dpr * (ox + sx - camX * U), C.dpr * (oy + sy - camY * U));
+      x.save(); x.beginPath(); x.rect(camX, camY, VW, VH); x.clip();
       // Himmel und Deko ändern sich langsam: nur alle paar Bilder neu pixeln (oder wenn die Kamera wandert)
-      const camMoved = Math.abs(camX - pxCam) > 0.5; pxCam = camX; pxN++;
+      const camMoved = Math.abs(camX - pxCam) > 0.5 || Math.abs(camY - pxCamY) > 0.5; pxCam = camX; pxCamY = camY; pxN++;
       pix(() => drawSky(tm), 'post', 4, null, 'sky', !camMoved && pxN % 6 !== 0);   // Himmel, Berge, Wolken im Pixel-Look
       if (hill) { const hy = gAt(hill.x); x.fillStyle = 'rgba(242,182,50,.16)'; x.fillRect(hill.x - hill.w / 2, 0, hill.w, TH); x.strokeStyle = '#e0a106'; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(hill.x - hill.w / 2, 0); x.lineTo(hill.x - hill.w / 2, TH); x.moveTo(hill.x + hill.w / 2, 0); x.lineTo(hill.x + hill.w / 2, TH); x.stroke(); x.setLineDash([]); drawCrown(x, hill.x, hy - 110 + Math.sin(hill.t * 2) * 6, 1.2); }
       drawGround();
@@ -4183,7 +4225,7 @@ export function battle(fx, cfg) {
       drawGas();
       if (booms.length || parts.length) pix(() => { booms.forEach(drawBoom); drawParts(); }, booms.length ? 'band' : false);   // Pixel-Explosionen
       drawWeather(tm, dt);
-      drawVignette(x, camX, 0, VW, TH, mood);
+      drawVignette(x, camX, camY, VW, VH, mood);
       if (legT > 0) { x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = rgba(legC, Math.min(0.14, legT * 0.06)); x.fillRect(camX, 0, VW, TH); x.restore(); }
       // Namensschilder: liegen zwei Panzer dicht beieinander, wird ein Schild nach oben geschoben
       { const placed = []; T.slice().sort((a, b) => (a === cur() ? -1 : b === cur() ? 1 : a.x - b.x)).forEach((t) => { let y0 = t.y - 58 * t.scale - (t === cur() && !over ? 6 : 0); for (let k = 0; k < 8; k++) { const hit = placed.find((q) => Math.abs(q.x - t.x) < 96 && Math.abs(q.y - y0) < 34); if (!hit) break; y0 = hit.y - 36; } t.tagY = y0; placed.push({ x: t.x, y: y0 }); }); }
@@ -4192,7 +4234,7 @@ export function battle(fx, cfg) {
       T.forEach((t) => { if (t.hurt > 0 && t.lost) { x.globalAlpha = t.hurt; x.font = `800 28px ${FONT}`; x.lineWidth = 4; x.strokeStyle = dark ? '#1b1f28' : '#fff'; const dy = (t.tagY ?? t.y - 58 * t.scale) - 30 - (t === cur() && phase === 'aim' ? 16 : 0) - (1 - t.hurt) * 24; x.strokeText(`-${t.lost}`, t.x, dy); x.fillStyle = '#e0483e'; x.fillText(`-${t.lost}`, t.x, dy); x.globalAlpha = 1; } });
       pops.forEach((q) => { x.globalAlpha = Math.min(1, (1.6 - q.t) * 2); x.font = `800 22px ${FONT}`; x.lineWidth = 4; x.strokeStyle = dark ? '#1b1f28' : '#fbfaf5'; x.strokeText(q.text, q.x, q.y - q.t * 30); x.fillStyle = q.color; x.fillText(q.text, q.x, q.y - q.t * 30); x.globalAlpha = 1; });
       x.restore();
-      x.strokeStyle = ink; x.lineWidth = 2; x.strokeRect(camX, 0, VW, TH);
+      x.strokeStyle = ink; x.lineWidth = 2; x.strokeRect(camX, camY, VW, VH);
       if (flash > 0) { x.fillStyle = `rgba(255,255,255,${flash * 0.6})`; x.fillRect(camX, 0, VW, TH); }
       // Meldungen (Bildschirm-Koordinaten)
       x.setTransform(C.dpr, 0, 0, C.dpr, 0, 0);
@@ -4207,7 +4249,7 @@ export function battle(fx, cfg) {
         x.fillStyle = dark ? 'rgba(27,31,40,.94)' : 'rgba(251,250,245,.96)'; x.strokeStyle = ink; x.lineWidth = 2; prect(x, C.cw / 2 - w / 2, yy, w, hh, 8, 1); x.fill(); x.stroke();
         x.fillStyle = ink; x.fillText(msg, C.cw / 2, yy + hh / 2 + 1, w - 24); x.restore();
       }
-      if (netCv && (netF++ & 1) === 0) { try { const d = C.dpr || 1; netCx.drawImage(C.cv, ox * d, oy * d, VW * U * d, TH * U * d, 0, 0, netCv.width, netCv.height); } catch (e) { /* egal */ } }
+      if (netCv && (netF++ & 1) === 0) { try { const d = C.dpr || 1; netCx.drawImage(C.cv, ox * d, oy * d, VW * U * d, VH * U * d, 0, 0, netCv.width, netCv.height); } catch (e) { /* egal */ } }
       raf = requestAnimationFrame(frame);
     }
     function drawMiniMap() {
@@ -4252,7 +4294,7 @@ export function battle(fx, cfg) {
     function netState() {
       const t = cur(), lot = mode.id === 'lotto';
       return {
-        crop: netCv ? [0, 0, 1, 1] : [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, TH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
+        crop: netCv ? [0, 0, 1, 1] : [ox / C.cw, oy / C.ch, Math.min(1, VW * U / C.cw), Math.min(1, VH * U / C.ch)].map((v) => Math.round(v * 1000) / 1000),
         turn: t.p.name, turnNet: phase === 'place' ? (placeLeader() || {}).p?.net || null : t.p.net || null, buy: fk ? [fk.coins[t.team], MCOST] : null, color: t.p.color, phase, over, msg: msgT > 0.05 ? msg : '',
         info: `${infoTop.textContent} · ${infoSub.textContent}`, ang: Math.round(t.ang), pow: Math.round(t.pow), lo: angLo(t), hi: angHi(t), w: t.w, wn: W[t.w].name,
         weps: (lot ? [t.w] : armOf(t)).map((id) => [id, W[id].name, dashGone(t, id) ? 0 : t.ammo[id] === Infinity ? -1 : t.ammo[id] ?? 0]),

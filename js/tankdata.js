@@ -240,6 +240,25 @@ export const MAPS = [
       f.cave = (i) => (m(i) < tt - 18 ? [tt, tf] : null);
       return f;
     } },
+  { id: 'tower', name: 'Himmelsturm', theme: 'peaks', tall: 3, d: 'Ein riesiger Felsturm, drei Bildschirme hoch: die Kamera fährt mit nach oben', sky: ['#9cc4f0', '#eef4fb'], skyD: ['#0f1628', '#263046'], top: '#f2f4f8', soil: ['#b4ad9f', '#7e776a'], hill: '#9caabe', weather: 'clear',
+    gen: (R, TW, TH) => { const c = TW * (0.5 + (R() - 0.5) * 0.06), p = R() * 6, lv = 6; return (i) => { const u = Math.abs(i - c) / (TW * 0.3); if (u >= 1) return TH * 0.92 - 18 * S(i / 50 + p); const st = Math.floor((1 - u) * lv) / lv; return TH * 0.92 - TH * 0.78 * (st + (1 - u - st) * 0.25) - 8 * S(i / 23 + p); }; } },
+  { id: 'abyss', name: 'Abgrund', theme: 'canyon', tall: 3, d: 'Oben die Hochebene, in der Mitte ein Schacht weit in die Tiefe', sky: ['#ffd9a8', '#fff1dc'], skyD: ['#2b1d18', '#3d2a22'], top: '#c9772e', soil: ['#e8a86a', '#8a4a2a'], hill: '#e0a77a', weather: 'clear',
+    gen: (R, TW, TH) => {
+      const c = TW * (0.5 + (R() - 0.5) * 0.1), w = 110 + R() * 40, p = R() * 6, top = TH * 0.24;
+      const f = (i) => { const d0 = Math.abs(i - c); if (d0 < w) return TH * 0.95 - 30 * (1 - d0 / w) - 20 * S(i / 30); return top - 12 * S(i / 60 + p) + (d0 < w + 30 ? (1 - (d0 - w) / 30) * 40 : 0); };
+      f.cave = (i) => { const d0 = Math.abs(i - c); if (d0 < w + 10 || d0 > w + 260) return null; const k = (d0 - w - 10) / 250, yy = TH * (0.5 + 0.25 * Math.sin(k * 3 + p)); return [yy - 34, yy + 26]; };
+      return f;
+    } },
+  { id: 'cavern', name: 'Riesenhöhle', theme: 'drip', tall: 2, d: 'Unter der Oberfläche eine riesige Höhle mit Schächten nach unten', sky: ['#e2e6f0', '#f8f9fc'], skyD: ['#171b24', '#252a36'], top: '#7d8a6a', soil: ['#c9c2b2', '#6a6252'], hill: '#c8cfd9', weather: 'clear',
+    gen: (R, TW, TH) => {
+      const p = R() * 6, sh = [TW * (0.18 + R() * 0.05), TW * (0.5 + (R() - 0.5) * 0.08), TW * (0.8 + R() * 0.05)];
+      const f = (i) => { const s0 = sh.find((x0) => Math.abs(i - x0) < 34); const top = TH * 0.3 - 20 * S(i / 80 + p); if (s0 != null) return TH * 0.86 - 30 * S(i / 40); return top; };
+      f.cave = (i) => { if (sh.some((x0) => Math.abs(i - x0) < 34)) return null; const a = TH * 0.42 + 30 * S(i / 70 + p) + 18 * S(i / 23), b = TH * 0.86 - 30 * S(i / 40) - 24 * S(i / 110 + p); return b > a + 40 ? [a, b] : null; };
+      f.src = [{ x: sh[0] + 60, y: TH * 0.42 + 2, k: 'water', r: 5 }];
+      return f;
+    } },
+  { id: 'climb', name: 'Steilwand', theme: 'cliffs', tall: 2.5, d: 'Eine riesige Felstreppe von unten links bis ganz nach oben rechts', sky: ['#cde7f5', '#f4fbff'], skyD: ['#142430', '#20323f'], top: '#6aa457', soil: ['#cfc4ad', '#8e816a'], hill: '#a9c9d6', weather: 'clear',
+    gen: (R, TW, TH) => { const n = 8 + ((R() * 3) | 0), lv = Array.from({ length: n }, (_, k) => TH * (0.92 - 0.8 * (k / (n - 1))) + (R() - 0.5) * 30); return (i) => { const f2 = i / TW * n, a = Math.min(n - 1, Math.floor(f2)), t = f2 - a, b = Math.min(n - 1, a + 1), s2 = t < 0.8 ? 0 : (t - 0.8) / 0.2; return lv[a] + (lv[b] - lv[a]) * s2 * s2 * (3 - 2 * s2) - 6 * S(i / 19); }; } },
 ];
 export const MAP = Object.fromEntries(MAPS.map((m) => [m.id, m]));
 
@@ -381,7 +400,33 @@ export { store };
 export const MAP_THEMES = [
   { id: 'meadow', name: 'Wiese' }, { id: 'glacier', name: 'Schnee' }, { id: 'dunes', name: 'Wüste' }, { id: 'canyon', name: 'Schlucht' },
   { id: 'volcano', name: 'Vulkan' }, { id: 'moon', name: 'Mond' }, { id: 'city', name: 'Stadt' }, { id: 'twin', name: 'Abend' },
+  { id: 'peaks', name: 'Gebirge' }, { id: 'mesa', name: 'Tafelberge' }, { id: 'islands', name: 'Strand' }, { id: 'steps', name: 'Grünland' },
+  { id: 'arches', name: 'Felsen' }, { id: 'lake', name: 'Bergsee' }, { id: 'bowl', name: 'Lila Krater' }, { id: 'swamp', name: 'Sumpf' },
+  { id: 'pyramids', name: 'Pyramiden' }, { id: 'drip', name: 'Höhle' }, { id: 'magma', name: 'Magma' }, { id: 'cliffs', name: 'Küste' },
 ];
+// Gemalte Erde (Stift) und Radierer aus dem Editor auf die Höhenlinie anwenden. Ergebnis je Spalte: Boden + höchstens ein Hohlraum.
+// W Spalten im 1200×696-Raum; strokes: [{ op: 'add' | 'cut', x, y, r }]
+export function shapeTerrain(hAt, W, strokes) {
+  const g = new Float32Array(W), ct = new Float32Array(W), cb = new Float32Array(W), af = new Uint8Array(W);   // af: Hohlraum unter schwebender Erde (Himmel dahinter)
+  for (let i = 0; i < W; i++) g[i] = hAt(i);
+  for (const s of strokes || []) {
+    for (let i = Math.max(0, Math.floor(s.x - s.r)); i <= Math.min(W - 1, Math.ceil(s.x + s.r)); i++) {
+      const dy = Math.sqrt(Math.max(0, s.r * s.r - (i - s.x) ** 2)); if (dy < 0.5) continue;
+      const top = s.y - dy, bot = s.y + dy, cave = cb[i] > ct[i] + 1;
+      if (s.op === 'cut') {
+        if (top <= g[i] + 1) { if (bot > g[i]) { g[i] = bot; if (cave && ct[i] < g[i] + 8) { if (cb[i] > g[i] + 8) ct[i] = g[i] + 8; else { ct[i] = cb[i] = 0; } } } }   // von oben weg
+        else if (!cave) { ct[i] = top; cb[i] = bot; af[i] = 0; }                          // unter der Oberfläche: Höhle
+        else { ct[i] = Math.min(ct[i], top); cb[i] = Math.max(cb[i], bot); if (ct[i] < g[i] + 8) ct[i] = g[i] + 8; }
+      } else {
+        if (cave && bot >= ct[i] - 1 && top <= cb[i] + 1) { if (top <= ct[i] + 1 && bot >= cb[i] - 1) { ct[i] = cb[i] = 0; } else if (top <= ct[i] + 1) ct[i] = Math.max(ct[i], bot); else cb[i] = Math.min(cb[i], top); continue; }   // Höhle zumalen
+        if (bot >= g[i] - 1) { g[i] = Math.min(g[i], top); continue; }                     // auf den Boden malen: höher
+        if (!cave) { ct[i] = bot; cb[i] = g[i]; g[i] = top; af[i] = 1; }                              // schwebend: Luft darunter bleibt als Hohlraum
+        else g[i] = Math.min(g[i], top);
+      }
+    }
+  }
+  return { g, ct, cb, af };
+}
 export const LIQUIDS = [{ id: 'none', name: 'Kein Wasser' }, { id: 'low', name: 'Wenig Wasser', water: 0.88 }, { id: 'high', name: 'Viel Wasser', water: 0.76 }, { id: 'lava', name: 'Lava', lava: 0.88 }];
 export const MYMAP_N = 301;
 export const flatHeights = () => Array.from({ length: MYMAP_N }, (_, k) => 470 - 40 * Math.sin(k / 300 * Math.PI * 2));
@@ -395,7 +440,10 @@ export function myMapObj(d) {
     id: d.id, name: d.name || 'Eigene Karte', d: (d.boss ? 'Bosskarte' : 'Selbst gemalt') + (wide > 1 ? ` · ${wide}× breit` : ''), own: true, theme: base.id,
     sky: base.sky, skyD: base.skyD, top: base.top, soil: base.soil, hill: base.hill, night: base.night, grav: base.grav, wind: base.wind, fuelCost: base.fuelCost,
     weather: d.weather || base.weather || 'clear', water: liq.water, lava: liq.lava, spawns: Array.isArray(d.spawns) && d.spawns.length ? d.spawns.map((v) => v / wide) : null, wide, bossMap: !!d.boss, bossX: d.boss && d.bossX != null ? d.bossX / wide : null,
-    gen: (R, TW, TH) => { const f = (i) => { const f = Math.max(0, Math.min(1, i / TW)) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return (hs[a] * (1 - t) + hs[b] * t) * TH / 696; };
+    gen: (R, TW, TH) => { const hAt = (ex) => { const f = Math.max(0, Math.min(1, ex / (1200 * wide))) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return hs[a] * (1 - t) + hs[b] * t; };
+      const EW = Math.round(1200 * wide), sh = shapeTerrain(hAt, EW, d.strokes), toE = (i) => Math.max(0, Math.min(EW - 1, Math.round(i / TW * EW)));
+      const f = (i) => sh.g[toE(i)] * TH / 696;
+      f.cave = (i) => { const k = toE(i); return sh.cb[k] > sh.ct[k] + 1 ? [sh.ct[k] * TH / 696, sh.cb[k] * TH / 696, sh.af[k] ? 'air' : ''] : null; };
       const sx = TW / (1200 * wide), sy = TH / 696;   // Editor-Koordinaten → Kartenraum
       if (Array.isArray(d.src) && d.src.length) f.src = d.src.map((q) => ({ x: q.x * sx, y: q.y * sy, k: q.k, r: q.k === 'lava' ? 16 : 26 }));
       if (Array.isArray(d.pools) && d.pools.length) f.pools = d.pools.map((q) => ({ x: q.x * sx, y: q.y * sy, r: q.r * sy, k: q.k }));
