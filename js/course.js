@@ -95,6 +95,14 @@ function prepare(def) {
       return shuffle([...wr, ...img, ...typ, ...more.slice(0, 15 - wr.length - img.length - typ.length)]);
     } },
     { id: 't-probe', t: 'Probetest (20 Fragen)', color: '#1f2a44', learn: ['Wie eine kleine Klassenarbeit: 20 Fragen aus allem. Jedes Mal andere Fragen!'], pick: () => shuffle(allQs(1)).slice(0, 20) },
+    // Testarbeiten: nur Ankreuzen und Schreiben (Tastatur), keine Wiederholung, Note am Ende
+    ...(() => { const mc = () => allQs(1).filter((q) => !q.t), ty = () => allQs(1).filter((q) => q.t === 'type');
+      const mix = (nT, n) => { const t = shuffle(ty()).slice(0, nT); return shuffle([...t, ...shuffle(mc()).slice(0, n - t.length)]); };
+      return [
+        { id: 't-arb1', exam: true, t: 'Testarbeit 1 (Note)', color: '#b5492b', learn: ['Testarbeit: 15 Aufgaben zum Ankreuzen und Schreiben. Jede Aufgabe zählt nur beim ersten Versuch – am Ende bekommst du deine Note. Jedes Mal andere Fragen!'], pick: () => mix(4, 15) },
+        { id: 't-arb2', exam: true, t: 'Testarbeit 2 (Note)', color: '#8a3b8f', learn: ['Große Testarbeit: 25 Aufgaben aus allen Themen, Ankreuzen und Schreiben. Am Ende gibt es eine Note.'], pick: () => mix(7, 25) },
+        { id: 't-arb3', exam: true, t: 'Testarbeit 3: nur Schreiben (Note)', color: '#2b6f8f', learn: ['Alles mit der Tastatur eintippen – keine Antworten zum Ankreuzen. Groß/Klein ist egal. Am Ende gibt es eine Note.'], pick: () => { const t = shuffle(ty()).slice(0, 15); return t.length >= 8 ? t : mix(t.length, 15); } },
+      ]; })(),
   ];
   def._prep = { UNITS, ALL, STAGED, FINAL, TRAIN };
   return def._prep;
@@ -416,7 +424,7 @@ function step(S) {
       st.wrong = [...w]; save(st);
       foot.classList.add(right ? 'ok' : 'bad');
       foot.prepend(html('div.cc-msg', (right ? '<b>Super! ✓</b><br>' : `<b>Fast!</b> Richtig ist: ${esc(rightText)}<br>`) + (q.w || '')));
-      if (!right) { S.wrong++; if (!S.q2) S.q2 = new Set(); if (!S.q2.has(q)) { S.q2.add(q); S.steps.push({ q }); S.total++; S.firstTry--; } go.classList.add('red'); }
+      if (!right) { S.wrong++; if (S.l.exam) { S.firstTry--; (S.miss = S.miss || []).push({ q: q.q, r: rightText }); } else { if (!S.q2) S.q2 = new Set(); if (!S.q2.has(q)) { S.q2.add(q); S.steps.push({ q }); S.total++; S.firstTry--; } } go.classList.add('red'); }
       go.textContent = 'Weiter'; go.disabled = false;
       if (navigator.vibrate) navigator.vibrate(right ? 15 : [30, 40, 30]);
       return;
@@ -470,6 +478,19 @@ function finish(S) {
   st.xp += xp;
   save(st);
   shell('x', h('div.cc-tt', { text: S.l.t }));
+  if (S.l.exam) {   // Testarbeit: Note nach Prozent (übliche Schulstaffel, ungefähr)
+    const p = Math.round(ratio * 100), note = p >= 92 ? 1 : p >= 81 ? 2 : p >= 67 ? 3 : p >= 50 ? 4 : p >= 30 ? 5 : 6;
+    const word = ['', 'sehr gut', 'gut', 'befriedigend', 'ausreichend', 'mangelhaft', 'ungenügend'][note];
+    const list = (S.miss || []).map((m) => h('li', null, h('b', { text: m.q }), h('br'), h('span', { text: 'Richtig: ' + m.r })));
+    const body = h('div.cc-body', null, h('div.cc-end', null,
+      h('div.big', { text: note <= 2 ? '🏆' : note <= 4 ? '📝' : '💪' }),
+      h('h2', { text: `Note ${note} (${word})` }),
+      h('p', { text: `${Math.max(0, S.firstTry)} von ${n} richtig · ${p} % · +${xp} XP` }),
+      list.length ? h('div', { style: 'text-align:left;max-width:560px;margin:14px auto 0' }, h('p', null, h('b', { text: 'Das solltest du nochmal anschauen:' })), h('ol', { style: 'padding-left:20px;line-height:1.45' }, ...list)) : h('p', { text: 'Alles richtig – stark!' }),
+      h('p', { style: 'opacity:.7;font-size:13px', text: 'Notenstaffel: ab 92 % = 1, 81 % = 2, 67 % = 3, 50 % = 4, 30 % = 5.' })));
+    const go = h('button.cc-go', { text: 'Fertig', on: { click: () => (drill ? close() : openPath()) } });
+    root.append(body, h('div.cc-foot', null, go)); return;
+  }
   const msg = stars === 3 ? 'Perfekt! Das sitzt.' : stars === 2 ? 'Gut gemacht! Die Fehler hast du am Ende schon wiederholt.' : 'Geschafft! Mach die Lektion gern noch einmal – beim zweiten Mal geht es leichter.';
   const body = h('div.cc-body', null, h('div.cc-end', null,
     h('div.big', { text: stars === 3 ? '🏆' : stars === 2 ? '🎉' : '💪' }),
