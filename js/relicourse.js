@@ -166,6 +166,63 @@ const UNITS = [
         { q: 'Wer verübte den Anschlag am 20. Juli 1944?', a: ['Claus von Stauffenberg', 'Bonhoeffer selbst', 'Niemöller'], w: 'Bonhoeffer war da schon in Haft.' },
         { t: 'match', q: 'Ordne das Argument zu:', pairs: [['Gebot (dagegen)', 'Du sollst nicht töten'], ['Nächstenliebe (dafür)', 'Unschuldige schützen'], ['Bergpredigt (dagegen)', 'Gewaltlosigkeit'], ['Verantwortung (dafür)', 'Schuld auf sich nehmen']] }] },
   ] },
+  { name: 'Buch-Aufgaben', short: 'Aufgaben', color: '#d97a1f', lessons: [
+    { id: 'a-68', t: 'Aufgaben S. 68: Jesus der Christus', learn: [
+      '<b>Nr. 1a Beschreiben</b>: Sag, <b>wer</b> zu sehen ist, <b>was</b> passiert, <b>Farben</b> und <b>Stimmung</b>. Beispiel Grünewald: „Jesus hängt tot am Kreuz, sein Körper ist voller Wunden. Links trauert Maria im roten Mantel, rechts betet Johannes. Der Hintergrund ist dunkel, die Stimmung ist traurig und schwer.“',
+      '<b>Nr. 1b Unterschiede/Gemeinsamkeiten</b>: Gemeinsam: Jesus/das Kreuz steht im Mittelpunkt. Unterschiede: <b>Tod</b> (Grünewald) oder <b>Auferstehung</b> (Bouts), <b>genau gemalt</b> oder <b>modern und grob</b> (Baselitz), dunkel oder hell und farbig.',
+      '<b>Nr. 1c Reihenfolge mit Begründung</b>: Grabmal zuerst (frühes Christentum), dann Bouts und Grünewald (Mittelalter/Renaissance: naturgetreu, religiöse Altarbilder), zuletzt Baselitz (modern: nicht naturgetreu, kräftige Farbflächen).',
+      '<b>Nr. 3 Name in eigenen Worten</b>: „Jesus ist der Vorname. Christus ist kein Nachname, sondern ein Titel und heißt ‚der Gesalbte‘. Wer ‚Jesus Christus‘ sagt, bekennt also: Dieser Mensch Jesus aus Nazareth ist der von Gott gesandte Retter. Im Namen steckt der Mensch und Gott.“'],
+      qs: [
+        { q: 'Nr. 1a: Was gehört in eine gute Bildbeschreibung?', a: ['Personen, Handlung, Farben und Stimmung', 'nur der Name des Malers', 'nur, ob man das Bild schön findet'], w: 'Erst beschreiben, dann deuten.' },
+        { q: 'Beschreibe Grünewalds Bild: Welcher Satz passt?', a: ['Jesus hängt verwundet am Kreuz, Maria trauert, Johannes betet, der Hintergrund ist dunkel.', 'Jesus steigt fröhlich aus dem Grab, ein Engel jubelt.', 'Man sieht nur bunte Farbflächen ohne Personen.'], w: 'Das ist die Kreuzigung (Bild A).' },
+        { q: 'Beschreibe Bouts’ Bild: Welcher Satz passt?', a: ['Jesus im roten Mantel steigt aus dem Grab, Wächter liegen erschrocken am Boden, ein Engel steht dabei.', 'Jesus wird ans Kreuz genagelt.', 'Jesus hält das Abendmahl mit seinen Jüngern.'], w: 'Das ist die Auferstehung.' },
+        { q: 'Nr. 1b: Was ist eine GEMEINSAMKEIT aller vier Darstellungen?', a: ['Sie zeigen Jesus bzw. das Kreuz', 'Sie wurden im selben Jahr gemalt', 'Alle sind schwarz-weiß'], w: 'Alle stellen Jesus Christus dar.' },
+        { q: 'Nr. 1b: Welcher Unterschied ist richtig?', a: ['Grünewald zeigt das Leiden, Bouts den Sieg über den Tod', 'Grünewald ist moderner als Baselitz', 'Bouts malte 1983'], w: 'Kreuzigung vs. Auferstehung.' },
+        { q: 'Nr. 1c: Woran erkennt man, dass Baselitz das jüngste Bild ist?', a: ['moderner Stil: nicht naturgetreu, grobe kräftige Farben', 'Es ist ein Grabmal', 'Es hat einen Goldhintergrund'], w: '1983 = moderne Kunst.' },
+        { t: 'order', sep: ' → ', q: 'Nr. 1c: Ordne nach Entstehungszeit:', seq: ['Grabmal (frühes Christentum)', 'Bouts 1450/60', 'Grünewald 1523/24', 'Baselitz 1983'] },
+        { q: 'Nr. 3: Welche Antwort gibt die Bedeutung am besten in eigenen Worten wieder?', a: ['Jesus ist der Vorname, Christus ein Titel („der Gesalbte“) – der Name bekennt, dass Jesus der Retter von Gott ist.', 'Jesus und Christus sind Vater und Sohn.', 'Christus war der Nachname von Josef.'], w: 'Vorname + Titel = Bekenntnis.' },
+        { t: 'type', q: 'Nr. 3: Ergänze: Christus ist kein Nachname, sondern ein …', ans: ['Titel'], w: 'Christus = Titel („der Gesalbte“).' }] },
+    { id: 'a-70', t: 'Aufgaben S. 70: Kreuzweg', learn: [
+      '<b>Nr. 1 Reihenfolge</b> (Buchstaben): <b>K – F – M – J – H – D – G – L – I – A – C – N – B – E</b>. Merke in Blöcken: <b>Einzug, Abendmahl, Verhaftung</b> (K F M) · <b>Verhör, Urteil, Spott</b> (J H D) · <b>Kreuzweg</b> (G L) · <b>Kreuzigung, Kleider, Tod</b> (I A C) · <b>Grab, leeres Grab, Begegnung</b> (N B E).',
+      '<b>Bilder A–E</b>: Jesus steht bei Menschen, die heute leiden. A Trauer am Grab, B Gefängnis, C Krankheit, D Rollstuhl, E Mobbing. Aussage: Jesus hat selbst gelitten, er versteht unser Leid und lässt niemanden allein.'],
+      qs: [
+        { t: 'order', sep: ' → ', q: 'Nr. 1: Bring die Buchstaben in die richtige Reihenfolge (Teil 1):', seq: ['K', 'F', 'M', 'J', 'H', 'D', 'G'] },
+        { t: 'order', sep: ' → ', q: 'Nr. 1: Bring die Buchstaben in die richtige Reihenfolge (Teil 2):', seq: ['L', 'I', 'A', 'C', 'N', 'B', 'E'] },
+        { t: 'match', q: 'Buchstabe → Station:', pairs: [['K', 'Einzug in Jerusalem'], ['F', 'letztes Abendmahl'], ['M', 'Verhaftung in Gethsemane'], ['H', 'Urteil durch Pilatus']] },
+        { t: 'match', q: 'Buchstabe → Station:', pairs: [['G', 'trägt das Kreuz, bricht zusammen'], ['L', 'Simon von Kyrene hilft'], ['A', 'Soldaten losen um die Kleider'], ['N', 'Grablegung im Felsengrab']] },
+        { q: 'Was kommt direkt NACH „Jesus stirbt am Kreuz“ (C)?', a: ['N: Der Leichnam wird ins Felsengrab gelegt', 'B: Das Grab ist leer', 'A: Die Soldaten losen um die Kleider'], w: 'Erst Grablegung, dann leeres Grab.' },
+        { q: 'Was kommt direkt VOR „Jesus wird ans Kreuz genagelt“ (I)?', a: ['L: Simon von Kyrene trägt das Kreuz', 'C: Jesus stirbt', 'F: Abendmahl'], w: 'Auf dem Weg nach Golgatha.' },
+        { t: 'match', q: 'Bild → Leid von heute:', pairs: [['A', 'Trauer am Grab'], ['B', 'Gefängnis'], ['C', 'Krankheit'], ['D', 'Rollstuhl'], ['E', 'Mobbing']] },
+        { q: 'Warum steht Jesus auf den Bildern A–E neben den Menschen?', a: ['Er hat selbst gelitten und steht Leidenden bei', 'Er ist ein Arzt', 'Er will sie bestrafen'], w: 'Geteiltes Leid ist halbes Leid.' },
+        { t: 'type', q: 'Welcher Buchstabe ist die allererste Station (Einzug in Jerusalem)?', ans: ['K'], w: 'K: Jesus zieht in Jerusalem ein.' }] },
+    { id: 'a-131', t: 'Aufgaben S. 131: Hildegard', learn: [
+      '<b>Nr. 1</b>: 1d · 2h · 3a · 4g · 5c · 6j · 7e · 8i · 9f · 10l · 11b · 12k.',
+      '<b>Nr. 2 Spiritualität und Zähneputzen</b> – Beispielantwort: „Für Hildegard gehören Körper und Seele zusammen. Wer auf seinen Körper achtet, tut auch seiner Seele gut. Spiritualität ist wie Zähneputzen: Man muss sie jeden Tag pflegen, zum Beispiel durch Gebet oder Stille, sonst ‚verkümmert‘ der Glaube.“'],
+      qs: [
+        { t: 'type', q: 'Nr. 1: Zu Bild 1 (Eltern bringen ein Kind ins Kloster) gehört Text …', ans: ['d'], w: '1 → d.' },
+        { t: 'type', q: 'Nr. 1: Zu Bild 6 (große runde Vision) gehört Text …', ans: ['j'], w: '6 → j.' },
+        { t: 'type', q: 'Nr. 1: Zu Bild 12 (Sterbebett) gehört Text …', ans: ['k'], w: '12 → k.' },
+        { t: 'type', q: 'Nr. 1: Zu Bild 7 (Papst auf dem Thron) gehört Text …', ans: ['e'], w: '7 → e.' },
+        { t: 'match', q: 'Nr. 1: Bildnummer → Buchstabe:', pairs: [['2', 'h'], ['3', 'a'], ['4', 'g'], ['5', 'c']] },
+        { t: 'match', q: 'Nr. 1: Bildnummer → Buchstabe:', pairs: [['8', 'i'], ['9', 'f'], ['10', 'l'], ['11', 'b']] },
+        { q: 'Nr. 2: Welche Antwort passt „im Sinne Hildegards“?', a: ['Körper und Seele gehören zusammen und brauchen tägliche Pflege – wie Zähneputzen.', 'Zähneputzen ist wichtiger als Beten.', 'Spiritualität hat nichts mit dem Körper zu tun.'], w: 'Hildegard dachte ganzheitlich.' },
+        { q: 'Warum passt der Vergleich mit dem Zähneputzen?', a: ['Beides tut man am besten jeden Tag, als Gewohnheit', 'Beides macht man nur beim Arzt', 'Beides ist verboten'], w: 'Regelmäßige Pflege.' }] },
+    { id: 'a-132', t: 'Aufgaben S. 132–133: Bonhoeffer', learn: [
+      '<b>S. 132 Nr. 1 Lebenslauf</b> (so ins Heft): 1906 geboren in Breslau (4.2.) · 1912 Umzug nach Berlin · 1923 Abitur, Theologie in Tübingen · 1924–1930 Rom, Barcelona, New York, Berlin; Doktor und Professor · 1931 Dozent und Hilfsprediger in Berlin · 1933 kirchliche Opposition; Okt. Pfarrer in London · 1935 Leiter des illegalen Predigerseminars in Finkenwalde · 1936 Lehrerlaubnis entzogen · 1937 Seminar geschlossen, Untergrund · 1939 sechs Wochen New York · 1940 Widerstand, Redeverbot · 1941 Druckverbot · 1943 Verlobung (Jan.), Verhaftung (April) · 9.4.1945 im KZ Flossenbürg erhängt.',
+      '<b>S. 133 Nr. 1 Tabelle</b>: Hitler · Krieg und Völkermord mit Millionen Opfern · Kirche darf nicht nur trösten und beerdigen · Hitler stoppen/entmachten (Attentat). <b>Nr. 2</b>: um weitere Opfer zu verhindern – Nächstenliebe heißt Unschuldige schützen; Zuschauen macht mitschuldig. <b>Nr. 3</b>: z. B. Betrunkene nicht fahren lassen, bei Mobbing eingreifen, Gewalt stoppen, gegen Unrecht und Diktaturen aufstehen.'],
+      qs: [
+        { t: 'type', q: 'Lebenslauf: In welchem Jahr wurde Bonhoeffer geboren?', ans: ['1906'], w: '4. Februar 1906 in Breslau.' },
+        { t: 'type', q: 'Lebenslauf: 1912 zog die Familie nach …', ans: ['Berlin'], w: 'Umzug nach Berlin.' },
+        { t: 'type', q: 'Lebenslauf: 1923 begann er in … Theologie zu studieren.', ans: ['Tübingen', 'Tubingen'], w: 'Nach dem Abitur.' },
+        { t: 'type', q: 'Lebenslauf: Ab Oktober 1933 war er Pfarrer in …', ans: ['London'], w: 'Bis 1935.' },
+        { t: 'type', q: 'Lebenslauf: 1935 leitete er das illegale Predigerseminar in …', ans: ['Finkenwalde'], w: 'Bei Stettin.' },
+        { t: 'type', q: 'Lebenslauf: In welchem Jahr wurde er verhaftet?', ans: ['1943'], w: 'Im April 1943 von der Gestapo.' },
+        { t: 'type', q: 'Lebenslauf: In welchem Jahr wurde er ermordet?', ans: ['1945'], w: '9. April 1945, KZ Flossenbürg.' },
+        { t: 'match', q: 'S. 133 Nr. 1: Fülle die Tabelle aus:', pairs: [['Ein betrunkener Autofahrer', 'Adolf Hitler'], ['… wird einen Unfall mit vielen Opfern verursachen', 'Hitler führt Krieg und ermordet Millionen'], ['Nicht wichtigste Aufgabe: Opfer beerdigen, trösten', 'Die Kirche darf nicht nur hinterher helfen'], ['Dem Betrunkenen das Steuerrad entreißen', 'Hitler entmachten, notfalls töten']] },
+        { q: 'S. 133 Nr. 2: Warum beteiligt sich Bonhoeffer am aktiven Widerstand?', a: ['Um weitere Opfer zu verhindern – Nächstenliebe heißt für ihn, Unschuldige zu schützen.', 'Weil er Rache wollte.', 'Weil die Kirche es ihm befohlen hat.'], w: 'Nicht nur trösten, sondern stoppen.' },
+        { q: 'S. 133 Nr. 3: Welche Situation von heute passt zum „Steuerrad entreißen“?', a: ['Einem betrunkenen Freund den Autoschlüssel wegnehmen', 'Nach einem Unfall Blumen bringen', 'Wegschauen, wenn jemand gemobbt wird'], w: 'Vorher eingreifen, bevor etwas passiert.' },
+        { q: 'S. 133 Nr. 3: Noch ein Beispiel von heute?', a: ['Bei Mobbing eingreifen und Hilfe holen', 'Mitlachen, damit man dazugehört', 'Erst reagieren, wenn es in der Zeitung steht'], w: 'Zivilcourage.' }] }
+  ] },
 ];
 
 export const RELI = { key: 'reliCourse', title: 'Religion-Kurs', units: UNITS, subj: /reli/i,
