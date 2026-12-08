@@ -3530,7 +3530,21 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkedbtn:disabled { opacity: .4; }
 .tkedsave { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 18px; border-radius: 14px; background: var(--accent); color: #fff; font: 700 15px var(--font); }
 .tkedrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.tkedtools { flex: 1 1 380px; min-width: 0; }
+.tkedtools { flex: 0 1 auto; min-width: 0; }
+.tkedtools button { flex: 0 0 auto; padding-left: 12px; padding-right: 12px; }
+.tkedcats { flex: 0 1 auto; }
+.tkedcats button { display: inline-flex; align-items: center; gap: 6px; }
+.tkedcats button .ic { width: 18px; height: 18px; }
+.tkedtog { height: 40px; padding: 0 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font: 700 14px var(--font); }
+.tkedtog.on { background: var(--accent); color: #fff; box-shadow: none; }
+.tkedtog.off { opacity: .35; pointer-events: none; }
+.tkedsrc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.tkedsrc > small { font-size: 13px; font-weight: 700; color: var(--muted); }
+.tkswatch { display: inline-block; width: 16px; height: 16px; border-radius: 5px; margin-right: 6px; vertical-align: -3px; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.tkedmore { border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); padding: 4px 14px; }
+.tkedmore > summary { cursor: pointer; padding: 10px 0; font: 700 14px var(--font); color: var(--ink); }
+.tkedmore[open] > summary { margin-bottom: 6px; }
+.tkedmore .tkedopts { padding-bottom: 12px; }
 .tkedtools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .tkedtools button .ic { flex: none; width: 18px; height: 18px; }
 .tkedsize { display: flex; align-items: center; gap: 8px; flex: 0 1 220px; min-width: 150px; }
@@ -3538,7 +3552,7 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .tkedsize .tkrange { min-width: 0; }
 .tkedsize.off { opacity: .35; pointer-events: none; }
 .tkedgap { flex: 1 1 0; }
-.tkedcvwrap { flex: none; align-self: center; width: min(100%, calc(64vh * 1200 / 696)); border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgba(0,0,0,.06); }
+.tkedcvwrap { flex: none; align-self: center; width: min(100%, calc(60vh * 1200 / 696)); border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 6px 20px rgba(0,0,0,.06); }
 .tkedcv { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 696; touch-action: none; cursor: crosshair; }
 .tkedtip { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
 .tkedopts { display: flex; flex-direction: column; gap: 10px; }
