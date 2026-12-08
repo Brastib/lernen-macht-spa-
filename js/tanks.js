@@ -563,7 +563,7 @@ export function battle(fx, cfg) {
       for (const [ax, ay] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
         const nx = gx + ax, ny = gy + ay; if (nx < 0 || nx >= GW || ny < 0 || ny >= GH) continue;
         const nid = ny * GW + nx; if (G[nid] !== LAV) continue;
-        G[nid] = STONE; GV[nid] = 0; gMark(nx, ny); gWakeCol(nx);
+        G[nid] = STONE; GV[nid] = 1; gMark(nx, ny); gWakeCol(nx);
         if (Math.random() < 0.35) parts.push({ x: gx * GC + 1.5, y: gy * GC, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 });
         return true;
       }
@@ -1464,7 +1464,7 @@ export function battle(fx, cfg) {
         for (let gy = GH - 1; gy >= top; gy--) {
           const row = gy * GW, fw = (gy + gFlip) & 1, py = gy * GC + 1.5;
           for (let n = 0; n <= x1 - x0; n++) {
-            const gx = fw ? x0 + n : x1 - n, id = row + gx, v = G[id]; if (!v || (v >= DIRT && v !== LAV)) continue;
+            const gx = fw ? x0 + n : x1 - n, id = row + gx, v = G[id]; if (!v || (v >= DIRT && v !== LAV && !(v === STONE && GV[id] === 1))) continue;
             const px = gx * GC + 1.5;
             if (rockAt(px, py)) {   // in Fels geraten (Bau): nach oben schieben
               let ny = gy - 1; while (ny >= 0 && (G[ny * GW + gx] || rockAt(px, ny * GC + 1.5))) ny--;
@@ -1494,6 +1494,16 @@ export function battle(fx, cfg) {
               }
               const nid = ny * GW + nx; G[nid] = WAT; GV[nid] = wTick; G[id] = 0; GV[id] = 0;
               gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); continue;
+            }
+            if (v === STONE) {   // erstarrte Lava: fällt wie ein Stein (sinkt durch Wasser), rutscht selten schräg ab; auf Lava/Boden bleibt sie liegen
+              if (gy + 1 >= GH) continue;
+              const fr = (k, xx, yy) => (G[k] === 0 || G[k] === WAT) && !crMask[k] && !rockAt(xx * GC + 1.5, yy * GC + 1.5);
+              let nid = -1, nx = gx;
+              if (fr(id + GW, gx, gy + 1)) nid = id + GW;
+              else if (Math.random() < 0.2) { const d = Math.random() < 0.5 ? -1 : 1; if (gx + d >= 0 && gx + d < GW && G[id + d] === 0 && fr(id + GW + d, gx + d, gy + 1)) { nid = id + GW + d; nx = gx + d; } }
+              if (nid < 0) continue;
+              const nv = G[nid]; G[nid] = STONE; GV[nid] = 1; G[id] = nv; GV[id] = 0;
+              gMark(gx, gy); gMark(nx, gy + 1); gWakeCol(gx); gWakeCol(nx); gMoves++; continue;
             }
             if (v === LAV) {   // Lava: dieselbe Logik wie Wasser, aber zäh – bewegt sich selten und nur ein Feld weit
               if (GV[id] === wTick || gy + 1 >= GH || gx === 0 || gx === GW - 1) continue;
@@ -1584,7 +1594,7 @@ export function battle(fx, cfg) {
         a.vx = a.x - a.px; a.vy = a.y - a.py; const sp = Math.hypot(a.vx, a.vy); if (sp > WVMAX) { a.vx *= WVMAX / sp; a.vy *= WVMAX / sp; }
         // Lava: Wasser verdampft, Lava wird Stein
         const gx = clamp((a.x / GC) | 0, 0, GW - 1), gy = (a.y / GC) | 0;
-        if (lavaOn && gy >= 0 && gy + 1 < GH) { const id = gy * GW + gx, b = G[id + GW] === LAV ? id + GW : G[id] === LAV ? id : -1; if (b >= 0) { G[b] = STONE; GV[b] = 0; gMark(gx, (b / GW) | 0); gWakeCol(gx); if (Math.random() < 0.4) parts.push({ x: a.x, y: a.y - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 }); continue; } }
+        if (lavaOn && gy >= 0 && gy + 1 < GH) { const id = gy * GW + gx, b = G[id + GW] === LAV ? id + GW : G[id] === LAV ? id : -1; if (b >= 0) { G[b] = STONE; GV[b] = 1; gMark(gx, (b / GW) | 0); gWakeCol(gx); if (Math.random() < 0.4) parts.push({ x: a.x, y: a.y - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 }); continue; } }
         if (a.y > TH + 20 || a.y > waterY + 4) { if (a.y > waterY + 4) gDisp += 0.5; continue; }
         // zur Ruhe gekommen und unten fest → wieder Pixel-Wasserzelle
         a.st = sp < 0.12 ? a.st + 1 / 120 : 0;
@@ -1701,11 +1711,12 @@ export function battle(fx, cfg) {
           if (v === WAT) { const upw = gy > 0 && G[row - GW + gx]; let dd = 0; while (dd < 61 && gy - dd - 1 >= 0 && G[(gy - dd - 1) * GW + gx] === WAT) dd++; /* Tiefe = Wasser direkt darüber, nicht die Pfütze ganz oben in der Spalte → keine dunklen Streifen in Höhlen */ wu[o + gx - a0] = !upw ? WC[(gx + (gy >> 1)) % 11 === 0 ? 3 : 0] : dd > 60 ? WC[5] : dd > 24 ? WC[4] : gy > 6 && G[row - 6 * GW + gx] === WAT ? WC[2] : WC[1]; continue; }
           if (v === PLANT) continue;   // unsichtbare Form der Pflanze: verdrängt Wasser, gemalt wird das Pflanzenbild davor
           if (v === LAV) {   // Pixel-Lava: oben hell glühend, darunter orange, tiefer gleichmäßig rot (keine dunklen Flecken); oben flackert sie
-            const dd = gy - wTop[gx], hq = gHash(gx * 3 + (dd < 6 ? lavaPh : 0), gy);
+            let dd = 0; while (dd < 11 && gy - dd - 1 >= 0 && G[(gy - dd - 1) * GW + gx] === LAV) dd++;   /* Tiefe = Lava direkt darüber (unter Wasser/Kruste nicht hell) */ const hq = gHash(gx * 3 + (dd < 6 ? lavaPh : 0), gy);
             u[o + gx - a0] = dd <= 0 ? (hq === 1 ? 0xff3ab0ff : 0xff66d1ff) : dd <= 3 ? (hq === 1 ? 0xff3aa0ff : 0xff1e8aff) : dd <= 10 ? (hq === 1 ? 0xff1e8aff : 0xff1e74f4) : (hq === 1 ? 0xff1e6af0 : 0xff1a5ae4);
             continue;
           }
           if (v === STONE && lavaOn && ((gx > 0 && G[row + gx - 1] === LAV) || (gx < GW - 1 && G[row + gx + 1] === LAV) || (gy + 1 < GH && G[row + GW + gx] === LAV) || (gy > 0 && G[row - GW + gx] === LAV))) { u[o + gx - a0] = gHash(gx, gy) === 1 ? 0xff1a2a6a : 0xff1c2030; continue; }   // erkaltete Kruste auf Lava: dunkles Gestein
+          if (v === STONE && GV[row + gx] === 1) { const hh = gHash(gx, gy), upd = gy > 0 && G[row - GW + gx] === STONE; u[o + gx - a0] = !upd ? (hh === 1 ? 0xff5c5a62 : 0xff56545c) : hh === 1 ? 0xff2e2c33 : hh === 2 ? 0xff3a383f : hh === 3 ? 0xff34323a : 0xff403e46; continue; }   // erstarrte Lava: dunkler Basalt
           if (v === STONE || v === STEEL) { const hh = (gx * 7 + gy * 13) & 3, upd = gy > 0 && G[row - GW + gx] === v, st = v === STEEL; u[o + gx - a0] = st ? (!upd ? 0xffe8d8c8 : (gx + gy * 3) % 9 === 0 ? 0xff5a4a40 : [0xffb09888, 0xffa89080, 0xffb8a090, 0xffa08878][hh]) : (!upd ? 0xffc8c4bc : [0xff8c8880, 0xff96928a, 0xff827e78, 0xff9a968e][hh]); continue; }
           if (v === DIRT) {   // gebaute Erde sieht aus wie das Gelände in derselben Höhe (Gras oben, Schichtfarbe nach Höhe, Rand-Licht)
             const P = ePal || (ePal = ePalette()), hh = eHash(gx, gy) & 3, py = gy * GC + 1.5; let n = 0;
@@ -2303,9 +2314,11 @@ export function battle(fx, cfg) {
       if ((contT += dt) < 0.15) return; contT = 0;
       for (let k = GW; k < G.length - GW; k++) {
         if (G[k] !== LAV) continue; const gx = k % GW;
+        if (G[k - GW] === PLANT) plantBreak(k - GW, 0.3); else if (gx > 0 && G[k - 1] === PLANT) plantBreak(k - 1, 0.3); else if (gx < GW - 1 && G[k + 1] === PLANT) plantBreak(k + 1, 0.3);   // Lava verbrennt Pflanzen
+        if (k + 2 * GW < G.length && G[k + GW] === STONE && GV[k + GW] === 1 && G[k + 2 * GW] === LAV && Math.random() < 0.3) { G[k + GW] = LAV; GV[k + GW] = 0; gMark(gx, ((k / GW) | 0) + 1); gWakeCol(gx); }   // überflossene Kruste schmilzt wieder
         const w = G[k - GW] === WAT ? k - GW : gx > 0 && G[k - 1] === WAT ? k - 1 : gx < GW - 1 && G[k + 1] === WAT ? k + 1 : G[k + GW] === WAT ? k + GW : -1;
         if (w < 0) continue;
-        G[k] = STONE; GV[k] = 0; G[w] = 0; GV[w] = 0; gMark(gx, (k / GW) | 0); gMark(w % GW, (w / GW) | 0); gWakeCol(gx); gTopCol(gx); gTopCol(w % GW);
+        G[k] = STONE; GV[k] = 1; G[w] = 0; GV[w] = 0; gMark(gx, (k / GW) | 0); gMark(w % GW, (w / GW) | 0); gWakeCol(gx); gTopCol(gx); gTopCol(w % GW);
         if (Math.random() < 0.3) parts.push({ x: gx * GC + 1.5, y: ((k / GW) | 0) * GC - 2, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 });
       }
     }
@@ -2314,7 +2327,7 @@ export function battle(fx, cfg) {
       const lim = Math.floor((lavaY - GC) / GC);
       const turn = [];   // erkaltet von oben: nur Zellen an der Oberfläche (darüber Luft oder schon Stein) werden zu Stein → Kruste statt Löcher
       for (let k = GW; k < G.length; k++) { if (G[k] !== LAV) continue; const gy = (k / GW) | 0; if (gy >= lim) continue; const up = G[k - GW]; if ((up === 0 || up === STONE) && Math.random() < 0.12) turn.push(k); }
-      for (const k of turn) { G[k] = STONE; GV[k] = 0; gMark(k % GW, (k / GW) | 0); gWakeCol(k % GW); }
+      for (const k of turn) { G[k] = STONE; GV[k] = 1; gMark(k % GW, (k / GW) | 0); gWakeCol(k % GW); }
     }
     // eine Wasserzelle oben auf die Spalte legen (Regen, Schmelzwasser, Wolkenbruch)
     function placeWater(px) {
@@ -3054,7 +3067,7 @@ export function battle(fx, cfg) {
 
     // ---------- Erde als Pixel: Gelände im gleichen Zellen-Raster wie Sand und Wasser (GC px je Zelle) ----------
     let eCan = null, eCtx = null, eImg = null, eU = null, ePal = null, eSG = null, eST = null, eSB = null, eSC = null;
-    const eCov = (gx, i) => grainsOn && gTop[gx] < GH && gTop[gx] * GC < ground[i] - 1;   // Sand liegt auf der Erde: kein Gras darunter
+    const eCov = (gx, i) => grainsOn && ((gTop[gx] < GH && gTop[gx] * GC < ground[i] - 1) || (lavaOn && wTop[gx] < GH && wTop[gx] * GC < ground[i] - 1 && G[clamp(Math.floor((ground[i] - 2) / GC), 0, GH - 1) * GW + gx] === LAV));   // Sand liegt auf der Erde: kein Gras darunter
     const eHex = (c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
     const eU32 = ([r, g, b], a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
     const eMixA = (p, q, t) => p.map((v, k) => Math.round(v + (q[k] - v) * t));
@@ -3130,7 +3143,7 @@ export function battle(fx, cfg) {
       x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(mood.rim, 0.1); x.lineWidth = 22; x.beginPath(); sline(0); x.stroke(); x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 9; x.beginPath(); sline(0); x.stroke(); x.globalCompositeOperation = 'source-over';
       if (sandOn) { x.strokeStyle = sandCol()[2]; x.lineWidth = 9; x.beginPath(); sandRunsLine(4); x.stroke(); }
       // Grashalme
-      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = hasCave(i) && airC[i] ? cBot[i] : ground[i]; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
+      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = hasCave(i) && airC[i] ? cBot[i] : ground[i], gx = clamp(Math.floor(i / GC), 0, GW - 1); if (eCov(gx, i)) continue; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
       if (wetK > 0.05) { x.strokeStyle = `rgba(200,230,255,${0.55 * wetK})`; x.lineWidth = 1.4; x.beginPath(); sline(1.5); x.stroke(); }
     }
     function drawProps(tm) {
@@ -3198,7 +3211,7 @@ export function battle(fx, cfg) {
         const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
         x.save(); x.imageSmoothingEnabled = false; x.drawImage(wpUse ? wLay : wCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC);
         x.globalCompositeOperation = 'lighter'; x.strokeStyle = dark ? 'rgba(120,190,255,.35)' : 'rgba(220,240,255,.55)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); let pen = false;
-        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH && !(wpCov && wpCov[gx] === w)) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
+        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH && G[w * GW + gx] !== LAV && !(wpCov && wpCov[gx] === w)) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
         x.stroke(); x.restore();
       }
       for (const q of ripples) { const k = q.t / (q.big ? 1.1 : 0.6), rr = (q.big ? 26 : 9) * (0.3 + k); x.strokeStyle = dark ? 'rgba(200,225,255,.7)' : 'rgba(255,255,255,.85)'; x.globalAlpha = 1 - k; x.lineWidth = q.big ? 2 : 1.2; x.beginPath(); x.ellipse(q.x, q.y, rr, rr * 0.28, 0, 0, Math.PI * 2); x.stroke(); }
@@ -4201,7 +4214,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; if (!G[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
