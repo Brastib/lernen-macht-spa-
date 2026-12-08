@@ -158,6 +158,9 @@ const UNITS = [
         { q: 'Nr. 3: Welche Antwort gibt die Bedeutung am besten in eigenen Worten wieder?', a: ['Jesus ist der Vorname, Christus ein Titel („der Gesalbte“) – der Name bekennt, dass Jesus der Retter von Gott ist.', 'Jesus und Christus sind Vater und Sohn.', 'Christus war der Nachname von Josef.'], w: 'Vorname + Titel = Bekenntnis.' },
         { t: 'type', q: 'Nr. 3: Ergänze: Christus ist kein Nachname, sondern ein …', ans: ['Titel'], w: 'Christus = Titel („der Gesalbte“).' },
         { t: 'type', q: 'Christus bedeutet „der …“', ans: ['Gesalbte'], w: 'Christus = der Gesalbte.' },
+        { t: 'type', q: 'Der Name Jesus (Jeschua) bedeutet „Gott …“', ans: ['rettet', 'hilft'], w: 'Jeschua = Gott rettet/hilft.' },
+        { t: 'type', q: 'Wie heißt das hebräische Wort für „der Gesalbte“?', ans: ['Messias', 'Maschiach'], w: 'Messias = Christus.' },
+        { t: 'type', q: 'Der historische Jesus stammt aus …', ans: ['Nazareth', 'Nazaret'], w: 'Jesus von Nazareth.' },
         { t: 'match', q: 'Was steckt im Namen?', pairs: [['Jesus', 'das Menschliche (Jesus von Nazareth)'], ['Christus', 'das Göttliche'], ['Jesus Christus', 'urchristliches Glaubensbekenntnis']] }] },
     { id: 'a-70', t: 'Aufgaben S. 70: Kreuzweg', learn: [
       '<b>Nr. 1 Reihenfolge</b> (Buchstaben): <b>K – F – M – J – H – D – G – L – I – A – C – N – B – E</b>. Merke in Blöcken: <b>Einzug, Abendmahl, Verhaftung</b> (K F M) · <b>Verhör, Urteil, Spott</b> (J H D) · <b>Kreuzweg</b> (G L) · <b>Kreuzigung, Kleider, Tod</b> (I A C) · <b>Grab, leeres Grab, Begegnung</b> (N B E).',
@@ -177,6 +180,9 @@ const UNITS = [
       '<b>Nr. 2 Spiritualität und Zähneputzen</b> – Beispielantwort: „Für Hildegard gehören Körper und Seele zusammen. Wer auf seinen Körper achtet, tut auch seiner Seele gut. Spiritualität ist wie Zähneputzen: Man muss sie jeden Tag pflegen, zum Beispiel durch Gebet oder Stille, sonst ‚verkümmert‘ der Glaube.“'],
       qs: [
         { t: 'type', q: 'Nr. 1: Zu Bild 1 (Eltern bringen ein Kind ins Kloster) gehört Text …', ans: ['d'], w: '1 → d.' },
+        { t: 'type', q: 'In welchem Jahr wurde Hildegard geboren?', ans: ['1098'], w: '1098.' },
+        { t: 'type', q: 'In welchem Jahr starb Hildegard?', ans: ['1179'], w: '17. September 1179.' },
+        { t: 'type', q: 'Wie hieß Hildegards Lehrerin (Mentorin) im Kloster? Jutta von …', ans: ['Sponheim'], w: 'Jutta von Sponheim.' },
         { t: 'type', q: 'Nr. 1: Zu Bild 6 (große runde Vision) gehört Text …', ans: ['j'], w: '6 → j.' },
         { t: 'type', q: 'Nr. 1: Zu Bild 12 (Sterbebett) gehört Text …', ans: ['k'], w: '12 → k.' },
         { t: 'type', q: 'Nr. 1: Zu Bild 7 (Papst auf dem Thron) gehört Text …', ans: ['e'], w: '7 → e.' },
@@ -189,6 +195,10 @@ const UNITS = [
       '<b>S. 133 Nr. 1 Tabelle</b>: Hitler · Krieg und Völkermord mit Millionen Opfern · Kirche darf nicht nur trösten und beerdigen · Hitler stoppen/entmachten (Attentat). <b>Nr. 2</b>: um weitere Opfer zu verhindern – Nächstenliebe heißt Unschuldige schützen; Zuschauen macht mitschuldig. <b>Nr. 3</b>: z. B. Betrunkene nicht fahren lassen, bei Mobbing eingreifen, Gewalt stoppen, gegen Unrecht und Diktaturen aufstehen.'],
       qs: [
         { t: 'type', q: 'Lebenslauf: In welchem Jahr wurde Bonhoeffer geboren?', ans: ['1906'], w: '4. Februar 1906 in Breslau.' },
+        { t: 'type', q: 'Wie hieß die Gruppe in der evangelischen Kirche, die mit den Nationalsozialisten sympathisierte?', ans: ['Deutsche Christen', 'die Deutschen Christen', 'Deutschen Christen'], w: 'Gegen sie stand die Bekennende Kirche.' },
+        { t: 'type', q: 'Wie hieß die Oppositionsbewegung in der evangelischen Kirche gegen die Deutschen Christen?', ans: ['Bekennende Kirche', 'die Bekennende Kirche'], w: 'Vertreter: Bonhoeffer, Niemöller, Barth.' },
+        { t: 'type', q: 'Grund dagegen: Das Gebot sagt „Du sollst nicht …“', ans: ['töten', 'toeten'], w: 'Das 5. Gebot (ev. Zählung).' },
+        { t: 'type', q: 'Bonhoeffers Bild: Man muss dem Betrunkenen das … entreißen.', ans: ['Steuerrad', 'Lenkrad'], w: 'Hitler stoppen, nicht nur Opfer trösten.' },
         { t: 'type', q: 'Lebenslauf: 1912 zog die Familie nach …', ans: ['Berlin'], w: 'Umzug nach Berlin.' },
         { t: 'type', q: 'Lebenslauf: 1923 begann er in … Theologie zu studieren.', ans: ['Tübingen', 'Tubingen'], w: 'Nach dem Abitur.' },
         { t: 'type', q: 'Lebenslauf: Ab Oktober 1933 war er Pfarrer in …', ans: ['London'], w: 'Bis 1935.' },
