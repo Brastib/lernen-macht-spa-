@@ -487,16 +487,18 @@ export function battle(fx, cfg) {
     // Meer der Karte als Pixelwasser: alles unter der Wasserlinie, was nicht Fels ist, wird Wasserzelle
     // ---------- Pflanzen als Teil der Karte: Pixel im Raster (Wasser fließt drumherum, Panzer fahren sie platt) ----------
     const plantPal = [];
+    const plantOwn = new Int16Array(GW * GH);   // welche Pflanze (Index+1) diese Zelle ist
     function plantsToCells() {
       const PL = ['tree', 'bush', 'flower', 'pine', 'cactus', 'dead', 'palm'];
       const can = document.createElement('canvas'); can.width = GW; can.height = GH; const c = can.getContext('2d', { willReadFrequently: true });
       c.setTransform(1 / GC, 0, 0, 1 / GC, 0, 0); c.imageSmoothingEnabled = false;
       const main = x; x = c; let any = false;
       try {
-        for (const q of props) {
-          if (q.gone || !PL.includes(q.k)) continue;
-          const hw = 8 * q.s, g = Math.max(gAt(q.x - hw), gAt(q.x), gAt(q.x + hw)); if (g >= TH - 4) continue;
-          const sw = 0, k = q.k; x.save(); x.translate(q.x, g + 3); x.scale(q.s * q.f, q.s); x.strokeStyle = ink; x.lineWidth = 1.6; x.lineCap = 'round'; x.lineJoin = 'round';
+        props.forEach((q, qi) => {
+          if (q.gone || !PL.includes(q.k)) return;
+          const hw = 8 * q.s, g = Math.max(gAt(q.x - hw), gAt(q.x), gAt(q.x + hw)); if (g >= TH - 4) return;
+          const sw = 0, k = q.k; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, GW, GH); c.setTransform(1 / GC, 0, 0, 1 / GC, 0, 0);
+          x.save(); x.translate(q.x, g + 3); x.scale(q.s * q.f, q.s); x.strokeStyle = ink; x.lineWidth = 1.6; x.lineCap = 'round'; x.lineJoin = 'round';
           const blob = (cx, cy, r, cc) => { x.fillStyle = cc; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); x.stroke(); };
           if (k === 'tree') { x.fillStyle = '#a87a4a'; x.fillRect(-2.5, -18, 5, 18); x.strokeRect(-2.5, -18, 5, 18); blob(sw, -26, 11, '#4fae5a'); blob(-7 + sw, -20, 7, '#3f9a4b'); blob(7 + sw, -21, 7, '#5cbf63'); }
           else if (k === 'bush') { blob(-6, -5, 7, '#3f9a4b'); blob(5, -6, 8, '#4fae5a'); blob(0, -10, 6, '#5cbf63'); }
@@ -505,23 +507,28 @@ export function battle(fx, cfg) {
           else if (k === 'cactus') { x.fillStyle = '#5c9e3f'; x.beginPath(); x.roundRect(-4, -30, 8, 30, 4); x.fill(); x.stroke(); x.beginPath(); x.roundRect(-13, -22, 6, 12, 3); x.fill(); x.stroke(); x.beginPath(); x.roundRect(7, -26, 6, 10, 3); x.fill(); x.stroke(); }
           else if (k === 'dead') { x.strokeStyle = '#3a2f2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -26); x.moveTo(0, -16); x.lineTo(-8, -24); x.moveTo(0, -20); x.lineTo(7, -28); x.stroke(); }
           else if (k === 'palm') { x.strokeStyle = '#8a6a3a'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(4, -18, 2 + sw, -36); x.stroke(); x.strokeStyle = '#2f9e5b'; x.lineWidth = 3; for (const a of [-2.6, -2, -1.2, -0.5]) { x.beginPath(); x.moveTo(2 + sw, -36); x.quadraticCurveTo(2 + sw + Math.cos(a) * 12, -36 + Math.sin(a) * 12 - 4, 2 + sw + Math.cos(a) * 20, -36 + Math.sin(a) * 6 + 6); x.stroke(); } }
-          x.restore(); q.gone = true; any = true;
-        }
+          x.restore();
+          const ax = Math.max(0, Math.floor((q.x - 40 * q.s) / GC)), bx = Math.min(GW - 1, Math.ceil((q.x + 40 * q.s) / GC)), ay = Math.max(0, Math.floor((g - 70 * q.s) / GC)), by = Math.min(GH - 1, Math.ceil((g + 6) / GC));
+          if (bx < ax || by < ay) return;
+          const w = bx - ax + 1, d = c.getImageData(ax, ay, w, by - ay + 1).data; q.cells = [];
+          for (let yy = ay; yy <= by; yy++) for (let xx = ax; xx <= bx; xx++) { const j = ((yy - ay) * w + xx - ax) * 4, id = yy * GW + xx; if (d[j + 3] < 150 || G[id] || rockAt(xx * GC + 1.5, yy * GC + 1.5)) continue; G[id] = PLANT; GV[id] = 0; plantOwn[id] = qi + 1; q.cells.push(id); }
+          q.lost = 0; any = q.cells.length > 0 || any;
+        });
       } finally { x = main; }
-      if (!any) return;
-      const d = c.getImageData(0, 0, GW, GH).data, idx = new Map();
-      for (let id = 0, j = 0; id < GW * GH; id++, j += 4) {
-        if (d[j + 3] < 150 || G[id]) continue; const gx = id % GW, gy = (id / GW) | 0; if (rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;
-        const col = (0xff << 24 | (d[j + 2] & 0xf0) << 16 | (d[j + 1] & 0xf0) << 8 | (d[j] & 0xf0)) >>> 0;
-        let pi = idx.get(col); if (pi == null) { if (plantPal.length >= 250) pi = 0; else { pi = plantPal.length; plantPal.push(col); idx.set(col, pi); } }
-        G[id] = PLANT; GV[id] = pi;
-      }
-      grainsOn = true; gDirty = null; gCan = null;
+      if (any) grainsOn = true;
+    }
+    // Pflanze ganz weg: Form verschwindet (Wasser fließt nach), Blätter fliegen
+    function plantKill(q, sp = 1) {
+      if (!q || q._dead) return; q._dead = true; q.gone = true;
+      const leaf = q.k === 'dead' ? '#3a2f2a' : q.k === 'flower' ? '#ff6b8a' : q.k === 'cactus' ? '#5c9e3f' : '#4fae5a';
+      let n = 0; for (const id of q.cells || []) { if (G[id] !== PLANT || plantOwn[id] !== props.indexOf(q) + 1) continue; const gx = id % GW, gy = (id / GW) | 0; G[id] = 0; plantOwn[id] = 0; gMark(gx, gy); gWakeCol(gx);
+        if (n++ % 4 === 0 && parts.length < 1300) parts.push({ x: gx * GC + 1.5, y: gy * GC + 1.5, vx: (Math.random() - 0.5) * 140 * sp, vy: -50 - Math.random() * 110 * sp, t: 0, life: 1, kind: 'chunk', r: 1.4 + Math.random() * 1.6, rot: Math.random() * 6, c: n % 3 === 0 && q.k !== 'flower' ? '#a87a4a' : leaf }); }
     }
     // Panzer fahren Pflanzen platt, Explosionen reißen sie weg; was nicht mehr auf etwas steht, fällt auseinander
     function plantBreak(id, sp = 1) {
-      const gx = id % GW, gy = (id / GW) | 0, c = plantPal[GV[id]] || 0xff4fae5a; G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx);
-      if (Math.random() < 0.35) parts.push({ x: gx * GC + 1.5, y: gy * GC + 1.5, vx: (Math.random() - 0.5) * 120 * sp, vy: -40 - Math.random() * 90 * sp, t: 0, life: 0.9, kind: 'chunk', r: 1.2 + Math.random() * 1.2, rot: Math.random() * 6, c: `rgb(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255})` });
+      const q = props[plantOwn[id] - 1];
+      if (q) { q.lost = (q.lost || 0) + 1; if (q.lost > Math.max(2, (q.cells ? q.cells.length : 10) * 0.15)) { plantKill(q, sp); return; } }
+      const gx = id % GW, gy = (id / GW) | 0; G[id] = 0; GV[id] = 0; plantOwn[id] = 0; gMark(gx, gy); gWakeCol(gx);
     }
     function plantCrush(t) {
       const s = t.scale, x0 = Math.floor((t.x - 24 * s) / GC), x1 = Math.ceil((t.x + 24 * s) / GC), y0 = Math.floor((t.y - 26 * s) / GC), y1 = Math.floor((t.y + 1) / GC);
@@ -1590,9 +1597,9 @@ export function battle(fx, cfg) {
     function wpFlush() { for (const a of WP) wpSettle(a); WP.length = 0; wpOn = false; }
     // Teilchen als zusammenhängende Pixel-Wassermasse zeichnen: jedes Teilchen färbt seine Zelle und die Nachbarn an,
     // Zellen mit genug Anteil werden Wasser → keine einzelnen Punkte, sondern eine geschlossene Fläche (gleiche Farben wie Pfützen)
-    let wpGrid = null, wpCov = null; const wpCells = [];
+    let wpGrid = null, wpCov = null, wLay = null, wLayCtx = null, wpUse = false; const wpCells = [];
     function drawWP() {
-      if (!WP.length) return;
+      wpUse = false; if (!WP.length) { if (wpCov) wpCov.fill(-1); return; }
       if (!wpGrid) { wpGrid = new Float32Array(GW * GH); wpCov = new Int16Array(GW).fill(-1); }
       for (const k of wpCells) wpGrid[k] = 0; wpCells.length = 0; wpCov.fill(-1);
       for (const a of WP) {
@@ -1603,19 +1610,24 @@ export function battle(fx, cfg) {
           if (!wpGrid[k]) wpCells.push(k); wpGrid[k] += w;
         }
       }
-      const body = dark ? 'rgb(44,122,200)' : 'rgb(58,144,224)', top = dark ? 'rgb(79,159,232)' : 'rgb(92,180,244)', gl = dark ? 'rgb(168,217,255)' : 'rgb(196,238,255)';   // deckend: Hintergrund (Höhlenwand/Himmel) färbt das Wasser nicht
-      const pB = new Path2D(), pT = new Path2D(), pG = new Path2D(), E = 0.35;   // je Farbe ein Pfad → keine doppelt deckenden Kanten, keine Gitterlinien
-      const colHas = new Int16Array(GW).fill(GH);   // höchste Teilchen-Zelle je Spalte
+      if (!wCan) return;
+      if (!wLay) { wLay = document.createElement('canvas'); wLay.width = GW; wLay.height = GH; wLayCtx = wLay.getContext('2d'); }
+      const va = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), vb = clamp(Math.ceil((camX + VW) / GC) + 1, va + 1, GW);
+      const c = wLayCtx; c.clearRect(va, 0, vb - va, GH); c.drawImage(wCan, va, 0, vb - va, GH, va, 0, vb - va, GH);
+      const pB = new Path2D(), pT = new Path2D(), pG = new Path2D(), colHas = new Int16Array(GW).fill(GH);   // höchste Teilchen-Zelle je Spalte
       for (const k of wpCells) {
         if (wpGrid[k] < 0.9) continue; const gx = k % GW, gy = (k / GW) | 0;
-        if (G[k] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;   // schon Wasserzelle/fest: nicht doppelt malen
+        if (G[k] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;
         if (gy < colHas[gx]) colHas[gx] = gy;
         const upW = gy > 0 && (wpGrid[k - GW] >= 0.9 || G[k - GW] === WAT);
-        (upW ? pB : (gx + gy) % 11 === 0 ? pG : pT).rect(gx * GC - E, gy * GC - E, GC + 2 * E, GC + 2 * E);
+        (upW ? pB : (gx + gy) % 11 === 0 ? pG : pT).rect(gx, gy, 1, 1);
       }
-      // bewegtes Wasser über einer Pfütze: die alte Pfützen-Oberfläche wird zu normalem Wasser → nur EINE Oberfläche (die oberste)
-      for (let gx = 0; gx < GW; gx++) { const w = wTop[gx]; if (colHas[gx] < GH && w < GH && w > colHas[gx] && w - colHas[gx] < 30) { pB.rect(gx * GC - E, w * GC - E, GC + 2 * E, GC + 2 * E); wpCov[gx] = w; } }
-      x.fillStyle = body; x.fill(pB); x.fillStyle = top; x.fill(pT); x.fillStyle = gl; x.fill(pG);
+      // bewegtes Wasser über einer Pfütze: die alte Pfützen-Oberfläche wird zu normalem Wasser → nur EINE Oberfläche
+      for (let gx = 0; gx < GW; gx++) { const w = wTop[gx]; if (colHas[gx] < GH && w < GH && w > colHas[gx] && w - colHas[gx] < 30) { c.clearRect(gx, w, 1, 1); pB.rect(gx, w, 1, 1); wpCov[gx] = w; } }
+      c.fillStyle = dark ? 'rgba(44,122,200,.85)' : 'rgba(58,144,224,.85)'; c.fill(pB);
+      c.fillStyle = dark ? 'rgba(79,159,232,.88)' : 'rgba(92,180,244,.82)'; c.fill(pT);
+      c.fillStyle = dark ? 'rgba(168,217,255,.94)' : 'rgba(196,238,255,.94)'; c.fill(pG);
+      wpUse = true;
     }
     function grainStep(dt) {
       gParts = 0; for (const q of parts) if (q.kind === 'grain') gParts++;
@@ -1676,17 +1688,18 @@ export function battle(fx, cfg) {
       a0 = Math.max(0, a0); a1 = Math.min(GW - 1, a1); b0 = Math.max(0, b0); b1 = Math.min(GH - 1, b1); if (a1 < a0 || b1 < b0) return;
       if (!wCan) { wCan = document.createElement('canvas'); wCan.width = GW; wCan.height = GH; wCtx = wCan.getContext('2d'); }
       const w = a1 - a0 + 1, h = b1 - b0 + 1, img = gCtx.createImageData(w, h), u = new Uint32Array(img.data.buffer), wy = waterY;
-      const wimg = wCtx.createImageData(w, h), wu = new Uint32Array(wimg.data.buffer), WC = dark ? [0xffe8a24f, 0xffc87a2c, 0xffa0581c, 0xffffd9a8, 0xff884816, 0xff703a10] : [0xfff4b45c, 0xffe0903a, 0xffc0742a, 0xffffeec4, 0xffa85a1e, 0xff904814];   // ABGR: Oberfläche, flach, tief, Glanz, sehr tief, Meeresgrund
+      const wimg = wCtx.createImageData(w, h), wu = new Uint32Array(wimg.data.buffer), WC = dark ? [0xe0e8a24f, 0xd8c87a2c, 0xe0a0581c, 0xf0ffd9a8, 0xe8884816, 0xf0703a10] : [0xd0f4b45c, 0xd8e0903a, 0xe0c0742a, 0xf0ffeec4, 0xe8a85a1e, 0xf0904814];   // ABGR: Oberfläche, flach, tief, Glanz, sehr tief, Meeresgrund
       for (let gy = b0; gy <= b1; gy++) {
         const row = gy * GW, o = (gy - b0) * w, wet = gy * GC > wy ? 16 : 0;
         for (let gx = a0; gx <= a1; gx++) {
           const v = G[row + gx];
-          if (!v) {   // einzelne Lücke mitten in der Lava (fließt gerade): wie Lava zeichnen, damit keine Löcher aufblitzen
+          if (!v) {
+            // einzelne Lücke mitten in der Lava (fließt gerade): wie Lava zeichnen, damit keine Löcher aufblitzen
             if (lavaOn && gx > 0 && gx < GW - 1 && gy > 0 && gy < GH - 1 && ((G[row + gx - 1] === LAV && G[row + gx + 1] === LAV) || (G[row - GW + gx] === LAV && G[row + GW + gx] === LAV))) u[o + gx - a0] = 0xff1e6af0;
             continue;
           }
           if (v === WAT) { const upw = gy > 0 && G[row - GW + gx]; let dd = 0; while (dd < 61 && gy - dd - 1 >= 0 && G[(gy - dd - 1) * GW + gx] === WAT) dd++; /* Tiefe = Wasser direkt darüber, nicht die Pfütze ganz oben in der Spalte → keine dunklen Streifen in Höhlen */ wu[o + gx - a0] = !upw ? WC[(gx + (gy >> 1)) % 11 === 0 ? 3 : 0] : dd > 60 ? WC[5] : dd > 24 ? WC[4] : gy > 6 && G[row - 6 * GW + gx] === WAT ? WC[2] : WC[1]; continue; }
-          if (v === PLANT) { u[o + gx - a0] = plantPal[GV[row + gx]] || (gHash(gx, gy) & 1 ? 0xff5aae4f : 0xff4b9a3f); continue; }
+          if (v === PLANT) continue;   // unsichtbare Form der Pflanze: verdrängt Wasser, gemalt wird das Pflanzenbild davor
           if (v === LAV) {   // Pixel-Lava: oben hell glühend, darunter orange, tiefer gleichmäßig rot (keine dunklen Flecken); oben flackert sie
             const dd = gy - wTop[gx], hq = gHash(gx * 3 + (dd < 6 ? lavaPh : 0), gy);
             u[o + gx - a0] = dd <= 0 ? (hq === 1 ? 0xff3ab0ff : 0xff66d1ff) : dd <= 3 ? (hq === 1 ? 0xff3aa0ff : 0xff1e8aff) : dd <= 10 ? (hq === 1 ? 0xff1e8aff : 0xff1e74f4) : (hq === 1 ? 0xff1e6af0 : 0xff1a5ae4);
@@ -3126,8 +3139,8 @@ export function battle(fx, cfg) {
         if (q.gone) continue;
         // fest im Boden: tiefster Punkt unter dem Fuß, fällt nur nach unten, wird zugeschüttet, wenn Erde drüber kommt
         const hw = 8 * q.s, nb = Math.max(gAt(q.x - hw), gAt(q.x), gAt(q.x + hw));
-        if (q.y == null) q.y = nb; else if (nb > q.y) q.y = Math.min(nb, q.y + 5); else if (nb < q.y - 18) { q.gone = true; continue; } else q.y = nb;
-        const g = q.y; if (g > hazardY() - 4 || poolDepth(q.x) > 3) continue;
+        if (q.y == null) q.y = nb; else if (nb > q.y) q.y = Math.min(nb, q.y + 5); else if (nb < q.y - 18) { if (q.cells) plantKill(q, 0.3); q.gone = true; continue; } else q.y = nb;
+        const g = q.y; if (g > hazardY() - 4 || (!q.cells && poolDepth(q.x) > 3)) continue;
         if (T.some((t) => !t.dead && Math.abs(t.x - q.x) < 34 * t.scale)) continue;   // nie hinter einem Panzer
         const sl = (gAt(q.x + 6) - gAt(q.x - 6)) / 12; if (Math.abs(sl) > 1.4) continue;
         const sw = Math.sin(tm / 1100 + q.x) * (wx === 'storm' ? 3 : wx === 'rain' || wx === 'thunder' ? 1.6 : 0.8);
@@ -3183,7 +3196,7 @@ export function battle(fx, cfg) {
     function drawPools(tm) {
       if (wCan && grainsOn) {   // Wasserzellen (halb durchsichtig) + leuchtende Oberfläche
         const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
-        x.save(); x.imageSmoothingEnabled = false; x.drawImage(wCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC);
+        x.save(); x.imageSmoothingEnabled = false; x.drawImage(wpUse ? wLay : wCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC);
         x.globalCompositeOperation = 'lighter'; x.strokeStyle = dark ? 'rgba(120,190,255,.35)' : 'rgba(220,240,255,.55)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); let pen = false;
         for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH && !(wpCov && wpCov[gx] === w)) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
         x.stroke(); x.restore();
@@ -3750,7 +3763,7 @@ export function battle(fx, cfg) {
     }
     function frame(tm) {
       if (fx.signal.aborted) return;
-      if (!plantsDone) { plantsDone = true; if (!S0) plantsToCells(); else if (G.includes(PLANT)) { for (const q of props) if (['tree', 'bush', 'flower', 'pine', 'cactus', 'dead', 'palm'].includes(q.k)) q.gone = true; } }
+      if (!plantsDone) { plantsDone = true; for (let id = 0; id < G.length; id++) if (G[id] === PLANT) G[id] = 0; plantsToCells(); }
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
       const dt = legSlow > 0 ? rdt * 0.35 : rdt;
@@ -3949,6 +3962,10 @@ export function battle(fx, cfg) {
         for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; crMask[id] = 1; crMaskL.push(id);
           if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); if (!wpAdd(gx * GC + 1.5, c.y - 30 - Math.random() * 4, (gx * GC < c.x ? -1 : 1) * (0.4 + Math.random() * 0.6), -0.3)) placeWater(c.x + (gx * GC < c.x ? -20 : 20)); }
           else if (G[id] === PLANT) plantBreak(id, 0.5); } }
+      if (grainsOn) for (const c of barrels) { if (c.gone || c.dead) continue;
+        const x0 = Math.floor((c.x - 12) / GC), x1 = Math.floor((c.x + 12) / GC), y0 = Math.floor((c.y - 26) / GC), y1 = Math.floor((c.y - 1) / GC);
+        for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; crMask[id] = 1; crMaskL.push(id);
+          if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); if (!wpAdd(gx * GC + 1.5, c.y - 28 - Math.random() * 4, (gx * GC < c.x ? -1 : 1) * (0.4 + Math.random() * 0.6), -0.3)) placeWater(c.x + (gx * GC < c.x ? -18 : 18)); } } }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= tgAt(t, t.x) - 1) pickCrates(t); });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
       for (const q of parts) partStep(q, dt);
@@ -3982,6 +3999,7 @@ export function battle(fx, cfg) {
       drawGround();
       drawFallingSand();
       drawGrains();
+      drawWP(); drawPools(tm);   // Wasser hinter Pflanzen, Kisten, Fässern und Panzern: die stehen davor und verdrängen es
       pix(() => {
         drawProps(tm);
       for (const m of mines) {
@@ -4032,7 +4050,6 @@ export function battle(fx, cfg) {
       if (solo) for (const q of targets) if (!q.hit) drawTarget(q, tm);
       drawAim(tm);
       drawPaint(tm);
-      drawPools(tm); drawWP();
       drawHazard(tm);
       if (shells.length) pix(() => shells.forEach((s) => drawShell(s, tm)), false);
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
