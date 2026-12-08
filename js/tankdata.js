@@ -178,8 +178,10 @@ export const MAPS = [
       const top0 = TH * 0.5;
       const land = (i) => { let y = top0 - 14 * S(i / 90 + 1) - 6 * S(i / 29); for (const v of vs) { const u = (i - v.x) / v.w; if (Math.abs(u) < 1) y += v.dp * (1 - u * u) ** 1.5; } return y; };
       const br = (i) => vs.find((v) => v.br && Math.abs(i - v.x) < v.w * 0.97);
-      const f = (i) => { const v = br(i); if (!v) return land(i); const u = (i - v.x) / v.w, b = top0 - 6 + 10 * u * u; return land(i) > b + v.th + 18 ? b : land(i); };
-      f.cave = (i) => { const v = br(i); if (!v) return null; const u = (i - v.x) / v.w, b = top0 - 6 + 10 * u * u, g = land(i); return g > b + v.th + 18 ? [b + v.th, g - 1, 'air'] : null; };
+      // echter Felsbogen: Unterseite wölbt sich zu den Enden hin in den Hang (kein schwebendes Brett), leicht zerklüftet
+      const f = (i) => { const v = br(i); if (!v) return land(i); const u = (i - v.x) / v.w, b = top0 - 6 + 10 * u * u - 2 * S(i / 7); return land(i) > b + 4 ? b : land(i); };
+      f.cave = (i) => { const v = br(i); if (!v) return null; const u = (i - v.x) / v.w, b = top0 - 6 + 10 * u * u - 2 * S(i / 7), g = land(i); if (g <= b + v.th + 6) return null;
+        const ub = b + v.th + 3 * S(i / 11) + (g - b - v.th) * Math.abs(u) ** 2.4; return g - ub > 8 ? [ub, g - 1, 'air'] : null; };
       return f;
     } },
   { id: 'lake', name: 'Bergsee', d: 'Zwei Ufer und ein tiefer See in der Mitte. Wer ins Wasser fällt, verliert Leben', sky: ['#c9e6ff', '#f3faff'], skyD: ['#13233a', '#1e3049'], top: '#4e9a45', soil: ['#d9c79e', '#a68c5e'], hill: '#a9cfe0', weather: 'clear', water: 0.8,

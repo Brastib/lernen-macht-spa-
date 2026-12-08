@@ -1127,7 +1127,7 @@ export function battle(fx, cfg) {
       if (hasCave(i)) return;   // zweiter Hohlraum in der Spalte: das macht das Erd-Raster
       if (g - bot < 6) { ground[i] = top; return; }
       if (bot - top < ROOF + 2) return;   // dünne schwebende Platte: Erd-Raster statt dicker Säule nach unten
-      ground[i] = top; cTop[i] = Math.max(bot, top + ROOF); cBot[i] = g; airC[i] = 1;   // schwebend: Luft darunter
+      ground[i] = top; cTop[i] = Math.max(bot, top + ROOF); cBot[i] = g; airC[i] = 1; if (flo) flo[i] = 1;   // schwebend: Luft darunter
       if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
     }
     function paintCol(c) {
@@ -1409,11 +1409,155 @@ export function battle(fx, cfg) {
         ground[i] = Math.min(L, R);
       }
     }
+    // ---------- Felsbrocken: Erde ohne Halt stürzt ein, beschädigte Überhänge und Kanten bröckeln Zug für Zug ab ----------
+    // sup[i] = 1: die Erdplatte über der Höhle von Spalte i hängt (über Nachbarspalten) am Boden
+    let flo = null, clpDirty = false, bould = [];
+    const crb = new Uint8Array(TW), pin = new Uint8Array(TW);   // pin: Brückenende liegt auf dem Hang auf (Karte), hält bis es getroffen wird
+    const ROCK_W = { id: 'rock', name: 'Felsbrocken', dmg: 10, r: 0, c: '#8a7a66', boss: true };
+    const hsh = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    function slabSup() {
+      const sup = new Uint8Array(TW);
+      for (let i = 0; i < TW; i++) if (!hasCave(i) || i === 0 || i === TW - 1 || pin[i]) sup[i] = 1;
+      const link = (i, j) => { const b = cTop[i]; if (!hasCave(j)) return ground[j] < b - 2; return cBot[j] < b - 2 || (sup[j] && Math.max(ground[i], ground[j]) < Math.min(b, cTop[j]) - 2); };
+      for (let it = 0; it < 8; it++) {
+        let ch = 0;
+        for (let i = 1; i < TW; i++) if (!sup[i] && link(i, i - 1)) { sup[i] = 1; ch = 1; }
+        for (let i = TW - 2; i >= 0; i--) if (!sup[i] && link(i, i + 1)) { sup[i] = 1; ch = 1; }
+        if (!ch) break;
+      }
+      return sup;
+    }
+    function clpInit() {
+      let sup = slabSup();
+      for (let i = 1; i < TW - 1; i++) { if (sup[i] || !hasCave(i)) continue; let b = i; while (b + 1 < TW - 1 && hasCave(b + 1) && !sup[b + 1]) b++;
+        if (!hasCave(i - 1) && ground[i - 1] - cTop[i] < 30) for (let q = i; q < Math.min(b + 1, i + 3); q++) pin[q] = 1;
+        if (!hasCave(b + 1) && ground[b + 1] - cTop[b] < 30) for (let q = Math.max(i, b - 2); q <= b; q++) pin[q] = 1;
+        i = b; }
+      sup = slabSup(); flo = new Uint8Array(TW); for (let i = 0; i < TW; i++) if (!sup[i]) flo[i] = 1; }   // schwebende Inseln der Karte/des Editors bleiben
+    // Platte a..b (über der Höhle) bricht ab und wird zu fallenden Brocken
+    function dropSlab(a, b, big) {
+      const o = cur(); let x0 = a, n = 0;
+      while (x0 <= b) {
+        const w = Math.min(b - x0 + 1, Math.round((big ? 14 : 9) + hsh(x0 + turnsDone) * (big ? 14 : 8)));
+        let top = Infinity, bot = -Infinity; for (let i = x0; i < x0 + w; i++) { top = Math.min(top, ground[i]); bot = Math.max(bot, cTop[i]); }
+        const H = bot - top, nv = Math.max(1, Math.ceil(H / 28));
+        if (H >= 3) for (let v = 0; v < nv && bould.length < 90; v++) {
+          const h = H / nv, cx = x0 + w / 2, cy = top + h * (v + 0.5), r1 = hsh(cx * 3.1 + v), r2 = hsh(cx * 7.3 + v);
+          bould.push({ x: cx, y: cy, w: w + 2, h: h + 2, vx: (r1 - 0.5) * (big ? 140 : 60), vy: big ? -r2 * 120 : 20, rot: 0, vr: (r2 - 0.5) * (big ? 5 : 3), o, hit: new Set(), sd: (cx * 13 + v * 7) | 0, gen: 0 });
+          n++;
+        }
+        for (let i = x0; i < x0 + w; i++) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; airC[i] = 0; if (flo) flo[i] = 0; if (grainsOn) gWakeCol(Math.floor(i / GC)); }
+        x0 += w;
+      }
+      if (n) { for (let i = 0; i < 5 + n; i++) parts.push({ x: a + R() * (b - a), y: ground[a] - 10, vx: (R() - 0.5) * 120, vy: -40 - R() * 60, t: 0, life: 1 + R(), kind: 'smoke', r: 6 + R() * 8 });
+        shake = Math.max(shake, big ? 12 : 4); if (big) { msg = 'Einsturz!'; msgT = 1.1; } }
+      for (let k = Math.max(0, a - 8); k <= Math.min(TW - 1, b + 8); k++) dmgC[k] = 1; spkDirty = true; clpDirty = true;
+    }
+    function collapseCheck() {
+      clpDirty = false; if (!flo) return;
+      const sup = slabSup();
+      for (let i = 1; i < TW - 1; i++) {
+        if (sup[i] || !hasCave(i) || flo[i]) continue;
+        let b = i; while (b + 1 < TW - 1 && hasCave(b + 1) && !sup[b + 1]) b++;
+        let fl = 0; for (let q = i; q <= b; q++) fl += flo[q];
+        if (fl * 2 <= b - i + 1) dropSlab(i, b, true);
+        i = b;
+      }
+    }
+    // jeden Zug: höchstens 3 Stellen bröckeln (Überhang-Spitze, lange dünne Brücke, beschädigte Kliffkante)
+    function crumbleTurn() {
+      if (!flo || mode.id === 'ink') return;
+      const cand = [];
+      for (let i = 1; i < TW - 1; i++) {
+        if (!hasCave(i) || !airC[i] || flo[i]) continue;
+        let b = i; while (b + 1 < TW - 1 && hasCave(b + 1) && airC[b + 1] && !flo[b + 1]) b++;
+        let dm = 0, th = 0; for (let q = i; q <= b; q++) { dm |= dmgC[q]; th += cTop[q] - ground[q]; }
+        const L = b - i + 1; th /= L;
+        if (dm && L >= 12) {
+          const sL = pin[i] || (!hasCave(i - 1) && ground[i - 1] < cTop[i] - 2), sR = pin[b] || (!hasCave(b + 1) && ground[b + 1] < cTop[b] - 2);
+          if (sL && !sR && L > th * 1.3 + 16) cand.push(['tip', b - Math.min(L - 4, 8 + ((hsh(b) * 8) | 0)), b]);
+          else if (sR && !sL && L > th * 1.3 + 16) cand.push(['tip', i, i + Math.min(L - 4, 8 + ((hsh(i) * 8) | 0))]);
+          else if (L > th * 4 + 40) { const m = (i + b) >> 1; cand.push(['mid', m - 6, m + 6]); }
+        }
+        i = b;
+      }
+      for (let i = 4; i < TW - 6; i++) {   // Kliffkante oben: rechts oder links fällt es steil ab
+        if (!dmgC[i] || hasCave(i) || crb[i] >= 2) continue;
+        for (const d of [1, -1]) { const j = i + d * 4; if (j < 0 || j >= TW || hasCave(j)) continue; if (ground[j] > ground[i] + 40 && Math.abs(ground[i - d] - ground[i]) < 6) { cand.push(['edge', i, d]); i += 10; break; } }
+      }
+      let k = 0;
+      while (cand.length && k < 3) {
+        const c = cand.splice((R() * cand.length) | 0, 1)[0]; if (R() < 0.45) continue; k++;
+        if (c[0] !== 'edge') { dropSlab(c[1], c[2], false); continue; }
+        const e = c[1], d = c[2], wd = 8 + ((R() * 8) | 0), dep = 9 + R() * 10, o = cur();
+        for (let q = 0; q < wd; q++) { const i = e - d * q; if (i < 1 || i >= TW - 1 || hasCave(i)) continue; ground[i] += dep * (1 - q / wd); crb[i]++; if (grainsOn) gWakeCol(Math.floor(i / GC)); }
+        bould.push({ x: e - d * wd * 0.35, y: ground[e] - dep * 0.4, w: wd * 0.8 + 3, h: dep + 2, vx: d * (60 + R() * 50), vy: -30, rot: 0, vr: d * (1 + R() * 2), o, hit: new Set(), sd: (e * 17) | 0, gen: 1 });
+        parts.push({ x: e, y: ground[e] - 6, vx: d * 40, vy: -30, t: 0, life: 1.2, kind: 'smoke', r: 6 });
+      }
+    }
+    function rockEvict(a, b) {   // Körner/Wasser, die jetzt im Fels stecken, nach oben schieben
+      if (!grainsOn) return;
+      for (let gx = Math.max(0, Math.floor(a / GC)); gx <= Math.min(GW - 1, Math.ceil(b / GC)); gx++) {
+        const px = gx * GC + 1.5;
+        for (let gy = GH - 1; gy >= 0; gy--) { const id = gy * GW + gx; if (!G[id] || !rockAt(px, gy * GC + 1.5)) continue;
+          let up = gy - 1; while (up > 0 && (G[up * GW + gx] || rockAt(px, up * GC + 1.5))) up--;
+          const v = G[id], c = GV[id]; G[id] = 0; GV[id] = 0; if (up > 0) { G[up * GW + gx] = v; GV[up * GW + gx] = c; } gMark(gx, gy); }
+        gTopCol(gx); gWakeCol(gx);
+      }
+    }
+    function boulderLand(q) {
+      let sy = q.y + q.h * 0.5; for (let k = 0; k < 60 && solidAt(q.x, sy - 1); k++) sy--;
+      const v = q.vy, M = q.w * q.h;
+      if (v > 520 && M > 260 && q.gen < 2) {   // großer Brocken zerplatzt beim Aufprall
+        const n = 2 + ((hsh(q.sd) * 2) | 0);
+        for (let k = 0; k < n; k++) { const f = 1 / Math.sqrt(n), r1 = hsh(q.sd + k * 5.7); bould.push({ x: q.x + (k - (n - 1) / 2) * q.w * 0.4, y: sy - q.h * f * 0.6 - 2, w: q.w * f + 2, h: q.h * f + 2, vx: (k - (n - 1) / 2) * 140 + (r1 - 0.5) * 80 + q.vx * 0.3, vy: -v * (0.22 + r1 * 0.15), rot: q.rot, vr: (r1 - 0.5) * 10, o: q.o, hit: new Set(q.hit), sd: q.sd * 3 + k, gen: q.gen + 1 }); }
+        debris(q.x, sy, 10, 0.8); smoke(q.x, sy, 3); shake = Math.max(shake, 10);
+        return;
+      }
+      // bleibt stecken: ragt schräg aus dem Boden
+      const hw = q.w * 0.55, tilt = Math.sin(q.rot) * 0.35;
+      for (let i = Math.max(1, Math.floor(q.x - hw)); i <= Math.min(TW - 2, Math.ceil(q.x + hw)); i++) {
+        const rel = (i - q.x) / hw, top = sy - q.h * 0.6 * (1 - 0.5 * rel * rel) + rel * tilt * q.h - hsh(i + q.sd) * 2.5;
+        const bot = floorAt(i, top); if (bot - top < 1) continue; fillCol(i, top, bot + 1);
+      }
+      rockEvict(q.x - hw, q.x + hw);
+      for (const t of T) { if (t.dead || q.hit.has(t) || Math.abs(t.x - q.x) > hw + 18 * t.scale || Math.abs(t.y - sy) > 34) continue; q.hit.add(t); dealDamage(t, Math.max(2, Math.round(Math.min(26, M / 60) * 0.5)), q.o, ROCK_W); }
+      debris(q.x, sy, Math.round(4 + M / 80), 0.5); smoke(q.x, sy, M > 200 ? 2 : 1); shake = Math.max(shake, Math.min(9, M / 60));
+      liftTanks(); dirty = true;
+    }
+    function boulderStep(dt) {
+      for (const q of bould) {
+        q.vy = Math.min(q.vy + 900 * dt, 900); q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+        if (q.x < 0) q.x += TW; else if (q.x >= TW) q.x -= TW;   // Kartenrand-Teleporter
+        if (q.vy > 140) for (const t of T) {
+          if (t.dead || q.hit.has(t)) continue;
+          if (Math.abs(q.x - t.x) < q.w / 2 + 16 * t.scale && q.y + q.h / 2 > t.y - 26 * t.scale && q.y - q.h / 2 < t.y + 4) {
+            q.hit.add(t); dealDamage(t, Math.max(3, Math.min(35, Math.round(q.w * q.h / 40 * Math.min(1, q.vy / 500)))), q.o, ROCK_W);
+            q.vy *= 0.4; q.vx += (q.x < t.x ? -1 : 1) * 90; debris(q.x, q.y + q.h / 2, 6, 0.5); shake = Math.max(shake, 8);
+          }
+        }
+        if (q.vy > 0 && solidAt(q.x, q.y + q.h * 0.5)) { q.gone = true; boulderLand(q); }
+        else if (q.y > TH + 80) q.gone = true;
+      }
+      if (bould.some((q) => q.gone)) bould = bould.filter((q) => !q.gone);
+    }
+    function drawBoulders() {
+      if (!bould.length) return;
+      const c0 = soilCols[0], c1 = soilCols[1];
+      for (const q of bould) {
+        x.save(); x.translate(q.x, q.y); x.rotate(q.rot); const a = q.w / 2, b = q.h / 2;
+        x.beginPath();
+        for (let k = 0; k < 7; k++) { const an = (k / 7) * Math.PI * 2, j = 0.78 + hsh(q.sd + k) * 0.3; const px = Math.cos(an) * a * j, py = Math.sin(an) * b * j; k ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.closePath(); x.fillStyle = c0; x.fill(); x.lineWidth = 1.5; x.strokeStyle = c1; x.stroke();
+        x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(-a * 0.5, -b * 0.6, a * 0.7, Math.max(1.5, b * 0.25));
+        x.restore();
+      }
+    }
     function carveCol(i, top, bot) {
       {
         bot = Math.min(FLOOR, bot);
         if (bot <= ground[i]) return;
-        for (let k = Math.max(0, i - 8); k <= Math.min(TW - 1, i + 8); k++) dmgC[k] = 1; spkDirty = true;
+        for (let k = Math.max(0, i - 8); k <= Math.min(TW - 1, i + 8); k++) dmgC[k] = 1; spkDirty = true; pin[i] = 0;
         const cave = hasCave(i);
         if (top - ground[i] < ROOF) {   // offen
           ground[i] = Math.max(ground[i], bot);
@@ -2741,6 +2885,7 @@ export function battle(fx, cfg) {
       const t0 = cur();
       if (hill && !t0.dead && Math.abs(t0.x - hill.x) < hill.w / 2) { addScore(t0, 40); pop(t0.x, t0.y - 80, '+40 Hügel', t0.p.color); }
       turnsDone++; t0.turns++;
+      crumbleTurn();
       if (mode.waves && !over) waveTick(t0);
       if (endCheck()) return finish();
       // nächster Spieler
@@ -3411,7 +3556,7 @@ export function battle(fx, cfg) {
     const PXL = GC, PXT = 1.5, pxC = {};
     let pxCam = -1, pxCamY = -1, pxN = 0;
     // Deko muss jedes Bild neu: fliegende Splitter, fallende Kisten, wachsende Bäume
-    const propsBusy = () => shards.some((q) => !q.stuck) || crates.some((c) => c.vy || c.fall || c.para) || trees.some((t) => t.grow < 1) || turrets.some((q) => q.kick > 0);
+    const propsBusy = () => bould.length > 0 || shards.some((q) => !q.stuck) || crates.some((c) => c.vy || c.fall || c.para) || trees.some((t) => t.grow < 1) || turrets.some((q) => q.kick > 0);
     // Explosionen/Rauch: Deckkraft in Stufen und Farben grob gerastert (Pixel-Feuerringe statt weicher Verläufe)
     function pixBand(c, w, hh) {
       const img = c.ctx.getImageData(0, 0, w, hh), u = new Uint32Array(img.data.buffer);
@@ -3887,7 +4032,9 @@ export function battle(fx, cfg) {
     }
     function frame(tm) {
       if (fx.signal.aborted) return;
-      if (spkDirty) spikeFix();
+      if (spkDirty) { spikeFix(); clpDirty = true; }
+      if (!flo && plantsDone) clpInit();
+      if (clpDirty && flo) collapseCheck();
       // wer im eigenen Zug stirbt (z. B. in Lava verbrannt) oder wenn nur noch einer übrig ist: Zug sauber beenden, Spielende prüfen
       if (phase === 'aim' && !over && !solo && T.length) { const c = cur(); if ((c && c.dead) || (!scoreMode && !mode.waves && !mode.castle && !fk && !ctf && teamsAlive().length <= 1)) { phase = 'settle'; cpuDrive = null; syncCtrl(); later(nextTurn, 1000); } }
       if (grainsOn && typeof NCH !== 'undefined') { wakeRR = (wakeRR + 1) % (NCH * 8); if (wakeRR % 8 === 0) gNext[wakeRR / 8] = 1; }   // ab und zu jeden Abschnitt kurz wecken: liegengebliebene Sandtürmchen rutschen ab
@@ -3919,6 +4066,7 @@ export function battle(fx, cfg) {
         }
       }
       if (shards.length) shardStep(dt);
+      if (bould.length) boulderStep(dt);
       if (turrets.length) turretStep();
       separateTanks();
       // Schüsse
@@ -3929,7 +4077,7 @@ export function battle(fx, cfg) {
         // Warten, bis alles ruhig ist. Rieselnder Sand, fliegende Körner und rutschende Panzer halten den Zug höchstens 2,5 s auf
         // (Sand läuft danach einfach weiter), alles zusammen höchstens 15 s.
         flyT += dt;
-        const hard = shells.some((s) => !s.dead) || shards.some((q) => !q.stuck) || pendingFx > 0 || flames.length || erasers.length || storms.length || wclouds.length || twisters.length || jets.length || giants.length || planes.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
+        const hard = shells.some((s) => !s.dead) || bould.length > 0 || shards.some((q) => !q.stuck) || pendingFx > 0 || flames.length || erasers.length || storms.length || wclouds.length || twisters.length || jets.length || giants.length || planes.length || T.some((t) => t.fallFrom != null) || beams.some((b) => b.t < 0.4);
         const soft = fallCols.size > 0 || sandMoved > 0.4 || T.some((t) => Math.abs(t.slide) > 1);
         if (hard) softT = 0; else softT += dt;
         const busy = flyT < 15 && (hard || (soft && softT < 2.5));
@@ -4158,7 +4306,7 @@ export function battle(fx, cfg) {
         crates.forEach((c) => drawCrate(c, tm));
         barrels.forEach((b) => drawBarrel(b, tm));
         drawTurrets();
-        drawShards();
+        drawShards(); drawBoulders();
       }, true, PXL, null, 'props', !camMoved && pxN % 3 !== 0 && !propsBusy());
       drawSnow(tm);
       drawFields(tm); drawPlanes(tm);
@@ -4334,7 +4482,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, get bN() { return bould.length; }, sup: () => Array.from(slabSup()), crumble: () => crumbleTurn(), colX: (i) => [ground[i], cTop[i], cBot[i], airC[i], flo ? flo[i] : -1], hp: () => T.map((t) => t.hp), wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
