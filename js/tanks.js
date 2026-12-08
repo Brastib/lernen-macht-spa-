@@ -53,13 +53,14 @@ export function battle(fx, cfg) {
     // Sand: oberste Schicht einer Spalte von ground bis sBot (sBot <= ground: kein Sand). Sand rutscht und fällt.
     const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
     let sandOn = false, sandMoved = 0, sandFlip = 0, flyT = 0, softT = 0;
-    const airInit = new Uint8Array(TW), darkC = new Uint8Array(TW), srcs = [], pools0 = [];   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
+    const airInit = new Uint8Array(TW), darkC = new Uint8Array(TW), srcs = [], pools0 = []; let cellsF = null;   // cellsF: eigene Karte mit Erd-/Wasser-Zellen   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
     { const f = map.gen(R, Math.round(1200 * SIZE), 696 * KT), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
       for (let i = 0; i < TW; i++) {
         const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
         if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); if (c[2] === 'air') airInit[i] = 1; if (c[2] === 'dark') darkC[i] = 1; } }
         if (f.sand) { const d = f.sand(i * sx) * sy; if (d > 1) { sBot[i] = Math.min(ground[i] + d, cBot[i] > cTop[i] + 1 ? cTop[i] - 8 : FLOOR); if (sBot[i] > ground[i] + 1) sandOn = true; } }
       }
+      if (f.dirt || f.liq) cellsF = { dirt: f.dirt, liq: f.liq, sx, sy };
       if (f.pools) for (const q of f.pools) pools0.push({ x: q.x / sx, y: q.y * sy + OFF, r: q.r, k: q.k });
       if (f.src) for (const q of f.src) srcs.push({ x: q.x / sx, y: q.y * sy + OFF, k: q.k, r: q.r || 10, acc: 0, left: q.n > 0 ? q.n : Infinity });
       if (sandOn) for (let k = 0; k < 400; k++) if (slumpPass(3, false) < 0.05) break;   // Startgelände ruhig legen
@@ -127,7 +128,8 @@ export function battle(fx, cfg) {
     // Wassertiefe über einem Punkt (auch in Höhlen): zusammenhängende Wasserzellen nach oben zählen
     const wDepthAt = (px, py) => { if (!grainsOn) return 0; const gx = clamp(Math.floor(px / GC), 0, GW - 1); let gy = Math.min(GH - 1, Math.floor((py - 2) / GC)), n = 0; while (gy >= 0 && gy < GH && G[gy * GW + gx] === WAT) { n++; gy--; } return n * GC; };
     const snowAt = (px) => snow[clamp(Math.round(px), 0, TW - 1)];
-    const dryAt = (px, m) => gAt(px) < hazardY() - m && poolDepth(px) < 4 && !srcs.some((q) => Math.abs(q.x - px) < 110);   // nicht neben Lava-/Wasserquellen starten
+    const wetCell = (px) => { if (!cellsF || !cellsF.liq) return false; const g = gAt(px); for (let dy = 3; dy < 40; dy += 6) for (const dx of [-18, 0, 18]) if (cellsF.liq((px + dx) * cellsF.sx, (g - dy - OFF) / cellsF.sy)) return true; return false; };   // eigene Karte: gemaltes Wasser/Lava (noch nicht als Zellen da)
+    const dryAt = (px, m) => gAt(px) < hazardY() - m && poolDepth(px) < 4 && !srcs.some((q) => Math.abs(q.x - px) < 110) && !wetCell(px);   // nicht neben Lava-/Wasserquellen starten
     // Meer steigt (Karte „Flut“): leere Zellen bis zur neuen Höhe mit Wasser füllen
     function seaRise(dh) {
       const L = Math.max(OFF + THL * 0.35, seaRef - dh), g0 = Math.max(0, Math.floor(L / GC));
@@ -4059,6 +4061,14 @@ export function battle(fx, cfg) {
       // wer im eigenen Zug stirbt (z. B. in Lava verbrannt) oder wenn nur noch einer übrig ist: Zug sauber beenden, Spielende prüfen
       if (phase === 'aim' && !over && !solo && T.length) { const c = cur(); if ((c && c.dead) || (!scoreMode && !mode.waves && !mode.castle && !fk && !ctf && teamsAlive().length <= 1)) { phase = 'settle'; cpuDrive = null; syncCtrl(); later(nextTurn, 1000); } }
       if (grainsOn && typeof NCH !== 'undefined') { wakeRR = (wakeRR + 1) % (NCH * 8); if (wakeRR % 8 === 0) gNext[wakeRR / 8] = 1; }   // ab und zu jeden Abschnitt kurz wecken: liegengebliebene Sandtürmchen rutschen ab
+      if (!plantsDone && cellsF && !S0) {   // eigene Karte: frei gemalte Erde (Inseln, zweite Höhlen …) und Wasser/Lava als Zellen
+        const { dirt, liq, sx: csx, sy: csy } = cellsF; let any = false;
+        for (let gx = 1; gx < GW - 1; gx++) { const px = gx * GC + 1.5, mx = px * csx;
+          for (let gy = 1; gy < GH - 1; gy++) { const id = gy * GW + gx, py = gy * GC + 1.5; if (G[id] || rockAt(px, py)) continue; const my = (py - OFF) / csy;
+            if (dirt && dirt(mx, my)) { G[id] = DIRT; GV[id] = 0; any = true; } else if (liq) { const l = liq(mx, my); if (l) { G[id] = l === 2 ? LAV : WAT; GV[id] = 0; if (l === 2) lavaOn = true; any = true; } } } }
+        if (any) { grainsOn = true; for (let gx = 0; gx < GW; gx++) { gTopCol(gx); gWakeCol(gx); } gMark(0, 0); gMark(GW - 1, GH - 1); }
+        cellsF = null;
+      }
       if (!plantsDone) { plantsDone = true; if (!S0) for (const q of pools0) { const lav = q.k === 'lava', r = Math.max(2, Math.round(q.r / GC)), cx = Math.floor(q.x / GC), cy = Math.floor(q.y / GC); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r) continue; const gx = cx + dx, gy = cy + dy; if (gx < 1 || gx > GW - 2 || gy < 1 || gy > GH - 2) continue; const id = gy * GW + gx; if (G[id] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; G[id] = lav ? LAV : WAT; GV[id] = 0; grainsOn = true; if (lav) lavaOn = true; gWakeCol(gx); } gMark(cx - r, cy - r); gMark(cx + r, cy + r); for (let gx = Math.max(0, cx - r); gx <= Math.min(GW - 1, cx + r); gx++) gTopCol(gx); } for (let id = 0; id < G.length; id++) if (G[id] === PLANT) G[id] = 0; plantsToCells(); }
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
