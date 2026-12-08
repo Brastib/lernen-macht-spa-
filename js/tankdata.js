@@ -395,7 +395,11 @@ export function myMapObj(d) {
     id: d.id, name: d.name || 'Eigene Karte', d: (d.boss ? 'Bosskarte' : 'Selbst gemalt') + (wide > 1 ? ` · ${wide}× breit` : ''), own: true, theme: base.id,
     sky: base.sky, skyD: base.skyD, top: base.top, soil: base.soil, hill: base.hill, night: base.night, grav: base.grav, wind: base.wind, fuelCost: base.fuelCost,
     weather: d.weather || base.weather || 'clear', water: liq.water, lava: liq.lava, spawns: Array.isArray(d.spawns) && d.spawns.length ? d.spawns.map((v) => v / wide) : null, wide, bossMap: !!d.boss, bossX: d.boss && d.bossX != null ? d.bossX / wide : null,
-    gen: (R, TW, TH) => (i) => { const f = Math.max(0, Math.min(1, i / TW)) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return (hs[a] * (1 - t) + hs[b] * t) * TH / 696; },
+    gen: (R, TW, TH) => { const f = (i) => { const f = Math.max(0, Math.min(1, i / TW)) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return (hs[a] * (1 - t) + hs[b] * t) * TH / 696; };
+      const sx = TW / (1200 * wide), sy = TH / 696;   // Editor-Koordinaten → Kartenraum
+      if (Array.isArray(d.src) && d.src.length) f.src = d.src.map((q) => ({ x: q.x * sx, y: q.y * sy, k: q.k, r: q.k === 'lava' ? 16 : 26 }));
+      if (Array.isArray(d.pools) && d.pools.length) f.pools = d.pools.map((q) => ({ x: q.x * sx, y: q.y * sy, r: q.r * sy, k: q.k }));
+      return f; },
   };
 }
 // Karte nach id finden (feste oder eigene)
