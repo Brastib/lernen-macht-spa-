@@ -2518,11 +2518,19 @@ export function battle(fx, cfg) {
       if (s.up && s.y < -60) { s.dead = true; return; }   // Schwarm-Rakete fliegt oben aus dem Bild
       s.age += d; const w = s.w;
       if (s.mode === 'roll') {
-        s.rt += d; const nx = s.x + s.dir * s.sp * d, up = floorAt(s.x, s.y) - floorAt(nx, s.y);
-        s.sp = Math.max(0, s.sp - (up > 0 ? up * 14 : -Math.min(0, up) * -10) - 40 * d);
-        if (up > 0 && up / Math.max(0.01, Math.abs(nx - s.x)) > 2.5) s.sp = 0;
-        const hitT = T.find((t) => !t.dead && t !== s.o && Math.abs(nx - t.x) < 28 * t.scale);
-        s.x = nx; s.y = floorAt(s.x, s.y) - 6; s.spin = (s.spin || 0) + s.dir * s.sp * d / 8;
+        s.rt += d; const nx = s.x + s.dir * s.sp * d, fNow = floorAt(s.x, s.y - 2), fNext = floorAt(nx, s.y - 2), up = fNow - fNext;
+        const air = s.y + 6 < fNow - 3;   // gerade in der Luft (über eine Kante gerollt)
+        if (!air) {
+          if (up > 0) s.sp = Math.max(0, s.sp - up * 14); else s.sp = Math.min(520, s.sp + Math.min(-up, 10) * 10);   // bergauf bremst, bergab schneller (mit Höchsttempo)
+          s.sp = Math.max(0, s.sp - 40 * d);
+          if (up > 0 && up / Math.max(0.01, Math.abs(nx - s.x)) > 2.5) s.sp = 0;
+        }
+        // Treffer nur, wenn der Panzer auch auf der Höhe der Kugel ist (nicht durch Decken/Hänge hindurch)
+        const hitT = T.find((t) => !t.dead && t !== s.o && Math.abs(nx - t.x) < 28 * t.scale && s.y > t.y - 40 * t.scale && s.y < t.y + 14);
+        s.x = nx; s.spin = (s.spin || 0) + s.dir * s.sp * d / 8;
+        const fl = floorAt(s.x, s.y - 2) - 6;
+        if (fl > s.y + 4) { s.vy = Math.min(900, (s.vy || 0) + grav * d); s.y = Math.min(fl, s.y + s.vy * d); }   // über die Kante: richtig runterfallen statt springen
+        else { if ((s.vy || 0) > 260) { s.sp = Math.min(520, s.sp + s.vy * 0.15); booms.push({ x: s.x, y: fl + 6, r: 8, t: 0, c: w.c }); } s.vy = 0; s.y = fl; }
         if (!hitT && (s.x < 4 || s.x > TW - 4)) { s.x = s.x < 4 ? TW - 6 : 6; s.y = Math.min(s.y, gAt(s.x) - 2); s.trail = []; }   // rollt durch den Rand
         if (hitT || s.sp < 12 || s.rt > 2.4) { s.dead = true; explode(s.x, s.y, w, s.o, { direct: hitT }); }
         return;
