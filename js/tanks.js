@@ -1340,10 +1340,22 @@ export function battle(fx, cfg) {
       if (grainsOn) grainCarve(cx, cy, r);
     }
     // eine Spalte von top bis bot ausheben (offen oder als Höhle)
+    // dünne Erdnadeln, die zwischen zwei Kratern stehen bleiben, fallen weg (nur an beschädigten Stellen, Bergspitzen der Karte bleiben)
+    const dmgC = new Uint8Array(TW); let spkDirty = false; let wakeRR = 0;
+    function spikeFix() {
+      spkDirty = false;
+      for (let pass = 0; pass < 2; pass++) for (let i = 6; i < TW - 6; i++) {
+        if (!dmgC[i]) continue; const L = ground[i - 6], R = ground[i + 6];
+        if (!(ground[i] < L - 8 && ground[i] < R - 8)) continue;
+        if (hasCave(i)) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; airC[i] = 0; if (!(ground[i] < L - 8 && ground[i] < R - 8)) continue; }   // dünne Decke über einer Höhle: bricht ein
+        ground[i] = Math.min(L, R);
+      }
+    }
     function carveCol(i, top, bot) {
       {
         bot = Math.min(FLOOR, bot);
         if (bot <= ground[i]) return;
+        for (let k = Math.max(0, i - 8); k <= Math.min(TW - 1, i + 8); k++) dmgC[k] = 1; spkDirty = true;
         const cave = hasCave(i);
         if (top - ground[i] < ROOF) {   // offen
           ground[i] = Math.max(ground[i], bot);
@@ -1440,7 +1452,7 @@ export function battle(fx, cfg) {
       flush(); x.restore();
     }
     // ---------- Körner-Sand: Simulation ----------
-    function gFree(gx, gy) { if (gx < 0 || gx >= GW || gy >= GH) return false; const v = G[gy * GW + gx]; return (!v || v === WAT || v === LAV) && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
+    function gFree(gx, gy) { if (gx < 0 || gx >= GW || gy >= GH) return false; const v = G[gy * GW + gx]; return (!v || v === WAT || v === LAV || v === PLANT) && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }   // Sand begräbt Pflanzen
     function wFree(gx, gy) { return gx >= 0 && gx < GW && gy < GH && !G[gy * GW + gx] && !crMask[gy * GW + gx] && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
     function gWakeCol(gx) { const c = Math.floor(gx / CHK); for (let k = c - 1; k <= c + 1; k++) if (k >= 0 && k < NCH) gNext[k] = 1; };
     function gWake(px0, px1) { for (let c = Math.max(0, Math.floor(px0 / GC / CHK) - 1); c <= Math.min(NCH - 1, Math.floor(px1 / GC / CHK) + 1); c++) gNext[c] = gAct[c] = Math.max(gAct[c], 1); }
@@ -1541,7 +1553,7 @@ export function battle(fx, cfg) {
               else if (gFree(gx - d, gy + 1) && gFree(gx - d, gy)) { nx = gx - d; ny = gy + 1; }
               else continue;
             }
-            const nid = ny * GW + nx, liq = G[nid], wasW = liq === WAT || liq === LAV;   // Korn sinkt durchs Wasser: Wasser rückt nach oben
+            if (G[ny * GW + nx] === PLANT) plantBreak(ny * GW + nx, 0.4); const nid = ny * GW + nx, liq = G[nid], wasW = liq === WAT || liq === LAV;   // Korn sinkt durchs Wasser: Wasser rückt nach oben
             if (wasW && Math.random() < 0.5) { gNext[Math.floor(gx / CHK)] = 1; continue; }
             G[nid] = v; GV[nid] = Math.min(63, wasW ? 2 : GV[id] + 1); G[id] = wasW ? liq : 0; GV[id] = 0;
             if (!wet && ny * GC + 1.5 > wy && !gQuiet) { gDisp++; if (Math.random() < 0.06) { splashW(nx * GC, 1.5); parts.push({ x: nx * GC, y: wy, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 140, t: 0, life: 0.7, kind: 'drop', c: '#7fc0ff', r: 1.8 }); } if (Math.random() < 0.02) parts.push({ x: nx * GC, y: wy + 8, vx: (Math.random() - 0.5) * 10, vy: 12, t: 0, life: 2, kind: 'murk', r: 5 + Math.random() * 5 }); }
@@ -3073,6 +3085,7 @@ export function battle(fx, cfg) {
 
     // ---------- Erde als Pixel: Gelände im gleichen Zellen-Raster wie Sand und Wasser (GC px je Zelle) ----------
     let eCan = null, eCtx = null, eImg = null, eU = null, ePal = null, eSG = null, eST = null, eSB = null, eSC = null;
+    const eSteep = (i) => { const g = ground[i], l = ground[Math.max(0, i - GC * 2)], r = ground[Math.min(TW - 1, i + GC * 2)]; return Math.max(l - g, r - g, g - l, g - r) > GC * 4.5; };   // steile Wand: kein Gras/Schnee drauf
     const eCov = (gx, i) => grainsOn && ((gTop[gx] < GH && gTop[gx] * GC < ground[i] - 1) || (lavaOn && wTop[gx] < GH && wTop[gx] * GC < ground[i] - 1 && G[clamp(Math.floor((ground[i] - 2) / GC), 0, GH - 1) * GW + gx] === LAV));   // Sand liegt auf der Erde: kein Gras darunter
     const eHex = (c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
     const eU32 = ([r, g, b], a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
@@ -3089,7 +3102,7 @@ export function battle(fx, cfg) {
     function eHash(a, b) { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
     let eTop = 0;
     function ePaintCol(gx) {
-      const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1), g = ground[i], cv = hasCave(i), P = ePal, fl = !!map.float, cov = eCov(gx, i);
+      const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1), g = ground[i], cv = hasCave(i), P = ePal, fl = !!map.float, cov = eCov(gx, i), stp = eSteep(i);
       const st = stones.filter((q) => Math.abs(q.x - (gx * GC + 1.5)) < 9);
       for (let gy = 0; gy < GH; gy++) {
         const py = gy * GC + 1.5, id = gy * GW + gx; let c = 0;
@@ -3099,7 +3112,7 @@ export function battle(fx, cfg) {
             const hh = eHash(gx, gy), v = hh & 3, fly = cv && airC[i];   // fly: schwebende Plattform (Zwerge): Gras bleibt unten am alten Boden
             const below = cv && py >= cBot[i], d = below ? py - cBot[i] : py - g;
             if (fly && !below) { const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1); c = P.soil[k][v]; if (py - g < 4) { const r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 + (P.rim[0] - r0) * 0.3, g0 + (P.rim[1] - g0) * 0.3, b0 + (P.rim[2] - b0) * 0.3].map(Math.round)); } }
-            else if (d < 6 && !cov && (!below || airC[i])) c = P.top[v]; else if (d < 9 && !cov && (!below || airC[i])) c = P.topD[v];
+            else if (d < 6 && !cov && (below ? airC[i] : !stp)) c = P.top[v]; else if (d < 9 && !cov && (below ? airC[i] : !stp)) c = P.topD[v];
             else {
               const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1);
               const bd = (d + Math.sin(i / 47 + Math.floor(d / 36) * 2) * 6) % 36;
@@ -3123,7 +3136,7 @@ export function battle(fx, cfg) {
       let a = -1, b = -1;
       for (let gx = 0; gx < GW; gx++) {
         const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1);
-        const cov = eCov(gx, i) ? 1 : 0;
+        const cov = (eCov(gx, i) ? 1 : 0) | (eSteep(i) ? 2 : 0);
         if (eSG[gx] !== ground[i] || eST[gx] !== cTop[i] || eSB[gx] !== cBot[i] || eSC[gx] !== cov) { eSG[gx] = ground[i]; eST[gx] = cTop[i]; eSB[gx] = cBot[i]; eSC[gx] = cov; ePaintCol(gx); if (a < 0) a = gx; b = gx; }
       }
       if (a >= 0) eCtx.putImageData(eImg, 0, 0, a, 0, b - a + 1, GH);
@@ -3149,7 +3162,7 @@ export function battle(fx, cfg) {
       x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(mood.rim, 0.1); x.lineWidth = 22; x.beginPath(); sline(0); x.stroke(); x.strokeStyle = rgba(mood.rim, 0.16); x.lineWidth = 9; x.beginPath(); sline(0); x.stroke(); x.globalCompositeOperation = 'source-over';
       if (sandOn) { x.strokeStyle = sandCol()[2]; x.lineWidth = 9; x.beginPath(); sandRunsLine(4); x.stroke(); }
       // Grashalme
-      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = hasCave(i) && airC[i] ? cBot[i] : ground[i], gx = clamp(Math.floor(i / GC), 0, GW - 1); if (eCov(gx, i)) continue; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
+      if (['meadow', 'twin', 'steps'].includes(map.id)) { x.strokeStyle = topC; x.lineWidth = 1.6; x.beginPath(); for (let i = 4; i < TW; i += 13) { const g = hasCave(i) && airC[i] ? cBot[i] : ground[i], gx = clamp(Math.floor(i / GC), 0, GW - 1); if (eCov(gx, i) || eSteep(i)) continue; x.moveTo(i, g + 2); x.lineTo(i - 2, g - 6 - (i * 7 % 5)); x.moveTo(i + 3, g + 2); x.lineTo(i + 5, g - 5 - (i * 3 % 4)); } x.stroke(); }
       if (wetK > 0.05) { x.strokeStyle = `rgba(200,230,255,${0.55 * wetK})`; x.lineWidth = 1.4; x.beginPath(); sline(1.5); x.stroke(); }
     }
     function drawProps(tm) {
@@ -3217,7 +3230,7 @@ export function battle(fx, cfg) {
         const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
         x.save(); x.imageSmoothingEnabled = false; x.drawImage(wpUse ? wLay : wCan, a, 0, b - a, GH, a * GC, 0, (b - a) * GC, GH * GC);
         x.globalCompositeOperation = 'lighter'; x.strokeStyle = dark ? 'rgba(120,190,255,.35)' : 'rgba(220,240,255,.55)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); let pen = false;
-        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; if (w < GH && G[w * GW + gx] !== LAV && !(wpCov && wpCov[gx] === w)) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
+        for (let gx = a; gx < b; gx++) { const w = wTop[gx]; const nr = (j) => j >= 0 && j < GW && wTop[j] < GH && Math.abs(wTop[j] - w) <= 2; if (w < GH && G[w * GW + gx] !== LAV && !(wpCov && wpCov[gx] === w) && ((nr(gx - 1) && nr(gx + 1)) || (nr(gx - 1) && nr(gx - 2)) || (nr(gx + 1) && nr(gx + 2)))) { const y = w * GC + 0.5 + Math.sin(gx * 0.5 + tm / 300) * 0.6; pen && Math.abs(w - wTop[gx - 1]) <= 2 ? x.lineTo(gx * GC + 1.5, y) : x.moveTo(gx * GC + 1.5, y); pen = true; } else pen = false; }
         x.stroke(); x.restore();
       }
       for (const q of ripples) { const k = q.t / (q.big ? 1.1 : 0.6), rr = (q.big ? 26 : 9) * (0.3 + k); x.strokeStyle = dark ? 'rgba(200,225,255,.7)' : 'rgba(255,255,255,.85)'; x.globalAlpha = 1 - k; x.lineWidth = q.big ? 2 : 1.2; x.beginPath(); x.ellipse(q.x, q.y, rr, rr * 0.28, 0, 0, Math.PI * 2); x.stroke(); }
@@ -3782,6 +3795,8 @@ export function battle(fx, cfg) {
     }
     function frame(tm) {
       if (fx.signal.aborted) return;
+      if (spkDirty) spikeFix();
+      if (grainsOn && typeof NCH !== 'undefined') { wakeRR = (wakeRR + 1) % (NCH * 8); if (wakeRR % 8 === 0) gNext[wakeRR / 8] = 1; }   // ab und zu jeden Abschnitt kurz wecken: liegengebliebene Sandtürmchen rutschen ab
       if (!plantsDone) { plantsDone = true; for (let id = 0; id < G.length; id++) if (G[id] === PLANT) G[id] = 0; plantsToCells(); }
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
@@ -4220,7 +4235,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
