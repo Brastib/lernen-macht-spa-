@@ -409,6 +409,29 @@ export const MAP_THEMES = [
 ];
 // Gemalte Erde (Stift) und Radierer aus dem Editor auf die Höhenlinie anwenden. Ergebnis je Spalte: Boden + höchstens ein Hohlraum.
 // W Spalten im 1200×696-Raum; strokes: [{ op: 'add' | 'cut', x, y, r }]
+// ---------- Pixel-Raster eigener Karten: jede 3×3-Zelle ist Luft (0), Erde (1), Wasser (2) oder Lava (3) ----------
+export const EGC = 3, EGH = Math.ceil(696 / EGC);
+// Spaltenweise Lauflängen: Wert (0–3) + Länge (2 Zeichen base36)
+export function gridEncode(g, W) { let o = ''; for (let c = 0; c < W; c++) { let y = 0; while (y < EGH) { const v = g[y * W + c]; let n = 1; while (y + n < EGH && g[(y + n) * W + c] === v && n < 1295) n++; o += v + n.toString(36).padStart(2, '0'); y += n; } } return o; }
+export function gridDecode(str, W) { const g = new Uint8Array(W * EGH); let c = 0, y = 0; for (let k = 0; k + 2 < str.length + 0 && c < W; k += 3) { const v = +str[k], n = parseInt(str.slice(k + 1, k + 3), 36); for (let q = 0; q < n && y < EGH; q++, y++) g[y * W + c] = v; if (y >= EGH) { y = 0; c++; } } return g; }
+// alte Karten (Höhenlinie + Pinselstriche + Kleckse) in das Raster umrechnen
+export function gridFromOld(d) {
+  const hs = d.h.map(Number), HN = hs.length, wide = (HN - 1) / (MYMAP_N - 1), EW = Math.round(1200 * wide), W = Math.ceil(EW / EGC);
+  const hAt = (ex) => { const f = Math.max(0, Math.min(1, ex / EW)) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return hs[a] * (1 - t) + hs[b] * t; };
+  const sh = shapeTerrain(hAt, EW, d.strokes || []), g = new Uint8Array(W * EGH);
+  for (let c = 0; c < W; c++) { const k = Math.min(EW - 1, c * EGC + 1), cv = sh.cb[k] > sh.ct[k] + 1; for (let y = 0; y < EGH; y++) { const py = y * EGC + 1.5; if (py >= sh.g[k] && !(cv && py > sh.ct[k] && py < sh.cb[k])) g[y * W + c] = 1; } }
+  for (const q of d.pools || []) { const v = q.k === 'lava' ? 3 : 2, r = q.r / EGC, cx = q.x / EGC, cy = q.y / EGC;
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(EGH - 1, Math.ceil(cy + r)); y++) for (let c = Math.max(0, Math.floor(cx - r)); c <= Math.min(W - 1, Math.ceil(cx + r)); c++) if ((c - cx) ** 2 + (y - cy) ** 2 <= r * r && g[y * W + c] !== 1) g[y * W + c] = v; }
+  return { g, W };
+}
+// Luft, die vom Himmel aus erreichbar ist (sonst: Höhle, dunkel)
+export function gridSky(g, W) {
+  const s = new Uint8Array(W * EGH), st = [];
+  for (let c = 0; c < W; c++) if (g[c] !== 1) { s[c] = 1; st.push(c); }
+  while (st.length) { const o = st.pop(), c = o % W, y = (o / W) | 0;
+    for (const [dc, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const cc = c + dc, yy = y + dy; if (cc < 0 || cc >= W || yy < 0 || yy >= EGH) continue; const q = yy * W + cc; if (s[q] || g[q] === 1) continue; s[q] = 1; st.push(q); } }
+  return s;
+}
 // Menge einer Editor-Quelle in Zellen (0 = endlos)
 export const SRC_AMT = { inf: 0, s: 400, m: 1200, l: 3000 };
 export function shapeTerrain(hAt, W, strokes) {
@@ -446,10 +469,32 @@ export function myMapObj(d) {
     sky: base.sky, skyD: base.skyD, top: base.top, soil: base.soil, hill: base.hill, night: base.night, grav: base.grav, wind: base.wind, fuelCost: base.fuelCost,
     weather: d.weather || base.weather || 'clear', water: liq.water, lava: liq.lava, spawns: Array.isArray(d.spawns) && d.spawns.length ? d.spawns.map((v) => v / wide) : null, wide, bossMap: !!d.boss, bossX: d.boss && d.bossX != null ? d.bossX / wide : null,
     gen: (R, TW, TH) => { const hAt = (ex) => { const f = Math.max(0, Math.min(1, ex / (1200 * wide))) * (HN - 1), a = Math.floor(f), b = Math.min(HN - 1, a + 1), t = f - a; return hs[a] * (1 - t) + hs[b] * t; };
-      const EW = Math.round(1200 * wide), sh = shapeTerrain(hAt, EW, d.strokes), toE = (i) => Math.max(0, Math.min(EW - 1, Math.round(i / TW * EW)));
+      const EW = Math.round(1200 * wide), sh = d.grid ? null : shapeTerrain(hAt, EW, d.strokes), toE = (i) => Math.max(0, Math.min(EW - 1, Math.round(i / TW * EW)));
+      const sx = TW / (1200 * wide), sy = TH / 696;   // Editor-Koordinaten → Kartenraum
+      if (d.grid) {   // Pixel-Raster: unterste Erde + eine Höhle als Fels, alles andere als Erd-Zellen; Wasser/Lava als Füllung
+        const W = d.gw, g = gridDecode(d.grid, W), sky = gridSky(g, W), col = (i) => Math.max(0, Math.min(W - 1, Math.floor(toE(i) / EGC)));
+        const rep = new Array(W);   // je Spalte: [ground, caveTop, caveBot, air] in Zellen; Erde außerhalb davon wird Erd-Zelle
+        for (let c = 0; c < W; c++) {
+          const runs = []; let y = 0; while (y < EGH) { if (g[y * W + c] === 1) { const a = y; while (y < EGH && g[y * W + c] === 1) y++; runs.push([a, y]); } else y++; }
+          const L = runs[runs.length - 1];
+          if (!L) { rep[c] = [EGH + 400, 0, 0, 0, runs]; continue; }
+          const U = runs[0];   // Fels: oberste Schicht (Oberfläche, da stehen die Panzer) + unterste; alles dazwischen sind Erd-Zellen
+          if (L[1] < EGH) { rep[c] = [U[0], U[1], 9999, 1, runs.slice(1)]; continue; }   // unten offen
+          if (U === L) { rep[c] = [L[0], 0, 0, 0, []]; continue; }
+          let air = 0; for (let y = U[1]; y < L[0]; y++) if (sky[y * W + c]) { air = 1; break; }
+          rep[c] = [U[0], U[1], L[0], air, runs.slice(1, -1)];
+        }
+        const f = (i) => { const r = rep[col(i)]; return r[0] * EGC * TH / 696; };
+        f.cave = (i) => { const r = rep[col(i)]; if (!r[2]) return null; return [r[1] * EGC * TH / 696, r[2] > 5000 ? 9999 : r[2] * EGC * TH / 696, r[3] ? 'air' : 'dark']; };
+        // Abfrage im Kartenraum: Erd-Zelle (oberhalb der Fels-Darstellung) oder Wasser/Lava
+        const cell = (mx, my) => { const c = Math.floor(mx / sx / EGC), y = Math.floor(my / sy / EGC); return c < 0 || c >= W || y < 0 || y >= EGH ? -1 : y * W + c; };
+        f.dirt = (mx, my) => { const o = cell(mx, my); if (o < 0 || g[o] !== 1) return false; const c = o % W, y = (o / W) | 0; return rep[c][4].some((r) => y >= r[0] && y < r[1]); };
+        f.liq = (mx, my) => { const o = cell(mx, my); return o < 0 ? 0 : g[o] === 2 ? 1 : g[o] === 3 ? 2 : 0; };
+        if (Array.isArray(d.src) && d.src.length) f.src = d.src.map((q) => ({ x: q.x * sx, y: q.y * sy, k: q.k, r: (q.k === 'lava' ? 16 : 26) * (q.pw || 100) / 100, n: SRC_AMT[q.amt] || 0 }));
+        return f;
+      }
       const f = (i) => sh.g[toE(i)] * TH / 696;
       f.cave = (i) => { const k = toE(i); return sh.cb[k] > sh.ct[k] + 1 ? [sh.ct[k] * TH / 696, sh.cb[k] * TH / 696, sh.af[k] ? 'air' : ''] : null; };
-      const sx = TW / (1200 * wide), sy = TH / 696;   // Editor-Koordinaten → Kartenraum
       if (Array.isArray(d.src) && d.src.length) f.src = d.src.map((q) => ({ x: q.x * sx, y: q.y * sy, k: q.k, r: (q.k === 'lava' ? 16 : 26) * (q.pw || 100) / 100, n: SRC_AMT[q.amt] || 0 }));
       if (Array.isArray(d.pools) && d.pools.length) f.pools = d.pools.map((q) => ({ x: q.x * sx, y: q.y * sy, r: q.r * sy, k: q.k }));
       return f; },

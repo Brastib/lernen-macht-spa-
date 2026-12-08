@@ -53,13 +53,14 @@ export function battle(fx, cfg) {
     // Sand: oberste Schicht einer Spalte von ground bis sBot (sBot <= ground: kein Sand). Sand rutscht und fällt.
     const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
     let sandOn = false, sandMoved = 0, sandFlip = 0, flyT = 0, softT = 0;
-    const airInit = new Uint8Array(TW), darkC = new Uint8Array(TW), srcs = [], pools0 = [];   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
+    const airInit = new Uint8Array(TW), darkC = new Uint8Array(TW), srcs = [], pools0 = []; let cellsF = null;   // cellsF: eigene Karte mit Erd-/Wasser-Zellen   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
     { const f = map.gen(R, Math.round(1200 * SIZE), 696 * KT), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
       for (let i = 0; i < TW; i++) {
         const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
         if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); if (c[2] === 'air') airInit[i] = 1; if (c[2] === 'dark') darkC[i] = 1; } }
         if (f.sand) { const d = f.sand(i * sx) * sy; if (d > 1) { sBot[i] = Math.min(ground[i] + d, cBot[i] > cTop[i] + 1 ? cTop[i] - 8 : FLOOR); if (sBot[i] > ground[i] + 1) sandOn = true; } }
       }
+      if (f.dirt || f.liq) cellsF = { dirt: f.dirt, liq: f.liq, sx, sy };
       if (f.pools) for (const q of f.pools) pools0.push({ x: q.x / sx, y: q.y * sy + OFF, r: q.r, k: q.k });
       if (f.src) for (const q of f.src) srcs.push({ x: q.x / sx, y: q.y * sy + OFF, k: q.k, r: q.r || 10, acc: 0, left: q.n > 0 ? q.n : Infinity });
       if (sandOn) for (let k = 0; k < 400; k++) if (slumpPass(3, false) < 0.05) break;   // Startgelände ruhig legen
@@ -127,7 +128,8 @@ export function battle(fx, cfg) {
     // Wassertiefe über einem Punkt (auch in Höhlen): zusammenhängende Wasserzellen nach oben zählen
     const wDepthAt = (px, py) => { if (!grainsOn) return 0; const gx = clamp(Math.floor(px / GC), 0, GW - 1); let gy = Math.min(GH - 1, Math.floor((py - 2) / GC)), n = 0; while (gy >= 0 && gy < GH && G[gy * GW + gx] === WAT) { n++; gy--; } return n * GC; };
     const snowAt = (px) => snow[clamp(Math.round(px), 0, TW - 1)];
-    const dryAt = (px, m) => gAt(px) < hazardY() - m && poolDepth(px) < 4 && !srcs.some((q) => Math.abs(q.x - px) < 110);   // nicht neben Lava-/Wasserquellen starten
+    const wetCell = (px) => { if (!cellsF || !cellsF.liq) return false; const g = gAt(px); for (let dy = 3; dy < 40; dy += 6) for (const dx of [-18, 0, 18]) if (cellsF.liq((px + dx) * cellsF.sx, (g - dy - OFF) / cellsF.sy)) return true; return false; };   // eigene Karte: gemaltes Wasser/Lava (noch nicht als Zellen da)
+    const dryAt = (px, m) => gAt(px) < hazardY() - m && poolDepth(px) < 4 && !srcs.some((q) => Math.abs(q.x - px) < 110) && !wetCell(px);   // nicht neben Lava-/Wasserquellen starten
     // Meer steigt (Karte „Flut“): leere Zellen bis zur neuen Höhe mit Wasser füllen
     function seaRise(dh) {
       const L = Math.max(OFF + THL * 0.35, seaRef - dh), g0 = Math.max(0, Math.floor(L / GC));
@@ -2020,6 +2022,7 @@ export function battle(fx, cfg) {
       if (r > 0) wetBlast(cx, cy, r);
       const leg = legT > 0 && r > 0 && !w.heal;
       booms.push({ x: cx, y: cy, r: leg ? r * 1.35 : r, t: 0, c: w.c, ring: w.k === 'ring', big: r > 70 || leg, leg: leg ? legC : null });
+      if (leg) legBlast(cx, cy, r, opt);
       if (leg) { shake = Math.max(shake, 24); if (!legHit) { legHit = true; flash = Math.max(flash, 0.55); legSlow = 0.45; } for (let k = 0; k < 30; k++) { const q = R() * Math.PI * 2, sp = 300 + R() * 600; parts.push({ x: cx, y: cy, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 150, t: 0, life: 0.5 + R() * 0.5, kind: 'spark', c: k % 3 ? legC : '#ffffff', r: 2.4 }); } }
       if (r > 0) { for (let k = 0; k < 8 + r / 5; k++) { const a = -Math.PI * R(), sp = 120 + R() * 380 * Math.min(1.6, r / 50); parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.7 + R() * 0.8, kind: 'ember', r: 1.5 + R() * 2 }); } for (let k = 0; k < 2 + r / 25; k++) parts.push({ x: cx + (R() - 0.5) * r * 0.6, y: cy - R() * r * 0.4, vx: wind * 14 + (R() - 0.5) * 20, vy: -18 - R() * 26, t: 0, life: 2.4 + R() * 1.4, kind: 'smoke', r: r * 0.18 + R() * 10 }); if (!opt.noCarve) { scorches.push({ x: cx, y: cy, r }); if (scorches.length > 40) scorches.shift(); } }
       debris(cx, cy, Math.round(6 + r / 6)); smoke(cx, cy, Math.round(3 + r / 14));
@@ -2254,6 +2257,22 @@ export function battle(fx, cfg) {
     const mk = (x0, y0, vx, vy, w, o, ex = {}) => ({ x: x0, y: y0, vx, vy, w, o, trail: [], age: 0, mode: 'fly', hops: w.hops || 0, ...ex });
     // Legendäre Waffen: Wucht beim Abschuss und Einschlag (Zeitlupe, Wackeln, Lichtblitz in Waffenfarbe)
     let legT = 0, legC = '#ffd84d', legHit = false, legSlow = 0;
+    // Legendärer Einschlag: Druckwellen, Feuerpilz, Nachbeben-Explosionen, Erdbrocken (nur Optik + etwas größerer Krater, Schaden bleibt gleich)
+    function legBlast(cx, cy, r, opt) {
+      const first = !legHit, rr = Math.min(r, 160);
+      shake = Math.max(shake, first ? 36 : 22); flash = Math.max(flash, first ? 0.8 : 0.35); if (first) legSlow = 0.75;
+      const M = first ? 1 : 0.35;   // weitere Einschläge derselben Waffe (z. B. Kometen) etwas kleiner, damit es nicht ruckelt
+      for (let k = 0; k < (first ? 3 : 1); k++) fxLater(() => booms.push({ x: cx, y: cy, r: rr * (1.7 + k * 0.75), t: 0, c: legC, ring: true, big: true, leg: k ? legC : '#ffffff' }), k * 110);
+      if (!opt.noCarve && r > 20) carve(cx, cy, r * 1.15);
+      gasBlob(cx, cy - rr * 0.2, rr * 0.75, GASF, 0.55, 26, 40);   // Feuerball
+      if (first) for (let k = 0; k < 5; k++) gasBlob(cx + (R() - 0.5) * rr * 0.4, cy - rr * (0.5 + k * 0.28), rr * 0.28, GASF, 0.5, 20, 30);   // Feuersäule
+      if (first) gasBlob(cx, cy - rr * 1.9, rr * 0.75, GASS, 0.6, 260, 200);   // Pilz-Wolke oben
+      for (let k = 0; k < (first ? 6 : 2); k++) fxLater(() => { const a = R() * Math.PI * 2, d = rr * (0.6 + R() * 0.9), bx = cx + Math.cos(a) * d, by = cy - Math.abs(Math.sin(a)) * d * 0.8;
+        booms.push({ x: bx, y: by, r: rr * (0.3 + R() * 0.2), t: 0, c: k % 2 ? legC : '#ffd25a', big: true }); shake = Math.max(shake, 12); debris(bx, by, 6, 0.6);
+        for (let j = 0; j < 10; j++) { const q = R() * Math.PI * 2, sp = 200 + R() * 400; parts.push({ x: bx, y: by, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 100, t: 0, life: 0.4 + R() * 0.3, kind: 'spark', c: j % 2 ? legC : '#fff1a8', r: 2 }); } }, 160 + k * 120 + R() * 80);
+      for (let k = 0; k < 46 * M; k++) { const a = -Math.PI * (0.08 + 0.84 * R()), sp = 380 + R() * 700; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 160, t: 0, life: 1.1 + R() * 0.9, kind: 'chunk', r: 2.5 + R() * 4.5, rot: R() * 6, c: k % 3 ? soilCols[0] : soilCols[1] }); }
+      for (let k = 0; k < 40 * M; k++) { const a = R() * Math.PI * 2, sp = 500 + R() * 700; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.35 + R() * 0.3, kind: 'spark', c: k % 3 ? legC : '#ffffff', r: 3 }); }
+    }
     function shoot() {
       const t = cur(), w = W[t.w];
       if ((!(t.ammo[t.w] > 0) || dashGone(t, t.w)) && mode.id !== 'lotto') return;
@@ -4059,6 +4078,14 @@ export function battle(fx, cfg) {
       // wer im eigenen Zug stirbt (z. B. in Lava verbrannt) oder wenn nur noch einer übrig ist: Zug sauber beenden, Spielende prüfen
       if (phase === 'aim' && !over && !solo && T.length) { const c = cur(); if ((c && c.dead) || (!scoreMode && !mode.waves && !mode.castle && !fk && !ctf && teamsAlive().length <= 1)) { phase = 'settle'; cpuDrive = null; syncCtrl(); later(nextTurn, 1000); } }
       if (grainsOn && typeof NCH !== 'undefined') { wakeRR = (wakeRR + 1) % (NCH * 8); if (wakeRR % 8 === 0) gNext[wakeRR / 8] = 1; }   // ab und zu jeden Abschnitt kurz wecken: liegengebliebene Sandtürmchen rutschen ab
+      if (!plantsDone && cellsF && !S0) {   // eigene Karte: frei gemalte Erde (Inseln, zweite Höhlen …) und Wasser/Lava als Zellen
+        const { dirt, liq, sx: csx, sy: csy } = cellsF; let any = false;
+        for (let gx = 1; gx < GW - 1; gx++) { const px = gx * GC + 1.5, mx = px * csx;
+          for (let gy = 1; gy < GH - 1; gy++) { const id = gy * GW + gx, py = gy * GC + 1.5; if (G[id] || rockAt(px, py)) continue; const my = (py - OFF) / csy;
+            if (dirt && dirt(mx, my)) { G[id] = DIRT; GV[id] = 0; any = true; } else if (liq) { const l = liq(mx, my); if (l) { G[id] = l === 2 ? LAV : WAT; GV[id] = 0; if (l === 2) lavaOn = true; any = true; } } } }
+        if (any) { grainsOn = true; for (let gx = 0; gx < GW; gx++) { gTopCol(gx); gWakeCol(gx); } gMark(0, 0); gMark(GW - 1, GH - 1); }
+        cellsF = null;
+      }
       if (!plantsDone) { plantsDone = true; if (!S0) for (const q of pools0) { const lav = q.k === 'lava', r = Math.max(2, Math.round(q.r / GC)), cx = Math.floor(q.x / GC), cy = Math.floor(q.y / GC); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r) continue; const gx = cx + dx, gy = cy + dy; if (gx < 1 || gx > GW - 2 || gy < 1 || gy > GH - 2) continue; const id = gy * GW + gx; if (G[id] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; G[id] = lav ? LAV : WAT; GV[id] = 0; grainsOn = true; if (lav) lavaOn = true; gWakeCol(gx); } gMark(cx - r, cy - r); gMark(cx + r, cy + r); for (let gx = Math.max(0, cx - r); gx <= Math.min(GW - 1, cx + r); gx++) gTopCol(gx); } for (let id = 0; id < G.length; id++) if (G[id] === PLANT) G[id] = 0; plantsToCells(); }
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
