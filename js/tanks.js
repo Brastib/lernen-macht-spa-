@@ -52,10 +52,11 @@ export function battle(fx, cfg) {
     // Sand: oberste Schicht einer Spalte von ground bis sBot (sBot <= ground: kein Sand). Sand rutscht und fällt.
     const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
     let sandOn = false, sandMoved = 0, sandFlip = 0, flyT = 0, softT = 0;
+    const airInit = new Uint8Array(TW);   // Karten-Hohlräume mit Himmel dahinter (Brücken)
     { const f = map.gen(R, Math.round(1200 * SIZE), 696), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
       for (let i = 0; i < TW; i++) {
         const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
-        if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); } }
+        if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); if (c[2] === 'air') airInit[i] = 1; } }
         if (f.sand) { const d = f.sand(i * sx) * sy; if (d > 1) { sBot[i] = Math.min(ground[i] + d, cBot[i] > cTop[i] + 1 ? cTop[i] - 8 : FLOOR); if (sBot[i] > ground[i] + 1) sandOn = true; } }
       }
       if (sandOn) for (let k = 0; k < 400; k++) if (slumpPass(3, false) < 0.05) break;   // Startgelände ruhig legen
@@ -73,6 +74,13 @@ export function battle(fx, cfg) {
     const gAt = (px) => { const g = ground[clamp(Math.round(px), 0, TW - 1)]; if (!grainsOn) return g; const t = gTop[clamp(Math.floor(px / GC), 0, GW - 1)] * GC; return t < g ? t : g; };
     const hasCave = (i) => cBot[i] > cTop[i] + 1;
     const airC = new Uint8Array(TW);   // Hohlraum unter einer Zwergen-Brücke: Luft statt Höhlenwand
+    airC.set(airInit);
+    // Karten-Höhlen, die seitlich offen sind (z. B. Felsbögen): dahinter Himmel statt dunkler Wand
+    if (!map.float) for (let pass = 0; pass < 2; pass++) for (let n = 1; n < TW - 1; n++) {
+      const i = pass ? TW - 1 - n : n, j = pass ? i + 1 : i - 1, cv = (k) => cBot[k] > cTop[k] + 1;
+      if (!cv(i) || airC[i]) continue;
+      if ((!cv(j) && ground[j] > cTop[i] + 2) || (cv(j) && airC[j] && cBot[j] > cTop[i] + 2 && cTop[j] < cBot[i] - 2)) airC[i] = 1;
+    }
     // fester Fels an (px, py)?
     const rockAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return py >= ground[i] && !(hasCave(i) && py > cTop[i] && py < cBot[i]); };
     const grainAt = (px, py) => { if (!grainsOn || py < 0) return false; const gy = Math.floor(py / GC); return gy < GH && isS(gy * GW + clamp(Math.floor(px / GC), 0, GW - 1)); };

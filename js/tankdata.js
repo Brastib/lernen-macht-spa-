@@ -172,6 +172,27 @@ export const MAPS = [
     gen: (R, TW, TH) => { const ms = Array.from({ length: 3 }, (_, k) => ({ x: TW * (0.2 + k * 0.3 + (R() - 0.5) * 0.06), w: 70 + R() * 60, h: 160 + R() * 120 })); return (i) => TH * 0.8 - Math.max(0, ...ms.map((q) => { const d = Math.abs(i - q.x); return d < q.w ? q.h : d < q.w + 40 ? q.h * (1 - (d - q.w) / 40) ** 0.6 : 0; })) - 8 * S(i / 29); } },
   { id: 'city', name: 'Stifte-Stadt', d: 'Bücher- und Stiftetürme als Hochhäuser', sky: ['#d9e4f5', '#f7f9fc'], skyD: ['#151a26', '#232a3a'], top: '#8a8f98', soil: ['#d0d4dc', '#a0a6b2'], hill: '#b8c0cf', weather: 'rain',
     gen: (R, TW, TH) => { const bs = []; for (let x = 80; x < TW - 80; x += 70 + R() * 90) bs.push({ x, w: 40 + R() * 40, h: 60 + R() * 200 }); return (i) => TH * 0.78 - Math.max(0, ...bs.map((b) => (i > b.x && i < b.x + b.w ? b.h : 0))); } },
+  { id: 'arches', name: 'Felsbrücken', d: 'Steinbrücken über tiefen Tälern: oben drüber oder unten durch', sky: ['#ffe0c2', '#fff5ea'], skyD: ['#281c1c', '#3a2a28'], top: '#c0703a', soil: ['#e7a06e', '#b5683f'], hill: '#e8b896', weather: 'clear',
+    gen: (R, TW, TH) => {
+      const n = Math.max(3, Math.round(3 * TW / 1200)), vs = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, w: 95 + R() * 30, dp: TH * (0.2 + R() * 0.08), th: 16 + R() * 8, br: k % 2 === 0 || R() < 0.5 }));
+      const top0 = TH * 0.5;
+      const land = (i) => { let y = top0 - 14 * S(i / 90 + 1) - 6 * S(i / 29); for (const v of vs) { const u = (i - v.x) / v.w; if (Math.abs(u) < 1) y += v.dp * (1 - u * u) ** 1.5; } return y; };
+      const br = (i) => vs.find((v) => v.br && Math.abs(i - v.x) < v.w * 0.97);
+      const f = (i) => { const v = br(i); if (!v) return land(i); const u = (i - v.x) / v.w, b = top0 - 6 + 10 * u * u; return land(i) > b + v.th + 18 ? b : land(i); };
+      f.cave = (i) => { const v = br(i); if (!v) return null; const u = (i - v.x) / v.w, b = top0 - 6 + 10 * u * u, g = land(i); return g > b + v.th + 18 ? [b + v.th, g - 1, 'air'] : null; };
+      return f;
+    } },
+  { id: 'lake', name: 'Bergsee', d: 'Zwei Ufer und ein tiefer See in der Mitte. Wer ins Wasser fällt, verliert Leben', sky: ['#c9e6ff', '#f3faff'], skyD: ['#13233a', '#1e3049'], top: '#4e9a45', soil: ['#d9c79e', '#a68c5e'], hill: '#a9cfe0', weather: 'clear', water: 0.8,
+    gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1), w = TW * (0.17 + R() * 0.05), p = R() * 6; return (i) => { const d = Math.abs(i - c) / w; const shore = TH * 0.6 - 40 * S(i / 140 + p) - 12 * S(i / 41); return d < 1 ? shore + (TH * 0.34) * Math.pow(1 - d * d, 0.8) : shore; }; } },
+  { id: 'bowl', name: 'Riesenkrater', d: 'Ein riesiger Krater: oben am Rand oder unten im Kessel?', sky: ['#e4dcff', '#f8f5ff'], skyD: ['#1b1730', '#2a2442'], top: '#7c6aa8', soil: ['#c9bde6', '#9686bd'], hill: '#cbc1ea', weather: 'clear',
+    gen: (R, TW, TH) => { const c = TW * (0.47 + R() * 0.06), w = TW * 0.36, p = R() * 6; return (i) => { const u = (i - c) / w; const rim = Math.abs(u) < 1 ? -TH * 0.26 * (1 - u * u) * (1 - u * u) + 40 * Math.exp(-((Math.abs(u) - 1) ** 2) / 0.02) : 40 * Math.exp(-((Math.abs(u) - 1) ** 2) / 0.02); return TH * 0.55 - rim + 10 * S(i / 33 + p) + 30 * (Math.abs(u) > 1.3 ? 1 : 0) * S(i / 90); }; } },
+  { id: 'cliffs', name: 'Klippenküste', d: 'Steile Klippen, hoch und tief im Wechsel, viel Wind', sky: ['#cde7f5', '#f4fbff'], skyD: ['#142430', '#20323f'], top: '#6aa457', soil: ['#cfc4ad', '#9e917a'], hill: '#a9c9d6', weather: 'storm',
+    gen: (R, TW, TH) => {
+      const k = 5 + ((R() * 3) | 0), lv = Array.from({ length: k }, (_, j) => TH * (0.4 + (j % 2 ? 0.22 : 0) + R() * 0.1));
+      const seg = (i) => Math.min(k - 1, Math.floor(i / TW * k));
+      const f = (i) => { const j = seg(i), t = i / TW * k - j; return lv[j] - 6 * S(i / 23) + (t > 0.93 && j < k - 1 ? (lv[j + 1] - lv[j]) * (t - 0.93) / 0.07 : 0); };
+      return f;
+    } },
 ];
 export const MAP = Object.fromEntries(MAPS.map((m) => [m.id, m]));
 
