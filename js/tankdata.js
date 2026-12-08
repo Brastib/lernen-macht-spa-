@@ -193,6 +193,53 @@ export const MAPS = [
       const f = (i) => { const j = seg(i), t = i / TW * k - j; return lv[j] - 6 * S(i / 23) + (t > 0.93 && j < k - 1 ? (lv[j + 1] - lv[j]) * (t - 0.93) / 0.07 : 0); };
       return f;
     } },
+  { id: 'lavafalls', name: 'Lavafälle', theme: 'volcano', d: 'Aus den Felsen quillt endlos Lava und stürzt ins Tal', sky: ['#ffc7a8', '#ffe9da'], skyD: ['#2a1210', '#3a1a16'], top: '#4a3b36', soil: ['#7a5a50', '#4f3a33'], hill: '#c98a7a', weather: 'clear',
+    gen: (R, TW, TH) => {
+      const L = TW * (0.2 + R() * 0.05), Rr = TW * (0.75 + R() * 0.05), hp = TH * 0.36, lo = TH * 0.8;
+      const f = (i) => { const pl = i < L ? hp : i > Rr ? hp + 10 : null; if (pl != null) return pl - 8 * S(i / 30); const u = (i - L) / (Rr - L); return lo - 60 * Math.sin(u * Math.PI) * 0.6 - 14 * S(i / 45) - (u < 0.06 ? (1 - u / 0.06) * (lo - hp) : 0) - (u > 0.94 ? ((u - 0.94) / 0.06) * (lo - hp - 10) : 0); };
+      f.src = [{ x: L - 14, y: hp - 20, k: 'lava', r: 20 }, { x: Rr + 14, y: hp - 10, k: 'lava', r: 20 }];
+      return f;
+    } },
+  { id: 'lavariver', name: 'Lavastrom', theme: 'volcano', d: 'Oben am Hang sprudelt Lava und fließt quer über die Karte bergab', sky: ['#ffd2b5', '#fff0e4'], skyD: ['#2b1413', '#3a1c19'], top: '#5a463e', soil: ['#86645a', '#57413a'], hill: '#d29a86', weather: 'clear',
+    gen: (R, TW, TH) => { const p = R() * 6, f = (i) => TH * (0.3 + 0.5 * (i / TW)) - 26 * S(i / 70 + p) - 10 * S(i / 23) + 30 * Math.exp(-(((i / TW) - 0.55) ** 2) / 0.004); f.src = [{ x: 60, y: TH * 0.3 - 60, k: 'lava', r: 24 }]; return f; } },
+  { id: 'magma', name: 'Magmakammer', theme: 'volcano', d: 'Unter der Erde eine Höhle, von deren Decke Lava tropft', sky: ['#ffd8c0', '#fff1e6'], skyD: ['#2a1614', '#3a201c'], top: '#5c4a40', soil: ['#8a6a5c', '#5a4339'], hill: '#cf9c88', weather: 'clear',
+    gen: (R, TW, TH) => {
+      const c = TW * (0.5 + (R() - 0.5) * 0.1), w = TW * 0.28, p = R() * 6, top = (i) => TH * 0.42 - 30 * S(i / 110 + p) - 10 * S(i / 31);
+      const f = (i) => top(i);
+      f.cave = (i) => { const u = (i - c) / w; if (Math.abs(u) >= 1) return null; const hh = Math.sqrt(1 - u * u); return [TH * 0.62 - 70 * hh, TH * 0.62 + 60 * hh]; };
+      f.src = [{ x: c - w * 0.35, y: TH * 0.62 - 70 * 0.93 + 4, k: 'lava', r: 8 }, { x: c + w * 0.3, y: TH * 0.62 - 70 * 0.95 + 4, k: 'lava', r: 8 }];
+      return f;
+    } },
+  { id: 'drip', name: 'Tropfsteinhöhlen', theme: 'canyon', d: 'Höhlen unter der Oberfläche, in denen Wasser von der Decke tropft', sky: ['#e2e6f0', '#f8f9fc'], skyD: ['#171b24', '#252a36'], top: '#7d8a6a', soil: ['#c9c2b2', '#9a9280'], hill: '#c8cfd9', weather: 'rain',
+    gen: (R, TW, TH) => {
+      const n = Math.max(3, Math.round(3 * TW / 1200)), cs = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 60, w: 90 + R() * 50, y: TH * (0.6 + R() * 0.08), h: 60 + R() * 30 })), p = R() * 6;
+      const f = (i) => TH * 0.4 - 36 * S(i / 140 + p) - 12 * S(i / 37);
+      f.cave = (i) => { const q = cs.find((c) => Math.abs(i - c.x) < c.w); if (!q) return null; const u = (i - q.x) / q.w, hh = Math.sqrt(1 - u * u); return [q.y - q.h * hh + 6 * S(i / 9), q.y + 20 * hh]; };
+      f.src = cs.map((q) => ({ x: q.x + (R() - 0.5) * q.w * 0.6, y: q.y - q.h * 0.85 + 4, k: 'water', r: 5 }));
+      return f;
+    } },
+  { id: 'waterfall', name: 'Wasserfall', theme: 'meadow', d: 'Von einer hohen Klippe stürzt ein Wasserfall in einen See', sky: ['#cbe8ff', '#f4fbff'], skyD: ['#13233a', '#1f3049'], top: '#4e9a45', soil: ['#d9c79e', '#a68c5e'], hill: '#a9d3e8', weather: 'clear',
+    gen: (R, TW, TH) => { const cl = TW * (0.28 + R() * 0.06), p = R() * 6; const f = (i) => i < cl ? TH * 0.3 - 14 * S(i / 50 + p) : TH * 0.66 + 70 * Math.exp(-(((i - cl) / TW - 0.15) ** 2) / 0.006) * 1 - 40 * S(i / 160 + p) - 10 * S(i / 29) - 70 * Math.exp(-(((i - cl) / TW - 0.15) ** 2) / 0.006) * 0; f.src = [{ x: cl - 10, y: TH * 0.3 - 8, k: 'water', r: 30 }]; return f; } },
+  { id: 'swamp', name: 'Sumpfland', theme: 'twin', d: 'Flaches Land voller Tümpel. Im Wasser verliert man Leben', sky: ['#d6e8d0', '#f3f8ef'], skyD: ['#142019', '#1f2d24'], top: '#5d8a3a', soil: ['#a89a6c', '#7a6d48'], hill: '#a8c49a', weather: 'rain', water: 0.735,
+    gen: (R, TW, TH) => { const p = [R() * 6, R() * 6]; return (i) => TH * 0.71 - 16 * S(i / 47 + p[0]) - 12 * S(i / 19 + p[1]) - 24 * S(i / 170 + p[1]); } },
+  { id: 'pyramids', name: 'Pyramiden', theme: 'dunes', d: 'Stufenpyramiden im Wüstensand', sky: ['#ffe9b8', '#fff8e6'], skyD: ['#2c2414', '#3b311f'], top: '#d8b25a', soil: ['#ecd08e', '#c9a254'], hill: '#f1d69c', weather: 'clear',
+    gen: (R, TW, TH) => {
+      const n = Math.max(2, Math.round(2.5 * TW / 1200)), ps = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 80, w: 150 + R() * 60, h: 170 + R() * 90, st: 5 + ((R() * 3) | 0) }));
+      const f = (i) => { let y = TH * 0.76 - 10 * S(i / 80); for (const q of ps) { const u = 1 - Math.abs(i - q.x) / q.w; if (u > 0) y = Math.min(y, TH * 0.76 - Math.ceil(u * q.st) / q.st * q.h); } return y; };
+      f.sand = (i) => 8 + 6 * S(i / 30); return f;
+    } },
+  { id: 'spikes', name: 'Felsnadeln', theme: 'peaks', d: 'Spitze Felsnadeln: schwer zu treffen, schwer zu stehen', sky: ['#d4dcec', '#f4f6fb'], skyD: ['#161b28', '#232a3a'], top: '#e9edf5', soil: ['#a8a39a', '#7d786e'], hill: '#a6b0c2', weather: 'snow',
+    gen: (R, TW, TH) => { const n = Math.round(9 * TW / 1200), sp = Array.from({ length: n }, (_, k) => ({ x: TW * ((k + 0.5) / n) + (R() - 0.5) * 40, h: 90 + R() * 200, w: 26 + R() * 26 })); return (i) => TH * 0.8 - 16 * S(i / 60) - Math.max(0, ...sp.map((q) => q.h * Math.max(0, 1 - Math.abs(i - q.x) / q.w) ** 1.3)); } },
+  { id: 'plateau', name: 'Hochebene', theme: 'steps', d: 'Eine flache Hochebene in der Mitte, steile Abbrüche zu den Seiten', sky: ['#d9ebff', '#f7fbff'], skyD: ['#16203a', '#24304a'], top: '#69a24a', soil: ['#d6c29a', '#a88c5c'], hill: '#b8d0a6', weather: 'clear',
+    gen: (R, TW, TH) => { const a = TW * (0.28 + R() * 0.05), b = TW * (0.72 - R() * 0.05), p = R() * 6; return (i) => { const inP = i > a && i < b; const e = Math.min(Math.abs(i - a), Math.abs(i - b)); return inP ? TH * 0.38 - 8 * S(i / 40 + p) : TH * 0.78 - 30 * S(i / 70 + p) - (e < 24 ? (1 - e / 24) * TH * 0.3 : 0); }; } },
+  { id: 'tunnel', name: 'Tunnelberg', theme: 'peaks', d: 'Ein Tunnel führt quer durch den großen Berg', sky: ['#c9dcf2', '#eef4fb'], skyD: ['#141c2e', '#262f44'], top: '#f2f4f8', soil: ['#b4ad9f', '#878073'], hill: '#9caabe', weather: 'snow',
+    gen: (R, TW, TH) => {
+      const c = TW * (0.5 + (R() - 0.5) * 0.08), mw = TW * 0.32, tf = TH * 0.72, tt = tf - 46;
+      const m = (i) => { const u = (i - c) / mw; return TH * 0.78 - (Math.abs(u) < 1 ? 330 * (1 - u * u) ** 1.4 : 0) - 10 * S(i / 37); };
+      const f = (i) => { const y = m(i); return y < tt - 18 ? y : Math.max(y, Math.min(tf, TH * 0.78)); };
+      f.cave = (i) => (m(i) < tt - 18 ? [tt, tf] : null);
+      return f;
+    } },
 ];
 export const MAP = Object.fromEntries(MAPS.map((m) => [m.id, m]));
 
