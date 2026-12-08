@@ -184,7 +184,7 @@ export const MAPS = [
         const ub = b + v.th + 3 * S(i / 11) + (g - b - v.th) * Math.abs(u) ** 2.4; return g - ub > 8 ? [ub, g - 1, 'air'] : null; };
       return f;
     } },
-  { id: 'lake', name: 'Bergsee', d: 'Zwei Ufer und ein tiefer See in der Mitte. Wer ins Wasser fällt, verliert Leben', sky: ['#c9e6ff', '#f3faff'], skyD: ['#13233a', '#1e3049'], top: '#4e9a45', soil: ['#d9c79e', '#a68c5e'], hill: '#a9cfe0', weather: 'clear', water: 0.8,
+  { id: 'lake', name: 'Bergsee', d: 'Zwei Ufer und ein tiefer See in der Mitte. Wer ins Wasser fällt, verliert Leben', sky: ['#c9e6ff', '#f3faff'], skyD: ['#13233a', '#1e3049'], top: '#4e9a45', soil: ['#d9c79e', '#a68c5e'], hill: '#a9cfe0', weather: 'clear', water: 0.68,
     gen: (R, TW, TH) => { const c = TW * (0.45 + R() * 0.1), w = TW * (0.17 + R() * 0.05), p = R() * 6; return (i) => { const d = Math.abs(i - c) / w; const shore = TH * 0.6 - 40 * S(i / 140 + p) - 12 * S(i / 41); return d < 1 ? shore + (TH * 0.34) * Math.pow(1 - d * d, 0.8) : shore; }; } },
   { id: 'bowl', name: 'Riesenkrater', d: 'Ein riesiger Krater: oben am Rand oder unten im Kessel?', sky: ['#e4dcff', '#f8f5ff'], skyD: ['#1b1730', '#2a2442'], top: '#7c6aa8', soil: ['#c9bde6', '#9686bd'], hill: '#cbc1ea', weather: 'clear',
     gen: (R, TW, TH) => { const c = TW * (0.47 + R() * 0.06), w = TW * 0.36, p = R() * 6; return (i) => { const u = (i - c) / w; const rim = Math.abs(u) < 1 ? -TH * 0.26 * (1 - u * u) * (1 - u * u) + 40 * Math.exp(-((Math.abs(u) - 1) ** 2) / 0.02) : 40 * Math.exp(-((Math.abs(u) - 1) ** 2) / 0.02); return TH * 0.55 - rim + 10 * S(i / 33 + p) + 30 * (Math.abs(u) > 1.3 ? 1 : 0) * S(i / 90); }; } },
@@ -210,6 +210,7 @@ export const MAPS = [
       const f = (i) => top(i);
       f.cave = (i) => { const u = (i - c) / w; if (Math.abs(u) >= 1) return null; const hh = Math.sqrt(1 - u * u); return [TH * 0.62 - 70 * hh, TH * 0.62 + 60 * hh]; };
       f.src = [{ x: c - w * 0.35, y: TH * 0.62 - 70 * 0.93 + 4, k: 'lava', r: 8 }, { x: c + w * 0.3, y: TH * 0.62 - 70 * 0.95 + 4, k: 'lava', r: 8 }];
+      f.pools = Array.from({ length: 9 }, (_, k) => ({ x: c + (k - 4) * w * 0.2, y: TH * 0.62 + 40, r: 34, k: 'lava' }));   // Kammer steht schon halb voll
       return f;
     } },
   { id: 'drip', name: 'Tropfsteinhöhlen', theme: 'canyon', d: 'Höhlen unter der Oberfläche, in denen Wasser von der Decke tropft', sky: ['#e2e6f0', '#f8f9fc'], skyD: ['#171b24', '#252a36'], top: '#7d8a6a', soil: ['#c9c2b2', '#9a9280'], hill: '#c8cfd9', weather: 'rain',
@@ -239,7 +240,7 @@ export const MAPS = [
       const c = TW * (0.5 + (R() - 0.5) * 0.08), mw = TW * 0.32, tf = TH * 0.72, tt = tf - 46;
       const m = (i) => { const u = (i - c) / mw; return TH * 0.78 - (Math.abs(u) < 1 ? 330 * (1 - u * u) ** 1.4 : 0) - 10 * S(i / 37); };
       const f = (i) => { const y = m(i); return y < tt - 18 ? y : Math.max(y, Math.min(tf, TH * 0.78)); };
-      f.cave = (i) => (m(i) < tt - 18 ? [tt, tf] : null);
+      f.cave = (i) => (m(i) < tt - 18 ? [tt, tf, 'dark'] : null);   // Tunnel: dunkler Fels dahinter (kein Himmel)
       return f;
     } },
   { id: 'tower', name: 'Himmelsturm', theme: 'peaks', tall: 3, d: 'Ein riesiger Felsturm, drei Bildschirme hoch: die Kamera fährt mit nach oben', sky: ['#9cc4f0', '#eef4fb'], skyD: ['#0f1628', '#263046'], top: '#f2f4f8', soil: ['#b4ad9f', '#7e776a'], hill: '#9caabe', weather: 'clear',
@@ -248,7 +249,7 @@ export const MAPS = [
     gen: (R, TW, TH) => {
       const c = TW * (0.5 + (R() - 0.5) * 0.1), w = 110 + R() * 40, p = R() * 6, top = TH * 0.24;
       const f = (i) => { const d0 = Math.abs(i - c); if (d0 < w) return TH * 0.95 - 30 * (1 - d0 / w) - 20 * S(i / 30); return top - 12 * S(i / 60 + p) + (d0 < w + 30 ? (1 - (d0 - w) / 30) * 40 : 0); };
-      f.cave = (i) => { const d0 = Math.abs(i - c); if (d0 < w + 10 || d0 > w + 260) return null; const k = (d0 - w - 10) / 250, yy = TH * (0.5 + 0.25 * Math.sin(k * 3 + p)); return [yy - 34, yy + 26]; };
+      f.cave = (i) => { const d0 = Math.abs(i - c); if (d0 < w + 10 || d0 > w + 260) return null; const k = (d0 - w - 10) / 250, yy = TH * (0.55 + 0.05 * Math.sin(k * 2 + p)) + 8 * Math.sin(k * 9); return [yy - 40 * Math.min(1, (1 - k) * 4), yy + 24, 'dark']; };   // flache Seitenstollen, laufen nach außen spitz zu
       return f;
     } },
   { id: 'cavern', name: 'Riesenhöhle', theme: 'drip', tall: 2, d: 'Unter der Oberfläche eine riesige Höhle mit Schächten nach unten', sky: ['#e2e6f0', '#f8f9fc'], skyD: ['#171b24', '#252a36'], top: '#7d8a6a', soil: ['#c9c2b2', '#6a6252'], hill: '#c8cfd9', weather: 'clear',
@@ -408,12 +409,14 @@ export const MAP_THEMES = [
 ];
 // Gemalte Erde (Stift) und Radierer aus dem Editor auf die Höhenlinie anwenden. Ergebnis je Spalte: Boden + höchstens ein Hohlraum.
 // W Spalten im 1200×696-Raum; strokes: [{ op: 'add' | 'cut', x, y, r }]
+// Menge einer Editor-Quelle in Zellen (0 = endlos)
+export const SRC_AMT = { inf: 0, s: 400, m: 1200, l: 3000 };
 export function shapeTerrain(hAt, W, strokes) {
   const g = new Float32Array(W), ct = new Float32Array(W), cb = new Float32Array(W), af = new Uint8Array(W);   // af: Hohlraum unter schwebender Erde (Himmel dahinter)
   for (let i = 0; i < W; i++) g[i] = hAt(i);
   for (const s of strokes || []) {
     for (let i = Math.max(0, Math.floor(s.x - s.r)); i <= Math.min(W - 1, Math.ceil(s.x + s.r)); i++) {
-      const dy = Math.sqrt(Math.max(0, s.r * s.r - (i - s.x) ** 2)); if (dy < 0.5) continue;
+      const dy = s.sq ? s.r : Math.sqrt(Math.max(0, s.r * s.r - (i - s.x) ** 2)); if (dy < 0.5) continue;
       const top = s.y - dy, bot = s.y + dy, cave = cb[i] > ct[i] + 1;
       if (s.op === 'cut') {
         if (top <= g[i] + 1) { if (bot > g[i]) { g[i] = bot; if (cave && ct[i] < g[i] + 8) { if (cb[i] > g[i] + 8) ct[i] = g[i] + 8; else { ct[i] = cb[i] = 0; } } } }   // von oben weg
@@ -447,7 +450,7 @@ export function myMapObj(d) {
       const f = (i) => sh.g[toE(i)] * TH / 696;
       f.cave = (i) => { const k = toE(i); return sh.cb[k] > sh.ct[k] + 1 ? [sh.ct[k] * TH / 696, sh.cb[k] * TH / 696, sh.af[k] ? 'air' : ''] : null; };
       const sx = TW / (1200 * wide), sy = TH / 696;   // Editor-Koordinaten → Kartenraum
-      if (Array.isArray(d.src) && d.src.length) f.src = d.src.map((q) => ({ x: q.x * sx, y: q.y * sy, k: q.k, r: q.k === 'lava' ? 16 : 26 }));
+      if (Array.isArray(d.src) && d.src.length) f.src = d.src.map((q) => ({ x: q.x * sx, y: q.y * sy, k: q.k, r: (q.k === 'lava' ? 16 : 26) * (q.pw || 100) / 100, n: SRC_AMT[q.amt] || 0 }));
       if (Array.isArray(d.pools) && d.pools.length) f.pools = d.pools.map((q) => ({ x: q.x * sx, y: q.y * sy, r: q.r * sy, k: q.k }));
       return f; },
   };

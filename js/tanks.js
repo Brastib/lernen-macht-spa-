@@ -53,15 +53,15 @@ export function battle(fx, cfg) {
     // Sand: oberste Schicht einer Spalte von ground bis sBot (sBot <= ground: kein Sand). Sand rutscht und fällt.
     const sBot = new Float32Array(TW), fH = new Float32Array(TW), fY = new Float32Array(TW), fV = new Float32Array(TW), fS = new Uint8Array(TW), fallCols = new Set(), REP = 1.1;
     let sandOn = false, sandMoved = 0, sandFlip = 0, flyT = 0, softT = 0;
-    const airInit = new Uint8Array(TW), srcs = [], pools0 = [];   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
+    const airInit = new Uint8Array(TW), darkC = new Uint8Array(TW), srcs = [], pools0 = [];   // srcs: endlose Lava-/Wasserquellen der Karte   // Karten-Hohlräume mit Himmel dahinter (Brücken)
     { const f = map.gen(R, Math.round(1200 * SIZE), 696 * KT), sx = Math.round(1200 * SIZE) / TW, sy = THL / 696;
       for (let i = 0; i < TW; i++) {
         const g0 = f(i * sx); ground[i] = map.float && g0 > 5000 ? FLOOR : clamp(g0 * sy + OFF, 70 + OFF, TH - 24);
-        if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); if (c[2] === 'air') airInit[i] = 1; } }
+        if (f.cave) { const c = f.cave(i * sx); if (c) { cTop[i] = c[0] * sy + OFF; cBot[i] = c[1] > 5000 ? FLOOR : Math.min(FLOOR, c[1] * sy + OFF); if (c[2] === 'air') airInit[i] = 1; if (c[2] === 'dark') darkC[i] = 1; } }
         if (f.sand) { const d = f.sand(i * sx) * sy; if (d > 1) { sBot[i] = Math.min(ground[i] + d, cBot[i] > cTop[i] + 1 ? cTop[i] - 8 : FLOOR); if (sBot[i] > ground[i] + 1) sandOn = true; } }
       }
       if (f.pools) for (const q of f.pools) pools0.push({ x: q.x / sx, y: q.y * sy + OFF, r: q.r, k: q.k });
-      if (f.src) for (const q of f.src) srcs.push({ x: q.x / sx, y: q.y * sy + OFF, k: q.k, r: q.r || 10, acc: 0 });
+      if (f.src) for (const q of f.src) srcs.push({ x: q.x / sx, y: q.y * sy + OFF, k: q.k, r: q.r || 10, acc: 0, left: q.n > 0 ? q.n : Infinity });
       if (sandOn) for (let k = 0; k < 400; k++) if (slumpPass(3, false) < 0.05) break;   // Startgelände ruhig legen
     }   // Karten sind für 1200×696 gebaut und werden skaliert   // Karten sind für 1200×696 gebaut und werden skaliert
     // ---------- Körner-Sand (wie ein Sandbox-Spiel): jede Zelle GC×GC px ist ein Korn ----------
@@ -81,7 +81,7 @@ export function battle(fx, cfg) {
     // Karten-Höhlen, die seitlich offen sind (z. B. Felsbögen): dahinter Himmel statt dunkler Wand
     if (!map.float) for (let pass = 0; pass < 2; pass++) for (let n = 1; n < TW - 1; n++) {
       const i = pass ? TW - 1 - n : n, j = pass ? i + 1 : i - 1, cv = (k) => cBot[k] > cTop[k] + 1;
-      if (!cv(i) || airC[i]) continue;
+      if (!cv(i) || airC[i] || darkC[i]) continue;
       if ((!cv(j) && ground[j] > cTop[i] + 2) || (cv(j) && airC[j] && cBot[j] > cTop[i] + 2 && cTop[j] < cBot[i] - 2)) airC[i] = 1;
     }
     // fester Fels an (px, py)?
@@ -144,7 +144,7 @@ export function battle(fx, cfg) {
     function srcTick(dt) {
       if ((srcCntT += dt) > 1) { srcCntT = 0; let l = 0, w = 0; for (let k = 0; k < G.length; k++) { const v = G[k]; if (v === LAV) l++; else if (v === WAT) w++; } srcCnt = [l, w]; }
       for (const q of srcs) {
-        const lav = q.k === 'lava'; if ((lav ? srcCnt[0] : srcCnt[1]) > (lav ? 5200 : 7000)) continue;
+        const lav = q.k === 'lava'; if (q.left <= 0 || (lav ? srcCnt[0] : srcCnt[1]) > (lav ? 5200 : 7000)) continue;
         q.acc += dt * q.r;
         while (q.acc >= 1) {
           q.acc -= 1; const gx = clamp(Math.floor(q.x / GC) + ((R() * 3) | 0) - 1, 1, GW - 2);
@@ -154,6 +154,7 @@ export function battle(fx, cfg) {
           let k2 = 0; while (k2++ < 30 && gy > 1 && G[gy * GW + gx]) gy--;
           const id = gy * GW + gx; if (G[id] || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue;
           G[id] = lav ? LAV : WAT; GV[id] = 0; grainsOn = true; if (lav) lavaOn = true; gMark(gx, gy); gWakeCol(gx); gAct[Math.floor(gx / CHK)] = 3;
+          if (--q.left <= 0) break;   // Quelle mit begrenzter Menge ist leer
         }
       }
     }
@@ -3751,6 +3752,26 @@ export function battle(fx, cfg) {
       x.fillStyle = t.hp / t.hpMax > 0.5 ? '#2fbf71' : t.hp / t.hpMax > 0.25 ? '#f2b632' : '#e0483e'; x.fillRect(t.x - w / 2 + 6, y0 - 2, (w - 12) * clamp(t.hp / t.hpMax, 0, 1), 4);
       if (t === cur() && !over && phase === 'aim') { const b = Math.sin(tm / 180) * 4; x.fillStyle = t.p.color; x.beginPath(); x.moveTo(t.x - 9, y0 - 34 + b); x.lineTo(t.x + 9, y0 - 34 + b); x.lineTo(t.x, y0 - 24 + b); x.closePath(); x.fill(); }
     }
+    // Kisten/Fässer schwimmen: Wasserspiegel neben dem Körper (darunter ist das Wasser verdrängt), knapp eingetaucht und leicht wippend
+    function floatOn(c, hgt, tm, dt) {
+      let ws = Infinity;
+      if (grainsOn) {
+        for (const dx of [-20, 20, -26, 26]) { const q = clamp(Math.floor((c.x + dx) / GC), 0, GW - 1); if (wTop[q] < GH && wTop[q] < gTop[q] + 1) ws = Math.min(ws, wTop[q] * GC); }
+        if (WP.length) {   // bewegtes Wasser (Teilchen) neben der Kiste: Oberfläche = 4. höchstes Teilchen (einzelne Spritzer zählen nicht)
+          const ys = []; for (const q of WP) { const ax = Math.abs(q.x - c.x); if (ax > 19 && ax < 36 && q.y > c.y - hgt - 60 && q.y < c.y + 60) ys.push(q.y); }
+          if (ys.length >= 6) { ys.sort((u, v) => u - v); ws = Math.min(ws, ys[3]); }
+        }
+      }
+      if (waterY < TH) ws = Math.min(ws, waterY);
+      if (ws === Infinity || ws < c.y - hgt - 30) { if (c.swim && (c.wsMiss = (c.wsMiss || 0) + dt) < 0.5) ws = c.ws; else { c.swim = false; return false; } } else c.wsMiss = 0;
+      if (!c.swim && ws > c.y + 3) return false;
+      if (rockFloor(c.x, ws - 2) < ws + hgt * 0.45) { c.swim = false; return false; }   // zu flach: liegt auf dem Grund
+      c.ws = c.swim && c.ws != null ? c.ws + (ws - c.ws) * Math.min(1, dt * 2.5) : ws;
+      const target = c.ws + hgt * 0.32 + Math.sin(tm / 520 + (c.sway || 0)) * 1.3;
+      c.y = c.swim ? c.y + (target - c.y) * Math.min(1, dt * 4) : Math.min(c.y, target); c.swim = true; c.tilt = Math.sin(tm / 700 + (c.sway || 0) * 2) * 0.06;
+      const f = floorAt(c.x, c.ws - 2); if (c.y > f) c.y = f;
+      return true;
+    }
     function drawCrate(c, tm) {
       x.save(); x.translate(c.x, c.y); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = ink; x.lineWidth = 2;
       if (c.fall) {
@@ -3759,7 +3780,7 @@ export function battle(fx, cfg) {
         x.fillStyle = cg2; x.beginPath(); x.arc(0, -54, 28, Math.PI, 0); x.quadraticCurveTo(14, -48, 0, -52); x.quadraticCurveTo(-14, -48, -28, -54); x.closePath(); x.fill(); x.stroke();
         x.lineWidth = 1.2; x.beginPath(); x.moveTo(-9, -80); x.quadraticCurveTo(-12, -64, -14, -51); x.moveTo(9, -80); x.quadraticCurveTo(12, -64, 14, -51); x.stroke();
         x.lineWidth = 1.4; x.beginPath(); x.moveTo(-27, -54); x.lineTo(-12, -26); x.moveTo(27, -54); x.lineTo(12, -26); x.moveTo(-1, -52); x.lineTo(0, -26); x.stroke();
-      } else { x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(0, 1, 18, 3.5, 0, 0, Math.PI * 2); x.fill(); }
+      } else if (c.swim) x.rotate(c.tilt || 0); else { x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(0, 1, 18, 3.5, 0, 0, Math.PI * 2); x.fill(); }
       // Holzkiste mit Brettern und Eckbeschlägen (episch = lila, golden = Gold)
       const tier = c.tier || 'normal';
       if (tier !== 'normal') { x.scale(1.15, 1.15); if (!c.fall) { x.save(); x.globalAlpha = 0.35 + 0.15 * Math.sin(tm / 250); x.fillStyle = tier === 'gold' ? '#ffd84d' : '#b48cff'; x.beginPath(); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + tm / 2000, r1 = k % 2 ? 22 : 34; x.lineTo(Math.cos(a) * r1, -14 + Math.sin(a) * r1); } x.closePath(); x.fill(); x.restore(); } }
@@ -4229,19 +4250,19 @@ export function battle(fx, cfg) {
       if (!over) waterStep(dt);
       sandStep(dt); waveStep(dt); buildStep(dt);
       ripples.forEach((q) => { q.t += dt; }); ripples = ripples.filter((q) => q.t < (q.big ? 1.1 : 0.6));
-      for (const b of barrels) b.y = floorAt(b.x, b.y - 3);
-      for (const c of crates) { if (c.fall) { c.y += 70 * dt; const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else c.y = floorAt(c.x, c.y - 3); }
+      for (const b of barrels) { if (!floatOn(b, 26, tm, dt)) b.y = floorAt(b.x, b.y - 3); }
+      for (const c of crates) { if (c.fall) { c.y += 70 * dt; if (floatOn(c, 28, tm, dt)) { if (c.fall) { c.fall = false; ripples.push({ x: c.x, y: c.y - 8, t: 0, big: true }); } continue; } const g = floorAt(c.x, c.y - 3); if (c.y >= g) { c.y = g; c.fall = false; } } else if (!floatOn(c, 28, tm, dt)) c.y = floorAt(c.x, c.y - 3); }
       // Kisten verdrängen Wasser: Wasserzellen im Kistenkörper werden zu Teilchen über der Kiste (fließen dann zur Seite ab)
       for (const k of crMaskL) crMask[k] = 0; crMaskL.length = 0;
       if (grainsOn) for (const c of crates) { if (c.gone) continue;
         const x0 = Math.floor((c.x - 15) / GC), x1 = Math.floor((c.x + 15) / GC), y0 = Math.floor((c.y - 28) / GC), y1 = Math.floor((c.y - 1) / GC);
         for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; crMask[id] = 1; crMaskL.push(id);
-          if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); if (!wpAdd(gx * GC + 1.5, c.y - 30 - Math.random() * 4, (gx * GC < c.x ? -1 : 1) * (0.4 + Math.random() * 0.6), -0.3)) placeWater(c.x + (gx * GC < c.x ? -20 : 20)); }
+          if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); { const sd = gx * GC < c.x ? -1 : 1; if (!wpAdd(c.x + sd * (19 + Math.random() * 4), Math.min(gy * GC, c.y - 6), sd * (0.5 + Math.random() * 0.5), -0.15)) placeWater(c.x + sd * 22); } }
           else if (G[id] === PLANT) plantBreak(id, 0.5); } }
       if (grainsOn) for (const c of barrels) { if (c.gone || c.dead) continue;
         const x0 = Math.floor((c.x - 12) / GC), x1 = Math.floor((c.x + 12) / GC), y0 = Math.floor((c.y - 26) / GC), y1 = Math.floor((c.y - 1) / GC);
         for (let gy = Math.max(0, y0); gy <= Math.min(GH - 1, y1); gy++) for (let gx = Math.max(0, x0); gx <= Math.min(GW - 1, x1); gx++) { const id = gy * GW + gx; crMask[id] = 1; crMaskL.push(id);
-          if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); if (!wpAdd(gx * GC + 1.5, c.y - 28 - Math.random() * 4, (gx * GC < c.x ? -1 : 1) * (0.4 + Math.random() * 0.6), -0.3)) placeWater(c.x + (gx * GC < c.x ? -18 : 18)); } } }
+          if (G[id] === WAT) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); gTopCol(gx); { const sd = gx * GC < c.x ? -1 : 1; if (!wpAdd(c.x + sd * (16 + Math.random() * 4), Math.min(gy * GC, c.y - 6), sd * (0.5 + Math.random() * 0.5), -0.15)) placeWater(c.x + sd * 20); } } } }
       if (phase === 'aim' && !over) T.forEach((t) => { if (t.y >= Math.min(tgAt(t, t.x), trackAt(t)) - 2) pickCrates(t); /* auch wenn der Panzer auf einer Kante steht */ });
       booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < (b.big ? 0.9 : 0.6));
       for (const q of parts) partStep(q, dt);
