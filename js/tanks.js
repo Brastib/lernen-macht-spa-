@@ -1511,7 +1511,8 @@ export function battle(fx, cfg) {
     }
     // ---------- Körner-Sand: Simulation ----------
     function gFree(gx, gy) { if (gx < 0 || gx >= GW || gy >= GH) return false; const v = G[gy * GW + gx]; return (!v || v === WAT || v === LAV || v === PLANT) && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }   // Sand begräbt Pflanzen
-    function wFree(gx, gy) { return gx >= 0 && gx < GW && gy < GH && !G[gy * GW + gx] && !crMask[gy * GW + gx] && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
+    function wFree(gx, gy) { gx = (gx % GW + GW) % GW;   // Kartenrand: Wasser fließt auf der anderen Seite weiter
+      return gy < GH && !G[gy * GW + gx] && !crMask[gy * GW + gx] && !rockAt(gx * GC + 1.5, gy * GC + 1.5); }
     function gWakeCol(gx) { const c = Math.floor(gx / CHK); for (let k = c - 1; k <= c + 1; k++) if (k >= 0 && k < NCH) gNext[k] = 1; };
     function gWake(px0, px1) { for (let c = Math.max(0, Math.floor(px0 / GC / CHK) - 1); c <= Math.min(NCH - 1, Math.floor(px1 / GC / CHK) + 1); c++) gNext[c] = gAct[c] = Math.max(gAct[c], 1); }
     function gMark(gx, gy) { const d = gDirty; if (!d) gDirty = [gx, gx, gy, gy]; else { if (gx < d[0]) d[0] = gx; if (gx > d[1]) d[1] = gx; if (gy < d[2]) d[2] = gy; if (gy > d[3]) d[3] = gy; } }
@@ -1549,7 +1550,7 @@ export function battle(fx, cfg) {
             }
             if (v === WAT) {   // Wasser: fällt, fließt schräg ab, breitet sich unter Druck seitlich aus
               if (GV[id] === wTick) continue;
-              if (py > wy || (!seaOn && (gx === 0 || gx === GW - 1 || gy + 1 >= GH))) { G[id] = 0; gMark(gx, gy); gWakeCol(gx); if (py > lavaY && Math.random() < 0.2) parts.push({ x: px, y: lavaY - 4, vx: 0, vy: -60, t: 0, life: 0.9, kind: 'smoke', r: 4 }); else if (py > wy) gDisp += 0.5; continue; }
+              if (py > wy || (!seaOn && gy + 1 >= GH)) { G[id] = 0; gMark(gx, gy); gWakeCol(gx); if (py > lavaY && Math.random() < 0.2) parts.push({ x: px, y: lavaY - 4, vx: 0, vy: -60, t: 0, life: 0.9, kind: 'smoke', r: 4 }); else if (py > wy) gDisp += 0.5; continue; }
               if (lavaOn && lavaTouch(gx, gy)) { G[id] = 0; GV[id] = 0; gMark(gx, gy); gWakeCol(gx); continue; }   // Wasser trifft Lava: verdampft, Lava erstarrt zu Stein
               // kann fallen oder schräg abfließen → wird ein echtes Wasser-Teilchen (solange Platz ist)
               if (WP.length < WPMAX && !gQuiet && (wFree(gx, gy + 1) || (wFree(gx - 1, gy + 1) && wFree(gx - 1, gy)) || (wFree(gx + 1, gy + 1) && wFree(gx + 1, gy)))) {
@@ -1568,8 +1569,8 @@ export function battle(fx, cfg) {
                   if (!go) continue; nx = gx + go;
                 }
               }
-              const nid = ny * GW + nx; G[nid] = WAT; GV[nid] = wTick; G[id] = 0; GV[id] = 0;
-              gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); continue;
+              nx = (nx % GW + GW) % GW; const nid = ny * GW + nx; G[nid] = WAT; GV[nid] = wTick; G[id] = 0; GV[id] = 0;
+              gMark(gx, gy); gMark(nx, ny); gWakeCol(nx); gWakeCol(gx); continue;
             }
             if (v === STONE) {   // erstarrte Lava: fällt wie ein Stein (sinkt durch Wasser), rutscht selten schräg ab; auf Lava/Boden bleibt sie liegen
               if (gy + 1 >= GH) continue;
@@ -1628,7 +1629,7 @@ export function battle(fx, cfg) {
     // ---------- Wasser-Teilchen: fließendes Wasser wie in der Tintenbahn (Clavet-Flüssigkeit) ----------
     // Ruhiges Wasser liegt als Pixel-Zellen im Raster. Sobald Wasser fällt, fließt oder wegspritzt, wird es zu Teilchen,
     // die echt fließen. Kommt ein Teilchen zur Ruhe, wird es wieder eine Wasserzelle. So bleiben Pfützen und Meere schnell.
-    const wSolid = (px, py) => { if (py >= TH + 30 || px < 1 || px >= TW - 1) return true; if (py < 0) return false; const gx = (px / GC) | 0, gy = (py / GC) | 0; const v = gy < GH ? G[gy * GW + gx] : 0; if (v && v !== LAV) return true; if (gy < GH && crMask[gy * GW + gx]) return true; return rockAt(px, py); };
+    const wSolid = (px, py) => { if (px < 0) px += TW; else if (px >= TW) px -= TW; if (py >= TH + 30) return true; if (py < 0) return false; const gx = (px / GC) | 0, gy = (py / GC) | 0; const v = gy < GH ? G[gy * GW + gx] : 0; if (v && v !== LAV) return true; if (gy < GH && crMask[gy * GW + gx]) return true; return rockAt(px, py); };
     function wpAdd(px, py, vx = 0, vy = 0) { if (WP.length >= WPMAX || wSolid(px, py)) return false; WP.push({ x: px, y: py, px, py, vx, vy, st: 0 }); wpOn = true; grainsOn = true; return true; }
     function wpNear(i, fn) {
       const a = WP[i], kx = Math.floor(a.x / WH), ky = Math.floor((a.y + 200) / WH);
@@ -1665,6 +1666,7 @@ export function battle(fx, cfg) {
       let w = 0;
       for (let i = 0; i < WP.length; i++) {
         const a = WP[i];
+        if (a.x < 0) { a.x += TW; a.px += TW; } else if (a.x >= TW) { a.x -= TW; a.px -= TW; }   // Kartenrand: auf der anderen Seite weiter
         // Gelände und Körner: zuerst nur waagerecht/senkrecht zurück, sonst ganz zurück (kein Durchrutschen)
         if (wSolid(a.x, a.y)) { if (!wSolid(a.x, a.py)) a.y = a.py; else if (!wSolid(a.px, a.y)) a.x = a.px; else { a.x = a.px; a.y = a.py; } }
         a.vx = a.x - a.px; a.vy = a.y - a.py; const sp = Math.hypot(a.vx, a.vy); if (sp > WVMAX) { a.vx *= WVMAX / sp; a.vy *= WVMAX / sp; }
@@ -3123,11 +3125,15 @@ export function battle(fx, cfg) {
     const soilCols = [mix(map.soil[0], mood.sky[2], 0.22), mix(mix(map.soil[1], mood.sky[1], 0.35), '#000000', 0.3), mix(map.soil[1], mood.sky[0], 0.75)];
     function drawSky(tm) {
       const cloudy = raining() || wx === 'storm' || wx === 'fog' || wx === 'thunder', dpr = C.dpr * U, key = `${VW}|${TH}|${dpr.toFixed(2)}|${cloudy}`;
-      if (key !== skyKey) { skyKey = key; skyCan = makeSky(mood, VW, TH, HOR, Math.min(dpr, 2), skySeed, { cloudy }); }
-      x.drawImage(skyCan, camX, 0, VW, TH);
-      if (wx === 'thunder' && flash > 0) { x.fillStyle = `rgba(220,230,255,${flash * 0.3})`; x.fillRect(camX, 0, VW, TH); }
-      drawMountains(x, mood, camX, VW, TH, HOR, skySeed % 1000);
-      if (cloudy) { x.fillStyle = wx === 'storm' ? 'rgba(120,80,40,.18)' : rgba(mix(mood.sky[0], '#000000', 0.3), 0.32); x.fillRect(camX - 20, -40, VW + 40, TH + 80); }
+      // hohe Karten: Himmel hängt am Bildschirm (leichte Parallaxe) statt über die ganze Kartenhöhe gezogen zu werden
+      const SH = KT > 1 ? Math.round(VH * 1.25) : TH, hz = KT > 1 ? VH * 0.6 : HOR, sy0 = KT > 1 ? camY - (SH - VH) * clamp(camY / Math.max(1, TH - VH), 0, 1) : 0;
+      if (key !== skyKey) { skyKey = key; skyCan = makeSky(mood, VW, SH, hz, Math.min(dpr, 2), skySeed, { cloudy }); }
+      x.save(); x.translate(0, sy0);
+      x.drawImage(skyCan, camX, 0, VW, SH);
+      if (wx === 'thunder' && flash > 0) { x.fillStyle = `rgba(220,230,255,${flash * 0.3})`; x.fillRect(camX, 0, VW, SH); }
+      drawMountains(x, mood, camX, VW, SH, hz, skySeed % 1000);
+      if (cloudy) { x.fillStyle = wx === 'storm' ? 'rgba(120,80,40,.18)' : rgba(mix(mood.sky[0], '#000000', 0.3), 0.32); x.fillRect(camX - 20, -40, VW + 40, SH + 80); }
+      x.restore();
       // Wolken (Bild-Sprites, ziehen mit dem Wind)
       if (!cloudSp) cloudSp = [0, 1, 2].map((k) => cloudSprite(mood, skySeed + k * 77, dark));
       x.globalAlpha = cloudy ? 0.95 : 0.8;
@@ -4328,7 +4334,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
