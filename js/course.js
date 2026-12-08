@@ -392,7 +392,7 @@ function step(S) {
       bank.append(b);
     });
     body.append(row, bank);
-    rightText = q.seq.join(' ');
+    rightText = q.seq.join(q.sep || ' ');
     check = () => { const r = chosen.length === q.seq.length && chosen.every((x, i) => x.t === q.seq[i]); row.classList.add(r ? 'ok' : 'bad'); return r; };
   } else {
     const opts = shuffle(q.a.map((t, k) => ({ t, ok: k === 0 })));

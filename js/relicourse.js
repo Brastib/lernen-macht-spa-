@@ -1,7 +1,7 @@
 // Religion-Kurs (ev. Religion, Lernkontrolle Dezember 2026): Inhalt für den Kurs-Baukasten (js/course.js).
 // Themen nach dem Fragenblatt: Name Jesus Christus, menschlicher/göttlicher Jesus, Hildegard von Bingen,
 // Bekennende Kirche / Deutsche Christen, Bonhoeffer und der Mordanschlag (Gründe dafür/dagegen).
-// Buch-Aufgaben (S. 70 Nr. 1, S. 77 E) fehlen, weil das Buch nicht vorliegt.
+// Ergänzt nach Buchseiten S. 68 (Jesus-Bilder, Name), S. 70 (Kreuzweg), S. 131 (Hildegard-Bilder), S. 132–133 (Bonhoeffer, Steuerrad).
 import { openCourse } from './course.js';
 
 const UNITS = [
@@ -16,7 +16,45 @@ const UNITS = [
         { q: 'Ist „Christus“ ein Nachname?', a: ['Nein, ein Titel', 'Ja, Familienname', 'Ja, Name des Vaters'], w: 'Er ist ein Titel und ein Bekenntnis.' },
         { q: 'Welches hebräische Wort steckt hinter „Christus“?', a: ['Messias', 'Halleluja', 'Amen'], w: 'Maschiach = Messias = der Gesalbte.' },
         { q: 'Wer wurde im alten Israel gesalbt?', a: ['Könige und Priester', 'alle Kinder', 'Händler'], w: 'Die Salbung zeigt: von Gott eingesetzt.' },
-        { t: 'match', q: 'Ordne zu:', pairs: [['Jesus', 'Gott rettet'], ['Christus', 'der Gesalbte'], ['Messias', 'hebräisch für Gesalbter'], ['Jesus Christus', 'Bekenntnis: Jesus ist der Retter']] }] },
+        { t: 'match', q: 'Ordne zu:', pairs: [['Jesus', 'Gott rettet'], ['Christus', 'der Gesalbte'], ['Messias', 'hebräisch für Gesalbter'], ['Jesus Christus', 'Bekenntnis: Jesus ist der Retter']] },
+        { q: 'Was verbindet der Name „Jesus Christus“ laut Buch?', a: ['Vorname und Titel', 'Vorname und Nachname', 'zwei Vornamen'], w: 'Jesus = Vorname, Christus = Titel.' },
+        { q: 'Wie muss man „Jesus Christus“ eigentlich verstehen?', a: ['Jesus, der der Christus ist', 'Jesus, Sohn von Christus', 'Jesus aus Christus'], w: 'So steht es im Buch (S. 68).' },
+        { q: 'Was ist der Name „Jesus Christus“ deshalb schon?', a: ['ein urchristliches Glaubensbekenntnis', 'ein Gebet aus dem Mittelalter', 'ein Ortsname'], w: 'Wer ihn ausspricht, bekennt: Jesus ist der Gesalbte.' },
+        { t: 'match', q: 'Was steckt im Namen? Ordne zu:', pairs: [['Jesus', 'das Menschliche (historischer Jesus von Nazareth)'], ['Christus', 'das Göttliche']] },
+        { t: 'type', q: 'Christus bedeutet „der …“?', ans: ['Gesalbte', 'gesalbte'], w: 'Christus = der Gesalbte.' }] },
+    { id: 'r-bilder', t: 'Vier Jesus-Bilder (S. 68)', learn: [
+      '<b>Matthias Grünewald: Kreuzigung</b> (Tauberbischofsheimer Altar, <b>1523/24</b>): Jesus hängt <b>leidend</b> am Kreuz, mit Dornenkrone und Schild <b>INRI</b>. Links <b>Maria</b> (trauernd), rechts <b>Johannes</b> (betend). Dunkler Hintergrund – es geht um <b>Leid und Tod</b>.',
+      '<b>Dieric Bouts: Auferstehung</b> (<b>1450/60</b>): Jesus steigt im <b>roten Mantel</b> aus dem Grab, man sieht seine Wunden, er segnet. Ein <b>Engel</b> steht dabei, die <b>Wächter</b> liegen erschrocken oder schlafend am Boden. Hier geht es um <b>Sieg über den Tod</b>.',
+      '<b>Georg Baselitz: Der Tanz ums Kreuz</b> (<b>1983</b>): ein <b>modernes</b> Bild mit kräftigen, groben Farbflächen – nicht naturgetreu gemalt. <b>Christliches Grabmal aus dem frühen Christentum</b>: die <b>älteste</b> der vier Darstellungen.',
+      '<b>Zeitliche Reihenfolge</b>: frühchristliches Grabmal → Bouts (1450/60) → Grünewald (1523/24) → Baselitz (1983). <b>Gemeinsam</b>: Alle zeigen Jesus bzw. das Kreuz. <b>Unterschiede</b>: Leid (Kreuzigung) oder Sieg (Auferstehung), naturgetreu oder modern/abstrakt, und je nach Zeit ein anderer Stil.'],
+      qs: [
+        { q: 'Wer malte die Kreuzigung des Tauberbischofsheimer Altars?', a: ['Matthias Grünewald', 'Dieric Bouts', 'Georg Baselitz'], w: '1523/24.' },
+        { q: 'Was zeigt das Bild von Dieric Bouts?', a: ['die Auferstehung', 'die Kreuzigung', 'das Abendmahl'], w: 'Jesus steigt aus dem Grab, 1450/60.' },
+        { q: 'Welches der Bilder ist das jüngste?', a: ['Baselitz: Der Tanz ums Kreuz (1983)', 'Grünewald: Kreuzigung', 'Bouts: Auferstehung'], w: '1983 = 20. Jahrhundert.' },
+        { q: 'Welche Darstellung ist die älteste?', a: ['das frühchristliche Grabmal', 'Bouts: Auferstehung', 'Grünewald: Kreuzigung'], w: 'Aus der Zeit des frühen Christentums.' },
+        { q: 'Wer steht bei Grünewald links und rechts unter dem Kreuz?', a: ['Maria und Johannes', 'Petrus und Paulus', 'zwei Soldaten'], w: 'Maria trauert, Johannes betet.' },
+        { q: 'Was bedeutet das Schild INRI?', a: ['Jesus von Nazareth, König der Juden', 'Im Namen Gottes', 'Jesus ist Gottes Sohn'], w: 'Lateinisch: Iesus Nazarenus Rex Iudaeorum.' },
+        { q: 'Welcher Unterschied passt zwischen Grünewald und Bouts?', a: ['Leid am Kreuz – Sieg über den Tod', 'alt – modern', 'bunt – schwarz-weiß'], w: 'Kreuzigung gegen Auferstehung.' },
+        { t: 'order', sep: ' → ', q: 'Ordne die Darstellungen nach ihrer Entstehungszeit (älteste zuerst):', seq: ['Christliches Grabmal (frühes Christentum)', 'Dieric Bouts: Auferstehung (1450/60)', 'Matthias Grünewald: Kreuzigung (1523/24)', 'Georg Baselitz: Der Tanz ums Kreuz (1983)'] },
+        { t: 'match', q: 'Ordne Künstler und Jahr zu:', pairs: [['Bouts', '1450/60'], ['Grünewald', '1523/24'], ['Baselitz', '1983']] }] },
+    { id: 'r-kreuzweg', t: 'Kreuzweg – Geteiltes Leid ist halbes Leid (S. 70)', learn: [
+      'In vielen <b>katholischen Kirchen</b> gibt es einen <b>Kreuzweg</b>: An mehreren Orten im Kirchenraum hängen Bilder der <b>Leidensgeschichte Jesu</b> (Stationen). In der <b>Passionszeit</b> (vor Ostern) geht man sie nacheinander ab.',
+      'Dabei denkt man an das <b>Leiden Jesu</b> und an das <b>Leid der Menschen heute</b>. Weil Jesus als <b>Mensch</b> gelitten hat, kann er unseren Schmerz <b>verstehen</b>. Weil er zugleich <b>Gott</b> ist, kann man sich an ihn wenden und um <b>Beistand</b> bitten.',
+      'Die Bilder im Buch zeigen Jesus neben Menschen von heute: <b>Trauer am Grab</b> (A), <b>Gefängnis</b> (B), <b>Krankheit im Krankenhaus</b> (C), <b>Leben im Rollstuhl</b> (D), <b>Mobbing/Ausgrenzung</b> (E). Botschaft: <b>Geteiltes Leid ist halbes Leid</b> – niemand ist mit seinem Leid allein.',
+      '<b>Reihenfolge der Leidensgeschichte</b>: Einzug in Jerusalem → letztes Abendmahl → Verhaftung in Gethsemane → Verhör beim Hohepriester → Urteil durch Pilatus → verspottet und geschlagen → Kreuz tragen nach Golgatha, Zusammenbruch → Simon von Kyrene trägt das Kreuz → ans Kreuz genagelt → Soldaten losen um die Kleider → Jesus stirbt → Grablegung im Felsengrab → das Grab ist leer → der Auferstandene begegnet Menschen. (Verspottet wurde Jesus schon beim Hohepriester und noch einmal von den Soldaten nach dem Urteil.)'],
+      qs: [
+        { q: 'Was ist ein Kreuzweg?', a: ['Bilder der Leidensgeschichte Jesu, die man nacheinander abgeht', 'ein Wanderweg zu einem Kloster', 'ein Gebet zu Weihnachten'], w: 'Stationen im Kirchenraum.' },
+        { q: 'Wann geht man den Kreuzweg meistens?', a: ['in der Passionszeit vor Ostern', 'im Advent', 'an Pfingsten'], w: 'Passion = Leiden.' },
+        { q: 'Warum kann Jesus unser Leid verstehen?', a: ['Weil er als Mensch selbst sehr gelitten hat', 'Weil er nie gelitten hat', 'Weil er Priester war'], w: 'So steht es im Text S. 70.' },
+        { q: 'Warum darf man sich mit seinem Leid an Jesus wenden?', a: ['Weil er zugleich auch Gott ist', 'Weil er reich war', 'Weil er in Rom lebte'], w: 'Man kann ihn um Beistand bitten.' },
+        { q: 'Was bedeutet „Geteiltes Leid ist halbes Leid“?', a: ['Wer Leid mit jemandem teilt, trägt leichter daran', 'Leid wird halbiert, wenn man es verschweigt', 'Nur die Hälfte der Menschen leidet'], w: 'Nicht allein sein macht es leichter.' },
+        { q: 'Wo wurde Jesus verhaftet?', a: ['im Garten Gethsemane', 'in Nazareth', 'auf Golgatha'], w: 'Station M.' },
+        { q: 'Wer verurteilte Jesus zum Tod?', a: ['Pontius Pilatus', 'der Hohepriester', 'Herodes'], w: 'Der römische Statthalter.' },
+        { q: 'Wer half Jesus, das Kreuz zu tragen?', a: ['Simon von Kyrene', 'Petrus', 'Johannes'], w: 'Station L.' },
+        { q: 'Wie heißt der Hügel der Kreuzigung?', a: ['Golgatha', 'Sinai', 'Ölberg'], w: 'Station G.' },
+        { t: 'order', sep: ' → ', q: 'Ordne den Anfang der Leidensgeschichte:', seq: ['Jesus zieht mit seinen Jüngern in Jerusalem ein (K)', 'Jesus feiert das letzte Abendmahl (F)', 'Jesus wird im Garten Gethsemane verhaftet (M)', 'Jesus wird im Haus des Hohepriesters verhört (J)', 'Pontius Pilatus verurteilt Jesus zum Tode (H)', 'Jesus wird verspottet und geschlagen (D)', 'Jesus trägt sein Kreuz nach Golgatha und bricht zusammen (G)'] },
+        { t: 'order', sep: ' → ', q: 'Ordne das Ende der Leidensgeschichte:', seq: ['Simon von Kyrene trägt für Jesus das Kreuz (L)', 'Jesus wird ans Kreuz genagelt (I)', 'Die Soldaten losen um seine Kleider (A)', 'Jesus stirbt am Kreuz (C)', 'Der Leichnam wird ins Felsengrab gelegt (N)', 'Das Grab ist leer (B)', 'Der Auferstandene begegnet Menschen (E)'] },
+        { t: 'type', q: 'Wie heißt der Garten, in dem Jesus verhaftet wurde?', ans: ['Gethsemane', 'Getsemani', 'Gethsemani'], w: 'Garten Gethsemane am Ölberg.' }] },
     { id: 'r-mensch', t: 'Menschlicher und göttlicher Jesus', learn: [
       '<b>Menschlicher (historischer) Jesus</b>: lebte etwa <b>4 v. Chr. bis 30 n. Chr.</b>, war <b>Jude</b>, wuchs in <b>Nazareth</b> auf, Mutter <b>Maria</b>, Beruf wie Josef Bauhandwerker/Zimmermann. Er zog als <b>Wanderprediger</b> durch Galiläa, hatte Jünger und wurde unter <b>Pontius Pilatus gekreuzigt</b>. Auch nichtchristliche Schreiber (z. B. <b>Tacitus, Flavius Josephus</b>) erwähnen ihn.',
       '<b>Göttlicher Jesus</b> (Glaube): Christen bekennen Jesus als <b>Sohn Gottes</b>. Dazu gehören <b>Wunder</b>, die <b>Auferstehung</b> an Ostern, Vergebung der Sünden und die Lehre vom <b>Reich Gottes</b>.',
@@ -44,7 +82,22 @@ const UNITS = [
         { q: 'Wie heißt ihr bekanntes Visionsbuch?', a: ['Scivias', 'Bibel', 'Confessiones'], w: '„Wisse die Wege“.' },
         { q: 'Was hatte Hildegard schon als Kind?', a: ['Visionen', 'eine eigene Schule', 'ein Kloster'], w: 'Sie sah Bilder von Gott.' },
         { q: 'Wofür ist sie außerdem bekannt?', a: ['Heilkunde, Musik, Naturkunde', 'Erfindung des Buchdrucks', 'Reformation'], w: 'Sie war sehr vielseitig.' },
-        { t: 'order', q: 'Bring den Lebenslauf in die richtige Reihenfolge:', seq: ['1098 Geburt in Bermersheim', 'als Kind ins Kloster Disibodenberg', '1136 Leiterin der Frauen', '1141 Beginn von „Scivias“', 'um 1150 Kloster Rupertsberg', '1179 Tod'] }] },
+        { t: 'order', sep: ' → ', q: 'Bring den Lebenslauf in die richtige Reihenfolge:', seq: ['1098 Geburt in Bermersheim', 'als Kind ins Kloster Disibodenberg', '1136 Leiterin der Frauen', '1141 Beginn von „Scivias“', 'um 1150 Kloster Rupertsberg', '1179 Tod'] }] },
+    { id: 'r-hildbild', t: 'Bilder und Texte zu Hildegard (S. 131)', learn: [
+      'Lösung zu S. 131 Nr. 1 (Bild → Text): <b>1 → d</b> Eltern bringen die <b>Achtjährige</b> ins Kloster · <b>2 → h</b> als 12-Jährige mit <b>Jutta von Sponheim</b> · <b>3 → a</b> pflanzt <b>Heilkräuter</b> · <b>4 → g</b> schreibt <b>Briefe</b>.',
+      '<b>5 → c</b> singt mit Mitschwestern ihre <b>Kompositionen</b> · <b>6 → j</b> empfängt <b>Visionen</b> (das große runde Bild) · <b>7 → e</b> <b>Papst Eugen III.</b> erlaubt die Verbreitung ihrer Visionen · <b>8 → i</b> trifft <b>Kaiser Friedrich Barbarossa</b>.',
+      '<b>9 → f</b> Abschied von ihrer Freundin <b>Richardis</b> (reitet weg) · <b>10 → l</b> baut ein eigenes Kloster auf dem <b>Rupertsberg</b> · <b>11 → b</b> <b>predigt</b> in Kirchen · <b>12 → k</b> auf dem <b>Sterbebett</b>.',
+      '<b>Spiritualität und Zähneputzen</b> (Nr. 2): Für Hildegard gehören <b>Körper und Seele zusammen</b>. Wer gut für seinen Körper sorgt (Gesundheit, Heilkräuter, Ernährung), sorgt auch für seine Seele. Und wie Zähneputzen braucht der Glaube <b>tägliche Pflege</b> – Gebet und Stille als feste Gewohnheit, nicht nur ab und zu.'],
+      qs: [
+        { t: 'match', q: 'Bild → Text (Teil 1):', pairs: [['Bild 1: Eltern mit Kind an der Klostertür', 'd: als Achtjährige ins Kloster gebracht'], ['Bild 2: Mädchen liest mit einer Nonne', 'h: als 12-Jährige mit Jutta von Sponheim'], ['Bild 3: Nonne pflanzt im Garten', 'a: pflanzt Heilkräuter an'], ['Bild 4: Nonne am Schreibpult mit Schriftrollen', 'g: schreibt Briefe']] },
+        { t: 'match', q: 'Bild → Text (Teil 2):', pairs: [['Bild 5: drei Nonnen mit Notenblättern', 'c: singt ihre Kompositionen'], ['Bild 6: Nonne vor großem runden Bild', 'j: empfängt Visionen'], ['Bild 7: Mann auf Thron mit Kreuz', 'e: Papst Eugen III. erlaubt die Visionen'], ['Bild 8: Mann mit Krone', 'i: trifft Kaiser Barbarossa']] },
+        { t: 'match', q: 'Bild → Text (Teil 3):', pairs: [['Bild 9: Reiterin zieht weg, Nonnen winken', 'f: Abschied von Richardis'], ['Bild 10: Klostergebäude mit zwei Türmen', 'l: Kloster auf dem Rupertsberg'], ['Bild 11: Nonne spricht von der Kanzel', 'b: verkündet das Wort Gottes'], ['Bild 12: Nonne im Bett, andere beten', 'k: auf dem Sterbebett']] },
+        { q: 'Wie hieß Hildegards Mentorin im Kloster?', a: ['Jutta von Sponheim', 'Richardis', 'Maria von Wedemeyer'], w: 'Bild 2 / Text h.' },
+        { q: 'Welcher Papst erlaubte die Verbreitung ihrer Visionen?', a: ['Eugen III.', 'Gregor I.', 'Leo X.'], w: 'Bild 7 / Text e.' },
+        { q: 'Welchen Kaiser traf Hildegard?', a: ['Friedrich Barbarossa', 'Karl den Großen', 'Otto den Großen'], w: 'Bild 8 / Text i.' },
+        { q: 'Von wem musste sich Hildegard verabschieden?', a: ['von ihrer Freundin Richardis', 'von Jutta von Sponheim', 'vom Papst'], w: 'Bild 9 / Text f.' },
+        { q: 'Was hat Spiritualität mit Zähneputzen zu tun – im Sinne Hildegards?', a: ['Körper und Seele gehören zusammen und brauchen tägliche Pflege', 'Gar nichts, das eine ist Glaube, das andere Hygiene', 'Man soll beim Zähneputzen beten, sonst gilt es nicht'], w: 'Ganzheitlich: Leib und Seele, jeden Tag.' },
+        { t: 'type', q: 'Wie heißt der Berg bei Bingen, auf dem Hildegard ihr eigenes Kloster baute?', ans: ['Rupertsberg'], w: 'Text l.' }] },
   ] },
   { name: 'Kirche im Nationalsozialismus', short: 'Kirche im NS', color: '#c2417f', lessons: [
     { id: 'r-dc', t: 'Deutsche Christen', learn: [
@@ -66,6 +119,40 @@ const UNITS = [
         { q: 'Wer gründete den Pfarrernotbund?', a: ['Martin Niemöller', 'Ludwig Müller', 'Adolf Hitler'], w: '1933, gegen den Arierparagraphen.' },
         { q: 'Was ist der Kern der Barmer Erklärung?', a: ['Allein Jesus Christus ist Gottes Wort', 'Der Führer ist Gottes Wort', 'Die Kirche gehört dem Staat'], w: 'Nicht Staat oder Führer.' },
         { t: 'match', q: 'Ordne zu:', pairs: [['Arierparagraph', 'keine Pfarrer jüdischer Herkunft'], ['Barmer Erklärung', '1934, Karl Barth'], ['Ludwig Müller', 'Reichsbischof'], ['Martin Niemöller', 'Pfarrernotbund']] }] },
+    { id: 'r-bonhleben', t: 'Lebenslauf Dietrich Bonhoeffer (S. 132)', learn: [
+      '<b>1906</b> (4. Februar) geboren in <b>Breslau</b> · <b>1912</b> Umzug nach <b>Berlin</b> · <b>1923</b> Abitur, Theologiestudium in <b>Tübingen</b> · <b>1924–1930</b> Studium und Arbeit in <b>Rom, Barcelona, New York und Berlin</b>, wird <b>Doktor und Professor</b> der Theologie.',
+      '<b>1931</b> Dozent und Hilfsprediger in Berlin · <b>1933</b> nach Hitlers Machtantritt: Aufbau einer <b>kirchlichen Opposition</b>; ab <b>Oktober 1933</b> Pfarrer in <b>London</b> · <b>1935</b> zurück, Leiter des <b>illegalen Predigerseminars der Bekennenden Kirche</b> in <b>Finkenwalde</b> bei Stettin.',
+      '<b>1936</b> Lehrerlaubnis an der Universität entzogen · <b>1937</b> Gestapo schließt das Seminar → Arbeit im <b>Untergrund</b> · <b>Sommer 1939</b> Reise nach <b>New York</b>, nach <b>sechs Wochen</b> zurück: In Sicherheit leben, während Familie und Freunde in Gefahr sind, war ihm <b>unerträglich</b>.',
+      '<b>1940</b> im <b>Widerstand</b>, <b>Redeverbot</b> · <b>1941</b> Verbot zu drucken und zu veröffentlichen – er hält sich nicht daran und arbeitet mit dem Ziel, <b>Hitler zu ermorden</b> · <b>Januar 1943</b> Verlobung mit <b>Maria von Wedemeyer</b> (Briefe aus der Haft), <b>April 1943</b> von der <b>Gestapo verhaftet</b> · <b>9. April 1945</b> im <b>KZ Flossenbürg</b> erhängt, wenige Tage vor Kriegsende.',
+      '<b>Bekennende Kirche</b> (Infokasten): Oppositionsbewegung in der evangelischen Kirche gegen die <b>„Deutschen Christen“</b>, die mit den Nationalsozialisten sympathisierten. Trotz Drohungen und Verfolgung blieb sie im Widerstand. Führende Vertreter: <b>Bonhoeffer, Martin Niemöller, Karl Barth</b>.'],
+      qs: [
+        { q: 'Wo wurde Bonhoeffer geboren?', a: ['in Breslau', 'in Berlin', 'in Tübingen'], w: 'Am 4. Februar 1906.' },
+        { q: 'Was studierte Bonhoeffer?', a: ['Theologie', 'Medizin', 'Jura'], w: 'Ab 1923 in Tübingen.' },
+        { q: 'Wo war Bonhoeffer ab Oktober 1933 Pfarrer?', a: ['in London', 'in New York', 'in Rom'], w: 'Danach 1935 zurück nach Deutschland.' },
+        { q: 'Was leitete Bonhoeffer ab 1935 in Finkenwalde?', a: ['das illegale Predigerseminar der Bekennenden Kirche', 'ein Gefängnis', 'eine Zeitung der Deutschen Christen'], w: '1937 von der Gestapo geschlossen.' },
+        { q: 'Warum kam Bonhoeffer 1939 schon nach sechs Wochen aus New York zurück?', a: ['Er wollte nicht in Sicherheit leben, während Familie und Freunde in Gefahr waren', 'Er bekam kein Visum mehr', 'Er wurde ausgewiesen'], w: 'Das war ihm „unerträglich“.' },
+        { q: 'Was wurde Bonhoeffer 1940 und 1941 verboten?', a: ['öffentlich zu reden und etwas zu veröffentlichen', 'zu heiraten', 'Deutschland zu verlassen'], w: '1940 Redeverbot, 1941 Druckverbot.' },
+        { q: 'Mit wem verlobte sich Bonhoeffer 1943?', a: ['Maria von Wedemeyer', 'Jutta von Sponheim', 'Richardis'], w: 'Er schrieb ihr viele Briefe aus der Haft.' },
+        { q: 'Wann wurde Bonhoeffer verhaftet?', a: ['April 1943', 'Januar 1933', 'Mai 1945'], w: 'Von der Gestapo.' },
+        { q: 'Wo wurde Bonhoeffer erhängt?', a: ['im KZ Flossenbürg', 'in Berlin-Tegel', 'in Auschwitz'], w: 'Am 9. April 1945.' },
+        { q: 'Gegen wen richtete sich die Bekennende Kirche innerhalb der evangelischen Kirche?', a: ['gegen die „Deutschen Christen“', 'gegen die katholische Kirche', 'gegen Karl Barth'], w: 'Die Deutschen Christen sympathisierten mit dem NS.' },
+        { t: 'order', sep: ' → ', q: 'Bring Bonhoeffers Leben in die richtige Reihenfolge:', seq: ['1906 Geburt in Breslau', '1912 Umzug nach Berlin', '1923 Abitur, Theologiestudium', '1933 Pfarrer in London', '1935 Predigerseminar Finkenwalde', '1939 sechs Wochen in New York', '1943 Verlobung und Verhaftung', '1945 im KZ Flossenbürg erhängt'] },
+        { t: 'match', q: 'Jahr → Ereignis:', pairs: [['1936', 'Lehrerlaubnis entzogen'], ['1937', 'Gestapo schließt das Seminar'], ['1940', 'Redeverbot'], ['1941', 'Druckverbot']] },
+        { t: 'type', q: 'In welchem KZ wurde Bonhoeffer ermordet?', ans: ['Flossenbürg', 'Flossenburg', 'KZ Flossenbürg'], w: '9. April 1945.' }] },
+    { id: 'r-steuer', t: 'Das Bild vom Steuerrad (S. 133)', learn: [
+      'Im Gefängnishof <b>Berlin-Tegel</b> fragte ein Mitgefangener, wie Bonhoeffer als <b>Christ und Theologe</b> am Widerstand und sogar an der Planung von Hitlers Ermordung teilnehmen kann. Bonhoeffer antwortete mit einem <b>Bild</b>:',
+      '„Wenn ein <b>betrunkener Autofahrer</b> mit hoher Geschwindigkeit den Kurfürstendamm hinunterrast, kann es nicht die einzige und wichtigste Aufgabe eines Pfarrers sein, die Opfer zu beerdigen und die Angehörigen zu trösten. Viel wichtiger ist es, dem Betrunkenen <b>das Steuerrad zu entreißen</b>.“',
+      '<b>Übersetzung (Tabelle)</b>: betrunkener Autofahrer = <b>Adolf Hitler</b> · rast den Kurfürstendamm hinunter, Unfall mit vielen Opfern = Hitler führt Deutschland in <b>Krieg und Völkermord</b>, Millionen Menschen sterben · nicht die wichtigste Aufgabe des Pfarrers, Opfer zu beerdigen und Angehörige zu trösten = die Kirche darf <b>nicht nur hinterher helfen und trösten</b> · dem Betrunkenen das Steuerrad entreißen = <b>Hitler stoppen und entmachten</b>, notfalls durch ein <b>Attentat</b>.',
+      '<b>Warum Widerstand?</b> (Nr. 2): Er wollte weitere Opfer verhindern – Nächstenliebe heißt für ihn, Unschuldige zu <b>schützen</b>, nicht nur zu trösten. Wer zuschaut, macht sich <b>mitschuldig</b>. <b>Heute</b> (Nr. 3): z. B. jemanden betrunken nicht Auto fahren lassen, bei <b>Mobbing</b> eingreifen statt nur danach zu trösten, Gewalt melden/stoppen, sich gegen <b>Diktaturen und Unrecht</b> einsetzen.'],
+      qs: [
+        { t: 'match', q: '„Übersetze“ das Bild:', pairs: [['betrunkener Autofahrer', 'Adolf Hitler'], ['rast los, Unfall mit vielen Opfern', 'Krieg und Völkermord, Millionen Tote'], ['Opfer beerdigen, Angehörige trösten', 'Kirche hilft nur hinterher'], ['Steuerrad entreißen', 'Hitler stoppen, notfalls töten']] },
+        { q: 'Wo erzählte Bonhoeffer das Bild vom Steuerrad?', a: ['im Gefängnishof Berlin-Tegel', 'in einer Predigt in London', 'im KZ Flossenbürg'], w: 'Bei einem Rundgang, ein Mitgefangener fragte ihn.' },
+        { q: 'Für wen steht der betrunkene Autofahrer?', a: ['Adolf Hitler', 'die Kirche', 'die Opfer'], w: 'Er „fährt“ Deutschland in den Abgrund.' },
+        { q: 'Was meint „das Steuerrad entreißen“?', a: ['Hitler aufhalten und entmachten', 'selbst Auto fahren lernen', 'die Opfer trösten'], w: 'Das Unrecht stoppen, bevor es weitere Opfer gibt.' },
+        { q: 'Was ist laut Bonhoeffer NICHT die wichtigste Aufgabe?', a: ['nur die Opfer beerdigen und Angehörige trösten', 'Unrecht verhindern', 'Leben retten'], w: 'Trösten ist gut, aber nicht genug.' },
+        { q: 'Warum beteiligt sich Bonhoeffer am aktiven Widerstand?', a: ['um weitere Opfer zu verhindern', 'um selbst an die Macht zu kommen', 'weil er Krieg wollte'], w: 'Nächstenliebe: Unschuldige schützen.' },
+        { q: 'Welches Beispiel von heute passt zum „Steuerrad entreißen“?', a: ['bei Mobbing eingreifen, statt nur danach zu trösten', 'wegschauen, damit man keinen Ärger bekommt', 'erst helfen, wenn alles vorbei ist'], w: 'Rechtzeitig eingreifen.' },
+        { t: 'type', q: 'Welche Straße in Berlin kommt im Bild vor?', ans: ['Kurfürstendamm', 'Ku’damm', "Ku'damm", 'Kudamm'], w: 'Der betrunkene Fahrer rast den Kurfürstendamm hinunter.' }] },
     { id: 'r-bonh', t: 'Bonhoeffer und der Mordanschlag', learn: [
       '<b>Dietrich Bonhoeffer</b> (1906–1945), Pfarrer der Bekennenden Kirche, ging in den <b>Widerstand</b> und unterstützte Pläne, <b>Hitler zu töten</b>. Bekanntes Bild: Man muss <b>„dem Rad in die Speichen fallen“</b>, nicht nur die Opfer verbinden.',
       '<b>1943</b> verhaftet. Nach dem gescheiterten Anschlag vom <b>20. Juli 1944</b> (Stauffenberg) wurde er am <b>9. April 1945</b> im KZ <b>Flossenbürg</b> hingerichtet.',
