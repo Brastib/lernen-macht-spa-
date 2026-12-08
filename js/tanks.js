@@ -2022,6 +2022,7 @@ export function battle(fx, cfg) {
       if (r > 0) wetBlast(cx, cy, r);
       const leg = legT > 0 && r > 0 && !w.heal;
       booms.push({ x: cx, y: cy, r: leg ? r * 1.35 : r, t: 0, c: w.c, ring: w.k === 'ring', big: r > 70 || leg, leg: leg ? legC : null });
+      if (leg) legBlast(cx, cy, r, opt);
       if (leg) { shake = Math.max(shake, 24); if (!legHit) { legHit = true; flash = Math.max(flash, 0.55); legSlow = 0.45; } for (let k = 0; k < 30; k++) { const q = R() * Math.PI * 2, sp = 300 + R() * 600; parts.push({ x: cx, y: cy, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 150, t: 0, life: 0.5 + R() * 0.5, kind: 'spark', c: k % 3 ? legC : '#ffffff', r: 2.4 }); } }
       if (r > 0) { for (let k = 0; k < 8 + r / 5; k++) { const a = -Math.PI * R(), sp = 120 + R() * 380 * Math.min(1.6, r / 50); parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.7 + R() * 0.8, kind: 'ember', r: 1.5 + R() * 2 }); } for (let k = 0; k < 2 + r / 25; k++) parts.push({ x: cx + (R() - 0.5) * r * 0.6, y: cy - R() * r * 0.4, vx: wind * 14 + (R() - 0.5) * 20, vy: -18 - R() * 26, t: 0, life: 2.4 + R() * 1.4, kind: 'smoke', r: r * 0.18 + R() * 10 }); if (!opt.noCarve) { scorches.push({ x: cx, y: cy, r }); if (scorches.length > 40) scorches.shift(); } }
       debris(cx, cy, Math.round(6 + r / 6)); smoke(cx, cy, Math.round(3 + r / 14));
@@ -2256,6 +2257,22 @@ export function battle(fx, cfg) {
     const mk = (x0, y0, vx, vy, w, o, ex = {}) => ({ x: x0, y: y0, vx, vy, w, o, trail: [], age: 0, mode: 'fly', hops: w.hops || 0, ...ex });
     // Legendäre Waffen: Wucht beim Abschuss und Einschlag (Zeitlupe, Wackeln, Lichtblitz in Waffenfarbe)
     let legT = 0, legC = '#ffd84d', legHit = false, legSlow = 0;
+    // Legendärer Einschlag: Druckwellen, Feuerpilz, Nachbeben-Explosionen, Erdbrocken (nur Optik + etwas größerer Krater, Schaden bleibt gleich)
+    function legBlast(cx, cy, r, opt) {
+      const first = !legHit, rr = Math.min(r, 160);
+      shake = Math.max(shake, first ? 36 : 22); flash = Math.max(flash, first ? 0.8 : 0.35); if (first) legSlow = 0.75;
+      const M = first ? 1 : 0.35;   // weitere Einschläge derselben Waffe (z. B. Kometen) etwas kleiner, damit es nicht ruckelt
+      for (let k = 0; k < (first ? 3 : 1); k++) fxLater(() => booms.push({ x: cx, y: cy, r: rr * (1.7 + k * 0.75), t: 0, c: legC, ring: true, big: true, leg: k ? legC : '#ffffff' }), k * 110);
+      if (!opt.noCarve && r > 20) carve(cx, cy, r * 1.15);
+      gasBlob(cx, cy - rr * 0.2, rr * 0.75, GASF, 0.55, 26, 40);   // Feuerball
+      if (first) for (let k = 0; k < 5; k++) gasBlob(cx + (R() - 0.5) * rr * 0.4, cy - rr * (0.5 + k * 0.28), rr * 0.28, GASF, 0.5, 20, 30);   // Feuersäule
+      if (first) gasBlob(cx, cy - rr * 1.9, rr * 0.75, GASS, 0.6, 260, 200);   // Pilz-Wolke oben
+      for (let k = 0; k < (first ? 6 : 2); k++) fxLater(() => { const a = R() * Math.PI * 2, d = rr * (0.6 + R() * 0.9), bx = cx + Math.cos(a) * d, by = cy - Math.abs(Math.sin(a)) * d * 0.8;
+        booms.push({ x: bx, y: by, r: rr * (0.3 + R() * 0.2), t: 0, c: k % 2 ? legC : '#ffd25a', big: true }); shake = Math.max(shake, 12); debris(bx, by, 6, 0.6);
+        for (let j = 0; j < 10; j++) { const q = R() * Math.PI * 2, sp = 200 + R() * 400; parts.push({ x: bx, y: by, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 100, t: 0, life: 0.4 + R() * 0.3, kind: 'spark', c: j % 2 ? legC : '#fff1a8', r: 2 }); } }, 160 + k * 120 + R() * 80);
+      for (let k = 0; k < 46 * M; k++) { const a = -Math.PI * (0.08 + 0.84 * R()), sp = 380 + R() * 700; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 160, t: 0, life: 1.1 + R() * 0.9, kind: 'chunk', r: 2.5 + R() * 4.5, rot: R() * 6, c: k % 3 ? soilCols[0] : soilCols[1] }); }
+      for (let k = 0; k < 40 * M; k++) { const a = R() * Math.PI * 2, sp = 500 + R() * 700; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.35 + R() * 0.3, kind: 'spark', c: k % 3 ? legC : '#ffffff', r: 3 }); }
+    }
     function shoot() {
       const t = cur(), w = W[t.w];
       if ((!(t.ammo[t.w] > 0) || dashGone(t, t.w)) && mode.id !== 'lotto') return;
