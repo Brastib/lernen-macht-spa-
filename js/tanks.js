@@ -3796,6 +3796,8 @@ export function battle(fx, cfg) {
     function frame(tm) {
       if (fx.signal.aborted) return;
       if (spkDirty) spikeFix();
+      // wer im eigenen Zug stirbt (z. B. in Lava verbrannt) oder wenn nur noch einer übrig ist: Zug sauber beenden, Spielende prüfen
+      if (phase === 'aim' && !over && !solo && T.length) { const c = cur(); if ((c && c.dead) || (!scoreMode && !mode.waves && !mode.castle && !fk && !ctf && teamsAlive().length <= 1)) { phase = 'settle'; cpuDrive = null; syncCtrl(); later(nextTurn, 1000); } }
       if (grainsOn && typeof NCH !== 'undefined') { wakeRR = (wakeRR + 1) % (NCH * 8); if (wakeRR % 8 === 0) gNext[wakeRR / 8] = 1; }   // ab und zu jeden Abschnitt kurz wecken: liegengebliebene Sandtürmchen rutschen ab
       if (!plantsDone) { plantsDone = true; for (let id = 0; id < G.length; id++) if (G[id] === PLANT) G[id] = 0; plantsToCells(); }
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
