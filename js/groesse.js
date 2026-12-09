@@ -1,6 +1,6 @@
 // Größen-Duell: Bauwerke, Berge, Tiere und Fahrzeuge nach Höhe vergleichen und schätzen.
 // Bilder: mit fal.ai erzeugt (Flux + Hintergrund entfernt), liegen als WebP in img/groesse/.
-// Allein „Höher oder tiefer?“: so viele richtige am Stück wie möglich. Allein „Schätzen“: 8 Runden, bis 800 Punkte.
+// Allein „Größer oder kleiner?“: so viele richtige am Stück wie möglich. Allein „Schätzen“: 8 Runden, bis 800 Punkte.
 // Zu zweit: beide schätzen dieselben 6 Dinge (nacheinander, der andere schaut weg), wer näher dran ist, holt die Runde.
 import { h } from './ui.js';
 import { turnCard } from './sketch.js';
@@ -21,13 +21,16 @@ const O = [
   ['uluru', 'Uluru (über der Ebene)', 348, 'Australien', 0], ['merdeka', 'Merdeka 118', 679, 'Kuala Lumpur', 0], ['commerz', 'Commerzbank-Tower', 259, 'Frankfurt', 0],
   ['space', 'Space Needle', 184, 'Seattle', 0], ['atomium', 'Atomium', 102, 'Brüssel', 0], ['hermann', 'Hermannsdenkmal', 53, 'Teutoburger Wald', 0],
   ['voelker', 'Völkerschlachtdenkmal', 91, 'Leipzig', 0], ['shanghai', 'Shanghai Tower', 632, 'Shanghai', 0],
+  ['mensch', 'Mensch', 1.75, 'zum Vergleich', 0], ['katze', 'Katze (Schulterhöhe)', 0.25, 'zum Vergleich', 0], ['haus', 'Einfamilienhaus', 10, 'zum Vergleich', 0],
+  ['mond', 'Mond (Durchmesser)', 3474000, 'Weltall', 0], ['erde', 'Erde (Durchmesser)', 12742000, 'Weltall', 0], ['jupiter', 'Jupiter (Durchmesser)', 139820000, 'Weltall', 0], ['sonne', 'Sonne (Durchmesser)', 1392700000, 'Weltall', 0],
+  ['jaeger', 'Raumjäger (Länge)', 18, 'ausgedacht', 0], ['frachter', 'Raumfrachter (Länge)', 350, 'ausgedacht', 0], ['station', 'Raumstation-Turm', 900, 'ausgedacht', 0], ['kreuzer', 'Sternenkreuzer (Länge)', 2400, 'ausgedacht', 0],
 ].map(([id, name, m, where]) => ({ id, name, m, where, src: `img/groesse/${id}.webp` }));
 // Höhen über dem Meer bei Bergen: Gipfelhöhe über Meeresspiegel
 const MOUNT = new Set(['everest', 'zugspitze', 'matterhorn', 'kili', 'fuji', 'katzenbuckel']);
 
 const R = () => Math.random();
 const pick = (a) => a[(R() * a.length) | 0];
-const fmtM = (m) => (m < 10 ? String(m).replace('.', ',') : Math.round(m).toLocaleString('de-DE')) + ' m';
+const fmtM = (m) => (m >= 100000 ? Math.round(m / 1000).toLocaleString('de-DE') + ' km' : (m < 10 ? String(m).replace('.', ',') : Math.round(m).toLocaleString('de-DE')) + ' m');
 const img = (o) => { const i = new Image(); i.src = o.src; return i; };
 const IMG = new Map();
 const imgOf = (o) => { if (!IMG.has(o.id)) IMG.set(o.id, img(o)); return IMG.get(o.id); };
@@ -103,16 +106,16 @@ async function higherLower(fx) {
   let a = pick(O.filter((o) => o.m > 20 && o.m < 1000)), streak = 0; const used = new Set([a.id]);
   for (;;) {
     const b = nextPair(a, used, streak); used.add(b.id); if (used.size > O.length - 3) used.clear();
-    const msg = h('div.gr-msg'), up = h('button.gr-up', { text: '▲ Höher' }), down = h('button.gr-down', { text: '▼ Tiefer' });
+    const msg = h('div.gr-msg'), up = h('button.gr-up', { text: '▲ Größer' }), down = h('button.gr-down', { text: '▼ Kleiner' });
     const cb = card(b, false);
-    const box = h('div.gr', null, h('div.gr-top', null, h('span', { text: 'Höher oder tiefer?' }), h('span', null, 'Serie: ', h('b', { text: String(streak) }))),
-      h('div.gr-cards', null, card(a, true), cb), h('div.gr-q', { text: `Ist ${b.name} höher oder tiefer als ${a.name}?` }), h('div.gr-btns', null, up, down), msg);
+    const box = h('div.gr', null, h('div.gr-top', null, h('span', { text: 'Größer oder kleiner?' }), h('span', null, 'Serie: ', h('b', { text: String(streak) }))),
+      h('div.gr-cards', null, card(a, true), cb), h('div.gr-q', { text: `Ist ${b.name} größer oder kleiner als ${a.name}?` }), h('div.gr-btns', null, up, down), msg);
     fx.stage.replaceChildren(box);
     const ans = await new Promise((res) => { up.onclick = () => res(1); down.onclick = () => res(-1); fx.signal.addEventListener('abort', () => res(0), { once: true }); });
     if (!ans) return null;
     const ok = ans === Math.sign(b.m - a.m);
     cb.querySelector('.gr-h').textContent = fmtM(b.m);
-    const f = b.m / a.m, rel = f >= 1 ? `${f.toFixed(1).replace('.', ',')}× so hoch wie` : `${(1 / f).toFixed(1).replace('.', ',')}× kleiner als`;
+    const f = b.m / a.m, rel = f >= 1 ? `${f < 100 ? f.toFixed(1).replace('.', ',') : Math.round(f).toLocaleString('de-DE')}× so groß wie` : `${1 / f < 100 ? (1 / f).toFixed(1).replace('.', ',') : Math.round(1 / f).toLocaleString('de-DE')}× kleiner als`;
     msg.className = 'gr-msg ' + (ok ? 'ok' : 'bad'); msg.textContent = (ok ? 'Richtig! ' : 'Leider falsch. ') + `${b.name} ist ${rel} ${a.name}.` + (MOUNT.has(b.id) ? ' (Gipfel über dem Meer)' : '');
     const cv = h('canvas.gr-scale'), go = h('button.gr-go', { text: ok ? 'Weiter' : 'Ergebnis' });
     box.classList.add('rev'); msg.remove(); box.querySelector('.gr-btns').replaceWith(msg, cv, h('div.gr-btns', null, go)); drawScale(cv, [a, b]);
@@ -153,7 +156,7 @@ function reveal(fx, o, guesses, title) {
   return wait(fx, go);
 }
 async function estimateSolo(fx) {
-  const list = [...O].sort(() => R() - 0.5).slice(0, 8); let sum = 0;
+  const list = O.filter((o) => o.m >= 2 && o.m <= 10000).sort(() => R() - 0.5).slice(0, 8); let sum = 0;
   for (let k = 0; k < list.length; k++) {
     const o = list[k], g = await estimate(fx, o, `Schätzen · ${k + 1}/8`, `${sum} Punkte`);
     if (g == null) return null;
@@ -166,7 +169,7 @@ async function estimateSolo(fx) {
 export function groesseSolo(fx, A) {
   css();
   return new Promise((res) => {
-    const b1 = h('button.gr-mode', null, h('b', { text: '▲▼ Höher oder tiefer?' }), h('small', { text: 'Was ist höher? So viele richtige am Stück wie möglich.' }));
+    const b1 = h('button.gr-mode', null, h('b', { text: '▲▼ Größer oder kleiner?' }), h('small', { text: 'Was ist größer? So viele richtige am Stück wie möglich.' }));
     const b2 = h('button.gr-mode', null, h('b', { text: '📏 Schätzen' }), h('small', { text: '8 Dinge, Höhe in Metern schätzen. Bis 100 Punkte pro Runde.' }));
     fx.stage.replaceChildren(h('div.gr', null, h('div.gr-q', { text: 'Größen-Duell' }), h('div.gr-solo', null, b1, b2)));
     b1.onclick = () => higherLower(fx).then((r) => res(r && { score: r.score, mode: 'hl' }));
@@ -180,7 +183,7 @@ export function groesse(fx, A, B) {
   css();
   if (!B) return groesseSolo(fx, A);
   return (async () => {
-    const list = [...O].sort(() => R() - 0.5).slice(0, 6); const sc = [0, 0], pts = [0, 0];
+    const list = O.filter((o) => o.m >= 2 && o.m <= 10000).sort(() => R() - 0.5).slice(0, 6); const sc = [0, 0], pts = [0, 0];
     for (let k = 0; k < list.length; k++) {
       const o = list[k], gs = [];
       for (const [i, p, q] of [[0, A, B], [1, B, A]]) {
@@ -194,6 +197,65 @@ export function groesse(fx, A, B) {
     const w = sc[0] > sc[1] ? 0 : sc[1] > sc[0] ? 1 : pts[0] > pts[1] ? 0 : pts[1] > pts[0] ? 1 : null;
     return { w, detail: `Runden ${sc[0]} : ${sc[1]} · Punkte ${pts[0]} : ${pts[1]}` };
   })();
+}
+// ---------- Größen-Show: alles nebeneinander, rein- und rauszoomen wie in den TikTok-Größenvergleichen ----------
+export function groesseShow(fx) {
+  css();
+  return new Promise((res) => {
+    const list = [...O].sort((a, b) => a.m - b.m);
+    const cv = h('canvas', { style: 'position:absolute;inset:0;width:100%;height:100%;touch-action:none' });
+    const rng = h('input', { type: 'range', min: 0, max: 1000, value: 0, style: 'flex:1' });
+    const play = h('button.gr-go', { text: '▶ Abspielen', style: 'height:44px;padding:0 16px;border-radius:14px;border:0;color:#fff;font:800 16px var(--font)' });
+    const info = h('div', { style: 'position:absolute;left:12px;right:12px;top:10px;text-align:center;font:800 20px var(--font);color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none' });
+    const bar = h('div', { style: 'position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.85);border-radius:16px;padding:8px 12px;box-shadow:0 2px 10px rgba(0,0,0,.12)' },
+      h('b', { text: '−', style: 'font:800 22px var(--font)' }), rng, h('b', { text: '+', style: 'font:800 22px var(--font)' }), play);
+    const wrap = h('div', { style: 'position:relative;width:100%;height:100%;min-height:60vh;background:linear-gradient(#0b1630,#22406e 45%,#9cc7ef 75%,#d9ecff)' }, cv, info, bar);
+    fx.stage.replaceChildren(wrap);
+    // Platz in Metern: jedes Ding so breit wie es ist, mit Abstand
+    const ims = list.map(imgOf); let xs = [];
+    const layout = () => { let x = 0; xs = list.map((o, k) => { const im = ims[k], ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.6, w = o.m * ar; const c = x + w / 2; x += w + o.m * 0.25; return { c, w }; }); };
+    layout(); ims.forEach((im) => im.complete || im.addEventListener('load', layout, { once: true }));
+    // Zoom: Regler 0..1000 → sichtbare Höhe von 1 m bis 4 Mio. km (logarithmisch)
+    const LO = Math.log(0.6), HI = Math.log(list[list.length - 1].m * 1.6);
+    let z = 0, zt = 0, auto = false, raf = 0, last = 0, cam = 0;
+    const viewH = (v) => Math.exp(LO + (HI - LO) * v / 1000);
+    const setZ = (v) => { zt = Math.max(0, Math.min(1000, v)); rng.value = zt; };
+    rng.oninput = () => { auto = false; play.textContent = '▶ Abspielen'; setZ(+rng.value); };
+    play.onclick = () => { auto = !auto; if (auto && zt >= 999) { z = zt = 0; } play.textContent = auto ? '⏸ Pause' : '▶ Abspielen'; };
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); auto = false; play.textContent = '▶ Abspielen'; setZ(zt + e.deltaY * 0.6); }, { passive: false });
+    const pts = new Map(); let pinch0 = 0, z0 = 0;
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = zt; } });
+    cv.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId); const dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); auto = false; setZ(z0 - Math.log(d / pinch0) / (HI - LO) * 1000); } else { auto = false; setZ(zt + dy * 1.2); } play.textContent = auto ? '⏸ Pause' : '▶ Abspielen'; });
+    const up = (e) => pts.delete(e.pointerId); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    const loop = (t) => {
+      if (fx.signal.aborted) return; raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
+      if (auto) { setZ(zt + dt * 22); if (zt >= 1000) { auto = false; play.textContent = '↺ Nochmal'; } }
+      z += (zt - z) * Math.min(1, dt * 8);
+      const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+      if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+      const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+      const vh = viewH(z), s = (H * 0.72) / vh, ground = H * 0.84;
+      // Fokus: das größte Ding, das noch ganz ins Bild passt
+      let f = 0; for (let k = 0; k < list.length; k++) if (list[k].m <= vh * 0.85) f = k;
+      const g = Math.min(list.length - 1, f + 1), la = Math.log(list[f].m), lb = Math.log(list[g].m), tt = g === f ? 0 : Math.max(0, Math.min(1, (Math.log(vh * 0.85) - la) / (lb - la)));
+      const target = xs[f] ? xs[f].c + (xs[g].c - xs[f].c) * tt * tt : 0; cam += (target - cam) * Math.min(1, dt * 6);
+      if (tt > 0.6) f = g;
+      x.fillStyle = '#5d7a4a'; x.fillRect(0, ground, W, H - ground);
+      x.textAlign = 'center';
+      list.forEach((o, k) => {
+        const hh = o.m * s; if (hh < 1.5) return; const sx = W / 2 + (xs[k].c - cam) * s, ww = xs[k].w * s;
+        if (sx + ww / 2 < -50 || sx - ww / 2 > W + 50 || hh > H * 40) return;
+        const im = ims[k]; if (im.complete && im.naturalWidth) x.drawImage(im, sx - ww / 2, ground - hh, ww, hh);
+        if (hh > 26 && hh < H * 1.2) { x.font = `800 ${k === f ? 15 : 12}px system-ui`; x.fillStyle = k === f ? '#fff' : 'rgba(255,255,255,.85)'; x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 3; const ty = Math.max(16, ground - hh - 10);
+          x.strokeText(o.name, sx, ty - 14); x.fillText(o.name, sx, ty - 14); x.strokeText(fmtM(o.m), sx, ty); x.fillText(fmtM(o.m), sx, ty); }
+      });
+      const o = list[f]; info.textContent = `${o.name} · ${fmtM(o.m)}`;
+    };
+    raf = requestAnimationFrame(loop);
+    fx.signal.addEventListener('abort', () => { cancelAnimationFrame(raf); res(null); }, { once: true });
+  });
 }
 export const groesseHL = (fx) => { css(); return higherLower(fx); };
 export const groesseEst = (fx) => { css(); return estimateSolo(fx); };
