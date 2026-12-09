@@ -125,43 +125,118 @@ async function higherLower(fx) {
   }
 }
 
-// eine Schätzung: Regler (logarithmisch 1 m – 10 km) oder Zahl tippen
-function estimate(fx, o, title, sub) {
+// ---------- Schätzen: schöne Bühne, große Zahl, Stepper; Auflösung mit „Geister-Bild“ in deiner Tipp-Größe ----------
+function css2() {
+  if (document.getElementById('gr-css2')) return;
+  const s = document.createElement('style'); s.id = 'gr-css2';
+  s.textContent = `
+  .ge { max-width:720px; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:12px; width:100%; box-sizing:border-box; max-height:100%; overflow-y:auto; }
+  .ge-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .ge-dots { display:flex; gap:6px; } .ge-dots i { width:10px; height:10px; border-radius:50%; background:var(--line); } .ge-dots i.done { background:#7a4fd6; } .ge-dots i.now { background:#7a4fd6; box-shadow:0 0 0 4px rgba(122,79,214,.25); }
+  .ge-pts { font:800 16px var(--font); color:var(--ink); background:var(--surface); border-radius:999px; padding:6px 12px; box-shadow:0 0 0 1px var(--line); }
+  .ge-hero { position:relative; border-radius:24px; overflow:hidden; height:min(40vh,320px); background:radial-gradient(ellipse at 50% 30%, #4b6fb8 0%, #22325e 55%, #141c36 100%); display:flex; align-items:flex-end; justify-content:center; }
+  .ge-hero::after { content:''; position:absolute; left:10%; right:10%; bottom:16px; height:26px; border-radius:50%; background:radial-gradient(rgba(0,0,0,.45), transparent 70%); }
+  .ge-hero img { position:relative; z-index:1; max-height:86%; max-width:80%; object-fit:contain; margin-bottom:24px; filter:drop-shadow(0 10px 18px rgba(0,0,0,.45)); animation:gepop .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes gepop { from { transform:translateY(30px) scale(.85); opacity:0 } to { transform:none; opacity:1 } }
+  .ge-name { position:absolute; left:0; right:0; top:14px; text-align:center; z-index:2; color:#fff; font:800 24px var(--font); text-shadow:0 2px 8px rgba(0,0,0,.5); }
+  .ge-name small { display:inline-block; margin-top:6px; font:700 13px var(--font); background:rgba(255,255,255,.18); padding:3px 10px; border-radius:999px; }
+  .ge-q { text-align:center; font:700 16px var(--font); color:var(--muted); }
+  .ge-num { display:flex; align-items:center; justify-content:center; gap:10px; }
+  .ge-num button { width:52px; height:52px; border-radius:16px; border:0; background:var(--surface); box-shadow:0 0 0 1px var(--line), 0 3px 0 var(--line); font:800 20px var(--font); color:var(--ink); cursor:pointer; }
+  .ge-num label { display:flex; align-items:baseline; gap:6px; background:var(--surface); border-radius:18px; padding:6px 16px; box-shadow:0 0 0 2px #7a4fd6; }
+  .ge-num input { width:150px; border:0; background:transparent; font:800 40px var(--font); color:var(--ink); text-align:right; outline:none; }
+  .ge-num span { font:800 22px var(--font); color:var(--muted); }
+  .ge-range { -webkit-appearance:none; appearance:none; width:100%; height:14px; border-radius:999px; background:linear-gradient(90deg,#9be7c4,#7fb2ff 40%,#b28cff 75%,#ff8fb1); outline:none; }
+  .ge-range::-webkit-slider-thumb { -webkit-appearance:none; width:30px; height:30px; border-radius:50%; background:#fff; box-shadow:0 0 0 4px #7a4fd6, 0 4px 10px rgba(0,0,0,.25); cursor:pointer; }
+  .ge-range::-moz-range-thumb { width:30px; height:30px; border-radius:50%; background:#fff; border:4px solid #7a4fd6; }
+  .ge-marks { display:flex; justify-content:space-between; font:700 12px var(--font); color:var(--muted); margin-top:-4px; padding:0 4px; }
+  .ge-chips { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .ge-chips button { border:0; border-radius:999px; padding:7px 14px; background:var(--surface); box-shadow:0 0 0 1px var(--line); font:700 14px var(--font); color:var(--ink); cursor:pointer; }
+  .ge-go { height:60px; border-radius:18px; border:0; background:#7a4fd6; color:#fff; font:800 20px var(--font); cursor:pointer; box-shadow:0 4px 0 #5a35a8; }
+  .ge-go:active { transform:translateY(3px); box-shadow:0 1px 0 #5a35a8; }
+  .ge-res { display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; }
+  .ge-big { font:800 34px var(--font); color:var(--ink); }
+  .ge-badge { font:800 22px var(--font); color:#fff; border-radius:16px; padding:8px 16px; animation:gepop .4s cubic-bezier(.2,1.4,.4,1); }
+  .ge-who { text-align:center; font:700 16px var(--font); color:var(--ink); }
+  .ge-cv { width:100%; height:min(40vh,330px); border-radius:22px; }`;
+  document.head.append(s);
+}
+const dots = (k, n) => h('div.ge-dots', null, ...Array.from({ length: n }, (_, i) => h('i' + (i < k ? '.done' : i === k ? '.now' : ''))));
+// eine Schätzung: großer Zahlen-Eingabe, Stepper, Regler (logarithmisch 1 m – 10 km), Schnell-Knöpfe
+function estimate(fx, o, title, sub, k = 0, n = 0) {
+  css2();
   return new Promise((res) => {
-    const toM = (v) => Math.round(10 ** (v / 1000 * 4) * 10) / 10, toV = (m) => Math.log10(Math.max(1, m)) / 4 * 1000;
+    const toM = (v) => { const m = 10 ** (v / 1000 * 4); return m < 10 ? Math.round(m * 10) / 10 : m < 100 ? Math.round(m) : m < 1000 ? Math.round(m / 5) * 5 : Math.round(m / 50) * 50; };
+    const toV = (m) => Math.log10(Math.max(1, m)) / 4 * 1000;
     let m = 100;
-    const num = h('input', { type: 'number', inputmode: 'decimal', min: 1, max: 10000, value: m });
-    const rng = h('input', { type: 'range', min: 0, max: 1000, value: toV(m) });
-    rng.oninput = () => { m = toM(+rng.value); num.value = m >= 10 ? Math.round(m) : m; };
-    num.oninput = () => { const v = parseFloat(String(num.value).replace(',', '.')); if (v > 0) { m = v; rng.value = toV(v); } };
-    const go = h('button.gr-go', { text: 'Tipp abgeben' });
+    const num = h('input', { type: 'text', inputmode: 'decimal', value: '100', 'aria-label': 'Höhe in Metern' });
+    const rng = h('input.ge-range', { type: 'range', min: 0, max: 1000, value: toV(m) });
+    const show = () => { num.value = String(m).replace('.', ','); rng.value = toV(m); };
+    rng.oninput = () => { m = toM(+rng.value); num.value = String(m).replace('.', ','); };
+    num.oninput = () => { const v = parseFloat(String(num.value).replace(/\./g, '').replace(',', '.')); if (v > 0) { m = v; rng.value = toV(v); } };
+    num.onfocus = () => num.select();
+    const step = (f) => { m = Math.max(1, Math.min(10000, toM(toV(m * f)))); show(); };
+    const go = h('button.ge-go', { text: 'Tipp abgeben ✓' });
     num.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
     go.onclick = () => res(Math.max(0.5, Math.min(20000, m)));
     fx.signal.addEventListener('abort', () => res(null), { once: true });
-    fx.stage.replaceChildren(h('div.gr', null, h('div.gr-top', null, h('span', { text: title }), h('span', { text: sub || '' })),
-      h('div.gr-cards', { style: 'grid-template-columns:1fr' }, card(o, false)),
-      h('div.gr-q', { text: `Wie hoch ist ${o.name}?` + (MOUNT.has(o.id) ? ' (Gipfel über dem Meer)' : '') }),
-      h('div.gr-est', null, rng, h('div.num', null, num, h('span', { text: 'm' }))), h('div.gr-btns', null, go)));
+    fx.stage.replaceChildren(h('div.ge', null,
+      h('div.ge-head', null, n ? dots(k, n) : h('b', { text: title }), h('span.ge-pts', { text: sub || title })),
+      h('div.ge-hero', null, h('div.ge-name', null, o.name, h('br'), h('small', { text: o.where })), h('img', { src: o.src, alt: o.name })),
+      h('div.ge-q', { text: 'Wie hoch ist das? ' + (MOUNT.has(o.id) ? '(Gipfel über dem Meer)' : '') }),
+      h('div.ge-num', null, h('button', { text: '÷2', on: { click: () => step(0.5) } }), h('button', { text: '−', on: { click: () => step(0.85) } }),
+        h('label', null, num, h('span', { text: 'm' })), h('button', { text: '+', on: { click: () => step(1.18) } }), h('button', { text: '×2', on: { click: () => step(2) } })),
+      rng, h('div.ge-marks', null, h('span', { text: '1 m' }), h('span', { text: '10 m' }), h('span', { text: '100 m' }), h('span', { text: '1 km' }), h('span', { text: '10 km' })),
+      go));
   });
 }
 const points = (g, t) => Math.max(0, Math.round(100 * (1 - Math.abs(Math.log(g / t)) / Math.log(3))));   // genau = 100, Faktor 3 daneben = 0
-function reveal(fx, o, guesses, title) {
-  const cv = h('canvas.gr-scale'), go = h('button.gr-go', { text: 'Weiter' }), ref = O.find((q) => q.id === (o.m > 200 ? 'eiffel' : o.m > 30 ? 'liberty' : 'bus'));
-  const items = ref && ref !== o ? [ref, o] : [o];
-  fx.stage.replaceChildren(h('div.gr', null, h('div.gr-top', null, h('span', { text: title }), h('b', { text: fmtM(o.m) })),
-    h('div.gr-q', { text: `${o.name}: ${fmtM(o.m)}` }), cv,
-    ...guesses.map(([who, g, p]) => h('div.gr-msg' + (p >= 70 ? '.ok' : p < 30 ? '.bad' : ''), { text: `${who ? who + ': ' : 'Dein Tipp: '}${fmtM(g)} → ${p} Punkte` })),
-    h('div.gr-btns', null, go)));
-  drawScale(cv, items, guesses.length === 1 ? guesses[0][1] : null);
+const badge = (p) => h('span.ge-badge', { text: `+${p}`, style: `background:${p >= 80 ? '#1f9a4c' : p >= 50 ? '#d8a31a' : p >= 20 ? '#e07f1f' : '#d9452f'}` });
+// Auflösung: echtes Bild + halbdurchsichtiges „Geister-Bild“ in Tipp-Größe, Himmel, Wolken, Boden
+function drawEst(cv, o, guesses) {
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  cv.width = W * dpr; cv.height = H * dpr; const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const sky = x.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#6fa8ff'); sky.addColorStop(0.75, '#cfe5ff'); x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(255,255,255,.45)'; for (const [cx, cy, r] of [[0.18, 0.16, 18], [0.24, 0.14, 24], [0.3, 0.17, 16], [0.72, 0.1, 20], [0.79, 0.12, 26]]) { x.beginPath(); x.arc(cx * W, cy * H, r, 0, 7); x.fill(); }
+  const ground = H * 0.86, top = 30, L = 58, maxM = Math.max(o.m, ...guesses.map((g) => g[1])), px = (ground - top) / maxM;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => maxM / s <= 5) || 5000;
+  x.font = '700 12px system-ui'; x.textBaseline = 'middle';
+  for (let m = step; m <= maxM * 1.001; m += step) { const y = ground - m * px; x.strokeStyle = 'rgba(20,40,80,.16)'; x.setLineDash([4, 6]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - 8, y); x.stroke(); x.setLineDash([]); x.fillStyle = 'rgba(20,40,80,.65)'; x.textAlign = 'right'; x.fillText(fmtM(m), L - 6, y); }
+  x.fillStyle = '#7fbf69'; x.fillRect(0, ground, W, H - ground); x.fillStyle = '#6aa857'; x.fillRect(0, ground, W, 4);
+  const im = imgOf(o), ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.5;
+  const cols = ['#7a4fd6', '#e0573f'], list = [...guesses.map((g, i) => ({ m: g[1], ghost: true, c: cols[i % 2], who: g[0] || 'Dein Tipp' })), { m: o.m, ghost: false, c: '#13213a', who: 'Echt' }];
+  const slot = (W - L - 10) / list.length;
+  list.forEach((it, k) => {
+    const hh = Math.max(3, it.m * px); let ww = hh * ar; if (ww > slot * 0.9) ww = slot * 0.9; const cx = L + 4 + slot * (k + 0.5);
+    if (im.complete && im.naturalWidth) { x.save(); x.globalAlpha = it.ghost ? 0.38 : 1; x.drawImage(im, cx - ww / 2, ground - hh, ww, hh); x.restore(); }
+    if (it.ghost) { x.strokeStyle = it.c; x.lineWidth = 2.5; x.setLineDash([7, 5]); x.strokeRect(cx - ww / 2, ground - hh, ww, hh); x.setLineDash([]); }
+    x.textAlign = 'center'; x.font = '800 13px system-ui'; const ty = Math.max(14, ground - hh - 22);
+    x.fillStyle = it.ghost ? it.c : '#13213a'; x.fillText(it.who, cx, ty); x.font = '800 15px system-ui'; x.fillText(fmtM(it.m), cx, ty + 15);
+  });
+  if (!im.complete && !im._w2) { im._w2 = 1; im.addEventListener('load', () => drawEst(cv, o, guesses), { once: true }); }
+}
+function reveal(fx, o, guesses, title, k = 0, n = 0, sum = '') {
+  css2();
+  const cv = h('canvas.ge-cv'), go = h('button.ge-go', { text: 'Weiter →' }), big = h('span.ge-big', { text: '0 m' });
+  fx.stage.replaceChildren(h('div.ge', null,
+    h('div.ge-head', null, n ? dots(k + 1, n) : h('b', { text: title }), h('span.ge-pts', { text: sum || title })),
+    h('div.ge-res', null, h('b', { text: o.name + ':', style: 'font:800 22px var(--font);color:var(--ink)' }), big),
+    cv,
+    ...guesses.map(([who, g, p]) => h('div.ge-res', null, h('span.ge-who', { text: `${who ? who + ': ' : 'Dein Tipp: '}${fmtM(g)}` }), badge(p))),
+    go));
+  // Zahl hochzählen
+  const t0 = performance.now(), tick = (t) => { const f = Math.min(1, (t - t0) / 700), e = 1 - (1 - f) ** 3; big.textContent = fmtM(f < 1 ? Math.round(o.m * e * 10) / 10 : o.m); if (f < 1 && !fx.signal.aborted) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  requestAnimationFrame(() => drawEst(cv, o, guesses.map(([w, g]) => [w, g])));
   return wait(fx, go);
 }
 async function estimateSolo(fx) {
   const list = O.filter((o) => o.m >= 2 && o.m <= 10000).sort(() => R() - 0.5).slice(0, 8); let sum = 0;
   for (let k = 0; k < list.length; k++) {
-    const o = list[k], g = await estimate(fx, o, `Schätzen · ${k + 1}/8`, `${sum} Punkte`);
+    const o = list[k], g = await estimate(fx, o, `Schätzen · ${k + 1}/8`, `${sum} Punkte`, k, list.length);
     if (g == null) return null;
     const p = points(g, o.m); sum += p;
-    if (!await reveal(fx, o, [['', g, p]], `Schätzen · ${k + 1}/8`)) return null;
+    if (!await reveal(fx, o, [['', g, p]], `Schätzen · ${k + 1}/8`, k, list.length, `${sum} Punkte`)) return null;
   }
   return { score: sum };
 }
@@ -188,11 +263,11 @@ export function groesse(fx, A, B) {
       const o = list[k], gs = [];
       for (const [i, p, q] of [[0, A, B], [1, B, A]]) {
         if (!await turnCard(fx, p, `${p.name} schätzt`, `${q.name} schaut weg. Runde ${k + 1} von 6.`, 'Los', 'ruler')) return null;
-        const g = await estimate(fx, o, `${p.name} · Runde ${k + 1}/6`, `${sc[0]} : ${sc[1]}`); if (g == null) return null; gs[i] = g;
+        const g = await estimate(fx, o, `${p.name} · Runde ${k + 1}/6`, `${p.name} · ${sc[0]} : ${sc[1]}`, k, list.length); if (g == null) return null; gs[i] = g;
       }
       const p0 = points(gs[0], o.m), p1 = points(gs[1], o.m), d0 = Math.abs(Math.log(gs[0] / o.m)), d1 = Math.abs(Math.log(gs[1] / o.m));
       pts[0] += p0; pts[1] += p1; if (d0 < d1) sc[0]++; else if (d1 < d0) sc[1]++;
-      if (!await reveal(fx, o, [[A.name, gs[0], p0], [B.name, gs[1], p1]], `Runde ${k + 1}/6 · ${sc[0]} : ${sc[1]}`)) return null;
+      if (!await reveal(fx, o, [[A.name, gs[0], p0], [B.name, gs[1], p1]], `Runde ${k + 1}/6`, k, list.length, `${A.name} ${sc[0]} : ${sc[1]} ${B.name}`)) return null;
     }
     const w = sc[0] > sc[1] ? 0 : sc[1] > sc[0] ? 1 : pts[0] > pts[1] ? 0 : pts[1] > pts[0] ? 1 : null;
     return { w, detail: `Runden ${sc[0]} : ${sc[1]} · Punkte ${pts[0]} : ${pts[1]}` };
