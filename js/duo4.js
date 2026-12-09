@@ -186,6 +186,17 @@ export function kniffel(fx, A, B) {
   const P = [A, B], sc = [{}, {}];
   return new Promise((resolve) => {
     let cur = 0, dice = [1, 2, 3, 4, 5], hold = [false, false, false, false, false], rolls = 0;
+    // Geheim-Glück: Taste ^ (oder lange auf „… ist dran“ drücken) schaltet für den, der gerade dran ist, Glück an/aus
+    const luck = [false, false];
+    const toggleLuck = () => { luck[cur] = !luck[cur]; if (navigator.vibrate) navigator.vibrate(luck[cur] ? [10, 40, 10] : 10); render(); };
+    const onKey = (e) => { if (e.key === '^' || e.code === 'Backquote' || (e.key === 'Dead' && e.code === 'Backquote')) toggleLuck(); };
+    document.addEventListener('keydown', onKey); fx.signal.addEventListener('abort', () => document.removeEventListener('keydown', onKey), { once: true });
+    const luckyRoll = () => {
+      const base = dice.filter((_, i) => hold[i] && rolls > 0), pool = base.length ? base : dice, cnt = {};
+      pool.forEach((v) => { cnt[v] = (cnt[v] || 0) + 1; });
+      const target = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || b - a)[0];
+      for (let i = 0; i < 5; i++) if (!hold[i] || rolls === 0) dice[i] = Math.random() < (rolls === 0 ? 0.4 : 0.6) ? target : 1 + Math.floor(Math.random() * 6);
+    };
     const wrap = h('div.kn');
     fx.stage.replaceChildren(wrap);
     fx.signal.addEventListener('abort', () => resolve(null), { once: true });
@@ -195,11 +206,13 @@ export function kniffel(fx, A, B) {
       const dl = h('div.knrow', null, ...dice.map((v, i) => h('div.knd' + (hold[i] ? '.hold' : '') + (anim && !hold[i] ? '.roll' : ''), { on: { click: () => { if (rolls > 0 && rolls < 3) { hold[i] = !hold[i]; render(); } } } },
         ...Array.from({ length: 9 }, (_, k) => h('i' + (rolls > 0 && PIPS[v].includes(k) ? '.on' : ''))))));
       const rollB = h('button.btn.primary', { text: rolls === 0 ? 'Würfeln' : rolls < 3 ? `Nochmal würfeln (${3 - rolls} übrig)` : 'Keine Würfe mehr – Feld wählen', disabled: rolls >= 3, on: { click: () => {
-        for (let i = 0; i < 5; i++) if (!hold[i] || rolls === 0) dice[i] = 1 + Math.floor(Math.random() * 6);
+        if (luck[cur]) luckyRoll(); else for (let i = 0; i < 5; i++) if (!hold[i] || rolls === 0) dice[i] = 1 + Math.floor(Math.random() * 6);
         if (rolls === 0) hold = [false, false, false, false, false];
         rolls++; render(true);
       } } });
-      const left = h('div.kndice', null, h('div.knturn', { style: { color: p.color }, text: `${p.name} ist dran` }), dl, rollB,
+      const turnEl = h('div.knturn', { style: { color: p.color }, text: `${p.name} ist dran${luck[cur] ? ' ·' : ''}` });   // der Punkt verrät nur dem Eingeweihten das Glück
+      let lp = 0; turnEl.addEventListener('pointerdown', () => { lp = setTimeout(toggleLuck, 700); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => turnEl.addEventListener(ev, () => clearTimeout(lp)));
+      const left = h('div.kndice', null, turnEl, dl, rollB,
         h('p.knhint', { text: rolls === 0 ? 'Würfeln, dann Würfel antippen zum Behalten.' : 'Würfel antippen = behalten. Rechts ein Feld antippen = eintragen.' }));
       const tab = h('table.kntab', null, h('tr', null, h('th', { text: '' }), ...P.map((q) => h('th', { style: { color: q.color }, text: q.name }))));
       const row = ([key, name, fn]) => h('tr', null, h('td', { text: name }), ...P.map((q, i) => {
