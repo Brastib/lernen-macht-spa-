@@ -96,6 +96,7 @@ export function pool(fx, A, B) {
     const updLead = () => { const l = lead[turn]; leadEl.textContent = `${Math.round(l * 100)} %`; leadEl.parentElement.classList.toggle('low', l < 0.35); sharpBtn.classList.toggle('glow', l < 0.35); };
     function shoot() {
       if (moving || over || sharpT > 0 || thrust > 0 || troll) return;
+      if (armed[turn] && !cue.in) { armed[turn] = false; shots++; hint.remove(); troll = { ph: 'roll', t: 0, sp: 110, a: ang, vict: turn }; return; }
       const l = lead[turn], blunt = l < 0.12;
       const wob = l < 0.35 ? (0.35 - l) * 0.3 * (R() * 2 - 1) : 0;   // stumpfe Mine: Stoß wird ungenau
       const sp = (0.12 + power * 0.88) * 1500 * (blunt ? 0.45 : 1), a = ang + wob;
@@ -112,13 +113,14 @@ export function pool(fx, A, B) {
       if (moving || over || sharpT > 0 || lead[turn] > 0.97) return;
       sharpT = 1.1; msg = 'Spitz, spitz …'; msgT = 1;
     }
-    // Troll (nur zu zweit): Taste ^ oder lange auf die Anzeige „… ist dran“ drücken, während der Gegner dran ist.
-    // Seine Weiße rollt langsam los, bleibt stehen, verlangt nach Wasser und stirbt: −10 Punkte für ihn. Jeder darf das einmal pro Spiel.
-    let troll = null; const trollUsed = [false, false];
+    // Troll (nur zu zweit): Taste ^ oder lange auf die Anzeige „… ist dran“ drücken, während DU dran bist (auch direkt nach deinem Stoß).
+    // Beim nächsten Stoß des Gegners rollt seine Weiße nur langsam los, bleibt stehen, verlangt nach Wasser und stirbt: −10 Punkte für ihn.
+    // Jeder darf das einmal pro Spiel.
+    let troll = null; const trollUsed = [false, false], armed = [false, false];
     const sayWater = () => { try { const u = new SpeechSynthesisUtterance('Ich brauche Wasser!'); u.lang = 'de-DE'; u.pitch = 1.6; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (er) { /* kein Ton */ } };
-    function startTroll() {
-      if (solo || troll || moving || over || cue.in || sharpT > 0 || trollUsed[1 - turn]) return;
-      trollUsed[1 - turn] = true; troll = { ph: 'roll', t: 0, sp: 110, a: ang, vict: turn, sx: cue.x, sy: cue.y };
+    function startTroll() {   // scharf stellen: trifft den nächsten Stoß des anderen Spielers
+      if (solo || over || trollUsed[turn]) return;
+      trollUsed[turn] = true; armed[1 - turn] = true; if (navigator.vibrate) navigator.vibrate([10, 40, 10]);
     }
     function trollStep(dt) {
       const T = troll; T.t += dt;
@@ -130,7 +132,7 @@ export function pool(fx, A, B) {
         if (T.t > 1.1) {
           pts[T.vict] -= 10; cue.x = 250; cue.y = BHT / 2; cue.vx = cue.vy = 0;
           while (balls.some((b) => b !== cue && !b.in && Math.hypot(b.x - cue.x, b.y - cue.y) < BRAD * 2.2)) cue.x -= BRAD * 2.2;
-          msg = 'Weißer Ball an Mangel an Wasser verstorben  −10 Punkte'; msgT = 3.2; troll = null; updHud();
+          msg = 'Weißer Ball an Mangel an Wasser verstorben  −10 Punkte'; msgT = 3.2; turn = 1 - T.vict; troll = null; updHud(); updLead();
         }
       }
     }
