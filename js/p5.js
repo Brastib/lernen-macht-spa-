@@ -95,7 +95,7 @@ export function pool(fx, A, B) {
     const endAim = () => { aim = null; }; C.cv.addEventListener('pointerup', endAim); C.cv.addEventListener('pointercancel', endAim);
     const updLead = () => { const l = lead[turn]; leadEl.textContent = `${Math.round(l * 100)} %`; leadEl.parentElement.classList.toggle('low', l < 0.35); sharpBtn.classList.toggle('glow', l < 0.35); };
     function shoot() {
-      if (moving || over || sharpT > 0 || thrust > 0) return;
+      if (moving || over || sharpT > 0 || thrust > 0 || troll) return;
       const l = lead[turn], blunt = l < 0.12;
       const wob = l < 0.35 ? (0.35 - l) * 0.3 * (R() * 2 - 1) : 0;   // stumpfe Mine: Stoß wird ungenau
       const sp = (0.12 + power * 0.88) * 1500 * (blunt ? 0.45 : 1), a = ang + wob;
@@ -112,7 +112,49 @@ export function pool(fx, A, B) {
       if (moving || over || sharpT > 0 || lead[turn] > 0.97) return;
       sharpT = 1.1; msg = 'Spitz, spitz …'; msgT = 1;
     }
-    const onKey = (e) => { if (e.code === 'ArrowLeft') ang -= 0.012; else if (e.code === 'ArrowRight') ang += 0.012; else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); shoot(); } };
+    // Troll (nur zu zweit): Taste ^ oder lange auf die Anzeige „… ist dran“ drücken, während der Gegner dran ist.
+    // Seine Weiße rollt langsam los, bleibt stehen, verlangt nach Wasser und stirbt: −10 Punkte für ihn. Jeder darf das einmal pro Spiel.
+    let troll = null; const trollUsed = [false, false];
+    const sayWater = () => { try { const u = new SpeechSynthesisUtterance('Ich brauche Wasser!'); u.lang = 'de-DE'; u.pitch = 1.6; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (er) { /* kein Ton */ } };
+    function startTroll() {
+      if (solo || troll || moving || over || cue.in || sharpT > 0 || trollUsed[1 - turn]) return;
+      trollUsed[1 - turn] = true; troll = { ph: 'roll', t: 0, sp: 110, a: ang, vict: turn, sx: cue.x, sy: cue.y };
+    }
+    function trollStep(dt) {
+      const T = troll; T.t += dt;
+      if (T.ph === 'roll') {
+        T.sp = Math.max(0, T.sp - 75 * dt); cue.x = Math.max(BRAD, Math.min(BWD - BRAD, cue.x + Math.cos(T.a) * T.sp * dt)); cue.y = Math.max(BRAD, Math.min(BHT - BRAD, cue.y + Math.sin(T.a) * T.sp * dt)); cue.rot += T.sp * dt / BRAD;
+        if (T.sp <= 0 || T.t > 1.8) { T.ph = 'talk'; T.t = 0; sayWater(); }
+      } else if (T.ph === 'talk') { if (T.t > 2.2) { T.ph = 'die'; T.t = 0; } }
+      else if (T.ph === 'die') {
+        if (T.t > 1.1) {
+          pts[T.vict] -= 10; cue.x = 250; cue.y = BHT / 2; cue.vx = cue.vy = 0;
+          while (balls.some((b) => b !== cue && !b.in && Math.hypot(b.x - cue.x, b.y - cue.y) < BRAD * 2.2)) cue.x -= BRAD * 2.2;
+          msg = 'Weißer Ball an Mangel an Wasser verstorben  −10 Punkte'; msgT = 3.2; troll = null; updHud();
+        }
+      }
+    }
+    function drawTroll() {
+      const T = troll; if (!T) return;
+      if (T.ph === 'talk') {   // Sprachnachricht-Blase über der Kugel
+        const bx = cue.x, by = cue.y - BRAD - 46, w = 250, hgt = 40;
+        x.fillStyle = '#dcf8c6'; x.strokeStyle = ink; x.lineWidth = 2; x.beginPath(); x.roundRect(bx - w / 2, by - hgt / 2, w, hgt, 14); x.fill(); x.stroke();
+        x.beginPath(); x.moveTo(bx - 8, by + hgt / 2); x.lineTo(bx, by + hgt / 2 + 12); x.lineTo(bx + 8, by + hgt / 2); x.fill();
+        x.fillStyle = '#128c7e'; x.beginPath(); x.arc(bx - w / 2 + 20, by, 10, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(bx - w / 2 + 16, by - 6); x.lineTo(bx - w / 2 + 26, by); x.lineTo(bx - w / 2 + 16, by + 6); x.fill();
+        x.fillStyle = '#1b2b22'; x.font = `800 17px ${FONT}`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('„Ich brauche, Wasser!!“', bx - w / 2 + 38, by + 1);
+        // Schweißtropfen
+        x.fillStyle = '#5aa9e6'; x.beginPath(); x.arc(cue.x + BRAD * 0.9, cue.y - BRAD * 0.6 + (T.t * 30 % 12), 3.5, 0, Math.PI * 2); x.fill();
+      } else if (T.ph === 'die') {   // Kugel wird grau, kippt, kleiner Geist steigt auf
+        const f = Math.min(1, T.t / 1.1);
+        x.save(); x.globalAlpha = 1 - f * 0.9; x.fillStyle = '#9a9a9a'; x.beginPath(); x.arc(cue.x, cue.y, BRAD * (1 - f * 0.3), 0, Math.PI * 2); x.fill(); x.restore();
+        x.save(); x.globalAlpha = 0.85 - f * 0.6; x.fillStyle = '#fff'; x.strokeStyle = ink; x.lineWidth = 1.5; const gy = cue.y - 20 - f * 60;
+        x.beginPath(); x.arc(cue.x, gy, 11, Math.PI, 0); x.lineTo(cue.x + 11, gy + 14); x.lineTo(cue.x + 4, gy + 10); x.lineTo(cue.x, gy + 15); x.lineTo(cue.x - 4, gy + 10); x.lineTo(cue.x - 11, gy + 14); x.closePath(); x.fill(); x.stroke();
+        x.fillStyle = ink; x.fillRect(cue.x - 5, gy - 2, 2.5, 3); x.fillRect(cue.x + 2.5, gy - 2, 2.5, 3); x.restore();
+        x.fillStyle = ink; x.font = `800 16px ${FONT}`; x.textAlign = 'center'; x.fillText('✝', cue.x, cue.y - BRAD - 8);
+      }
+    }
+    let lpT = 0; turnChip.addEventListener('pointerdown', () => { lpT = setTimeout(startTroll, 800); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => turnChip.addEventListener(ev, () => clearTimeout(lpT)));
+    const onKey = (e) => { if (e.key === '^' || e.code === 'Backquote') { startTroll(); return; } if (e.code === 'ArrowLeft') ang -= 0.012; else if (e.code === 'ArrowRight') ang += 0.012; else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); shoot(); } };
     document.addEventListener('keydown', onKey); fx.signal.addEventListener('abort', () => document.removeEventListener('keydown', onKey), { once: true });
     const cleanup = () => { cancelAnimationFrame(raf); C.ro.disconnect(); };
     fx.signal.addEventListener('abort', cleanup);
@@ -180,6 +222,7 @@ export function pool(fx, A, B) {
       if (fx.signal.aborted) return;
       const dt = Math.min(0.033, last ? (t - last) / 1000 : 0); last = t;
       if (moving) physics(dt);
+      if (troll) trollStep(dt);
       if (thrust > 0) thrust = Math.max(0, thrust - dt);
       if (sharpT > 0) {
         sharpT -= dt; const ux = Math.cos(ang), uy = Math.sin(ang);
@@ -201,7 +244,7 @@ export function pool(fx, A, B) {
       x.globalAlpha = 0.35; x.lineWidth = 1.5; pline(x, 250, 8, 250, BHT - 8, 5, 0.6); x.beginPath(); x.arc(250, BHT / 2, 70, Math.PI / 2, Math.PI * 1.5); x.stroke(); x.globalAlpha = 1;
       for (const [px, py] of POCKETS) { x.fillStyle = '#121418'; pcirc(x, px, py, PR, px + py, 0.08); x.fill(); x.strokeStyle = ink; x.lineWidth = 2; x.stroke(); }
       // Bleistift als Queue (keine Bahn-Vorschau, nur ein kurzer Richtungsstrich)
-      if (!moving && !over && !cue.in) {
+      if (!moving && !over && !cue.in && !troll) {
         const ux = Math.cos(ang), uy = Math.sin(ang);
         x.strokeStyle = P[turn].color; x.globalAlpha = 0.7; x.lineWidth = 2.5; x.setLineDash([3, 7]); x.lineCap = 'round';
         x.beginPath(); x.moveTo(cue.x + ux * (BRAD + 4), cue.y + uy * (BRAD + 4)); x.lineTo(cue.x + ux * (BRAD + 46), cue.y + uy * (BRAD + 46)); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
@@ -209,7 +252,8 @@ export function pool(fx, A, B) {
         drawPencil(x, cue.x - ux * (BRAD + back), cue.y - uy * (BRAD + back), ang, lead[turn], plen[turn], ink, sharpT > 0 ? Math.sin(t / 30) * 1.5 : 0);
       }
       shavings.forEach((q) => { x.save(); x.translate(q.x, q.y); x.rotate(q.r); x.globalAlpha = Math.max(0, 1 - q.t); x.fillStyle = '#e8c79a'; x.strokeStyle = '#c4462f'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, 6, 0, Math.PI); x.fill(); x.stroke(); x.restore(); });
-      balls.forEach(drawBall);
+      balls.forEach((b) => { if (!(troll && b === cue && troll.ph === 'die')) drawBall(b); });
+      drawTroll();
       x.setTransform(C.dpr, 0, 0, C.dpr, 0, 0);
       if (msgT > 0) { x.save(); x.globalAlpha = Math.min(1, msgT * 3); banner(x, C.cw, C.ch, dark, msg, 8); x.restore(); }
       raf = requestAnimationFrame(frame);
