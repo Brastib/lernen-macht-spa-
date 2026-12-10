@@ -181,6 +181,8 @@ const Q = {
   count: ['Anzahl', ['1']],
   gconst: ['Gravitationskonstante', ['N·m²/kg²']],
   planck: ['Planck-Konstante', ['J·s']],
+  latent: ['Spez. Wärme pro kg', ['J/kg', 'kJ/kg', 'MJ/kg']],
+  irr: ['Bestrahlungsstärke', ['W/m²', 'kW/m²']],
 };
 const CONV_Q = ['force', 'energy', 'power', 'pressure', 'speed', 'acc', 'len', 'mass', 'time', 'area', 'vol', 'dens', 'volt', 'amp', 'ohm', 'charge', 'freq', 'temp', 'momentum', 'shc', 'spring'];
 const qDims = (k) => parseUnit(Q[k][1][0]).d;
@@ -371,9 +373,14 @@ const FORMULAS = [
   ['Druck & Dichte', 'M', 'Schweredruck', 'p = ρ * g * h', { p: ['Druck', 'pressure'], 'ρ': ['Dichte', 'dens'], g, h: ['Tiefe', 'len'] }, 'Druck in einer Flüssigkeit'],
   ['Druck & Dichte', 'M', 'Auftriebskraft', 'F_A = ρ * g * V', { F_A: ['Auftriebskraft', 'force'], 'ρ': ['Dichte der Flüssigkeit', 'dens'], g, V: ['eingetauchtes Volumen', 'vol'] }, 'Archimedes'],
   ['Energie', 'M', 'Arbeit', 'W = F * s', { W: ['Arbeit', 'energy'], F: ['Kraft', 'force'], s: ['Weg', 'len'] }, 'Kraft in Wegrichtung'],
-  ['Energie', 'M', 'Lageenergie', 'E_pot = m * g * h', { E_pot: ['Lageenergie', 'energy'], m: ['Masse', 'mass'], g, h: ['Höhe', 'len'] }, ''],
+  ['Energie', 'M', 'Lageenergie (Fallenergie)', 'E_pot = m * g * h', { E_pot: ['Lage-/Fallenergie', 'energy'], m: ['Masse', 'mass'], g, h: ['Höhe', 'len'] }, 'Auch Höhenenergie. Beim Fallen wird sie zu Bewegungsenergie'],
+  ['Energie', 'M', 'Fallgeschwindigkeit', 'v^2 = 2 * g * h', { v: ['Geschwindigkeit unten', 'speed'], g, h: ['Fallhöhe', 'len'] }, 'Ohne Luftwiderstand: Fallenergie wird ganz zu Bewegungsenergie'],
   ['Energie', 'M', 'Bewegungsenergie', 'E_kin = 0.5 * m * v^2', { E_kin: ['Bewegungsenergie', 'energy'], m: ['Masse', 'mass'], v: ['Geschwindigkeit', 'speed'] }, ''],
-  ['Energie', 'M', 'Spannenergie', 'E_sp = 0.5 * D * s^2', { E_sp: ['Spannenergie', 'energy'], D: ['Federkonstante', 'spring'], s: ['Dehnung', 'len'] }, ''],
+  ['Energie', 'M', 'Spannenergie', 'E_sp = 0.5 * D * s^2', { E_sp: ['Spannenergie', 'energy'], D: ['Federkonstante', 'spring'], s: ['Dehnung', 'len'] }, 'Gespannte Feder, Bogen, Gummiband. Doppelte Dehnung = 4-fache Energie'],
+  ['Energie', 'M', 'Chemische Energie (Heizwert)', 'E = H * m', { E: ['chemische Energie', 'energy'], H: ['Heizwert', 'latent'], m: ['Masse', 'mass'] }, 'Benzin ≈ 43 MJ/kg, Holz ≈ 15 MJ/kg, Kohle ≈ 30 MJ/kg'],
+  ['Energie', 'M', 'Strahlungsenergie (Sonne)', 'E = S * A * t', { E: ['Strahlungsenergie', 'energy'], S: ['Bestrahlungsstärke', 'irr'], A: ['Fläche', 'area'], t: ['Zeit', 'time'] }, 'Sonne mittags im Sommer bis ≈ 1000 W/m²'],
+  ['Energie', 'M', 'Solarzelle', 'P_el = η * S * A', { P_el: ['elektrische Leistung', 'power'], 'η': ['Wirkungsgrad', 'ratio'], S: ['Bestrahlungsstärke', 'irr'], A: ['Fläche', 'area'] }, 'Strahlung → elektrische Energie, η meist 15–22 %'],
+  ['Energie', 'O', 'Kernenergie (Massendefekt)', 'E = Δm * c_0^2', { E: ['freiwerdende Energie', 'energy'], 'Δm': ['Massendefekt', 'mass'], c_0: ['Lichtgeschwindigkeit', 'speed', '2,998·10⁸', true] }, 'Einstein: Bei Kernspaltung und Kernfusion wird etwas Masse zu Energie'],
   ['Energie', 'M', 'Leistung', 'P = W / t', { P: ['Leistung', 'power'], W: ['Arbeit / Energie', 'energy'], t: ['Zeit', 'time'] }, ''],
   ['Energie', 'O', 'Leistung aus Kraft', 'P = F * v', { P: ['Leistung', 'power'], F: ['Kraft', 'force'], v: ['Geschwindigkeit', 'speed'] }, ''],
   ['Energie', 'M', 'Wirkungsgrad', 'η = E_nutz / E_zu', { 'η': ['Wirkungsgrad', 'ratio'], E_nutz: ['genutzte Energie', 'energy'], E_zu: ['zugeführte Energie', 'energy'] }, 'Geht auch mit Leistungen. Ergebnis in % möglich'],
@@ -390,6 +397,7 @@ const FORMULAS = [
   ['Elektrik', 'M', 'Transformator', 'U_1 / U_2 = N_1 / N_2', { U_1: ['Primärspannung', 'volt'], U_2: ['Sekundärspannung', 'volt'], N_1: ['Windungen primär', 'count'], N_2: ['Windungen sekundär', 'count'] }, 'Idealer Transformator'],
   ['Elektrik', 'O', 'Kondensator', 'C = Q / U', { C: ['Kapazität', 'capac'], Q: ['Ladung', 'charge'], U: ['Spannung', 'volt'] }, ''],
   ['Wärme', 'M', 'Wärmeenergie', 'Q = c * m * ΔT', { Q: ['Wärme', 'energy'], c: ['spez. Wärmekapazität', 'shc'], m: ['Masse', 'mass'], 'ΔT': ['Temperaturänderung', 'dtemp'] }, 'Wasser: c = 4,19 kJ/(kg·K)'],
+  ['Wärme', 'M', 'Schmelz- und Verdampfungswärme', 'Q = q * m', { Q: ['Wärme', 'energy'], q: ['spez. Schmelz-/Verdampfungswärme', 'latent'], m: ['Masse', 'mass'] }, 'Eis schmelzen: 334 kJ/kg, Wasser verdampfen: 2257 kJ/kg'],
   ['Wellen & Optik', 'M', 'Wellengleichung', 'c = λ * f', { c: ['Ausbreitungsgeschwindigkeit', 'speed'], 'λ': ['Wellenlänge', 'len'], f: ['Frequenz', 'freq'] }, 'Schall in Luft ≈ 343 m/s, Licht ≈ 3·10⁸ m/s'],
   ['Wellen & Optik', 'M', 'Frequenz und Periode', 'f = 1 / T', { f: ['Frequenz', 'freq'], T: ['Periodendauer', 'time'] }, ''],
   ['Wellen & Optik', 'O', 'Linsengleichung', '1 / f = 1 / g + 1 / b', { f: ['Brennweite', 'len'], g: ['Gegenstandsweite', 'len'], b: ['Bildweite', 'len'] }, 'Sammellinse',
@@ -397,7 +405,10 @@ const FORMULAS = [
   ['Wellen & Optik', 'O', 'Abbildungsmaßstab', 'B / G = b / g', { B: ['Bildgröße', 'len'], G: ['Gegenstandsgröße', 'len'], b: ['Bildweite', 'len'], g: ['Gegenstandsweite', 'len'] }, ''],
   ['Wellen & Optik', 'O', 'Photonenenergie', 'E = h_P * f', { E: ['Energie', 'energy'], h_P: ['Planck-Konstante', 'planck', '6,626·10⁻³⁴', true], f: ['Frequenz', 'freq'] }, ''],
 ].map(([cat, lvl, name, eq, vars, note, custom], i) => ({ id: 'f' + i + '_' + name.replace(/\W+/g, ''), cat, lvl, name, eq, ast: parseExpr(eq), vars, note, custom }));
-const CATS = ['Bewegung', 'Kräfte', 'Druck & Dichte', 'Energie', 'Elektrik', 'Wärme', 'Wellen & Optik'];
+const CATS = ['Energieformen', 'Bewegung', 'Kräfte', 'Druck & Dichte', 'Energie', 'Elektrik', 'Wärme', 'Wellen & Optik'];
+// Chip „Energieformen“: alle Formeln zu Fall-, Bewegungs-, Spann-, Wärme-, Strahlungs-, Kern-, chemischer und elektrischer Energie
+const EFORMS = new Set(['Lageenergie (Fallenergie)', 'Fallgeschwindigkeit', 'Bewegungsenergie', 'Spannenergie', 'Chemische Energie (Heizwert)', 'Strahlungsenergie (Sonne)', 'Solarzelle', 'Kernenergie (Massendefekt)', 'Wärmeenergie', 'Schmelz- und Verdampfungswärme', 'Elektrische Energie', 'Elektrische Arbeit', 'Photonenenergie', 'Wirkungsgrad']);
+const inCat = (f, c) => c === 'all' || f.cat === c || (c === 'Energieformen' && EFORMS.has(f.name));
 
 function solveFormula(F, x) {
   const { l, r } = F.ast;
@@ -445,7 +456,7 @@ function picker(root, pick) {
     for (const c of ['all', ...CATS]) cats.append(h('button.pchip.small' + (c === cat ? '.on' : ''), { text: c === 'all' ? 'Alle' : c, on: { click: () => { cat = c; store.set('physCat', c); draw(); } } }));
     const v = q.value.trim().toLowerCase();
     list.textContent = '';
-    const items = FORMULAS.filter((f) => (cat === 'all' || f.cat === cat) && (!v || [f.name, f.cat, f.note, f.eq, ...Object.values(f.vars).map((x) => x[0])].join(' ').toLowerCase().includes(v)));
+    const items = FORMULAS.filter((f) => inCat(f, cat) && (!v || [f.name, f.cat, f.note, f.eq, ...Object.values(f.vars).map((x) => x[0])].join(' ').toLowerCase().includes(v)));
     if (!items.length) list.append(h('p.calm', { text: 'Nichts gefunden.' }));
     for (const f of items) {
       const m = h('div.phmath'); m.innerHTML = eqHTML(f.ast.l, f.ast.r);
