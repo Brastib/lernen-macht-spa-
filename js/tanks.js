@@ -86,13 +86,15 @@ export function battle(fx, cfg) {
       if ((!cv(j) && ground[j] > cTop[i] + 2) || (cv(j) && airC[j] && cBot[j] > cTop[i] + 2 && cTop[j] < cBot[i] - 2)) airC[i] = 1;
     }
     // Riesenhöhle: unter der ursprünglichen Höhlendecke ist überall Höhle (auch unter Schächten und Löchern) → Höhlenwand statt Himmel
-    const bgTop = map.spawnCave ? (() => {
+    // Unter der ursprünglichen Erdoberfläche ist Erdreich: Löcher, Krater und Tunnel zeigen dort die dunkle Erd-Rückwand statt Himmel.
+    // Riesenhöhle: Höhlendecke bzw. Oberkante der Schächte. Schwebende Inseln: keine Rückwand. Felsbögen (Luft-Höhlen): darunter Himmel.
+    const bgTop = !map.spawnCave ? (map.float ? null : Float32Array.from(ground, (g, i) => (cBot[i] > cTop[i] + 1 && airC[i] ? Math.max(g, cBot[i]) : g))) : (() => {
       const b = new Float32Array(TW).fill(-1); for (let i = 0; i < TW; i++) if (darkC[i] && cBot[i] > cTop[i] + 1) b[i] = cTop[i];
       let last = -1;
       for (let i = 0; i < TW; i++) { if (b[i] < 0) continue; if (last < 0) b.fill(b[i], 0, i); else if (i - last > 1) { const g0 = ground[last], g1 = ground[i]; for (let k = last + 1; k < i; k++) b[k] = g0 + (g1 - g0) * (k - last) / (i - last); } last = i; }   // Schacht: Höhle beginnt da, wo es runtergeht (Oberkante der Nachbarplatten)
       if (last >= 0) b.fill(b[last], last + 1); else return null;
       return b;
-    })() : null;
+    })();
     // fester Fels an (px, py)?
     const rockAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return py >= ground[i] && !(hasCave(i) && py > cTop[i] && py < cBot[i]); };
     const grainAt = (px, py) => { if (!grainsOn || py < 0) return false; const gy = Math.floor(py / GC); return gy < GH && isS(gy * GW + clamp(Math.floor(px / GC), 0, GW - 1)); };
@@ -516,6 +518,7 @@ export function battle(fx, cfg) {
       if (S0.air) S0.air.forEach((i) => { if (i < TW) airC[i] = 1; });
       if (S0.cTop) { S0.cTop.forEach((v, k) => { if (k < TW) cTop[k] = v ? v + dy : 0; }); S0.cBot.forEach((v, k) => { if (k < TW) cBot[k] = v ? Math.min(FLOOR, v + dy) : 0; }); }
       if (S0.sBot) S0.sBot.forEach((v, k) => { if (k < TW) sBot[k] = v ? v + dy : 0; });
+      if (bgTop && !map.spawnCave) for (let i = 0; i < TW; i++) bgTop[i] = cBot[i] > cTop[i] + 1 && airC[i] ? Math.max(ground[i], cBot[i]) : ground[i];   // fortgesetztes Spiel: Erdreich ab der gespeicherten Oberfläche
       if (S0.waterY != null && map.water) waterY = S0.waterY + OFF;
       // alte Pfützen (vor 1.40) werden nicht übernommen
       if (S0.snow) S0.snow.forEach((v, k) => { if (k < TW) snow[k] = v; });
@@ -1445,7 +1448,7 @@ export function battle(fx, cfg) {
       const SW = 5;
       for (let pass = 0; pass < 2; pass++) for (let i = SW + 1; i < TW - SW - 1; i++) {
         if (!dmgC[i]) continue;
-        if (hasCave(i)) { let a0 = i, b0 = i; while (a0 > 0 && hasCave(a0 - 1) && i - a0 < 8) a0--; while (b0 < TW - 1 && hasCave(b0 + 1) && b0 - i < 8) b0++; if (b0 - a0 + 1 <= 3) { for (let q = a0; q <= b0; q++) { cTop[q] = cBot[q] = 0; airC[q] = 0; } } continue; }   // schmaler senkrechter Höhlenschlitz (auch mehrere nebeneinander wie ein Kamm): zu. Spalten mit Höhle sonst nie anfassen (kein Durchbruch bis zum Höhlenboden)
+        if (hasCave(i)) { let a0 = i, b0 = i; while (a0 > 0 && hasCave(a0 - 1) && i - a0 < 8) a0--; while (b0 < TW - 1 && hasCave(b0 + 1) && b0 - i < 8) b0++; if (b0 - a0 + 1 <= 3) { const ct = cTop[i], open = (j) => j >= 0 && j < TW && !hasCave(j) && ground[j] > ct + 2; const roof = open(a0 - 1) && open(b0 + 1); for (let q = a0; q <= b0; q++) { if (roof) ground[q] = Math.max(ground[q], cBot[q]); cTop[q] = cBot[q] = 0; airC[q] = 0; } } continue; }   // schmales Deckenstück über offenem Loch: bricht runter (statt Säule)   // schmaler senkrechter Höhlenschlitz (auch mehrere nebeneinander wie ein Kamm): zu. Spalten mit Höhle sonst nie anfassen (kein Durchbruch bis zum Höhlenboden)
         const g = ground[i]; let a = -1, b = -1;
         if (!build) {   // schmale Grube: zuschütten bis zum tieferen Rand
           for (let k = 1; k <= SW; k++) if (ground[i - k] < g - 10) { a = i - k; break; }
@@ -2835,7 +2838,7 @@ export function battle(fx, cfg) {
       if (s.mode === 'mole') {   // gräbt einen Tunnel unter der Oberfläche, taucht unter dem ersten Panzer auf und schleudert ihn hoch
         const nx = s.x + s.dir * 230 * d; s.dist += 230 * d;
         const hitT = T.find((t) => !t.dead && t !== s.o && (!s.o || isFoe(s.o, t)) && Math.abs(t.x - nx) < 12 * t.scale);   // nur Gegner (Teamkollegen werden untergraben)
-        s.wob = (s.wob || 0) + d * 9; const ty = gAt(nx) + 30 + Math.sin(s.wob) * 5, ax = nx + s.dir * 16, blocked = nx < 4 || nx > TW - 4 || gAt(ax) >= FLOOR - 1 || !solidAt(ax, gAt(ax) + 30);
+        s.wob = (s.wob || 0) + d * 9; const ty = gAt(nx) + 36 + Math.sin(s.wob) * 4, ax = nx + s.dir * 16, blocked = nx < 4 || nx > TW - 4 || gAt(ax) >= FLOOR - 1 || !solidAt(ax, gAt(ax) + 30);
         if (hitT || blocked || s.dist > w.len) {
           s.dead = true; const gx = gAt(s.x);
           carve(s.x, s.y - 18, 20);
