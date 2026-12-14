@@ -1448,6 +1448,7 @@ export function battle(fx, cfg) {
       const SW = 5;
       for (let pass = 0; pass < 2; pass++) for (let i = SW + 1; i < TW - SW - 1; i++) {
         if (!dmgC[i]) continue;
+        if (hasCave(i) && cTop[i] - ground[i] < 4) { ground[i] = Math.max(ground[i], cBot[i]); cTop[i] = cBot[i] = 0; airC[i] = 0; continue; }   // hauchdünne Decke: bricht ein
         if (hasCave(i)) { let a0 = i, b0 = i; while (a0 > 0 && hasCave(a0 - 1) && i - a0 < 8) a0--; while (b0 < TW - 1 && hasCave(b0 + 1) && b0 - i < 8) b0++; if (b0 - a0 + 1 <= 3) { const ct = cTop[i], open = (j) => j >= 0 && j < TW && !hasCave(j) && ground[j] > ct + 2; const roof = open(a0 - 1) && open(b0 + 1); for (let q = a0; q <= b0; q++) { if (roof) ground[q] = Math.max(ground[q], cBot[q]); cTop[q] = cBot[q] = 0; airC[q] = 0; } } continue; }   // schmales Deckenstück über offenem Loch: bricht runter (statt Säule)   // schmaler senkrechter Höhlenschlitz (auch mehrere nebeneinander wie ein Kamm): zu. Spalten mit Höhle sonst nie anfassen (kein Durchbruch bis zum Höhlenboden)
         const g = ground[i]; let a = -1, b = -1;
         if (!build) {   // schmale Grube: zuschütten bis zum tieferen Rand
@@ -2528,6 +2529,7 @@ export function battle(fx, cfg) {
         case 'quake': {
           booms.push({ x: s.x, y: s.y, r: 40, t: 0, c: w.c }); shake = 24; carve(s.x, s.y, 26); if (grainsOn) gWake(s.x - w.r, s.x + w.r);
           { const a0 = Math.max(0, Math.floor(s.x - w.r)), a1 = Math.min(TW, Math.ceil(s.x + w.r)); for (let pass = 0; pass < 3; pass++) { const src = ground.slice(); for (let i = a0; i < a1; i++) { const f = 1 - Math.abs(i - s.x) / w.r; let m = 0, n = 0; for (let j = i - 40; j <= i + 40; j += 4) { m += src[clamp(j, 0, TW - 1)]; n++; } ground[i] = clamp(src[i] + (m / n - src[i]) * 0.55 * f + 3 * f, OFF + 50, TH - 6); } } liftTanks(); }
+          { const a0 = Math.max(0, Math.floor(s.x - w.r)), a1 = Math.min(TW, Math.ceil(s.x + w.r)); for (let i = a0; i < a1; i++) { dmgC[i] = 1; if (hasCave(i) && cTop[i] - ground[i] < 4) { ground[i] = Math.max(ground[i], cBot[i]); cTop[i] = cBot[i] = 0; airC[i] = 0; } } spkDirty = true; }   // Beben: hauchdünne Decken über Höhlen brechen ein (keine 1-Pixel-Striche)
           for (const t of T) { if (t.dead) continue; const d = Math.abs(t.x - s.x); if (d < w.r) dealDamage(t, w.dmg * (1 - d / w.r) + 4, o, w); }
           for (let k = 0; k < 30; k++) { const px = s.x + (R() - 0.5) * w.r * 2; parts.push({ x: px, y: gAt(px), vx: (R() - 0.5) * 60, vy: -R() * 200, t: 0, life: 1, kind: 'chunk', r: 2 + R() * 3, rot: 0, c: map.soil[1] }); }
           break;
@@ -4632,7 +4634,11 @@ export function battle(fx, cfg) {
       drawAim(tm);
       drawPaint(tm);
       drawHazard(tm);
-      if (shells.length || moleFx.length) pix(() => { shells.forEach((s) => drawShell(s, tm)); for (const m of moleFx) { x.save(); x.translate(m.x, m.y - 8); x.rotate(m.rot); drawMole(0, 0, m.dir, tm, false); x.restore(); } }, false);
+      if (shells.length || moleFx.length) { let a0 = Infinity, b0 = Infinity, a1 = -Infinity, b1 = -Infinity; const ad = (px, py) => { if (px < a0) a0 = px; if (px > a1) a1 = px; if (py < b0) b0 = py; if (py > b1) b1 = py; };
+        for (const q of shells) { ad(q.x, q.y); for (const tp of q.trail || []) ad(tp[0], tp[1]); } for (const m of moleFx) ad(m.x, m.y);
+        a0 = Math.max(camX, a0 - 50); a1 = Math.min(camX + VW, a1 + 50); b0 = Math.max(camY, b0 - 50); b1 = Math.min(camY + VH, b1 + 50);
+        const small = (a1 - a0) * (b1 - b0) < VW * VH * 0.35 && a1 > a0 && b1 > b0;   // kleiner Bereich: scharfe Pixel (wie Boden), sonst billiger weicher Pixel-Look
+        pix(() => { shells.forEach((s) => drawShell(s, tm)); for (const m of moleFx) { x.save(); x.translate(m.x, m.y - 8); x.rotate(m.rot); drawMole(0, 0, m.dir, tm, false); x.restore(); } }, small ? true : false, PXL, small ? [a0, b0, a1, b1] : null, small ? 'shc' : 'sh'); }
       pix(() => {   // Sandsturm, Wolken, Tornados, Strahlen, Blitze im Pixel-Look
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
         const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), z = st.z || 1, gy = Math.min(gAt(st.x), TH) - 120 * z;
@@ -4902,7 +4908,14 @@ function drawCrown(x, cx, cy, s) {
 }
 
 // ---------- Kleine Waffen-Bilder ----------
+// Waffen-Symbol im Pixel-Look: klein (24×24) zeichnen, harte Kanten, dann scharf hochskalieren
 export function glyph(c, w, S = 64, dark = isDark()) {
+  const P = 24, off = document.createElement('canvas'); off.width = off.height = P; const oc = off.getContext('2d', { willReadFrequently: true });
+  glyphRaw(oc, w, P, dark);
+  const img = oc.getImageData(0, 0, P, P), d = img.data; for (let k = 3; k < d.length; k += 4) d[k] = d[k] < 90 ? 0 : 255; oc.putImageData(img, 0, 0);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S, S); c.imageSmoothingEnabled = false; c.drawImage(off, 0, 0, S, S); c.imageSmoothingEnabled = true;
+}
+function glyphRaw(c, w, S = 64, dark = isDark()) {
   const ink = inkOf(dark);
   c.setTransform(S / 32, 0, 0, S / 32, 0, 0); c.clearRect(0, 0, 32, 32);
   if (w.op) { const gg = c.createRadialGradient(16, 16, 4, 16, 16, 16); gg.addColorStop(0, 'rgba(255,216,77,.55)'); gg.addColorStop(1, 'rgba(255,216,77,0)'); c.fillStyle = gg; c.fillRect(0, 0, 32, 32); }
