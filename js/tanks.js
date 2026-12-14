@@ -495,6 +495,8 @@ export function battle(fx, cfg) {
     let wave = 0, waveBreak = 0;   // Wellen-Überleben: aktuelle Welle, Bau-Pause (Züge des Teams bis zur nächsten Welle)
     const WAVES = mode.rush ? 3 : 5;
     let phase = 'aim', raf = 0, last = 0, turnsDone = 0, over = false, msg = '', msgT = 0, shake = 0, flash = 0, settleT = 0, wind = 0, timeLeft = 0;
+    // windV: Wind mit Böen (nur fürs Aussehen: Rauch, Regen, Lianen, Fahnen …). Geschosse nutzen weiter den festen Zug-Wind, damit Zielen fair bleibt
+    let windV = 0, gustT = 0;
     let dirty = false, keyL = 0, keyR = 0, dragX = null, cpuDrive = null, hill = null, deathOrder = [], rainP = [], ripples = [], resultSent = false;
     const NA = Math.max(1, N - T.filter((t) => t.castle).length), CASTLE_R = 10;   // Burg erobern: Burg hat keinen eigenen Zug
     const totalTurns = scoreMode ? O.rounds * N : solo ? 25 : mode.waves ? 1e9 : mode.castle ? CASTLE_R * NA : fk ? FORT_R * NA : mode.ctf ? CTF_R * N : 60 * N;
@@ -2061,7 +2063,7 @@ export function battle(fx, cfg) {
       ripples.push({ x: cx, y, t: 0, big: 1 });
     }
     function debris(cx, cy, n, sp = 1) { for (let k = 0; k < n; k++) parts.push({ x: cx, y: cy, vx: (R() - 0.5) * 420 * sp, vy: -R() * 360 * sp - 60, t: 0, life: 1.2, kind: 'chunk', r: 2 + R() * 4, rot: R() * 6, c: k % 3 ? map.soil[1] : map.top }); }
-    function smoke(cx, cy, n) { for (let k = 0; k < n; k++) parts.push({ x: cx + (R() - 0.5) * 30, y: cy + (R() - 0.5) * 20, vx: (R() - 0.5) * 40 + wind * 12, vy: -30 - R() * 40, t: 0, life: 1.4 + R() * 0.8, kind: 'smoke', r: 8 + R() * 10 }); }
+    function smoke(cx, cy, n) { for (let k = 0; k < n; k++) parts.push({ x: cx + (R() - 0.5) * 30, y: cy + (R() - 0.5) * 20, vx: (R() - 0.5) * 40 + windV * 12, vy: -30 - R() * 40, t: 0, life: 1.4 + R() * 0.8, kind: 'smoke', r: 8 + R() * 10 }); }
     function explode(cx, cy, w, o, opt = {}) {
       // Riesenpanzer: doppelter Schaden, größerer Krater, richtig fette Explosion
       if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 1.7, boss: true };
@@ -3427,11 +3429,11 @@ export function battle(fx, cfg) {
       dt = Math.min(dt, 1 / 30); lifeT += dt; const G2 = 520 * dt * dt;
       for (const v of vines) {
         if (v.on && !(hasCave(v.ai) && Math.abs(cTop[v.ai] - cT0[v.ai]) < 6)) v.on = false;   // Decke weg: Liane fällt ab
-        const P = v.pts, sway = v.on ? Math.sin(lifeT * 1.2 + v.ph) * 5 * dt * dt : 0;
+        const P = v.pts, wo = windV ? windF(P[P.length >> 1].x, P[P.length >> 1].y) : 0, sway = v.on ? (Math.sin(lifeT * 1.2 + v.ph) * (6 + Math.abs(windV) * 14 * wo) + windV * 40 * wo) * dt * dt : 0;   // Wind (mit Böen) drückt die Liane, in der Höhle schwächer
         let moving = false;
         for (let k = 0; k < P.length; k++) {
           const p = P[k]; if (k === 0 && v.on) { p.x = p.px = v.ax; p.y = p.py = cTop[v.ai]; continue; }
-          const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985; p.px = p.x; p.py = p.y; p.x += vx + sway * k; p.y += vy + G2;
+          const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985; p.px = p.x; p.py = p.y; p.x += vx + sway; p.y += vy + G2;
           if (Math.abs(vx) + Math.abs(vy) > 0.15) moving = true;
         }
         for (let it = 0; it < 4; it++) for (let k = 1; k < P.length; k++) {
@@ -3719,7 +3721,7 @@ export function battle(fx, cfg) {
       x.rotate(tilt(t) + (t.pitch || 0) * 0.02 + (t.hurt > 0 ? Math.sin(t.hurt * 30) * 0.05 * t.hurt : 0)); x.translate(0, (t.bob || 0) * 0.7);
       t.angS = t.angS == null ? t.ang : t.angS + (t.ang - t.angS) * 0.25;   // Rohr schwenkt weich nach
       { const k2 = t.kick || 0, ra = t.angS * Math.PI / 180; if (k2 > 0) x.translate(-Math.cos(ra) * k2 * k2 * 5, Math.sin(ra) * k2 * k2 * 1.5); }   // Rückstoß: Wanne ruckt nach hinten
-      paintTank(x, { snork: t.boss ? (t.egg ? 4 : 1.1) : 0, cls: t.boss ? '' : t.cls, color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind, tm, dead: t.dead }, dark, ink);
+      paintTank(x, { snork: t.boss ? (t.egg ? 4 : 1.1) : 0, cls: t.boss ? '' : t.cls, color: t.dead ? '#6b6b6b' : t.p.color, body: t.body, pat: t.dead ? 'hatch' : t.pat, ang: t.angS - tilt(t) * -180 / Math.PI, roll: t.roll, kick: t.kick || 0, wind: windV, tm, dead: t.dead }, dark, ink);
       if (t.hurt > 0.5 && !t.dead) { x.globalCompositeOperation = 'lighter'; x.fillStyle = `rgba(255,240,220,${(t.hurt - 0.5) * 0.9})`; x.beginPath(); x.ellipse(0, -10, 30, 16, 0, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }   // Treffer-Blitz
       if (t.snowCap > 0.6) { const h2 = t.snowCap, tr = t.body === 'dome' ? 15 : t.body === 'heavy' ? 13 : 11, hw = t.body === 'heavy' ? 28 : 25; x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(120,150,190,.8)'; x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, -13 - tr + 1, tr * 0.8, h2 * 0.55, 0, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.ellipse(-hw + 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.ellipse(hw - 9, -13, 7, h2 * 0.4, 0, Math.PI, 0); x.fill(); }
       x.restore(); x.restore();
@@ -4048,7 +4050,7 @@ export function battle(fx, cfg) {
       for (let oy = -n; oy <= n; oy++) for (let ox = -n; ox <= n; ox++) { if ((ox * ox + oy * oy) * GC * GC > rad * rad || Math.random() > fill) continue; gasAdd((cx + ox) * GC + 1.5, (cy + oy) * GC + 1.5, type, lifeMin + ((Math.random() * lifeVar) | 0)); }
     }
     function gasTick() {
-      const next = [], wdir = wind > 0.5 ? 1 : wind < -0.5 ? -1 : 0, wp = Math.min(0.7, Math.abs(wind) / 30);
+      const next = [], wdir = windV > 0.08 ? 1 : windV < -0.08 ? -1 : 0, wp = Math.min(0.62, Math.abs(windV) * 0.14);   // Rauch/Dampf treiben spürbar mit dem Wind (Wind 2 ≈ 50 px/s)
       // von oben nach unten abarbeiten, damit eine Zelle pro Takt nur einmal zieht
       gasA.sort((a, b) => a - b);
       for (const k of gasA) {
@@ -4058,8 +4060,7 @@ export function battle(fx, cfg) {
         if (t !== GASF && L < 60 && Math.random() < 0.03) { gasT[k] = 0; continue; }   // löst sich auf (Löcher am Rand)
         gasL[k] = L;
         const up = t === GASF ? 0.75 : t === GASD ? 0.6 : 0.35; let nx = gx, ny = gy;
-        const open = gy * GC < gAt(gx * GC + 1.5) - 2;   // im Freien (über dem Boden) weht Wind
-        if (open && wdir && Math.random() < wp && !gasBlocked(gx + wdir, gy)) nx = gx + wdir;
+        let wr; if (wdir && (wr = Math.random()) < wp && wr < wp * windF(gx * GC + 1.5, gy * GC + 1.5) && !gasBlocked(gx + wdir, gy)) nx = gx + wdir;   // Wind je nach Ort: im Freien voll, in der Höhle nur Luftzug nahe an Öffnungen
         else if (Math.random() < up) {
           const d = Math.random() < 0.5 ? -1 : 1;
           if (gy - 1 < 0) { gasT[k] = 0; continue; }
@@ -4089,6 +4090,14 @@ export function battle(fx, cfg) {
     // ---------- Einzelteile der Explosion: jedes Stück hat eigene Physik ----------
     // Wind wirkt nur im Freien (in Höhlen und unter Überhängen kaum), jedes Teil reagiert etwas anders darauf (q.wk).
     // Bewegung in kleinen Schritten mit Kollision gegen Fels und Körner → nichts glitcht durch Höhlendecken oder Wände.
+    // Wie viel Wind kommt an (px, py) an? Im Freien 1. In Höhlen/Tunneln berechnet: je weiter weg vom nächsten Schacht/Loch nach draußen, desto weniger (nur Luftzug)
+    let wfMemo = new Map(), wfT = -1;
+    function windF(px, py) {
+      if (wfT !== gustT) { wfMemo = new Map(); wfT = gustT; }   // jedes Bild neu (Gelände ändert sich)
+      const key = Math.floor(px / 24) * 8192 + Math.floor(py / 24); let v = wfMemo.get(key); if (v !== undefined) return v;
+      if (openAir(px, py)) v = 1; else { v = 0; for (let d = 12; d <= 320; d += 12) if (openAir(px - d, py) || openAir(px + d, py)) { v = 0.4 * (1 - d / 320) ** 2; break; } }
+      wfMemo.set(key, v); return v;
+    }
     const openAir = (px, py) => py < gAt(px) && !(py > 0 && solidAt(px, py - 40));
     function pMove(q, dt, bounce, fric = 1) {
       const dx = q.vx * dt, dy = q.vy * dt, n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / GC)); let hit = false;
@@ -4116,14 +4125,14 @@ export function battle(fx, cfg) {
             parts.push({ x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d * 0.7, vx: q.vx + Math.cos(a) * (8 + Math.random() * 22), vy: q.vy * (0.6 + Math.random() * 0.6) + Math.sin(a) * 10, t: Math.random() * 0.2, life: q.life * (0.6 + Math.random() * 0.7), kind: K, r: 1, kid: 1, up: 0.6 + Math.random() * 0.9 }); }
             q.t = q.life; return; }
         }
-        const k = Math.max(0, 1 - dt * 0.9), wf = openAir(q.x, q.y) ? 1 : 0.15;
-        q.vy = (q.vy - (K === 'steam' ? 70 : 38) * (q.up || 1) * dt) * k; q.vx = (q.vx + wind * 9 * q.wk * wf * dt) * k + Math.sin(q.t * 2.3 + (q.sd || 0)) * 6 * dt;
+        const k = Math.max(0, 1 - dt * 0.9), wf = windV ? windF(q.x, q.y) : 0;
+        q.vy = (q.vy - (K === 'steam' ? 70 : 38) * (q.up || 1) * dt) * k; q.vx = (q.vx + windV * 26 * q.wk * wf * dt) * k + Math.sin(q.t * 2.3 + (q.sd || 0)) * 6 * dt;
         pMove(q, dt, 0, 0.6);   // unter Decken staut sich Rauch und kriecht entlang
         return;
       }
       if (K === 'fire') {   // Feuerfetzen: fliegen raus, bremsen stark, steigen auf, kühlen ab und werden zu Rauch
-        const k = Math.max(0, 1 - dt * 4.2), wf = openAir(q.x, q.y) ? 1 : 0.2;
-        q.vx = (q.vx + wind * 14 * q.wk * wf * dt) * k; q.vy = (q.vy - 90 * dt) * k;
+        const k = Math.max(0, 1 - dt * 4.2), wf = windV ? windF(q.x, q.y) : 0;
+        q.vx = (q.vx + windV * 30 * q.wk * wf * dt) * k; q.vy = (q.vy - 90 * dt) * k;
         pMove(q, dt, 0.15, 0.5);
         if (q.t >= q.life && Math.random() < 0.45) parts.push({ x: q.x, y: q.y, vx: q.vx * 0.3, vy: -20 - Math.random() * 20, t: 0, life: 1.1 + Math.random() * 0.8, kind: 'smoke', r: 4 + Math.random() * 5 });
         return;
@@ -4135,8 +4144,8 @@ export function battle(fx, cfg) {
         return;
       }
       // Brocken, Funken, Tropfen, Glut: Schwerkraft + Luftwiderstand + Wind (je nach Teil verschieden)
-      const wf = openAir(q.x, q.y) ? 1 : 0.1, drag = K === 'spark' || K === 'ember' ? 1.6 : K === 'drop' ? 0.5 : 0.25;
-      q.vy += (K === 'ember' ? 120 : 700) * dt; q.vx += wind * (K === 'chunk' ? 3 : 10) * q.wk * wf * dt;
+      const wf = windV ? windF(q.x, q.y) : 0, drag = K === 'spark' || K === 'ember' ? 1.6 : K === 'drop' ? 0.5 : 0.25;
+      q.vy += (K === 'ember' ? 120 : 700) * dt; q.vx += windV * (K === 'chunk' ? 3 : 12) * q.wk * wf * dt;
       const dk = Math.max(0, 1 - dt * drag); q.vx *= dk; q.vy *= dk;
       const hit = pMove(q, dt, K === 'chunk' ? 0.35 : K === 'spark' ? 0.4 : 0.1, K === 'chunk' ? 0.6 : 0.7);
       if (K === 'chunk') q.rot += dt * (hit ? 2 : 6) * (q.vx >= 0 ? 1 : -1);
@@ -4182,9 +4191,9 @@ export function battle(fx, cfg) {
         while (rainP.length < want) rainP.push({ x: R() * (TW + 400) - 200, y: R() * TH, s: 0.6 + R() * 0.8 });
         if (rainP.length > want) rainP.length = want;
         for (const p of rainP) {
-          if (wx === 'snow') { p.y += 50 * p.s * dt; p.x += (wind * 25 + Math.sin(tm / 700 + p.s * 9) * 15) * dt; }
-          else if (wx === 'storm') { p.x += (wind * 260 + 200 * Math.sign(wind || 1)) * dt * p.s; p.y += 40 * dt; }
-          else { p.y += 620 * p.s * dt; p.x += wind * 70 * dt; }
+          if (wx === 'snow') { p.y += 50 * p.s * dt; p.x += (windV * 30 + Math.sin(tm / 700 + p.s * 9) * 15) * dt; }
+          else if (wx === 'storm') { p.x += (windV * 260 + 200 * Math.sign(wind || 1)) * dt * p.s; p.y += 40 * dt; }
+          else { p.y += 620 * p.s * dt; p.x += windV * 80 * dt; }
           const pt = poolTop(p.x), land = Math.min(gAt(p.x) - (wx === 'snow' ? snowAt(p.x) : 0), pt);
           if (p.y > land || p.y > TH) {
             if (wx === 'snow') { const i0 = Math.round(p.x); for (let i = i0 - 3; i <= i0 + 3; i++) if (i >= 0 && i < TW && pt === Infinity) snow[i] = Math.min(SNOW_MAX, snow[i] + 0.25 * (1 - Math.abs(i - i0) / 4)); }
@@ -4247,6 +4256,7 @@ export function battle(fx, cfg) {
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
       const dt = legSlow > 0 ? rdt * 0.35 : rdt;
+      gustT += dt; windV = wind * (1 + 0.32 * Math.sin(gustT * 0.63) + 0.18 * Math.sin(gustT * 1.71 + 1.3) + 0.09 * Math.sin(gustT * 4.1 + 0.7));   // Böen: mal stärker, mal fast still
       caveLifeStep(dt);
       // Fahren
       if (phase === 'aim' && !over) {
@@ -4397,7 +4407,7 @@ export function battle(fx, cfg) {
         if (!pl.turn && R() < 0.6) parts.push({ x: pl.x - pl.dir * 30, y: pl.y + 2, vx: -pl.dir * 40, vy: -10, t: 0, life: 0.6, kind: 'smoke', r: 3 + R() * 3 });
       }
       if (planes.some((pl) => pl.done)) planes = planes.filter((pl) => !pl.done);
-      for (const f of flags) { f.t += dt; if (!f.land) { f.x += wind * 10 * dt + Math.sin(f.t * 2) * 12 * dt; f.y += f.vy * dt; const g = floorAt(f.x, f.y - 30); if (f.y >= g) { f.y = g; f.land = true; f.lt = f.t; } } }
+      for (const f of flags) { f.t += dt; if (!f.land) { f.x += windV * 14 * dt + Math.sin(f.t * 2) * 12 * dt; f.y += f.vy * dt; const g = floorAt(f.x, f.y - 30); if (f.y >= g) { f.y = g; f.land = true; f.lt = f.t; } } }
       if (flags.length) flags = flags.filter((f) => { if (!f.land) return true; if (f.land && Math.abs(floorAt(f.x, f.y - 30) - f.y) > 3) { f.land = false; f.vy = 60; } const q = T.find((q2) => !q2.dead && Math.abs(q2.x - f.x) < 22 * q2.scale && Math.abs(q2.y - f.y) < 30); if (q) { pop(f.x, f.y - 40, 'Fahne überfahren!', ink); for (let k = 0; k < 6; k++) parts.push({ x: f.x, y: f.y - 10, vx: (R() - 0.5) * 120, vy: -60 - R() * 80, t: 0, life: 0.6, kind: 'dust', r: 3 }); return false; } return true; });   // Fahne bleibt stehen, bis sie weggesprengt oder überfahren wird
       // Feuer
       for (const f of flames) {
