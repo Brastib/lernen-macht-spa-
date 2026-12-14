@@ -102,6 +102,7 @@ async function close() {
   if (split) endSplit(false);
   if (LP.on) lpShow(false);
   import('./fcalc.js').then((m) => m.hideFloatCalc());
+  import('./ftool.js').then((m) => m.hideFloatTools());
   $('editor').hidden = true;
   page = null; bg = null; strokes = [];
   if (onCloseCb) onCloseCb(closed);
@@ -1359,12 +1360,16 @@ function toggleTool(k) { showTool(tpl && tpl.type === k ? null : k); }
 $('edQRuler').addEventListener('click', () => toggleTool('ruler'));
 $('edQTri').addEventListener('click', () => toggleTool('triangle'));
 $('edCalc').addEventListener('click', () => { finishStroke(); commitText(); import('./fcalc.js').then((m) => m.toggleFloatCalc()); });
+$('edKit').addEventListener('click', () => { finishStroke(); commitText(); import('./ftool.js').then((m) => m.toggleFloatTools()); });
 $('edMath').addEventListener('click', (e) => {
   menu(e.currentTarget, [
     { label: 'Koordinatensystem …', icon: 'axes', onClick: axesFlow },
     { label: 'Funktionsgraph …', icon: 'graph', onClick: graphFlow },
     { label: 'Funktionsplotter …', icon: 'graph', onClick: plotterFlow },
     { label: 'Taschenrechner aufs Blatt legen', icon: 'calc', onClick: () => import('./fcalc.js').then((m) => m.toggleFloatCalc(true)) },
+    { label: 'Physik-Formelrechner aufs Blatt legen', icon: 'phys', onClick: () => import('./ftool.js').then((m) => m.toggleFloatTools(true, 'phys')) },
+    { label: 'Formelsammlung aufs Blatt legen', icon: 'sigma', onClick: () => import('./ftool.js').then((m) => m.toggleFloatTools(true, 'formulas')) },
+    { label: 'Einheiten, Chemie, Wörterbuch …', icon: 'ruler2', onClick: () => import('./ftool.js').then((m) => m.toggleFloatTools(true)) },
     ...(page && page.kind !== 'blank' ? [{ label: (gapMode ? '✓ ' : '') + 'Lücken ausfüllen', icon: 'text', onClick: () => (gapMode ? exitGapMode() : enterGapMode()) }] : []),
     ...(page && page.kind !== 'blank' ? [{ label: 'Vokabeln herausholen …', icon: 'cards', onClick: async () => { finishStroke(); commitText(); await flushSave(); const m = await import('./vocabscan.js'); m.vocabFlow(page); } }] : []),
     ...(page && page.kind !== 'blank' ? [{ label: 'Lernkarten aus Markiertem', icon: 'cards', onClick: async () => { finishStroke(); commitText(); await flushSave(); const m = await import('./markcards.js'); m.cardsFromMarks({ page, strokes, pageW: PAGE_W }); } }] : []),

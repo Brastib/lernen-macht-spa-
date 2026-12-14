@@ -191,7 +191,7 @@ export function fmtU(v) {
   }
   return de(v, 8);
 }
-function unitsWidget(root) {
+export function unitsWidget(root) {
   let cat = store.get('unitCat', 'Länge');
   if (!UNITS[cat]) cat = 'Länge';
   const cats = h('div.seg.wrap.unitcats');
@@ -351,7 +351,7 @@ function figEl(name) {
   if (!FIG[name]) return null;
   const d = h('div.ffig'); d.innerHTML = `<svg viewBox="0 0 96 72" aria-hidden="true">${FIG[name]}</svg>`; return d;
 }
-function formulasWidget(root, ctx) {
+export function formulasWidget(root, ctx) {
   const q = h('input.field', { type: 'search', placeholder: 'Suchen, z. B. Kreis, Dichte, Stoffmenge', autocomplete: 'off' });
   let cat = store.get('fCat', 'Mathe');
   const cats = h('div.chips.left');

@@ -476,6 +476,21 @@ h2.section {
 .fcalc.placing .fcput { display: none; }
 .fcalc.placing .fchint { display: flex; animation: fcin .16s ease; }
 .edpanes.fcplacing .edscroll { cursor: crosshair; }
+/* ---------- Schwebende Werkzeuge im Editor (js/ftool.js) ---------- */
+.fcalc.ftool { width: 460px; overflow: hidden; }
+.fcalc.ftool.small { width: 340px; }
+.fttabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: none; padding-bottom: 2px; }
+.fttabs::-webkit-scrollbar { display: none; }
+.fttabs button { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--surface-2); }
+.fttabs button .ic { width: 16px; height: 16px; }
+.fttabs button.on { color: #fff; background: var(--ink); }
+.fcalc.ftool.small .fttabs button span { display: none; }
+.ftbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-user-select: text; user-select: text; margin: 0 -4px; padding: 2px 4px; }
+.ftbody input, .ftbody select, .ftbody button { touch-action: manipulation; }
+.fcalc.ftool.min .fttabs, .fcalc.ftool.min .ftbody { display: none; }
+.ftbody .phlist { grid-template-columns: 1fr; }
+.fcalc.ftool:not(.small) .ftbody .phlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ftbody .flist { grid-template-columns: 1fr; }
 
 /* v120: Heftseite als A4-Blätter untereinander (wie Word). Die Blätter sind eigene Flächen mit Schatten. */
 .edpage.sheets { background: transparent; box-shadow: none; }
@@ -483,3 +498,15 @@ h2.section {
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, .08), 0 2px 6px rgba(15, 20, 35, .08), 0 14px 30px -14px rgba(15, 20, 35, .28); }
 .edpage > .edsheetno { position: absolute; right: 10px; margin-bottom: 6px; z-index: 2; pointer-events: none; font-size: 10px; line-height: 1; color: rgba(60, 66, 80, .5); font-variant-numeric: tabular-nums; }
 .edpage > .edsheetno:empty { display: none; }
+/* Schmale Werkzeug-Fenster: Physik-Eingaben wie auf dem Handy, Umrechner untereinander */
+.ftbody .phrow { grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr); }
+.ftbody .phrow .phname { grid-column: 2 / -1; }
+.ftbody .phrow .phnum { grid-column: 1 / 3; }
+.ftbody .phbig { font-size: 24px; }
+.ftbody .cvpair { grid-template-columns: minmax(0, 1fr); }
+.ftbody .cvpair .uswap { justify-self: center; transform: rotate(90deg); }
+.ftbody .cvpair .uswap.turn { transform: rotate(270deg); }
+.ftbody .plot { grid-template-columns: 1fr; }
+.ftbody .plotstage { height: 300px; }
+.ftbody .chemgrid.two { grid-template-columns: 1fr; }
+.ftbody .calc { grid-template-columns: 1fr; }
