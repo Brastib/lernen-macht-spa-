@@ -213,7 +213,9 @@ export function battle(fx, cfg) {
         // Lava: wer sie berührt, schmilzt. Wasser/Tinte (Pfütze, Meer): wer ganz untergeht, ist raus.
         // Lavasee der Karte schmilzt sofort, Lava darüber (Pfütze vom Lavabrocken, Ufer) brennt nur: 4 Schaden pro Sekunde
         const lavaN = lavaOn ? inLavaCells(t) : t.y > lavaY + 3 ? 99 : 0, inLava = lavaN > 0 && t.y > lavaY + 3;   // schmelzen nur im Lavasee der Karte (unter der Lavalinie)
-        if (lavaN > 0 && !inLava && !t.boss) { t.lavaT = (t.lavaT || 0) + 1; if (t.lavaT % 30 === 1) { dealDamage(t, 2, null); parts.push({ x: t.x + (R() - 0.5) * 30, y: t.y - 4, vx: (R() - 0.5) * 40, vy: -70 - R() * 60, t: 0, life: 0.5, kind: 'spark', c: '#ffb02e', r: 2 }); if (t.lavaT % 120 === 1) pop(t.x, t.y - 70, 'Heiß!', '#ff5a1a'); } }
+        // Lava-Zellen: viel mehr Schaden als früher (je tiefer, desto mehr); steckt der Panzer tief drin, schmilzt er sofort (wie Ertrinken im Wasser)
+        const lavaDeep = lavaN >= 8 && !t.boss;
+        if (lavaN > 0 && !inLava && !t.boss && !lavaDeep) { t.lavaT = (t.lavaT || 0) + 1; if (t.lavaT % 15 === 1) { dealDamage(t, 2 + lavaN, null); t.burnT = 1.5; for (let k = 0; k < 3; k++) parts.push({ x: t.x + (R() - 0.5) * 30, y: t.y - 4, vx: (R() - 0.5) * 40, vy: -70 - R() * 60, t: 0, life: 0.5, kind: 'spark', c: '#ffb02e', r: 2 }); if (t.lavaT % 60 === 1) pop(t.x, t.y - 70, 'Heiß!', '#ff5a1a'); } }
         const pd = wDepthAt(t.x, t.y);
         const dep = Math.max(pd, t.y - waterY, t.y - inkY, 0);
         const inInk = t.y - inkY > t.y - waterY && t.y - inkY >= pd;
@@ -225,7 +227,7 @@ export function battle(fx, cfg) {
           if (inLava) { t.lavaT = (t.lavaT || 0) + 1; if (t.lavaT % 30 === 1) { dealDamage(t, 6, null); if (R() < 0.5) smoke(t.x, lavaY - 10, 3); } }
           continue;
         }
-        if (inLava) { how = 'lava'; for (let k = 0; k < 26; k++) parts.push({ x: t.x + (R() - 0.5) * 50, y: lavaY, vx: (R() - 0.5) * 160, vy: -80 - R() * 220, t: 0, life: 0.9, kind: 'spark', c: k % 2 ? '#ffb02e' : '#ff5a14', r: 3 }); smoke(t.x, lavaY - 10, 10); }
+        if (inLava || lavaDeep) { how = 'lava'; for (let k = 0; k < 26; k++) parts.push({ x: t.x + (R() - 0.5) * 50, y: lavaY, vx: (R() - 0.5) * 160, vy: -80 - R() * 220, t: 0, life: 0.9, kind: 'spark', c: k % 2 ? '#ffb02e' : '#ff5a14', r: 3 }); smoke(t.x, lavaY - 10, 10); }
         else if (dep > DROWN * t.scale) { how = inInk ? 'ink' : 'water'; if (!inInk) splashW(t.x, 8); for (let k = 0; k < 18; k++) parts.push({ x: t.x + (R() - 0.5) * 40, y: t.y - dep, vx: (R() - 0.5) * 80, vy: -60 - R() * 140, t: 0, life: 0.9, kind: 'drop', c: inInk ? '#6a6aff' : '#7fb8ff', r: 2.5 }); }
         if (how) {
           pop(t.x, t.y - 90, how === 'lava' ? 'Geschmolzen!' : 'Untergegangen!', how === 'lava' ? '#e0483e' : how === 'ink' ? '#3d3dbd' : '#2f7fd6');
@@ -619,7 +621,8 @@ export function battle(fx, cfg) {
         const nx = gx + ax, ny = gy + ay; if (nx < 0 || nx >= GW || ny < 0 || ny >= GH) continue;
         const nid = ny * GW + nx; if (G[nid] !== LAV) continue;
         G[nid] = STONE; GV[nid] = 1; gMark(nx, ny); gWakeCol(nx);
-        if (Math.random() < 0.35) parts.push({ x: gx * GC + 1.5, y: gy * GC, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 1.1, kind: 'steam', r: 3 + Math.random() * 3 });
+        for (let k = 0; k < 2; k++) if (Math.random() < 0.6) parts.push({ x: gx * GC + 1.5, y: gy * GC, vx: (Math.random() - 0.5) * 30, vy: -60 - Math.random() * 50, t: 0, life: 1.3, kind: 'steam', r: 3 + Math.random() * 4 });   // zischt: viel Dampf
+        if (Math.random() < 0.3) parts.push({ x: gx * GC + 1.5, y: gy * GC, vx: (Math.random() - 0.5) * 60, vy: -40 - Math.random() * 60, t: 0, life: 0.5, kind: 'drop', c: '#cfe8ff', r: 1.2 });
         return true;
       }
       return false;
@@ -1846,6 +1849,7 @@ export function battle(fx, cfg) {
     function wpStep() {
       if (!WP.length) { wpOn = false; return; }
       for (const a of WP) a.vy += WG;
+      if (windV) for (const a of WP) { const f = windF(a.x, a.y - 6); if (f > 0.05) a.vx += windV * 0.012 * f; }   // Wind treibt Wasser an der Oberfläche
       wpBuild();
       for (let i = 0; i < WP.length; i++) {   // Zähigkeit + Glättung (XSPH)
         const a = WP[i];
@@ -3641,6 +3645,43 @@ export function battle(fx, cfg) {
         x.fillStyle = '#ffffff'; x.globalAlpha = 0.95; x.fillRect(gx * GC - GC, gy * GC, GC * 3, GC); x.fillRect(gx * GC, gy * GC - GC, GC, GC * 3); x.globalAlpha = 1;
       }
     }
+    // ---------- Wasser & Lava: Wellen, Glanz, Schaum, Glühen, Blasen, Funken (jedes Bild, nur sichtbare Oberflächen) ----------
+    let lBub = [], liqAcc = 0;
+    function liqFxStep(dt) {
+      if (!grainsOn) return;
+      lBub = lBub.filter((b) => { b.t += dt; if (b.t >= b.life) { for (let k = 0; k < 4; k++) parts.push({ x: b.x, y: b.y - 2, vx: (Math.random() - 0.5) * 70, vy: -60 - Math.random() * 90, t: 0, life: 0.6, kind: 'ember', c: k & 1 ? '#ffd36a' : '#ff7a1e', r: 1.4 }); return false; } return G[Math.floor(b.y / GC) * GW + Math.floor(b.x / GC)] === LAV || G[(Math.floor(b.y / GC) + 1) * GW + Math.floor(b.x / GC)] === LAV; });
+      liqAcc += dt; if (liqAcc < 0.05) return; liqAcc = 0;
+      const a = clamp(Math.floor(camX / GC), 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC), a + 1, GW);
+      for (let n = 0; n < 6; n++) {
+        const gx = a + ((Math.random() * (b - a)) | 0), w = wTop[gx]; if (w >= GH) continue; const v = G[w * GW + gx], px = gx * GC + 1.5, py = w * GC;
+        if (v === LAV) {
+          if (Math.random() < 0.35 && lBub.length < 25) lBub.push({ x: px, y: py, t: 0, life: 0.5 + Math.random() * 0.7, r: 2 + Math.random() * 3 });   // Lava blubbert
+          if (Math.random() < 0.5) parts.push({ x: px, y: py - 2, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 50, t: 0, life: 1 + Math.random(), kind: 'ember', c: Math.random() < 0.5 ? '#ffb02e' : '#ff6a1e', r: 1.2 });   // Funken steigen auf (Wind nimmt sie mit)
+        } else if (v === WAT && Math.random() < 0.3) { let d = 0; while (d < 30 && G[(w + d + 1) * GW + gx] === WAT) d++; if (d > 8) parts.push({ x: px, y: (w + d) * GC, vx: 0, vy: -28 - Math.random() * 20, t: 0, life: Math.min(2.5, d * GC / 35), kind: 'bubble', r: 1 + Math.random() * 1.6 }); }   // Luftblasen aus der Tiefe
+      }
+    }
+    function drawLiqFx(tm) {
+      if (!grainsOn || !wCan) return;
+      const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW), T2 = tm / 1000;
+      const amp = 0.6 + Math.min(3.2, Math.abs(windV) * 1.1), dir = windV >= 0 ? 1 : -1, cap = Math.abs(windV) > 1.3;
+      x.save();
+      for (let gx = a; gx < b; gx++) {
+        const w = wTop[gx]; if (w >= GH || w < 1) continue; const v = G[w * GW + gx]; if (v !== WAT && v !== LAV) continue;
+        const px = gx * GC, py = w * GC;
+        if (v === WAT) {
+          const f = windF(px + 1.5, py - 4), ph = gx * 0.42 - T2 * (1.8 + Math.abs(windV) * 1.2) * dir, h = Math.sin(ph) * amp * (0.35 + 0.65 * f) + Math.sin(ph * 2.3 + 1.7) * 0.5;
+          x.fillStyle = dark ? 'rgba(150,205,255,.42)' : 'rgba(235,248,255,.6)'; x.fillRect(px, py - 1 - Math.max(0, h), GC, 2 + Math.abs(h));   // bewegte Oberfläche (mit Wind höhere Wellen)
+          if (cap && f > 0.5 && Math.sin(ph) > 0.82) { x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(px, py - 2 - h, GC, 2); }   // Schaumkronen bei Sturm
+          else if (((gx * 7 + Math.floor(T2 * 3)) % 23) === 0) { x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(px, py, GC, 1.5); }   // Glitzern
+        } else {
+          const fl = 0.55 + 0.45 * Math.sin(T2 * 5 + gx * 1.7) * Math.sin(T2 * 2.3 + gx * 0.6);
+          x.fillStyle = `rgba(255,140,40,${0.08 + 0.07 * fl})`; x.fillRect(px, py - 14, GC, 14);   // Hitze-Glühen über der Lava
+          x.fillStyle = `rgba(255,${200 + 40 * fl | 0},90,${0.35 + 0.4 * fl})`; x.fillRect(px, py, GC, 2);   // flackernde, glühende Oberkante
+        }
+      }
+      for (const q of lBub) { const k = q.t / q.life, r = q.r * (0.4 + k); x.fillStyle = 'rgba(255,90,20,.9)'; x.fillRect(Math.round(q.x - r), Math.round(q.y - r * 0.9), Math.round(r * 2), Math.round(r * 0.9)); x.fillStyle = 'rgba(255,220,120,.9)'; x.fillRect(Math.round(q.x - r * 0.4), Math.round(q.y - r * 0.8), Math.max(1, Math.round(r * 0.6)), 1.5); }
+      x.restore();
+    }
     function drawPools(tm) {
       if (wCan && grainsOn) {   // Wasserzellen (halb durchsichtig) + leuchtende Oberfläche
         const a = clamp(Math.floor(camX / GC) - 1, 0, GW - 1), b = clamp(Math.ceil((camX + VW) / GC) + 1, a + 1, GW);
@@ -3658,7 +3699,7 @@ export function battle(fx, cfg) {
       const line = (f) => { x.beginPath(); for (let i = -40; i <= TW + 40; i += 8) (i > -40 ? x.lineTo(i, f(i)) : x.moveTo(i, f(i))); };
       // Wasser (Meer)
       if (waterY < TH) {
-        const wy = waterVis ?? waterY, amb = wx === 'storm' ? 6 : wx === 'rain' || wx === 'thunder' ? 4.5 : 3, wd = clamp(wind / 6, -1.5, 1.5);
+        const wy = waterVis ?? waterY, amb = wx === 'storm' ? 6 : wx === 'rain' || wx === 'thunder' ? 4.5 : 3, wd = clamp(windV / 6, -1.5, 1.5);
         const f = (i) => wy + Math.sin(i / 40 + tm / 520 * (1 + wd * 0.3)) * amb + Math.sin(i / 17 - tm / 364) * amb * 0.35 + Math.sin(i / 93 + tm / 1300) * amb * 0.6 + waveAt(i);
         const v0 = Math.floor(camX) - 40, v1 = Math.ceil(camX + VW) + 40;
         const wbody = () => { x.beginPath(); x.moveTo(v0, TH + 40); for (let i = v0; i <= v1; i += 6) x.lineTo(i, f(i)); x.lineTo(v1, TH + 40); x.closePath(); };
@@ -4257,7 +4298,7 @@ export function battle(fx, cfg) {
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
       const dt = legSlow > 0 ? rdt * 0.35 : rdt;
       gustT += dt; windV = wind * (1 + 0.32 * Math.sin(gustT * 0.63) + 0.18 * Math.sin(gustT * 1.71 + 1.3) + 0.09 * Math.sin(gustT * 4.1 + 0.7));   // Böen: mal stärker, mal fast still
-      caveLifeStep(dt);
+      caveLifeStep(dt); liqFxStep(dt);
       // Fahren
       if (phase === 'aim' && !over) {
         const t = cur();
@@ -4497,7 +4538,7 @@ export function battle(fx, cfg) {
       drawFallingSand();
       drawGrains();
       drawCaveLife();
-      drawWP(); drawPools(tm);   // Wasser hinter Pflanzen, Kisten, Fässern und Panzern: die stehen davor und verdrängen es
+      drawWP(); drawPools(tm); drawLiqFx(tm);   // Wasser hinter Pflanzen, Kisten, Fässern und Panzern: die stehen davor und verdrängen es
       pix(() => {
         drawProps(tm);
       for (const m of mines) {
