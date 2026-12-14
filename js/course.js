@@ -355,7 +355,7 @@ function step(S) {
   let selfVerdict = false;
   if (q.t === 'self') {   // im Heft rechnen: Lösung zeigen, dann selbst bewerten (richtig/falsch)
     if (helpBox && helpBox.tagName === 'DETAILS') helpBox.open = false;   // Platz zum Schreiben
-    const pad = writePad();
+    const pad = writePad({ table: q.table });
     if (q.steps && q.steps.length > 1) {   // Tipp: Lösungsweg Schritt für Schritt aufdecken
       const tipList = h('ol.cc-tips'); let shownN = 0;
       const tipBtn = h('button.cc-tip', { text: '💡 Tipp: ersten Schritt zeigen', on: { click: () => {
@@ -468,7 +468,7 @@ function step(S) {
 }
 
 // Schreibfläche (Karopapier) für den Pencil: Druckstärke, Handballen wird ignoriert, sobald ein Stift benutzt wurde
-function writePad() {
+function writePad(opt = {}) {
   const cv = h('canvas.cc-padcv'), strokes = []; let cur = null, penSeen = false, dpr = 1, mode = 'pen', erasing = false;
   const g = cv.getContext('2d');
   const W = (p) => 1.1 + 2.6 * p;
@@ -477,7 +477,18 @@ function writePad() {
   const prep = () => { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#1b1f28'; };
   const tail = (st) => { const n = st.length; if (n < 2) return; const a = st[n - 2], b = st[n - 1]; g.lineWidth = W(b.p); g.beginPath(); g.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2); g.lineTo(b.x, b.y); g.stroke(); };
   const drawStroke = (st) => { if (st.length === 1) return dot(st[0]); seg(st[0], st[0], st[1]); for (let i = 2; i < st.length; i++) seg(st[i - 2], st[i - 1], st[i]); tail(st); };
-  const redraw = () => { prep(); g.clearRect(0, 0, cv.width / dpr, cv.height / dpr); strokes.forEach(drawStroke); };
+  // Vorgedruckte Wertetabelle (nur bei Wertetabellen-Aufgaben): x-Werte stehen da, y-Zeile ist leer zum Reinschreiben
+  const table = () => {
+    const xs = opt.table; if (!xs) return; const w = cv.clientWidth, n = xs.length + 1, cw = Math.min(110, (w - 24) / n), ch = 54, x0 = 12, y0 = 12;
+    g.save(); g.fillStyle = '#ffffff'; g.fillRect(x0, y0, cw * n, ch * 2); g.fillStyle = '#eef2ff'; g.fillRect(x0, y0, cw, ch * 2);
+    g.strokeStyle = '#5b6170'; g.lineWidth = 1.5; g.strokeRect(x0, y0, cw * n, ch * 2);
+    g.beginPath(); g.moveTo(x0, y0 + ch); g.lineTo(x0 + cw * n, y0 + ch); for (let i = 1; i < n; i++) { g.moveTo(x0 + cw * i, y0); g.lineTo(x0 + cw * i, y0 + ch * 2); } g.stroke();
+    g.fillStyle = '#1b1f28'; g.font = '600 20px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('x', x0 + cw / 2, y0 + ch / 2); g.fillText('y', x0 + cw / 2, y0 + ch * 1.5);
+    xs.forEach((v, i) => g.fillText(String(v).replace('-', '−').replace('.', ','), x0 + cw * (i + 1.5), y0 + ch / 2));
+    g.restore(); prep();
+  };
+  const redraw = () => { prep(); g.clearRect(0, 0, cv.width / dpr, cv.height / dpr); table(); strokes.forEach(drawStroke); };
   const fit = () => { dpr = window.devicePixelRatio || 1; const w = cv.clientWidth, hh = cv.clientHeight; if (!w) return; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); redraw(); };
   const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pointerType === 'pen' ? Math.max(0.15, e.pressure || 0.5) : 0.5 }; };
   const eraseAt = (p) => { const n = strokes.length; for (let i = n - 1; i >= 0; i--) if (strokes[i].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 12)) strokes.splice(i, 1); if (strokes.length !== n) redraw(); };
