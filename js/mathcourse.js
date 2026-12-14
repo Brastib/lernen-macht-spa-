@@ -76,6 +76,7 @@ function tabSelf() {
   const fa = a === 1 ? '' : a === -1 ? '−' : de(a), fx = d ? `(x${sgn(-d)})²` : 'x²';
   return { t: 'self', q: `y = ${fa}${fx}${e ? sgn(e) : ''}: Erstelle eine Wertetabelle für x = ${xs.map((x) => de(x)).join('; ')}, gib den Scheitelpunkt an und sag, ob er Hoch- oder Tiefpunkt ist.`,
     solTxt: `S(${de(d)}|${de(e)}), ${a > 0 ? 'Tiefpunkt' : 'Hochpunkt'}`,
+    table: xs,
     steps: [`Setze x ein: erst Klammer, dann hoch 2, dann mal ${de(a)}, dann ${e < 0 ? '−' : '+'} ${de(Math.abs(e))}. Beispiel: x = ${de(xs[0])} → ${de(a)} · (${de(xs[0] - d)})² ${e < 0 ? '−' : '+'} ${de(Math.abs(e))} = ${de(ys[0])}`, `Scheitelpunkt ablesen: S(${de(d)}|${de(e)})`, `${a > 0 ? 'a > 0 → Tiefpunkt' : 'a < 0 → Hochpunkt'}`],
     sol: `<b>Lösung</b><table><tr><td>x</td>${xs.map((x) => `<td>${de(x)}</td>`).join('')}</tr><tr><td>y</td>${ys.map((y) => `<td>${de(y)}</td>`).join('')}</tr></table>` +
       OL([`Scheitelpunkt ablesen (Vorzeichen in der Klammer umdrehen): <b>S(${de(d)}|${de(e)})</b>`, `a = ${de(a)} ${a > 0 ? '> 0 → nach oben offen → <b>Tiefpunkt</b>' : '< 0 → nach unten offen → <b>Hochpunkt</b>'}`, `${Math.abs(a) > 1 ? 'gestreckt (schmaler)' : Math.abs(a) < 1 ? 'gestaucht (breiter)' : 'so breit wie die Normalparabel'}`]).replace('<b>Lösung</b>', '') };
