@@ -2432,7 +2432,7 @@ export function battle(fx, cfg) {
           break;
         }
         case 'bolt': lightning(s.x, o, w); waterShock(s.x, o, w); break;
-        case 'tele': { if (o && !o.dead) { sparkle(o.x, o.y - 20, '#a46bff'); o.x = clamp(s.x, 30, TW - 30); o.fallFrom = null; o.vy = 0; o.y = floorAt(o.x, s.y - 6); /* auch in Höhlen: auf dem Boden am Einschlag */ sparkle(o.x, o.y - 20, '#a46bff'); pop(o.x, o.y - 70, 'Hops!', '#a46bff'); } break; }
+        case 'tele': { if (o && !o.dead) { sparkle(o.x, o.y - 20, '#a46bff'); o.x = clamp(s.x, 30, TW - 30); o.fallFrom = null; o.vy = 0; { const up = (s.vy < 0 || solidAt(o.x, s.y - 5)) && !solidAt(o.x, s.y + 8); if (up) { const fl = floorAt(o.x, s.y + 10); o.y = Math.min(fl, s.y + 30 * o.scale); o.teleFall = true; } else o.y = floorAt(o.x, s.y - 6); }   /* Einschlag an einer Decke (Höhle von unten): Panzer erscheint darunter und fällt runter, statt oben auf der Oberfläche zu landen */ sparkle(o.x, o.y - 20, '#a46bff'); pop(o.x, o.y - 70, 'Hops!', '#a46bff'); } break; }
         case 'erase': {   // Radierer radiert im Zickzack Linie für Linie, Panzer im Weg bekommen Schaden
           const pts = [], rows = w.rows || 4, half = w.r, y0 = s.y - 14;
           for (let k = 0; k < rows; k++) { const y = y0 + k * 22, l = k % 2 ? s.x + half : s.x - half, r2 = k % 2 ? s.x - half : s.x + half; pts.push([l, y], [r2, y + 8]); }
@@ -4202,7 +4202,7 @@ export function battle(fx, cfg) {
         const g = trackAt(t);
         if (t.y < g - 1) { if (t.fallFrom == null) { t.fallFrom = t.y; t.vy = 0; if (grainsOn) for (let d = 2; d < 16; d += GC) if (grainAt(t.x, t.y + d)) { t.sandRide = true; break; } } t.fallFrom = Math.min(t.fallFrom, t.y); t.vy += (t.chute ? 260 : 900) * dt; if (t.chute) t.vy = Math.min(t.vy, 90); t.y = Math.min(g, t.y + t.vy * dt); }
         else {
-          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead && !t.sandRide) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.bobV = (t.bobV || 0) + Math.min(60, (t.vy || 0) * 0.08); t.fallFrom = null; t.vy = 0; t.sandRide = false; }
+          if (t.fallFrom != null) { const drop = g - t.fallFrom; if (drop > 50 && O.fall && !t.chute && !t.dead && !t.sandRide && !t.teleFall) { const dm = Math.round((drop - 50) / 5); pop(t.x, t.y - 80, 'Aua!', '#e0483e'); dealDamage(t, dm, t.lastBy && t.lastBy !== t ? t.lastBy : null, shotHits.has(t) ? { fall: true } : null); } t.bobV = (t.bobV || 0) + Math.min(60, (t.vy || 0) * 0.08); t.fallFrom = null; t.vy = 0; t.sandRide = false; t.teleFall = false; }
           t.y = g;
         }
         t.hurt = Math.max(0, t.hurt - dt * 1.5); if (t.shHit) t.shHit = Math.max(0, t.shHit - dt * 1.4); t.kick = Math.max(0, (t.kick || 0) - dt * 4);
