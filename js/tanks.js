@@ -997,7 +997,12 @@ export function battle(fx, cfg) {
           if (roofed) {
             const dome = Math.cos(Math.min(1, a / roofB) * Math.PI / 2) * 8 * S;
             const rTop = inOld ? ground[i] : Math.min(ground[i], (roofY0 ?? base - head - ROOF) - dome);
-            if (g1 - (rTop + ROOF) >= 10) { out.push({ i, g1: rTop, cave: [inOld ? cTop[i] : rTop + ROOF, g1] }); continue; }
+            if (g1 - (rTop + ROOF) >= 10) {
+              // Spalte hat schon eine Höhle darunter (Riesenhöhle, Brücke, schwebende Insel): nur EIN Hohlraum je Spalte möglich,
+              // also Dach als feste Erde ins Zell-Raster legen. Vorher wurde die alte Höhle überschrieben → Säule bis zum Boden.
+              if (!inOld && hasCave(i) && cTop[i] > ground[i]) { out.push({ i, g1, cave: null, gs: [rTop, rTop + ROOF] }); continue; }
+              out.push({ i, g1: rTop, cave: [inOld ? cTop[i] : rTop + ROOF, g1] }); continue;
+            }
           }
           if (inOld) { if (g1 > cBot[i] + 0.5) out.push({ i, g1: ground[i], cave: [cTop[i], g1] }); continue; }
           if (Math.abs(g1 - ground[i]) > 0.5) out.push({ i, g1, cave: null });
@@ -1012,7 +1017,7 @@ export function battle(fx, cfg) {
       for (let i = Math.round(x0); dir > 0 ? i <= x1 : i >= x1; i += dir) {
         if (i < 2 || i >= TW - 2) break;
         const ly = y0 + (y1 - y0) * ((i - x0) / ((x1 - x0) || 1)), g = ground[i];
-        if (g > ly + 2) { if ((g - ly > 40 || g >= FLOOR - 1) && !hasCave(i)) out.push({ i, g1: ly, cave: [ly + 14, g], air: true }); else out.push({ i, g1: ly, cave: null }); }
+        if (g > ly + 2) { if ((g - ly > 40 || g >= FLOOR - 1) && !hasCave(i)) out.push({ i, g1: ly, cave: [ly + 14, g], air: true }); else if (g - ly > 40) out.push({ i, g1: g, cave: null, gs: [ly, ly + 14] }); /* Höhle darunter: Brücke im Zell-Raster statt dicker Säule */ else out.push({ i, g1: ly, cave: null }); }
         else if (g < ly - 2) { if (ly - g > 70 && !hasCave(i)) out.push({ i, g1: g, cave: [ly - 46 * S, ly] }); else out.push({ i, g1: ly, cave: null }); }
       }
       if (!out.length) return { err: 'Der Weg ist schon frei' };
@@ -1133,6 +1138,13 @@ export function battle(fx, cfg) {
       ground[i] = top; cTop[i] = Math.max(bot, top + ROOF); cBot[i] = g; airC[i] = 1; if (flo) flo[i] = 1;   // schwebend: Luft darunter
       if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
     }
+    // feste Erde im Zell-Raster (Spalten x0..x1, Höhe top..bot): für einen zweiten Hohlraum in einer Spalte (Bunkerdach, Brücke über Höhle)
+    function gridSolid(x0, x1, top, bot) {
+      grainsOn = true;
+      const ga = clamp(Math.floor(x0 / GC), 0, GW - 1), gb = clamp(Math.floor(x1 / GC), 0, GW - 1);
+      for (let gx = ga; gx <= gb; gx++) { for (let gy = Math.max(1, Math.floor(top / GC)); gy <= Math.min(GH - 2, Math.floor((bot - 1) / GC)); gy++) { const id = gy * GW + gx; if (G[id] === DIRT || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; G[id] = DIRT; GV[id] = 0; gMark(gx, gy); } gTopCol(gx); }
+      gWake(x0 - 12, x1 + 12);
+    }
     function paintCol(c) {
       for (let k = 0; k < PM; k++) {
         const i = c.gx * PM + k; if (i < 1 || i >= TW - 1) continue;
@@ -1178,7 +1190,7 @@ export function battle(fx, cfg) {
         }
         const k = clamp((b.T - c.st) / 0.3, 0, 1), e = k * k * (3 - 2 * k);
         ground[c.i] = c.g0 + (c.g1 - c.g0) * e; front = c; if (grainsOn) gNext[Math.floor(c.i / GC / CHK)] = 1;
-        if (k >= 1) { c.done = true; for (let q = Math.max(0, c.i - 8); q <= Math.min(TW - 1, c.i + 8); q++) dmgC[q] = 1; spkDirty = true; } else open++;
+        if (k >= 1) { c.done = true; if (c.gs) gridSolid(c.i, c.i, c.gs[0], c.gs[1]); for (let q = Math.max(0, c.i - 8); q <= Math.min(TW - 1, c.i + 8); q++) dmgC[q] = 1; spkDirty = true; } else open++;
         if (R() < 0.04) parts.push({ x: c.i, y: ground[c.i], vx: (R() - 0.5) * 80, vy: -60 - R() * 80, t: 0, life: 0.7, kind: 'chunk', r: 1.5 + R() * 2, rot: R() * 6, c: map.soil[1] });
       }
       if (front) b.fx = front.i;
@@ -1204,7 +1216,7 @@ export function battle(fx, cfg) {
         const fl = floorAt(d.x, d.y - 12); if (fl < d.y - 5 && fl > d.y - 22 && d.ph === 'walk' && !d.work) { d.ph = 'jump'; d.vy = -120 - (d.y - fl) * 5; d.vx = d.face * 40; continue; }   /* kleine Stufe: hochhüpfen; wächst der Boden unter ihm (Mauer), fährt er einfach mit hoch */ if (fl < d.y - 5) d.y = fl; d.y += (fl - d.y) * Math.min(1, dt * 16); if (d.y > fl + 40) d.y = fl;
       }
       if ((all && b.dw.every((d) => d.ph === 'gone')) || b.T > b.dur + 9) {
-        for (const c of b.cols) { if (c.ops) { if (!c.done) paintCol(c); continue; } if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } ground[c.i] = c.g1; }
+        for (const c of b.cols) { if (c.ops) { if (!c.done) paintCol(c); continue; } if (!c.started && c.cave) { cTop[c.i] = c.cave[0]; cBot[c.i] = c.cave[1]; airC[c.i] = c.air ? 1 : 0; } ground[c.i] = c.g1; if (c.gs && !c.done) gridSolid(c.i, c.i, c.gs[0], c.gs[1]); }
         if (b.lad && (b.lad.length || b.plats.length)) ladFx = { lad: b.lad, plats: b.plats, t: 1.6 };
         if (b.kind === 'boss') for (const c of b.cols) fortifyCol(c.i, 12);
         else if ((t.cls === 'engineer' || t.fort) && b.kind !== 'paint') for (const c of b.cols) fortifyCol(c.i, b.kind === 'bunker' ? ROOF + 3 : b.kind === 'wall' ? 30 : 12);   // Engineer baut mit Stein: Bunkerdach, Mauer und Wege halten viel mehr aus
@@ -1403,13 +1415,27 @@ export function battle(fx, cfg) {
     const dmgC = new Uint8Array(TW); let spkDirty = false; let wakeRR = 0;
     function spikeFix() {
       spkDirty = false;
-      for (let pass = 0; pass < 2; pass++) for (let i = 6; i < TW - 6; i++) {
-        if (!dmgC[i]) continue; const L = ground[i - 6], R = ground[i + 6];
-        if (hasCave(i)) { let a0 = i, b0 = i; while (a0 > 0 && hasCave(a0 - 1) && i - a0 < 8) a0--; while (b0 < TW - 1 && hasCave(b0 + 1) && b0 - i < 8) b0++; if (b0 - a0 + 1 <= 3) { for (let q = a0; q <= b0; q++) { cTop[q] = cBot[q] = 0; airC[q] = 0; } continue; } }   // schmaler senkrechter Höhlenschlitz (auch mehrere nebeneinander wie ein Kamm): zu
-        if (!hasCave(i) && ground[i] > L + 10 && ground[i] > R + 10 && !build) { ground[i] = Math.max(L, R); continue; }   // schmale Grube: zuschütten
-        if (!(ground[i] < L - 8 && ground[i] < R - 8)) continue;
-        if (hasCave(i)) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; airC[i] = 0; if (!(ground[i] < L - 8 && ground[i] < R - 8)) continue; }   // dünne Decke über einer Höhle: bricht ein
-        ground[i] = Math.min(L, R);
+      // Schmale Gruben und dünne Spitzen werden über den NÄCHSTEN höheren/tieferen Rand erkannt (Breite höchstens SW Spalten).
+      // Früher wurde fest 6 Spalten links/rechts verglichen: das ergab Kämme (jede 6. Spalte anders) und Schlitze bis zum Höhlenboden.
+      const SW = 5;
+      for (let pass = 0; pass < 2; pass++) for (let i = SW + 1; i < TW - SW - 1; i++) {
+        if (!dmgC[i]) continue;
+        if (hasCave(i)) { let a0 = i, b0 = i; while (a0 > 0 && hasCave(a0 - 1) && i - a0 < 8) a0--; while (b0 < TW - 1 && hasCave(b0 + 1) && b0 - i < 8) b0++; if (b0 - a0 + 1 <= 3) { for (let q = a0; q <= b0; q++) { cTop[q] = cBot[q] = 0; airC[q] = 0; } } continue; }   // schmaler senkrechter Höhlenschlitz (auch mehrere nebeneinander wie ein Kamm): zu. Spalten mit Höhle sonst nie anfassen (kein Durchbruch bis zum Höhlenboden)
+        const g = ground[i]; let a = -1, b = -1;
+        if (!build) {   // schmale Grube: zuschütten bis zum tieferen Rand
+          for (let k = 1; k <= SW; k++) if (ground[i - k] < g - 10) { a = i - k; break; }
+          if (a >= 0) for (let k = 1; i + k - a - 1 <= SW; k++) if (ground[i + k] < g - 10) { b = i + k; break; }
+          if (a >= 0 && b >= 0) {
+            ground[i] = Math.max(ground[a], ground[b]);
+            // Loch durch eine Platte über einer Höhle (Riesenhöhle, Brücke): Pfropfen mit Höhle darunter, keine Säule bis zum Boden
+            if (hasCave(a) && hasCave(b)) { const ct = Math.max(ground[i] + ROOF, Math.max(cTop[a], cTop[b])), cb = Math.min(cBot[a], cBot[b]); if (cb > ct + 3) { cTop[i] = ct; cBot[i] = cb; airC[i] = airC[a] || airC[b] ? 1 : 0; } }
+            continue;
+          }
+        }
+        a = b = -1;   // dünne Spitze: abtragen bis zum höheren Rand
+        for (let k = 1; k <= SW; k++) if (ground[i - k] > g + 8) { a = i - k; break; }
+        if (a >= 0) for (let k = 1; i + k - a - 1 <= SW; k++) if (ground[i + k] > g + 8) { b = i + k; break; }
+        if (a >= 0 && b >= 0 && !hasCave(a) && !hasCave(b)) ground[i] = Math.min(ground[a], ground[b]);
       }
     }
     // ---------- Felsbrocken: Erde ohne Halt stürzt ein, beschädigte Überhänge und Kanten bröckeln Zug für Zug ab ----------
@@ -2404,14 +2430,15 @@ export function battle(fx, cfg) {
           const sxi = clamp(Math.round(s.x), 0, TW - 1), inTun = hasCave(sxi) && cBot[sxi] < FLOOR - 1 && s.y > cTop[sxi] + 2 && s.y < cBot[sxi] + 8;
           for (let i = Math.max(0, Math.floor(s.x - w.r)); i < Math.min(TW, Math.ceil(s.x + w.r)); i++) {
             const d = Math.sqrt(Math.max(0, w.r * w.r - (i - s.x) ** 2)) * 0.85;
-            if (inTun) { if (hasCave(i)) { cBot[i] = Math.min(cBot[i], s.y + 6) - d; if (cBot[i] - cTop[i] < 6) cTop[i] = cBot[i] = 0; } continue; }   // im Tunnel: Erde füllt den Tunnel auf
+            if (inTun) { if (hasCave(i)) { cBot[i] = (cBot[sxi] - cTop[sxi] > 110 && s.y < cBot[sxi] - 40 ? cBot[i] : Math.min(cBot[i], s.y + 6)) - d;   /* große Höhle: Erde fällt auf den Höhlenboden statt die Höhle bis zur Decke zu füllen */ if (cBot[i] - cTop[i] < 6) cTop[i] = cBot[i] = 0; } continue; }   // im Tunnel: Erde füllt den Tunnel auf
             ground[i] = Math.max(OFF + 60, Math.min(ground[i], s.y + 6) - d);
           }
           debris(s.x, s.y, 12, 0.6); liftTanks(); break;
         }
         case 'wall': {
           const sxi = clamp(Math.round(s.x), 0, TW - 1), inTun = hasCave(sxi) && cBot[sxi] < FLOOR - 1 && s.y > cTop[sxi] + 2 && s.y < cBot[sxi] + 8;
-          if (inTun) { for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) if (hasCave(i)) cTop[i] = cBot[i] = 0; }   // im Tunnel: Mauer verschließt den Tunnel
+          if (inTun && cBot[sxi] - cTop[sxi] > 110) { const fb = cBot[sxi]; for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) { const u = Math.abs(i - s.x) / 22, hh = 160 * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3); if (!hasCave(i)) { if (Math.abs(ground[i] - fb) < 60) ground[i] = Math.max(OFF + 50, Math.min(ground[i], fb - hh)); continue; } cBot[i] = Math.min(cBot[i], fb - hh); if (cBot[i] - cTop[i] < 3) { ground[i] = Math.min(ground[i], cTop[i]); cTop[i] = cBot[i] = 0; airC[i] = 0; } } }   // große Höhle: Mauer wächst vom Höhlenboden hoch (vorher: Höhle weg → Säule von der Decke bis zum Boden)
+          else if (inTun) { for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) if (hasCave(i)) cTop[i] = cBot[i] = 0; }   // im Tunnel: Mauer verschließt den Tunnel
           else for (let i = Math.max(0, Math.floor(s.x - 22)); i < Math.min(TW, Math.ceil(s.x + 22)); i++) { const u = Math.abs(i - s.x) / 22, hh = 160 * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3); ground[i] = Math.max(OFF + 50, Math.min(ground[i], gAt(s.x) - hh)); }
           debris(s.x, s.y, 12, 0.6); liftTanks(); break;
         }
