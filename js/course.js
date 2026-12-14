@@ -147,6 +147,8 @@ function css() {
 .cc-body{flex:1;overflow:auto;padding:10px 20px;display:flex;flex-direction:column;align-items:center}
 .cc-card{width:100%;max-width:620px;background:var(--surface,#fff);border-radius:20px;padding:22px 24px;line-height:1.5;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .cc-card b{color:var(--accent,#2a55d4)}
+.cc-sol{margin-top:14px}.cc-sol ol{margin:8px 0 0;padding-left:22px}.cc-sol li{margin:4px 0}.cc-sol table{border-collapse:collapse;margin-top:8px}.cc-sol td{border:1px solid #c9cfdc;padding:4px 10px;text-align:center}
+.cc-selfrow{display:flex;gap:10px;width:100%;max-width:620px}.cc-selfrow .cc-go{flex:1;min-width:0}
 .cc-q{width:100%;max-width:620px;font-size:22px;font-weight:700;margin:6px 0 14px;line-height:1.35}
 .cc-mol{font-family:ui-monospace,Menlo,monospace;font-size:22px;line-height:1.15;background:var(--surface,#fff);border-radius:14px;padding:14px 22px;margin:0 0 14px;white-space:pre}
 .cc-opts{width:100%;max-width:620px;display:flex;flex-direction:column;gap:12px}
@@ -349,7 +351,12 @@ function step(S) {
     };
   }
   if (helpBox) { if (hl <= 2) helpBox.open = hl === 1; body.append(helpBox); }
-  if (q.t === 'type') {
+  let selfVerdict = false;
+  if (q.t === 'self') {   // im Heft rechnen: Lösung zeigen, dann selbst bewerten (richtig/falsch)
+    body.append(h('div.cc-hint', { text: 'Rechne im Heft, auf Papier oder mit dem Pencil. Fertig? Dann „Lösung zeigen“ und selbst sagen, ob du es richtig hattest.' }));
+    rightText = q.solTxt || ''; check = () => selfVerdict;
+    go.textContent = 'Lösung zeigen'; go.disabled = false;
+  } else if (q.t === 'type') {
     const inp = h('input.cc-in', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'Hier schreiben (Tastatur oder Pencil)' });
     inp.addEventListener('input', () => { go.disabled = !inp.value.trim(); });
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); });
@@ -431,6 +438,19 @@ function step(S) {
     }
     S.i++; step(S);
   };
+  if (q.t === 'self') {
+    const base = go.onclick; let shown = false;
+    go.onclick = () => {
+      if (shown) return base();
+      shown = true; body.append(html('div.cc-card.cc-sol', q.sol || esc(q.solTxt || ''))); go.style.display = 'none';
+      const done = (r) => { selfVerdict = r; row.remove(); go.style.display = ''; base(); };
+      const row = h('div.cc-selfrow', null,
+        h('button.cc-go', { text: '✓ Hatte ich richtig', on: { click: () => done(true) } }),
+        h('button.cc-go.red', { text: '✗ Hatte ich falsch', on: { click: () => done(false) } }));
+      foot.append(row);
+      body.querySelector('.cc-sol')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+  }
 }
 
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);

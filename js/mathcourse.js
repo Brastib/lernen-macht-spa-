@@ -52,6 +52,37 @@ const sonder = () => {
   const d = nz(-6, 6), w = rnd(1, 5); return { t: 'type', q: `Löse ohne pq-Formel: (x${sgn(-d)})² = ${w * w}`, ans: [`x₁ = ${de(d + w)}; x₂ = ${de(d - w)}`], set: [d + w, d - w], hint: PQH, w: `Wurzel ziehen: x${sgn(-d)} = ±${w} → x = ${de(d)} ± ${w} → ${de(d + w)} oder ${de(d - w)}.` };
 };
 
+// ---------- Im Heft rechnen: Aufgabe → selbst lösen → Lösung zeigen → selbst bewerten ----------
+const OL = (li) => '<b>Lösung</b><ol>' + li.map((x) => `<li>${x}</li>`).join('') + '</ol>';
+function pqSelf() {
+  const e = pqEq(), li = [];
+  if (e.pre) li.push(e.pre.trim());
+  li.push(`Ablesen: p = <b>${de(e.p)}</b>, q = <b>${de(e.q)}</b>`);
+  li.push(`Einsetzen: x = −p/2 ± √((p/2)² − q) = ${de(-e.p / 2)} ± √(${de((e.p / 2) ** 2)} − (${de(e.q)}))`);
+  li.push(`Unter der Wurzel: D = ${de(e.D)} → ${e.D > 0 ? 'zwei Lösungen' : e.D === 0 ? 'nur eine Lösung' : 'keine Lösung (Wurzel aus Minus geht nicht)'}`);
+  if (e.D > 0) li.push(`x = ${de(-e.p / 2)} ± ${de(Math.sqrt(e.D))}`);
+  li.push(`<b>${e.D < 0 ? 'L = { } – keine Lösung' : e.solTxt}</b>`);
+  return { t: 'self', q: `Löse mit der pq-Formel: ${e.text}`, sol: OL(li), solTxt: e.solTxt };
+}
+function ergSelf() {
+  const d = nz(-6, 6), e = rnd(-9, 9), b = -2 * d, c = d * d + e, h2 = b / 2;
+  return { t: 'self', q: `Bring y = ${fx2(1, b, c)} mit quadratischer Ergänzung in die Scheitelpunktform und gib den Scheitelpunkt an.`, solTxt: `y = (x${sgn(-d)})²${e ? sgn(e) : ''}, S(${de(d)}|${de(e)})`,
+    sol: OL([`Hälfte der Zahl vor x: ${de(b)} : 2 = ${de(h2)}`, `Ergänzen: + (${de(h2)})² − (${de(h2)})² → y = x²${coef(b)} + ${de(h2 * h2)} − ${de(h2 * h2)}${sgn(c)}`,
+      `Klammer bilden: y = (x${sgn(h2)})² − ${de(h2 * h2)}${sgn(c)}`, `<b>y = (x${sgn(-d)})²${e ? sgn(e) : ''}</b>`, `Scheitelpunkt <b>S(${de(d)}|${de(e)})</b> – Tiefpunkt (a = 1 > 0)`]) };
+}
+function tabSelf() {
+  const a = pick([1, -1, 2, -2, 0.5]), d = rnd(-3, 3), e = rnd(-4, 4), xs = [d - 2, d - 1, d, d + 1, d + 2], ys = xs.map((x) => a * (x - d) ** 2 + e);
+  const fa = a === 1 ? '' : a === -1 ? '−' : de(a), fx = d ? `(x${sgn(-d)})²` : 'x²';
+  return { t: 'self', q: `y = ${fa}${fx}${e ? sgn(e) : ''}: Erstelle eine Wertetabelle für x = ${xs.map((x) => de(x)).join('; ')}, gib den Scheitelpunkt an und sag, ob er Hoch- oder Tiefpunkt ist.`,
+    solTxt: `S(${de(d)}|${de(e)}), ${a > 0 ? 'Tiefpunkt' : 'Hochpunkt'}`,
+    sol: `<b>Lösung</b><table><tr><td>x</td>${xs.map((x) => `<td>${de(x)}</td>`).join('')}</tr><tr><td>y</td>${ys.map((y) => `<td>${de(y)}</td>`).join('')}</tr></table>` +
+      OL([`Scheitelpunkt ablesen (Vorzeichen in der Klammer umdrehen): <b>S(${de(d)}|${de(e)})</b>`, `a = ${de(a)} ${a > 0 ? '> 0 → nach oben offen → <b>Tiefpunkt</b>' : '< 0 → nach unten offen → <b>Hochpunkt</b>'}`, `${Math.abs(a) > 1 ? 'gestreckt (schmaler)' : Math.abs(a) < 1 ? 'gestaucht (breiter)' : 'so breit wie die Normalparabel'}`]).replace('<b>Lösung</b>', '') };
+}
+const sonderSelf = () => { const q = sonder(); return { t: 'self', q: q.q, solTxt: q.ans[0], sol: OL([q.w, `<b>${q.ans[0]}</b>`]) }; };
+const PQ_LEARN = ['<b>Die pq-Formel</b><br>Für Gleichungen der Form <b>x² + px + q = 0</b>:<br><br><b>x = −p/2 ± √((p/2)² − q)</b>',
+  '<b>So gehst du vor</b><br>1. <b>Normalform</b>: alles auf eine Seite (= 0), vor x² muss 1 stehen → sonst durch die Zahl teilen.<br>2. <b>p und q ablesen</b> – mit Vorzeichen!<br>3. <b>Einsetzen</b> und das unter der Wurzel ausrechnen (D).<br>4. D > 0: zwei Lösungen · D = 0: eine · D < 0: keine.',
+  '<b>Beispiel</b>: 2x² − 4x − 30 = 0<br>1. Durch 2 teilen: x² − 2x − 15 = 0<br>2. p = −2, q = −15<br>3. x = 1 ± √(1 + 15) = 1 ± √16 = 1 ± 4<br>4. <b>x₁ = 5, x₂ = −3</b><br><br>Gleich kommt eine Aufgabe: im Heft rechnen, dann „Lösung zeigen“ und ehrlich sagen, ob du es richtig hattest. Falsche kommen am Ende nochmal.'];
+
 const UNITS = [
   { name: 'Klassenarbeit: Quadratische Funktionen', short: 'KA Parabeln', color: '#7a4fd0', lessons: [
     { id: 'ka-punkt', t: 'Punkt auf der Normalparabel?', learn: [
@@ -417,7 +448,13 @@ export const MATHE = { key: 'mathCourse', title: 'Mathe-Kurs', units: UNITS, sub
     const full = () => ({ ...pqFull(), k: K });
     const kaQ = () => { const ls = ka.filter((l) => l.gen && l.gen.length), l = pick(ls), gi = rnd(0, l.gen.length - 1); const q = l.gen[gi](); q.k = `${l.id}:g${gi}`; return q; };
     const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const selfK = (f, k) => () => ({ ...f(), k });
+    const kErg = `ka-qe:g0`, kTab = `ka-tab:g0`, kSon = `ka-anz:g${ka.find((l) => l.id === 'ka-anz').gen.indexOf(sonder)}`;
     return { train: [
+      { id: 't-heftpq', t: '✎ Im Heft: pq-Formel (Erklärung + 8 Aufgaben)', color: '#2a6f5e', learn: PQ_LEARN,
+        pick: () => Array.from({ length: 8 }, selfK(pqSelf, K)) },
+      { id: 't-heftmix', t: '✎ Im Heft: KA-Mix (12 Aufgaben)', color: '#1f5a8a', learn: ['<b>Im Heft rechnen</b><br>Du bekommst eine Aufgabe, rechnest sie im Heft oder mit dem Pencil, tippst auf „Lösung zeigen“ und sagst selbst, ob du es richtig hattest.<br><br>Dabei: pq-Formel, quadratische Ergänzung, Wertetabelle mit Scheitelpunkt, Gleichungen ohne pq-Formel.'],
+        pick: () => mix([...Array.from({ length: 5 }, selfK(pqSelf, K)), ...Array.from({ length: 3 }, selfK(ergSelf, kErg)), ...Array.from({ length: 2 }, selfK(tabSelf, kTab)), ...Array.from({ length: 2 }, selfK(sonderSelf, kSon))]) },
       { id: 't-pqdrill', t: '★ pq-Formel Drill (Schritt für Schritt)', color: '#7a4fd0', learn: ['<b>pq-Formel:</b> x² + px + q = 0 → <b>x = −p/2 ± √((p/2)² − q)</b><br><br>1. Normalform: alles auf eine Seite, durch die Zahl vor x² teilen.<br>2. p und q ablesen – <b>mit Vorzeichen</b>.<br>3. D = (p/2)² − q: D > 0 zwei, D = 0 eine, D < 0 keine Lösung.<br>4. x₁ und x₂ ausrechnen.<br><br>Hier: 4 Gleichungen Schritt für Schritt, dann 4 am Stück. Danach „Nochmal“ – immer neue Zahlen.'],
         pick: () => [...pqChain(K), ...pqChain(K), ...pqChain(K), ...pqChain(K), full(), full(), full(), full()] },
       { id: 't-pqschnell', t: '★ pq-Formel Schnellrunde (15)', color: '#5b3bb0', learn: ['15 Gleichungen, nur die Lösungen eintippen, z. B. „4; −2“. Keine Lösung: „keine“. Danach „Nochmal“ für neue Zahlen.'],
