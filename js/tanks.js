@@ -4067,6 +4067,23 @@ export function battle(fx, cfg) {
       if (!b.fs) { b.fs = 1; gasBlob(b.x, b.y - r * 0.15, r * 0.6, GASF, 0.95, 18, 26); gasBlob(b.x, b.y - r * 0.35, r * 0.9, GASS, 0.5, 260, 240); const n = Math.min(30, 8 + (r / 4) | 0);
         for (let m = 0; m < n; m++) { const a = Math.random() * Math.PI * 2, sp = (25 + Math.random() * Math.random() * 190) * Math.min(1.9, r / 42);
           parts.push({ x: b.x + Math.cos(a) * r * 0.15, y: b.y + Math.sin(a) * r * 0.15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8 - 30, t: 0, life: 0.5 + Math.random() * 0.6, kind: 'fire', sz: 1 + ((Math.random() * 3) | 0) }); } }
+      // Zusatz: Funkenschauer, Staubwalze am Boden (beim ersten Bild)
+      if (!b.fs2) { b.fs2 = 1; const n = Math.min(26, 8 + (r / 5) | 0);
+        for (let m = 0; m < n; m++) { const a = -Math.PI * (0.05 + Math.random() * 0.9), sp = 260 + Math.random() * 420 * Math.min(1.6, r / 45); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: 0.35 + Math.random() * 0.45, kind: 'spark', c: Math.random() < 0.5 ? '#fff2a8' : '#ffb02e', r: 1.6 }); }
+        const gy = gAt(b.x); if (Math.abs(gy - b.y) < r * 1.2) for (const sd of [-1, 1]) for (let m = 0; m < Math.min(12, 3 + r / 10); m++) parts.push({ x: b.x + sd * r * 0.4, y: gy - 3 - Math.random() * 6, vx: sd * (70 + Math.random() * 130) * Math.min(1.5, r / 50), vy: -10 - Math.random() * 30, t: 0, life: 0.6 + Math.random() * 0.5, kind: 'dust', r: 3 + Math.random() * 4 });   // Staubwalze
+      }
+      const px = (cx, cy) => x.fillRect(Math.floor(cx / GC) * GC, Math.floor(cy / GC) * GC, GC, GC);
+      // warmes Licht auf der Umgebung
+      if (k < 0.7) { x.save(); x.globalCompositeOperation = 'lighter'; const q = 1 - k / 0.7, gr = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, r * 2.4); gr.addColorStop(0, `rgba(255,170,60,${0.2 * q * q})`); gr.addColorStop(0.5, `rgba(255,110,30,${0.06 * q * q})`); gr.addColorStop(1, 'rgba(255,80,20,0)'); x.fillStyle = gr; x.fillRect(b.x - r * 2.4, b.y - r * 2.4, r * 4.8, r * 4.8); x.restore(); }
+      // Pixel-Feuerball: wächst schnell, glüht von weiß über gelb/orange nach rot, Rand ausgefranst
+      if (k < 0.55) { const q = k / 0.55, rr = r * (0.35 + 0.55 * Math.sqrt(q)) * (1 - q * 0.35), n0 = Math.ceil(rr / GC) + 1, ox0 = Math.floor(b.x / GC), oy0 = Math.floor((b.y - r * 0.15 * q) / GC);
+        for (let oy = -n0; oy <= n0; oy++) for (let ox = -n0; ox <= n0; ox++) { const d = Math.sqrt(ox * ox + oy * oy) * GC, h = eHash(ox0 + ox + b.r, oy0 + oy) & 15, edge = rr * (0.82 + h / 15 * 0.3); if (d > edge) continue;
+          const u = d / edge + q * 0.7 + (h & 3) * 0.04; x.fillStyle = u < 0.3 ? '#fffbe6' : u < 0.55 ? '#ffe27a' : u < 0.8 ? '#ffa531' : u < 1.05 ? '#f0602a' : '#a8321e'; x.fillRect((ox0 + ox) * GC, (oy0 + oy) * GC, GC, GC); } }
+      // glühender Kraterrand
+      if (k > 0.15 && b.r > 14) { const q = (k - 0.15) / 0.85, rr = b.r, n = Math.round(rr * 2 * Math.PI / GC); x.fillStyle = `rgba(255,${120 + (70 * (1 - q)) | 0},40,${0.75 * (1 - q)})`;
+        for (let m = 0; m < n; m++) { const a = m / n * Math.PI * 2, cx = b.x + Math.cos(a) * (rr + 1), cy = b.y + Math.sin(a) * (rr + 1); if (solidAt(cx, cy) && !solidAt(b.x + Math.cos(a) * (rr - 4), b.y + Math.sin(a) * (rr - 4))) px(cx, cy); } }
+      // zweite, dünnere Druckwelle (etwas später)
+      if (k > 0.08 && k < 0.6) { const q = (k - 0.08) / 0.52, rr = r * (0.3 + q * 2.1), al = 0.45 * (1 - q) ** 1.5; x.fillStyle = `rgba(255,230,180,${al})`; const n = Math.max(12, Math.round(rr * 2 * Math.PI / GC / 2)); for (let m = 0; m < n; m++) { const a = m / n * Math.PI * 2 + 0.1; px(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr); } }
       // kurzer heller Blitz in der Mitte (Pixel)
       if (k < 0.12) { const q = 1 - k / 0.12, rr = r * 0.45, n0 = Math.ceil(rr / GC); x.fillStyle = `rgba(255,250,225,${q > 0.5 ? 1 : 0.66})`;
         for (let oy = -n0; oy <= n0; oy++) for (let ox = -n0; ox <= n0; ox++) if ((ox * ox + oy * oy) * GC * GC <= rr * rr) x.fillRect(Math.floor(b.x / GC + ox) * GC, Math.floor(b.y / GC + oy) * GC, GC, GC); }
