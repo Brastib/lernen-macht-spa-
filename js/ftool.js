@@ -7,6 +7,7 @@ import { edInsertAt } from './editor.js';
 const store = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* voll */ } } };
 const M = 10;
 const TABS = [
+  ['calc', 'Rechner', 'calc'],
   ['phys', 'Physik', 'phys'],
   ['formulas', 'Formeln', 'sigma'],
   ['units', 'Einheiten', 'ruler2'],
@@ -14,7 +15,7 @@ const TABS = [
   ['plot', 'Funktionen', 'graph'],
   ['dict', 'Wörterbuch', 'abc'],
 ];
-let box = null, body = null, tabsEl = null, placing = null, observer = null;
+let box = null, body = null, tabsEl = null, placing = null, observer = null, calcApi = null, kitM = null;
 let st = store.get('ftool', { tab: 'phys', size: 'big', min: false, rx: null, ry: null });
 if (!TABS.some(([k]) => k === st.tab)) st.tab = 'phys';
 
@@ -77,7 +78,9 @@ async function showTab(k) {
   const root = h('div.ftroot');
   body.append(root);
   try {
-    if (k === 'phys') (await import('./physik.js')).physWidget(root);
+    calcApi = null;
+    if (k === 'calc') { kitM = await import('./kit.js'); calcApi = kitM.calcWidget(root, { compact: true, focus: false }); }
+    else if (k === 'phys') (await import('./physik.js')).physWidget(root);
     else if (k === 'formulas') (await import('./kit.js')).formulasWidget(root, ctx);
     else if (k === 'units') (await import('./kit.js')).unitsWidget(root);
     else if (k === 'chem') (await import('./chem.js')).chemWidget(root);
@@ -90,6 +93,18 @@ async function showTab(k) {
 // ---------- Was kann aufs Blatt? ----------
 function options() {
   const out = [];
+  if (st.tab === 'calc' && calcApi && kitM) {   // Taschenrechner: Ergebnis, mit Rechnung oder als Bruch
+    const r = calcApi.result && calcApi.result();
+    if (r) {
+      const a = kitM.de(r.a), fr = kitM.toFrac(r.a, 1000);
+      if (r.name) out.push({ label: `${r.name} = ${a}`, text: `${r.name} = ${a}` });
+      else {
+        out.push({ label: `Nur Ergebnis: ${a}`, text: a });
+        if (r.q) out.push({ label: `Mit Rechnung: ${r.q} = ${a}`, text: `${r.q} = ${a}` });
+        if (fr) { const f = `${fr.n < 0 ? '−' : ''}${Math.abs(fr.n)}/${fr.d}`; out.push({ label: `Als Bruch: ${f}`, text: f }); }
+      }
+    }
+  }
   const sel = String(window.getSelection && window.getSelection()).trim();
   if (sel && box.contains(window.getSelection().anchorNode)) out.push({ label: 'Markierter Text: ' + sel, text: sel });
   const res = body.querySelector('.phres');
