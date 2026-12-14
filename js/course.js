@@ -148,6 +148,7 @@ function css() {
 .cc-card{width:100%;max-width:620px;background:var(--surface,#fff);border-radius:20px;padding:22px 24px;line-height:1.5;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .cc-card b{color:var(--accent,#2a55d4)}
 .cc-sol{margin-top:14px}.cc-sol ol{margin:8px 0 0;padding-left:22px}.cc-sol li{margin:4px 0}.cc-sol table{border-collapse:collapse;margin-top:8px}.cc-sol td{border:1px solid #c9cfdc;padding:4px 10px;text-align:center}
+.cc-pad{width:100%;max-width:900px;margin:4px 0 8px}.cc-padcv{display:block;width:100%;height:min(56vh,560px);touch-action:none;border-radius:16px;border:1px solid #d5dbea;background-color:#fff;background-image:linear-gradient(#e3e8f3 1px,transparent 1px),linear-gradient(90deg,#e3e8f3 1px,transparent 1px);background-size:22px 22px;cursor:crosshair}.cc-padbar{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}.cc-padbar button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #c9cfdc;background:#fff;color:#1b1f28;font:inherit;font-weight:650}
 .cc-selfrow{display:flex;gap:10px;width:100%;max-width:620px}.cc-selfrow .cc-go{flex:1;min-width:0}
 .cc-q{width:100%;max-width:620px;font-size:22px;font-weight:700;margin:6px 0 14px;line-height:1.35}
 .cc-mol{font-family:ui-monospace,Menlo,monospace;font-size:22px;line-height:1.15;background:var(--surface,#fff);border-radius:14px;padding:14px 22px;margin:0 0 14px;white-space:pre}
@@ -353,7 +354,7 @@ function step(S) {
   if (helpBox) { if (hl <= 2) helpBox.open = hl === 1; body.append(helpBox); }
   let selfVerdict = false;
   if (q.t === 'self') {   // im Heft rechnen: Lösung zeigen, dann selbst bewerten (richtig/falsch)
-    body.append(h('div.cc-hint', { text: 'Rechne im Heft, auf Papier oder mit dem Pencil. Fertig? Dann „Lösung zeigen“ und selbst sagen, ob du es richtig hattest.' }));
+    body.append(writePad(), h('div.cc-hint', { text: 'Rechne direkt hier mit dem Pencil (oder Finger). Fertig? Dann „Lösung zeigen“ und selbst sagen, ob du es richtig hattest.' }));
     rightText = q.solTxt || ''; check = () => selfVerdict;
     go.textContent = 'Lösung zeigen'; go.disabled = false;
   } else if (q.t === 'type') {
@@ -442,7 +443,7 @@ function step(S) {
     const base = go.onclick; let shown = false;
     go.onclick = () => {
       if (shown) return base();
-      shown = true; body.append(html('div.cc-card.cc-sol', q.sol || esc(q.solTxt || ''))); go.style.display = 'none';
+      shown = true; body.append(html('div.cc-card.cc-sol', `<div style="opacity:.75;font-size:15px;margin-bottom:6px">Aufgabe: ${esc(q.q)}</div>` + (q.sol || esc(q.solTxt || '')))); go.style.display = 'none';
       const done = (r) => { selfVerdict = r; row.remove(); go.style.display = ''; base(); };
       const row = h('div.cc-selfrow', null,
         h('button.cc-go', { text: '✓ Hatte ich richtig', on: { click: () => done(true) } }),
@@ -453,6 +454,26 @@ function step(S) {
   }
 }
 
+// Schreibfläche (Karopapier) für den Pencil: Druckstärke, Handballen wird ignoriert, sobald ein Stift benutzt wurde
+function writePad() {
+  const cv = h('canvas.cc-padcv'), strokes = []; let cur = null, penSeen = false, dpr = 1;
+  const g = cv.getContext('2d');
+  const draw = () => {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1b1f28';
+    for (const st of strokes) for (let i = 1; i < st.length; i++) { const a = st[i - 1], b = st[i]; g.lineWidth = 1.2 + 2.4 * b.p; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  };
+  const fit = () => { dpr = window.devicePixelRatio || 1; const w = cv.clientWidth, hh = cv.clientHeight; if (!w) return; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); draw(); };
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pointerType === 'pen' ? (e.pressure || 0.5) : 0.5 }; };
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') penSeen = true; else if (penSeen && e.pointerType === 'touch') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = [pt(e)]; strokes.push(cur); });
+  cv.addEventListener('pointermove', (e) => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of evs) cur.push(pt(ev)); draw(); });
+  const end = () => { cur = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  const bar = h('div.cc-padbar', null,
+    h('button', { text: '↶ Zurück', on: { click: () => { strokes.pop(); draw(); } } }),
+    h('button', { text: 'Alles löschen', on: { click: () => { strokes.length = 0; draw(); } } }));
+  const wrap = h('div.cc-pad', null, cv, bar);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(cv); } else setTimeout(fit, 50);
+  return wrap;
+}
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const SUBS = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-', '−': '-', '–': '-', '—': '-' };
 function normT(s, charge) {
