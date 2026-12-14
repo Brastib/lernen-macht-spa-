@@ -89,7 +89,7 @@ export function battle(fx, cfg) {
     const bgTop = map.spawnCave ? (() => {
       const b = new Float32Array(TW).fill(-1); for (let i = 0; i < TW; i++) if (darkC[i] && cBot[i] > cTop[i] + 1) b[i] = cTop[i];
       let last = -1;
-      for (let i = 0; i < TW; i++) { if (b[i] < 0) continue; if (last < 0) b.fill(b[i], 0, i); else for (let k = last + 1; k < i; k++) b[k] = b[last] + (b[i] - b[last]) * (k - last) / (i - last); last = i; }
+      for (let i = 0; i < TW; i++) { if (b[i] < 0) continue; if (last < 0) b.fill(b[i], 0, i); else if (i - last > 1) { const g0 = ground[last], g1 = ground[i]; for (let k = last + 1; k < i; k++) b[k] = g0 + (g1 - g0) * (k - last) / (i - last); } last = i; }   // Schacht: Höhle beginnt da, wo es runtergeht (Oberkante der Nachbarplatten)
       if (last >= 0) b.fill(b[last], last + 1); else return null;
       return b;
     })() : null;
@@ -3417,6 +3417,39 @@ export function battle(fx, cfg) {
         rim, cave: [0, 0.04, -0.06, 0.02].map((f) => eU32(sh(cave, f))), caveTop: eU32(sh(cave, -0.25)) };
     }
     function eHash(a, b) { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+    // ---------- Riesenhöhle: Tropfsteine, Lianen, Leuchtpilze (nur Aussehen, gehören zur Höhlenwand) ----------
+    // Sie hängen an der ursprünglichen Decke bzw. stehen auf dem ursprünglichen Boden; wird die Stelle weggesprengt, sind sie weg.
+    let deco = null, cT0 = null, cB0 = null, DC = null;
+    function decoInit() {
+      deco = new Map(); cT0 = Float32Array.from(cTop); cB0 = Float32Array.from(cBot);
+      const add = (f, a, b) => { for (let gx = Math.max(0, Math.floor(a / GC)); gx <= Math.min(GW - 1, Math.floor(b / GC)); gx++) { let l = deco.get(gx); if (!l) deco.set(gx, l = []); l.push(f); } };
+      const big = (i) => i > 2 && i < TW - 3 && darkC[i] && cB0[i] - cT0[i] > 120;
+      const hs = (n, k) => (eHash(n * 31 + k, 9173) % 10000) / 10000;
+      const col = (h) => eU32(eHex(h));
+      DC = { st: [col('#b8ad98'), col('#9c927f'), col('#7d7464'), col('#d6ccb6'), col('#5f584c')], vine: [col('#2f6b3a'), col('#3f8a48'), col('#5fae55'), col('#7fcf63')], fl: col('#e46aa8'), stem: col('#cfd8d2'), cap: [col('#3fe0d0'), col('#8ff5ea'), col('#1fa89c')] };
+      for (let x = 24, n = 0; x < TW - 24; n++) {
+        x += 30 + hs(n, 1) * 62; const i = Math.round(x); if (!big(i) || !big(i - 14) || !big(i + 14)) continue;
+        const k = hs(n, 2), H = cB0[i] - cT0[i];
+        if (k < 0.38) { const w = 6 + hs(n, 3) * 11, len = Math.min(H * 0.38, 22 + hs(n, 4) * 75); add({ t: 'ct', x, w, len, tip: cT0[i] + len }, x - w, x + w); }   // Tropfstein von der Decke
+        else if (k < 0.66) { const len = Math.min(H * 0.6, 45 + hs(n, 5) * 160); add({ t: 'v', x, len, ph: hs(n, 6) * 6, fl: hs(n, 7) < 0.5 }, x - 12, x + 12); }   // Liane
+        else if (k < 0.86) { const w = 7 + hs(n, 8) * 12, len = Math.min(H * 0.3, 14 + hs(n, 9) * 46); add({ t: 'cm', x, w, len, tip: cB0[i] - len }, x - w, x + w); }   // Tropfstein vom Boden
+        else for (let q = 0; q < 2 + (hs(n, 10) * 3 | 0); q++) { const mx = x + (q - 1) * (7 + hs(n, 11 + q) * 5), h = 4 + hs(n, 15 + q) * 7, cw = 4 + hs(n, 20 + q) * 3; add({ t: 'm', x: mx, h, cw }, mx - cw - 1, mx + cw + 1); }   // Leuchtpilze
+      }
+    }
+    function decoPix(gx, py, i) {
+      const l = deco.get(gx); if (!l) return 0;
+      const px = gx * GC + 1.5, okT = Math.abs(cTop[i] - cT0[i]) < 6, okB = Math.abs(cBot[i] - cB0[i]) < 6;
+      for (const f of l) {
+        const dx = px - f.x, ax = Math.abs(dx);
+        if (f.t === 'ct' && okT) { const u = ax / f.w; if (u >= 1) continue; const bot = f.tip - f.len * Math.pow(u, 0.65); if (py > bot) continue; const nb = bot - py < GC * 1.5; return u > 0.72 ? DC.st[4] : nb ? DC.st[3] : dx < -f.w * 0.25 ? DC.st[0] : dx > f.w * 0.3 ? DC.st[2] : DC.st[1]; }
+        if (f.t === 'cm' && okB) { const u = ax / f.w; if (u >= 1) continue; const top = f.tip + f.len * Math.pow(u, 0.65); if (py < top) continue; return u > 0.72 ? DC.st[4] : py - top < GC * 1.5 ? DC.st[3] : dx < -f.w * 0.25 ? DC.st[0] : dx > f.w * 0.3 ? DC.st[2] : DC.st[1]; }
+        if (f.t === 'v' && okT) { const dy = py - cTop[i]; if (dy < 0 || dy > f.len) continue; const vx = f.x + Math.sin(dy / 17 + f.ph) * 4;
+          if (Math.abs(px - vx) < 1.8) return dy > f.len - 4 && f.fl ? DC.fl : DC.vine[(Math.floor(dy / 6) & 1)];
+          const side = Math.floor(dy / 13) & 1 ? 1 : -1, ly = dy % 13; if (ly < 5 && dy > 8 && Math.abs(px - (vx + side * (3 + ly * 0.8))) < 2.2) return DC.vine[ly < 2 ? 2 : 3]; }
+        if (f.t === 'm' && okB) { const rel = cBot[i] - py; if (rel < 0) continue; if (ax < 1.6 && rel < f.h) return DC.stem; if (rel >= f.h && rel < f.h + 5 && ax < f.cw * (1 - (rel - f.h) / 6)) return rel > f.h + 3 ? DC.cap[1] : ax > f.cw * 0.6 ? DC.cap[2] : DC.cap[0]; }
+      }
+      return 0;
+    }
     let eTop = 0;
     function ePaintCol(gx) {
       const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1), g = ground[i], cv = hasCave(i), P = ePal, fl = !!map.float, cov = eCov(gx, i), stp = eSteep(i);
@@ -3425,7 +3458,7 @@ export function battle(fx, cfg) {
         const py = gy * GC + 1.5, id = gy * GW + gx; let c = 0;
         if (py < g && bgTop && py > bgTop[i]) c = py < bgTop[i] + GC * 2 && hasCave(i) ? P.caveTop : P.cave[eHash(gx, gy) & 3];   // Loch/Schacht unter der Höhlendecke: Höhlenwand
         if (py >= g) {
-          if (cv && py > cTop[i] && py < cBot[i]) { const nA = (j) => j >= 0 && j < TW && airC[j]; if (!fl && ((bgTop && py > bgTop[i]) || (!airC[i] && !(nA(i - GC) && nA(i + GC))))) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
+          if (cv && py > cTop[i] && py < cBot[i]) { const nA = (j) => j >= 0 && j < TW && airC[j]; if (!fl && ((bgTop && py > bgTop[i]) || (!airC[i] && !(nA(i - GC) && nA(i + GC))))) { c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; if (deco) { const dc = decoPix(gx, py, i); if (dc) c = dc; } } }   // Höhle: dunkle Rückwand
           else {
             const hh = eHash(gx, gy), v = hh & 3, fly = cv && airC[i];   // fly: schwebende Plattform (Zwerge): Gras bleibt unten am alten Boden
             const below = cv && py >= cBot[i], d = below ? py - cBot[i] : py - g;
@@ -3449,7 +3482,7 @@ export function battle(fx, cfg) {
     function eSync() {
       if (!eCan) {
         eCan = document.createElement('canvas'); eCan.width = GW; eCan.height = GH; eCtx = eCan.getContext('2d'); eImg = eCtx.createImageData(GW, GH); eU = new Uint32Array(eImg.data.buffer);
-        ePal = ePalette(); eSG = new Float32Array(GW).fill(-1); eST = new Float32Array(GW); eSB = new Float32Array(GW); eSC = new Uint8Array(GW);
+        ePal = ePalette(); if (bgTop && !deco) decoInit(); eSG = new Float32Array(GW).fill(-1); eST = new Float32Array(GW); eSB = new Float32Array(GW); eSC = new Uint8Array(GW);
         eTop = TH; for (let i = 0; i < TW; i += 8) eTop = Math.min(eTop, ground[i]);
       }
       let a = -1, b = -1;
