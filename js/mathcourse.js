@@ -5,6 +5,53 @@ import { rnd, pick, nz, de, opts, sgn, coef } from './coursekit.js';
 
 const T = (q, ans, w, extra = {}) => ({ t: 'type', q, ans: [String(ans)], w, ...extra });
 
+
+// ---------- pq-Formel: Gleichungen würfeln, Lösung exakt (Nullstellen ganzzahlig gewählt) ----------
+const fx2 = (a, b, c) => (a === 1 ? 'x²' : a === -1 ? '−x²' : `${de(a)}x²`) + (b ? coef(b) : '') + (c ? sgn(c) : '');
+function pqEq(kind) {
+  kind = kind || pick(['norm', 'norm', 'norm', 'teil', 'teil', 'um', 'doppel', 'keine']);
+  let p, q, a = 1, text;
+  if (kind === 'keine') { const hh = nz(-5, 5); p = 2 * hh; q = hh * hh + rnd(1, 9); text = `${fx2(1, p, q)} = 0`; }
+  else {
+    const r1 = rnd(-9, 9); let r2 = kind === 'doppel' ? r1 : rnd(-9, 9); while (kind !== 'doppel' && r2 === r1) r2 = rnd(-9, 9);
+    p = -(r1 + r2); q = r1 * r2;
+    if (kind === 'teil') { a = pick([2, 3, -1, -2, 4, 5]); text = `${fx2(a, a * p, a * q)} = 0`; }
+    else if (kind === 'um' && q) text = `${fx2(1, p, 0)} = ${de(-q)}`;
+    else text = `${fx2(1, p, q)} = 0`;
+  }
+  const D = (p / 2) ** 2 - q, sq = Math.sqrt(Math.max(0, D));
+  const sol = D < 0 ? [] : D === 0 ? [-p / 2] : [-p / 2 + sq, -p / 2 - sq];
+  const norm = `${fx2(1, p, q)} = 0`;
+  const pre = a !== 1 ? `Erst durch ${de(a)} teilen: ${norm}. ` : text !== norm ? `Erst alles auf eine Seite: ${norm}. ` : '';
+  const dTxt = `D = (${de(p / 2)})² − (${de(q)}) = ${de((p / 2) ** 2)} − (${de(q)}) = ${de(D)}`;
+  const how = `${pre}p = ${de(p)}, q = ${de(q)}. ${dTxt}. ` + (D < 0 ? 'D < 0 → keine Lösung.' : D === 0 ? `D = 0 → nur eine Lösung: x = ${de(-p / 2)}.` : `x = ${de(-p / 2)} ± √${de(D)} = ${de(-p / 2)} ± ${de(sq)} → x₁ = ${de(sol[0])}, x₂ = ${de(sol[1])}.`);
+  const solTxt = !sol.length ? 'keine Lösung' : sol.length === 1 ? `x = ${de(sol[0])}` : `x₁ = ${de(sol[0])}; x₂ = ${de(sol[1])}`;
+  return { text, p, q, a, D, sol, how, solTxt, norm, pre, dTxt };
+}
+const PQH = 'Beide Lösungen eintippen, z. B. „4; −2“ (Reihenfolge egal). Nur eine Lösung: eine Zahl. Keine Lösung: „keine“.';
+const pqFull = () => { const e = pqEq(); return { t: 'type', q: `Löse mit der pq-Formel: ${e.text}`, ans: [e.solTxt], set: e.sol, hint: PQH, w: e.how }; };
+const pqP = () => { const e = pqEq(pick(['norm', 'teil', 'teil', 'um'])); return T(`${e.text}: Was ist p? (vorher in Normalform bringen)`, e.p, `${e.pre}${e.norm} → p = ${de(e.p)}.`); };
+const pqQ = () => { const e = pqEq(pick(['norm', 'teil', 'teil', 'um'])); return T(`${e.text}: Was ist q? (vorher in Normalform bringen)`, e.q, `${e.pre}${e.norm} → q = ${de(e.q)}.`); };
+const pqD = () => { const e = pqEq(); return T(`${e.text}: Wie groß ist D = (p/2)² − q?`, e.D, `${e.pre}${e.dTxt}.`); };
+const pqWert = () => { const e = pqEq(pick(['norm', 'teil'])); return T(`${e.text}: Wie groß ist −p/2 (der Teil vor dem ±)?`, -e.p / 2, `${e.pre}p = ${de(e.p)} → −p/2 = ${de(-e.p / 2)}.`); };
+// Schritt-Kette zu EINER Gleichung (für den Drill): p, q, D, Lösungen
+function pqChain(k) {
+  const e = pqEq(pick(['norm', 'norm', 'teil', 'teil', 'um', 'doppel', 'keine']));
+  return [
+    { ...T(`${e.text} · Schritt 1/4: Was ist p?`, e.p, `${e.pre}${e.norm} → p = ${de(e.p)} (Vorzeichen gehört dazu).`), k },
+    { ...T(`${e.text} · Schritt 2/4: Was ist q?`, e.q, `${e.norm} → q = ${de(e.q)}.`), k },
+    { ...T(`${e.text} · Schritt 3/4: D = (p/2)² − q = ?`, e.D, `${e.dTxt}. ${e.D > 0 ? 'D > 0 → zwei Lösungen.' : e.D === 0 ? 'D = 0 → eine Lösung.' : 'D < 0 → keine Lösung.'}`), k },
+    { t: 'type', q: `${e.text} · Schritt 4/4: Lösungen?`, ans: [e.solTxt], set: e.sol, hint: PQH, w: e.how, k },
+  ];
+}
+// Sonderfälle ohne pq-Formel (K12)
+const sonder = () => {
+  const t = rnd(0, 2);
+  if (t === 0) { const r = rnd(1, 12), a = pick([1, 1, 2, 3]); return { t: 'type', q: `Löse ohne pq-Formel: ${fx2(a, 0, -a * r * r)} = 0`, ans: [`x₁ = ${r}; x₂ = −${r}`], set: [r, -r], hint: PQH, w: `${a !== 1 ? `Durch ${a} teilen: ` : ''}x² = ${r * r} → x = ±${r}.` }; }
+  if (t === 1) { const p = nz(-12, 12); return { t: 'type', q: `Löse ohne pq-Formel: ${fx2(1, p, 0)} = 0`, ans: [`x₁ = 0; x₂ = ${de(-p)}`], set: [0, -p], hint: PQH, w: `x ausklammern: x · (x${sgn(p)}) = 0 → x = 0 oder x = ${de(-p)}.` }; }
+  const d = nz(-6, 6), w = rnd(1, 5); return { t: 'type', q: `Löse ohne pq-Formel: (x${sgn(-d)})² = ${w * w}`, ans: [`x₁ = ${de(d + w)}; x₂ = ${de(d - w)}`], set: [d + w, d - w], hint: PQH, w: `Wurzel ziehen: x${sgn(-d)} = ±${w} → x = ${de(d)} ± ${w} → ${de(d + w)} oder ${de(d - w)}.` };
+};
+
 const UNITS = [
   { name: 'Klassenarbeit: Quadratische Funktionen', short: 'KA Parabeln', color: '#7a4fd0', lessons: [
     { id: 'ka-punkt', t: 'Punkt auf der Normalparabel?', learn: [
@@ -78,7 +125,8 @@ const UNITS = [
         () => { const r1 = rnd(-8, 8); let r2 = rnd(-8, 8); if (r2 === r1) r2 = r1 - 2; const p = -(r1 + r2), q = r1 * r2;
         return T(`Löse x²${p ? coef(p) : ''}${q ? sgn(q) : ''} = 0. Gib die KLEINERE Lösung an.`, Math.min(r1, r2), `x = ${de(-p / 2)} ± ${de(Math.abs(r1 - r2) / 2)} → x₁ = ${de(Math.max(r1, r2))}, x₂ = ${de(Math.min(r1, r2))}.`); },
         () => { const k = pick([2, 3]), r1 = rnd(-5, 5); let r2 = rnd(-5, 5); if (r2 === r1) r2 = r1 + 1; const p = -(r1 + r2), q = r1 * r2;
-        return T(`Löse ${k}x²${p ? coef(k * p) : ''}${q ? sgn(k * q) : ''} = 0. Gib die GRÖSSERE Lösung an.`, Math.max(r1, r2), `Erst durch ${k} teilen: x²${p ? coef(p) : ''}${q ? sgn(q) : ''} = 0 → x₁ = ${de(Math.max(r1, r2))}, x₂ = ${de(Math.min(r1, r2))}.`); }] },
+        return T(`Löse ${k}x²${p ? coef(k * p) : ''}${q ? sgn(k * q) : ''} = 0. Gib die GRÖSSERE Lösung an.`, Math.max(r1, r2), `Erst durch ${k} teilen: x²${p ? coef(p) : ''}${q ? sgn(q) : ''} = 0 → x₁ = ${de(Math.max(r1, r2))}, x₂ = ${de(Math.min(r1, r2))}.`); },
+        pqFull, pqFull, pqP, pqQ, pqD, pqWert] },
     { id: 'ka-anz', t: 'Wie viele Lösungen? (Diskriminante)', learn: [
       '<b>D = (p/2)² − q</b> (das unter der Wurzel).',
       '<b>D > 0</b>: zwei Lösungen · <b>D = 0</b>: eine Lösung · <b>D < 0</b>: keine Lösung.',
@@ -89,7 +137,7 @@ const UNITS = [
         { q: 'x² − 7x = 0. Lösungen?', a: ['x = 0 und x = 7', 'x = 7', 'x = 0 und x = −7'], w: 'x(x − 7) = 0.' }],
       gen: [() => { const h = nz(-5, 5), p = 2 * h, q = h * h + pick([-9, -4, -1, 0, 0, 2, 5]), D = h * h - q, n = D > 0 ? 'zwei' : D === 0 ? 'eine' : 'keine';
         return { q: `x²${coef(p)}${q ? sgn(q) : ''} = 0: Wie viele Lösungen?`, a: opts(n, ['zwei', 'eine', 'keine'].filter((x) => x !== n)), w: `D = (${de(p)}/2)² − ${q < 0 ? '(' + q + ')' : q} = ${D}.` }; },
-        () => { const r = rnd(2, 12); return T(`x² = ${r * r}. Gib die positive Lösung an.`, r, `x = ±√${r * r} = ±${r}.`); }] },
+        () => { const r = rnd(2, 12); return T(`x² = ${r * r}. Gib die positive Lösung an.`, r, `x = ±√${r * r} = ±${r}.`); }, sonder, sonder] },
   ] },
   { name: 'Terme und Gleichungen', short: 'Terme & Gleichungen', color: '#3b6fd8', lessons: [
     { id: 'm-terme', t: 'Terme zusammenfassen', learn: [
@@ -362,5 +410,20 @@ const UNITS = [
 ];
 
 export const MATHE = { key: 'mathCourse', title: 'Mathe-Kurs', units: UNITS, subj: /mathe|mathematik/i,
-  typeHint: 'Nur das Ergebnis eintippen – Komma oder Punkt ist egal, „x = 4“ geht auch.' };
+  typeHint: 'Nur das Ergebnis eintippen – Komma oder Punkt ist egal, „x = 4“ geht auch.',
+  // Schnell-Wiederholung für die KA: pq-Formel immer wieder, jedes Mal neue Zahlen
+  extra: async () => {
+    const ka = UNITS[0].lessons, pqL = ka.find((l) => l.id === 'ka-pq'), K = `ka-pq:g${pqL.gen.indexOf(pqFull)}`;
+    const full = () => ({ ...pqFull(), k: K });
+    const kaQ = () => { const ls = ka.filter((l) => l.gen && l.gen.length), l = pick(ls), gi = rnd(0, l.gen.length - 1); const q = l.gen[gi](); q.k = `${l.id}:g${gi}`; return q; };
+    const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    return { train: [
+      { id: 't-pqdrill', t: '★ pq-Formel Drill (Schritt für Schritt)', color: '#7a4fd0', learn: ['<b>pq-Formel:</b> x² + px + q = 0 → <b>x = −p/2 ± √((p/2)² − q)</b><br><br>1. Normalform: alles auf eine Seite, durch die Zahl vor x² teilen.<br>2. p und q ablesen – <b>mit Vorzeichen</b>.<br>3. D = (p/2)² − q: D > 0 zwei, D = 0 eine, D < 0 keine Lösung.<br>4. x₁ und x₂ ausrechnen.<br><br>Hier: 4 Gleichungen Schritt für Schritt, dann 4 am Stück. Danach „Nochmal“ – immer neue Zahlen.'],
+        pick: () => [...pqChain(K), ...pqChain(K), ...pqChain(K), ...pqChain(K), full(), full(), full(), full()] },
+      { id: 't-pqschnell', t: '★ pq-Formel Schnellrunde (15)', color: '#5b3bb0', learn: ['15 Gleichungen, nur die Lösungen eintippen, z. B. „4; −2“. Keine Lösung: „keine“. Danach „Nochmal“ für neue Zahlen.'],
+        pick: () => Array.from({ length: 15 }, full) },
+      { id: 't-kamix', t: 'KA-Mix: alles zur Arbeit (20)', color: '#3b2a7a', learn: ['20 Aufgaben quer durch die Klassenarbeit: Punktprobe, Wertetabelle, Graphen, Scheitelpunkt, quadratische Ergänzung, zeichnerisch, rechnerisch und viel pq-Formel.'],
+        pick: () => mix([...Array.from({ length: 8 }, full), ...Array.from({ length: 4 }, () => ({ ...sonder(), k: `ka-anz:g${ka.find((l) => l.id === 'ka-anz').gen.indexOf(sonder)}` })), ...Array.from({ length: 8 }, kaQ)]) },
+    ] };
+  } };
 export function openMathCourse() { return openCourse(MATHE); }
