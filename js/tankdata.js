@@ -252,11 +252,11 @@ export const MAPS = [
       f.cave = (i) => { const d0 = Math.abs(i - c); if (d0 < w + 10 || d0 > w + 260) return null; const k = (d0 - w - 10) / 250, yy = TH * (0.55 + 0.05 * Math.sin(k * 2 + p)) + 8 * Math.sin(k * 9); return [yy - 40 * Math.min(1, (1 - k) * 4), yy + 24, 'dark']; };   // flache Seitenstollen, laufen nach außen spitz zu
       return f;
     } },
-  { id: 'cavern', name: 'Riesenhöhle', theme: 'drip', tall: 2, d: 'Unter der Oberfläche eine riesige Höhle mit Schächten nach unten', sky: ['#e2e6f0', '#f8f9fc'], skyD: ['#171b24', '#252a36'], top: '#7d8a6a', soil: ['#c9c2b2', '#6a6252'], hill: '#c8cfd9', weather: 'clear',
+  { id: 'cavern', name: 'Riesenhöhle', theme: 'drip', tall: 2, spawnCave: true, d: 'Unter der Oberfläche eine riesige Höhle mit Schächten nach unten', sky: ['#e2e6f0', '#f8f9fc'], skyD: ['#171b24', '#252a36'], top: '#7d8a6a', soil: ['#c9c2b2', '#6a6252'], hill: '#c8cfd9', weather: 'clear',
     gen: (R, TW, TH) => {
       const p = R() * 6, sh = [TW * (0.18 + R() * 0.05), TW * (0.5 + (R() - 0.5) * 0.08), TW * (0.8 + R() * 0.05)];
       const f = (i) => { const s0 = sh.find((x0) => Math.abs(i - x0) < 34); const top = TH * 0.3 - 20 * S(i / 80 + p); if (s0 != null) return TH * 0.86 - 30 * S(i / 40); return top; };
-      f.cave = (i) => { if (sh.some((x0) => Math.abs(i - x0) < 34)) return null; const a = TH * 0.42 + 30 * S(i / 70 + p) + 18 * S(i / 23), b = TH * 0.86 - 30 * S(i / 40) - 24 * S(i / 110 + p); return b > a + 40 ? [a, b] : null; };
+      f.cave = (i) => { if (sh.some((x0) => Math.abs(i - x0) < 34)) return null; const a = TH * 0.42 + 30 * S(i / 70 + p) + 18 * S(i / 23), b = TH * 0.86 - 30 * S(i / 40) - 24 * S(i / 110 + p); return b > a + 40 ? [a, b, 'dark'] : null; };   // 'dark': Höhlenwand als Hintergrund statt Himmel
       f.src = [{ x: sh[0] + 60, y: TH * 0.42 + 2, k: 'water', r: 5 }];
       return f;
     } },

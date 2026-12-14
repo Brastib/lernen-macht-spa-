@@ -85,6 +85,14 @@ export function battle(fx, cfg) {
       if (!cv(i) || airC[i] || darkC[i]) continue;
       if ((!cv(j) && ground[j] > cTop[i] + 2) || (cv(j) && airC[j] && cBot[j] > cTop[i] + 2 && cTop[j] < cBot[i] - 2)) airC[i] = 1;
     }
+    // Riesenhöhle: unter der ursprünglichen Höhlendecke ist überall Höhle (auch unter Schächten und Löchern) → Höhlenwand statt Himmel
+    const bgTop = map.spawnCave ? (() => {
+      const b = new Float32Array(TW).fill(-1); for (let i = 0; i < TW; i++) if (darkC[i] && cBot[i] > cTop[i] + 1) b[i] = cTop[i];
+      let last = -1;
+      for (let i = 0; i < TW; i++) { if (b[i] < 0) continue; if (last < 0) b.fill(b[i], 0, i); else for (let k = last + 1; k < i; k++) b[k] = b[last] + (b[i] - b[last]) * (k - last) / (i - last); last = i; }
+      if (last >= 0) b.fill(b[last], last + 1); else return null;
+      return b;
+    })() : null;
     // fester Fels an (px, py)?
     const rockAt = (px, py) => { const i = clamp(Math.round(px), 0, TW - 1); return py >= ground[i] && !(hasCave(i) && py > cTop[i] && py < cBot[i]); };
     const grainAt = (px, py) => { if (!grainsOn || py < 0) return false; const gy = Math.floor(py / GC); return gy < GH && isS(gy * GW + clamp(Math.floor(px / GC), 0, GW - 1)); };
@@ -297,6 +305,18 @@ export function battle(fx, cfg) {
       if (bossFix && !cfg.resume) T.forEach((t) => { if (t.boss) { t.x = clamp(map.bossX / 1200 * TW, 70, TW - 70); fixed.add(t); } });   // Boss-Startplatz aus dem Editor
       // kein Planieren mehr: der Panzer sucht in der Nähe die flachste Stelle und steht auf dem echten Gelände
       T.forEach((t, k) => { if (fixed.has(t)) { t.y = gAt(t.x); return; } t.x = flatSpot(t.x, 70, t); t.y = gAt(t.x); });
+      // Riesenhöhle: Start unten in der Höhle (auf dem Höhlenboden), flachste freie Stelle in der Nähe
+      if (map.spawnCave && !cfg.resume && !mode.castle && !mode.ctf) T.forEach((t) => {
+        const big = (i) => i > 1 && i < TW - 2 && hasCave(i) && cBot[i] - cTop[i] > 90 && cBot[i] < FLOOR - 1;
+        let best = null, bs = Infinity;
+        for (let r = 80; r <= TW && best == null; r *= 2) for (let xx = Math.max(60, t.x - r); xx <= Math.min(TW - 60, t.x + r); xx += 4) {
+          const i = Math.round(xx); if (!big(i - 20) || !big(i) || !big(i + 20)) continue;
+          if (srcs.some((q) => Math.abs(q.x - xx) < 170) || T.some((o) => o !== t && o.inCaveSp && Math.abs(o.x - xx) < 110)) continue;
+          const sl = Math.abs(cBot[i + 18] - cBot[i - 18]) + Math.abs(cBot[i + 9] - cBot[i - 9]) + Math.abs(xx - t.x) * 0.04;
+          if (sl < bs) { bs = sl; best = xx; }
+        }
+        if (best != null) { t.x = best; t.y = cBot[Math.round(best)]; t.inCaveSp = true; }
+      });
       if (mode.castle && !cfg.resume) castleSetup();
       if (fk && !cfg.resume) fortSetup();
       if (mode.ctf && !cfg.resume) ctfSetup();
@@ -1404,7 +1424,7 @@ export function battle(fx, cfg) {
       // seitlich offene Höhle (Krater in einen steilen Hang): ist ein Überhang → dahinter Luft statt dunkler Höhlenwand, keine senkrechte Kante
       { const a0 = Math.max(1, Math.floor(cx - r) - 1), a1 = Math.min(TW - 2, Math.ceil(cx + r) + 1);
         for (let pass = 0; pass < 2; pass++) for (let n = 0; n <= a1 - a0; n++) {
-          const i = pass ? a1 - n : a0 + n, j = pass ? i + 1 : i - 1; if (!hasCave(i) || airC[i]) continue;
+          const i = pass ? a1 - n : a0 + n, j = pass ? i + 1 : i - 1; if (!hasCave(i) || airC[i] || darkC[i] || (bgTop && cTop[i] >= bgTop[i] - 2)) continue;   // Höhle mit Loch darüber bleibt Höhle
           if ((!hasCave(j) && ground[j] > cTop[i] + 2) || (hasCave(j) && airC[j] && cBot[j] > cTop[i] + 2 && cTop[j] < cBot[i] - 2)) airC[i] = 1;
         } }
       if (sandOn) sandSupport(Math.max(0, Math.floor(cx - r)), Math.min(TW, Math.ceil(cx + r)) - 1);
@@ -2960,7 +2980,7 @@ export function battle(fx, cfg) {
       if (t.dead && (scoreMode || mode.castle)) {
         const cT = mode.castle && T.find((q) => q.castle);
         let nx = t.x; for (let s = 0; s < 80; s++) { nx = !cT ? 60 + R() * (TW - 120) : t.team === 0 ? cT.cx0 + (R() < 0.5 ? -1 : 1) * (75 + R() * 60) : clamp(cT.cx0 - cT.side * (450 + R() * 500), 60, TW - 60); if (cT && t.team === 0 && dryAt(nx, 30)) break; if (dryAt(nx, 30) && T.every((o) => o === t || o.dead || Math.abs(o.x - nx) > 120)) break; }
-        t.dead = false; t.hp = t.hpMax; t.x = flatSpot(nx, 60, t); t.y = gAt(t.x); t.fallFrom = null; t.vy = 0;
+        t.dead = false; t.hp = t.hpMax; t.x = flatSpot(nx, 60, t); t.y = gAt(t.x); { const ci = Math.round(t.x); if (map.spawnCave && hasCave(ci) && cBot[ci] - cTop[ci] > 90) t.y = cBot[ci]; } t.fallFrom = null; t.vy = 0;
         pop(t.x, t.y - 70, 'Wieder da!', t.p.color); sparkle(t.x, t.y - 20, t.p.color);
       }
       newWind(); phase = 'aim'; camHold = 0; netL = netR = 0;
@@ -3377,7 +3397,7 @@ export function battle(fx, cfg) {
     const eU32 = ([r, g, b], a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
     const eMixA = (p, q, t) => p.map((v, k) => Math.round(v + (q[k] - v) * t));
     function ePalette() {
-      const s0 = eHex(soilCols[0]), s1 = eHex(soilCols[1]), s2 = eHex(soilCols[2]), top = eHex(mix(map.top, mood.rim, 0.25)), rim = eHex(mood.rim), cave = eHex(mix(soilCols[2], '#000000', 0.45));
+      const s0 = eHex(soilCols[0]), s1 = eHex(soilCols[1]), s2 = eHex(soilCols[2]), top = eHex(mix(map.top, mood.rim, 0.25)), rim = eHex(mood.rim), cave = eHex(map.spawnCave ? mix(soilCols[2], '#06070d', 0.78) : mix(soilCols[2], '#000000', 0.45));   // Riesenhöhle: Rückwand deutlich dunkler als der Boden
       const N = 48, soil = [], shades = [0, 0.05, -0.05, 0.09];
       for (let k = 0; k < N; k++) { const t = k / (N - 1), c = t < 0.45 ? eMixA(s0, s1, t / 0.45) : eMixA(s1, s2, (t - 0.45) / 0.55); soil.push(c); }
       const sh = (c, f) => (f >= 0 ? eMixA(c, [255, 255, 255], f) : eMixA(c, [0, 0, 0], -f));
@@ -3392,17 +3412,19 @@ export function battle(fx, cfg) {
       const st = stones.filter((q) => Math.abs(q.x - (gx * GC + 1.5)) < 9);
       for (let gy = 0; gy < GH; gy++) {
         const py = gy * GC + 1.5, id = gy * GW + gx; let c = 0;
+        if (py < g && bgTop && py > bgTop[i]) c = py < bgTop[i] + GC * 2 && hasCave(i) ? P.caveTop : P.cave[eHash(gx, gy) & 3];   // Loch/Schacht unter der Höhlendecke: Höhlenwand
         if (py >= g) {
           if (cv && py > cTop[i] && py < cBot[i]) { const nA = (j) => j >= 0 && j < TW && airC[j]; if (!fl && !airC[i] && !(nA(i - GC) && nA(i + GC))) c = py < cTop[i] + GC * 2 ? P.caveTop : P.cave[eHash(gx, gy) & 3]; }   // Höhle: dunkle Rückwand
           else {
             const hh = eHash(gx, gy), v = hh & 3, fly = cv && airC[i];   // fly: schwebende Plattform (Zwerge): Gras bleibt unten am alten Boden
             const below = cv && py >= cBot[i], d = below ? py - cBot[i] : py - g;
             if (fly && !below) { const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1); c = P.soil[k][v]; if (py - g < 4) { const r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 + (P.rim[0] - r0) * 0.3, g0 + (P.rim[1] - g0) * 0.3, b0 + (P.rim[2] - b0) * 0.3].map(Math.round)); } }
-            else if (d < 6 && !cov && (below ? airC[i] : !stp)) c = P.top[v]; else if (d < 9 && !cov && (below ? airC[i] : !stp)) c = P.topD[v];
+            else if (d < 6 && !cov && !(bgTop && g > bgTop[i] + 4) && (below ? airC[i] : !stp)) c = P.top[v]; else if (d < 9 && !cov && !(bgTop && g > bgTop[i] + 4) && (below ? airC[i] : !stp)) c = P.topD[v];
             else {
               const k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1);
               const bd = (d + Math.sin(i / 47 + Math.floor(d / 36) * 2) * 6) % 36;
               c = bd < 2.5 && d < 200 ? P.band[k] : P.soil[k][v];
+              if (bgTop && d < 3 && (below || g > bgTop[i] + 4)) c = P.top[v] === undefined ? c : P.band[Math.max(0, k - 8)];   // Höhlenboden: helle Kante
               for (const q of st) { const dx = (gx * GC + 1.5 - q.x) / (q.r * 1.4), dy = (py - (g + q.d)) / q.r; if (dx * dx + dy * dy < 1) { c = P.stone[k]; break; } }
               if (d < 26) { const f = 0.16 * (1 - d / 26), r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 + (P.rim[0] - r0) * f, g0 + (P.rim[1] - g0) * f, b0 + (P.rim[2] - b0) * f].map(Math.round)); }
               else if (d > 40 && d < 90) { const f = 1 - 0.09 * Math.sin((d - 40) / 50 * Math.PI), r0 = c & 255, g0 = (c >> 8) & 255, b0 = (c >> 16) & 255; c = eU32([r0 * f, g0 * f, b0 * f].map(Math.round)); }
@@ -4507,7 +4529,7 @@ export function battle(fx, cfg) {
     }
 
     // Start (beim Fortsetzen bleibt jeder Panzer, wo er war, auch im Tunnel)
-    if (!S0) T.forEach((t) => { t.y = gAt(t.x); });
+    if (!S0) T.forEach((t) => { t.y = t.inCaveSp && hasCave(Math.round(t.x)) ? cBot[Math.round(t.x)] : gAt(t.x); });   // Riesenhöhle: unten in der Höhle
     if (mode.id === 'lotto' && !S0) { const pool = arsenal.filter((id) => !['tele', 'heal'].includes(id)); const t = cur(); t.lotto = pool[(R() * pool.length) | 0]; t.w = t.lotto; }
     msg = S0 ? `Weiter geht's: ${cur().p.name} ist dran` : solo ? 'Triff alle Zielscheiben!' : `${cur().p.name} fängt an`; msgT = 1.5;
     timeLeft = O.timer;
