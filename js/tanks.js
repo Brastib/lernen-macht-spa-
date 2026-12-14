@@ -1613,7 +1613,11 @@ export function battle(fx, cfg) {
           ground[i] = Math.max(ground[i], bot);
           if (cave && ground[i] >= cTop[i] - ROOF) { ground[i] = Math.max(ground[i], cBot[i]); cTop[i] = cBot[i] = 0; }
         } else if (cave) {   // Höhle vergrößern
+          // neues Loch liegt getrennt über/unter der Höhle (z. B. Tunnel in den Höhlenboden): nur EIN Hohlraum je Spalte möglich,
+          // also die Erde dazwischen als Erd-Zellen behalten, sonst wäre alles zwischen Höhle und Tunnel weg
+          const gap = top > cBot[i] + 3 ? [cBot[i], top] : bot < cTop[i] - 3 ? [bot, cTop[i]] : null;
           cTop[i] = Math.min(cTop[i], top); cBot[i] = Math.max(cBot[i], bot);
+          if (gap && cTop[i] - ground[i] >= ROOF) gridSolid(i, i, gap[0], gap[1]);
           if (cTop[i] - ground[i] < ROOF) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; }
         } else { cTop[i] = top; cBot[i] = bot; }
         ground[i] = Math.min(FLOOR, ground[i]);
