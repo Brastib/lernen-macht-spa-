@@ -4248,8 +4248,8 @@ export function battle(fx, cfg) {
           const c0 = dark ? '#e6eefa' : '#ffffff', c1 = dark ? '#9fb0c8' : '#c4d3e6';
           for (const p of rainP) { const gx = Math.floor(p.x / GC) * GC, gy = Math.floor(p.y / GC) * GC; x.fillStyle = c1; x.fillRect(gx + 1, gy + 1, GC, GC); x.fillStyle = c0; x.fillRect(gx, gy, GC, GC); if (p.s > 0.6) { x.fillRect(gx - GC, gy, GC, GC); x.fillRect(gx + GC, gy, GC, GC); x.fillRect(gx, gy - GC, GC, GC); x.fillRect(gx, gy + GC, GC, GC); } }
         }
-        else if (wx === 'storm') { x.strokeStyle = dark ? 'rgba(220,200,150,.35)' : 'rgba(150,120,70,.35)'; x.lineWidth = 1.5; x.beginPath(); for (const p of rainP) { x.moveTo(p.x, p.y); x.lineTo(p.x - Math.sign(wind || 1) * 30 * p.s, p.y - 2); } x.stroke(); }
-        else { x.strokeStyle = dark ? 'rgba(150,190,255,.45)' : 'rgba(70,110,180,.4)'; x.lineWidth = 1.3; x.beginPath(); for (const p of rainP) { x.moveTo(p.x, p.y); x.lineTo(p.x - wind * 4, p.y - 14 * p.s); } x.stroke(); }
+        else if (wx === 'storm') { x.strokeStyle = dark ? 'rgba(220,200,150,.4)' : 'rgba(150,120,70,.4)'; x.lineWidth = GC; x.beginPath(); for (const p of rainP) { x.moveTo(p.x, p.y); x.lineTo(p.x - Math.sign(wind || 1) * 30 * p.s, p.y - 2); } x.stroke(); }
+        else { x.strokeStyle = dark ? 'rgba(150,190,255,.55)' : 'rgba(70,110,180,.5)'; x.lineWidth = GC;   /* Pixel-Regen: ein Pixel breit */ x.beginPath(); for (const p of rainP) { x.moveTo(p.x, p.y); x.lineTo(p.x - wind * 4, p.y - 14 * p.s); } x.stroke(); }
       }
       if (wx === 'fog') {
         const c = cur(), gr = x.createRadialGradient(c.x, c.y - 40, 140, c.x, c.y - 40, 520);
@@ -4566,16 +4566,15 @@ export function battle(fx, cfg) {
         drawTurrets();
         drawShards(); drawBoulders();
       }, true, PXL, null, 'props', !camMoved && pxN % 3 !== 0 && !propsBusy());
-      drawSnow(tm);
-      drawFields(tm); drawPlanes(tm);
-      drawTankGlow();
+      pix(() => { drawSnow(tm); drawFields(tm); drawPlanes(tm); drawTankGlow(); }, false, PXL, null, 'fx1');   // Pixel-Look wie Boden und Sand
       T.forEach((t, i) => { if (t.off) return; const bx = oneTankBox(t), fn = () => { drawTank(t, tm); if (t.cloak > 0 && !t.dead) cloakOut(t, tm); }; if (bx) pix(fn, true, PXT, bx, 't' + i); else fn(); });
-      T.forEach((t) => drawShield(t, tm));
+      if (T.some((t) => !t.dead && (t.shield > 0 || t.shHit > 0))) pix(() => T.forEach((t) => drawShield(t, tm)), false, PXL, null, 'shd');
       if (ctf) drawCtf(tm);
       if (fk && phase === 'place') drawPlace();
       if (typeof window !== 'undefined' && window.__hb) { x.strokeStyle = '#ff00ff'; x.lineWidth = 1; for (const t of T) if (!t.dead) x.strokeRect(t.x - 26 * t.scale, t.y - 32 * t.scale, 52 * t.scale, 6 + 32 * t.scale); }   // nur für Tests: Trefferzonen
       drawMarks(tm);
       { const bx = dwarfBox(); if (bx) pix(() => drawDwarves(tm), true, PXT, bx, 'dw'); else drawDwarves(tm); }
+      if (flames.length || jets.length) pix(() => {
       for (const f of flames) { const a = Math.min(1, f.life); x.fillStyle = `rgba(255,${120 + Math.round(Math.sin(f.t * 20) * 40)},30,${0.85 * a})`; x.beginPath(); x.moveTo(f.x - 6, f.y); x.quadraticCurveTo(f.x - 7, f.y - 12, f.x, f.y - 20 - Math.sin(f.t * 15) * 5); x.quadraticCurveTo(f.x + 7, f.y - 12, f.x + 6, f.y); x.closePath(); x.fill(); }
       if (jets.length) {   // Flammenstrahl: leuchtende Flammenzungen, innen hell, außen rot
         x.save(); x.globalCompositeOperation = 'lighter';
@@ -4586,11 +4585,13 @@ export function battle(fx, cfg) {
         }
         x.restore();
       }
+      }, false, PXL, null, 'fl');
       if (solo) for (const q of targets) if (!q.hit) drawTarget(q, tm);
       drawAim(tm);
       drawPaint(tm);
       drawHazard(tm);
       if (shells.length) pix(() => shells.forEach((s) => drawShell(s, tm)), false);
+      pix(() => {   // Sandsturm, Wolken, Tornados, Strahlen, Blitze im Pixel-Look
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
         const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), z = st.z || 1, gy = Math.min(gAt(st.x), TH) - 120 * z;
         x.save(); if (z !== 1) { x.translate(st.x, gy); x.scale(z, z); x.translate(-st.x, -gy); } x.globalAlpha = Math.max(0, a) * 0.55; const gr = x.createRadialGradient(st.x, gy, 20, st.x, gy, 260); gr.addColorStop(0, dark ? 'rgba(200,160,90,.9)' : 'rgba(226,184,96,.85)'); gr.addColorStop(1, 'rgba(226,184,96,0)'); x.fillStyle = gr; x.fillRect(st.x - 260, gy - 260, 520, 520);
@@ -4634,9 +4635,10 @@ export function battle(fx, cfg) {
       }
       for (const b of beams) { const a = 1 - b.t / 0.6; x.strokeStyle = b.c; x.globalAlpha = a * 0.35; x.lineWidth = b.wide ? 90 : 12; x.beginPath(); x.moveTo(b.x0, b.y0); x.lineTo(b.x1, b.y1); x.stroke(); x.globalAlpha = a; x.lineWidth = b.wide ? 26 : 3; x.strokeStyle = '#fff'; x.stroke(); x.globalAlpha = 1; }
       for (const b of bolts) { const a = 1 - b.t / 0.5; x.strokeStyle = '#ffe27a'; x.globalAlpha = a * 0.4; x.lineWidth = 12; x.beginPath(); b.pts.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); x.globalAlpha = a; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.globalAlpha = 1; }
+      }, false, PXL, null, 'fx2');
       drawGas();
       if (booms.length || parts.length) pix(() => { booms.forEach(drawBoom); drawParts(); }, booms.length ? 'band' : false);   // Pixel-Explosionen
-      drawWeather(tm, dt);
+      pix(() => drawWeather(tm, dt), false, PXL, null, 'wx');   // Regen/Schnee als Pixel
       drawVignette(x, camX, camY, VW, VH, mood);
       if (legT > 0) { x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = rgba(legC, Math.min(0.14, legT * 0.06)); x.fillRect(camX, 0, VW, TH); x.restore(); }
       // Namensschilder: liegen zwei Panzer dicht beieinander, wird ein Schild nach oben geschoben

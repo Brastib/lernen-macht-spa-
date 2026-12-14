@@ -20,7 +20,7 @@ const LIGA_MODES = ['ffa', 'points', 'hill', 'lotto', 'bounty', 'crates', 'glass
 const defOpts = () => Object.fromEntries(OPTS.map((o) => [o.id, o.def]));
 
 export function tankHub(openFx, players, me, auto = null) {
-  const fx = openFx('Papierpanzer', 'Modi, Liga, Garage');
+  const fx = openFx('Pixel Panzer', 'Modi, Liga, Garage');
   fx.root.classList.add('tkfx');
   const ps = players.length ? players : [me];
   let lob = store.get('tkLobby', null);
@@ -59,7 +59,7 @@ export function tankHub(openFx, players, me, auto = null) {
       h('button.btn', { disabled: netBusy, on: { click: openNet } }, icon('share'), h('span', { text: netBusy ? 'Verbinde …' : 'Online-Spiel öffnen' })));
     const n = net.guests.size;
     const copy = async () => { try { await navigator.clipboard.writeText(net.link); toast('Link kopiert'); } catch (e) { toast(net.link); } };
-    const share = async () => { try { await navigator.share({ title: 'Papierpanzer', text: `Spiel mit! Code: ${net.code}`, url: net.link }); } catch (e) { /* abgebrochen */ } };
+    const share = async () => { try { await navigator.share({ title: 'Pixel Panzer', text: `Spiel mit! Code: ${net.code}`, url: net.link }); } catch (e) { /* abgebrochen */ } };
     return h('div.tknet.on', null,
       h('div.tknetcode', null, h('small', { text: 'Code' }), h('b', { text: net.code })),
       h('div.tknettx', null, h('b', { text: n ? `${n} online verbunden` : 'Warte auf Mitspieler …' }), h('small.tknetlink', { text: net.link.replace(/^https?:\/\//, '') }),

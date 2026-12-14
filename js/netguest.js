@@ -37,11 +37,11 @@ function joinScreen(err) {
     store.set('ppName', name); btn.disabled = true; btn.textContent = 'Verbinde …'; msg.textContent = '';
     try { await connect(code, name); } catch (er) { btn.disabled = false; btn.textContent = 'Beitreten'; msg.textContent = er && er.message ? er.message : 'Verbindung hat nicht geklappt.'; }
   } } },
-    el('div.pglogo', null, tankSvg(), el('div', null, el('h1', { text: 'Papierpanzer' }), el('p', { text: 'Online mitspielen' }))),
+    el('div.pglogo', null, tankSvg(), el('div', null, el('h1', { text: 'Pixel Panzer' }), el('p', { text: 'Online mitspielen' }))),
     el('label.pglab', null, el('span', { text: 'Name' }), nameIn),
     el('label.pglab', null, el('span', { text: 'Code vom Gastgeber' }), codeIn),
     btn, msg,
-    el('p.pgnote', { text: 'Der Gastgeber öffnet in der Lern-App bei Papierpanzer unter „Spieler“ ein Online-Spiel und sieht dort den Code.' }));
+    el('p.pgnote', { text: 'Der Gastgeber öffnet in der Lern-App bei Pixel Panzer unter „Spieler“ ein Online-Spiel und sieht dort den Code.' }));
   app.replaceChildren(el('div.pgcenter', null, form));
   (nameIn.value ? codeIn : nameIn).focus();
 }
