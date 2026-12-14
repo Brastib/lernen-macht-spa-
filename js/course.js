@@ -148,7 +148,7 @@ function css() {
 .cc-card{width:100%;max-width:620px;background:var(--surface,#fff);border-radius:20px;padding:22px 24px;line-height:1.5;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .cc-card b{color:var(--accent,#2a55d4)}
 .cc-sol{margin-top:14px}.cc-sol ol{margin:8px 0 0;padding-left:22px}.cc-sol li{margin:4px 0}.cc-sol table{border-collapse:collapse;margin-top:8px}.cc-sol td{border:1px solid #c9cfdc;padding:4px 10px;text-align:center}
-.cc-pad{width:100%;max-width:900px;margin:4px 0 8px}.cc-padcv{display:block;width:100%;height:min(56vh,560px);touch-action:none;border-radius:16px;border:1px solid #d5dbea;background-color:#fff;background-image:linear-gradient(#e3e8f3 1px,transparent 1px),linear-gradient(90deg,#e3e8f3 1px,transparent 1px);background-size:22px 22px;cursor:crosshair}.cc-padbar{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}.cc-padbar button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #c9cfdc;background:#fff;color:#1b1f28;font:inherit;font-weight:650}
+.cc-pad{width:100%;max-width:900px;margin:4px 0 8px}.cc-padcv{display:block;width:100%;height:min(56vh,560px);touch-action:none;border-radius:16px;border:1px solid #d5dbea;background-color:#fff;background-image:linear-gradient(#e3e8f3 1px,transparent 1px),linear-gradient(90deg,#e3e8f3 1px,transparent 1px);background-size:22px 22px;cursor:crosshair}.cc-padbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.cc-padbar button.on{background:#1b1f28;color:#fff;border-color:#1b1f28}.cc-tipbox{width:100%;max-width:620px;margin:0 0 8px}.cc-tipbox .cc-tip:disabled{opacity:.6}.cc-tips{margin:6px 0 0;padding-left:22px;background:#fff8e1;border-radius:12px}.cc-tips:empty{display:none}.cc-tips li{margin:4px 0;padding-right:10px}.cc-padbar button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid #c9cfdc;background:#fff;color:#1b1f28;font:inherit;font-weight:650}
 .cc-selfrow{display:flex;gap:10px;width:100%;max-width:620px}.cc-selfrow .cc-go{flex:1;min-width:0}
 .cc-q{width:100%;max-width:620px;font-size:22px;font-weight:700;margin:6px 0 14px;line-height:1.35}
 .cc-mol{font-family:ui-monospace,Menlo,monospace;font-size:22px;line-height:1.15;background:var(--surface,#fff);border-radius:14px;padding:14px 22px;margin:0 0 14px;white-space:pre}
@@ -354,7 +354,20 @@ function step(S) {
   if (helpBox) { if (hl <= 2) helpBox.open = hl === 1; body.append(helpBox); }
   let selfVerdict = false;
   if (q.t === 'self') {   // im Heft rechnen: Lösung zeigen, dann selbst bewerten (richtig/falsch)
-    body.append(writePad(), h('div.cc-hint', { text: 'Rechne direkt hier mit dem Pencil (oder Finger). Fertig? Dann „Lösung zeigen“ und selbst sagen, ob du es richtig hattest.' }));
+    if (helpBox && helpBox.tagName === 'DETAILS') helpBox.open = false;   // Platz zum Schreiben
+    const pad = writePad();
+    if (q.steps && q.steps.length > 1) {   // Tipp: Lösungsweg Schritt für Schritt aufdecken
+      const tipList = h('ol.cc-tips'); let shownN = 0;
+      const tipBtn = h('button.cc-tip', { text: '💡 Tipp: ersten Schritt zeigen', on: { click: () => {
+        if (shownN >= q.steps.length - 1) return;
+        tipList.append(html('li', q.steps[shownN++])); q._helped = S;
+        tipBtn.textContent = shownN >= q.steps.length - 1 ? 'Den Rest schaffst du! (oder Lösung zeigen)' : '💡 Nächsten Schritt zeigen';
+        if (shownN >= q.steps.length - 1) tipBtn.disabled = true;
+      } } });
+      body.append(h('div.cc-tipbox', null, tipBtn, tipList));
+    }
+    body.append(pad, h('div.cc-hint', { text: 'Rechne direkt hier mit dem Pencil. Fertig? „Lösung zeigen“ und ehrlich sagen, ob du es richtig hattest.' }));
+    S._pad = pad;
     rightText = q.solTxt || ''; check = () => selfVerdict;
     go.textContent = 'Lösung zeigen'; go.disabled = false;
   } else if (q.t === 'type') {
@@ -443,34 +456,52 @@ function step(S) {
     const base = go.onclick; let shown = false;
     go.onclick = () => {
       if (shown) return base();
-      shown = true; body.append(html('div.cc-card.cc-sol', `<div style="opacity:.75;font-size:15px;margin-bottom:6px">Aufgabe: ${esc(q.q)}</div>` + (q.sol || esc(q.solTxt || '')))); go.style.display = 'none';
+      shown = true; const solEl = html('div.cc-card.cc-sol', q.sol || esc(q.solTxt || '')); body.querySelector('.cc-tipbox')?.remove(); (S._pad && S._pad.isConnected ? S._pad.before(solEl) : body.append(solEl)); go.style.display = 'none';
       const done = (r) => { selfVerdict = r; row.remove(); go.style.display = ''; base(); };
       const row = h('div.cc-selfrow', null,
         h('button.cc-go', { text: '✓ Hatte ich richtig', on: { click: () => done(true) } }),
         h('button.cc-go.red', { text: '✗ Hatte ich falsch', on: { click: () => done(false) } }));
       foot.append(row);
-      body.querySelector('.cc-sol')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      body.scrollTo({ top: 0, behavior: 'smooth' });
     };
   }
 }
 
 // Schreibfläche (Karopapier) für den Pencil: Druckstärke, Handballen wird ignoriert, sobald ein Stift benutzt wurde
 function writePad() {
-  const cv = h('canvas.cc-padcv'), strokes = []; let cur = null, penSeen = false, dpr = 1;
+  const cv = h('canvas.cc-padcv'), strokes = []; let cur = null, penSeen = false, dpr = 1, mode = 'pen', erasing = false;
   const g = cv.getContext('2d');
-  const draw = () => {
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1b1f28';
-    for (const st of strokes) for (let i = 1; i < st.length; i++) { const a = st[i - 1], b = st[i]; g.lineWidth = 1.2 + 2.4 * b.p; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
-  };
-  const fit = () => { dpr = window.devicePixelRatio || 1; const w = cv.clientWidth, hh = cv.clientHeight; if (!w) return; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); draw(); };
-  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pointerType === 'pen' ? (e.pressure || 0.5) : 0.5 }; };
-  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') penSeen = true; else if (penSeen && e.pointerType === 'touch') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = [pt(e)]; strokes.push(cur); });
-  cv.addEventListener('pointermove', (e) => { if (!cur) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of evs) cur.push(pt(ev)); draw(); });
-  const end = () => { cur = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  const bar = h('div.cc-padbar', null,
-    h('button', { text: '↶ Zurück', on: { click: () => { strokes.pop(); draw(); } } }),
-    h('button', { text: 'Alles löschen', on: { click: () => { strokes.length = 0; draw(); } } }));
-  const wrap = h('div.cc-pad', null, cv, bar);
+  const W = (p) => 1.1 + 2.6 * p;
+  const seg = (a, b, c) => { g.lineWidth = W(b.p); g.beginPath(); g.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2); g.quadraticCurveTo(b.x, b.y, (b.x + c.x) / 2, (b.y + c.y) / 2); g.stroke(); };   // geglättet
+  const dot = (a) => { g.beginPath(); g.arc(a.x, a.y, W(a.p) / 2, 0, Math.PI * 2); g.fill(); };
+  const prep = () => { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#1b1f28'; };
+  const tail = (st) => { const n = st.length; if (n < 2) return; const a = st[n - 2], b = st[n - 1]; g.lineWidth = W(b.p); g.beginPath(); g.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2); g.lineTo(b.x, b.y); g.stroke(); };
+  const drawStroke = (st) => { if (st.length === 1) return dot(st[0]); seg(st[0], st[0], st[1]); for (let i = 2; i < st.length; i++) seg(st[i - 2], st[i - 1], st[i]); tail(st); };
+  const redraw = () => { prep(); g.clearRect(0, 0, cv.width / dpr, cv.height / dpr); strokes.forEach(drawStroke); };
+  const fit = () => { dpr = window.devicePixelRatio || 1; const w = cv.clientWidth, hh = cv.clientHeight; if (!w) return; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); redraw(); };
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pointerType === 'pen' ? Math.max(0.15, e.pressure || 0.5) : 0.5 }; };
+  const eraseAt = (p) => { const n = strokes.length; for (let i = n - 1; i >= 0; i--) if (strokes[i].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 12)) strokes.splice(i, 1); if (strokes.length !== n) redraw(); };
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'pen') penSeen = true; else if (penSeen && e.pointerType === 'touch') return;   // Handballen
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    if (mode === 'erase' || e.button === 5 || e.buttons === 32) { erasing = true; eraseAt(pt(e)); return; }   // Radierer (auch Stift-Radiertaste)
+    cur = [pt(e)]; strokes.push(cur); prep(); dot(cur[0]);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (erasing) { e.preventDefault(); eraseAt(pt(e)); return; }
+    if (!cur) return; e.preventDefault(); prep();
+    for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) { cur.push(pt(ev)); const n = cur.length; if (n >= 3) seg(cur[n - 3], cur[n - 2], cur[n - 1]); else seg(cur[0], cur[0], cur[1]); }
+  });
+  const end = () => { if (cur) { prep(); tail(cur); } cur = null; erasing = false; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  const tb = (txt, fn) => h('button', { text: txt, on: { click: fn } });
+  const penB = tb('✎ Stift', () => setMode('pen')), erB = tb('⌫ Radierer', () => setMode('erase'));
+  const setMode = (m) => { mode = m; penB.classList.toggle('on', m === 'pen'); erB.classList.toggle('on', m === 'erase'); cv.style.cursor = m === 'erase' ? 'cell' : 'crosshair'; };
+  const bar = h('div.cc-padbar', null, penB, erB, h('span', { style: 'flex:1' }),
+    tb('↶ Zurück', () => { strokes.pop(); redraw(); }),
+    tb('＋ Platz', () => { cv.style.height = (cv.clientHeight + 320) + 'px'; }),
+    tb('Löschen', () => { strokes.length = 0; redraw(); }));
+  setMode('pen');
+  const wrap = h('div.cc-pad', null, bar, cv);
   if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(cv); } else setTimeout(fit, 50);
   return wrap;
 }

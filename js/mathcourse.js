@@ -62,23 +62,25 @@ function pqSelf() {
   li.push(`Unter der Wurzel: D = ${de(e.D)} → ${e.D > 0 ? 'zwei Lösungen' : e.D === 0 ? 'nur eine Lösung' : 'keine Lösung (Wurzel aus Minus geht nicht)'}`);
   if (e.D > 0) li.push(`x = ${de(-e.p / 2)} ± ${de(Math.sqrt(e.D))}`);
   li.push(`<b>${e.D < 0 ? 'L = { } – keine Lösung' : e.solTxt}</b>`);
-  return { t: 'self', q: `Löse mit der pq-Formel: ${e.text}`, sol: OL(li), solTxt: e.solTxt };
+  return { t: 'self', q: `Löse mit der pq-Formel: ${e.text}`, sol: OL(li), steps: li, solTxt: e.solTxt };
 }
 function ergSelf() {
   const d = nz(-6, 6), e = rnd(-9, 9), b = -2 * d, c = d * d + e, h2 = b / 2;
   return { t: 'self', q: `Bring y = ${fx2(1, b, c)} mit quadratischer Ergänzung in die Scheitelpunktform und gib den Scheitelpunkt an.`, solTxt: `y = (x${sgn(-d)})²${e ? sgn(e) : ''}, S(${de(d)}|${de(e)})`,
-    sol: OL([`Hälfte der Zahl vor x: ${de(b)} : 2 = ${de(h2)}`, `Ergänzen: + (${de(h2)})² − (${de(h2)})² → y = x²${coef(b)} + ${de(h2 * h2)} − ${de(h2 * h2)}${sgn(c)}`,
-      `Klammer bilden: y = (x${sgn(h2)})² − ${de(h2 * h2)}${sgn(c)}`, `<b>y = (x${sgn(-d)})²${e ? sgn(e) : ''}</b>`, `Scheitelpunkt <b>S(${de(d)}|${de(e)})</b> – Tiefpunkt (a = 1 > 0)`]) };
+    steps: [`Hälfte der Zahl vor x: ${de(b)} : 2 = ${de(h2)}`, `Ergänzen: + (${de(h2)})² − (${de(h2)})² → y = x²${coef(b)} + ${de(h2 * h2)} − ${de(h2 * h2)}${sgn(c)}`,
+      `Klammer bilden: y = (x${sgn(h2)})² − ${de(h2 * h2)}${sgn(c)}`, `<b>y = (x${sgn(-d)})²${e ? sgn(e) : ''}</b>`, `Scheitelpunkt <b>S(${de(d)}|${de(e)})</b> – Tiefpunkt (a = 1 > 0)`],
+    get sol() { return OL(this.steps); } };
 }
 function tabSelf() {
   const a = pick([1, -1, 2, -2, 0.5]), d = rnd(-3, 3), e = rnd(-4, 4), xs = [d - 2, d - 1, d, d + 1, d + 2], ys = xs.map((x) => a * (x - d) ** 2 + e);
   const fa = a === 1 ? '' : a === -1 ? '−' : de(a), fx = d ? `(x${sgn(-d)})²` : 'x²';
   return { t: 'self', q: `y = ${fa}${fx}${e ? sgn(e) : ''}: Erstelle eine Wertetabelle für x = ${xs.map((x) => de(x)).join('; ')}, gib den Scheitelpunkt an und sag, ob er Hoch- oder Tiefpunkt ist.`,
     solTxt: `S(${de(d)}|${de(e)}), ${a > 0 ? 'Tiefpunkt' : 'Hochpunkt'}`,
+    steps: [`Setze x ein: erst Klammer, dann hoch 2, dann mal ${de(a)}, dann ${e < 0 ? '−' : '+'} ${de(Math.abs(e))}. Beispiel: x = ${de(xs[0])} → ${de(a)} · (${de(xs[0] - d)})² ${e < 0 ? '−' : '+'} ${de(Math.abs(e))} = ${de(ys[0])}`, `Scheitelpunkt ablesen: S(${de(d)}|${de(e)})`, `${a > 0 ? 'a > 0 → Tiefpunkt' : 'a < 0 → Hochpunkt'}`],
     sol: `<b>Lösung</b><table><tr><td>x</td>${xs.map((x) => `<td>${de(x)}</td>`).join('')}</tr><tr><td>y</td>${ys.map((y) => `<td>${de(y)}</td>`).join('')}</tr></table>` +
       OL([`Scheitelpunkt ablesen (Vorzeichen in der Klammer umdrehen): <b>S(${de(d)}|${de(e)})</b>`, `a = ${de(a)} ${a > 0 ? '> 0 → nach oben offen → <b>Tiefpunkt</b>' : '< 0 → nach unten offen → <b>Hochpunkt</b>'}`, `${Math.abs(a) > 1 ? 'gestreckt (schmaler)' : Math.abs(a) < 1 ? 'gestaucht (breiter)' : 'so breit wie die Normalparabel'}`]).replace('<b>Lösung</b>', '') };
 }
-const sonderSelf = () => { const q = sonder(); return { t: 'self', q: q.q, solTxt: q.ans[0], sol: OL([q.w, `<b>${q.ans[0]}</b>`]) }; };
+const sonderSelf = () => { const q = sonder(); return { t: 'self', q: q.q, solTxt: q.ans[0], sol: OL([q.w, `<b>${q.ans[0]}</b>`]), steps: [q.w.split(' → ')[0], q.ans[0]] }; };
 const PQ_LEARN = ['<b>Die pq-Formel</b><br>Für Gleichungen der Form <b>x² + px + q = 0</b>:<br><br><b>x = −p/2 ± √((p/2)² − q)</b>',
   '<b>So gehst du vor</b><br>1. <b>Normalform</b>: alles auf eine Seite (= 0), vor x² muss 1 stehen → sonst durch die Zahl teilen.<br>2. <b>p und q ablesen</b> – mit Vorzeichen!<br>3. <b>Einsetzen</b> und das unter der Wurzel ausrechnen (D).<br>4. D > 0: zwei Lösungen · D = 0: eine · D < 0: keine.',
   '<b>Beispiel</b>: 2x² − 4x − 30 = 0<br>1. Durch 2 teilen: x² − 2x − 15 = 0<br>2. p = −2, q = −15<br>3. x = 1 ± √(1 + 15) = 1 ± √16 = 1 ± 4<br>4. <b>x₁ = 5, x₂ = −3</b><br><br>Gleich kommt eine Aufgabe: direkt auf der Schreibfläche mit dem Pencil rechnen, dann „Lösung zeigen“ und ehrlich sagen, ob du es richtig hattest. Falsche kommen am Ende nochmal.'];
