@@ -2816,31 +2816,39 @@ export function battle(fx, cfg) {
         if (hitT || s.sp < 12 || s.rt > 2.4) { s.dead = true; explode(s.x, s.y, w, s.o, { direct: hitT }); }
         return;
       }
-      if (s.mode === 'saw') {
-        const nx = s.x + s.dir * 300 * d; s.dist += 300 * d; s.spin = (s.spin || 0) + d * 30;
-        const surf = Math.abs(s.y + 8 - gAt(s.x)) < 14;   // an der Oberfläche: Boden absägen; in Höhlen: am Höhlenboden entlang (nicht nach oben springen)
+      if (s.mode === 'saw') {   // Kreissäge: sägt am Boden entlang, schneidet sich durch Wände (Tunnel), trifft jeden Panzer auf dem Weg einmal und schleudert ihn weg
+        const nx = s.x + s.dir * 300 * d; s.dist += 300 * d; s.spin = (s.spin || 0) + d * 34;
+        const wall = gAt(nx + s.dir * 8) < s.y - 12 && solidAt(nx + s.dir * 10, s.y - 2);   // Hang/Wand voraus, höher als das Sägeblatt
+        if (wall) { carve(nx + s.dir * 6, s.y, 13); s.cut = 1; shake = Math.max(shake, 3); }   // durchsägen statt hochspringen
+        const surf = !wall && Math.abs(s.y + 8 - gAt(s.x)) < 14;   // an der Oberfläche: Rille in den Boden sägen
         if (surf) { for (let i = Math.round(Math.min(s.x, nx)) - 10; i <= Math.round(Math.max(s.x, nx)) + 10; i++) if (i >= 0 && i < TW) ground[i] = Math.min(TH - 6, ground[i] + 0.9); }
-        s.x = nx; s.y = surf ? gAt(s.x) - 8 : floorAt(s.x, s.y - 2) - 8;
-        if (R() < 0.6) parts.push({ x: s.x, y: s.y + 6, vx: -s.dir * (60 + R() * 120), vy: -60 - R() * 120, t: 0, life: 0.5, kind: 'spark', c: '#ffcf5a', r: 1.5 });
-        for (const t of T) if (!t.dead && !s.hit.has(t) && Math.abs(t.x - s.x) < 28 * t.scale) { s.hit.add(t); dealDamage(t, w.dmg, s.o, w); pop(t.x, t.y - 60, 'Ritsch!', ink); }
+        s.x = nx; const fl = floorAt(s.x, s.y - 2) - 8;
+        if (fl > s.y + 3) { s.vy = Math.min(700, (s.vy || 0) + grav * d); s.y = Math.min(fl, s.y + s.vy * d); } else { s.vy = 0; s.y = fl; }   // über Kanten fällt sie runter
+        const cutting = wall || surf || s.y >= fl - 1;
+        if (cutting) for (let k = 0; k < 2; k++) { if (R() < 0.8) parts.push({ x: s.x + s.dir * 6, y: s.y + 8, vx: -s.dir * (80 + R() * 200), vy: -80 - R() * 200, t: 0, life: 0.45, kind: 'spark', c: R() < 0.5 ? '#fff2a8' : '#ffb02e', r: 1.5 }); if (R() < 0.5) parts.push({ x: s.x, y: s.y + 8, vx: -s.dir * (40 + R() * 120), vy: -60 - R() * 120, t: 0, life: 0.7, kind: 'chunk', r: 1.2 + R() * 1.6, rot: R() * 6, c: R() < 0.5 ? map.soil[0] : map.soil[1] }); }   // Funken + Sägestaub
+        for (const t of T) if (!t.dead && !s.hit.has(t) && Math.abs(t.x - s.x) < 28 * t.scale && s.y > t.y - 40 * t.scale && s.y < t.y + 16) { s.hit.add(t); dealDamage(t, w.dmg, s.o, w); pop(t.x, t.y - 60, 'Ritsch!', ink); if (!t.boss && !t.castle) { t.slide = s.dir * 220; if (t.fallFrom == null) { t.fallFrom = t.y - 2; t.y -= 2; t.vy = -160; } } for (let k = 0; k < 10; k++) parts.push({ x: t.x, y: t.y - 10, vx: (R() - 0.5) * 260, vy: -100 - R() * 200, t: 0, life: 0.5, kind: 'spark', c: '#ffe27a', r: 1.6 }); }
+        for (const b of barrels) if (!b.gone && Math.abs(b.x - s.x) < 14 && Math.abs(b.y - 10 - s.y) < 24) { b.gone = true; fxLater(() => barrelBoom(b, s.o), 30); }   // sägt Knallfässer an
         liftTanks();
         if (s.dist > w.len || s.x < 4 || s.x > TW - 4) { s.dead = true; explode(s.x, s.y, { ...w, r: 26, dmg: 10 }, s.o); }
         return;
       }
       if (s.mode === 'mole') {   // gräbt einen Tunnel unter der Oberfläche, taucht unter dem ersten Panzer auf und schleudert ihn hoch
         const nx = s.x + s.dir * 230 * d; s.dist += 230 * d;
-        const hitT = T.find((t) => !t.dead && t !== s.o && Math.abs(t.x - nx) < 12 * t.scale);
-        const ty = gAt(nx) + 30, ax = nx + s.dir * 16, blocked = nx < 4 || nx > TW - 4 || gAt(ax) >= FLOOR - 1 || !solidAt(ax, gAt(ax) + 30);
+        const hitT = T.find((t) => !t.dead && t !== s.o && (!s.o || isFoe(s.o, t)) && Math.abs(t.x - nx) < 12 * t.scale);   // nur Gegner (Teamkollegen werden untergraben)
+        s.wob = (s.wob || 0) + d * 9; const ty = gAt(nx) + 30 + Math.sin(s.wob) * 5, ax = nx + s.dir * 16, blocked = nx < 4 || nx > TW - 4 || gAt(ax) >= FLOOR - 1 || !solidAt(ax, gAt(ax) + 30);
         if (hitT || blocked || s.dist > w.len) {
           s.dead = true; const gx = gAt(s.x);
           carve(s.x, s.y - 18, 20);
           explode(s.x, Math.min(s.y, gx + 4), w, s.o, { direct: hitT });
           if (hitT && !hitT.dead && !hitT.boss) { hitT.fallFrom = hitT.y - 2; hitT.y -= 2; hitT.vy = -470; hitT.sandRide = true; hitT.slide = s.dir * 60; pop(hitT.x, hitT.y - 80, 'Von unten!', w.c); }
+          moleFx.push({ x: s.x, y: gx, t: 0, vx: s.dir * 60, vy: -420, rot: 0, dir: s.dir }); shake = Math.max(shake, 10);   // Maulwurf springt raus
+          for (let k = 0; k < 26; k++) parts.push({ x: s.x + (R() - 0.5) * 20, y: gx, vx: (R() - 0.5) * 120, vy: -240 - R() * 320, t: 0, life: 1.1, kind: 'chunk', r: 2 + R() * 3, rot: R() * 6, c: R() < 0.5 ? map.soil[0] : map.soil[1] });   // Erdfontäne
           for (let k = 0; k < 16; k++) parts.push({ x: s.x + (R() - 0.5) * 30, y: gx, vx: (R() - 0.5) * 160, vy: -180 - R() * 260, t: 0, life: 1, kind: 'chunk', r: 2 + R() * 3, rot: R() * 6, c: map.soil[1] });
           return;
         }
         s.x = nx; s.y += (ty - s.y) * Math.min(1, d * 10);
-        carve(s.x, s.y, 12);
+        carve(s.x, s.y, 12); shake = Math.max(shake, 1.5);   // Boden bebt leicht
+        if (R() < 0.6) parts.push({ x: s.x + s.dir * 10, y: s.y, vx: -s.dir * (40 + R() * 80), vy: -20 - R() * 60, t: 0, life: 0.5, kind: 'chunk', r: 1.2 + R() * 1.5, rot: 0, c: map.soil[1] });   // Erdbrocken im Tunnel
         if (R() < 0.35) parts.push({ x: s.x, y: gAt(s.x), vx: (R() - 0.5) * 50, vy: -50 - R() * 60, t: 0, life: 0.6, kind: 'chunk', r: 1.5 + R() * 2, rot: 0, c: map.soil[1] });
         return;
       }
@@ -3427,7 +3435,7 @@ export function battle(fx, cfg) {
     // Sie hängen an der ursprünglichen Decke bzw. stehen auf dem ursprünglichen Boden; wird die Stelle weggesprengt, sind sie weg.
     let deco = null, cT0 = null, cB0 = null, DC = null;
     // Lianen: Seil aus Punkten (Verlet), hängt an der Decke, schwingt, wird von Explosionen zerrissen und fällt ab; Tropfsteine tropfen
-    const VSEG = 6; let vines = [], stals = [], drips = [], lifeT = 0;
+    const VSEG = 6; let vines = [], stals = [], drips = [], lifeT = 0, moleFx = [];
     function caveLifeStep(dt) {
       if (!vines.length && !stals.length) return;
       dt = Math.min(dt, 1 / 30); lifeT += dt; const G2 = 520 * dt * dt;
@@ -4023,6 +4031,17 @@ export function battle(fx, cfg) {
       if (!c.fall) { const g = 0.5 + 0.5 * Math.sin(tm / 300 + c.sway); x.globalAlpha = 0.35 * g; x.strokeStyle = kc; x.lineWidth = 3; prect(x, -19, -32, 38, 36, 9, 0.3); x.stroke(); x.globalAlpha = 1; }
       x.restore();
     }
+    // Pixel-Maulwurf mit Bohrer-Nase (Wühler): unter der Erde im Tunnel sichtbar, springt beim Auftauchen raus
+    function drawMole(px, py, dir, tm, dig) {
+      x.save(); x.translate(px, py); x.scale(dir, 1); const P = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+      P(-10, -7, 18, 13, '#6b4a2f'); P(-8, -9, 14, 3, '#7d5838'); P(-10, 4, 18, 2, '#4e3420');   // Körper
+      P(-12, -3, 3, 5, '#5a3d26');   // Schwanz
+      P(4, -5, 3, 3, '#1b1b1b'); P(5, -5, 1, 1, '#ffffff');   // Auge
+      P(8, -4, 4, 4, '#f29bb0');   // Nase
+      const sp = dig ? Math.floor(tm / 40) % 2 : 0; P(-6, 5 + sp, 4, 3, '#f2c9a0'); P(2, 5 - sp, 4, 3, '#f2c9a0');   // Schaufelpfoten
+      if (dig) { const ph = Math.floor(tm / 30) % 3; P(12, -6, 5, 8, '#9aa1ad'); P(17, -4, 3, 4, '#c9ccd6'); P(12, -6 + ph * 2, 5, 2, '#5a5f6b'); }   // Bohrer
+      x.restore();
+    }
     function drawShell(s, tm) {
       if (s.wait > 0) return;
       if (!s.dead && s.mode === 'mag') { x.save(); x.strokeStyle = s.w.c; x.lineWidth = 2.5; for (let k = 0; k < 3; k++) { const q = ((tm / 600 + k / 3) % 1); x.globalAlpha = q * 0.7; x.beginPath(); x.arc(s.x, s.y, 20 + (1 - q) * 220, 0, Math.PI * 2); x.stroke(); } x.restore(); }
@@ -4037,6 +4056,7 @@ export function battle(fx, cfg) {
       if (s.w.id === 'keg' && !s.dead) { x.save(); x.translate(s.x, s.y); x.rotate(tm / 110); x.translate(0, 15); drawBarrel({ x: 0, y: 0 }, tm); x.restore(); return; }
       if (s.w.id === 'shuri') { x.save(); x.translate(s.x, s.y); x.rotate(tm / 35 + (s.spin || 0)); x.fillStyle = '#a7afc2'; x.strokeStyle = '#1d2130'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? 2.6 : 8, a = k * Math.PI / 4; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); x.stroke(); x.fillStyle = ink; x.beginPath(); x.arc(0, 0, 1.2, 0, Math.PI * 2); x.fill(); x.restore(); return; }
       x.save(); x.translate(s.x, s.y);
+      if (s.mode === 'mole') { drawMole(0, 0, s.dir, tm, true); x.restore(); return; }
       const bossS = s.o && s.o.boss && !s.w.heal, big = (['big', 'nuke'].includes(s.w.id) ? (s.w.id === 'nuke' ? 11 : 8) : s.w.mega ? 10 : s.sub ? 4 : 6) * (bossS ? 1.9 : 1);
       if (bossS) {   // Boss-Geschoss: dunkelrote, pulsierende Hülle mit Funken
         x.save(); x.globalCompositeOperation = 'lighter'; const pu = 0.6 + 0.4 * Math.sin(tm / 70 + s.x * 0.01);
@@ -4045,7 +4065,7 @@ export function battle(fx, cfg) {
         if (R() < 0.5) parts.push({ x: s.x + (R() - 0.5) * big, y: s.y + (R() - 0.5) * big, vx: -s.vx * 0.08 + (R() - 0.5) * 50, vy: -s.vy * 0.08 + (R() - 0.5) * 50, t: 0, life: 0.45, kind: 'ember', r: 1.6 + R() * 1.6 });
       }
       { x.globalCompositeOperation = 'lighter'; const hg = x.createRadialGradient(0, 0, 0, 0, 0, big * 3.4); hg.addColorStop(0, rgba(s.w.c.length === 7 ? s.w.c : '#ffcc66', 0.75)); hg.addColorStop(1, rgba(s.w.c.length === 7 ? s.w.c : '#ffcc66', 0)); x.fillStyle = hg; x.beginPath(); x.arc(0, 0, big * 3.4, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; }
-      if (s.mode === 'saw') { x.rotate(s.spin); x.fillStyle = '#c9ccd6'; x.strokeStyle = ink; x.lineWidth = 1.5; x.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = k % 2 ? 9 : 13; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); x.stroke(); }
+      if (s.mode === 'saw') { x.save(); x.globalCompositeOperation = 'lighter'; x.strokeStyle = 'rgba(255,220,140,.35)'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 14, 0, Math.PI * 2); x.stroke(); x.restore(); x.rotate(s.spin); x.fillStyle = '#5a5f6b'; x.beginPath(); x.arc(0, 0, 4, 0, Math.PI * 2); x.fill(); x.fillStyle = '#c9ccd6'; x.strokeStyle = ink; x.lineWidth = 1.5; x.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = k % 2 ? 9 : 13; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); x.stroke(); }
       else if (s.w.k === 'ghost') { x.fillStyle = 'rgba(200,215,240,.85)'; x.beginPath(); x.arc(0, -2, 9, Math.PI, 0); x.lineTo(9, 8); x.lineTo(4, 5); x.lineTo(0, 8); x.lineTo(-4, 5); x.lineTo(-9, 8); x.closePath(); x.fill(); x.strokeStyle = ink; x.lineWidth = 1.2; x.stroke(); x.fillStyle = ink; x.fillRect(-4, -4, 2, 3); x.fillRect(2, -4, 2, 3); }
       else { x.fillStyle = s.w.k === 'timer' ? '#26262b' : mix(s.w.c.length === 7 ? s.w.c : '#ffcc66', '#ffffff', 0.55); x.beginPath(); x.arc(0, 0, big, 0, Math.PI * 2); x.fill(); x.strokeStyle = s.w.c; x.lineWidth = 2; x.stroke(); if (s.w.k !== 'timer') { x.fillStyle = '#ffffff'; x.beginPath(); x.arc(-big * 0.25, -big * 0.25, big * 0.45, 0, Math.PI * 2); x.fill(); } if (s.w.k === 'timer') { x.fillStyle = '#fff'; x.font = `800 9px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(Math.max(0, Math.ceil(s.w.fuse - s.age))), 0, 0.5); } }
       x.restore();
@@ -4316,6 +4336,8 @@ export function battle(fx, cfg) {
       const dt = legSlow > 0 ? rdt * 0.35 : rdt;
       gustT += dt; windV = wind * (1 + 0.32 * Math.sin(gustT * 0.63) + 0.18 * Math.sin(gustT * 1.71 + 1.3) + 0.09 * Math.sin(gustT * 4.1 + 0.7));   // Böen: mal stärker, mal fast still
       caveLifeStep(dt); liqFxStep(dt);
+      for (const m of moleFx) { m.t += dt; m.vy += 1100 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.rot += m.dir * dt * 9; if (m.t > 0.25 && m.y >= gAt(m.x) - 2) { m.done = true; for (let k = 0; k < 8; k++) parts.push({ x: m.x, y: m.y - 4, vx: (R() - 0.5) * 80, vy: -30 - R() * 40, t: 0, life: 0.6, kind: 'dust', r: 4 }); } }   // Maulwurf fliegt raus und verschwindet im Staub
+      if (moleFx.some((m) => m.done)) moleFx = moleFx.filter((m) => !m.done);
       // Fahren
       if (phase === 'aim' && !over) {
         const t = cur();
@@ -4607,7 +4629,7 @@ export function battle(fx, cfg) {
       drawAim(tm);
       drawPaint(tm);
       drawHazard(tm);
-      if (shells.length) pix(() => shells.forEach((s) => drawShell(s, tm)), false);
+      if (shells.length || moleFx.length) pix(() => { shells.forEach((s) => drawShell(s, tm)); for (const m of moleFx) { x.save(); x.translate(m.x, m.y - 8); x.rotate(m.rot); drawMole(0, 0, m.dir, tm, false); x.restore(); } }, false);
       pix(() => {   // Sandsturm, Wolken, Tornados, Strahlen, Blitze im Pixel-Look
       for (const st of storms) {   // Sandsturm: Staubwolke mit Schlieren
         const a = Math.min(1, st.t / 0.4, (st.life - st.t) / 0.6), z = st.z || 1, gy = Math.min(gAt(st.x), TH) - 120 * z;
