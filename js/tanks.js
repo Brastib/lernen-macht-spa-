@@ -1159,10 +1159,10 @@ export function battle(fx, cfg) {
       if (cBot[i] - cTop[i] < 3) { cTop[i] = cBot[i] = 0; airC[i] = 0; }
     }
     // feste Erde im Zell-Raster (Spalten x0..x1, Höhe top..bot): für einen zweiten Hohlraum in einer Spalte (Bunkerdach, Brücke über Höhle)
-    function gridSolid(x0, x1, top, bot) {
+    function gridSolid(x0, x1, top, bot, keep = false) {   // keep: stehengebliebenes Gelände (sieht genau aus wie das Gelände ringsum)
       grainsOn = true;
       const ga = clamp(Math.floor(x0 / GC), 0, GW - 1), gb = clamp(Math.floor(x1 / GC), 0, GW - 1);
-      for (let gx = ga; gx <= gb; gx++) { for (let gy = Math.max(1, Math.floor(top / GC)); gy <= Math.min(GH - 2, Math.floor((bot - 1) / GC)); gy++) { const id = gy * GW + gx; if (G[id] === DIRT || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; G[id] = DIRT; GV[id] = 0; gMark(gx, gy); } gTopCol(gx); }
+      for (let gx = ga; gx <= gb; gx++) { for (let gy = Math.max(1, Math.floor(top / GC)); gy <= Math.min(GH - 2, Math.floor((bot - 1) / GC)); gy++) { const id = gy * GW + gx; if (G[id] === DIRT || rockAt(gx * GC + 1.5, gy * GC + 1.5)) continue; G[id] = DIRT; GV[id] = keep ? 2 : 0; gMark(gx, gy); } gTopCol(gx); }
       gWake(x0 - 12, x1 + 12);
     }
     function paintCol(c) {
@@ -1617,7 +1617,7 @@ export function battle(fx, cfg) {
           // also die Erde dazwischen als Erd-Zellen behalten, sonst wäre alles zwischen Höhle und Tunnel weg
           const gap = top > cBot[i] + 3 ? [cBot[i], top] : bot < cTop[i] - 3 ? [bot, cTop[i]] : null;
           cTop[i] = Math.min(cTop[i], top); cBot[i] = Math.max(cBot[i], bot);
-          if (gap && cTop[i] - ground[i] >= ROOF) gridSolid(i, i, gap[0], gap[1]);
+          if (gap && cTop[i] - ground[i] >= ROOF) gridSolid(i, i, gap[0], gap[1], true);
           if (cTop[i] - ground[i] < ROOF) { ground[i] = cBot[i]; cTop[i] = cBot[i] = 0; }
         } else { cTop[i] = top; cBot[i] = bot; }
         ground[i] = Math.min(FLOOR, ground[i]);
@@ -1997,6 +1997,13 @@ export function battle(fx, cfg) {
           if (v === STONE || v === STEEL) { const hh = (gx * 7 + gy * 13) & 3, upd = gy > 0 && G[row - GW + gx] === v, st = v === STEEL; u[o + gx - a0] = st ? (!upd ? 0xffe8d8c8 : (gx + gy * 3) % 9 === 0 ? 0xff5a4a40 : [0xffb09888, 0xffa89080, 0xffb8a090, 0xffa08878][hh]) : (!upd ? 0xffc8c4bc : [0xff8c8880, 0xff96928a, 0xff827e78, 0xff9a968e][hh]); continue; }
           if (v === DIRT) {   // gebaute Erde sieht aus wie das Gelände in derselben Höhe (Gras oben, Schichtfarbe nach Höhe, Rand-Licht)
             const P = ePal || (ePal = ePalette()), hh = eHash(gx, gy) & 3, py = gy * GC + 1.5; let n = 0;
+            if (GV[row + gx] === 2) {   // stehengebliebenes Gelände (Erde zwischen Höhle und Tunnel): gleiche Farben wie das Gelände in ePaintCol
+              let m = 0; while (m < 200 && gy - m - 1 >= 0 && G[row - (m + 1) * GW + gx] === DIRT) m++;
+              const i = clamp(Math.round(gx * GC + 1.5), 0, TW - 1), d = gy - m - 1 >= 0 && !rockAt(gx * GC + 1.5, (gy - m - 1) * GC + 1.5) ? m * GC + 1.5 : py - ground[i], k = clamp(Math.round((py - eTop) / Math.max(1, TH - eTop) * (P.N - 1)), 0, P.N - 1);
+              const bd = (d + Math.sin(i / 47 + Math.floor(d / 36) * 2) * 6) % 36; let c = bd < 2.5 && d < 200 ? P.band[k] : P.soil[k][hh];
+              if (d > 40 && d < 90) { const f = 1 - 0.09 * Math.sin((d - 40) / 50 * Math.PI); c = eU32([(c & 255) * f, ((c >> 8) & 255) * f, ((c >> 16) & 255) * f].map(Math.round)); }
+              u[o + gx - a0] = c; continue;
+            }
             while (n < 9 && gy - n - 1 >= 0 && G[row - (n + 1) * GW + gx] === DIRT) n++;
             const d = n < 9 && gy - n - 1 >= 0 && rockAt(gx * GC + 1.5, (gy - n - 1) * GC + 1.5) ? 30 : n * GC;
             let c;
