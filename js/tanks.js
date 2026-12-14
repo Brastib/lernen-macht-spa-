@@ -2065,7 +2065,7 @@ export function battle(fx, cfg) {
     function explode(cx, cy, w, o, opt = {}) {
       // Riesenpanzer: doppelter Schaden, größerer Krater, richtig fette Explosion
       if (o && o.boss && !w.heal && w.r > 0 && !w.boss) w = { ...w, r: Math.round(w.r * 1.45), dmg: w.dmg * 1.7, boss: true };
-      const r = w.r;
+      const r = w.r; vineHit(cx, cy, r);
       if (w.boss || w.fat) bossBoom(cx, cy, r, w.swarm, o);
       if (w.boom) { const M = w.mega ? 1.6 : 1; shake = Math.max(shake, 14 * M); flash = Math.max(flash, 0.18 * M); booms.push({ x: cx, y: cy, r: r * 1.35, t: 0, c: '#ffd25a', ring: true, big: true }); if (w.mega) fxLater(() => booms.push({ x: cx, y: cy - r * 0.4, r: r * 1.1, t: 0, c: '#ff8a3c', ring: true, big: true }), 160);
         for (let k = 0; k < 40 * M; k++) { const a = R() * Math.PI * 2, sp = 300 + R() * 500 * M; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, t: 0, life: 0.4 + R() * 0.4, kind: 'spark', c: k % 2 ? '#fff1a8' : '#ff8a3c', r: 2 + R() * 1.5 }); }
@@ -3420,6 +3420,68 @@ export function battle(fx, cfg) {
     // ---------- Riesenhöhle: Tropfsteine, Lianen, Leuchtpilze (nur Aussehen, gehören zur Höhlenwand) ----------
     // Sie hängen an der ursprünglichen Decke bzw. stehen auf dem ursprünglichen Boden; wird die Stelle weggesprengt, sind sie weg.
     let deco = null, cT0 = null, cB0 = null, DC = null;
+    // Lianen: Seil aus Punkten (Verlet), hängt an der Decke, schwingt, wird von Explosionen zerrissen und fällt ab; Tropfsteine tropfen
+    const VSEG = 6; let vines = [], stals = [], drips = [], lifeT = 0;
+    function caveLifeStep(dt) {
+      if (!vines.length && !stals.length) return;
+      dt = Math.min(dt, 1 / 30); lifeT += dt; const G2 = 520 * dt * dt;
+      for (const v of vines) {
+        if (v.on && !(hasCave(v.ai) && Math.abs(cTop[v.ai] - cT0[v.ai]) < 6)) v.on = false;   // Decke weg: Liane fällt ab
+        const P = v.pts, sway = v.on ? Math.sin(lifeT * 1.2 + v.ph) * 5 * dt * dt : 0;
+        let moving = false;
+        for (let k = 0; k < P.length; k++) {
+          const p = P[k]; if (k === 0 && v.on) { p.x = p.px = v.ax; p.y = p.py = cTop[v.ai]; continue; }
+          const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985; p.px = p.x; p.py = p.y; p.x += vx + sway * k; p.y += vy + G2;
+          if (Math.abs(vx) + Math.abs(vy) > 0.15) moving = true;
+        }
+        for (let it = 0; it < 4; it++) for (let k = 1; k < P.length; k++) {
+          const a = P[k - 1], b = P[k], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.001, f = (d - VSEG) / d;
+          if (k === 1 && v.on) { b.x -= dx * f; b.y -= dy * f; } else { a.x += dx * f * 0.5; a.y += dy * f * 0.5; b.x -= dx * f * 0.5; b.y -= dy * f * 0.5; }
+        }
+        for (let k = v.on ? 1 : 0; k < P.length; k++) {
+          const p = P[k];
+          for (const t of T) if (!t.dead && Math.abs(p.x - t.x) < 24 * t.scale && p.y > t.y - 30 * t.scale && p.y < t.y + 2) { p.x = t.x + Math.sign(p.x - t.x || 1) * 24 * t.scale; }   // Panzer schiebt die Liane zur Seite
+          for (const sh of shells) if (!sh.dead && Math.abs(p.x - sh.x) < 10 && Math.abs(p.y - sh.y) < 10) { p.px -= (sh.vx || 0) * 0.004; p.py -= (sh.vy || 0) * 0.004; }   // Geschoss streift die Liane
+          if (solidAt(p.x, p.y)) { const f = floorAt(p.x, p.y - 8); if (p.y > f - 1) { p.y = f - 1; p.px = p.x - (p.x - p.px) * 0.4; p.py = p.y; } }
+        }
+        if (!v.on) { v.rest = moving ? 0 : v.rest + dt; }
+      }
+      vines = vines.filter((v) => (v.on || v.rest < 9) && v.pts.length >= 2 && v.pts[0].y < TH + 40);
+      for (const q of stals) { if (!(hasCave(q.i) && Math.abs(cTop[q.i] - cT0[q.i]) < 6)) continue; q.cd -= dt; if (q.cd <= 0 && drips.length < 80) { q.cd = 1.4 + Math.random() * 2.8; drips.push({ x: q.x + (Math.random() - 0.5) * 2, y: q.tip, vy: 0 }); } }   // Tropfstein tropft
+      for (const d of drips) { d.vy += 700 * dt; d.y += d.vy * dt; const f = floorAt(d.x, d.y - 4); if (d.y >= f) { d.dead = true; for (let k = 0; k < 3; k++) parts.push({ x: d.x, y: f - 1, vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 60, t: 0, life: 0.35, kind: 'drop', c: '#8fc4ee', r: 1.1 }); } }
+      if (drips.some((d) => d.dead)) drips = drips.filter((d) => !d.dead);
+    }
+    // Explosion: Lianen im Umkreis reißen (Stücke darunter fallen ab), Nachbarn werden weggeschleudert
+    function vineHit(cx, cy, r) {
+      if (!vines.length || !(r > 0)) return; const out = [];
+      for (const v of vines) {
+        const P = v.pts, hit = P.map((p) => Math.hypot(p.x - cx, p.y - cy) < r + 4);
+        for (const p of P) { const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1; if (d < r * 2.2) { const im = 5 * (1 - d / (r * 2.2)); p.px -= dx / d * im; p.py -= dy / d * im; } }
+        if (!hit.some(Boolean)) { out.push(v); continue; }
+        P.forEach((p, k) => { if (hit[k] && Math.random() < 0.5) parts.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 160, vy: -60 - Math.random() * 120, t: 0, life: 0.7, kind: 'chunk', r: 1.5, rot: 0, c: '#3f8a48' }); });
+        let run = [], first = true;
+        const flush = () => { if (run.length >= 2) out.push(first && v.on ? { ...v, pts: run } : { ...v, on: false, rest: 0, fl: false, pts: run }); else if (run.length && !(first && v.on)) {} run = []; };
+        for (let k = 0; k < P.length; k++) { if (hit[k]) { flush(); first = false; continue; } run.push(P[k]); }
+        if (run.length >= 2) out.push(first && v.on ? { ...v, pts: run } : { ...v, on: false, rest: 0, pts: run });
+      }
+      vines = out;
+    }
+    function drawCaveLife() {
+      if (!vines.length && !drips.length) return;
+      const x0 = camX - 20, x1 = camX + VW + 20, sn = (v) => Math.floor(v / 3) * 3;
+      for (const v of vines) {
+        const P = v.pts; if (P[0].x < x0 - 40 || P[0].x > x1 + 40) continue;
+        const a = v.on ? 1 : Math.max(0, 1 - Math.max(0, v.rest - 6) / 3); x.globalAlpha = a;
+        for (let k = 1; k < P.length; k++) {
+          const p = P[k - 1], q = P[k];
+          for (let s2 = 0; s2 <= 2; s2++) { const px = p.x + (q.x - p.x) * s2 / 2, py = p.y + (q.y - p.y) * s2 / 2; x.fillStyle = (k + s2) & 2 ? '#2f6b3a' : '#3f8a48'; x.fillRect(sn(px), sn(py), 3, 3); }
+          if (k % 2 === 0) { const side = (k >> 1) & 1 ? 1 : -1; x.fillStyle = '#5fae55'; x.fillRect(sn(q.x + side * 4), sn(q.y), 3, 3); x.fillStyle = '#7fcf63'; x.fillRect(sn(q.x + side * 7), sn(q.y - 2), 3, 3); }
+        }
+        if (v.fl) { const e = P[P.length - 1]; x.fillStyle = '#e46aa8'; x.fillRect(sn(e.x) - 3, sn(e.y) + 3, 3, 3); x.fillRect(sn(e.x) + 3, sn(e.y) + 3, 3, 3); x.fillRect(sn(e.x), sn(e.y) + 6, 3, 3); x.fillStyle = '#ffd36a'; x.fillRect(sn(e.x), sn(e.y) + 3, 3, 3); }
+      }
+      x.globalAlpha = 1; x.fillStyle = '#8fc4ee';
+      for (const d of drips) if (d.x > x0 && d.x < x1) x.fillRect(Math.round(d.x) - 1, Math.round(d.y) - 2, 2, 4);
+    }
     function decoInit() {
       deco = new Map(); cT0 = Float32Array.from(cTop); cB0 = Float32Array.from(cBot);
       const add = (f, a, b) => { for (let gx = Math.max(0, Math.floor(a / GC)); gx <= Math.min(GW - 1, Math.floor(b / GC)); gx++) { let l = deco.get(gx); if (!l) deco.set(gx, l = []); l.push(f); } };
@@ -3430,8 +3492,8 @@ export function battle(fx, cfg) {
       for (let x = 24, n = 0; x < TW - 24; n++) {
         x += 30 + hs(n, 1) * 62; const i = Math.round(x); if (!big(i) || !big(i - 14) || !big(i + 14)) continue;
         const k = hs(n, 2), H = cB0[i] - cT0[i];
-        if (k < 0.38) { const w = 6 + hs(n, 3) * 11, len = Math.min(H * 0.38, 22 + hs(n, 4) * 75); add({ t: 'ct', x, w, len, tip: cT0[i] + len }, x - w, x + w); }   // Tropfstein von der Decke
-        else if (k < 0.66) { const len = Math.min(H * 0.6, 45 + hs(n, 5) * 160); add({ t: 'v', x, len, ph: hs(n, 6) * 6, fl: hs(n, 7) < 0.5 }, x - 12, x + 12); }   // Liane
+        if (k < 0.38) { const w = 6 + hs(n, 3) * 11, len = Math.min(H * 0.38, 22 + hs(n, 4) * 75); add({ t: 'ct', x, w, len, tip: cT0[i] + len }, x - w, x + w); stals.push({ x, i, tip: cT0[i] + len, cd: hs(n, 12) * 3 }); }   // Tropfstein von der Decke
+        else if (k < 0.66) { const len = Math.min(H * 0.6, 45 + hs(n, 5) * 160), np = Math.max(4, Math.round(len / VSEG)), ay = cT0[i]; vines.push({ ax: x, ai: i, on: true, ph: hs(n, 6) * 6, fl: hs(n, 7) < 0.5, rest: 0, pts: Array.from({ length: np }, (_, q) => ({ x, y: ay + q * VSEG, px: x, py: ay + q * VSEG })) }); }   // Liane (mit Physik)
         else if (k < 0.86) { const w = 7 + hs(n, 8) * 12, len = Math.min(H * 0.3, 14 + hs(n, 9) * 46); add({ t: 'cm', x, w, len, tip: cB0[i] - len }, x - w, x + w); }   // Tropfstein vom Boden
         else for (let q = 0; q < 2 + (hs(n, 10) * 3 | 0); q++) { const mx = x + (q - 1) * (7 + hs(n, 11 + q) * 5), h = 4 + hs(n, 15 + q) * 7, cw = 4 + hs(n, 20 + q) * 3; add({ t: 'm', x: mx, h, cw }, mx - cw - 1, mx + cw + 1); }   // Leuchtpilze
       }
@@ -4185,6 +4247,7 @@ export function battle(fx, cfg) {
       const rdt = Math.min(0.033, last ? (tm - last) / 1000 : 0); last = tm;
       if (legSlow > 0) legSlow -= rdt; if (legT > 0) legT -= rdt;
       const dt = legSlow > 0 ? rdt * 0.35 : rdt;
+      caveLifeStep(dt);
       // Fahren
       if (phase === 'aim' && !over) {
         const t = cur();
@@ -4423,6 +4486,7 @@ export function battle(fx, cfg) {
       drawGround();
       drawFallingSand();
       drawGrains();
+      drawCaveLife();
       drawWP(); drawPools(tm);   // Wasser hinter Pflanzen, Kisten, Fässern und Panzern: die stehen davor und verdrängen es
       pix(() => {
         drawProps(tm);
@@ -4625,7 +4689,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, fillCol, carveCol, get bN() { return bould.length; }, sup: () => Array.from(slabSup()), crumble: () => crumbleTurn(), colX: (i) => [ground[i], cTop[i], cBot[i], airC[i], flo ? flo[i] : -1], hp: () => T.map((t) => t.hp), wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, fillCol, carveCol, get vines() { return vines; }, get drips() { return drips; }, get bN() { return bould.length; }, sup: () => Array.from(slabSup()), crumble: () => crumbleTurn(), colX: (i) => [ground[i], cTop[i], cBot[i], airC[i], flo ? flo[i] : -1], hp: () => T.map((t) => t.hp), wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
