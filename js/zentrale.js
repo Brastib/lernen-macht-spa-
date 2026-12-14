@@ -92,7 +92,7 @@ function panzerGuest(code) {
   const p = on.mainProfile();
   try { if (p) localStorage.setItem('ppName', p.name.slice(0, 14)); } catch (e) { /* egal */ }
   document.querySelectorAll('.zpanzer').forEach((e) => e.remove());
-  const root = h('div.zpanzer', null, h('iframe', { src: 'panzer.html#' + code, title: 'Papierpanzer online', allow: 'autoplay; fullscreen' }),
+  const root = h('div.zpanzer', null, h('iframe', { src: 'panzer.html#' + code, title: 'Pixel Panzer online', allow: 'autoplay; fullscreen' }),
     h('button.btn.round.zpzclose', { 'aria-label': 'Schließen', on: { click: () => root.remove() } }, icon('close')));
   document.body.append(root);
 }
@@ -172,7 +172,7 @@ function drawCenter(c, again) {
         room && room.host && m.duel ? h('button.btn.primary.big.zmain', { on: { click: () => playRoom() } }, icon('play'), h('span', { text: `Mit ${room.guests[0].name} spielen` })) : null,
         m.party ? h('button.btn.primary.big.zmain', { disabled: !!(room && !room.host), on: { click: () => playParty(!!(room && room.host)) } }, icon('play'), h('span', { text: room && room.host ? `Mit deinem Raum spielen (${room.guests.length + 1})` : room ? 'Der Gastgeber startet' : 'Hier am Gerät spielen' })) : null,
         m.party && !room ? h('p.zdevnote', { text: `Online: Lade Freunde in deinen Raum ein (links bei Freunden). Ab ${g.min} Spielern geht es los. Geheime Begriffe sieht dann nur, wer sie sehen darf.` }) : null,
-        selGame === 'tanks' ? h('button.btn.primary.big.zmain', { on: { click: () => playTanks() } }, icon('play'), h('span', { text: 'Papierpanzer öffnen' })) : null,
+        selGame === 'tanks' ? h('button.btn.primary.big.zmain', { on: { click: () => playTanks() } }, icon('play'), h('span', { text: 'Pixel Panzer öffnen' })) : null,
         selGame === 'tanks' && room && room.host ? h('button.btn.big.zmain', { on: { click: () => playTanks('rogue') } }, icon('cards'), h('span', { text: 'Kartenkrieg mit dem Raum' })) : null,
         !m.party && (!room || !room.host) ? h('button.btn.primary.big.zmain', { disabled: room && !room.host, on: { click: () => startSearch() } }, icon('search'), h('span', { text: 'Spielersuche' })) : null,
         h('div.zmodes', null,
