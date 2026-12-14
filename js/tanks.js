@@ -1482,8 +1482,9 @@ export function battle(fx, cfg) {
         shake = Math.max(shake, big ? 12 : 4); if (big) { msg = 'Einsturz!'; msgT = 1.1; } }
       for (let k = Math.max(0, a - 8); k <= Math.min(TW - 1, b + 8); k++) dmgC[k] = 1; spkDirty = true; clpDirty = true;
     }
+    const NO_COLLAPSE = true;   // Wunsch 14.12.: Gelände stürzt nicht mehr ein (kein Einsturz, kein Abbröckeln)
     function collapseCheck() {
-      clpDirty = false; if (!flo) return;
+      clpDirty = false; if (!flo || NO_COLLAPSE) return;
       const sup = slabSup();
       for (let i = 1; i < TW - 1; i++) {
         if (sup[i] || !hasCave(i) || flo[i]) continue;
@@ -1495,7 +1496,7 @@ export function battle(fx, cfg) {
     }
     // jeden Zug: höchstens 3 Stellen bröckeln (Überhang-Spitze, lange dünne Brücke, beschädigte Kliffkante)
     function crumbleTurn() {
-      if (!flo || mode.id === 'ink') return;
+      if (!flo || mode.id === 'ink' || NO_COLLAPSE) return;
       const cand = [];
       for (let i = 1; i < TW - 1; i++) {
         if (!hasCave(i) || !airC[i] || flo[i]) continue;
