@@ -303,10 +303,10 @@ function openPath() {
 }
 
 const HELPTAG = { 3: 'Stufe 3: nur Hinweise', 4: 'Stufe 4: Tipps per Knopf', 5: 'Stufe 5: ohne Hilfe – Tipp nur, wenn du ihn brauchst' };
-function startLesson(l) {
+function startLesson(l, again = false) {
   const qs = l.pick ? l.pick() : shuffle(qsOf(l, 2));
   if (!qs.length) { openPath(); return; }
-  const steps = [...l.learn.map((t) => ({ learn: t })), ...qs.map((q) => ({ q }))];
+  const steps = [...(again ? [] : l.learn.map((t) => ({ learn: t }))), ...qs.map((q) => ({ q }))];
   const S = { l, steps, i: 0, wrong: 0, firstTry: qs.length, total: steps.length, n: qs.length };
   step(S);
 }
@@ -356,7 +356,7 @@ function step(S) {
     body.append(inp, h('div.cc-hint', { text: q.hint || D.typeHint || 'Groß/Klein ist egal. Kleine Tippfehler bei langen Wörtern sind okay.' }));
     setTimeout(() => inp.focus(), 50);
     rightText = q.ans[0];
-    check = () => { inp.disabled = true; const r = typedOk(inp.value, q.ans); inp.classList.add(r ? 'ok' : 'bad'); return r; };
+    check = () => { inp.disabled = true; const r = q.set ? setOk(inp.value, q.set) : typedOk(inp.value, q.ans); inp.classList.add(r ? 'ok' : 'bad'); return r; };
   } else if (q.t === 'match') {
     const L = shuffle(q.pairs.map((p, i) => ({ t: p[0], i }))), R = shuffle(q.pairs.map((p, i) => ({ t: p[1], i })));
     let sel = null, bad = 0, got = 0;
@@ -453,6 +453,14 @@ function numOf(v) {
   const m = t.match(/^-?\d+(\.\d+)?/);
   return m ? parseFloat(m[0]) : NaN;
 }
+// mehrere Zahlen als Lösungsmenge (z. B. „4; −2“, Reihenfolge egal); leere Menge = „keine“
+function setOk(val, sol) {
+  const v = String(val).replace(/[−–]/g, '-').replace(/x\s*[₁₂12]?\s*=/gi, ' ').toLowerCase();
+  if (!sol.length) return /kein|leer|\{\s*\}|∅|nicht/.test(v);
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const want = [...new Set(sol.map(r2))], got = [...new Set((v.match(/-?\d+(?:[.,]\d+)?/g) || []).map((t) => r2(parseFloat(t.replace(',', '.')))))];
+  return got.length === want.length && want.every((w) => got.some((g) => Math.abs(g - w) < 0.011));
+}
 function typedOk(val, answers) {
   return answers.some((ans) => {
     // Zahl als Antwort: Wert vergleichen (Komma oder Punkt, „x = 4“ und Einheit dahinter sind erlaubt)
@@ -498,6 +506,7 @@ function finish(S) {
     h('p', { text: `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · +${xp} XP · ${Math.max(0, S.firstTry)} von ${n} beim ersten Versuch richtig` }),
     h('p', { text: msg })));
   const go = h('button.cc-go', { text: drill ? 'Fertig' : 'Weiter zum Lernpfad', on: { click: () => (drill ? close() : openPath()) } });
-  root.append(body, h('div.cc-foot', null, go));
+  const again = h('button.cc-go', { text: 'Nochmal – neue Aufgaben', style: { background: S.l.color || '#1f2a44', marginBottom: '8px' }, on: { click: () => startLesson(S.l, true) } });
+  root.append(body, h('div.cc-foot', null, again, go));
 }
-export { typedOk as _typedOk, qsOf as _qsOf };
+export { typedOk as _typedOk, setOk as _setOk, qsOf as _qsOf };
