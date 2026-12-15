@@ -37,6 +37,15 @@ const wirkGen = (names) => () => {   // Welche Wirkung passt?
   return { q: `Welche Wirkung hat ${art(n)} ${n} meistens? Beispiel: ${pick(STIL[n].ex)}`, a: [STIL[n].wk, ...wrong], w: `${n} → ${STIL[n].wk}.` };
 };
 const erklGen = (names) => () => { const n = pick(names), wrong = shuf(other(n)).slice(0, 2).map((x) => STIL[x].d); return { q: `Was ist ${art(n)} ${n}?`, a: [STIL[n].d, ...wrong], w: `${n}: ${STIL[n].d}.` }; };
+// Auswendig lernen: Eselsbrücken + Zuordnen/Eintippen
+const ESEL = { Metapher: 'Bild <b>ohne</b> „wie“', Vergleich: 'Vergleich = mit „<b>wie</b>“', Personifikation: 'steckt „<b>Person</b>“ drin → Dinge werden wie Personen', Ellipse: 'E-<b>LL</b>-ipse → da fehlt was (Lücke)',
+  Alliteration: '<b>All</b>e Anfänge gleich', Anapher: '<b>A</b>napher = <b>A</b>m <b>A</b>nfang', Hyperbel: '„<b>hyper</b>“ = über → <b>über</b>trieben', 'rhetorische Frage': 'Frage, auf die <b>keiner antwortet</b>', Antithese: '„<b>anti</b>“ = gegen → <b>Gegen</b>satz',
+  Klimax: 'Klimax ≈ <b>Kl</b>ettern → Steigerung nach oben', Ironie: 'meint das <b>Gegenteil</b> (Augenzwinkern)', Lautmalerei: 'den <b>Laut</b> „<b>malen</b>“ → Bumm!', 'Aufzählung': 'mehrere Dinge <b>auf</b>zählen', Neologismus: '„<b>neo</b>“ = neu → <b>neues Wort</b>' };
+const matchGen = () => { const ns = shuf(SN).slice(0, 4); return { t: 'match', q: 'Ordne das Stilmittel seiner Erklärung zu:', pairs: ns.map((n) => [n, STIL[n].d]) }; };
+const matchEx = () => { const ns = shuf(SN).slice(0, 4); return { t: 'match', q: 'Ordne das Beispiel dem Stilmittel zu:', pairs: ns.map((n) => [n, pick(STIL[n].ex)]) }; };
+const defType = () => { const n = pick(SN); return { t: 'type', q: `Wie heißt das Stilmittel? → ${STIL[n].d}`, ans: [n], w: `${n}. Eselsbrücke: ${ESEL[n].replace(/<[^>]+>/g, '')}` }; };
+const eselGen = () => { const n = pick(SN), wrong = shuf(other(n)).slice(0, 2); return { q: `Eselsbrücke: ${ESEL[n].replace(/<[^>]+>/g, '')} – welches Stilmittel?`, a: [n, ...wrong], w: `${n}: ${STIL[n].d}.` }; };
+const MERK = (names) => names.map((n) => `<b>${n}</b> – ${STIL[n].d}<br><span style="opacity:.75">Merke: ${ESEL[n]} · z. B. ${STIL[n].ex[0]}</span>`).join('<br><br>');
 const ANAL = () => { const n = pick(SN), e = pick(STIL[n].ex), z = 2 + Math.floor(Math.random() * 12);
   return { t: 'self', q: `Schreib einen Analyse-Satz (Name – Zitat mit Zeile – Wirkung) zu: ${e} (Zeile ${z})`, solTxt: `${n}, Wirkung: ${STIL[n].wk}`,
     sol: OL([`In Zeile ${z} verwendet der Autor ${art(n) === 'ein' ? 'einen' : 'eine'} <b>${n}</b> (${e}).`, `Erklärung: ${STIL[n].d}.`, `Dadurch wirkt der Text <b>${STIL[n].wk}</b>.`]),
@@ -78,6 +87,13 @@ const UNITS = [
         { t: 'match', q: 'Ordne zu (Einleitung):', pairs: [['Thema', 'Worum geht es?'], ['Quelle', 'Wo habe ich die Info her?'], ['Anlass', 'Warum gerade aktuell?'], ['Zusatzinformationen', 'nähere Infos']] },
         { t: 'order', q: 'Bring die Teile der Erörterung in die richtige Reihenfolge:', seq: ['Einleitung', 'Hauptteil', 'Fazit'], w: 'Einleitung – Hauptteil – Fazit.' },
         { t: 'order', q: 'Die 5-Schritt-Lesemethode:', seq: ['Überfliegen', 'Fragen stellen', 'Gründlich lesen', 'Zusammenfassen', 'Wiederholen'], w: 'Ü – F – G – Z – W.' }] },
+    { id: 'd-merk', t: 'Stilmittel auswendig lernen', learn: [
+      '<b>14 Stilmittel zum Auswendiglernen.</b> Lies dir jede Karte laut vor. Danach kommen viele kurze Fragen – immer wieder gemischt, bis es sitzt. Am Ende „Nochmal“ drücken!',
+      MERK(['Metapher', 'Vergleich', 'Personifikation', 'Ellipse', 'Alliteration']),
+      MERK(['Anapher', 'Hyperbel', 'rhetorische Frage', 'Antithese', 'Klimax']),
+      MERK(['Ironie', 'Lautmalerei', 'Aufzählung', 'Neologismus'])],
+      gen: [matchGen, matchGen, matchEx, defType, defType, eselGen, erklGen(SN), stilFrom(SN)],
+      qs: [] },
     { id: 'd-stil1', t: 'Stilmittel 1: Sprachbilder', learn: [
       '<b>Stilmittel</b> sind besondere Mittel der Sprache. Sie stehen vor allem in <b>literarischen Texten</b>: <b>Lyrik</b> (Gedicht, Song) und <b>Prosa</b> (Roman, Kurzgeschichte) – aber auch in Reden und Werbung.',
       '<b>Metapher</b>: ein Wort wird <b>bildlich</b> (übertragen) gebraucht – <b>ohne „wie“</b>.<br>„Er hat ein <b>Herz aus Stein</b>.“ → Er ist gefühllos.<br><b>Wirkung:</b> anschaulich, macht Abstraktes vorstellbar.',

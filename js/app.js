@@ -2,7 +2,7 @@
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '274';   // gleich wie VERSION in sw.js
+const APP_VERSION = '275';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -495,6 +495,7 @@ function newBookMenu(anchor) {
     'sep',
     { label: 'Lernkarten – Vokabeln lernen', icon: 'cards', onClick: () => newDeck() },
     { label: 'Fertige Lernkarten: Chemie-Klassenarbeit', icon: 'cards', onClick: () => chemSets() },
+    { label: 'Fertige Lernkarten: Deutsch-Stilmittel', icon: 'cards', onClick: () => stilSets() },
     ...(courseFor(nav.subject && nav.subject.name) ? [{ label: courseFor(nav.subject.name).name + ': Schritt für Schritt lernen', icon: 'bolt', onClick: () => courseFor(nav.subject.name).open() }] : []),
     { label: 'Hausaufgabe eintragen', icon: 'homework', onClick: () => editHomework({ subjectId: nav.subject.id }, { after: render }) },
   ]);
@@ -505,6 +506,14 @@ async function chemSets() {
   const m = await import('./chemdeck.js');
   const r = await m.installChemSets(s);
   toast(r.decks ? `${plural(r.decks, 'Stapel', 'Stapel')} mit ${plural(r.cards, 'Karte', 'Karten')} angelegt. Viel Erfolg!` : 'Die Chemie-Stapel sind schon da.', 4500);
+  render();
+}
+// Fertige Deutsch-Lernkarten (js/stildeck.js): Stilmittel zum Auswendiglernen
+async function stilSets() {
+  const s = nav.subject;
+  const m = await import('./stildeck.js');
+  const r = await m.installStilSets(s);
+  toast(r.decks ? `${plural(r.decks, 'Stapel', 'Stapel')} mit ${plural(r.cards, 'Karte', 'Karten')} angelegt. Viel Erfolg!` : 'Die Deutsch-Stapel sind schon da.', 4500);
   render();
 }
 function isChem(s) { return /chem/i.test(s.name || ''); }
