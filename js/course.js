@@ -554,7 +554,7 @@ function typedOk(val, answers) {
     const nonLetters = (x) => x.replace(/[a-zäöüß]/g, '');
     if (nonLetters(a) !== nonLetters(v)) return false;
     const letters = a.replace(/[^a-zäöüß]/g, '');
-    const tol = letters.length >= 5 ? 1 : 0;
+    const tol = letters.length >= 10 ? 3 : letters.length >= 7 ? 2 : letters.length >= 5 ? 1 : 0;   // großzügig bei Rechtschreibung (LRS)
     return lev(a, v) <= tol;
   });
 }
