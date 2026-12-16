@@ -3887,3 +3887,19 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .labelcolors { display: flex; gap: 10px; margin: 6px 0 4px; }
 .lcol { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
 .lcol.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--c); }
+
+/* Schach zu dritt */
+.c3wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 8px 12px 14px; box-sizing: border-box; }
+.c3chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.c3chip.out { opacity: .4; text-decoration: line-through; }
+.c3boardwrap { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.c3board { display: block; margin: 0 auto; width: min(100%, 760px); max-height: 100%; height: auto; touch-action: manipulation; }
+.c3sq { stroke: rgba(0,0,0,.18); stroke-width: .25; cursor: pointer; }
+.c3sq.lt { fill: #efe3c8; } .c3sq.dk { fill: #b58863; }
+.c3sq.last { fill: #d8d36a; } .c3sq.sel { fill: #8fc46a; } .c3sq.chk { fill: #e06a5c; }
+.c3rim { fill: none; stroke: #5a4632; stroke-width: 1.2; pointer-events: none; }
+.c3pcs { pointer-events: none; }
+.c3pc { text-anchor: middle; font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols2", serif; stroke: #1b1b1b; stroke-width: .55; paint-order: stroke; }
+.c3dot { fill: rgba(20, 60, 20, .45); } .c3dot.cap { fill: none; stroke: rgba(20, 60, 20, .55); stroke-width: 1.2; }
+.c3foot { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.c3end { display: inline-flex; gap: 8px; }
