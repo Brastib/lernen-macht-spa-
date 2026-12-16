@@ -218,6 +218,8 @@ export async function renderGames(ctx) {
     soloTile('pick', 'Stiftezupfen', 'Gegen den Computer', () => vsCpu('pick'))));
 
   // Partyspiele reihum
+  view.append(h('h2.section', { text: 'Zu dritt', 'data-min': '1', 'data-max': '3' }), h('div.ptiles.gtiles', null,
+    h('button.ptile', { 'data-min': '1', 'data-max': '3', on: { click: () => import('./chess3.js').then((m) => m.chess3Start(openFx, pickPlayers)) } }, h('span.ptileic', null, icon('chess')), h('b', { text: 'Schach zu dritt' }), h('small', { text: 'Sechseck-Brett, drei Seiten wie ein Dreieck · 1–3 Spieler, Rest Computer' }))));
   view.append(h('h2.section', { text: 'Partyspiele (reihum, 2 bis 8)' }), h('div.ptiles.gtiles', null,
     ...[['stirn', 'party', 'Stirnraten', 'Wer bin ich? iPad an die Stirn', 2], ['verbot', 'mute', 'Wort-Verbot', 'Erklären ohne verbotene Wörter', 3], ['wuerfel', 'dice', 'Kritzel-Würfel', 'Malen, erklären oder vormachen', 3], ['post', 'pen', 'Kritzel-Stille-Post', 'Malen und raten im Kreis', 3]].map(([k, ic, name, sub, min]) =>
       h('button.ptile', { 'data-min': String(min), 'data-max': '8', on: { click: () => { presetParty(); import('./p8.js').then((m) => m.party(k, openFx, players())); } } }, h('span.ptileic', null, icon(ic)), h('b', { text: name }), h('small', { text: sub })))));
