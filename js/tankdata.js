@@ -45,6 +45,7 @@ export const WEAPONS = [
   { id: 'ring', name: 'Ringknall', k: 'ring', r: 125, inner: 55, dmg: 42, n: 2, g: 'ring', c: '#ff6b5a', d: 'Trifft im Ring außen herum. Die Mitte bleibt sicher.' },
   { id: 'ink', name: 'Kleckser', k: 'std', poison: 3, r: 36, dmg: 16, n: 2, g: 'ink', c: '#3d3dbd', d: 'Tintenklecks: danach 3 Züge lang je 8 Schaden.' },
   { id: 'raupen', name: 'Wurminfanterie', k: 'raupen', r: 20, dmg: 0, n: 1, g: 'raupen', c: '#6fbf3a', d: 'Ein Transportflieger wirft 5 Raupen mit viel zu großen Waffen ab: eine Spezialeinheit mit Captain. Sie sprechen sich ab, kriechen über die Map und greifen dauernd Gegner an – sind aber zerbrechlich.' },
+  { id: 'vulkan', name: 'Mini-Vulkan', k: 'vulkan', r: 16, dmg: 10, n: 1, g: 'vulkan', c: '#ff6a1a', d: 'Lässt beim Einschlag einen kleinen Vulkan aus dem Boden wachsen. Er spuckt ein paar Lavabrocken, und aus dem Krater läuft eine Weile Lava den Hang hinunter.' },
   { id: 'buster', name: 'Bunkersprenger', k: 'buster', len: 230, r: 50, dmg: 42, n: 2, g: 'buster', c: '#5d6b7a', d: 'Bohrt sich durch Erde, Stein und Stahl, bis er einen Hohlraum oder Panzer findet – dann knallt es. Knackt Bunker, Dächer und Mauern.' },
   { id: 'drill', name: 'Bohrer', k: 'drill', len: 120, r: 46, dmg: 44, n: 2, g: 'drill', c: '#5b6475', d: 'Bohrt sich nach unten und sprengt von unten.' },
   { id: 'magnet', name: 'Magnetkugel', k: 'magnet', r: 34, dmg: 26, n: 2, g: 'magnet', c: '#e0483e', d: 'Bleibt liegen, zieht eine Sekunde lang alle Panzer in der Nähe zu sich, zum Beispiel in ein Loch, und knallt dann.' },
