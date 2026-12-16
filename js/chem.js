@@ -107,7 +107,7 @@ export function elSheet(e) {
   return sheet(`${e.name} (${e.sym})`, (body, close) => {
     const rows = [['Ordnungszahl', String(e.z)], ['Atommasse', `${String(e.mass).replace('.', ',')} u`], ['Gruppe', CATS[e.cat]], ['Periode', String(e.period)],
       ['Hauptgruppe', e.group <= 2 ? `${e.group}. Hauptgruppe` : e.group >= 13 ? `${e.group - 10}. Hauptgruppe` : 'Nebengruppe'],
-      v != null ? ['Außenelektronen', String(v)] : null, ['Protonen / Elektronen', `${e.z} / ${e.z}`],
+      v != null ? ['Außenelektronen', String(v)] : null, e.z <= 86 ? ['Elektronegativität (EN)', enText(e.z)] : null, ['Protonen / Elektronen', `${e.z} / ${e.z}`],
       ['Neutronen (häufigstes Isotop, ca.)', String(Math.max(0, Math.round(e.mass) - e.z))],
       ['Elektronen pro Schale', cfg.shells.map((n, i) => `${SHELL_NAMES[i]} ${n}`).join(' · ')]].filter(Boolean);
     const lw = lewis(e, v);
@@ -123,8 +123,65 @@ export function elSheet(e) {
   }, { wide: true });
 }
 
+
+// ----- Elektronegativität (Pauling-Werte wie auf dem Arbeitsblatt; „~“ = kein fester Wert, nur ca.) -----
+const EN_RAW = '2.20 - 0.98 1.57 2.04 2.55 3.04 3.44 3.98 - 0.93 1.31 1.61 1.90 2.19 2.58 3.16 - 0.82 1.00 1.36 1.54 1.63 1.66 1.55 1.83 1.88 1.91 1.90 1.65 1.81 2.01 2.18 2.55 2.96 3.00 0.82 0.95 1.22 1.33 1.60 2.16 1.90 2.20 2.28 2.20 1.93 1.69 1.78 1.96 2.05 2.10 2.66 2.60 0.79 0.89 1.10 1.12 1.13 1.14 ~1.13 1.17 ~1.20 1.20 ~1.10 1.22 1.23 1.24 1.25 ~1.10 1.27 1.30 1.50 2.36 1.90 2.20 2.20 2.28 2.54 2.00 1.62 2.33 2.02 2.00 2.20 ~2.20';
+export const EN = EN_RAW.split(' ').map((v) => (v === '-' ? null : { v: +v.replace('~', ''), ca: v[0] === '~' }));
+export const enOf = (z) => EN[z - 1] || null;
+const fmtEN = (x) => x.v.toFixed(2).replace('.', ',');
+export const enText = (z) => { const x = enOf(z); return x ? (x.ca ? `– (ca. ${fmtEN(x)})` : fmtEN(x)) : '–'; };
+const enCol = (v) => `hsl(${Math.round(220 - (v - 0.7) / 3.3 * 220)} 70% 50%)`;   // blau (klein) … rot (groß)
+export function bondOf(a, b) {
+  const ea = enOf(a.z), eb = enOf(b.z); if (!ea || !eb) return null;
+  const d = Math.round(Math.abs(ea.v - eb.v) * 100) / 100;
+  const type = d < 0.4 ? 'unpolare Elektronenpaarbindung' : d <= 1.7 ? 'polare Elektronenpaarbindung' : 'Ionenbindung';
+  const neg = ea.v === eb.v ? null : ea.v > eb.v ? a : b, pos = neg ? (neg === a ? b : a) : null;
+  return { d, type, neg, pos, ca: ea.ca || eb.ca };
+}
+function enView(root) {
+  const find = (q) => { q = q.trim().toLowerCase(); if (!q) return null; return ELEMENTS.find((e) => e.sym.toLowerCase() === q) || ELEMENTS.find((e) => e.name.toLowerCase() === q) || ELEMENTS.find((e) => e.name.toLowerCase().startsWith(q)) || (/^\d+$/.test(q) ? ELEMENTS[+q - 1] : null); };
+  let A = 'Na', B = 'Cl'; try { const v = JSON.parse(localStorage.getItem('enPair') || 'null'); if (v) [A, B] = v; } catch (e) { /* egal */ }
+  const inA = h('input.field', { type: 'text', value: A, placeholder: 'z. B. Na', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': 'Element 1' });
+  const inB = h('input.field', { type: 'text', value: B, placeholder: 'z. B. Cl', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, 'aria-label': 'Element 2' });
+  const out = h('div.enout');
+  const calc = () => {
+    const a = find(inA.value), b = find(inB.value); out.textContent = '';
+    try { localStorage.setItem('enPair', JSON.stringify([inA.value, inB.value])); } catch (e) { /* egal */ }
+    if (!a || !b) { out.append(h('p.calm', { text: 'Zwei Elemente eingeben (Symbol, Name oder Ordnungszahl).' })); return; }
+    const r = bondOf(a, b);
+    if (!r) { out.append(h('p.calm', { text: `${!enOf(a.z) ? a.name : b.name} hat keinen EN-Wert (Edelgas) – geht praktisch keine Bindung ein.` })); return; }
+    out.append(
+      h('div.enpair', null, ...[a, b].map((e) => h('div.enchip', { style: `--c:${enCol(enOf(e.z).v)}` }, h('b', { text: e.sym }), h('span', { text: `EN ${enText(e.z)}` })))),
+      (() => { const [hi, lo] = enOf(a.z).v >= enOf(b.z).v ? [a, b] : [b, a]; return h('p.enres', null, h('span', { text: 'ΔEN = ' }), h('b', { text: `${fmtEN(enOf(hi.z))} − ${fmtEN(enOf(lo.z))} = ${r.d.toFixed(2).replace('.', ',')}` })); })(),
+      h('p.enres', null, h('b', { text: r.type[0].toUpperCase() + r.type.slice(1) }), h('span', { text: r.d < 0.4 ? ' (ΔEN kleiner als 0,4)' : r.d <= 1.7 ? ' (ΔEN zwischen 0,4 und 1,7)' : ' (ΔEN größer als 1,7)' })),
+      r.neg ? h('p.calm.small', { text: r.d > 1.7 ? `${r.neg.name} (${r.neg.sym}) zieht die Elektronen ganz zu sich: ${r.neg.sym}⁻, ${r.pos.sym}⁺.` : r.d < 0.4 ? 'Die Elektronen sind fast gleich verteilt.' : `${r.neg.name} (${r.neg.sym}) zieht die Elektronen stärker an: ${r.neg.sym} δ−, ${r.pos.sym} δ+.` }) : h('p.calm.small', { text: 'Gleiche EN: Elektronen genau in der Mitte.' }),
+      r.ca ? h('p.calm.small', { text: 'Achtung: ein Wert ist nur ein ca.-Wert.' }) : '',
+      h('p.calm.small', { text: 'Die Grenzen 0,4 und 1,7 sind Faustregeln, wie im Unterricht.' }));
+  };
+  inA.addEventListener('input', calc); inB.addEventListener('input', calc);
+  const swap = h('button.btn', { text: '⇄', 'aria-label': 'Tauschen', on: { click: () => { [inA.value, inB.value] = [inB.value, inA.value]; calc(); } } });
+  const q = h('input.field', { type: 'search', placeholder: 'Suchen: Symbol, Name oder Nummer', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
+  let sortBy = 'z';
+  const sortSeg = h('div.seg');
+  const list = h('div.entable');
+  const draw = () => {
+    const t = q.value.trim().toLowerCase();
+    let L = ELEMENTS.slice(0, 86).filter((e) => !t || e.sym.toLowerCase().startsWith(t) || e.name.toLowerCase().includes(t) || String(e.z) === t);
+    if (sortBy === 'en') L = L.slice().sort((p, r) => (enOf(r.z)?.v ?? -1) - (enOf(p.z)?.v ?? -1));
+    list.replaceChildren(h('div.enrow.enhead', null, h('span', { text: 'OZ' }), h('span', { text: 'Symbol' }), h('span', { text: 'Element' }), h('span', { text: 'EN' })),
+      ...L.map((e) => { const x = enOf(e.z); return h('button.enrow', { on: { click: () => elSheet(e) } }, h('span', { text: String(e.z) }), h('b', { text: e.sym }), h('span', { text: e.name }), h('em', { style: x ? `--c:${enCol(x.v)}` : '', class: x ? '' : 'none', text: enText(e.z) })); }),
+      L.length ? null : h('p.calm', { text: 'Nichts gefunden.' }));
+  };
+  for (const [k, l] of [['z', 'Nach Ordnungszahl'], ['en', 'Nach EN']]) sortSeg.append(h('button', { 'data-k': k, text: l, class: k === sortBy ? 'on' : '', on: { click: (ev) => { sortBy = k; sortSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); draw(); } } }));
+  q.addEventListener('input', draw);
+  root.append(
+    h('div.chempanel', null, h('h3', { text: 'ΔEN-Rechner: welche Bindung?' }), h('p.chemsub', { text: 'Zwei Elemente eingeben – die App rechnet die Differenz der Elektronegativitäten aus.' }), h('div.eninputs', null, inA, swap, inB), out),
+    h('div.chempanel', null, h('h3', { text: 'Elektronegativitäten' }), h('p.chemsub', { text: 'Wie stark ein Atom die Elektronen einer Bindung zu sich zieht (Pauling-Skala). Größter Wert: Fluor 3,98. Edelgase He, Ne, Ar: kein Wert. Antippen = Element-Karte.' }), q, sortSeg, list));
+  calc(); draw();
+}
+
 // ================= Übersicht: Abschnitte =================
-const SECTIONS = [['pse', 'Periodensystem'], ['bind', 'Bindungen'], ['org', 'Organik'], ['alk', 'Alkane benennen'], ['acid', 'Säuren & Basen'], ['metal', 'Metalle'], ['mol', 'Molmasse'], ['lab', 'Labor']];
+const SECTIONS = [['pse', 'Periodensystem'], ['bind', 'Bindungen'], ['en', 'Elektronegativität'], ['org', 'Organik'], ['alk', 'Alkane benennen'], ['acid', 'Säuren & Basen'], ['metal', 'Metalle'], ['mol', 'Molmasse'], ['lab', 'Labor']];
 export function chemWidget(root) {
   let cur = 'pse';
   try { cur = localStorage.getItem('chemSec') || 'pse'; } catch (e) { /* egal */ }
@@ -136,7 +193,7 @@ export function chemWidget(root) {
     try { localStorage.setItem('chemSec', k); } catch (e) { /* egal */ }
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
     body.textContent = '';
-    ({ pse: pseWidget, bind: bondsView, org: organicView, acid: acidView, metal: metalView, mol: molView, alk: (r) => import('./alkane.js').then((m) => m.alkaneView(r)), lab: (r) => import('./lab.js').then((m) => m.labView(r)) })[k](body);
+    ({ pse: pseWidget, bind: bondsView, en: enView, org: organicView, acid: acidView, metal: metalView, mol: molView, alk: (r) => import('./alkane.js').then((m) => m.alkaneView(r)), lab: (r) => import('./lab.js').then((m) => m.labView(r)) })[k](body);
   };
   for (const [k, l] of SECTIONS) tabs.append(h('button', { 'data-k': k, text: l, on: { click: () => show(k) } }));
   root.append(h('div.chemtabswrap', null, tabs), body);
@@ -167,7 +224,7 @@ function bondsView(root) {
   root.append(h('div.chemgrid', null,
     card('Ionenbindung', 'Metall + Nichtmetall · ΔEN größer als 1,7', ion, facts(['Das Metall gibt Elektronen ab, das Nichtmetall nimmt sie auf.', 'Positive und negative Ionen ziehen sich an: es entsteht ein Ionengitter.', 'Salze: hohe Schmelztemperatur, hart und spröde.', 'Leiten Strom nur geschmolzen oder in Wasser gelöst.', 'Beispiel: Natriumchlorid NaCl (Kochsalz)'])),
     card('Elektronenpaarbindung', 'Nichtmetall + Nichtmetall · unpolar, ΔEN kleiner als 0,4', cov, facts(['Zwei Atome teilen sich ein oder mehrere Elektronenpaare. Der Strich steht für ein gemeinsames Paar.', 'So erreichen beide die Edelgasregel (8 Außenelektronen).', 'Einfach-, Doppel- und Dreifachbindung möglich.', 'Beispiele: H₂, Cl₂, O₂ (doppelt), N₂ (dreifach)'])),
-    card('Polare Elektronenpaarbindung', 'ΔEN zwischen 0,4 und 1,7', polar, facts(['Das Atom mit der größeren Elektronegativität zieht die Elektronen stärker an.', 'Es entstehen Teilladungen δ+ und δ−: ein Dipol.', 'Wasser ist gewinkelt und deshalb ein Dipol.', 'EN-Werte: H 2,2 · C 2,6 · N 3,0 · O 3,4 · F 4,0 · Cl 3,2 · Na 0,9'])),
+    card('Polare Elektronenpaarbindung', 'ΔEN zwischen 0,4 und 1,7', polar, facts(['Das Atom mit der größeren Elektronegativität zieht die Elektronen stärker an.', 'Es entstehen Teilladungen δ+ und δ−: ein Dipol.', 'Wasser ist gewinkelt und deshalb ein Dipol.', 'EN-Werte: H 2,20 · C 2,55 · N 3,04 · O 3,44 · F 3,98 · Cl 3,16 · Na 0,93 (alle im Tab „Elektronegativität“)'])),
     card('Metallbindung', 'Metall + Metall', metal, facts(['Positive Atomrümpfe sitzen in einem Gitter.', 'Die Außenelektronen bewegen sich frei: das Elektronengas.', 'Darum leiten Metalle Strom und Wärme, glänzen und sind verformbar.'])),
     card('Kräfte zwischen Molekülen', 'Wasserstoffbrücken, Dipol-Dipol, Van-der-Waals', hb, facts(['Wasserstoffbrücken: zwischen H und den stark negativen Atomen F, O, N. Sie erklären die hohe Siedetemperatur von Wasser.', 'Dipol-Dipol-Kräfte: zwischen polaren Molekülen.', 'Van-der-Waals-Kräfte: schwach, wirken zwischen allen Molekülen und werden mit der Molekülgröße stärker.']))));
 }
