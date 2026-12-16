@@ -509,6 +509,7 @@ export function battle(fx, cfg) {
     newWind();
     if (mode.id === 'hill') moveHill();
     if (mode.waves && !cfg.resume) T.forEach((t) => { if (t.foe) { t.dead = true; t.off = true; t.hp = 0; } });
+    let volcs = [];   // Mini-Vulkane (Waffe 'vulkan'): Krater-Glühen + Rauch, solange Lava kommt
     let shotHits = new Map(), trees = [], pendingFx = 0, scorches = [], barrels = [];
     let planes = [], flags = [];   // Luftangriff: Papierflieger mit Zwerg am Steuer, Fahnen am Fallschirm
     let bugs = [], bugShots = [], squads = [];   // Raupen-Kommando (Wurminfanterie)
@@ -2479,6 +2480,24 @@ export function battle(fx, cfg) {
           booms.push({ x: s.x, y: s.y, r: 18, t: 0, c: '#e0483e' }); pop(s.x, s.y - 50, 'Luftangriff angefordert!', '#e0483e'); msg = 'LUFTANGRIFF!'; msgT = 1.6;
           break;
         }
+        case 'vulkan': {   // Mini-Vulkan: Kegel wächst aus dem Boden, Krater oben = Lava-Quelle mit begrenzter Menge, spuckt Lavabrocken
+          explode(s.x, s.y, w, o, { direct });
+          const bx = clamp(s.x, 70, TW - 70), bi = clamp(Math.round(bx), 0, TW - 1), RV = 66, HV = 56, CR = 13;
+          const inCave = hasCave(bi) && s.y > cTop[bi] + 2 && s.y < cBot[bi] + 8, hb = inCave ? cBot[bi] : floorAt(bx, s.y - 6);
+          const prof = (dx) => { const u = Math.abs(dx) / RV; if (u >= 1) return 0; let hh = HV * Math.pow(1 - u, 1.15) + 3 * Math.sin(dx * 0.31); if (Math.abs(dx) < CR) hh -= 13 * (1 - Math.abs(dx) / CR); return Math.max(0, hh); };
+          for (let i = Math.max(0, Math.floor(bx - RV)); i < Math.min(TW, Math.ceil(bx + RV)); i++) {
+            const hh = prof(i - bx); if (hh <= 0) continue; const tgt = Math.max(OFF + 50, hb - hh);
+            if (hasCave(i) && Math.abs(cBot[i] - hb) < 50) { cBot[i] = Math.min(cBot[i], tgt); if (cBot[i] - cTop[i] < 3) { ground[i] = Math.min(ground[i], cTop[i]); cTop[i] = cBot[i] = 0; airC[i] = 0; } continue; }   // Höhle: Kegel wächst vom Höhlenboden, Decke bleibt
+            if (Math.abs(ground[i] - hb) < 80) ground[i] = Math.min(ground[i], tgt);
+          }
+          const cy = hb - HV + 12, src = { x: bx, y: cy - 2, k: 'lava', r: 15, acc: 0, left: 230 };
+          srcs.push(src); volcs.push({ x: bx, y: cy, src, t: 0, o, hb, RV, prof });
+          debris(bx, hb - 20, 14, 0.7); liftTanks(); dirty = true; shake = Math.max(shake, 10);
+          pop(bx, cy - 60, 'Vulkan!', w.c);
+          const CH = { ...W.lavab, k: 'std', r: 9, dmg: 8, lava: 45, n: 0, split: 0, sub: 0 };
+          for (let k = 0; k < 6; k++) fxLater(() => { if (over) return; const v = volcs.find((q) => q.src === src); if (!v || v.dead) return; const sp = (R() - 0.5) * 2; shells.push(mk(v.x + sp * 6, v.y - 8, sp * 190 + wind * 6, -330 - R() * 190, CH, o, { sub: true })); for (let j = 0; j < 8; j++) parts.push({ x: v.x + (R() - 0.5) * 12, y: v.y - 6, vx: (R() - 0.5) * 120, vy: -120 - R() * 160, t: 0, life: 0.5 + R() * 0.4, kind: 'spark', c: R() < 0.5 ? '#ffb02e' : '#ff5a14', r: 2 }); smoke(v.x, v.y - 12, 3); }, 500 + k * 700 + R() * 250);
+          break;
+        }
         case 'raupen': {   // Raupen-Kommando: Transportflieger wirft 5 Raupen ab
           const dir = s.o ? (Math.sign(s.x - s.o.x) || 1) : 1, tx = clamp(s.x, 60, TW - 60); let top = TH;
           for (let i = Math.max(0, tx - 300); i < Math.min(TW, tx + 300); i += 8) top = Math.min(top, gAt(i));
@@ -3937,6 +3956,36 @@ export function battle(fx, cfg) {
     // ===== Raupen-Kommando: ein Transportflieger wirft 5 Raupen ab (1 Captain mit Pistole), die als Spezialeinheit über die Map kriechen,
     // sich absprechen (Sprechblasen) und dauerhaft Gegner angreifen – auch während andere zielen. Die Raupen sind zerbrechlich.
     function bugSay(b, txt, t = 2.2) { if (!b || b.dead) return; b.say = { txt, t, t0: t }; }
+    function volcStep(dt) {   // Mini-Vulkan: raucht und glüht, solange die Quelle Lava hat; weggeschossen → Quelle versiegt
+      for (const v of volcs) {
+        v.t += dt; const gi = clamp(Math.round(v.x), 0, TW - 1), top = hasCave(gi) && cBot[gi] < v.y + 40 && cBot[gi] > v.y - 40 ? cBot[gi] : gAt(v.x);
+        if (top > v.y + 34) { v.dead = true; v.src.left = 0; continue; }   // Kegel zerstört
+        if (v.src.left <= 0) v.fade = (v.fade || 0) + dt;   // erloschen: Kegel bleibt als Vulkangestein stehen
+        const on = v.src.left > 0 ? 1 : Math.max(0, 1 - (v.fade || 0) / 4);
+        if (R() < dt * 5 * on) parts.push({ x: v.x + (R() - 0.5) * 10, y: v.y - 10, vx: wind * 10 + (R() - 0.5) * 8, vy: -30 - R() * 20, t: 0, life: 1.8, kind: 'smoke', r: 4 + R() * 4 });
+        if (R() < dt * 4 * on) parts.push({ x: v.x + (R() - 0.5) * 10, y: v.y - 6, vx: (R() - 0.5) * 50, vy: -60 - R() * 70, t: 0, life: 0.5, kind: 'spark', c: R() < 0.5 ? '#ffb02e' : '#ff5a14', r: 2 });
+      }
+      if (volcs.some((v) => v.dead)) { const gone = volcs.filter((v) => v.dead); volcs = volcs.filter((v) => !v.dead); for (const v of gone) { const k = srcs.indexOf(v.src); if (k >= 0) srcs.splice(k, 1); } }
+    }
+    function drawVolcs() {   // Glühen im Krater (Pixel-Look)
+      for (const v of volcs) {   // Vulkangestein: dunkler Kegel über dem Gelände (nur Aussehen, folgt Kratern)
+        for (let i = Math.floor(v.x - v.RV); i < v.x + v.RV; i += 3) {
+          const ii = clamp(i, 0, TW - 1); if (hasCave(ii) && Math.abs(cBot[ii] - v.hb) < 50) continue; const top = ground[ii], hh = v.prof(i + 1.5 - v.x); if (hh <= 2 || top > v.hb - 1) continue;
+          const bot = Math.min(v.hb, top + hh + 4), fade = Math.min(1, hh / 14);
+          x.globalAlpha = 0.9 * fade; x.fillStyle = ((i / 3) | 0) % 4 === 0 ? '#3f3230' : '#35292a'; x.fillRect(i, Math.round(top), 3, Math.round(bot - top));
+          x.globalAlpha = 0.95 * fade; x.fillStyle = '#5a4844'; x.fillRect(i, Math.round(top), 3, 3);
+        }
+        x.globalAlpha = 1;
+      }
+      for (const v of volcs) {
+        const on = v.src.left > 0 ? 1 : Math.max(0, 1 - (v.fade || 0) / 4); if (on <= 0) continue;
+        const fl = 0.75 + 0.25 * Math.sin(v.t * 7) * Math.sin(v.t * 3.1);
+        x.save(); x.globalAlpha = 0.35 * on * fl; x.fillStyle = '#ff7a1a';
+        for (let k = 0; k < 4; k++) { const r = 6 + k * 5; x.fillRect(Math.round(v.x - r), Math.round(v.y - 6 - r * 0.5), r * 2, r); }
+        x.globalAlpha = 0.9 * on; x.fillStyle = '#ffcf4a'; x.fillRect(Math.round(v.x - 6), Math.round(v.y - 3), 12, 3); x.fillStyle = '#ff5a14'; x.fillRect(Math.round(v.x - 9), Math.round(v.y), 18, 3);
+        x.restore();
+      }
+    }
     function transStep(pl, dt) {
       pl.x += pl.dir * pl.sp * dt; pl.prop = (pl.prop || 0) + dt * 40;
       const past = (pl.x - pl.tx) * pl.dir;
@@ -4813,6 +4862,7 @@ export function battle(fx, cfg) {
       }
       if (giants.some((ge) => ge.done)) giants = giants.filter((ge) => !ge.done);
       for (const pl of planes) { if (pl.trans) transStep(pl, dt); }
+      if (volcs.length) volcStep(dt);
       for (const pl of planes) {   // Luftangriff: anfliegen, Bombenteppich, Fahne abwerfen, hochziehen und davondüsen
         if (pl.trans) continue;
         if (pl.turn > 0) { pl.turn += dt; pl.ang = Math.max(-1.25, pl.ang - dt * 2.2); pl.sp = Math.min(1300, pl.sp + dt * 900); }
@@ -4914,6 +4964,7 @@ export function battle(fx, cfg) {
       drawFallingSand();
       drawGrains();
       drawCaveLife();
+      if (volcs.length) drawVolcs();
       drawWP(); drawPools(tm); drawLiqFx(tm);   // Wasser hinter Pflanzen, Kisten, Fässern und Panzern: die stehen davor und verdrängen es
       pix(() => {
         drawProps(tm);
@@ -5124,7 +5175,7 @@ export function battle(fx, cfg) {
       syncCtrl();
     }
     if (cfg.net) { let st = null; try { netCv = document.createElement('canvas'); netCv.width = 1280; netCv.height = Math.round(1280 * TH / VW / 2) * 2; netCx = netCv.getContext('2d'); st = netCv.captureStream ? netCv.captureStream(30) : null; } catch (e) { st = null; netCv = null; } cfg.net.attach({ stream: st, state: netState, act: netAct, leave: netLeave }); }
-    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, cheatBlob, fillCol, carveCol, get vines() { return vines; }, get bugs() { return bugs; }, get squads() { return squads; }, get planes() { return planes; }, get shellsDbg() { return shells.map((q) => [q.w.id, q.mode || '', q.x | 0, q.y | 0, q.dead]); }, get drips() { return drips; }, get bN() { return bould.length; }, sup: () => Array.from(slabSup()), crumble: () => crumbleTurn(), colX: (i) => [ground[i], cTop[i], cBot[i], airC[i], flo ? flo[i] : -1], hp: () => T.map((t) => t.hp), wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
+    if (typeof window !== 'undefined') window.__tk = { get fk() { return fk; }, get volcs() { return volcs; }, cheatBlob, fillCol, carveCol, get vines() { return vines; }, get bugs() { return bugs; }, get squads() { return squads; }, get planes() { return planes; }, get shellsDbg() { return shells.map((q) => [q.w.id, q.mode || '', q.x | 0, q.y | 0, q.dead]); }, get drips() { return drips; }, get bN() { return bould.length; }, sup: () => Array.from(slabSup()), crumble: () => crumbleTurn(), colX: (i) => [ground[i], cTop[i], cBot[i], airC[i], flo ? flo[i] : -1], hp: () => T.map((t) => t.hp), wCount: (a, b) => { let n = 0; for (let gx = Math.floor(a / GC); gx < Math.min(GW, Math.ceil(b / GC)); gx++) for (let gy = 0; gy < GH; gy++) if (G[gy * GW + gx] === WAT) n++; for (const q of WP) if (q.x >= a && q.x < b) n++; return n; }, srcInfo: () => [srcCnt, srcs.map((q) => [q.x | 0, q.y | 0, Math.round(gAt(q.x))])], colInfo: (i) => ({ g: ground[i], ct: cTop[i], cb: cBot[i], gt: gTop[Math.floor(i / GC)] * GC, wt: wTop[Math.floor(i / GC)] * GC, dm: dmgC[i], gat: gAt(i), sb: typeof sBot !== 'undefined' ? sBot[i] : -1 }), stoneN: () => { let n = 0, air = 0; for (let k = GW; k < G.length - GW; k++) if (G[k] === STONE && GV[k] === 1) { n++; const gx = k % GW, gy = (k / GW | 0) + 1; if (!G[k + GW] && !rockAt(gx * GC + 1.5, gy * GC + 1.5) && !crMask[k + GW]) air++; } return n + "/" + air; }, get barrels() { return barrels; }, barrelBoom, bossSpecial, spawnWave, setTurn: (i) => { turn = i; }, get ctf() { return ctf; }, ctfInfo: () => (ctf ? `${ctf.caps.join(":")} ${ctf.f.map((f) => (f.by ? "by" + f.by.p.name : f.home ? "home" : "drop@" + Math.round(f.x))).join(",")}` : ""), get wave() { return wave; }, get waveBreak() { return waveBreak; }, bossSwarm, bossCannon, bossCloud, get wclouds() { return wclouds; }, bossDash, cpuTurn, startBuild, sim, pivot, muzzle, gMark, gOn: () => { grainsOn = true; for (let gx = 0; gx < GW; gx++) gTopCol(gx); }, drive, trackAt, tgAt, driveAt, get cpuDrive() { return cpuDrive; }, get build() { return build && build.kind; }, get shards() { return shards; }, get busyWhy() { return JSON.stringify({ sh: shells.filter((s) => !s.dead).length, fx: pendingFx, fl: flames.length, er: erasers.length, st: storms.length, tw: twisters.length, jt: jets.length, gi: giants.length, fall: T.filter((t) => t.fallFrom != null).map((t) => Math.round(t.y)), bm: beams.filter((b) => b.t < 0.4).length, fc: fallCols.size, sm: Math.round(sandMoved), sl: T.filter((t) => Math.abs(t.slide) > 1).length, flyT: Math.round(flyT) }); }, carve, w2s: (a, b) => { const r = C.cv.getBoundingClientRect(); return [r.left + ox + (a - camX) * U, r.top + oy + b * U]; }, flamePath, wDepthAt, poolDepth, wTop, launch: (id, px, py, vx, vy, oi) => { shotHits = new Map(); shells.push(mk(px, py, vx, vy, W[id], oi != null ? T[oi] : cur())); phase = 'fly'; settleT = 0; }, fireAt: (id, px) => { shotHits = new Map(); const s = mk(px, gAt(px) - 2, 0, 50, W[id], cur()); shells.push(s); impact(s); phase = 'fly'; settleT = 0; }, get trees() { return trees; }, gAt, T, get crates() { return crates; }, dropCrate, get phase() { return phase; }, ground, shoot, get turn() { return turn; }, set wind(v) { wind = v; }, finish, map, mode, get wx() { return wx; }, pool, snow, cg, CS, poolDepth, explode: (px, py, id) => explode(px, py, W[id], cur()), nextTurn, targets, saveGame, snapshot, get camX() { return camX; }, TW, VW, get booms() { return booms; }, cTop, cBot, rockAt, sBot, fallCols, G, GW, GH, gTop, get grainsOn() { return grainsOn; }, get sandMoved() { return sandMoved; }, get waterY() { return waterY; }, carve, get shells() { return shells.map((q) => [q.w.id, q.mode || q.dive || "", Math.round(q.x), Math.round(q.y), q.dead]); } };
     raf = requestAnimationFrame(frame);
   });
 }
@@ -5317,6 +5368,12 @@ function glyphRaw(c, w, S = 64, dark = isDark()) {
   else if (g === 'tele') { c.strokeStyle = col; c.lineWidth = 2.2; [11, 7, 3].forEach((r) => { c.beginPath(); c.arc(16, 16, r, 0, Math.PI * 1.6); c.stroke(); }); }
   else if (g === 'bolt') { c.fillStyle = col; c.beginPath(); c.moveTo(18, 2); c.lineTo(8, 18); c.lineTo(15, 18); c.lineTo(12, 30); c.lineTo(24, 12); c.lineTo(17, 12); c.closePath(); c.fill(); c.stroke(); }
   else if (g === 'wbomb') { ball(16, 18, 9); c.fillStyle = '#9fd3ff'; c.beginPath(); c.moveTo(16, 2); c.quadraticCurveTo(21, 9, 16, 11); c.quadraticCurveTo(11, 9, 16, 2); c.fill(); c.stroke(); }
+  else if (g === 'vulkan') {   // Mini-Vulkan: Kegel mit glühendem Krater und Lavaspritzern
+    const R2 = (a, b, w2, h2, f) => { c.fillStyle = f; c.fillRect(a, b, w2, h2); };
+    R2(4, 24, 24, 3, '#4f3a33'); R2(6, 21, 20, 3, '#5e463d'); R2(8, 18, 16, 3, '#6d5248'); R2(10, 15, 12, 3, '#7a5a50');
+    R2(13, 14, 6, 2, '#ffcf4a'); R2(14, 16, 3, 6, col); R2(17, 18, 2, 4, '#ff5a14');
+    R2(9, 8, 3, 3, col); R2(20, 6, 3, 3, col); R2(15, 3, 2, 2, '#ffcf4a'); R2(6, 4, 2, 2, '#888'); R2(24, 10, 2, 2, '#888');
+  }
   else if (g === 'lavab') { c.fillStyle = '#3a2a26'; c.beginPath(); c.moveTo(7, 20); c.lineTo(10, 10); c.lineTo(19, 7); c.lineTo(26, 13); c.lineTo(25, 23); c.lineTo(15, 27); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(11, 14); c.lineTo(16, 17); c.lineTo(14, 22); c.moveTo(16, 17); c.lineTo(22, 15); c.stroke(); c.fillStyle = '#ffd166'; c.fillRect(15, 16, 2, 2); }
   else if (g === 'rain') { c.fillStyle = '#c9d3e2'; c.beginPath(); c.arc(11, 10, 6, 0, Math.PI * 2); c.arc(19, 9, 7, 0, Math.PI * 2); c.fill(); c.stroke(); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); [8, 14, 20, 26].forEach((a) => { c.moveTo(a, 19); c.lineTo(a - 2, 26); }); c.stroke(); }
   else if (g === 'saw') { c.fillStyle = '#c9ccd6'; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = k % 2 ? 8 : 12; c.lineTo(16 + Math.cos(a) * rr, 16 + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.arc(16, 16, 3, 0, Math.PI * 2); c.stroke(); }
