@@ -6,6 +6,7 @@
 // geht an das erste Profil, das öffnet). Verdientes Geld insgesamt als Rekord (gErzBest = bester aller Spieler).
 import { h } from './ui.js';
 import { store } from './sketch.js';
+import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.js';
 
 // ---------------- Welt ----------------
 // Kartengröße hängt von der Mine ab (W×D), Höhe ist fest. W/D/NCX/NCZ werden beim Laden einer Mine gesetzt.
@@ -91,9 +92,9 @@ function curve(c0, cMid, cEnd, max) {
 }
 const nice = (v) => { if (v < 100) return Math.round(v); const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
 const UPS = [
-  { k: 'dmg', ic: 'blast', c: '#ff5a3c', n: 'Sprengkraft', d: 'Mehr Schaden – nötig für hartes Gestein in tiefen Minen.', max: 36, bomb: true, cost: curve(15, 150000, 2e9, 36), val: (l) => 5 * Math.pow(1.22, l), fmt: (v) => v.toFixed(1).replace('.', ',') },
-  { k: 'rad', ic: 'ring', c: '#ffb02e', n: 'Explosionsradius', d: 'Größere Krater, mehr Erze pro Bombe.', max: 12, bomb: true, cost: curve(60, 1500, 2e6, 12), val: (l) => 2.6 + l * 0.3, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
-  { k: 'bag', ic: 'bag', c: '#4f8cff', n: 'Rucksack', d: 'Mehr Platz für Erze. Ist er voll, gehen neue Erze verloren.', max: 15, cost: curve(40, 1000, 3e6, 15), val: (l) => Math.round(40 * Math.pow(1.38, l)), fmt: (v) => v + ' Erze' },
+  { k: 'dmg', ic: 'blast', c: '#ff5a3c', n: 'Sprengkraft', d: 'Mehr Schaden – nötig für hartes Gestein in tiefen Minen.', max: 10, bomb: true, cost: curve(15, 150000, 2e9, 10), val: (l) => 5 * Math.pow(1.22, l), fmt: (v) => v.toFixed(1).replace('.', ',') },
+  { k: 'rad', ic: 'ring', c: '#ffb02e', n: 'Explosionsradius', d: 'Größere Krater, mehr Erze pro Bombe.', max: 10, bomb: true, cost: curve(60, 1500, 2e6, 10), val: (l) => 2.6 + l * 0.36, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+  { k: 'bag', ic: 'bag', c: '#4f8cff', n: 'Rucksack', d: 'Mehr Platz für Erze. Ist er voll, gehen neue Erze verloren.', max: 10, cost: curve(40, 1000, 3e6, 10), val: (l) => Math.round(40 * Math.pow(1.6, l)), fmt: (v) => v + ' Erze' },
   { k: 'price', ic: 'tag', c: '#ffc93d', n: 'Händler', d: 'Jedes Erz bringt mehr Geld.', max: 10, cost: curve(200, 2500, 3e6, 10), val: (l) => 1 + l * 0.1, fmt: (v) => '+' + Math.round((v - 1) * 100) + ' %' },
   { k: 'luck', ic: 'clover', c: '#2ee68a', n: 'Glückspilz', d: 'Chance, dass ein Erz doppelt zählt.', max: 8, cost: curve(250, 3000, 2e6, 8), val: (l) => l * 0.06, fmt: (v) => Math.round(v * 100) + ' %' },
   { k: 'chain', ic: 'chain', c: '#a66bff', n: 'Kettenreaktion', d: 'Chance auf zwei kleine Nachexplosionen.', max: 8, cost: curve(400, 5000, 3e6, 8), val: (l) => l * 0.08, fmt: (v) => Math.round(v * 100) + ' %' },
@@ -158,6 +159,19 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'voxel-299', ver: '2.99', title: 'DAS VOXEL-UPDATE', sub: 'Dasselbe Spiel – komplett neu gebaut', hero: { bomb: 'mega', tag: 'Neu', d: 'Die ganze Stadt besteht jetzt aus Würfeln: 22 neu entworfene Häuser und Läden, Fachwerkhäuser, Hochhäuser, Taxi, Polizei, Lieferwagen und neue Bewohner mit echten Pixel-Gesichtern.' },
+    items: [
+      { ic: 'gem', n: 'Pixel-Texturen', d: 'Gras, Erde, Stein, Holz, Laub und Magma haben jetzt eine eigene Pixel-Oberfläche. Erze glitzern als kleine Kristall-Nester im Gestein.' },
+      { ic: 'bag', n: 'Neuer Erzhandel', d: 'Mit großem Schaufenster, Dachkristall und richtiger Ladentür.' },
+      { ic: 'news', n: 'Mehr Leben', d: 'Kirschbäume, Blumen, Dachgärten, Brunnen und Wolken, die um die Stadt ziehen.' },
+      { ic: 'trophy', n: 'Alles bleibt', d: 'Dein Spielstand, deine Minen, Bomben und Preise sind unverändert.' }] },
+  { id: 'bal-298', ver: '2.98', title: 'BOMBEN-UPDATE', sub: 'Teil 3: Pixel-Bomben, Bohrrausch und faire Wirtschaft', hero: { bomb: 'drill', tag: 'Neu', d: 'BOHRRAUSCH: Beim Bohren sammelt die Bohrbombe Energie. Ist sie voll, tippst du auf den Blitz (Taste F) – dann bohrt sie doppelt so schnell, breiter und tiefer, lädt fast sofort nach und bringt Bonus-Erze.' },
+    items: [
+      { ic: 'blast', n: 'Pixel-Bomben', d: 'Alle Bomben sind jetzt echte Pixel-Modelle aus Würfeln – jede mit eigener Form, größer im Flug und mit passendem Pixel-Bild im Shop.' },
+      { ic: 'up', n: 'Upgrades neu', d: 'Höchstens 10 Stufen pro Upgrade. Sprengkraft, Explosionsradius und Cooldown für jede Bombe – die ersten Stufen sind viel günstiger. Deine bisherigen Stufen wurden umgerechnet.' },
+      { ic: 'layers', n: 'Erze tiefer', d: 'Ab der zweiten Mine liegen die Erze vor allem in der Mitte der Mine. Nur die Oberfläche abzutragen lohnt sich dort nicht mehr – grab tiefer!' },
+      { ic: 'trophy', n: 'Goldene Skins', d: 'Viel stärkerer Goldglanz, Glitzerspur beim Fallen und länger leuchtende Goldpartikel. Neu: 5.000 Meisterschaftspunkte nötig (bereits verdiente Skins bleiben).' }],
+    foot: 'Hinweis: Ab Mine 2 werden die Erze neu verteilt. Bereits gesprengte Löcher bleiben erhalten.' },
   { id: 'stadt-1', ver: '2.95', title: 'BOMBEN-UPDATE', sub: 'Teil 2: Die Stadt, Mr. X, neue Werkzeuge und stärkere Bomben', hero: { bomb: 'bh', tag: 'Highlight', d: 'Das schwarze Loch zieht Blöcke immer schneller in sich hinein – mit Akkretionsscheibe, Verzerrung und Kollaps. Goldener Skin: das White Hole, das alles wegstößt.' },
     items: [{ bomb: 'quake' }, { bomb: 'laser' }, { bomb: 'recy' },
       { bomb: 'drill', n: 'Bohrbombe überarbeitet', d: 'Breiterer Schacht durch jedes Gestein, tiefer und mit vier Seitenstollen am Ende. Ideal für die wertvollen tiefen Erze.' },
@@ -180,14 +194,30 @@ const OLDU = { cluster: 400, dyn: 3500, seeker: 110000, atom: 400000 };   // Fre
 const bTier = (k) => BOMBS.findIndex((b) => b.k === k);
 const bCostF = (k) => 1 + 0.2 * Math.max(0, bTier(k));
 const bBase = (k) => (BOMBK[k] ? BOMBK[k].mine * 4 : 0);
+// 2.98: jedes Upgrade hat höchstens 10 Stufen. Sprengkraft: Stufe 0–10 wird auf die interne Kraftstufe der Bombe
+// abgebildet (von ihrer Grundkraft bis zum alten Maximum 36) – Endwerte bleiben gleich, jede Stufe zählt mehr.
+const DMG_TOP = 36;
+const dmgIn = (k, l) => bBase(k) + l * (DMG_TOP - bBase(k)) / 10;
+// Preise je Bombe: günstiger Einstieg, jede Stufe ×2,9. Grundpreis richtet sich nach dem Freischaltpreis der Bombe.
+const bB = (k) => Math.max(25, ((BOMBK[k] && BOMBK[k].unlock) || 0) * 0.03);
+const TRF = { dmg: 1, rad: 1.4, rel: 1.2, mag: 2, sp: 1.6, x: 1.3, dx: 1.5 };
+const bUpCost = (k, tr, l) => nice(bB(k) * (TRF[tr] || 1.3) * Math.pow(2.9, l));
+// Bohrrausch (2.98): eigene Upgrades der Bohrbombe
+const DRILLX = [
+  { k: 'dspd', n: 'Bohrgeschwindigkeit', d: 'Der Bohrer frisst sich schneller durchs Gestein.', ic: 'up', max: 5, val: (l) => 1 + l * 0.18, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
+  { k: 'dchg', n: 'Energieaufladung', d: 'Der Bohrrausch lädt sich schneller auf (Energie pro abgebautem Block).', ic: 'bolt', max: 5, val: (l) => 1 + l * 0.25, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
+  { k: 'dbon', n: 'Bonus-Erz-Chance', d: 'Während des Bohrrauschs: Chance auf ein zusätzliches Erz pro Erzblock.', ic: 'clover', max: 5, val: (l) => 0.15 + l * 0.05, fmt: (v) => Math.round(v * 100) + ' %' },
+  { k: 'ddur', n: 'Bohrrausch-Dauer', d: 'Wie lange der Bohrrausch anhält.', ic: 'reload', max: 5, val: (l) => 8 + l * 1.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' s' },
+];
+const DRILL_NEED = 1200;   // abgebaute Blöcke für einen vollen Bohrrausch (ohne Upgrade)
 // Upgrade-Spuren jeder Bombe (S.bup[k]): Sprengkraft und Radius wie in UPS, dazu Nachladen, Lager und ein eigenes Spezial-Upgrade
 const BTR = {
-  rel: { n: 'Nachladen', d: 'Neue Ladungen kommen schneller.', ic: 'reload', c: '#4fb3ff', max: () => 8, cost: (l) => 90 * Math.pow(3.1, l), val: (l, b) => b.rel * Math.pow(0.9, l), fmt: (v) => v.toFixed(v < 10 ? 2 : 1).replace('.', ',') + ' s' },
+  rel: { n: 'Cooldown', d: 'Neue Ladungen kommen schneller (kürzere Abklingzeit).', ic: 'reload', c: '#4fb3ff', max: () => 10, cost: (l) => 90 * Math.pow(3.1, l), val: (l, b) => b.rel * Math.pow(0.9, l * 0.8), fmt: (v) => v.toFixed(v < 10 ? 2 : 1).replace('.', ',') + ' s' },
   mag: { n: 'Bombenlager', d: 'Mehr Ladungen auf Vorrat.', ic: 'stack', c: '#9fb0c4', max: (b) => (b.k === 'std' ? 6 : 3), cost: (l) => 150 * Math.pow(4.2, l), val: (l, b) => b.mag + l, fmt: (v) => v + (v === 1 ? ' Ladung' : ' Ladungen') },
   sp: { cost: (l) => 250 * Math.pow(3.6, l) },
 };
 // Meisterschaft: Erze, die mit einer Bombe gesammelt werden (Herausforderungen geben Extra-Punkte). Ziel erreicht → goldener Skin.
-const MAST = 2000;
+const MAST = 5000;   // 2.98: goldene Skins erst ab 5.000 Punkten (vorher 2.000)
 
 // ---------------- Erfolge (30) ----------------
 // [id, Name, Beschreibung, (S) => [aktuell, Ziel], Belohnung in Münzen]
@@ -209,7 +239,7 @@ const ACH = [
   ['bottom', 'Bis zum Grund', 'Sprenge einen Block direkt über dem Grundfels.', (S) => [S.st.bottom || 0, 1], 50],
   ['bombs5', 'Arsenal', 'Schalte 3 Bombenarten frei.', (S) => [nB(S), 3], 150],
   ['bombs9', 'Waffenkammer', 'Schalte alle Bombenarten frei.', (S) => [nB(S), BOMBS.length], 4000],
-  ['blvl5', 'Meisterbombe', 'Bringe die Sprengkraft einer Bombe auf Stufe 20.', (S) => [Math.max(...BOMBS.map((b) => ((S.bup || {})[b.k] || {}).dmg || 0)), 20], 400],
+  ['blvl5', 'Meisterbombe', 'Bringe die Sprengkraft einer Bombe auf Stufe 10.', (S) => [Math.max(...BOMBS.map((b) => ((S.bup || {})[b.k] || {}).dmg || 0)), 10], 400],
   ['mine3', 'Weltenbummler', 'Schalte 3 Minen frei.', (S) => [S.unl.length, 3], 100],
   ['mine6', 'Entdecker', 'Schalte 6 Minen frei.', (S) => [S.unl.length, 6], 2500],
   ['mine8', 'Am Ende der Welt', 'Schalte alle 8 Minen frei.', (S) => [S.unl.length, 8], 30000],
@@ -227,53 +257,8 @@ const ACH = [
 ];
 
 // ---------------- Icons (eigene SVGs) ----------------
-// Bomben-Icons: 64er-Raster, Kugel mit Licht/Schatten, gewölbtes Band, Metallkappe, Lunte mit glühendem Funken
-const shade = (hex, f) => { const c = rgb(hex).map((q) => Math.max(0, Math.min(255, Math.round(f > 0 ? q + (255 - q) * f : q * (1 + f))))); return `rgb(${c.join(',')})`; };
-function bombSvg(k, gold) {
-  const c = gold ? '#ffe27a' : BOMBK[k] ? BOMBK[k].col : '#ff5a3c', id = 'eb' + k + (gold ? 'g' : '');
-  const defs = `<defs>
-    <radialGradient id="${id}B" cx=".34" cy=".3" r=".8">${gold ? '<stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#e3a514"/><stop offset="1" stop-color="#5c3a00"/>' : '<stop offset="0" stop-color="#7d8494"/><stop offset=".45" stop-color="#2a2e38"/><stop offset="1" stop-color="#07080b"/>'}</radialGradient>
-    <linearGradient id="${id}C" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c, 0.45)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></linearGradient>
-    <linearGradient id="${id}M" x1="0" x2="1">${gold ? '<stop offset="0" stop-color="#8a5a00"/><stop offset=".35" stop-color="#fff1a8"/><stop offset=".6" stop-color="#e0a21a"/><stop offset="1" stop-color="#7a4d00"/>' : '<stop offset="0" stop-color="#5c6370"/><stop offset=".35" stop-color="#e6ebf2"/><stop offset=".6" stop-color="#9aa3b1"/><stop offset="1" stop-color="#4a505c"/>'}</linearGradient>
-    <radialGradient id="${id}S"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe680"/><stop offset=".65" stop-color="#ff9a1a" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/></radialGradient>
-    <radialGradient id="${id}G" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
-  </defs>`;
-  const shadow = (cx, w) => `<ellipse cx="${cx}" cy="59" rx="${w}" ry="3.2" fill="#000" opacity=".35"/>`;
-  const sphere = (cx, cy, r, band = true) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}B)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/>`
-    + (band ? `<clipPath id="${id}k${cx}${cy}"><circle cx="${cx}" cy="${cy}" r="${r - 0.6}"/></clipPath><g clip-path="url(#${id}k${cx}${cy})"><ellipse cx="${cx}" cy="${cy + r * 0.12}" rx="${r * 1.1}" ry="${r * 0.3}" fill="none" stroke="url(#${id}C)" stroke-width="${r * 0.3}"/></g>` : '')
-    + `<ellipse cx="${cx - r * 0.36}" cy="${cy - r * 0.4}" rx="${r * 0.3}" ry="${r * 0.19}" transform="rotate(-35 ${cx - r * 0.36} ${cy - r * 0.4})" fill="#fff" opacity=".55"/><circle cx="${cx - r * 0.12}" cy="${cy - r * 0.62}" r="${r * 0.06}" fill="#fff" opacity=".8"/>`;
-  const fuse = (x, y, s = 1) => `<rect x="${x - 5 * s}" y="${y - 3 * s}" width="${10 * s}" height="${6 * s}" rx="${2 * s}" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)" stroke-width="1"/>`
-    + `<path d="M${x} ${y - 3 * s}c${1 * s} ${-6 * s} ${6 * s} ${-9 * s} ${11 * s} ${-9 * s}" stroke="#4a2e16" stroke-width="${3.6 * s}" fill="none" stroke-linecap="round"/><path d="M${x} ${y - 3 * s}c${1 * s} ${-6 * s} ${6 * s} ${-9 * s} ${11 * s} ${-9 * s}" stroke="#c48a4c" stroke-width="${1.6 * s}" fill="none" stroke-linecap="round" stroke-dasharray="${2 * s} ${2 * s}"/>`
-    + `<circle cx="${x + 11 * s}" cy="${y - 12 * s}" r="${8 * s}" fill="url(#${id}S)"/><path d="M${x + 11 * s} ${y - 19 * s}l${1.2 * s} ${5 * s} ${5 * s} ${-1.8 * s} ${-3.6 * s} ${3.8 * s} ${3.6 * s} ${3.8 * s} ${-5 * s} ${-1.8 * s} ${-1.2 * s} ${5 * s} ${-1.2 * s} ${-5 * s} ${-5 * s} ${1.8 * s} ${3.6 * s} ${-3.8 * s} ${-3.6 * s} ${-3.8 * s} ${5 * s} ${1.8 * s}z" fill="#fff6c4"/>`;
-  let g = '';
-  if (k === 'cluster') g = shadow(32, 22) + sphere(18, 43, 11) + sphere(46, 43, 11) + sphere(32, 30, 12) + fuse(32, 18, 0.8);
-  else if (k === 'drill') g = shadow(32, 12) + `<path d="M19 16h26v16l-13 26-13-26z" fill="url(#${id}M)" stroke="rgba(0,0,0,.55)" stroke-width="1.4" stroke-linejoin="round"/>`
-    + `<path d="M19 22l26-5M19.5 29l25-5M22 37l20-4.5M26 45l12-3" stroke="rgba(30,34,42,.65)" stroke-width="2.4"/>`
-    + `<rect x="17" y="10" width="30" height="8" rx="3" fill="#e2483a" stroke="rgba(0,0,0,.5)" stroke-width="1.2"/><rect x="17" y="10" width="30" height="3" rx="1.5" fill="#fff" opacity=".35"/>`
-    + `<rect x="27" y="4" width="10" height="7" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/><circle cx="32" cy="56" r="5" fill="url(#${id}S)"/>`;
-  else if (k === 'dyn') g = shadow(32, 18) + [14, 24, 34].map((x) => `<rect x="${x}" y="20" width="12" height="34" rx="5" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.3"/><rect x="${x + 2.5}" y="22" width="2.6" height="30" rx="1.3" fill="#fff" opacity=".35"/><ellipse cx="${x + 6}" cy="21.5" rx="5" ry="2" fill="${shade(c, 0.5)}"/>`).join('')
-    + `<rect x="11" y="34" width="38" height="7" rx="2" fill="#2b211c" stroke="rgba(0,0,0,.6)"/><text x="30" y="40" font-family="Arial Black,Arial,sans-serif" font-size="6" font-weight="900" fill="#ffcf3a" text-anchor="middle">TNT</text>` + fuse(36, 20, 0.85);
-  else if (k === 'scatter') g = shadow(30, 16) + sphere(30, 38, 17) + fuse(30, 21) + [[7, 14], [55, 26], [9, 52], [54, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="url(#${id}G)"/><path d="M${x} ${y - 5}l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="${shade(c, 0.35)}"/>`).join('');
-  else if (k === 'napalm') g = shadow(31, 15) + `<rect x="18" y="22" width="26" height="34" rx="6" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/>`
-    + `<rect x="18" y="29" width="26" height="5" fill="#2b1a12"/><rect x="18" y="46" width="26" height="5" fill="#2b1a12"/><rect x="21" y="24" width="3.5" height="30" rx="1.7" fill="#fff" opacity=".3"/>`
-    + `<path d="M31 35l4 7h-8z" fill="#ffcf3a" stroke="#2b1a12" stroke-width="1"/><rect x="25" y="17" width="12" height="6" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/>`
-    + `<path d="M31 18c-9-5-4-12-1-16 1 5 8 6 7 12 3-2 4-6 3-8 5 5 4 12-2 14z" fill="#ff7a1a"/><path d="M31.5 17c-4-3-2-7 0-9 1 3 5 4 4 8z" fill="#ffe27a"/>`;
-  else if (k === 'quake') g = shadow(32, 20) + sphere(32, 32, 18) + `<path d="M8 52l7-6 6 6 6-6 6 6 6-6 6 6 6-6 5 4" fill="none" stroke="${c}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 32h8l3-7 4 14 4-12 3 5h14" fill="none" stroke="${gold ? '#fff3b0' : '#ffe0a8'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` + fuse(32, 14)
-  else if (k === 'laser') g = shadow(32, 16) + `<path d="M4 34h56" stroke="${c}" stroke-width="2.4" opacity=".8"/><path d="M32 4v56" stroke="${c}" stroke-width="2.4" opacity=".8"/><rect x="18" y="20" width="28" height="28" rx="8" fill="url(#${id}M)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/><circle cx="32" cy="34" r="7.5" fill="#1a0a10" stroke="${c}" stroke-width="2.2"/><circle cx="32" cy="34" r="3.3" fill="${gold ? '#fff3b0' : '#ffd0da'}"/><circle cx="32" cy="34" r="10" fill="url(#${id}G)"/>`
-  else if (k === 'recy') g = shadow(32, 18) + `<path d="M32 12l18 10v20L32 52 14 42V22z" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.5" stroke-linejoin="round"/><g fill="none" stroke="${gold ? '#5c3a00' : '#063a33'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M26 27l6-5 6 5"/><path d="M40 33l-1 8-8 1"/><path d="M24 41l-2-8 4-3"/></g>` + [[10, 14], [54, 16], [56, 46], [9, 48]].map(([x, y]) => `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="${c}"/>`).join('')
-  else if (k === 'bh' && gold) g = `<circle cx="32" cy="32" r="28" fill="url(#${id}G)"/><ellipse cx="32" cy="33" rx="27" ry="8" fill="none" stroke="#bfe0ff" stroke-width="3.2"/><circle cx="32" cy="32" r="13" fill="#fff" stroke="#ffe27a" stroke-width="2"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="1.4" opacity=".6"/><path d="M5 33a27 8 0 0 0 54 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i * 0.785; return `<path d="M${32 + Math.cos(a) * 19} ${32 + Math.sin(a) * 19}L${32 + Math.cos(a) * 27} ${32 + Math.sin(a) * 27}" stroke="#ffe27a" stroke-width="2" stroke-linecap="round"/>`; }).join('')
-  else if (k === 'bh') g = `<circle cx="32" cy="32" r="28" fill="url(#${id}G)"/><ellipse cx="32" cy="33" rx="27" ry="8" fill="none" stroke="${gold ? '#ffe27a' : '#ffb04a'}" stroke-width="3.2" opacity=".9"/><circle cx="32" cy="32" r="13" fill="#000" stroke="${gold ? '#fff3b0' : '#ffd79a'}" stroke-width="1.8"/><path d="M5 33a27 8 0 0 0 54 0" fill="none" stroke="${gold ? '#fff3b0' : '#ffe0b0'}" stroke-width="3.6" stroke-linecap="round"/><path d="M19 26a14 5 0 0 1 26 0" fill="none" stroke="${gold ? '#ffe27a' : '#ff9a3c'}" stroke-width="1.8" opacity=".85"/>`
-  else if (k === 'mega') g = shadow(31, 22) + sphere(31, 36, 22) + fuse(31, 14, 1.1)
-    + `<path d="M31 29.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z" fill="url(#${id}C)" stroke="rgba(0,0,0,.4)" stroke-width=".8"/>`
-    + [0, 1, 2, 3, 4, 5, 6].map((i) => `<circle cx="${12 + i * 6.3}" cy="${40.5 + Math.sin(i / 6 * Math.PI) * 2.6}" r="1.2" fill="#fff3c4"/>`).join('');
-  else if (k === 'seeker') g = `<circle cx="31" cy="36" r="27" fill="url(#${id}G)"/><circle cx="31" cy="36" r="24" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>` + shadow(31, 15) + sphere(31, 36, 16)
-    + `<path d="M31 6v8M31 58v4M3 36h6M53 36h7" stroke="${c}" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="38" r="4.2" fill="${shade(c, 0.4)}" stroke="#063" stroke-width="1"/><circle cx="31" cy="38" r="1.8" fill="#fff"/>` + fuse(31, 21, 0.75);
-  else if (k === 'atom') g = shadow(32, 20) + `<circle cx="32" cy="33" r="23" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.5"/>`
-    + [0, 120, 240].map((a) => { const p = (d, r) => [32 + r * Math.cos((a - 90 + d) * Math.PI / 180), 33 + r * Math.sin((a - 90 + d) * Math.PI / 180)]; const [ax, ay] = p(-30, 7), [bx, by] = p(-30, 18.5), [cx2, cy2] = p(30, 18.5), [dx, dy] = p(30, 7); return `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}A18.5 18.5 0 0 1 ${cx2.toFixed(1)} ${cy2.toFixed(1)}L${dx.toFixed(1)} ${dy.toFixed(1)}A7 7 0 0 0 ${ax.toFixed(1)} ${ay.toFixed(1)}z" fill="#15151a"/>`; }).join('')
-    + `<circle cx="32" cy="33" r="4.2" fill="#15151a"/><ellipse cx="24" cy="21" rx="8" ry="4.5" transform="rotate(-35 24 21)" fill="#fff" opacity=".45"/>`;
-  else g = shadow(30, 15) + sphere(30, 37, 18) + fuse(30, 19);
-  return `<svg viewBox="0 0 64 64" class="eb-bic">${defs}${g}</svg>`;
-}
+// Bomben-Icons: Pixel-Bilder aus denselben Voxel-Modellen wie im Spiel (js/erzbomben.js)
+const bombSvg = (k, gold) => bombIcon(k, BOMBK[k] ? BOMBK[k].col : '#ff5a3c', gold);
 const UIS = {
   flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.6-8.3.8 1.6 1.8 2.6 3 3.1-.2-2.7.8-5.3 2.9-7.6.4 3.3 1.8 5.3 3.4 7.4 1 1.4 1.6 3 1.6 5 0 3.8-2.7 6.6-6.5 6.6z"/><path d="M12 21c-1.7 0-2.8-1.2-2.8-2.8 0-1.6 1.2-2.6 2.8-4.4 1.6 1.8 2.8 2.8 2.8 4.4 0 1.6-1.1 2.8-2.8 2.8z"/>',
   news: '<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18v3H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-6-4-6-1.5 0 1.6 3 1.5 6 1.5zM12 7.5c1.5-3.5 6-4 6-1.5 0 1.6-3 1.5-6 1.5z"/>',
@@ -285,6 +270,7 @@ const UIS = {
   bag: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M9 12.5h6"/>',
   lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   regen: '<path d="M7 13a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.3 3.3 0 0 1 17 13z"/><circle cx="8" cy="17.5" r="1.7" fill="currentColor"/><circle cx="12.5" cy="20" r="1.7" fill="currentColor"/><circle cx="16.5" cy="17" r="1.7" fill="currentColor"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   find: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/><circle cx="12" cy="12" r="1"/>',
   radar: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/><circle cx="15.5" cy="14.5" r="1.2" fill="currentColor"/>',
   rush: '<path d="M12 3l2.2 5.6L20 9.5l-4.4 3.8 1.4 6-5-3.2-5 3.2 1.4-6L4 9.5l5.8-.9z"/>',
@@ -320,6 +306,8 @@ const svgEl = (s) => { const t = document.createElement('template'); t.innerHTML
 const fmtN = (n) => { n = Math.floor(n); if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' Mrd'; if (n >= 1e6) return (n / 1e6).toFixed(2).replace('.', ',') + ' Mio'; return n.toLocaleString('de-DE'); };
 
 // ---------------- Zufall & Rauschen ----------------
+// Nur fürs Aussehen (Helligkeit je Block): mischt jede Achse einzeln, damit keine Streifen entstehen. hsh() bleibt unverändert – daran hängen die Welten.
+function mixH(x, y, z) { let k = Math.imul(x + 1, 0x9e3779b1); k ^= k >>> 15; k = Math.imul(k + y, 0x85ebca6b); k ^= k >>> 13; k = Math.imul(k + z, 0xc2b2ae35); k ^= k >>> 16; k = Math.imul(k, 0x27d4eb2d); return ((k ^ (k >>> 15)) >>> 0) / 4294967296; }
 function hsh(x, y, z, s) {
   let k = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(z | 0, 0x9e3779b1) ^ Math.imul(s | 0, 0x85ebca6b);
   k = Math.imul(k ^ (k >>> 15), 0x2c1b3c6d); k = Math.imul(k ^ (k >>> 12), 0x297a2d39);
@@ -357,35 +345,56 @@ vec3 grade(vec3 c,float sh){ c*=mix(vec3(.56,.6,.74),vec3(1.05,1.02,.96),sh);   
  float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.06); return c; }`;
 const VS_C = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aE;
-uniform mat4 uVP; out vec3 vC; out float vL; out float vG; out vec3 vW;
-void main(){ vW=aP; vC=aC.rgb; vL=aC.a*1.12; vG=aE.r; gl_Position=uVP*vec4(aP,1.); }`;
+uniform mat4 uVP; out vec3 vC; out float vL; out float vG; out vec3 vW; flat out vec3 vX;
+void main(){ vW=aP; vC=aC.rgb; vL=aC.a*1.12; vG=aE.r; vX=floor(aE.gba*255.+.5); gl_Position=uVP*vec4(aP,1.); }`;
+// 2.99: Pixel-Texturen (8×8 je Block) werden im Shader gerechnet – keine Bilddateien. vX = (Zweitfarbe RGB565 hoch, niedrig, Art).
+// Art: 1 Gras 2 Erde 3 Stein 4 Sand 5 Holz 6 Laub 7 Kristall/Eis 8 Magma · +64 Seite mit Gras-/Schneerand · +128 Erz (Zweitfarbe = Erz)
 const FS_C = `#version 300 es
-precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW;
+precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW; flat in vec3 vX;
 ${GLSL_SH}
 uniform vec3 uSun;
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; out vec4 o;
-void main(){ vec3 c=vC*vL*uTint;
- // 2.95: plastischere Blöcke – weiche Kantenschattierung + feine Oberflächenstruktur (pro Block, ohne Texturen)
- vec3 nn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(nn,uEye-vW)<0.) nn=-nn; vec3 fn=abs(nn); vec2 uv=fn.y>.5?vW.xz:(fn.x>.5?vW.zy:vW.xy);
- vec2 fr=fract(uv); float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=.86+.14*smoothstep(0.,.11,ed);
- vec2 cell=floor(uv*5.)+floor(vW.y+.001)*vec2(3.1,7.7); float hn=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453); c*=.965+.07*hn;
- if(fn.y>.5) c*=1.03;
- float nd=dot(nn,uSun), sh=nd>.02?shadowAt(vW+nn*.06):.0; c=grade(c*.94,nd>.02?mix(.32,1.,sh):.62);
+float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+void main(){
+ vec3 nn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(nn,uEye-vW)<0.) nn=-nn; nn=sign(nn)*step(vec3(.5),abs(nn)); vec3 fn=abs(nn); bool top=fn.y>.5; vec2 uv=top?vW.xz:(fn.x>.5?vW.zy:vW.xy);
+ vec3 b=floor(vW-nn*.02), sd=b*vec3(1.31,1.73,2.17)+fn*vec3(3.1,5.3,7.9); vec2 fr=fract(uv), pc=min(floor(fr*8.),7.), fw2=fwidth(uv); float fw=max(fw2.x,fw2.y)*8., det=1.-smoothstep(.9,3.,fw);
+ float n=H(vec3(pc,1.)+sd), f=1., g=vG; vec3 al=vC; int tp=int(vX.z), kind=tp&63;
+ float c16=vX.x*256.+vX.y; vec3 c2=vec3(floor(c16/2048.)/31.,mod(floor(c16/32.),64.)/63.,mod(c16,32.)/31.);
+ bool rim=(tp&64)!=0&&pc.y>=6.-floor(H(vec3(pc.x,3.,2.)+sd)*2.2); if(rim){ al=c2; kind=1; if(pc.y<6.) f=.9; }
+ if(kind==1){ f*=.9+.2*floor(n*4.)/3.; if(top&&H(b*1.7+.3)>.93&&g<.05&&vC.g>vC.r*1.25){ vec2 q=abs(pc-vec2(3.+floor(H(b)*3.),4.)); float m=q.x+q.y; vec3 fc=H(b+5.)<.4?vec3(1.,.95,.9):H(b+5.)<.7?vec3(1.,.82,.25):vec3(1.,.5,.62); if(m<1.5&&det>.05) al=m<.5?vec3(1.,.72,.15):fc; } }
+ else if(kind==2) f=n<.13?.78:n>.9?1.2:.94+.1*n;
+ else if(kind==3){ f=.9+.17*H(vec3(floor(pc/vec2(3.,2.)),2.)+sd); if(n<.08) f*=.82; else if(n>.93) f*=1.12; }
+ else if(kind==4) f=.95+.08*n-(mod(pc.y+floor(H(vec3(pc.x,1.,4.)+sd)*2.),4.)<1.?.05:0.);
+ else if(kind==5) f=top?.9+.18*mod(floor(length(pc-3.5)),2.):.84+.26*H(vec3(pc.x,floor(pc.y/3.),4.)+sd);
+ else if(kind==6) f=n<.2?.7:n>.8?1.2:.98;
+ else if(kind==7){ float q=mod(pc.x+pc.y+floor(H(sd)*5.),6.); f=q<1.?1.22:q<2.?1.1:.95+.06*n; }
+ else if(kind==8){ float q=H(vec3(floor(pc/2.),5.)+sd); if(q<.5){ f=.42+.2*n; g*=.25; } else f=1.05+.1*n; }
+ if(tp>=128){ float in_=0.; vec3 oc=c2; g=0.;   // Erz: 4 Pixel-Nester mit Glanz oben links, Schatten unten rechts
+  for(int i=0;i<4;i++){ float fi=float(i); vec2 ce=vec2(mod(fi,2.)*4.+1.+floor(H(sd+fi*1.7)*2.),floor(fi/2.)*4.+1.+floor(H(sd+fi*2.9+4.)*2.)), q=pc-ce; float rr=1.+floor(H(sd+fi*3.7+9.)*2.);
+   if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
+ al*=mix(1.,f,det); vec3 c=al*vL*uTint; if(top) c*=1.03;
+ float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
+ float nd=dot(nn,uSun), sh=nd>.02?shadowAt(vW+nn*.06):.0; c=grade(c*.98,nd>.02?mix(.32,1.,sh):.62);
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
- float g=vG*(.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3)); c=mix(c,vC*1.3,g);
- float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.9); o=vec4(c,1.); }`;
+ g*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,al*1.3,g);
+ float ff=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,ff*ff*.9); o=vec4(c,1.); }`;
+// Texturart je Block (siehe FS_C)
+const TEXK = { 1: 2, 2: 2, 3: 3, 4: 3, 5: 3, 6: 4, 7: 4, 8: 2, 9: 7, 10: 3, 11: 8, 12: 3, 13: 5, 14: 6, 15: 5, 16: 7, 17: 6, 18: 2, 34: 2, 35: 5, 36: 6, 37: 4, 38: 3, 39: 7, 40: 3 };
+const c565 = (c) => ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
+
 const VS_I = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 iP; layout(location=3) in vec3 iS; layout(location=4) in vec4 iC; layout(location=5) in float iR;
-uniform mat4 uVP; uniform vec3 uSun; out vec3 vC; out vec3 vR; out float vE; out vec3 vW;
+uniform mat4 uVP; uniform vec3 uSun; out vec3 vC; out vec3 vR; out float vE; out vec3 vW; out vec3 vP;
 mat3 rot(vec3 a,float t){ a=normalize(a); float s=sin(t),c=cos(t),q=1.-c;
  return mat3(q*a.x*a.x+c,q*a.x*a.y+a.z*s,q*a.z*a.x-a.y*s, q*a.x*a.y-a.z*s,q*a.y*a.y+c,q*a.y*a.z+a.x*s, q*a.z*a.x+a.y*s,q*a.y*a.z-a.x*s,q*a.z*a.z+c); }
 void main(){ float id=float(gl_InstanceID); mat3 R=mat3(1.); if(iR>0.) R=rot(vec3(sin(id*12.99),cos(id*78.23),.6+sin(id*3.7)),iR); else if(iR<0.){ float q=-iR, c=cos(q), s=sin(q); R=mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
- vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vR=iC.rgb; vC=iC.rgb*(.58+.42*max(dot(n,uSun),0.)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
+ vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vP=aP*iS*6.-aN*.02+20.; vR=iC.rgb; vC=iC.rgb*(.58+.42*max(dot(n,uSun),0.)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
 const FS_I = `#version 300 es
-precision highp float; in vec3 vC; in vec3 vR; in float vE; in vec3 vW;
+precision highp float; in vec3 vC; in vec3 vR; in float vE; in vec3 vW; in vec3 vP;
+float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; out vec4 o;
-void main(){ vec3 c=mix(vC*uTint,vR*1.25,vE);
+void main(){ vec3 c=mix(vC*uTint,vR*1.25,vE); if(uX<.5) c*=.9+.2*floor(H(floor(vP))*4.)/3.;
  if(uX>1.5){ o=vec4(vR*(1.05+.2*sin(uTime*7.)),.93); return; }
  if(uX>0.){ o=vec4(mix(vR,vec3(1.),.3)*(.85+.25*sin(uTime*6.)),.82); return; }
  c=mix(grade(c,shadowAt(vW+vec3(0.,.08,0.))),c,vE);
@@ -483,6 +492,12 @@ function css() {
   .eb-bh.die { animation:ebbhdie .6s ease-in forwards; } @keyframes ebbhdie { 0% { filter:brightness(1); } 55% { filter:brightness(3); transform-origin:center; } 100% { opacity:0; filter:brightness(4); } }
   /* Update-Ankündigung */
   .eb-updt { position:absolute; left:50%; top:132px; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 10px; border-radius:18px; max-width:calc(100% - 24px); box-sizing:border-box; animation:ebupin .5s cubic-bezier(.2,1.4,.4,1); box-shadow:0 0 0 1px rgba(178,107,255,.55), 0 10px 30px rgba(0,0,0,.4), 0 0 30px rgba(178,107,255,.25); }
+  .eb-drx { position:relative; width:58px; height:58px; border-radius:16px; border:0; cursor:pointer; color:#9adfff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font:800 11px var(--font); background:conic-gradient(#3fc6ff var(--p,0%), rgba(255,255,255,.08) 0); box-shadow:inset 0 0 0 3px rgba(10,14,22,.85); }
+  .eb-drx::before { content:''; position:absolute; inset:4px; border-radius:12px; background:#0e1622; z-index:0; } .eb-drx > * { position:relative; z-index:1; } .eb-drx .eb-ui { width:24px; height:24px; }
+  .eb-drx.full { color:#fff; animation:ebdrx 1s infinite; } .eb-drx.full::before { background:radial-gradient(circle, #1e5c86, #0e1622 70%); }
+  .eb-drx.on { color:#fff; background:conic-gradient(#ffd23a var(--p,0%), rgba(255,255,255,.08) 0); } .eb-drx.on::before { background:radial-gradient(circle, #7a4a10, #1a1206 70%); }
+  @keyframes ebdrx { 50% { box-shadow:inset 0 0 0 3px rgba(10,14,22,.85), 0 0 18px #3fc6ff; } }
+  .eb.mobile .eb-drx { width:50px; height:50px; }
   .eb-updt.out { animation:ebupout .35s forwards; } @keyframes ebupin { from { opacity:0; transform:translate(-50%,-14px) scale(.96); } } @keyframes ebupout { to { opacity:0; transform:translate(-50%,-10px); } }
   .eb-updt .ic { width:46px; height:46px; flex:none; border-radius:13px; background:radial-gradient(circle at 50% 50%, #2a1446, #0b0614); display:grid; place-items:center; } .eb-updt .ic .eb-bic { width:40px; height:40px; }
   .eb-updt small { display:block; font:850 11px var(--font); letter-spacing:1px; color:#c9a2ff; } .eb-updt b { display:block; font:900 16px var(--font); letter-spacing:.5px; }
@@ -776,7 +791,7 @@ export function erzbomber(fx, player) {
   // Upgrades je Bombe (ab 2.90): S.bup[k] = { dmg, rad } – Stufen gelten nur für diese Bombenart.
   // Alte Stände: jede schon freigeschaltete Bombe übernimmt einmalig die bisherigen gemeinsamen Stufen (nichts geht verloren).
   if (!S.bup) { S.bup = {}; S.up.dmg = S.up.dmg || 0; for (const k of Object.keys(S.bombs)) if (S.bombs[k]) S.bup[k] = { dmg: Math.max(S.up.dmg || 0, bBase(k)), rad: S.up.rad || 0 }; }
-  for (const b of BOMBS) if (S.bombs[b.k] && !S.bup[b.k]) S.bup[b.k] = { dmg: bBase(b.k), rad: 0 };
+  for (const b of BOMBS) if (S.bombs[b.k] && !S.bup[b.k]) S.bup[b.k] = { dmg: (S.uv || 0) >= 3 ? 0 : bBase(b.k), rad: 0 };
   // Umbau 2.91: 5 statt 9 Bomben, eine ausgerüstet, Nachladen/Lager je Bombe, Meisterschaft für goldene Skins, Herausforderungen.
   // Alles Gekaufte bleibt erhalten: alte Bomben gehen in ihre Nachfolger über (oder werden erstattet), Stufen werden zu Upgrades.
   if (!fresh0 && saved.bv !== 2) {
@@ -813,17 +828,28 @@ export function erzbomber(fx, player) {
     S.bv = 2; S.mig291 = { back, note };
   }
   for (const b of BOMBS) if (S.bup[b.k]) S.bup[b.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[b.k]);
+  if ((S.uv || 0) < 3) {   // 2.98: alte Stufen (bis 36/12/8/15) → neue 10-Stufen-Skala, Werte bleiben möglichst gleich
+    const cl = (v) => Math.max(0, Math.min(10, Math.round(v)));
+    for (const b of BOMBS) { const u = S.bup[b.k]; if (!u) continue;
+      u.dmg = cl(((u.dmg || 0) - bBase(b.k)) / ((DMG_TOP - bBase(b.k)) / 10)); u.rad = cl((u.rad || 0) / 1.2); u.rel = cl((u.rel || 0) / 0.8); }
+    if (S.up.bag) S.up.bag = cl(S.up.bag * 0.686);
+    S.uv = 3;
+  }
+  for (const b of BOMBS) { const u = S.bup[b.k]; if (u) for (const id in u) if (u[id] > 10) u[id] = 10; }   // Limit lässt sich nicht umgehen
+  for (const id in S.up) { const q = UPK[id]; if (q && S.up[id] > q.max) S.up[id] = q.max; }
+  S.drillE = Math.max(0, Math.min(1, +S.drillE || 0));
   S.mast = S.mast || {};
   if (!BOMBK[S.sel] || !S.bombs[S.sel]) S.sel = 'std';
   const U = (k) => UPK[k].val(S.up[k] || 0);
   const bKey = (t) => (BOMBK[t] ? t : t === 'shard' ? 'scatter' : 'std');
   const bLv = (k, u) => (S.bup[bKey(k)] || {})[u] || 0;
-  const UB = (k, u) => UPK[u].val(bLv(k, u));   // Wert eines Bomben-Upgrades für Bombe k
+  const UB = (k, u) => (u === 'dmg' ? UPK.dmg.val(dmgIn(bKey(k), bLv(k, 'dmg'))) : UPK[u].val(bLv(k, u)));   // Wert eines Bomben-Upgrades für Bombe k
+  const DX = (id) => DRILLX.find((q) => q.k === id).val(bLv('drill', id));
   const SP = (k) => BOMBK[k].sp.val(bLv(k, 'sp'));   // Wert des Spezial-Upgrades (Teilbomben, Bohrtiefe, …)
   const magOf = (k) => BTR.mag.val(bLv(k, 'mag'), BOMBK[k]);
   const UX = (k, id) => BOMBK[k].ups.find((q) => q.k === id).val(bLv(k, id));   // Upgrade-Wert einer Spezialbombe
-  const mechPow = (k) => { const bd = BOMBK[k]; let n = 0; for (const u of bd.ups) n += bLv(k, u.k); return UPK.dmg.val(bBase(k) + n * 1.2) * bd.dm * 1.15; };   // Kraft gegen hartes Gestein
-  const relOf = (k) => BTR.rel.val(bLv(k, 'rel'), BOMBK[k]) * (1 - U('eff'));
+  const mechPow = (k) => { const bd = BOMBK[k]; let n = 0; for (const u of bd.ups) n += bLv(k, u.k); return UPK.dmg.val(bBase(k) + n * 1.2 + bLv(k, 'dmg') * 1.1) * bd.dm * 1.15; };   // Kraft gegen hartes Gestein
+  const relOf = (k) => BTR.rel.val(bLv(k, 'rel'), BOMBK[k]) * (1 - U('eff')) * (k === 'drill' && R.drillRush > 0 ? 0.18 : 1);
   let mine = MINES[S.mine] || MINES[0];
 
   // ---------- Welt-Daten ----------
@@ -914,7 +940,7 @@ export function erzbomber(fx, player) {
   }
   function generate(seed) {
     T.fill(0);
-    const r = rng(seed), m = mine, s = seed & 0xffff;
+    const r = rng(seed), m = mine, s = seed & 0xffff, mi = MINES.indexOf(m);
     const hgt = new Int16Array(W * D);
     const base = Math.round(H * 0.62);
     const F = shapeSetup(m, r, base);
@@ -963,7 +989,8 @@ export function erzbomber(fx, player) {
         let x = 1 + ((r() * (W - 2)) | 0), z = 1 + ((r() * (D - 2)) | 0);
         for (let tr = 0; tr < 6 && r() > 0.3 + 0.7 * rich[x + z * W]; tr++) { x = 1 + ((r() * (W - 2)) | 0); z = 1 + ((r() * (D - 2)) | 0); }
         const hv = hgt[x + z * W], t = t0 + r() * (t1 - t0);
-        let y = Math.round(hv - 2 - (1 - t) * (hv - 6) * 0.8);   // t=1 knapp unter der Oberfläche, t=0 tief
+        let y = mi === 0 ? Math.round(hv - 2 - (1 - t) * (hv - 6) * 0.8)   // Mine 1: t=1 knapp unter der Oberfläche, t=0 tief
+          : Math.round(hv - 2 - (0.08 + (1 - t) * 0.62 + (r() - 0.5) * 0.12) * (hv - 6));   // ab Mine 2 (2.98): Schwerpunkt in der Mitte, nichts direkt unter der Oberfläche
         const n = len + ((r() * len) | 0);
         for (let j = 0; j < n; j++) {
           if (inb(x, y, z)) { const i = idx(x, y, z); if (host(T[i])) T[i] = o.id; }
@@ -980,9 +1007,10 @@ export function erzbomber(fx, player) {
         const o = cheap[v % 3 === 2 ? 1 : 0];
         let x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0);
         let y = hgt[x + z * W] - 1 - (r() < 0.6 ? 0 : 1);
+        const nestOk = mi === 0 || v % 3 === 0; if (mi > 0) y -= 2 + (v % 4);   // ab Mine 2: viel weniger und tiefere Nester
         const n = 5 + ((r() * 6) | 0);
         for (let j = 0; j < n; j++) {
-          if (inb(x, y, z)) { const i = idx(x, y, z); const t = T[i]; if (t === m.sub || t === m.stone || t === DEEP) T[i] = o.id; }
+          if (nestOk && inb(x, y, z)) { const i = idx(x, y, z); const t = T[i]; if (t === m.sub || t === m.stone || t === DEEP) T[i] = o.id; }
           const d = (r() * 5) | 0;
           if (d === 0) x++; else if (d === 1) x--; else if (d === 2) z++; else if (d === 3) z--; else if (r() < 0.5) y--;
           x = Math.max(1, Math.min(W - 2, x)); z = Math.max(1, Math.min(D - 2, z)); y = Math.max(2, Math.min(hgt[x + z * W] - 1, y));
@@ -1158,7 +1186,7 @@ precision mediump float; void main(){}`);
     return a && b ? 0 : 3 - (a + b + c);
   }
   const AOV = [0.52, 0.68, 0.84, 1];
-  function quad(d, s, u, v, u0, u1, v0, v1, col, L, glow) {
+  function quad(d, s, u, v, u0, u1, v0, v1, col, L, glow, tex = 0, c2 = 0) {
     if (nv + 4 >= VF.length / 5) grow();
     const base = nv;
     const cs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
@@ -1169,7 +1197,7 @@ precision mediump float; void main(){}`);
       VF[o] = p3[0]; VF[o + 1] = p3[1]; VF[o + 2] = p3[2];
       VF[o + d] += s > 0 ? 1 : 0; VF[o + u] += uf; VF[o + v] += vf;
       const b = o * 4 + 12;
-      VU[b] = col[0]; VU[b + 1] = col[1]; VU[b + 2] = col[2]; VU[b + 3] = Math.max(0, Math.min(255, lt * 227)); VU[b + 4] = glow * 255; VU[b + 5] = 0; VU[b + 6] = 0; VU[b + 7] = 0;
+      VU[b] = col[0]; VU[b + 1] = col[1]; VU[b + 2] = col[2]; VU[b + 3] = Math.max(0, Math.min(255, lt * 227)); VU[b + 4] = glow * 255; VU[b + 5] = c2 >> 8; VU[b + 6] = c2 & 255; VU[b + 7] = tex;
       nv++;
     }
     if (L[0] + L[2] > L[1] + L[3]) { IB[ni++] = base; IB[ni++] = base + 1; IB[ni++] = base + 2; IB[ni++] = base; IB[ni++] = base + 2; IB[ni++] = base + 3; }
@@ -1185,7 +1213,7 @@ precision mediump float; void main(){}`);
       const i = idx(x, y, z), t = T[i]; if (!t) continue;
       const B = BL[t];
       const dm = t === BED ? 0 : Math.max(0, Math.min(1, 1 - HP[i] / maxHP(t)));
-      const jf = (0.93 + hsh(x, y, z, 7) * 0.14) * (1 - 0.42 * dm);
+      const jf = (0.93 + mixH(x, y, z) * 0.13) * (1 - 0.42 * dm);
       const dep = SURF0[x + z * W] - y;
       const df = dep > 1 ? Math.max(0.5, 1 - (dep - 1) * 0.013) : 1;
       for (let f = 0; f < 6; f++) {
@@ -1202,7 +1230,7 @@ precision mediump float; void main(){}`);
         if (B.ore || t === CHEST) {
           const hostT = y < H * 0.3 ? (mine.deep || DEEP) : mine.stone;
           const hc = jit(BL[hostT].c, jf, tmpC2);
-          if (edge) { quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, 0); continue; }
+          if (edge) { quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, 0, TEXK[hostT] || 3); continue; }
           if (t === CHEST) {
             const wc = jit(B.c, jf, tmpC); quad(d, s, u, v, 0, 1, 0, 1, wc, Lq, 0);
             const gc = [255 * (1 - 0.3 * dm), 196 * (1 - 0.3 * dm), 58 * (1 - 0.3 * dm)];
@@ -1211,22 +1239,18 @@ precision mediump float; void main(){}`);
             continue;
           }
           const oc = jit(B.c, jf * (0.95 + hsh(x, y, z, 3) * 0.1), tmpC);
-          for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-            const isO = (a === 1 && b === 1) || hsh(x * 3 + a, y * 3 + b, z + f * 31, 11) < 0.42;
-            quad(d, s, u, v, a / 3, (a + 1) / 3, b / 3, (b + 1) / 3, isO ? oc : hc, Lq, isO ? B.ore.g : 0);
-          }
+          quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, B.ore.g, 128 + (TEXK[hostT] || 3), c565(oc));
           continue;
         }
         const c0 = jit(B.c, jf, tmpC);
         if (B.top) {
-          if (f === 2) { quad(d, s, u, v, 0, 1, 0, 1, jit(B.top, jf, tmpC2), Lq, B.glow); continue; }   // Deckel
+          if (f === 2) { quad(d, s, u, v, 0, 1, 0, 1, jit(B.top, jf, tmpC2), Lq, B.glow, 1); continue; }   // Deckel
           if (d !== 1) {   // Seite mit Gras-/Schnee-Rand oben
-            quad(d, s, u, v, 0, 1, 0, 0.72, c0, Lq, B.glow);
-            quad(d, s, u, v, 0, 1, 0.72, 1, jit(B.top, jf, tmpC2), Lq, B.glow);
+            quad(d, s, u, v, 0, 1, 0, 1, c0, Lq, B.glow, 64 + (TEXK[t] || 2), c565(jit(B.top, jf, tmpC2)));
             continue;
           }
         }
-        quad(d, s, u, v, 0, 1, 0, 1, c0, Lq, B.glow);
+        quad(d, s, u, v, 0, 1, 0, 1, c0, Lq, B.glow, TEXK[t] || 3);
       }
     }
     gl.bindVertexArray(ch.vao);
@@ -1500,6 +1524,25 @@ precision mediump float; void main(){}`);
     R.find = Object.assign(c, { t: 25, fx: c.x + 0.5 + Math.cos(a) * off, fz: c.z + 0.5 + Math.sin(a) * off });
     S.st.find = (S.st.find || 0) + 1; sTone(520, 0.3, 'sine', 0.1, 0, 780); toast('Truhenspürer aktiv – folge dem orangen Leuchtring.', 'find');
   }
+  // ---------- Bohrrausch (2.98): Energie sammeln → Bohrer wird zur Hochleistungsmaschine ----------
+  function drillCharge() {
+    if (R.drillRush > 0 || S.drillE >= 1) return;
+    S.drillE = Math.min(1, S.drillE + DX('dchg') / DRILL_NEED);
+    if (S.drillE >= 1) { toast('Bohrrausch bereit! Tippe auf den Blitz (Taste F).', 'bolt'); sTone(660, 0.15, 'sine', 0.08, 0, 1320); }
+  }
+  function drillRushStart() {
+    if (S.sel !== 'drill' || S.drillE < 1 || R.drillRush > 0) { if (S.sel === 'drill' && S.drillE < 1) toast(`Bohrrausch lädt noch: ${Math.floor(S.drillE * 100)} %`, 'bolt'); return; }
+    S.drillE = 0; R.drillRush = DX('ddur'); R.drillBonus = 0; R.ammo.drill = magOf('drill'); R.relT = 0;
+    S.st.drush = (S.st.drush || 0) + 1;
+    banner('BOHRRAUSCH!', `${Math.round(R.drillRush)} s Hochleistung: doppelt so schnell, breiterer Schacht, Bonus-Erze`, 'bolt');
+    sTone(120, 0.6, 'sawtooth', 0.09, 0, 520); sTone(240, 0.6, 'square', 0.05, 0.1, 900); R.shake = Math.max(R.shake, 0.8); ui.hot(); save();
+  }
+  function drillTick(dt) {
+    if (!(R.drillRush > 0)) return;
+    R.drillRush -= dt; R.drillHum = (R.drillHum || 0) - dt;
+    if (R.drillHum <= 0) { R.drillHum = 0.32; sTone(95 + Math.random() * 15, 0.28, 'sawtooth', 0.025); }
+    if (R.drillRush <= 0) { R.drillRush = 0; toast(`Bohrrausch vorbei · ${R.drillBonus || 0} Bonus-Erze`, 'bolt'); R.relT = 0; }
+  }
   function findTick(dt) {
     const f = R.find; if (!f) { if (findEl && findEl.style.display !== 'none') findEl.style.display = 'none'; return; }
     if (!findEl) { findEl = h('div.eb-find.eb-g', null, ic('find'), h('span')); root.append(findEl); }
@@ -1542,7 +1585,8 @@ precision mediump float; void main(){}`);
   function removeBlock(i, x, y, z, agg, deb, src) {
     const t = T[i]; T[i] = 0; HP[i] = 0; S.st.blocks++;
     const B = BL[t];
-    if (B.ore) { collect(B.ore, x, y, z, agg); R.oreLeft--; const k = srcKey(src), ms = S.mines[S.mine]; if (ms) { ms.by = ms.by || {}; ms.by[k] = (ms.by[k] || 0) + 1; } if (BOMBK[k] && !S.skins[k]) S.mast[k] = (S.mast[k] || 0) + 1; if (BOMBK[k] && isGold(k) && Math.random() < 0.08) collect(B.ore, x, y, z, agg); }   // goldener Skin: 8 % Bonus-Erz
+    if (src === 'drill') drillCharge();
+    if (B.ore) { collect(B.ore, x, y, z, agg); if (src === 'drill' && R.drillRush > 0 && Math.random() < DX('dbon')) { collect(B.ore, x, y, z, agg); R.drillBonus = (R.drillBonus || 0) + 1; } R.oreLeft--; const k = srcKey(src), ms = S.mines[S.mine]; if (ms) { ms.by = ms.by || {}; ms.by[k] = (ms.by[k] || 0) + 1; } if (BOMBK[k] && !S.skins[k]) S.mast[k] = (S.mast[k] || 0) + 1; if (BOMBK[k] && isGold(k) && Math.random() < 0.08) collect(B.ore, x, y, z, agg); }   // goldener Skin: 8 % Bonus-Erz
     { const ms = S.mines[S.mine]; if (ms && (ms.minY === undefined || y < ms.minY)) ms.minY = y; if (S.cust.length) chal('deep', y); }
     if (y <= 2) S.st.bottom = 1;
     else if (t === CHEST) { chest(x, y, z); S.st.chests = (S.st.chests || 0) + 1; chal('chest'); }
@@ -1607,8 +1651,8 @@ precision mediump float; void main(){}`);
   }
   // Goldener Skin: dezenter Goldstaub, der glitzernd langsam herabsinkt (kein Einfluss aufs Spiel)
   function goldSparkle(cx, cy, cz, Rr, gen) {
-    const n = Math.round((gen === 0 ? 12 + Rr * 2.6 : 4) * fxScale());
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = Math.random() * Rr * 0.9; part({ k: 5, x: cx + Math.cos(a) * d, y: cy + 0.5 + Math.random() * Rr * 0.6, z: cz + Math.sin(a) * d, vx: Math.cos(a) * (1 + Math.random() * 2), vy: 2.5 + Math.random() * 3.5, vz: Math.sin(a) * (1 + Math.random() * 2), s: 0.1 + Math.random() * 0.1, c: [1, 0.84 + Math.random() * 0.1, 0.38], e: 1, life: 2 + Math.random() * 1.5, t: 0, rot: Math.random() * 6, rs: 3, ph: Math.random() * 6 }); }
+    const n = Math.round((gen === 0 ? 22 + Rr * 4 : 6) * fxScale());   // 2.98: deutlich mehr Gold
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = Math.random() * Rr * 0.9; part({ k: 5, x: cx + Math.cos(a) * d, y: cy + 0.5 + Math.random() * Rr * 0.6, z: cz + Math.sin(a) * d, vx: Math.cos(a) * (1 + Math.random() * 2), vy: 2.5 + Math.random() * 3.5, vz: Math.sin(a) * (1 + Math.random() * 2), s: 0.1 + Math.random() * 0.1, c: [1, 0.84 + Math.random() * 0.1, 0.38], e: 1, life: 3.5 + Math.random() * 2, t: 0, rot: Math.random() * 6, rs: 3, ph: Math.random() * 6 }); }
     if (gen === 0) for (let i = 0; i < 2 + Rr * 0.4; i++) { const a = Math.random() * 6.283; part({ k: 3, x: cx, y: cy + 0.6, z: cz, vx: Math.cos(a) * (3 + Math.random() * 3), vy: 7 + Math.random() * 4, vz: Math.sin(a) * (3 + Math.random() * 3), s: 0.16, c: [1, 0.8, 0.3], e: 0.55, life: 0.9, t: 0, rot: Math.random() * 6, rs: 8 }); }
   }
   function runExplosions() {
@@ -1632,14 +1676,15 @@ precision mediump float; void main(){}`);
   }
   function bombStep(b, dt) {
     if (b.drill > 0) {
-      const sp = 34, step = Math.max(1, Math.ceil(sp * dt / 0.35));
+      const rush = R.drillRush > 0, sp = 34 * DX('dspd') * (rush ? 2.3 : 1), step = Math.max(1, Math.ceil(sp * dt / 0.35)), hw = rush ? 2 : 1;
       if (!b.dust) { b.dust = 1; for (let a = 0; a < 18 * fxScale(); a++) { const an = a / 18 * 6.283; part({ k: 2, x: b.x + Math.cos(an) * 1.6, y: b.y + 0.4, z: b.z + Math.sin(an) * 1.6, vx: Math.cos(an) * 3, vy: 1.5, vz: Math.sin(an) * 3, s: 0.5, c: [0.5, 0.45, 0.4], e: 0, life: 1, t: 0, rot: 0, rs: 1 }); } sTone(60, 0.9, 'sawtooth', 0.08, 0, 45); }
-      b.spin = (b.spin || 0) + dt * 30;
+      b.spin = (b.spin || 0) + dt * (rush ? 80 : 30);
       for (let s = 0; s < step; s++) {
         b.y -= sp * dt / step;
         const cx = Math.floor(b.x), cy = Math.floor(b.y), cz = Math.floor(b.z);
         if (cy <= 0 || getT(cx, cy, cz) === BED) { b.drill = 0; drillGalleries(b, cy + 1); return true; }
-        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) {
+        for (let a = -hw; a <= hw; a++) for (let c = -hw; c <= hw; c++) {
+          if (hw > 1 && Math.abs(a) === hw && Math.abs(c) === hw) continue;   // runder Schacht im Bohrrausch
           const x = cx + a, z = cz + c; if (!inb(x, cy, z)) continue;
           const i = idx(x, cy, z); if (T[i] && T[i] !== BED) { b.agg = b.agg || {}; removeBlock(i, x, cy, z, b.agg, Math.random() < 0.5, 'drill'); }
         }
@@ -1647,8 +1692,9 @@ precision mediump float; void main(){}`);
         if (Math.random() < 0.5) part({ k: 4, x: b.x, y: b.y + 0.5, z: b.z, vx: (Math.random() - 0.5) * 10, vy: 6 + Math.random() * 6, vz: (Math.random() - 0.5) * 10, s: 0.12, c: [1, 0.75, 0.3], e: 1, life: 0.5, t: 0, rot: 0, rs: 0 });
         if (b.drill <= 0) { drillGalleries(b, cy); return true; }
       }
-      if (Math.random() < 0.3) sTone(80 + Math.random() * 40, 0.06, 'square', 0.03);
-      R.shake = Math.max(R.shake, 0.3);
+      if (Math.random() < 0.3) sTone(rush ? 160 + Math.random() * 90 : 80 + Math.random() * 40, 0.06, rush ? 'sawtooth' : 'square', rush ? 0.045 : 0.03);
+      if (rush && Math.random() < 0.6) part({ k: 4, x: b.x + (Math.random() - 0.5) * 3, y: b.y + 0.4, z: b.z + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 12, vy: 5 + Math.random() * 7, vz: (Math.random() - 0.5) * 12, s: 0.16, c: [0.45, 0.9, 1], e: 1, life: 0.6, t: 0, rot: 0, rs: 0 });
+      R.shake = Math.max(R.shake, rush ? 0.6 : 0.3);
       return false;
     }
     b.vy -= (b.type === 'mega' ? 44 : 38) * dt;
@@ -1667,7 +1713,7 @@ precision mediump float; void main(){}`);
       }
       const fx = Math.floor(b.x), fy = Math.floor(b.y), fz = Math.floor(b.z);
       if (fy <= (b.cut === undefined ? CUT : b.cut) && solid(fx, fy, fz)) {
-        if (b.type === 'drill') { b.drill = SP('drill'); b.lastY = Math.floor(b.y); b.vx = b.vz = 0; return false; }
+        if (b.type === 'drill') { b.drill = SP('drill') * (R.drillRush > 0 ? 1.5 : 1); b.lastY = Math.floor(b.y); b.vx = b.vz = 0; return false; }
         b.x = px; b.y = py; b.z = pz; return true;
       }
     }
@@ -1915,69 +1961,51 @@ precision mediump float; void main(){}`);
   }
   const hex3 = (c) => rgb(c).map((q) => q / 255);
   const isGold = (k) => !!(S.skins[k] && S.skinOn[k]);
+  // 2.98: Pixel-Bomben – Voxel-Modelle aus js/erzbomben.js, gezeichnet mit dem Stadt-Shader (Licht, Schatten, Glanz).
+  R.meshQ = [];
+  const BMESH = { vao: null, idx: null };
+  function bombMeshInit() {
+    const m = bombMeshes(); BMESH.idx = m.idx; if (!PMg) PMg = prog(gl, VS_M, FS_M);
+    const vbo = gl.createBuffer(); BMESH.vao = gl.createVertexArray(); gl.bindVertexArray(BMESH.vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
+  }
   function drawBomb(b) {
-    const t = b.type, tm = R.time;
-    const goldS = isGold(srcKey(t));
-    const col = goldS ? [0.35, 0.22, 0.05] : BOMBK[t] ? hex3(BOMBK[t].col) : t === 'shard' ? hex3(BOMBK.scatter.col) : t === 'bomblet' ? hex3(BOMBK.cluster.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.25, 0.2];
-    const spin = (b.drill > 0 || b.seek) ? tm * 16 : b.wob + tm * 1.6;
-    const sp = -((spin % 6.283) + 0.001), sp2 = -(((spin + 0.785) % 6.283) + 0.001);
-    const cs = Math.cos(spin), sn = Math.sin(spin);
-    const x = b.x, y = b.y, z = b.z;
-    const off = (ox, oz) => [x + ox * cs - oz * sn, z + ox * sn + oz * cs];
-    // runder Körper: Scheiben übereinander, je zweimal (0° und 45°) gedreht
-    const ball = (cx, cy, cz, r, c, e = 0, n = 5) => {
-      for (let k = 0; k < n; k++) {
-        const yy = -r + (k + 0.5) * (2 * r / n), w = 2 * Math.sqrt(Math.max(0, r * r - yy * yy)) * 0.93, hh = 2 * r / n + 0.01;
-        const lit = 0.82 + 0.3 * (k / (n - 1));
-        box(cx, cy + yy, cz, w, hh, w, c[0] * lit, c[1] * lit, c[2] * lit, e, sp);
-        box(cx, cy + yy, cz, w, hh, w, c[0] * lit, c[1] * lit, c[2] * lit, e, sp2);
-      }
-    };
-    const cyl = (cx, cy, cz, r, hh, c, e = 0) => { box(cx, cy, cz, r * 1.8, hh, r * 1.8, c[0], c[1], c[2], e, sp); box(cx, cy, cz, r * 1.8, hh, r * 1.8, c[0], c[1], c[2], e, sp2); };
-    const spark = (cx, cy, cz, s2) => { const f = 0.7 + Math.random() * 0.45; box(cx, cy, cz, s2 * f, s2 * f, s2 * f, 1, 0.85, 0.35, 1); box(cx, cy, cz, s2 * 0.5 * f, s2 * 0.5 * f, s2 * 0.5 * f, 1, 1, 0.9, 1); };
-    const METAL = goldS ? [1, 0.86, 0.45] : [0.6, 0.63, 0.68], DARK = goldS ? [0.98, 0.74, 0.18] : [0.2, 0.21, 0.25];
-    const fuse = (r) => {   // Deckel + gebogene Lunte + Funke
-      cyl(x, y + r * 0.98, z, r * 0.3, r * 0.22, METAL);
-      const [fx, fz] = off(r * 0.1, 0); box(fx, y + r * 1.22, fz, r * 0.11, r * 0.3, r * 0.11, 0.55, 0.38, 0.2, 0);
-      const [gx, gz] = off(r * 0.24, 0); box(gx, y + r * 1.4, gz, r * 0.11, r * 0.16, r * 0.11, 0.55, 0.38, 0.2, 0);
-      spark(gx, y + r * 1.52, gz, r * 0.34);
-      if (Math.random() < 0.35) part({ k: 4, x: gx, y: y + r * 1.55, z: gz, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, s: 0.09, c: [1, 0.8, 0.35], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 });
-    };
-    const gloss = (r) => { const [hx, hz] = off(-r * 0.38, -r * 0.3); box(hx, y + r * 0.42, hz, r * 0.22, r * 0.14, r * 0.22, 0.9, 0.92, 0.96, 0.35); };
-    if (t === 'drill') {
-      cyl(x, y + 0.35, z, 0.42, 0.8, METAL); cyl(x, y + 0.78, z, 0.46, 0.14, [0.88, 0.24, 0.2], 0.1);
-      const cone = [[0.36, -0.12], [0.27, -0.32], [0.18, -0.5], [0.09, -0.66]];
-      cone.forEach(([r, yy], i) => cyl(x, y + yy, z, r, 0.2, i % 2 ? [0.45, 0.48, 0.52] : [0.75, 0.78, 0.82]));
-      for (let q = 0; q < 3; q++) { const a = q * 2.094; const [px, pz] = off(Math.cos(a) * 0.43, Math.sin(a) * 0.43); box(px, y + 0.35, pz, 0.08, 0.7, 0.08, 0.3, 0.32, 0.36, 0); }
-      cyl(x, y + 0.95, z, 0.16, 0.18, METAL); spark(x, y + 1.12, z, b.drill > 0 ? 0.3 : 0.2);
-    } else if (t === 'dyn') {
-      for (const [ox, oz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) { const [px, pz] = off(ox, oz); cyl(px, y, pz, 0.16, 1.15, [0.86, 0.18, 0.2], 0.05); box(px, y + 0.59, pz, 0.2, 0.05, 0.2, 0.95, 0.9, 0.8, 0); }
-      cyl(x, y + 0.18, z, 0.42, 0.13, [0.18, 0.14, 0.12]); cyl(x, y - 0.25, z, 0.42, 0.13, [0.18, 0.14, 0.12]);
-      box(x, y + 0.78, z, 0.06, 0.32, 0.06, 0.55, 0.38, 0.2, 0); spark(x, y + 0.98, z, 0.22);
-    } else if (t === 'napalm') {
-      cyl(x, y, z, 0.38, 1.05, [0.78, 0.27, 0.1]); cyl(x, y + 0.26, z, 0.4, 0.1, [0.14, 0.1, 0.08]); cyl(x, y - 0.26, z, 0.4, 0.1, [0.14, 0.1, 0.08]);
-      const [hx, hz] = off(0, -0.36); box(hx, y, hz, 0.22, 0.22, 0.04, 1, 0.82, 0.2, 0.6);
-      cyl(x, y + 0.6, z, 0.2, 0.14, METAL);
-      const fl = 0.8 + Math.random() * 0.4; box(x, y + 0.78, z, 0.3 * fl, 0.32 * fl, 0.3 * fl, 1, 0.5, 0.12, 1); box(x, y + 0.95, z, 0.18 * fl, 0.22 * fl, 0.18 * fl, 1, 0.85, 0.35, 1);
-      if (Math.random() < 0.5) part({ k: 1, x, y: y + 0.9, z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: (Math.random() - 0.5), s: 0.25, c: [1, 0.8, 0.3], e: 1, life: 0.4, t: 0, rot: Math.random() * 6, rs: 3 });
-    } else {
-      const r = t === 'mega' ? 1 : t === 'atom' ? 1.15 : t === 'cluster' ? 0.48 : t === 'shard' ? 0.32 : t === 'bomblet' ? 0.3 : t === 'rain' ? 0.42 : 0.55;
-      const body = t === 'atom' && !goldS ? [0.86, 0.9, 0.22] : DARK;
-      ball(x, y, z, r, body, 0, r > 0.8 ? 7 : 5);
-      if (t === 'atom') { cyl(x, y, z, r * 1.01, r * 0.16, [0.1, 0.1, 0.1]); cyl(x, y + r * 0.45, z, r * 0.88, r * 0.08, [0.1, 0.1, 0.1]); for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); box(px, y + r * 1.1, pz, a % 3.14 ? 0.08 : r * 0.7, r * 0.5, a % 3.14 ? r * 0.7 : 0.08, 0.25, 0.25, 0.27, 0); } }
-      else cyl(x, y, z, r * 1.02, r * 0.26, col, t === 'seeker' ? 0.6 + 0.4 * Math.sin(tm * 8) : 0.18);
-      if (t === 'mega') { for (let q = 0; q < 10; q++) { const a = q * 0.628; const [px, pz] = off(Math.cos(a) * r * 1.03, Math.sin(a) * r * 1.03); box(px, y, pz, 0.09, 0.09, 0.09, 0.95, 0.85, 0.5, 0.2); } cyl(x, y + r * 0.55, z, r * 0.86, r * 0.1, col, 0.15); }
-      if (t === 'cluster') for (let q = 0; q < 4; q++) { const a = q * 1.571 + tm * 2; const [px, pz] = [x + Math.cos(a) * 0.62, z + Math.sin(a) * 0.62]; ball(px, y - 0.12, pz, 0.2, DARK, 0, 3); box(px, y - 0.12, pz, 0.42, 0.07, 0.42, col[0], col[1], col[2], 0.3); }
-      if (t === 'scatter') for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 1.15, Math.sin(a) * r * 1.15); box(px, y, pz, 0.14, 0.14, 0.14, col[0], col[1], col[2], 1); }
-      if (t === 'seeker') { for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62); box(px, y + r * 0.85, pz, a % 3.14 ? 0.06 : r * 0.5, r * 0.45, a % 3.14 ? r * 0.5 : 0.06, 0.2, 0.22, 0.24, 0); } const [ex, ez] = off(0, -r * 0.95); box(ex, y + r * 0.15, ez, 0.16, 0.16, 0.06, col[0], col[1], col[2], 1); }
-      if (t !== 'atom') gloss(r);
-      if (t !== 'seeker' && t !== 'atom') fuse(r); else spark(x, y + r * 1.25, z, r * 0.25);
+    const t = b.type, bk = srcKey(t), md = BMESH.idx[t] ? t : 'std', bd = BOMBK[bk], goldS = isGold(bk), drilling = b.drill > 0;
+    const spin = drilling ? (b.spin || R.time * 16) : b.wob + R.time * 1.6, rush = bk === 'drill' && R.drillRush > 0;
+    const T = new Float32Array(bombTint(bk, bd ? hex3(bd.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.3, 0.2], goldS).flat());
+    const tilt = drilling ? 0 : Math.sin(b.wob + R.time * 2.3) * 0.12, SC = drilling ? 1.3 : t === 'shard' ? 1.35 : 1.6;   // aus der Spielkamera gut erkennbar
+    const M = m4.mul(m4.mul(m4.mul(m4.tr(b.x, b.y, b.z), m4.ry(spin)), m4.rx(tilt)), m4.sc(SC, SC, SC));
+    const glow = bd && bd.mech ? 0.6 + 0.4 * Math.sin(R.time * 6) : rush ? 0.9 : bk === 'drill' && drilling ? 0.35 : 0;
+    R.meshQ.push({ k: md, M, t: T, spec: goldS ? 1.6 : 0, rim: goldS ? [1, 0.78, 0.3] : [0, 0, 0], gl: glow });
+    const at = (x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
+    const tip = bombTip(md), px = 0.125 * SC, big = t === 'mega' ? 1.5 : t === 'shard' ? 0.8 : 1;
+    if (tip) {   // Pixel-Funke an der Lunte
+      const [x, y, z] = at(...tip), f = px * big * (Math.random() < 0.5 ? 2 : 3);
+      box(x, y, z, f, f, f, 1, 0.72, 0.2, 1); box(x, y, z, f * 1.4, f * 0.45, f * 0.45, 1, 0.95, 0.7, 1); box(x, y, z, f * 0.45, f * 1.4, f * 0.45, 1, 0.95, 0.7, 1);
+      if (Math.random() < 0.35) part({ k: 4, x, y, z, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, s: 0.09, c: [1, 0.8, 0.35], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 });
     }
+    const fy = bombFlame(md);
+    if (fy) {   // Pixel-Flamme am Kanister
+      const [x, y, z] = at(0, fy, 0), f = 0.8 + Math.random() * 0.4;
+      box(x, y, z, 0.42 * f, 0.34 * f, 0.42 * f, 1, 0.45, 0.1, 1); box(x, y + 0.28, z, 0.26 * f, 0.34 * f, 0.26 * f, 1, 0.82, 0.32, 1);
+      if (Math.random() < 0.5) part({ k: 1, x, y: y + 0.3, z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: (Math.random() - 0.5), s: 0.25, c: [1, 0.8, 0.3], e: 1, life: 0.4, t: 0, rot: Math.random() * 6, rs: 3 });
+    }
+    if (goldS && Math.random() < 0.6 * fxScale()) part({ k: 5, x: b.x + (Math.random() - 0.5) * 1.2, y: b.y + (Math.random() - 0.3) * 1.2, z: b.z + (Math.random() - 0.5) * 1.2, vx: 0, vy: 0.4, vz: 0, s: 0.12 + Math.random() * 0.1, c: [1, 0.86, 0.4], e: 1, life: 1.2 + Math.random(), t: 0, rot: Math.random() * 6, rs: 3, ph: Math.random() * 6 });   // goldene Glitzerspur
+    if (rush && Math.random() < 0.8 * fxScale()) { const a = Math.random() * 6.283; part({ k: 4, x: b.x + Math.cos(a) * 0.5, y: b.y - 0.3, z: b.z + Math.sin(a) * 0.5, vx: Math.cos(a) * 6, vy: 3 + Math.random() * 5, vz: Math.sin(a) * 6, s: 0.14, c: [0.4, 0.9, 1], e: 1, life: 0.5, t: 0, rot: 0, rs: 0 }); }
     // Rauchspur beim Fallen
-    if (!b.drill && !b.seek && b.vy < -4 && Math.random() < 0.4) part({ k: 2, x: x + (Math.random() - 0.5) * 0.2, y: y + 0.6, z: z + (Math.random() - 0.5) * 0.2, vx: 0, vy: 0.6, vz: 0, s: 0.18 + Math.random() * 0.12, c: [0.6, 0.6, 0.62], e: 0, life: 0.6 + Math.random() * 0.3, t: 0, rot: Math.random() * 6, rs: 1 });
-    if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && b.drill <= 0 && !b.seek) {
-      const ty = topVis(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 1.0 * Math.max(0.35, 1 - (b.y - ty) / 45) * (t === 'mega' ? 1.9 : t === 'atom' ? 2.2 : 1); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
+    if (!drilling && b.vy < -4 && Math.random() < 0.4) part({ k: 2, x: b.x + (Math.random() - 0.5) * 0.2, y: b.y + 0.6, z: b.z + (Math.random() - 0.5) * 0.2, vx: 0, vy: 0.6, vz: 0, s: 0.18 + Math.random() * 0.12, c: [0.6, 0.6, 0.62], e: 0, life: 0.6 + Math.random() * 0.3, t: 0, rot: Math.random() * 6, rs: 1 });
+    if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && !drilling) {
+      const ty = topVis(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 1.0 * Math.max(0.35, 1 - (b.y - ty) / 45) * (t === 'mega' ? 1.9 : 1); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
     }
+  }
+  function meshQDraw(fc, fogR) {
+    if (!R.meshQ.length || !PMg) { R.meshQ.length = 0; return; }
+    gl.useProgram(PMg.p);
+    gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, -99); gl.uniform1f(PMg.u.uPx, 0); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, fogR);
+    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, [1, 1, 1]); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); shadowUniforms(PMg);
+    gl.bindVertexArray(BMESH.vao);
+    for (const q of R.meshQ) { gl.uniform1f(PMg.u.uSpec, q.spec); gl.uniform3fv(PMg.u.uRimC, q.rim); gl.uniform1f(PMg.u.uGl, q.gl); gl.uniformMatrix4fv(PMg.u.uM, false, q.M); gl.uniform3fv(PMg.u.uT, q.t); gl.drawArrays(gl.TRIANGLES, BMESH.idx[q.k].o, BMESH.idx[q.k].n); }
+    gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0); gl.bindVertexArray(null); R.meshQ.length = 0;
   }
 
   // ---------- Kunden (ersetzen die alten Aufträge, die man endlos neu holen konnte) ----------
@@ -2297,6 +2325,7 @@ precision mediump float; void main(){}`);
     // unten Mitte: Bomben-Leiste
     const selName = h('b'), selInfo = h('small');
     const slots = h('div.eb-slots.eb-g');
+    const drxT = h('small'), drxB = h('button.eb-drx', { title: 'Bohrrausch (F)', on: { click: (e) => { e.stopPropagation(); drillRushStart(); } } }, ic('bolt'), drxT);
     const hot = h('div.eb-hot', null, h('div.eb-selname.eb-g', null, selName, selInfo), slots);
     let slotEls = {}, slotKey = '';
     // unten rechts: Power-ups
@@ -2352,7 +2381,10 @@ precision mediump float; void main(){}`);
       pw: () => { for (const p of PWS) { const n = S.pw[p.k] || 0; pwBtns[p.k].n.textContent = n; pwBtns[p.k].b.classList.toggle('zero', !n); pwBtns[p.k].b.classList.toggle('on', R.armed === p.k); } },
       hot: () => {
         const k = S.sel, bd = BOMBK[k], key = k + (isGold(k) ? 'g' : '');
-        if (key !== slotKey) { slotKey = key; slotEls = {}; const s2 = slotFor(bd); slotEls[k] = s2; slots.replaceChildren(s2.el, swapB); }
+        if (key !== slotKey) { slotKey = key; slotEls = {}; const s2 = slotFor(bd); slotEls[k] = s2; slots.replaceChildren(...(k === 'drill' ? [s2.el, drxB, swapB] : [s2.el, swapB])); }
+        if (k === 'drill') { const on = R.drillRush > 0, pc = on ? R.drillRush / DX('ddur') : S.drillE, st = on ? 'on' : S.drillE >= 1 ? 'full' : '';
+          drxB.style.setProperty('--p', (pc * 100).toFixed(1) + '%'); if (drxB.dataset.st !== st) { drxB.dataset.st = st; drxB.className = 'eb-drx' + (st ? ' ' + st : ''); }
+          const tx = on ? Math.ceil(R.drillRush) + ' s' : Math.floor(S.drillE * 100) + ' %'; if (drxT.textContent !== tx) drxT.textContent = tx; }
         const s2 = slotEls[k], mag = magOf(k), a = Math.floor(ammoOf(k)), rt = relOf(k);
         let p = 0, txt = '';
         if (a < 1) { p = (1 - R.relT / rt) * 100; txt = Math.ceil(rt - R.relT); }
@@ -2429,15 +2461,17 @@ precision mediump float; void main(){}`);
   // dann allgemeine und Zonen-Upgrades. Ein Eintrag: { id, n, d, ic, c, l, max, cost, cur, nxt, open, mine, buy }
   function upgradeItems() {
     const k = S.sel, bd = BOMBK[k], f = bCostF(k) * 1.12, out = [];   // 2.95: Waffen stärker → Upgrades ~12 % teurer
-    const tr = (id, o) => { const l = bLv(k, id); return Object.assign({ id, grp: 'b', l, open: true, buy: () => { S.bup[k] = S.bup[k] || {}; S.bup[k][id] = l + 1; if (id === 'mag') R.ammo[k] = Math.min(magOf(k), ammoOf(k) + 1); } }, o(l)); };
-    if (bd.ups) {   // Spezialbombe: eigener Upgrade-Baum, Preise passend zum späten Spiel
-      for (const u of bd.ups) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: bd.col, max: u.max, cost: nice(bd.unlock / 1.13 * 0.08 * Math.pow(3, l)), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
-      for (const id of ['rel', 'mag']) { const t = BTR[id]; out.push(tr(id, (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: nice(t.cost(l) * bd.unlock / 12000), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
-    }
-    if (!bd.ups) for (const u of UPS.filter((q) => q.bomb)) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: u.c, max: u.max, cost: nice(upCost(u, l) * f), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)) })));
-    if (!bd.ups) for (const id of ['rel', 'mag']) { const t = BTR[id]; out.push(tr(id, (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: nice(t.cost(l) * f), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
-    const sp = bd.sp; if (sp) out.push(tr('sp', (l) => ({ n: sp.n, d: sp.d, ic: sp.ic, c: bd.col, max: sp.max, cost: nice(BTR.sp.cost(l) * f), cur: sp.fmt(sp.val(l)), nxt: sp.fmt(sp.val(l + 1)), spc: true })));
-    const gen = (u, grp) => { const l = S.up[u.k] || 0; return { id: u.k, grp, n: u.n, d: u.d, ic: u.ic, c: u.c, l, max: u.max, cost: upCost(u, l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), open: upOpen(u, S.unl), mine: u.mine, buy: () => { S.up[u.k] = l + 1; if (u.k === 'auto') { S.autoOn = true; ui.auto(); } } }; };
+    const tr = (id, o) => { const l = bLv(k, id), it = o(l); return Object.assign({ id, grp: 'b', l, open: true, buy: () => { if (bLv(k, id) >= Math.min(10, it.max)) return; S.bup[k] = S.bup[k] || {}; S.bup[k][id] = l + 1; if (id === 'mag') R.ammo[k] = Math.min(magOf(k), ammoOf(k) + 1); } }, it); };
+    const dm = (l) => UPK.dmg.fmt(UPK.dmg.val(dmgIn(k, l)) * (bd.dm || 1));
+    // Die drei wichtigsten Upgrades zuerst – für jede Bombe: Sprengkraft, Explosionsradius (bzw. Reichweite), Cooldown
+    out.push(tr('dmg', (l) => ({ n: 'Sprengkraft', d: bd.mech ? 'Mehr Kraft gegen hartes Gestein.' : UPK.dmg.d, ic: 'blast', c: '#ff5a3c', max: 10, cost: bUpCost(k, 'dmg', l), cur: bd.mech ? '×' + (UPK.dmg.val(bBase(k) + l * 1.1) / UPK.dmg.val(bBase(k))).toFixed(2).replace('.', ',') : dm(l), nxt: bd.mech ? '×' + (UPK.dmg.val(bBase(k) + (l + 1) * 1.1) / UPK.dmg.val(bBase(k))).toFixed(2).replace('.', ',') : dm(l + 1) })));
+    if (!bd.ups) out.push(tr('rad', (l) => ({ n: UPK.rad.n, d: UPK.rad.d, ic: 'ring', c: UPK.rad.c, max: 10, cost: bUpCost(k, 'rad', l), cur: UPK.rad.fmt(UPK.rad.val(l)), nxt: UPK.rad.fmt(UPK.rad.val(l + 1)) })));
+    out.push(tr('rel', (l) => { const t = BTR.rel; return { n: t.n, d: t.d, ic: t.ic, c: t.c, max: 10, cost: bUpCost(k, 'rel', l), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }; }));
+    if (bd.ups) for (const u of bd.ups) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: bd.col, max: Math.min(10, u.max), cost: bUpCost(k, 'x', l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
+    { const t = BTR.mag; out.push(tr('mag', (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: bUpCost(k, 'mag', l), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
+    const sp = bd.sp; if (sp) out.push(tr('sp', (l) => ({ n: sp.n, d: sp.d, ic: sp.ic, c: bd.col, max: sp.max, cost: bUpCost(k, 'sp', l), cur: sp.fmt(sp.val(l)), nxt: sp.fmt(sp.val(l + 1)), spc: true })));
+    if (k === 'drill') for (const u of DRILLX) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: '#5ad1ff', max: u.max, cost: bUpCost(k, 'dx', l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
+    const gen = (u, grp) => { const l = S.up[u.k] || 0; return { id: u.k, grp, n: u.n, d: u.d, ic: u.ic, c: u.c, l, max: u.max, cost: upCost(u, l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), open: upOpen(u, S.unl), mine: u.mine, buy: () => { if ((S.up[u.k] || 0) >= u.max) return; S.up[u.k] = l + 1; if (u.k === 'auto') { S.autoOn = true; ui.auto(); } } }; };
     for (const u of UPS.filter((q) => !q.bomb && !q.mine)) out.push(gen(u, 'g'));
     for (const u of UPS.filter((q) => q.mine)) out.push(gen(u, 'z'));
     return out;
@@ -2481,7 +2515,7 @@ precision mediump float; void main(){}`);
         h('div', null, h('small', { text: 'Krater' }), (bd.k === 'scatter' ? `${SP('scatter')}× ` + (UB('scatter', 'rad') * 0.8).toFixed(1) : rr.toFixed(1)).replace('.', ',') + (sy < 1 ? ' flach' : '')),
         h('div', null, h('small', { text: 'Nachladen' }), rt.toFixed(1).replace('.', ',') + ' s' + (mg > 1 ? ` · ${mg}×` : '')));
       let act;
-      if (!own) act = mineOk ? buyBtn(bd.unlock, S.money >= bd.unlock, () => { S.bombs[bd.k] = 1; S.bup[bd.k] = Object.assign({ dmg: bBase(bd.k), rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[bd.k]); R.ammo[bd.k] = magOf(bd.k); equip(bd.k); toast(`${bd.n} freigeschaltet und ausgerüstet!`, 'bomb'); }, 'Freischalten')
+      if (!own) act = mineOk ? buyBtn(bd.unlock, S.money >= bd.unlock, () => { S.bombs[bd.k] = 1; S.bup[bd.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[bd.k]); R.ammo[bd.k] = magOf(bd.k); equip(bd.k); toast(`${bd.n} freigeschaltet und ausgerüstet!`, 'bomb'); }, 'Freischalten')
         : h('button.eb-btn', { disabled: true }, ic('lock'), h('span', { text: MINES[bd.mine].n }));
       else {
         const selB = cur ? h('button.eb-btn.line', { disabled: true }, ic('ok'), h('span', { text: 'Ausgerüstet' })) : h('button.eb-btn.green', { text: 'Ausrüsten', on: { click: () => { equip(bd.k); re(); } } });
@@ -2748,6 +2782,7 @@ precision mediump float; void main(){}`);
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     const k = (e.key || '').toUpperCase(), pk = PWS.find((p) => p.key === k);
     if (pk) usePw(pk.k);
+    else if (k === 'F') drillRushStart();
     else if (k === 'B') openShop('bombs');
     else if (k === 'V') sell(false);
     else if (k === 'C') camReset();
@@ -2776,7 +2811,7 @@ precision mediump float; void main(){}`);
     render();
   }
   function tick(dt) {
-    R.time += dt; R.dt = dt;
+    R.time += dt; R.dt = dt; drillTick(dt);
     // Nachladen
     { const k = S.sel, mag = magOf(k); if (ammoOf(k) < mag) { R.relT += dt; if (R.relT >= relOf(k)) { R.relT = 0; R.ammo[k] = Math.min(mag, R.ammo[k] + 1); } } else R.relT = 0; }
     ui.hot(); ui.tick(dt); ui.pwTick();
@@ -2893,6 +2928,7 @@ precision mediump float; void main(){}`);
       gl.bindVertexArray(INST.vao); gl.bindBuffer(gl.ARRAY_BUFFER, INST.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, IDATA.subarray(0, icount * IS));
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
+    meshQDraw(fc, fogR);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -2916,25 +2952,30 @@ precision mediump float; void main(){}`);
   }
 
   // ---------- Stadt (2.95): rein optische Umgebung um das Grundstück ----------
-  // Modelle kommen aus Blender (img/erz/stadt.bin.gz, Skript tools/city_blend.py): Vertexfarben-Dreiecke, int16-Positionen (/64),
+  // Modelle sind Voxel-Bauten (img/erz/stadt.bin.gz, Skript tools/city_voxel.py): Vertexfarben-Dreiecke, int16-Positionen (/64),
   // int8-Normalen, RGBA (A: 255 normal, 254 leuchtend, 1–4 = Färbung im Spiel). Statische Stadt = ein Puffer je Mine,
   // Autos/Menschen = Einzelteile mit eigener Matrix (Gliedmaßen schwingen beim Laufen).
   // Gameplay bleibt unverändert: Würfe treffen nur das Grundstück, nichts in der Stadt ist abbaubar.
   const VS_M = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
-uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG;
-out vec3 vC; out vec3 vW; out float vE; out vec3 vN;
-void main(){ vec4 w=uM*vec4(aP/64.,1.); vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
- if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; }
+uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl;
+out vec3 vC; out vec3 vW; out float vE; out vec3 vN; out vec3 vP;
+void main(){ vec4 w=uM*vec4(aP/64.,1.); vP=aP/64.-aN*.03; vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
+ if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; }
  float ao=mix(clamp(.62+.38*(w.y-uG)/2.2,.62,1.),1.,clamp(n.y,0.,1.)); float l=.74+.34*max(dot(n,uSun),0.)+.06*max(n.y,0.)-.08*max(-n.y,0.);
  vC=mix(b*l*ao,b*1.15,vE); vW=w.xyz; gl_Position=uVP*w; }`;
   const FS_M = `#version 300 es
-precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN;
+precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN; in vec3 vP; uniform float uPx;
+float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
-uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; out vec4 o;
+uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform vec3 uRimC; out vec4 o;
 void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
- vec3 c=mix(vC,vC*uTint,.35); float nd=dot(normalize(vN),uSun), sh=nd>.02?shadowAt(vW+normalize(vN)*.08):0.;
- c=mix(grade(c,nd>.02?mix(.32,1.,sh):.55),c,vE); float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
+ vec3 c=mix(vC,vC*uTint,.35);
+ if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02?shadowAt(vW+normalize(vN)*.08):0.;
+ c=mix(grade(c,nd>.02?mix(.32,1.,sh):.55),c,vE);
+ if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh), rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
+  c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
+ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
   const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null };
   let PMg = null;
   const m4 = {
@@ -2954,7 +2995,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       const dv = new DataView(ab); if (dv.getUint32(0, true) !== 0x4d5a5245) return;   // 'ERZM'
       const jl = dv.getUint32(4, true); CITY.idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl)));
       CITY.raw = new Uint8Array(ab, 8 + jl);
-      PMg = prog(gl, VS_M, FS_M);
+      if (!PMg) PMg = prog(gl, VS_M, FS_M);
       CITY.vbo = gl.createBuffer(); CITY.vao = gl.createVertexArray(); gl.bindVertexArray(CITY.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, CITY.raw, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
       CITY.ok = true; cityBuild();
@@ -2997,19 +3038,22 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       for (const [px, pz] of [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]) { const wx = px * sx * c0 + pz * sz * s0 + x, wz = -px * sx * s0 + pz * sz * c0 + z; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
       return { k, x0, z0, x1, z1, y0: y + b[1] * sy, y1: y + b[4] * sy };
     };
-    const isPlant = (k) => /^(tree|bush)/.test(k);
+    const isPlant = (k) => /^(tree|bush|flower)/.test(k);
     const hits = (a, b, m = -0.15) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > m && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > m && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
     const zoneOk = (f) => {   // liegt die Grundfläche in einer Fahrbahn oder Laufspur?
       const near = Math.max(0, -f.x1, f.x0 - W, -f.z1, f.z0 - D), far = Math.max(-f.x0, f.x1 - W, -f.z0, f.z1 - D);
       return !NOGO.some(([lo, hi]) => near < hi && far > lo);
     };
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
-      if (!CITY.idx[k]) return false; const f = footOf(k, x, y, z, yaw, sx, sy, sz);
+      if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
+      if (isPlant(k)) { yaw = Math.round(yaw / 1.5708) * 1.5708; sx = sy = sz = 1; }   // Pflanzen: nur Vierteldrehungen, Größe über eigene Modelle
+      const f = footOf(k, x, y, z, yaw, sx, sy, sz);
       if (!zoneOk(f)) return false;
       for (const g of CITY.foot) if (hits(f, g) && !(plantsMayTouch && isPlant(g.k) && isPlant(k))) return false;
       place(k, x, y, z, yaw, sx, sy, sz); return true;
     };
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
+      x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;   // alles sitzt im Würfelraster
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
       CITY.foot.push(footOf(k, x, y, z, yaw, sx, sy, sz));
       const i16 = new Int16Array(dst.buffer), i8 = new Int8Array(dst.buffer), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -3048,16 +3092,16 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
         for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5]]) quad(cx + a, gy + 0.01, cz + b, cx + c, cz + d, LINE, 0.04);
         place('hoop', cx - 7.6, gy, cz, Math.PI / 2); place('hoop', cx + 7.6, gy, cz, -Math.PI / 2);
         for (let k = 0; k < 4; k++) place('bench', cx - 4.5 + k * 3, gy, cz + 6.5, Math.PI);
-        for (let k = 0; k < 5; k++) placeFree('tree_r', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
+        for (let k = 0; k < 5; k++) placeFree(k % 2 ? 'tree_s' : 'tree_s2', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
       } else if (ci === 2) {   // Parkplatz mit geparkten Autos
         quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [74, 77, 84], 0.06);
         for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.5, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.5, LINE, 0.03); }
-        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van'][Math.floor(hsh(k + sgn * 7) * 3)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
+        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van', 'car_hatch', 'car_truck'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
       } else {   // Park mit Brunnen
         quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [124, 200, 84], 0.06); quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
         quad(cx - 4, gy + 0.005, cz - 4, cx + 4, cz + 4, [214, 204, 178], 0.04); place('fountain', cx, gy + 0.04, cz, 0);
-        for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_r', 'tree_o', 'bush'][k % 3], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
         place('bench', cx + 4.6, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 4.6, gy + 0.01, cz, Math.PI / 2); place('lamp', cx + 4.4, gy, cz + 4.4, 0); place('lamp', cx - 4.4, gy, cz - 4.4, Math.PI);
+        for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
       }
     });
     for (let i = 0; i < 26; i++) {   // Umland: Felder hinter der Stadt
@@ -3065,30 +3109,30 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       const c = [[132, 196, 84], [200, 186, 98], [150, 196, 90], [176, 150, 96]][i % 4], sz = 10 + hsh(i) * 12;
       quad(cx - sz, gy - 0.5, cz - sz * 0.7, cx + sz, cz + sz * 0.7, c, 0.42);
     }
-    const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_r', 'bush'];   // Waldgürtel rund um die Stadt
-    for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 5], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
+    const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_g', 'tree_p', 'tree_r', 'tree_a', 'bush'];   // Waldgürtel rund um die Stadt
+    for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 8], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
     for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
       const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z);
-      place('turbine', x, gy - 0.1, z, yaw); CITY.rotors.push({ x: x + Math.sin(yaw) * 1.55, y: gy - 0.1 + 28.4, z: z + Math.cos(yaw) * 1.55, yaw, ph: i * 1.3 });
+      place('turbine', x, gy - 0.1, z, yaw); CITY.rotors.push({ x: x + Math.sin(yaw) * 1.7, y: gy - 0.1 + 28.25, z: z + Math.cos(yaw) * 1.7, yaw, ph: i * 1.3 });
     }
 
     for (let s = 0, L = ringLen(7); s < L; s += 3) { const [x, z, tx, tz] = ringPos(7, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, LINE, 0.03); }
     for (let i = 0; i < 7; i++) quad(W / 2 - 3.6 + i * 1.2, gy, D + 3.2, W / 2 - 3.0 + i * 1.2, D + 10.8, LINE, 0.03);   // Zebrastreifen vor dem Laden
     // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
-    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_blue', 'f_ora', 'f_yel', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
-    const BACK = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'b_tower', 'b_apart2'];
+    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_pink', 'b_town2', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
+    const BACK = ['f_blue', 'f_yel', 'f_pur', 'f_red', 'f_pink', 'b_tower', 'b_apart2', 'b_tower'];
     const sides = [{ yaw: 0, len: W, pos: (u, d) => [u, -d] }, { yaw: Math.PI, len: W, pos: (u, d) => [W - u, D + d] }, { yaw: Math.PI / 2, len: D, pos: (u, d) => [-d, D - u] }, { yaw: -Math.PI / 2, len: D, pos: (u, d) => [W + d, u] }];
     const wOf = (k) => { const b = CITY.idx[k].b; return b[3] - b[0]; };
     // Sondergebäude der vorderen Reihe: Seite 1 = Laden (Story) + Pommes, 0 = Klinik, 2 = Burger + Apotheke, 3 = Baustelle
     const SPEC = [[['b_hosp', 0.5]], [['shop', 0.5], ['b_fries', 0.82]], [['b_burger', 0.3], ['b_drug', 0.72]], [['site', 0.5]]];
-    let hi = 0;
+    let hi = 0, last = '';
     sides.forEach((sd, si) => {
       for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
         const d0 = row ? Z.row2 : Z.front; let u = -8;
         const spec = row ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
         while (u < sd.len + 8) {
           if (u + 12 > sd.len + 12 && !spec.some((q) => !q.done)) break;   // nicht in die Ecken (dort liegen Parks/Plätze)
-          let k = row ? BACK[Math.floor(hsh(++hi) * BACK.length)] : BLD[Math.floor(hsh(++hi) * BLD.length)];
+          const LS = row ? BACK : BLD; let k = LS[Math.floor(hsh(++hi) * LS.length)]; if (k === last) k = LS[(LS.indexOf(k) + 1) % LS.length]; last = k;   // nie zweimal dasselbe Haus nebeneinander
           const w = wOf(k);
           const sp = spec.find((q) => !q.done && u + w > q.c - q.w / 2 - 1 && u < q.c + q.w / 2 + 1);
           if (sp) {
@@ -3104,7 +3148,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
             } else place(sp.k, sx, gy, sz, sd.yaw);
             u = sp.c + sp.w / 2 + 1.5; continue;
           }
-          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw, 1, row ? 1 + hsh(hi + 2) * 0.5 : 1, 1);
+          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw);
           if (!row) {   // Vorgarten: Weg zur Tür und Büsche
             const [p0x, p0z] = sd.pos(u + w / 2 - 0.9, Z.walk), [p1x, p1z] = sd.pos(u + w / 2 + 0.9, Z.front);
             quad(Math.min(p0x, p1x), gy, Math.min(p0z, p1z), Math.max(p0x, p1x), Math.max(p0z, p1z), [214, 204, 178], 0.03);
@@ -3124,13 +3168,17 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
         const [lx, lz] = sd.pos(u, 14.0); placeFree('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
         const r = hsh(u * 3 + si);
         if (Math.abs(u + 5 - door) > 2.5) { const [bx, bz] = sd.pos(u + 5, 14.8); placeFree(r < 0.3 ? 'bench' : r < 0.5 ? 'bin' : r < 0.62 ? 'hydrant' : 'planter', bx, gy + 0.1, bz, sd.yaw + Math.PI); }
-        if (Math.abs(u + 8 - door) > 2.5) { const [tx, tz] = sd.pos(u + 8, 14.85); if (placeFree(hsh(u + si) < 0.5 ? 'tree_r' : 'tree_o', tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
+        if (Math.abs(u + 8 - door) > 2.5) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
       }
       const [gx, gz] = sd.pos(-6, 14.0); placeFree('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
       for (let u = -6; u < sd.len + 6; u += 4.5) {   // Hinterhöfe zwischen den Häuserreihen
-        if (hsh(u * 1.7 + si * 13) < 0.6) { const [hx, hz] = sd.pos(u, Z.front + 13.5 + hsh(u + si) * 1.4); placeFree(['tree_r', 'tree_o', 'bush', 'tree_p'][Math.floor(hsh(u * 3.1) * 4)], hx, gy, hz, hsh(u) * 6, 0.8, 0.9 + hsh(u + 6) * 0.4, 0.8); }
+        if (hsh(u * 1.7 + si * 13) < 0.6) { const [hx, hz] = sd.pos(u, Z.front + 13.5 + hsh(u + si) * 1.4); placeFree(['tree_b', 'tree_s2', 'bush', 'tree_p', 'tree_k'][Math.floor(hsh(u * 3.1) * 5)], hx, gy, hz, hsh(u) * 6, 0.8, 0.9 + hsh(u + 6) * 0.4, 0.8); }
       }
     });
+    for (let i = 0, n = MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
+      const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
+    }
+    CITY.clouds = []; for (let i = 0; i < 14; i++) CITY.clouds.push({ k: 'cloud' + (1 + i % 3), a: i / 14 * 6.283 + hsh(i) * 0.3, r: Math.max(W, D) / 2 + 95 + hsh(i * 2.2) * 70, y: 26 + hsh(i * 5.1) * 26, s: 1 + hsh(i * 3.9) * 0.9 });
     const all = new Uint8Array(nv * 16); let off = 0; for (const a of out) { all.set(a, off); off += a.length; }
     if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
     gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
@@ -3151,10 +3199,11 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96,
       tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)], x: 0, z: 0, yaw: 0, wave: 0 };
   }
+  const carKind = (i) => (i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : { k: i === 6 ? 'car_truck' : cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC) });
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
-    for (let i = 0, n = mob ? 5 : 8; i < n; i++) { const lane = i % 2, o = lane ? 9 : 5; CITY.cars.push({ o, s: ringLen(o) * i / n + Math.random() * 6, dir: lane ? -1 : 1, v: 7, vmax: 6 + Math.random() * 4, k: cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC), x: 0, z: 0, yaw: 0 }); }
+    for (let i = 0, n = mob ? 5 : 8; i < n; i++) { const lane = i % 2, o = lane ? 9 : 5; CITY.cars.push({ o, s: ringLen(o) * i / n + Math.random() * 6, dir: lane ? -1 : 1, v: 7, vmax: 6 + Math.random() * 4, ...carKind(i), x: 0, z: 0, yaw: 0 }); }
     for (let i = 0, n = mob ? 9 : 16; i < n; i++) { const ring = i % 3 ? 1 : 0; CITY.peds.push(newPed(ring, ringLen(ring ? 12.5 : 1.5) * Math.random())); }
     for (const w of CITY.walk) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
     CITY.walk = [];
@@ -3239,20 +3288,20 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
   }
   const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
   function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
-    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) cityPart('shadow', m4.mul(m4.tr(p.x, CITY.G + 0.12, p.z), m4.sc(0.75 * k.w, 1, 0.75 * k.w)));
+    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) cityPart('shadow', m4.mul(m4.tr(p.x, CITY.G + 0.12, p.z), m4.sc(0.6 * k.w, 1, 0.5 * k.w)));
     const sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * 0.6, bob = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * 0.04;
     const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + 0.1 + bob, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h));
-    const T4 = new Float32Array(k.tint.flat()), sw2 = k.suit ? 0.21 : k.body === 'p_torso_broad' ? 0.25 : 0.2;
+    const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : 'p_leg', arm = k.suit ? 'p_arm_suit' : 'p_arm';
-    cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.1, 0.88, 0), m4.rx(sw))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.1, 0.88, 0), m4.rx(-sw))));
+    cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.125, 0.875, 0), m4.rx(sw))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.125, 0.875, 0), m4.rx(-sw))));
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(root, m4.tr(0, 0.86, 0)));
     const wave = p.wave > 0 ? -2.6 + Math.sin(p.t * 14) * 0.4 : 0, carry = k.box ? -1.2 : 0;
-    cityPart(arm, m4.mul(root, m4.mul(m4.tr(-sw2, 1.44, 0), m4.rx(carry || -sw))));
-    cityPart(arm, m4.mul(root, m4.mul(m4.mul(m4.tr(sw2, 1.44, 0), m4.rx(carry || wave || sw)), m4.ry(0))));
-    const head = m4.mul(root, m4.mul(m4.tr(0, 1.5, 0), m4.ry(p.look || 0)));
+    cityPart(arm, m4.mul(root, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(carry || -sw))));
+    cityPart(arm, m4.mul(root, m4.mul(m4.tr(sr, 1.5, 0), m4.rx(carry || wave || sw))));
+    const head = m4.mul(root, m4.mul(m4.tr(0, 1.625, 0), m4.ry(p.look || 0)));
     cityPart('p_head', head); if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
     for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : m4.mul(root, m4.tr(0, 0.86, 0)));
-    if (k.bag) cityPart('p_bag', m4.mul(root, m4.mul(m4.tr(sw2 + 0.04, 1.44, 0), m4.rx(sw * 0.5))));
+    if (k.bag) cityPart('p_bag', m4.mul(root, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
   }
   const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
@@ -3261,17 +3310,19 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
     if (!CITY.ok || !CITY.st || !CITY.st.n) return;
     gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
-    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg);
-    gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
-    gl.bindVertexArray(CITY.vao);
+    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
+    gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
+    gl.bindVertexArray(CITY.vao); gl.uniform1f(PMg.u.uPx, 0);
+    const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
+    if (!MOBILE || cam.pitch < 0.5) for (const c of CITY.clouds || []) { const a = c.a + R.time * 0.0035; cityPart(c.k, m4.mul(m4.mul(m4.tr(W / 2 + Math.cos(a) * c.r, CITY.G + c.y, D / 2 + Math.sin(a) * c.r), m4.ry(Math.round(a / 1.5708) * 1.5708)), m4.sc(c.s, c.s, c.s)), cloudT); }   // Voxel-Wolken ziehen langsam um die Stadt
+    gl.uniform1f(PMg.u.uPx, 8);
     for (const c of CITY.parked || []) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.rz(performance.now() / 1000 * 0.9 + r.ph)));
     for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
     for (const p of CITY.peds) { if (p.st === 'inside') continue; p.ph += (p.v * 4.2) * (R.dt || 0.016); drawPerson(p, p); }
     for (const w of CITY.walk) { w.v = w.sp; w.ph = (w.ph || 0) + w.sp * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, w.who === 'x' ? MRXK : JOELK, { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
-      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(-4.0, 0.45, -0.95), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
-      cityPart('bin', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.tr(-4.0, 0, -0.95), m4.sc(1.5, 0.48, 1.5))));   // kleiner Sockel
+      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(4.25, 0.5, -1.25), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
     }
     gl.bindVertexArray(null);
   }
@@ -3286,6 +3337,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
 
   // ---------- Start ----------
   loadMine(fresh0);
+  bombMeshInit();
   cityLoad();
   ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
   if (resized) setTimeout(() => toast('Die Minen sind jetzt größer – deine Insel wurde neu erschaffen. Ab jetzt bleibt jede Mine dauerhaft gespeichert.', 'gem'), 600);
