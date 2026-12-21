@@ -83,7 +83,7 @@ def mesh(v, ao=True, bottom=False):
           for t in o: x, y, z, cr, cg, cb = pts[t]; out.append((x, y, z, *n, cr, cg, cb, al))
   return out
 ASSETS = {}
-def put(name, *vs, **kw): ASSETS[name] = sum((mesh(v, **kw) for v in vs), [])
+def put(name, *vs, **kw): ASSETS[name] = sum((mesh(v, **kw) for v in vs), []); DOORS[name] = DOORX[0]
 
 # ---------- Pixel-Schrift ----------
 FONT = {'A': '01110 10001 11111 10001 10001', 'B': '11110 10001 11110 10001 11110', 'C': '01111 10000 10000 10000 01111', 'D': '11110 10001 10001 10001 11110', 'E': '11111 10000 11110 10000 11111',
@@ -130,7 +130,9 @@ def win(v, x, y, w, h, side='f', X=0, frame='f4f1ea', lit=None, sill=None, depth
       for i in (-3, -2, n + 1, n + 2): P(i, j, 0, shutter if j % 2 else mul(shutter, .85))
   if box:
     for i in range(-1, n + 1): P(i, -1, 0, '8a5a36'); P(i, -1, 1, '8a5a36'); P(i, 0, 1, R.choice(['e8485c', 'ffd84a', 'ff8fc0', '58a83c', '58a83c'])); P(i, 0, 0, '4b9434')
+DOORX = [0]; DOORS = {}
 def door(v, x, w=1.5, h=2.5, c='7a4c2c', frame='f4f1ea', glass=False, z=0, step=True):
+  DOORX[0] = x
   v.box(x - w / 2 - .25, .25, z - .25, x + w / 2 + .25, h + .5, z, frame); v.box(x - w / 2, .25, z - .25, x + w / 2, h + .25, z, None); v.box(x - w / 2, .25, z - .5, x + w / 2, h + .25, z - .25, GL if glass else c)
   if glass:
     v.box(x - .125, .25, z - .5, x + .125, h + .25, z - .25, frame) if w >= 2 else None
@@ -540,9 +542,54 @@ town('b_town1', 'f2e8d2', '6a4630', 'b8503a'); town('b_town2', 'cfdcc0', '4f5a44
 cafe(); tower(); small('b_small1', 'f2ead8', '5f7f9e'); small('b_small2', 'f6d79a', 'a84a36'); shop(); hosp(); food('b_burger', 'burger'); food('b_fries', 'fries'); food('b_drug', 'drug'); props(); details()
 car('car_hatch', 4, 2, 1.625, 'hatch'); car('car_sedan', 4.5, 2, 1.5, 'sedan'); car('car_van', 5, 2, 2.125, 'van'); car('car_taxi', 4.5, 2, 1.5, 'taxi'); car('car_police', 4.5, 2, 1.5, 'police'); car('car_truck', 5.25, 2, 2.25, 'truck'); people()
 
+# ---------- 3.1: Ämter und Zubehör für das Stadtleben ----------
+def office(name, sign, wall, trim, kind):   # Amt mit Säulen, Treppe und großem Zeichen auf dem Dach
+  W, D, fl, fh = 13, 9, 3, 3; H = fl * fh + .5; v = V(.25, -W / 2 - 1, 0, -D - 1, W / 2 + 1, H + 6, 2.5); v.box(-W / 2, 0, -D, W / 2, H, 0, wall); v.speck(wall, .05, mul(wall, .93), mul(wall, 1.05)); v.box(-W / 2, 0, -D, W / 2, .5, .25, mul(trim, .7))
+  for f in range(1, fl):
+    v.box(-W / 2, f * fh + .25, -D, W / 2, f * fh + .5, .25, trim)
+    for k in range(5): win(v, -5 + k * 2.5, f * fh + 1, 1.25, 1.5, sill=trim, frame=trim)
+  for x in (-4.5, 4.5): win(v, x, .75, 2.25, 1.75, frame=trim, cross=False, lit=True)
+  door(v, 0, 2, 2.25, glass=True, frame='2b2e36'); v.box(-3, 0, 0, 3, .25, 1.5, 'c9c4b8')
+  for x in (-2.75, -1.5, 1.25, 2.5): v.box(x, .25, 1, x + .5, 2.75, 1.5, 'f4f1ea')
+  v.box(-3.25, 2.75, 0, 3.25, 3.25, 1.75, trim); sides(v, W, D, fl, fh, 1, 3, frame=trim)
+  v.box(-W / 2 - .25, H - .25, -D - .25, W / 2 + .25, H + .5, .5, trim); v.box(-W / 2 + .25, H, -D + .25, W / 2 - .25, H + .5, 0, None); v.box(-W / 2 + .25, H - .25, -D + .25, W / 2 - .25, H, 0, '9a9ca2'); ac(v, 4.5, -7, H)
+  if kind == 'bau':   # großer Bauhelm
+    f = lambda x, y, z: (lambda r, q: ('ffffff' if abs(x) < .3 and r > .8 else 'ffb81f') if r < 1 and q > .3 else 'f0a010' if q <= .3 and q >= 0 and (x / 3) ** 2 + ((z + 3.6) / 3.6) ** 2 < 1 else None)((x / 2.4) ** 2 + ((y - H - .5) / 2.6) ** 2 + ((z + 4) / 2.6) ** 2, y - H - .5)
+    v.box(-.5, H, -4.5, .5, H + .5, -3.5, '5b616a'); v.fn(-3, H + .5, -7.25, 3, H + 3.5, 0, f)
+  else:   # große Münze
+    v.box(-.5, H, -2.75, .5, H + .75, -1.75, '5b616a')
+    def coin(x, y, z):
+      r = math.hypot(x, y - H - 3); e = abs(z + 2.25) > .25
+      if r > 2.3: return None
+      if r > 1.9: return 'ffd35a'
+      if abs(z + 2.25) > .5: return None
+      return 'fff0b0' if e and (abs(y - H - 3.3) < .13 or abs(y - H - 2.7) < .13) and -1.2 < x < .4 or e and abs(math.hypot(x - .2, y - H - 3) - 1.1) < .2 and x < .8 else 'e2a024'
+    v.fn(-2.5, H + .5, -3, 2.5, H + 5.5, -1.5, coin)
+  put(name, v, text(sign, 0, 3.6, .25, 'e:ffffff', '26304a', frame=trim))
+def life():
+  U = 1 / 16
+  def P(name, x0, y0, z0, x1, y1, z1, f):
+    v = V(U, (x0 - 1) * U, (y0 - 1) * U, (z0 - 1) * U, (x1 + 1) * U, (y1 + 1) * U, (z1 + 1) * U); f(lambda a, b, c, d, e, g, col: v.box(a * U, b * U, c * U, d * U, e * U, g * U, col)); put(name, v, bottom=True)
+  P('p_helm', -6, 5, -6, 6, 13, 8, lambda b: [b(-5, 7, -5, 5, 11, 5, 'ffb81f'), b(-4, 11, -4, 4, 12, 4, 'ffb81f'), b(-1, 7, -5, 1, 13, 5, 'ffd870'), b(-6, 6, -6, 6, 7, 6, 'f0a010'), b(-4, 6, 6, 4, 7, 8, 'f0a010')])
+  P('p_weste', -5, 1, -3, 5, 11, 3, lambda b: [b(-5, 1, -3, 5, 11, 3, 'ff7a1a'), b(-1, 1, 2, 1, 11, 3, '3a404b'), b(-5, 4, -3, 5, 5, 3, 'f4f7c0'), b(-4, 5, 2, -3, 11, 3, 'f4f7c0'), b(3, 5, 2, 4, 11, 3, 'f4f7c0'), b(-4, 5, -3, -3, 11, -2, 'f4f7c0'), b(3, 5, -3, 4, 11, -2, 'f4f7c0')])
+  P('p_klemm', -4, -1, 0, 4, 10, 2, lambda b: [b(-4, -1, 0, 4, 9, 1, '8a5a36'), b(-3, 0, 0, 3, 8, 1, 'fbfaf4'), b(-3, 0, 1, 3, 8, 2, None), b(-1, 8, 0, 2, 10, 1, 'aab2bc')] + [b(-2, y, 0, 2 - (y == 2), y + 1, 1, '7b8aa0') for y in (2, 4, 6)])
+  P('p_koffer', -2, -16, -5, 2, -8, 5, lambda b: [b(-2, -16, -5, 2, -10, 5, '6a3d22'), b(-2, -13, -5, 2, -12, 5, '4c2a16'), b(-1, -10, -2, 1, -8, -1, '2b2f38'), b(-1, -10, 1, 1, -8, 2, '2b2f38'), b(-1, -9, -2, 1, -8, 2, '2b2f38'), b(1, -13, -1, 2, -11, 1, 'ffd25a')])
+  P('p_handy', -1, -13, -1, 2, -8, 1, lambda b: [b(-1, -13, -1, 2, -8, 0, '1d1f26'), b(-1, -12, 0, 2, -9, 1, 'e:9fd8ff')])
+  P('p_hotdog', -2, -11, -2, 3, -8, 3, lambda b: [b(-2, -11, -1, 3, -9, 2, 'e2a34e'), b(-2, -9, 0, 3, -8, 1, 'c8452e'), b(-1, -8, 0, 0, -7, 1, 'ffd23a'), b(1, -8, 0, 2, -7, 1, 'ffd23a')])
+  P('p_hammer', -1, -11, 0, 2, -6, 8, lambda b: [b(0, -9, -1, 1, -8, 6, '8a5a36'), b(-1, -10, 5, 2, -7, 8, '8d949c')])
+  for n in (0, 1):   # Hund, zwei Laufbilder (Front +z)
+    def dog(b):
+      b(-2, 4, -5, 3, 8, 5, 't1'); b(-2, 7, 4, 3, 12, 9, 't1'); b(-1, 7, 9, 2, 9, 11, 'f2e2c8'); b(0, 9, 10, 1, 10, 11, '1d1f26'); b(-1, 10, 8, 0, 11, 10, '1d1f26'); b(1, 10, 8, 2, 11, 10, '1d1f26')
+      b(-3, 9, 5, -2, 13, 7, 't1:b0'); b(3, 9, 5, 4, 13, 7, 't1:b0'); b(-2, 6, 4, 3, 7, 5, 'd8443a'); b(0, 7, -8, 1, 11, -5, 't1:c8')
+      for k, (x, z) in enumerate(((-2, 3), (1, 3), (-2, -5), (1, -5))): d = (1 if (k in (0, 3)) == bool(n) else -1); b(x, 0, z + d, x + 2, 4, z + d + 2, 't1:d8')
+    P('hund%d' % (n + 1), -4, 0, -9, 4, 13, 12, dog)
+office('b_bau', 'BAUAMT', 'e9dcc0', 'c98a3a', 'bau'); office('b_fin', 'FINANZAMT', 'c9ced6', '46546e', 'fin'); life()
+
 index, blob_, off = {}, bytearray(), 0
 for k, vs in ASSETS.items():
-  a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}; off += len(vs)
+  a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}
+  if k[:2] in ('b_', 'f_') or k == 'shop': index[k]['d'] = round(float(DOORS[k]), 2)
+  off += len(vs)
   for x, y, z, nx, ny, nz, r, g, b, al in vs: blob_ += struct.pack('<hhhhbbbBBBBB', x, y, z, 0, nx, ny, nz, 0, r, g, b, al)
 js = json.dumps(index, separators=(',', ':')).encode(); pad = (4 - (8 + len(js)) % 4) % 4
 open(sys.argv[-1], 'wb').write(b'ERZM' + struct.pack('<I', len(js) + pad) + js + b' ' * pad + blob_)
