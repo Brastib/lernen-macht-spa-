@@ -14,7 +14,7 @@ const rgb = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), pa
 
 const BL = [];
 function bl(id, n, hex, hp, o = {}) { BL[id] = { id, n, c: rgb(hex), hp, glow: o.glow || 0, top: o.top ? rgb(o.top) : null, ore: null }; }
-const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, DEEP = 4, BED = 5, SAND = 6, SSTONE = 7, SNOW = 8, ICE = 9, BASALT = 10, MAGMA = 11, CRYROCK = 12, WOOD = 13, LEAF = 14, CACTUS = 15, CRYSTAL = 16, PINE = 17, ASH = 18, CHEST = 29;
+const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, DEEP = 4, BED = 5, SAND = 6, SSTONE = 7, SNOW = 8, ICE = 9, BASALT = 10, MAGMA = 11, CRYROCK = 12, WOOD = 13, LEAF = 14, CACTUS = 15, CRYSTAL = 16, PINE = 17, ASH = 18, CHEST = 29, MOSS = 34, STEM = 35, CAP = 36, REGO = 37, METEOR = 38, OBSID = 39, VOIDR = 40;
 bl(GRASS, 'Gras', '#7a5434', 1.5, { top: '#5fb83f' });
 bl(DIRT, 'Erde', '#7a5434', 1.5);
 bl(STONE, 'Stein', '#8a8d93', 4);
@@ -34,6 +34,13 @@ bl(CRYSTAL, 'Kristall', '#b48cff', 2, { glow: 0.7 });
 bl(PINE, 'Tanne', '#2f6b45', 0.6, { top: '#eef4ff' });
 bl(ASH, 'Asche', '#4b3c3c', 1.6, { top: '#3a3235' });
 bl(CHEST, 'Schatztruhe', '#8a5a2b', 3, { glow: 0.2 });
+bl(MOSS, 'Leuchtmoos', '#3a2f45', 1.6, { top: '#7d5fe0' });
+bl(STEM, 'Pilzstiel', '#e8dfcc', 1.2);
+bl(CAP, 'Pilzhut', '#ff4fa3', 0.8, { glow: 0.35 });
+bl(REGO, 'Mondstaub', '#5d5a66', 2, { top: '#8b8896' });
+bl(METEOR, 'Meteorgestein', '#2e2630', 6, { glow: 0.15 });
+bl(OBSID, 'Obsidian', '#3b2a4c', 7, { top: '#55406e' });
+bl(VOIDR, 'Leerenfels', '#2c2340', 8, { glow: 0.08 });
 
 const ORES = [
   { k: 'kohle', n: 'Kohle', id: 20, c: '#262320', v: 3, hp: 3, g: 0 },
@@ -45,6 +52,10 @@ const ORES = [
   { k: 'smaragd', n: 'Smaragd', id: 26, c: '#2ee68a', v: 150, hp: 18, g: 0.45 },
   { k: 'diamant', n: 'Diamant', id: 27, c: '#86f3ff', v: 300, hp: 24, g: 0.6 },
   { k: 'stern', n: 'Sternenerz', id: 28, c: '#cf86ff', v: 700, hp: 32, g: 0.85 },
+  { k: 'mond', n: 'Mondstein', id: 30, c: '#bfe6ff', v: 1500, hp: 20, g: 0.7 },
+  { k: 'meteor', n: 'Meteoreisen', id: 31, c: '#ff9a4a', v: 3200, hp: 23, g: 0.75 },
+  { k: 'drache', n: 'Drachenglas', id: 32, c: '#ff3dc8', v: 7000, hp: 26, g: 0.85 },
+  { k: 'aether', n: 'Ätherium', id: 33, c: '#f4f0ff', v: 15000, hp: 29, g: 1 },
 ];
 const OREK = {};
 for (const o of ORES) { bl(o.id, o.n, o.c, o.hp, { glow: o.g }); BL[o.id].ore = o; OREK[o.k] = o; }
@@ -60,11 +71,17 @@ const MINES = [
     ores: [['silber', 45, 0.3, 1], ['gold', 36, 0.15, 0.9], ['rubin', 24, 0.05, 0.6], ['smaragd', 10, 0.02, 0.35]] },
   { n: 'Kristalltiefe', d: 'Leuchtende Kristalle. Diamanten und Sternenerz.', cost: 500000, hp: 9, sky: ['#120c2e', '#4d3590'], fog: '#2e2360', tint: [0.94, 0.92, 1.1], surf: CRYROCK, sub: CRYROCK, subD: 2, stone: CRYROCK, amp: 8, cave: 0.71, deco: 'crystal', chests: 7,
     ores: [['gold', 45, 0.3, 1], ['smaragd', 34, 0.15, 0.9], ['diamant', 20, 0.05, 0.6], ['stern', 8, 0.02, 0.3]] },
+  { n: 'Pilzgrotte', d: 'Leuchtmoos und Riesenpilze. Sternenerz und Mondstein.', cost: 2500000, hp: 13, sky: ['#0d1a2a', '#2f6b7a'], fog: '#1f4652', tint: [0.92, 1.02, 1.08], surf: MOSS, sub: MOSS, subD: 2, stone: CRYROCK, amp: 7, cave: 0.7, deco: 'mush', chests: 7,
+    ores: [['diamant', 45, 0.3, 1], ['stern', 32, 0.15, 0.9], ['mond', 18, 0.05, 0.6], ['meteor', 4, 0.02, 0.25]] },
+  { n: 'Meteoritenfeld', d: 'Krater aus dem All. Meteoreisen und Mondstein.', cost: 12000000, hp: 19, sky: ['#05060c', '#1d2340'], fog: '#151a30', tint: [0.96, 0.96, 1.04], surf: REGO, sub: REGO, subD: 3, stone: METEOR, amp: 4, cave: 0.72, deco: 'meteor', chests: 8,
+    ores: [['stern', 45, 0.3, 1], ['mond', 32, 0.15, 0.9], ['meteor', 18, 0.05, 0.6], ['drache', 4, 0.02, 0.25]] },
+  { n: 'Drachenschlund', d: 'Obsidian, Lava und die Leere. Drachenglas und Ätherium.', cost: 60000000, hp: 27, sky: ['#14040c', '#5a0f2c'], fog: '#3a0a1e', tint: [1.12, 0.98, 1.08], surf: OBSID, sub: OBSID, subD: 3, stone: VOIDR, amp: 10, cave: 0.7, deco: 'obsid', chests: 9, magma: true, deep: OBSID,
+    ores: [['mond', 45, 0.3, 1], ['meteor', 32, 0.15, 0.9], ['drache', 18, 0.05, 0.6], ['aether', 5, 0.02, 0.25]] },
 ];
 
 // ---------------- Shop-Daten ----------------
 const UPS = [
-  { k: 'dmg', ic: 'blast', c: '#ff5a3c', n: 'Sprengkraft', d: 'Mehr Schaden – nötig für hartes Gestein in tiefen Minen.', max: 25, base: 40, g: 1.55, val: (l) => 5 * Math.pow(1.22, l), fmt: (v) => v.toFixed(1).replace('.', ',') },
+  { k: 'dmg', ic: 'blast', c: '#ff5a3c', n: 'Sprengkraft', d: 'Mehr Schaden – nötig für hartes Gestein in tiefen Minen.', max: 36, base: 40, g: 1.55, val: (l) => 5 * Math.pow(1.22, l), fmt: (v) => v.toFixed(1).replace('.', ',') },
   { k: 'rad', ic: 'ring', c: '#ffb02e', n: 'Explosionsradius', d: 'Größere Krater, mehr Erze pro Bombe.', max: 12, base: 60, g: 1.7, val: (l) => 2.6 + l * 0.3, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
   { k: 'mag', ic: 'stack', c: '#9fb0c4', n: 'Bombenlager', d: 'Mehr Bomben auf Vorrat.', max: 10, base: 50, g: 1.6, val: (l) => 3 + l, fmt: (v) => v + ' Bomben' },
   { k: 'rel', ic: 'reload', c: '#4fb3ff', n: 'Nachladen', d: 'Neue Bomben kommen schneller.', max: 14, base: 45, g: 1.55, val: (l) => 2.4 * Math.pow(0.86, l), fmt: (v) => v.toFixed(2).replace('.', ',') + ' s' },
@@ -102,23 +119,47 @@ const bLvlMul = (l) => 1 + 0.25 * (Math.max(1, l) - 1);
 const bUpCost = (b, l) => Math.round(Math.max(150, b.unlock * 0.5) * Math.pow(1.9, l - 1));
 
 // ---------------- Icons (eigene SVGs) ----------------
-const GB = '<defs><radialGradient id="ebGB" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#6b707c"/><stop offset="1" stop-color="#0d0f13"/></radialGradient><linearGradient id="ebGM" x1="0" x2="1"><stop offset="0" stop-color="#cdd6e2"/><stop offset=".5" stop-color="#7d8898"/><stop offset="1" stop-color="#4a5260"/></linearGradient></defs>';
-const shine = (cx, cy, r) => `<path d="M${cx - r * 0.62} ${cy - r * 0.2}a${r * 0.7} ${r * 0.7} 0 0 1 ${r * 0.45}-${r * 0.48}" stroke="rgba(255,255,255,.6)" stroke-width="${Math.max(1.6, r * 0.16)}" fill="none" stroke-linecap="round"/>`;
-const ball = (cx, cy, r, band) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#ebGB)"/>${band ? `<path d="M${cx - r + 0.6} ${cy}h${2 * r - 1.2}" stroke="${band}" stroke-width="${r * 0.32}"/>` : ''}${shine(cx, cy, r)}`;
-const fuse = (x, y, s = 1) => `<rect x="${x - 3.2 * s}" y="${y - 2 * s}" width="${6.4 * s}" height="${4.4 * s}" rx="1.4" fill="#767b86"/><path d="M${x} ${y - 2 * s}q${2 * s} ${-6 * s} ${8 * s} ${-7 * s}" stroke="#b07a45" stroke-width="${2.2 * s}" fill="none" stroke-linecap="round"/><circle cx="${x + 8 * s}" cy="${y - 9 * s}" r="${3.4 * s}" fill="#ffcf3a"/><circle cx="${x + 8 * s}" cy="${y - 9 * s}" r="${1.6 * s}" fill="#fff"/>`;
+// Bomben-Icons: 64er-Raster, Kugel mit Licht/Schatten, gewölbtes Band, Metallkappe, Lunte mit glühendem Funken
+const shade = (hex, f) => { const c = rgb(hex).map((q) => Math.max(0, Math.min(255, Math.round(f > 0 ? q + (255 - q) * f : q * (1 + f))))); return `rgb(${c.join(',')})`; };
 function bombSvg(k) {
-  const c = BOMBK[k] ? BOMBK[k].col : '#ff5a3c';
+  const c = BOMBK[k] ? BOMBK[k].col : '#ff5a3c', id = 'eb' + k;
+  const defs = `<defs>
+    <radialGradient id="${id}B" cx=".34" cy=".3" r=".8"><stop offset="0" stop-color="#7d8494"/><stop offset=".45" stop-color="#2a2e38"/><stop offset="1" stop-color="#07080b"/></radialGradient>
+    <linearGradient id="${id}C" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c, 0.45)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></linearGradient>
+    <linearGradient id="${id}M" x1="0" x2="1"><stop offset="0" stop-color="#5c6370"/><stop offset=".35" stop-color="#e6ebf2"/><stop offset=".6" stop-color="#9aa3b1"/><stop offset="1" stop-color="#4a505c"/></linearGradient>
+    <radialGradient id="${id}S"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe680"/><stop offset=".65" stop-color="#ff9a1a" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}G" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
+  </defs>`;
+  const shadow = (cx, w) => `<ellipse cx="${cx}" cy="59" rx="${w}" ry="3.2" fill="#000" opacity=".35"/>`;
+  const sphere = (cx, cy, r, band = true) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}B)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/>`
+    + (band ? `<clipPath id="${id}k${cx}${cy}"><circle cx="${cx}" cy="${cy}" r="${r - 0.6}"/></clipPath><g clip-path="url(#${id}k${cx}${cy})"><ellipse cx="${cx}" cy="${cy + r * 0.12}" rx="${r * 1.1}" ry="${r * 0.3}" fill="none" stroke="url(#${id}C)" stroke-width="${r * 0.3}"/></g>` : '')
+    + `<ellipse cx="${cx - r * 0.36}" cy="${cy - r * 0.4}" rx="${r * 0.3}" ry="${r * 0.19}" transform="rotate(-35 ${cx - r * 0.36} ${cy - r * 0.4})" fill="#fff" opacity=".55"/><circle cx="${cx - r * 0.12}" cy="${cy - r * 0.62}" r="${r * 0.06}" fill="#fff" opacity=".8"/>`;
+  const fuse = (x, y, s = 1) => `<rect x="${x - 5 * s}" y="${y - 3 * s}" width="${10 * s}" height="${6 * s}" rx="${2 * s}" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)" stroke-width="1"/>`
+    + `<path d="M${x} ${y - 3 * s}c${1 * s} ${-6 * s} ${6 * s} ${-9 * s} ${11 * s} ${-9 * s}" stroke="#4a2e16" stroke-width="${3.6 * s}" fill="none" stroke-linecap="round"/><path d="M${x} ${y - 3 * s}c${1 * s} ${-6 * s} ${6 * s} ${-9 * s} ${11 * s} ${-9 * s}" stroke="#c48a4c" stroke-width="${1.6 * s}" fill="none" stroke-linecap="round" stroke-dasharray="${2 * s} ${2 * s}"/>`
+    + `<circle cx="${x + 11 * s}" cy="${y - 12 * s}" r="${8 * s}" fill="url(#${id}S)"/><path d="M${x + 11 * s} ${y - 19 * s}l${1.2 * s} ${5 * s} ${5 * s} ${-1.8 * s} ${-3.6 * s} ${3.8 * s} ${3.6 * s} ${3.8 * s} ${-5 * s} ${-1.8 * s} ${-1.2 * s} ${5 * s} ${-1.2 * s} ${-5 * s} ${-5 * s} ${1.8 * s} ${3.6 * s} ${-3.8 * s} ${-3.6 * s} ${-3.8 * s} ${5 * s} ${1.8 * s}z" fill="#fff6c4"/>`;
   let g = '';
-  if (k === 'cluster') g = ball(14, 32, 8.5, c) + ball(33, 32, 8.5, c) + ball(24, 17, 8.5, c) + fuse(24, 9, 0.7);
-  else if (k === 'drill') g = `<path d="M13 10h22v14l-11 18-11-18z" fill="url(#ebGM)"/><path d="M13 18l22-4M14 26l20-4M18 33l12-3" stroke="rgba(0,0,0,.35)" stroke-width="2"/><rect x="12" y="7" width="24" height="6" rx="2" fill="${c === '#9fb0c4' ? '#e04b3a' : c}"/>`;
-  else if (k === 'dyn') g = `${[13, 21, 29].map((x) => `<rect x="${x}" y="14" width="8" height="26" rx="2.5" fill="${c}"/><rect x="${x + 1.5}" y="15" width="2" height="24" rx="1" fill="rgba(255,255,255,.35)"/>`).join('')}<rect x="11" y="27" width="28" height="4" fill="#3a2a22"/>${fuse(25, 14, 0.9)}`;
-  else if (k === 'scatter') g = ball(22, 27, 13, c) + fuse(22, 14) + [[5, 9], [42, 20], [8, 43], [41, 42]].map(([x, y]) => `<path d="M${x} ${y - 3.5}l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="${c}"/>`).join('');
-  else if (k === 'napalm') g = `<rect x="13" y="16" width="20" height="27" rx="4" fill="#c24a1c"/><rect x="13" y="22" width="20" height="4" fill="#2a1a14"/><rect x="13" y="33" width="20" height="4" fill="#2a1a14"/><rect x="16" y="17" width="3" height="24" rx="1.5" fill="rgba(255,255,255,.28)"/><path d="M23 15c-6-4-2-9 0-12 1 4 6 5 5 10 3-2 3-5 3-6 3 4 3 9-1 11" fill="${c}"/><path d="M24 15c-2-2-1-5 0-6 1 2 3 3 2 6" fill="#ffe08a"/>`;
-  else if (k === 'mega') g = ball(23, 27, 16, c) + fuse(23, 11, 1.1) + `<path d="M23 21l2 4.2 4.6.6-3.4 3.2.9 4.6-4.1-2.3-4.1 2.3.9-4.6-3.4-3.2 4.6-.6z" fill="${c}"/>`;
-  else if (k === 'seeker') g = `<circle cx="22" cy="27" r="19" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="5 4"/>` + ball(22, 27, 11.5, c) + fuse(22, 15.5, 0.85) + `<path d="M22 4v6M22 44v4M2 27h4M38 27h6" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`;
-  else if (k === 'atom') g = `<circle cx="24" cy="25" r="18" fill="${c}"/><circle cx="24" cy="25" r="3.4" fill="#141414"/>${[0, 120, 240].map((a) => `<path d="M24 25 L${24 + 15 * Math.cos((a - 90 - 30) * Math.PI / 180)} ${25 + 15 * Math.sin((a - 90 - 30) * Math.PI / 180)} A15 15 0 0 1 ${24 + 15 * Math.cos((a - 90 + 30) * Math.PI / 180)} ${25 + 15 * Math.sin((a - 90 + 30) * Math.PI / 180)}Z" fill="#141414"/>`).join('')}<circle cx="24" cy="25" r="6.4" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="24" cy="25" r="18" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`;
-  else g = ball(22, 28, 14, c) + fuse(22, 14);
-  return `<svg viewBox="0 0 48 48" class="eb-bic">${GB}${g}</svg>`;
+  if (k === 'cluster') g = shadow(32, 22) + sphere(18, 43, 11) + sphere(46, 43, 11) + sphere(32, 30, 12) + fuse(32, 18, 0.8);
+  else if (k === 'drill') g = shadow(32, 12) + `<path d="M19 16h26v16l-13 26-13-26z" fill="url(#${id}M)" stroke="rgba(0,0,0,.55)" stroke-width="1.4" stroke-linejoin="round"/>`
+    + `<path d="M19 22l26-5M19.5 29l25-5M22 37l20-4.5M26 45l12-3" stroke="rgba(30,34,42,.65)" stroke-width="2.4"/>`
+    + `<rect x="17" y="10" width="30" height="8" rx="3" fill="#e2483a" stroke="rgba(0,0,0,.5)" stroke-width="1.2"/><rect x="17" y="10" width="30" height="3" rx="1.5" fill="#fff" opacity=".35"/>`
+    + `<rect x="27" y="4" width="10" height="7" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/><circle cx="32" cy="56" r="5" fill="url(#${id}S)"/>`;
+  else if (k === 'dyn') g = shadow(32, 18) + [14, 24, 34].map((x) => `<rect x="${x}" y="20" width="12" height="34" rx="5" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.3"/><rect x="${x + 2.5}" y="22" width="2.6" height="30" rx="1.3" fill="#fff" opacity=".35"/><ellipse cx="${x + 6}" cy="21.5" rx="5" ry="2" fill="${shade(c, 0.5)}"/>`).join('')
+    + `<rect x="11" y="34" width="38" height="7" rx="2" fill="#2b211c" stroke="rgba(0,0,0,.6)"/><text x="30" y="40" font-family="Arial Black,Arial,sans-serif" font-size="6" font-weight="900" fill="#ffcf3a" text-anchor="middle">TNT</text>` + fuse(36, 20, 0.85);
+  else if (k === 'scatter') g = shadow(30, 16) + sphere(30, 38, 17) + fuse(30, 21) + [[7, 14], [55, 26], [9, 52], [54, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="url(#${id}G)"/><path d="M${x} ${y - 5}l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="${shade(c, 0.35)}"/>`).join('');
+  else if (k === 'napalm') g = shadow(31, 15) + `<rect x="18" y="22" width="26" height="34" rx="6" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/>`
+    + `<rect x="18" y="29" width="26" height="5" fill="#2b1a12"/><rect x="18" y="46" width="26" height="5" fill="#2b1a12"/><rect x="21" y="24" width="3.5" height="30" rx="1.7" fill="#fff" opacity=".3"/>`
+    + `<path d="M31 35l4 7h-8z" fill="#ffcf3a" stroke="#2b1a12" stroke-width="1"/><rect x="25" y="17" width="12" height="6" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/>`
+    + `<path d="M31 18c-9-5-4-12-1-16 1 5 8 6 7 12 3-2 4-6 3-8 5 5 4 12-2 14z" fill="#ff7a1a"/><path d="M31.5 17c-4-3-2-7 0-9 1 3 5 4 4 8z" fill="#ffe27a"/>`;
+  else if (k === 'mega') g = shadow(31, 22) + sphere(31, 36, 22) + fuse(31, 14, 1.1)
+    + `<path d="M31 29.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z" fill="url(#${id}C)" stroke="rgba(0,0,0,.4)" stroke-width=".8"/>`
+    + [0, 1, 2, 3, 4, 5, 6].map((i) => `<circle cx="${12 + i * 6.3}" cy="${40.5 + Math.sin(i / 6 * Math.PI) * 2.6}" r="1.2" fill="#fff3c4"/>`).join('');
+  else if (k === 'seeker') g = `<circle cx="31" cy="36" r="27" fill="url(#${id}G)"/><circle cx="31" cy="36" r="24" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>` + shadow(31, 15) + sphere(31, 36, 16)
+    + `<path d="M31 6v8M31 58v4M3 36h6M53 36h7" stroke="${c}" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="38" r="4.2" fill="${shade(c, 0.4)}" stroke="#063" stroke-width="1"/><circle cx="31" cy="38" r="1.8" fill="#fff"/>` + fuse(31, 21, 0.75);
+  else if (k === 'atom') g = shadow(32, 20) + `<circle cx="32" cy="33" r="23" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.5"/>`
+    + [0, 120, 240].map((a) => { const p = (d, r) => [32 + r * Math.cos((a - 90 + d) * Math.PI / 180), 33 + r * Math.sin((a - 90 + d) * Math.PI / 180)]; const [ax, ay] = p(-30, 7), [bx, by] = p(-30, 18.5), [cx2, cy2] = p(30, 18.5), [dx, dy] = p(30, 7); return `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}A18.5 18.5 0 0 1 ${cx2.toFixed(1)} ${cy2.toFixed(1)}L${dx.toFixed(1)} ${dy.toFixed(1)}A7 7 0 0 0 ${ax.toFixed(1)} ${ay.toFixed(1)}z" fill="#15151a"/>`; }).join('')
+    + `<circle cx="32" cy="33" r="4.2" fill="#15151a"/><ellipse cx="24" cy="21" rx="8" ry="4.5" transform="rotate(-35 24 21)" fill="#fff" opacity=".45"/>`;
+  else g = shadow(30, 15) + sphere(30, 37, 18) + fuse(30, 19);
+  return `<svg viewBox="0 0 64 64" class="eb-bic">${defs}${g}</svg>`;
 }
 const UIS = {
   help: '<path d="M9.2 9.2a3 3 0 1 1 4.2 2.8c-.9.4-1.4 1.1-1.4 2v.8"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/><circle cx="12" cy="12" r="9.2"/>',
@@ -145,6 +186,11 @@ const UIS = {
   swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M21.5 20h-19"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.2a3 3 0 1 0 0 5.6M8 11h5M8 13h5"/>',
+  up: '<path d="M6 14l6-6 6 6"/>',
+  down: '<path d="M6 10l6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  layers: '<path d="M12 3.5l9 4.5-9 4.5-9-4.5z"/><path d="M3 12.5l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5" opacity=".55"/>',
   cam: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><circle cx="12" cy="12" r="3"/>',
 };
 const uiIcon = (k, cls = 'eb-ui') => `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${UIS[k]}</svg>`;
@@ -195,7 +241,7 @@ layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2)
 uniform mat4 uVP; uniform vec3 uSun; out vec3 vC; out vec3 vR; out float vE; out vec3 vW;
 mat3 rot(vec3 a,float t){ a=normalize(a); float s=sin(t),c=cos(t),q=1.-c;
  return mat3(q*a.x*a.x+c,q*a.x*a.y+a.z*s,q*a.z*a.x-a.y*s, q*a.x*a.y-a.z*s,q*a.y*a.y+c,q*a.y*a.z+a.x*s, q*a.z*a.x+a.y*s,q*a.y*a.z-a.x*s,q*a.z*a.z+c); }
-void main(){ float id=float(gl_InstanceID); mat3 R=mat3(1.); if(iR!=0.) R=rot(vec3(sin(id*12.99),cos(id*78.23),.6+sin(id*3.7)),iR);
+void main(){ float id=float(gl_InstanceID); mat3 R=mat3(1.); if(iR>0.) R=rot(vec3(sin(id*12.99),cos(id*78.23),.6+sin(id*3.7)),iR); else if(iR<0.){ float q=-iR, c=cos(q), s=sin(q); R=mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
  vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vR=iC.rgb; vC=iC.rgb*(.58+.42*max(dot(n,uSun),0.)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
 const FS_I = `#version 300 es
 precision highp float; in vec3 vC; in vec3 vR; in float vE; in vec3 vW; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; out vec4 o;
@@ -364,6 +410,14 @@ function css() {
   .eb-ban .lk { position:absolute; right:12px; top:12px; width:34px; height:34px; border-radius:11px; background:rgba(0,0,0,.35); display:grid; place-items:center; z-index:1; }
   .eb-mine.lockd .eb-ban { filter:saturate(.55) brightness(.8); }
   .eb-stat { padding:14px; } .eb-stat h4 { font-size:22px; font-variant-numeric:tabular-nums; }
+  /* Ebenen + Zoom links */
+  .eb-lvl { position:absolute; left:14px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; padding:7px; }
+  .eb-lb { width:46px; height:46px; border:0; border-radius:13px; cursor:pointer; color:#fff; display:grid; place-items:center; background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); }
+  .eb-lb:active { transform:scale(.95); }
+  .eb-lsep { width:28px; height:1px; background:rgba(255,255,255,.14); margin:2px 0; }
+  .eb-ll { display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 0; min-width:46px; }
+  .eb-ll .eb-ui { width:18px; height:18px; opacity:.7; } .eb-ll b { font:850 17px var(--font); font-variant-numeric:tabular-nums; } .eb-ll small { font:700 10px var(--font); opacity:.6; text-transform:uppercase; letter-spacing:.5px; }
+  .eb-lvl.deep .eb-ll .eb-ui { color:#7fd0ff; opacity:1; } .eb-lvl.deep .eb-ll b { color:#7fd0ff; }
   /* HUD: Spieler + farbige Power-up-Symbole */
   .eb-who { display:flex; align-items:center; gap:8px; height:34px; padding:0 13px 0 6px; border-radius:12px; font:750 13.5px var(--font); }
   .eb-who i { width:24px; height:24px; border-radius:8px; display:grid; place-items:center; font:850 12px var(--font); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.35); }
@@ -409,12 +463,15 @@ export function erzbomber(fx, player) {
   // ---------- Welt-Daten ----------
   const N = W * D * H;
   const T = new Uint8Array(N), HP = new Float32Array(N);
+  let CUT = H;   // Ebenen-Ansicht: alles oberhalb von CUT ist ausgeblendet (H = aus)
   let ORIG = null;
   const SURF0 = new Int16Array(W * D);
   const R = { oreTotal: 1, oreLeft: 0 };
   const inb = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D;
   const getT = (x, y, z) => (inb(x, y, z) ? T[idx(x, y, z)] : 0);
   const solid = (x, y, z) => getT(x, y, z) !== 0;
+  const solidC = (x, y, z) => y <= CUT && getT(x, y, z) !== 0;   // wie solid, aber ausgeblendete Ebenen zählen als Luft
+  const topVis = (x, z) => { x = Math.max(0, Math.min(W - 1, x | 0)); z = Math.max(0, Math.min(D - 1, z | 0)); for (let y = Math.min(H - 1, CUT); y >= 0; y--) if (T[idx(x, y, z)]) return y; return -1; };
   const maxHP = (t) => (t === BED ? Infinity : BL[t].hp * mine.hp);
   const topAt = (x, z) => { x = Math.max(0, Math.min(W - 1, x | 0)); z = Math.max(0, Math.min(D - 1, z | 0)); for (let y = H - 1; y >= 0; y--) if (T[idx(x, y, z)]) return y; return -1; };
 
@@ -434,7 +491,7 @@ export function erzbomber(fx, player) {
         if (y === 0 || (y === 1 && hsh(x, y, z, s) < 0.6)) b = BED;
         else if (dep === 0) b = m.surf;
         else if (dep <= m.subD) b = m.sub;
-        else if (y < H * 0.3) b = DEEP;
+        else if (y < H * 0.3) b = m.deep || DEEP;
         else b = m.stone;
         T[idx(x, y, z)] = b;
       }
@@ -448,7 +505,7 @@ export function erzbomber(fx, player) {
     }
     // Magma-Taschen
     if (m.magma) for (let y = 3; y < H * 0.5; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-      const i = idx(x, y, z); if (T[i] !== DEEP && T[i] !== BASALT) continue;
+      const i = idx(x, y, z); if (T[i] !== DEEP && T[i] !== BASALT && T[i] !== VOIDR && T[i] !== OBSID) continue;
       if (noise3(x * 0.14, y * 0.14, z * 0.14, s + 55) > 0.76) T[i] = MAGMA;
     }
     // Eis-Linsen
@@ -457,10 +514,10 @@ export function erzbomber(fx, player) {
       if (noise3(x * 0.12, y * 0.12, z * 0.12, s + 66) > 0.77) T[i] = ICE;
     }
     // Erz-Adern
-    const host = (t) => t === m.stone || t === DEEP || t === m.sub || t === MAGMA || t === ICE || t === BASALT;
+    const host = (t) => t === m.stone || t === DEEP || t === m.sub || t === MAGMA || t === ICE || t === BASALT || t === VOIDR || t === (m.deep || DEEP);
     for (const [k, nv, t0, t1] of m.ores) {
       const o = OREK[k], len = o.v > 80 ? 3 : o.v > 20 ? 4 : 6;
-      for (let v = 0; v < Math.round(nv * 1.3); v++) {
+      for (let v = 0; v < Math.round(nv * 1.1); v++) {
         let x = 1 + ((r() * (W - 2)) | 0), z = 1 + ((r() * (D - 2)) | 0);
         const hv = hgt[x + z * W], t = t0 + r() * (t1 - t0);
         let y = Math.round(hv - 2 - (1 - t) * (hv - 6) * 0.8);   // t=1 knapp unter der Oberfläche, t=0 tief
@@ -476,7 +533,7 @@ export function erzbomber(fx, player) {
     // Flache Erz-Nester 1–4 Blöcke unter der Oberfläche (die zwei billigsten Erze der Mine) – schneller Erfolg am Anfang
     {
       const cheap = m.ores.slice(0, 2).map((q) => OREK[q[0]]);
-      for (let v = 0; v < 115; v++) {
+      for (let v = 0; v < 75; v++) {
         const o = cheap[v % 3 === 2 ? 1 : 0];
         let x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0);
         let y = hgt[x + z * W] - 1 - (r() < 0.6 ? 0 : 1);
@@ -496,7 +553,7 @@ export function erzbomber(fx, player) {
       const i = idx(x, y, z); if (host(T[i])) { T[i] = CHEST; c++; }
     }
     // Deko oben drauf
-    const nDeco = m.deco === 'tree' ? 14 : m.deco === 'pine' ? 16 : m.deco === 'cactus' ? 12 : m.deco === 'spike' ? 14 : 18;
+    const nDeco = m.deco === 'tree' ? 14 : m.deco === 'pine' ? 16 : m.deco === 'cactus' ? 12 : m.deco === 'spike' ? 14 : m.deco === 'mush' ? 13 : m.deco === 'meteor' ? 9 : m.deco === 'obsid' ? 16 : 18;
     for (let c = 0; c < nDeco; c++) {
       const x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0), y = hgt[x + z * W] + 1;
       if (y > H - 9 || T[idx(x, y - 1, z)] !== m.surf) continue;
@@ -519,6 +576,19 @@ export function erzbomber(fx, player) {
         for (let j = 0; j < th; j++) put(x, y + j, z, BASALT);
         if (r() < 0.5) put(x, y + th, z, MAGMA);
         if (r() < 0.6) for (let a = -2; a <= 2; a++) for (let cc = -2; cc <= 2; cc++) { const q = idx(Math.max(0, Math.min(W - 1, x + 3 + a)), y - 1, Math.max(0, Math.min(D - 1, z + cc))); if (a * a + cc * cc < 4.5 && T[q] === ASH) T[q] = MAGMA; }
+      } else if (m.deco === 'mush') {   // Riesenpilz
+        const th = 3 + ((r() * 3) | 0), cr = 2 + ((r() * 2) | 0);
+        for (let j = 0; j < th; j++) put(x, y + j, z, STEM);
+        for (let a = -cr; a <= cr; a++) for (let cc = -cr; cc <= cr; cc++) { const d2 = a * a + cc * cc; if (d2 <= cr * cr + 1) put(x + a, y + th, z + cc, CAP); if (d2 <= (cr - 1) * (cr - 1) + 1) put(x + a, y + th + 1, z + cc, CAP); }
+      } else if (m.deco === 'meteor') {   // Krater mit glühendem Brocken
+        const cr = 3 + ((r() * 2) | 0);
+        for (let a = -cr; a <= cr; a++) for (let cc = -cr; cc <= cr; cc++) { const d2 = a * a + cc * cc; if (d2 > cr * cr) continue; const xx = x + a, zz = z + cc; if (!inb(xx, y - 1, zz)) continue; const dd = Math.round(1.6 * (1 - d2 / (cr * cr + 1))); for (let k = 0; k < dd; k++) T[idx(xx, y - 1 - k, zz)] = 0; }
+        const by = y - 2; for (let a = 0; a < 2; a++) for (let cc = 0; cc < 2; cc++) for (let k = 0; k < 2; k++) if (inb(x + a, by + k, z + cc)) T[idx(x + a, by + k, z + cc)] = r() < 0.35 ? MAGMA : METEOR;
+      } else if (m.deco === 'obsid') {
+        const th = 3 + ((r() * 5) | 0);
+        for (let j = 0; j < th; j++) { put(x, y + j, z, OBSID); if (j < th - 2 && r() < 0.5) put(x + (r() < 0.5 ? 1 : -1), y + j, z, OBSID); }
+        if (r() < 0.6) put(x, y + th, z, MAGMA);
+        if (r() < 0.5) for (let a = -2; a <= 2; a++) for (let cc = -2; cc <= 2; cc++) { const q = idx(Math.max(0, Math.min(W - 1, x + 3 + a)), y - 1, Math.max(0, Math.min(D - 1, z + cc))); if (a * a + cc * cc < 4.5 && T[q] === OBSID) T[q] = MAGMA; }
       } else {
         const th = 2 + ((r() * 4) | 0);
         for (let j = 0; j < th; j++) put(x, y + j, z, CRYSTAL);
@@ -544,7 +614,7 @@ export function erzbomber(fx, player) {
     root.style.background = `linear-gradient(180deg, ${mine.sky[0]}, ${mine.sky[1]})`;
     for (const c of chunks) c.dirty = true;
     if (!S.orders || !S.orders.length || fresh) S.orders = [newOrder(), newOrder(), newOrder()];
-    camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10; CT.home = camT.slice(); CT.t = camT.slice();
+    CUT = H; R.li = 0; camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10; CT.home = camT.slice(); CT.t = camT.slice(); makeLevels(); if (ui.level) ui.level();
   }
   const avgTop = () => { let s = 0; for (let i = 0; i < W * D; i++) s += SURF0[i]; return s / (W * D) - 2; };
 
@@ -582,9 +652,9 @@ export function erzbomber(fx, player) {
   function aoAt(d, s, u, v, cu, cv) {
     o3[0] = p3[0]; o3[1] = p3[1]; o3[2] = p3[2]; o3[d] += s;
     const su = cu ? 1 : -1, sv = cv ? 1 : -1;
-    o3[u] += su; const a = solid(o3[0], o3[1], o3[2]) ? 1 : 0;
-    o3[v] += sv; const c = solid(o3[0], o3[1], o3[2]) ? 1 : 0;
-    o3[u] -= su; const b = solid(o3[0], o3[1], o3[2]) ? 1 : 0;
+    o3[u] += su; const a = solidC(o3[0], o3[1], o3[2]) ? 1 : 0;
+    o3[v] += sv; const c = solidC(o3[0], o3[1], o3[2]) ? 1 : 0;
+    o3[u] -= su; const b = solidC(o3[0], o3[1], o3[2]) ? 1 : 0;
     return a && b ? 0 : 3 - (a + b + c);
   }
   const AOV = [0.52, 0.68, 0.84, 1];
@@ -611,6 +681,7 @@ export function erzbomber(fx, player) {
     nv = 0; ni = 0;
     const x0 = ch.cx * CS, y0 = ch.cy * CS, z0 = ch.cz * CS;
     for (let y = y0; y < y0 + CS; y++) for (let z = z0; z < z0 + CS; z++) for (let x = x0; x < x0 + CS; x++) {
+      if (y > CUT) break;
       const i = idx(x, y, z), t = T[i]; if (!t) continue;
       const B = BL[t];
       const dm = t === BED ? 0 : Math.max(0, Math.min(1, 1 - HP[i] / maxHP(t)));
@@ -621,14 +692,15 @@ export function erzbomber(fx, player) {
         const [d, s] = DIRS[f], [, u, v] = AXS[d];
         p3[0] = x; p3[1] = y; p3[2] = z; p3[d] += s;
         const nx = p3[0], ny = p3[1], nz = p3[2];
-        const edge = nx < 0 || nz < 0 || nx >= W || nz >= D || ny < 0;
+        const cutF = ny > CUT && ny < H && T[idx(nx, ny, nz)] !== 0;   // Schnittfläche der Ebenen-Ansicht
+        const edge = nx < 0 || nz < 0 || nx >= W || nz >= D || ny < 0 || cutF;
         if (!edge && ny < H && T[idx(nx, ny, nz)]) continue;
         p3[0] = x; p3[1] = y; p3[2] = z;
         const sh = SHADE[f] * df;
         Lq[0] = AOV[aoAt(d, s, u, v, 0, 0)] * sh; Lq[1] = AOV[aoAt(d, s, u, v, 1, 0)] * sh; Lq[2] = AOV[aoAt(d, s, u, v, 1, 1)] * sh; Lq[3] = AOV[aoAt(d, s, u, v, 0, 1)] * sh;
-        if (edge) { Lq[0] *= 0.82; Lq[1] *= 0.82; Lq[2] *= 0.82; Lq[3] *= 0.82; }
+        if (edge) { const q = cutF ? 0.62 : 0.82; Lq[0] *= q; Lq[1] *= q; Lq[2] *= q; Lq[3] *= q; }
         if (B.ore || t === CHEST) {
-          const hostT = y < H * 0.3 ? DEEP : mine.stone;
+          const hostT = y < H * 0.3 ? (mine.deep || DEEP) : mine.stone;
           const hc = jit(BL[hostT].c, jf, tmpC2);
           if (edge) { quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, 0); continue; }
           if (t === CHEST) {
@@ -676,7 +748,7 @@ export function erzbomber(fx, player) {
       for (const [a, b] of c) { const p = [0, 0, 0], n = [0, 0, 0]; p[d] = s * 0.5; p[u] = a - 0.5; p[v] = b - 0.5; n[d] = s; CUBE.push(...p, ...n); }
     }
   }
-  const MAXI = 4000, IS = 11;
+  const MAXI = 6500, IS = 11;
   const IDATA = new Float32Array(MAXI * IS), XDATA = new Float32Array(1500 * IS);
   let icount = 0, xcount = 0;
   function mkInst() {
@@ -707,7 +779,21 @@ export function erzbomber(fx, player) {
   const camT = [W / 2, 40, D / 2];
   const cam = { yaw: 0.8, pitch: 0.82, dist: 80, eye: [0, 0, 0], vp: null, fov: 0.78 };
   const CT = { yaw: 0.8, pitch: 0.82, dist: 80, t: [W / 2, 40, D / 2], vy: 0, home: null };   // Ziele, zu denen die Kamera weich gleitet
-  const PMIN = 0.42, PMAX = 1.36, DMIN = 30, DMAX = 140;
+  const PMIN = 0.42, PMAX = 1.36, DMIN = 18, DMAX = 140;
+  // Ebenen: 0 = Oberfläche, dann alle 4 Blöcke tiefer
+  R.levels = [H]; R.li = 0;
+  function makeLevels() { R.surf = Math.round(avgTop() + 10); R.levels = [H]; for (let y = Math.floor(avgTop() + 10) - 4; y >= 6; y -= 4) R.levels.push(y); }
+  function setLevel(i, quiet) {
+    i = Math.max(0, Math.min(R.levels.length - 1, i));
+    if (i === R.li && !quiet) return;
+    R.li = i; CUT = R.levels[i];
+    for (const c of chunks) c.dirty = true;
+    R.hover = null;
+    if (CT.home) CT.t[1] = i === 0 ? CT.home[1] : CUT - 2;
+    if (i > 0) CT.dist = Math.min(CT.dist, 72);
+    if (ui.level) ui.level();
+    if (!quiet) { sTone(i ? 420 - i * 12 : 620, 0.08, 'triangle', 0.07); toast(i ? `Ebene −${R.surf - CUT}: Bomben fallen direkt auf diese Ebene` : 'Zurück an der Oberfläche', 'layers'); }
+  }
   function camReset() { CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = 80; CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
   function camStep(dt) {
     if (CT.vy) { CT.yaw += CT.vy * dt; CT.vy *= Math.exp(-dt * 4.5); if (Math.abs(CT.vy) < 0.02) CT.vy = 0; }
@@ -752,7 +838,7 @@ export function erzbomber(fx, player) {
     const pos = [px3, py3, pz3], c = [x, y, z];
     const tM = [0, 1, 2].map((a) => (d[a] > 0 ? (c[a] + 1 - pos[a]) : (pos[a] - c[a])) * tD[a]);
     for (let k = 0; k < 500; k++) {
-      if (c[0] >= 0 && c[2] >= 0 && c[0] < W && c[2] < D && c[1] >= 0 && c[1] < H && T[idx(c[0], c[1], c[2])]) return { x: c[0], y: c[1], z: c[2] };
+      if (c[0] >= 0 && c[2] >= 0 && c[0] < W && c[2] < D && c[1] >= 0 && c[1] < H && c[1] <= CUT && T[idx(c[0], c[1], c[2])]) return { x: c[0], y: c[1], z: c[2] };
       const a = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : (tM[1] < tM[2] ? 1 : 2);
       c[a] += st[a]; tM[a] += tD[a];
       if (c[0] < -1 || c[2] < -1 || c[0] > W || c[2] > D || c[1] < -1 || c[1] > H + 31) return null;
@@ -839,8 +925,8 @@ export function erzbomber(fx, player) {
     return k === 'scatter' ? U('rad') * 2.4 : k === 'cluster' ? r * 2 : k === 'napalm' ? r * 1.2 : r;
   }
   function spawnBomb(type, x, z, delay) {
-    const ty = topAt(x, z);
-    const b = { type, x: x + 0.5 + (Math.random() - 0.5) * 0.3, y: H + 18 + Math.random() * 6, z: z + 0.5 + (Math.random() - 0.5) * 0.3, vx: 0, vy: -8, vz: 0, ty, drill: 0, split: false, wob: Math.random() * 6 };
+    const ty = topVis(x, z);
+    const b = { type, x: x + 0.5 + (Math.random() - 0.5) * 0.3, y: (CUT < H ? CUT + 14 : H + 18) + Math.random() * 6, z: z + 0.5 + (Math.random() - 0.5) * 0.3, vx: 0, vy: -8, vz: 0, ty, drill: 0, split: false, wob: Math.random() * 6 };
     if (delay) R.sched.push({ t: delay, fn: () => { R.bombs.push(b); sWhistle(1.1); } });
     else { R.bombs.push(b); sWhistle(1.1); }
     return b;
@@ -1004,7 +1090,7 @@ export function erzbomber(fx, player) {
         sTone(700, 0.15, 'square', 0.06);
         return 'gone';
       }
-      if (solid(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z))) {
+      if (solidC(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z))) {
         if (b.type === 'drill') { b.drill = 16; b.lastY = Math.floor(b.y); b.vx = b.vz = 0; return false; }
         if (b.type === 'seeker') { const t = nearestOre(Math.floor(px), Math.floor(py), Math.floor(pz), 12); b.x = px; b.y = py; b.z = pz; if (t) { b.seek = t; b.vx = b.vy = b.vz = 0; sTone(500, 0.3, 'sawtooth', 0.05, 0, 1400); return false; } return true; }
         b.x = px; b.y = py; b.z = pz; return true;
@@ -1045,7 +1131,7 @@ export function erzbomber(fx, player) {
     for (let i = R.burns.length - 1; i >= 0; i--) {
       const f = R.burns[i]; f.t -= dt; f.tick -= dt;
       for (let k = 0; k < 3; k++) {
-        const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d, ty = topAt(x, z);
+        const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d, ty = topVis(x, z);
         if (ty >= 0) part({ k: 1, x, y: Math.min(f.y + 2, ty + 1.2), z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5), s: 0.4 + Math.random() * 0.5, c: [1, 0.8, 0.3], e: 1, life: 0.5 + Math.random() * 0.5, t: 0, rot: Math.random() * 6, rs: 3 });
       }
       if (f.tick <= 0) {
@@ -1059,35 +1145,66 @@ export function erzbomber(fx, player) {
   }
   const hex3 = (c) => rgb(c).map((q) => q / 255);
   function drawBomb(b) {
-    const t = b.type;
-    const sc = t === 'mega' ? 1.9 : t === 'atom' ? 2.4 : t === 'shard' ? 0.6 : t === 'bomblet' ? 0.5 : t === 'rain' ? 0.75 : 1;
-    const band = BOMBK[t] ? hex3(BOMBK[t].col) : t === 'shard' ? hex3(BOMBK.scatter.col) : t === 'bomblet' ? hex3(BOMBK.cluster.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.25, 0.2];
-    const wob = Math.sin(R.time * 9 + b.wob) * 0.04 * sc, x = b.x + wob, y = b.y, z = b.z;
-    const spark = (yy, s2) => { const fl = 0.7 + Math.random() * 0.3; box(x, yy, z, s2 * fl, s2 * fl, s2 * fl, 1, 0.85, 0.3, 1); };
+    const t = b.type, tm = R.time;
+    const col = BOMBK[t] ? hex3(BOMBK[t].col) : t === 'shard' ? hex3(BOMBK.scatter.col) : t === 'bomblet' ? hex3(BOMBK.cluster.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.25, 0.2];
+    const spin = (b.drill > 0 || b.seek) ? tm * 16 : b.wob + tm * 1.6;
+    const sp = -((spin % 6.283) + 0.001), sp2 = -(((spin + 0.785) % 6.283) + 0.001);
+    const cs = Math.cos(spin), sn = Math.sin(spin);
+    const x = b.x, y = b.y, z = b.z;
+    const off = (ox, oz) => [x + ox * cs - oz * sn, z + ox * sn + oz * cs];
+    // runder Körper: Scheiben übereinander, je zweimal (0° und 45°) gedreht
+    const ball = (cx, cy, cz, r, c, e = 0, n = 5) => {
+      for (let k = 0; k < n; k++) {
+        const yy = -r + (k + 0.5) * (2 * r / n), w = 2 * Math.sqrt(Math.max(0, r * r - yy * yy)) * 0.93, hh = 2 * r / n + 0.01;
+        const lit = 0.82 + 0.3 * (k / (n - 1));
+        box(cx, cy + yy, cz, w, hh, w, c[0] * lit, c[1] * lit, c[2] * lit, e, sp);
+        box(cx, cy + yy, cz, w, hh, w, c[0] * lit, c[1] * lit, c[2] * lit, e, sp2);
+      }
+    };
+    const cyl = (cx, cy, cz, r, hh, c, e = 0) => { box(cx, cy, cz, r * 1.8, hh, r * 1.8, c[0], c[1], c[2], e, sp); box(cx, cy, cz, r * 1.8, hh, r * 1.8, c[0], c[1], c[2], e, sp2); };
+    const spark = (cx, cy, cz, s2) => { const f = 0.7 + Math.random() * 0.45; box(cx, cy, cz, s2 * f, s2 * f, s2 * f, 1, 0.85, 0.35, 1); box(cx, cy, cz, s2 * 0.5 * f, s2 * 0.5 * f, s2 * 0.5 * f, 1, 1, 0.9, 1); };
+    const METAL = [0.6, 0.63, 0.68], DARK = [0.2, 0.21, 0.25];
+    const fuse = (r) => {   // Deckel + gebogene Lunte + Funke
+      cyl(x, y + r * 0.98, z, r * 0.3, r * 0.22, METAL);
+      const [fx, fz] = off(r * 0.1, 0); box(fx, y + r * 1.22, fz, r * 0.11, r * 0.3, r * 0.11, 0.55, 0.38, 0.2, 0);
+      const [gx, gz] = off(r * 0.24, 0); box(gx, y + r * 1.4, gz, r * 0.11, r * 0.16, r * 0.11, 0.55, 0.38, 0.2, 0);
+      spark(gx, y + r * 1.52, gz, r * 0.34);
+      if (Math.random() < 0.35) part({ k: 4, x: gx, y: y + r * 1.55, z: gz, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, s: 0.09, c: [1, 0.8, 0.35], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 });
+    };
+    const gloss = (r) => { const [hx, hz] = off(-r * 0.38, -r * 0.3); box(hx, y + r * 0.42, hz, r * 0.22, r * 0.14, r * 0.22, 0.9, 0.92, 0.96, 0.35); };
     if (t === 'drill') {
-      box(x, y + 0.6, z, 0.85, 1.2, 0.85, 0.55, 0.58, 0.62, 0); box(x, y + 0.95, z, 0.9, 0.18, 0.9, 0.95, 0.25, 0.2, 0);
-      box(x, y - 0.15, z, 0.6, 0.45, 0.6, 0.7, 0.72, 0.76, 0); box(x, y - 0.5, z, 0.32, 0.35, 0.32, 0.85, 0.86, 0.9, 0);
-      box(x, y + 1.35, z, 0.18, 0.25, 0.18, 1, 0.85, 0.3, b.drill > 0 ? 1 : 0.6);
+      cyl(x, y + 0.35, z, 0.42, 0.8, METAL); cyl(x, y + 0.78, z, 0.46, 0.14, [0.88, 0.24, 0.2], 0.1);
+      const cone = [[0.36, -0.12], [0.27, -0.32], [0.18, -0.5], [0.09, -0.66]];
+      cone.forEach(([r, yy], i) => cyl(x, y + yy, z, r, 0.2, i % 2 ? [0.45, 0.48, 0.52] : [0.75, 0.78, 0.82]));
+      for (let q = 0; q < 3; q++) { const a = q * 2.094; const [px, pz] = off(Math.cos(a) * 0.43, Math.sin(a) * 0.43); box(px, y + 0.35, pz, 0.08, 0.7, 0.08, 0.3, 0.32, 0.36, 0); }
+      cyl(x, y + 0.95, z, 0.16, 0.18, METAL); spark(x, y + 1.12, z, b.drill > 0 ? 0.3 : 0.2);
     } else if (t === 'dyn') {
-      for (const [ox, oz] of [[-0.27, 0], [0.27, 0], [0, 0.27], [0, -0.27]]) box(x + ox, y, z + oz, 0.3, 1.25, 0.3, band[0], band[1], band[2], 0.05);
-      box(x, y, z, 0.86, 0.2, 0.86, 0.22, 0.16, 0.12, 0); box(x, y + 0.72, z, 0.08, 0.3, 0.08, 0.55, 0.38, 0.2, 0); spark(y + 0.92, 0.2);
+      for (const [ox, oz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) { const [px, pz] = off(ox, oz); cyl(px, y, pz, 0.16, 1.15, [0.86, 0.18, 0.2], 0.05); box(px, y + 0.59, pz, 0.2, 0.05, 0.2, 0.95, 0.9, 0.8, 0); }
+      cyl(x, y + 0.18, z, 0.42, 0.13, [0.18, 0.14, 0.12]); cyl(x, y - 0.25, z, 0.42, 0.13, [0.18, 0.14, 0.12]);
+      box(x, y + 0.78, z, 0.06, 0.32, 0.06, 0.55, 0.38, 0.2, 0); spark(x, y + 0.98, z, 0.22);
     } else if (t === 'napalm') {
-      box(x, y, z, 0.72, 1.15, 0.72, 0.76, 0.29, 0.11, 0); box(x, y + 0.2, z, 0.76, 0.14, 0.76, 0.16, 0.1, 0.08, 0); box(x, y - 0.25, z, 0.76, 0.14, 0.76, 0.16, 0.1, 0.08, 0);
-      box(x, y + 0.75, z, 0.4, 0.3, 0.4, 1, 0.55, 0.15, 1); box(x, y + 0.98, z, 0.22, 0.22, 0.22, 1, 0.85, 0.35, 1);
+      cyl(x, y, z, 0.38, 1.05, [0.78, 0.27, 0.1]); cyl(x, y + 0.26, z, 0.4, 0.1, [0.14, 0.1, 0.08]); cyl(x, y - 0.26, z, 0.4, 0.1, [0.14, 0.1, 0.08]);
+      const [hx, hz] = off(0, -0.36); box(hx, y, hz, 0.22, 0.22, 0.04, 1, 0.82, 0.2, 0.6);
+      cyl(x, y + 0.6, z, 0.2, 0.14, METAL);
+      const fl = 0.8 + Math.random() * 0.4; box(x, y + 0.78, z, 0.3 * fl, 0.32 * fl, 0.3 * fl, 1, 0.5, 0.12, 1); box(x, y + 0.95, z, 0.18 * fl, 0.22 * fl, 0.18 * fl, 1, 0.85, 0.35, 1);
+      if (Math.random() < 0.5) part({ k: 1, x, y: y + 0.9, z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: (Math.random() - 0.5), s: 0.25, c: [1, 0.8, 0.3], e: 1, life: 0.4, t: 0, rot: Math.random() * 6, rs: 3 });
     } else {
-      const k = t === 'atom' ? 0.75 : 0.11, bc = t === 'atom' ? 0.78 : 0.12, kc = t === 'atom' ? [0.85, 0.95, 0.25] : [k, k, k + 0.02], bcc = t === 'atom' ? [0.9, 1, 0.3] : [bc, bc, bc + 0.02];
-      box(x, y, z, 0.9 * sc, 0.9 * sc, 0.9 * sc, bcc[0], bcc[1], bcc[2], 0);
-      box(x, y, z, 1.1 * sc, 0.66 * sc, 0.66 * sc, kc[0], kc[1], kc[2], 0); box(x, y, z, 0.66 * sc, 1.1 * sc, 0.66 * sc, kc[0], kc[1], kc[2], 0); box(x, y, z, 0.66 * sc, 0.66 * sc, 1.1 * sc, kc[0], kc[1], kc[2], 0);
-      if (t === 'atom') { box(x, y, z, 1.13 * sc, 0.16 * sc, 1.13 * sc, 0.08, 0.08, 0.08, 0); box(x, y - 0.75 * sc, z, 0.9 * sc, 0.35 * sc, 0.12 * sc, 0.2, 0.2, 0.22, 0); box(x, y - 0.75 * sc, z, 0.12 * sc, 0.35 * sc, 0.9 * sc, 0.2, 0.2, 0.22, 0); }
-      else box(x, y, z, 1.13 * sc, 0.17 * sc, 1.13 * sc, band[0], band[1], band[2], t === 'seeker' ? 0.7 : 0.15);
-      if (t === 'cluster') for (let q = 0; q < 4; q++) { const a = q * 1.571 + R.time * 3; box(x + Math.cos(a) * 0.62, y - 0.1, z + Math.sin(a) * 0.62, 0.3, 0.3, 0.3, 0.12, 0.12, 0.14, 0); }
-      if (t === 'seeker') for (let q = 0; q < 4; q++) { const a = q * 1.571; box(x + Math.cos(a) * 0.55, y + 0.45, z + Math.sin(a) * 0.55, 0.12, 0.4, 0.12, band[0], band[1], band[2], b.seek ? 1 : 0.3); }
-      box(x, y + 0.62 * sc, z, 0.32 * sc, 0.2 * sc, 0.32 * sc, 0.5, 0.5, 0.52, 0);
-      box(x, y + 0.82 * sc, z, 0.11 * sc, 0.26 * sc, 0.11 * sc, 0.55, 0.38, 0.2, 0);
-      spark(y + 1.02 * sc, 0.2 * sc);
+      const r = t === 'mega' ? 1 : t === 'atom' ? 1.15 : t === 'cluster' ? 0.48 : t === 'shard' ? 0.32 : t === 'bomblet' ? 0.3 : t === 'rain' ? 0.42 : 0.55;
+      const body = t === 'atom' ? [0.86, 0.9, 0.22] : DARK;
+      ball(x, y, z, r, body, 0, r > 0.8 ? 7 : 5);
+      if (t === 'atom') { cyl(x, y, z, r * 1.01, r * 0.16, [0.1, 0.1, 0.1]); cyl(x, y + r * 0.45, z, r * 0.88, r * 0.08, [0.1, 0.1, 0.1]); for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); box(px, y + r * 1.1, pz, a % 3.14 ? 0.08 : r * 0.7, r * 0.5, a % 3.14 ? r * 0.7 : 0.08, 0.25, 0.25, 0.27, 0); } }
+      else cyl(x, y, z, r * 1.02, r * 0.26, col, t === 'seeker' ? 0.6 + 0.4 * Math.sin(tm * 8) : 0.18);
+      if (t === 'mega') { for (let q = 0; q < 10; q++) { const a = q * 0.628; const [px, pz] = off(Math.cos(a) * r * 1.03, Math.sin(a) * r * 1.03); box(px, y, pz, 0.09, 0.09, 0.09, 0.95, 0.85, 0.5, 0.2); } cyl(x, y + r * 0.55, z, r * 0.86, r * 0.1, col, 0.15); }
+      if (t === 'cluster') for (let q = 0; q < 4; q++) { const a = q * 1.571 + tm * 2; const [px, pz] = [x + Math.cos(a) * 0.62, z + Math.sin(a) * 0.62]; ball(px, y - 0.12, pz, 0.2, DARK, 0, 3); box(px, y - 0.12, pz, 0.42, 0.07, 0.42, col[0], col[1], col[2], 0.3); }
+      if (t === 'scatter') for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 1.15, Math.sin(a) * r * 1.15); box(px, y, pz, 0.14, 0.14, 0.14, col[0], col[1], col[2], 1); }
+      if (t === 'seeker') { for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62); box(px, y + r * 0.85, pz, a % 3.14 ? 0.06 : r * 0.5, r * 0.45, a % 3.14 ? r * 0.5 : 0.06, 0.2, 0.22, 0.24, 0); } const [ex, ez] = off(0, -r * 0.95); box(ex, y + r * 0.15, ez, 0.16, 0.16, 0.06, col[0], col[1], col[2], 1); }
+      if (t !== 'atom') gloss(r);
+      if (t !== 'seeker' && t !== 'atom') fuse(r); else spark(x, y + r * 1.25, z, r * 0.25);
     }
+    // Rauchspur beim Fallen
+    if (!b.drill && !b.seek && b.vy < -4 && Math.random() < 0.4) part({ k: 2, x: x + (Math.random() - 0.5) * 0.2, y: y + 0.6, z: z + (Math.random() - 0.5) * 0.2, vx: 0, vy: 0.6, vz: 0, s: 0.18 + Math.random() * 0.12, c: [0.6, 0.6, 0.62], e: 0, life: 0.6 + Math.random() * 0.3, t: 0, rot: Math.random() * 6, rs: 1 });
     if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && b.drill <= 0 && !b.seek) {
-      const ty = topAt(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 0.9 * sc * Math.max(0.35, 1 - (b.y - ty) / 45); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
+      const ty = topVis(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 1.0 * Math.max(0.35, 1 - (b.y - ty) / 45) * (t === 'mega' ? 1.9 : t === 'atom' ? 2.2 : 1); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
     }
   }
 
@@ -1131,6 +1248,17 @@ export function erzbomber(fx, player) {
       const n = h('b.n'), b = h('button.eb-pb', { title: `${p.n} (Taste ${p.key}): ${p.d}`, style: { '--c': p.c }, on: { click: () => usePw(p.k) } }, ic(p.k), h('span.k', { text: p.key }), n);
       pwBtns[p.k] = { b, n }; pw.append(b);
     }
+    const lvLab = h('b'), lvSub = h('small');
+    const zoom = (f) => { CT.dist = Math.max(DMIN, Math.min(DMAX, CT.dist * f)); sTone(700, 0.04, 'triangle', 0.05); };
+    const lvl = h('div.eb-lvl.eb-g', null,
+      h('button.eb-lb', { title: 'Näher ran (+)', on: { click: () => zoom(0.78) } }, ic('plus')),
+      h('button.eb-lb', { title: 'Weiter weg (−)', on: { click: () => zoom(1.28) } }, ic('minus')),
+      h('i.eb-lsep'),
+      h('button.eb-lb', { title: 'Ebene hoch (Pfeil hoch)', on: { click: () => setLevel(R.li - 1) } }, ic('up')),
+      h('div.eb-ll', { title: 'Ebene' }, ic('layers'), lvLab, lvSub),
+      h('button.eb-lb', { title: 'Ebene tiefer (Pfeil runter)', on: { click: () => setLevel(R.li + 1) } }, ic('down')));
+    root.append(lvl);
+    ui.level = () => { lvLab.textContent = R.li ? '−' + (R.surf - CUT) : '0'; lvSub.textContent = R.li ? 'Tiefe' : 'Oben'; lvl.classList.toggle('deep', R.li > 0); };
     const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
     const who = player ? h('div.eb-who.eb-g', { title: 'Dein Spielstand' }, h('i', { style: { background: player.color || '#4f7cff' }, text: (player.name || '?').trim().charAt(0).toUpperCase() }), player.name) : null;
     root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, shopB), badgesEl, h('div.eb-bl', null, bag, sellBtn), hot, pw, toastEl);
@@ -1329,8 +1457,9 @@ export function erzbomber(fx, player) {
         row(bi, h('b', { text: 'Tippen' }), ' auf den Boden: Bombe fällt genau dort runter. Der Ring zeigt den Krater. ', h('b', { text: 'Ziehen' }), ' dreht, ', h('b', { text: 'zwei Finger' }), ' zoomen und verschieben.'),
         row(ic('lock'), 'Unten in der Bomben-Leiste wählst du deine Bombe. Neue Bomben schaltest du im ', h('b', { text: 'Shop' }), ' frei und wertest sie bis Stufe 5 auf. Spezialbomben brauchen nach dem Wurf kurz zum Abkühlen.'),
         row(ic('bag'), h('b', { text: 'Verkaufen' }), ' bringt Münzen. Aufträge bringen noch mehr. Schatztruhen geben viele Münzen.'),
+        row(ic('layers'), h('b', { text: 'Ebenen' }), ' links: mit ▲/▼ schneidest du die Insel auf und siehst tiefere Schichten. Bomben fallen dann direkt auf diese Ebene. + und − zoomen.'),
         row(ic('rush'), 'Power-ups rechts unten: Bombenregen und Radar antippen, dann aufs Ziel tippen. Erzrausch und Nachladen wirken sofort.'),
-        row(ic('pick'), 'Tasten: 1–9 Bomben, Q W E R Power-ups, V verkaufen, S Shop. Maus: Rad zoomt, Rechtsklick verschiebt.'),
+        row(ic('pick'), 'Tasten: 1–9 Bomben, Q W E R Power-ups, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.'),
         h('button.eb-btn.gold', { text: first ? "Los geht's!" : 'Weiter', style: { alignSelf: 'center', marginTop: '6px', padding: '0 34px', height: '50px', fontSize: '17px' }, on: { click: () => { S.help = true; save(); closeOv(); au(); } } })));
     });
   }
@@ -1395,6 +1524,10 @@ export function erzbomber(fx, player) {
     else if (pk) usePw(pk.k);
     else if (k === 'V') sell(false);
     else if (k === 'C') camReset();
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); setLevel(R.li + 1); }
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); setLevel(R.li - 1); }
+    else if (e.key === '+') CT.dist = Math.max(DMIN, CT.dist * 0.8);
+    else if (e.key === '-') CT.dist = Math.min(DMAX, CT.dist * 1.25);
     else if (k === 'S') { if (ov) closeOv(); else openShop('bombs'); }
   };
   document.addEventListener('keydown', onKey);
@@ -1430,7 +1563,7 @@ export function erzbomber(fx, player) {
       if (p.k === 0 || p.k === 4) {
         p.vy -= 30 * dt;
         const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt, nz = p.z + p.vz * dt;
-        if (solid(Math.floor(nx), Math.floor(ny), Math.floor(nz))) { if (p.k === 4) { p.t = p.life; continue; } p.vy *= -0.25; p.vx *= 0.55; p.vz *= 0.55; p.rs *= 0.5; if (Math.abs(p.vy) < 1) p.vy = 0; }
+        if (solidC(Math.floor(nx), Math.floor(ny), Math.floor(nz))) { if (p.k === 4) { p.t = p.life; continue; } p.vy *= -0.25; p.vx *= 0.55; p.vz *= 0.55; p.rs *= 0.5; if (Math.abs(p.vy) < 1) p.vy = 0; }
         else { p.x = nx; p.y = ny; p.z = nz; }
       } else if (p.k === 1) { p.vx *= 1 - 3 * dt; p.vz *= 1 - 3 * dt; p.vy = p.vy * (1 - 2.5 * dt) + 5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
       else if (p.k === 2) { p.vx *= 1 - dt; p.vz *= 1 - dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
@@ -1445,7 +1578,7 @@ export function erzbomber(fx, player) {
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
     if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.', 'gem'); }
     // Chunks neu bauen (höchstens 8 pro Bild)
-    let rebuilt = 0; for (const c of chunks) if (c.dirty && rebuilt < 8) { meshChunk(c); rebuilt++; }
+    let rebuilt = 0; for (const c of chunks) if (c.dirty && rebuilt < 12) { meshChunk(c); rebuilt++; }
     render();
   }
   function render() {
@@ -1479,8 +1612,8 @@ export function erzbomber(fx, player) {
     const hv = R.hover && (R.tapMark > 0 || !('ontouchstart' in window) || R.armed) ? R.hover : null;
     if (hv) {
       const rk = R.armed || S.sel, rr = ringRadius(rk);
-      const col = R.armed ? [1, 0.82, 0.3] : hex3(BOMBK[S.sel].col).map((q) => 0.55 + q * 0.45), ty = topAt(hv.x, hv.z) + 1.05, n = Math.max(16, Math.round(rr * 7)), pul = 0.8 + Math.sin(R.time * 6) * 0.2;
-      for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R.time * 0.5; const px = hv.x + 0.5 + Math.cos(a) * rr, pz = hv.z + 0.5 + Math.sin(a) * rr; box(px, Math.max(ty, topAt(px, pz) + 1.05), pz, 0.22 * pul, 0.08, 0.22 * pul, col[0], col[1], col[2], 1); }
+      const col = R.armed ? [1, 0.82, 0.3] : hex3(BOMBK[S.sel].col).map((q) => 0.55 + q * 0.45), ty = topVis(hv.x, hv.z) + 1.05, n = Math.max(16, Math.round(rr * 7)), pul = 0.8 + Math.sin(R.time * 6) * 0.2;
+      for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R.time * 0.5; const px = hv.x + 0.5 + Math.cos(a) * rr, pz = hv.z + 0.5 + Math.sin(a) * rr; box(px, Math.max(ty, topVis(px, pz) + 1.05), pz, 0.22 * pul, 0.08, 0.22 * pul, col[0], col[1], col[2], 1); }
       box(hv.x + 0.5, ty + 0.02, hv.z + 0.5, 0.5, 0.06, 0.5, col[0], col[1], col[2], 1);
     }
     // Radar: leuchtende Platten fest auf der Oberfläche über jedem Erz (bestes Erz je Spalte, heller = weniger tief)
@@ -1494,7 +1627,7 @@ export function erzbomber(fx, player) {
       }
       const fade = Math.min(1, R.radar / 1.5), pul = 0.75 + 0.25 * Math.sin(R.time * 4);
       for (const o of best.values()) {
-        const ty = topAt(o.x, o.z), dep = ty - o.y, br = Math.max(0.4, 1 - dep / 28);
+        const ty = topVis(o.x, o.z), dep = ty - o.y, br = Math.max(0.4, 1 - dep / 28);
         const c = o.t === 20 ? [0.62, 0.6, 0.58] : hex3('#' + BL[o.t].c.map((q) => q.toString(16).padStart(2, '0')).join(''));
         box(o.x + 0.5, ty + 1.04, o.z + 0.5, 0.82 * fade, 0.08, 0.82 * fade, c[0] * br, c[1] * br, c[2] * br, pul * br);
         if (dep <= 4) box(o.x + 0.5, ty + 1.16, o.z + 0.5, 0.36 * fade, 0.1, 0.36 * fade, 1, 1, 1, 1);   // Erz direkt unter der Oberfläche
@@ -1526,7 +1659,7 @@ export function erzbomber(fx, player) {
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { S, R, T, usePw, impact, BOMBS, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { S, R, T, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
