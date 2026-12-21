@@ -1,0 +1,299 @@
+// Erzbomber – Stadtleben (ab 3.1): Tagesabläufe, Reaktionen auf Bomben, Sprechblasen, Autos am Zebrastreifen
+// und die Ämter (Bauamt, Finanzamt). Zeichnen passiert in erzbomber.js (drawPerson liest p.pose / p.tilt / p.look).
+import { $t } from './erzlang.js';
+import { stepRoads } from './erzstrassen.js';
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// ---------- Texte ----------
+const TX = {
+  fall: { 0: ['Lauf!', 'Hilfe, von oben!', 'In Deckung!', 'Nicht schon wieder!', 'Weg hier!'], 1: ['Da! Am Himmel!', 'Schau mal hoch!', 'Oh, eine Bombe!', 'Das muss ich filmen!', 'Drei … zwei … eins …'], 2: ['Aha. Montag.', 'Kenn ich schon.', 'Pff. Klein.'], 3: ['Das gibt’s doch nicht!', 'Und wer putzt das weg?', 'Unverschämtheit!'] },
+  boom: { 0: ['Mein Herz!', 'Ich hab Staub im Ohr!', 'Ich zieh um!', 'Lebe ich noch?'], 1: ['Noch mal! Noch mal!', 'Wow!', '10 von 10!', 'Hast du das gesehen?!', 'Zugabe!'], 2: ['Hab schon lauter geniest.', 'Nett.', 'Mein Kaffee schwappt.'], 3: ['Ruhe da drüben!', 'Ich ruf das Bauamt!', 'Meine Fenster!', 'Es ist Mittagsruhe!'] },
+  big: ['WAS WAR DAS?!', 'Der Boden wackelt!', 'Alle weg hier!', 'Mein Hut ist weg!', 'Steht mein Haus noch?'],
+  type: { mega: ['Ist das eine … ATOMBOMBE?!', 'RENNT!'], bh: ['Das saugt ja alles weg!', 'Haltet eure Hüte fest!'], drill: ['Bohrt da einer?', 'Klingt wie beim Zahnarzt.'], napalm: ['Wird das warm hier!', 'Wer grillt denn da?'], quake: ['Erdbeben!'], laser: ['Uh, Lichtshow!'], recy: ['Endlich räumt mal einer auf.'], scatter: ['Das werden ja immer mehr!'] },
+  out: ['Was war das für ein Krach?', 'Wer war das?!', 'Ich wollte schlafen!'],
+  work: ['Helm auf!', 'Fester!', 'Feierabend?', 'Das wird mal ein Haus.', 'Wer hat den Hammer?'],
+  go: { food: ['Erst mal Pommes!', 'Ich hab Hunger.', 'Burger-Zeit!'], bench: ['Kurz hinsetzen.', 'Meine Füße!'], work: ['Ich komm zu spät!', 'Ab zur Arbeit.'], home: ['Endlich nach Hause.', 'Feierabend!'], shop: ['Ich brauch noch Erz.', 'Ob es heute Gold gibt?'], watch: ['Ich geh mal gucken.', 'Heute wird wieder gesprengt!'] },
+  jog: ['Noch eine Runde!', 'Puh …', 'Nur nicht stehen bleiben.'], dog: ['Wuff!', 'Wau! Wau!'], honk: ['TUUT!', 'HUUP!'],
+  chat: [['Schon das Loch gesehen?', 'Welches davon?'], ['Morgen!', 'Morgen!'], ['Früher war hier Wiese.', 'Früher war hier Boden.'], ['Wie geht’s?', 'Es knallt so vor sich hin.'], ['War das Bauamt schon da?', 'Die Klöppel findet jeden.'], ['Hast du Steuern bezahlt?', 'Psst! Pfennig hört alles.'], ['Der Joel sagt, er ist ein Zwerg.', 'Er ist ein Zwerg.'], ['Mein Teppich ist voll Staub.', 'Welcher Teppich?'], ['Kommst du mit zum Imbiss?', 'Immer!'], ['Ich hab einen Kristall gefunden!', 'Das ist eine Glasscherbe.']],
+};
+
+const trAll = (o) => (typeof o === 'string' ? $t(o) : Array.isArray(o) ? o.map(trAll) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, trAll(v)])));
+const T = trAll(TX);
+
+// ---------- Stadtleben ----------
+// X: { CITY, R, MOBILE, size(), ringLen, ringPos, ringS, newLook, project, eye(), layer, h, talk() }
+export function createLife(X) {
+  const { CITY, R, MOBILE, ringLen, ringPos, ringS } = X, OUT = 12.5, INN = 1.5;
+  let bubs = [], lastInc = -9, lastBoom = -9, lastSay = -9;
+
+  // Sprechblasen: höchstens 3 gleichzeitig, folgen der Figur
+  const seen = (p) => { if (p.hid) return null; const e = X.eye(); if (Math.hypot(p.x - e[0], p.z - e[2]) > 105) return null; const q = X.project(p.x, CITY.G + 2.6, p.z), [w, h] = X.view(); return q && q[0] > 70 && q[0] < w - 70 && q[1] > 60 && q[1] < h - 40 ? q : null; };
+  function say(p, t, prio = 0, dur = 2.6) {
+    if (!X.talk() || !t || !seen(p) || bubs.some((b) => b.p === p)) return false;
+    if (bubs.length >= (MOBILE ? 2 : 3)) { const i = bubs.findIndex((b) => b.prio < prio); if (i < 0) return false; bubs[i].el.remove(); bubs.splice(i, 1); }
+    const el = X.h('div.eb-bub' + (prio > 1 ? '.loud' : ''), null, X.h('span', { text: t })); X.layer.append(el); bubs.push({ p, el, t: 0, dur, prio }); lastSay = R.time; return true;
+  }
+  function drawBubs(dt) {
+    for (let i = bubs.length - 1; i >= 0; i--) {
+      const b = bubs[i], q = seen(b.p); b.t += dt;
+      if (b.t > b.dur || !q) { b.el.remove(); bubs.splice(i, 1); continue; }
+      b.el.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; b.el.style.opacity = Math.min(1, b.t * 8, (b.dur - b.t) * 5).toFixed(2);
+    }
+  }
+
+  // ---- Figuren ----
+  const WORKER = { body: 'p_torso_broad', hair: null, hat: 'p_helm', acc: ['p_weste'], bag: false, w: 1.06 };
+  function makePed(role, i) {
+    const p = X.newLook(); Object.assign(p, { role, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
+    if (role === 'work') { Object.assign(p, WORKER); p.temp = 2; p.tint[0] = [0.35, 0.42, 0.55]; const s = CITY.poi.site; if (s.length) p.s = s[0].s + (i % 3 - 1) * 3; }
+    if (role === 'jog') { p.sp = 3.1; if (i % 2) p.o = 1004 + i % 4; p.bag = false; p.acc = []; p.temp = 2; }
+    if (role === 'dog') { const c = pick([[0.72, 0.48, 0.28], [0.25, 0.22, 0.2], [0.93, 0.88, 0.78], [0.55, 0.56, 0.6]]); p.dog = { x: 0, z: 0, yaw: 0, ph: 0, hop: 0, tint: [c, [1, 1, 1], [1, 1, 1], [1, 1, 1]] }; p.sp = 1.1; }
+    if (role === 'old') { p.sp = 0.7; p.tint[3] = [0.86, 0.86, 0.88]; p.hair = pick(['p_hair_bun', 'p_hair_short']); if (!p.acc.includes('p_glasses')) p.acc.push('p_glasses'); p.temp = 3; }
+    p.home = CITY.poi.home.length ? CITY.poi.home[(i * 5 + 3) % CITY.poi.home.length] : null;
+    if (role === 'gaff' || (role === 'std' && i % 4 === 0)) { p.o = INN; p.s = ringLen(INN) * Math.random(); }
+    if (role === 'block') { p.o = 1000 + i % 8; p.s = ringLen(p.o) * Math.random(); if (i % 3 === 0) p.sp = 0.8; }
+    const [x, z] = ringPos(p.o, p.s); p.x = x; p.z = z; p.yaw = 0; if (p.dog) { p.dog.x = x; p.dog.z = z; }
+    next(p); return p;
+  }
+  function spawn() {
+    bubs.forEach((b) => b.el.remove()); bubs = [];
+    const plan = MOBILE ? ['gaff', 'work', 'work', 'jog', 'dog', 'old', 'std', 'std', 'std', 'std', 'std', 'std'] : ['gaff', 'gaff', 'gaff', 'work', 'work', 'work', 'work', 'jog', 'jog', 'dog', 'dog', 'old', 'old', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', ...(MOBILE ? ['block', 'block', 'block', 'block'] : ['block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block'])];
+    CITY.peds = plan.map(makePed);
+  }
+
+  // ---- Tagesablauf: Ziel wählen → am Gehweg hinlaufen → Abstecher → etwas tun → zurück ----
+  const near = (list, p, n = 5) => { const L = ringLen(OUT), d = (q) => { const a = Math.abs(q.s - p.s) % L; return Math.min(a, L - a); }; const l = list.filter((q) => !q.by && q !== p.lastPoi && d(q) > 4).sort((a, b) => d(a) - d(b)).slice(0, n); return l.length ? pick(l) : null; };
+  function turn(p) { if (!p.goal || p.goal.s === undefined) return; const L = ringLen(p.o), d = ((p.goal.s - p.s) % L + L) % L; p.dir = d < L / 2 ? 1 : -1; }
+  function cross(p, toIn) {   // Gehweg innen ↔ außen: über einen der neun Zebrastreifen, möglichst nah
+    const [W, D] = X.size(), L = ringLen(p.o), list = CITY.net.zebras.map((q) => {
+      const nx = q.dx ? 0 : q.x < W / 2 ? 1 : -1, nz = q.dx ? (q.z < D / 2 ? 1 : -1) : 0, inn = (q.dx ? q.x > -3 && q.x < W + 3 : q.z > -3 && q.z < D + 3); if (!inn) return null;   // Richtung zum Grundstück
+      const j = (Math.random() - 0.5) * 1.4, jx = q.dx ? j : 0, jz = q.dx ? 0 : j, a = [q.x - nx * 4.45 + jx, q.z - nz * 4.45 + jz], b = [q.x + nx * 4.4 + jx, q.z + nz * 4.4 + jz], s = ringS(p.o, toIn ? a[0] : b[0], toIn ? a[1] : b[1]), d = Math.abs(s - p.s) % L; return { a, b, s, d: Math.min(d, L - d) };
+    }).filter(Boolean).sort((u, v) => u.d - v.d), c = pick(list.slice(0, 2));
+    p.goal = { k: 'cross', s: c.s, pts: toIn ? [c.a, c.b] : [c.b, c.a], o: toIn ? INN : OUT }; p.st = 'ring'; turn(p);
+  }
+  function next(p) {
+    const P = CITY.poi; if (p.poi) { p.poi.by = null; p.lastPoi = p.poi; p.poi = null; }
+    p.pose = null; p.act = null; p.st = 'ring'; p.t = 0;
+    if (p.role === 'jog' || p.o >= 1000) { p.goal = null; return; }
+    if (p.o === INN) {
+      p.seenN = (p.seenN || 0) + 1;
+      if (p.seenN < (p.role === 'gaff' ? 6 : 2) + Math.random() * 2) { const L = ringLen(INN); p.goal = { k: 'watch', s: (p.s + (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 22) + L) % L, dur: 7 + Math.random() * 12 }; turn(p); return; }
+      p.seenN = 0; cross(p, false); return;
+    }
+    let k = p.role === 'work' ? ['site', 'site', 'site', 'food'][p.step++ % 4] : p.role === 'gaff' ? ['watch', 'food', 'watch', 'bench'][p.step++ % 4] : p.role === 'old' ? ['bench', 'food', 'bench', 'home', 'watch'][p.step++ % 5] : ['work', 'food', 'bench', 'shop', 'home', 'watch'][p.step++ % 6];
+    if (k === 'watch') { cross(p, true); }
+    else {
+      const q = k === 'home' ? (p.home && !p.home.by ? p.home : null) : k === 'shop' ? P.shop : near(P[k] || [], p, k === 'site' ? 9 : 5);
+      if (!q) { const L = ringLen(OUT); p.goal = { k: 'walk', s: (p.s + p.dir * (20 + Math.random() * 40) + L) % L }; }
+      else { p.goal = { k, s: q.s, pts: q.pts, yaw: q.yaw, dur: k === 'bench' ? 12 + Math.random() * 16 : k === 'food' ? 9 + Math.random() * 7 : k === 'site' ? 16 + Math.random() * 18 : 8 + Math.random() * 14 }; if (k !== 'shop' && k !== 'home') { q.by = p; p.poi = q; } }
+      turn(p);
+    }
+    if (T.go[k] && Math.random() < 0.12) say(p, pick(T.go[k]));
+  }
+  const ACT = { food: 'eat', bench: 'sit', site: 'hammer', watch: 'watch' };   // alles andere: im Haus
+  function arrive(p) {
+    const g = p.goal; p.t = 0;
+    if (g.k === 'cross') { p.o = g.o; const e = g.pts[g.pts.length - 1]; p.s = ringS(p.o, e[0], e[1]); next(p); return; }
+    if (g.k === 'walk') { next(p); return; }
+    p.st = 'act'; p.act = ACT[g.k] || 'inside'; p.hid = p.act === 'inside'; p.pose = p.hid ? null : p.act;
+  }
+
+  function react(p, k, dur, at) { p.re = { k, t: 0, dur, at }; if (k === 'run' && p.st === 'ring') { const a = ringPos(p.o, p.s + 5), b = ringPos(p.o, p.s - 5); p.dir = Math.hypot(a[0] - at.x, a[1] - at.z) > Math.hypot(b[0] - at.x, b[1] - at.z) ? 1 : -1; } }
+  const walkTo = (p, q, st) => { const dx = q[0] - p.x, dz = q[1] - p.z, d = Math.hypot(dx, dz); if (d <= st) { p.x = q[0]; p.z = q[1]; return true; } p.x += dx / d * st; p.z += dz / d * st; p.fy = Math.atan2(dx, dz); return false; };
+
+  // ---- Bombe fällt vom Himmel ----
+  function incoming(b) {
+    const quick = R.time - lastInc < 1.4; lastInc = R.time; let spoke = R.time - lastSay < 2.2;
+    for (const p of CITY.peds) {
+      if (p.hid || p.re || p.pre) continue;
+      const d = Math.hypot(p.x - b.x, p.z - b.z); if (d > 70) continue;
+      p.eye = b;   // Kopf folgt der Bombe
+      if (quick || p.cd > 0 || Math.random() < p.hab) continue;
+      const close = d < 17, big = b.type === 'mega' || b.type === 'bh';
+      const k = big && d < 45 ? 'run' : close ? (p.temp === 1 ? 'film' : p.temp === 2 ? 'stare' : Math.random() < 0.6 ? 'run' : 'duck') : p.role === 'work' ? 'duck' : p.temp === 0 ? pick(['run', 'duck', 'point']) : p.temp === 1 ? pick(['point', 'film', 'point']) : 'stare';
+      p.pre = { k, t: 0.08 + Math.random() * 0.45, at: { x: b.x, z: b.z } }; p.hab = Math.min(0.55, p.hab + 0.05);
+      if (!spoke && Math.random() < 0.5) spoke = say(p, Math.random() < 0.6 && T.type[b.type] ? pick(T.type[b.type]) : pick(T.fall[p.temp]), 1, 2);
+    }
+  }
+  // ---- Explosion ----
+  function alarm(cx, cz, r, src) {
+    if (R.time - lastBoom < 0.35) return; lastBoom = R.time;
+    const big = r > 8 || src === 'mega', at = { x: cx, z: cz }; let spoke = 0;
+    for (const p of CITY.peds) {
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      if (p.hid) { if (big && p.act === 'inside' && p.t > 2 && d < 60 && Math.random() < 0.3) { p.goal.dur = 0; p.peek = true; } continue; }
+      if (p.dog) { p.dog.hop = 1; if (Math.random() < 0.35) say(p, pick(T.dog), 0, 1.4); }
+      if (d > 26 + r * 4 || (p.cd > 0 && !big)) continue;
+      const calm = Math.random() < p.hab * (big ? 0.4 : 1);
+      if (calm && d > 14) continue;
+      const k = big && d < 34 ? (p.temp === 1 && Math.random() < 0.5 ? 'cheer' : 'run') : p.temp === 1 ? 'cheer' : p.temp === 3 ? 'fist' : p.temp === 2 ? (d < 14 ? 'duck' : null) : d < 20 ? pick(['duck', 'run']) : 'jump';
+      if (k) { p.pre = null; react(p, k, k === 'run' ? 2.4 + Math.random() * 2 : k === 'jump' ? 0.6 : 1.7 + Math.random(), at); p.cd = 5 + Math.random() * 6; }
+      if (spoke < (big ? 2 : 1) && Math.random() < 0.45 && say(p, big && Math.random() < 0.6 ? pick(T.big) : pick(T.boom[p.temp]), big ? 2 : 1)) spoke++;
+    }
+    let h = 0; for (const c of CITY.cars) if (Math.hypot(c.x - cx, c.z - cz) < 14 + r * 2 && !(c.brk > 0)) { c.brk = 0.8 + Math.random(); if (!h && Math.random() < 0.4) { h = 1; say(c, pick(T.honk), 0, 1.2); } }
+  }
+
+  function simPed(p, dt) {
+    p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
+    const [W, D] = X.size(); let face = null, tv = 0;
+    if (p.pre && (p.pre.t -= dt) <= 0) { react(p, p.pre.k, p.pre.k === 'run' ? 2.2 + Math.random() : 1.9 + Math.random() * 0.6, p.pre.at); p.pre = null; }
+    if (p.re && (p.re.t += dt) > p.re.dur) { p.re = null; if (p.st === 'ring') turn(p); }
+    const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (onR) p.chat = null; const re = p.re;   // auf der Straße bleibt niemand stehen
+    if (p.st === 'ring') {
+      if (p.chat) {
+        const q = p.chat.q; p.chat.t += dt; face = Math.atan2(q.x - p.x, q.z - p.z); p.pose = 'talk';
+        if (!p.chat.said && p.chat.t > (p.chat.a ? 0.3 : 2.4)) { p.chat.said = true; say(p, p.chat.line, 0, 2.2); }
+        if (p.chat.t > 5.4 || re || p.pre || q.re) { p.chat = null; p.pose = null; p.chatCd = 35 + Math.random() * 40; }
+      } else if (!re || re.k === 'run') {
+        const L = ringLen(p.o); tv = re ? 3.6 : p.sp;
+        if (p.o === OUT) {   // Gehweg quert an den Ecken die Seitenstraßen: nur bei Grün
+          if (onR) tv = Math.max(tv, 2.1);
+          else { const q = ringPos(p.o, p.s + p.dir * 0.75); if (CITY.net.road(q[0], q[1]) && !CITY.net.mayWalk(q[0], q[1])) { if (re) { p.dir *= -1; } else { tv = 0; p.v = 0; p.hold = 0.3; } } }
+        }
+        if (!re && !onR && tv) for (const q of CITY.peds) {   // Rücksicht und kleine Gespräche
+          if (q === p || q.o !== p.o || q.st !== 'ring' || q.hid) continue;
+          const d = ((q.s - p.s) * p.dir % L + L) % L;
+          if (d < 1.5 && q.dir === p.dir && q.sp < p.sp && p.role !== 'jog') tv = Math.min(tv, q.v * 0.95);
+          if (d < 1.7 && d > 0.7 && q.dir !== p.dir && !q.chat && !q.re && !CITY.net.road(q.x, q.z) && !(q.hold > 0) && p.chatCd <= 0 && q.chatCd <= 0 && p.role !== 'jog' && q.role !== 'jog' && !CITY.peds.some((r) => r.chat && r !== p)) { const l = pick(T.chat); p.chat = { q, t: 0, a: 1, line: l[0] }; q.chat = { q: p, t: 0, a: 0, line: l[1] }; tv = 0; }
+        }
+        p.v += (tv - p.v) * Math.min(1, dt * 4); const st = p.v * dt; let end = false;
+        if (p.goal && p.goal.s !== undefined && !re) { const d = ((p.goal.s - p.s) * p.dir % L + L) % L; if (d <= st + 0.02 || d > L - 0.3) end = true; }
+        p.s += st * p.dir;
+        const [x, z, tx, tz] = ringPos(p.o, p.s), lat = (p.role === 'jog' ? 0.8 : 0.45) * p.dir, k = Math.min(1, dt * 7), gx = x + tz * lat, gz = z - tx * lat;
+        p.x += (gx - p.x) * k; p.z += (gz - p.z) * k; face = Math.atan2(tx * p.dir, tz * p.dir);
+        if (p.role === 'jog' && Math.random() < dt * 0.02) say(p, pick(T.jog));
+        if (end) { if (p.goal.pts) { p.st = 'leg'; p.i = 0; p.back = false; p.t = 0; } else arrive(p); }
+      }
+    } else if (p.st === 'leg') {
+      const g = p.goal, pts = g.pts;
+      if (road && p.i === 1 && !p.go) { p.pose = null; face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.net.mayWalk((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)) p.go = true; }   // am Zebrastreifen gucken und warten
+      else if (!re || re.k === 'run' || road) {
+        tv = re ? 2.8 : road ? 2.1 : p.sp;
+        const q = p.back ? (p.i >= 0 ? pts[p.i] : null) : pts[p.i];
+        if (!q) { if (p.back) { if (!p.rp) p.rp = ringPos(p.o, p.goal.s); if (walkTo(p, p.rp, tv * dt)) { p.rp = null; p.s = p.goal.s; next(p); } } else arrive(p); }   // erst ganz zurück auf den Gehweg
+        else if (walkTo(p, q, tv * dt)) { p.i += p.back ? -1 : 1; p.t = 0; if (p.i === 1) p.go = false; }
+        face = p.fy;
+      }
+    } else if (p.st === 'act') {
+      const g = p.goal;
+      if (g.yaw !== undefined) face = g.yaw;
+      if (p.act === 'watch') { face = Math.atan2(W / 2 - p.x, D / 2 - p.z); p.pose = null; if (!re) p.look = Math.sin(p.t * 0.9) * 0.6; }
+      if (p.act === 'hammer' && Math.random() < dt * 0.015) say(p, pick(T.work));
+      if (p.t > (g.dur || 6) && !re) {
+        if (p.peek) { p.peek = false; p.hid = false; p.act = 'watch'; p.t = 0; g.dur = 4; say(p, pick(T.out), 1); return; }
+        p.hid = false; p.pose = null; p.act = null;
+        if (g.pts) { p.st = 'leg'; p.back = true; p.i = g.pts.length - 2; p.rp = null; } else next(p);
+      }
+    }
+    if (re && !(road && re.k !== 'run')) {
+      if (re.k !== 'run') { tv = 0; p.v *= 0.8; face = Math.atan2(re.at.x - p.x, re.at.z - p.z); }
+    }
+    p.v = p.st === 'ring' ? (tv ? p.v : p.v * 0.7) : tv;
+    if (face !== null && face !== undefined) p.yaw += angTo(p.yaw, face) * Math.min(1, dt * 9);
+    // Kopf: Bombe verfolgen, sonst geradeaus
+    let ly = 0, lt = 0; const b = p.eye;
+    if (b) { if (!R.bombs.includes(b) || p.hid) p.eye = null; else { const dx = b.x - p.x, dz = b.z - p.z; ly = Math.max(-1.3, Math.min(1.3, angTo(p.yaw, Math.atan2(dx, dz)))); lt = -Math.min(0.9, Math.atan2(b.y - CITY.G - 1.7, Math.hypot(dx, dz))); } }
+    const free = !b && ((p.act === 'watch' && !re) || (road && !p.go)), hk = Math.min(1, dt * 8); if (!free) p.look += (ly - p.look) * hk; p.tilt += (lt - p.tilt) * hk;
+    p.ph += p.v * 4.2 * dt;
+    if (p.dog) { const g = p.dog, bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 5; g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
+  }
+
+  function sim(dt) {
+    stepRoads(CITY.net, CITY.cars, [...CITY.peds, ...CITY.walk], dt);
+    for (const b of R.bombs) if (!b.seen && !b.sub && b.type !== 'shard' && b.type !== 'mini') { b.seen = 1; if (b.y > CITY.G + 5) incoming(b); }
+    for (const p of CITY.peds) simPed(p, dt);
+    drawBubs(dt);
+  }
+  return { spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
+}
+
+// ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------
+// Alles läuft über Spielzeit (S.st.play): Wer nicht spielt, verpasst keine Frist. Nichts sperrt das Spiel, Beträge sind gedeckelt.
+export const AMT0 = () => ({ ok: {}, m: -1, b0: 0, next: 0, finAt: 0, rev: 0, bau: null, fin: null, last: null, paid: 0, permits: 0 });
+export const PERMIT = 1.05;
+const RATE = 0.08, DUE = 600, CAP = 0.2;
+export const AMT_WHO = {
+  bau: { n: $t('Frau Klöppel'), sub: $t('Bauamt · Abteilung Löcher'), face: { skin: '#e0ac85', hair: '#6b4426', shirt: '#ff7a1a', bg: '#4a3410', helm: 1 } },
+  fin: { n: $t('Herr Pfennig'), sub: $t('Finanzamt · Zimmer 3'), face: { skin: '#f2d0b1', hair: '#9aa0a8', shirt: '#46546e', bg: '#1c2740', glasses: 1, suit: 1 } },
+};
+const RIGHT = [['Bomben', 'Bomben für die Arbeit? Das zählt.'], ['Einen Schutzhelm', 'Sicherheit zuerst. Das zählt.'], ['Bohrer-Öl', 'Ein gut geölter Bohrer. Das zählt.'], ['Einen neuen Rucksack', 'Für das Erz? Das zählt.']];
+const WRONG = [['40 Pizzen', 'Vierzig? Netter Versuch.'], ['Einen goldenen Sessel', 'Zum Sprengen im Sitzen? Nein.'], ['Eine Hüpfburg', 'Nein. Aber schicken Sie mir ein Foto.'], ['Urlaub am Meer', 'Dort gibt es kein Erz. Nein.'], ['Ein Pony', 'Wie heißt es? Egal. Nein.'], ['Joel, den Zwerg', 'Zwerge kann man nicht absetzen. Er war beleidigt, als ich fragte.']];
+
+// Y: { S, MINES, fmtN, pend(id), busy(), arrive(who, cb), notify(title, sub, who), toast, save, money(), gift() }
+export function createAmt(Y) {
+  const { S, MINES, fmtN } = Y, A = () => S.amt, play = () => S.st.play || 0;
+  const feeOf = (m) => Math.max(120, Math.round(MINES[m].cost * 0.03));
+  const cap = (v, f = CAP) => Math.max(0, Math.min(Math.round(v), Math.floor(S.money * f)));
+  const drop = (k) => { S.story.q = S.story.q.filter((q) => !q.startsWith(k)); };
+  const left = (c) => Math.max(1, Math.ceil((c.due - play()) / 60));
+  function take(v) { v = Math.min(v, S.money); S.money -= v; A().paid += v; Y.money(); return v; }
+  function permit(m) { A().ok[m] = 1; A().permits++; A().bau = null; }
+
+  function tick() {
+    const a = A(), P = play();
+    if (a.m !== S.mine) { a.m = S.mine; a.b0 = S.st.bombs; }
+    if (!a.next) { a.next = P + 150; a.finAt = P + 420; }
+    // Fristen
+    if (a.bau && P > a.bau.due) { const v = take(cap(a.bau.fee * 1.5)); a.last = { v, m: a.bau.m }; permit(a.last.m); drop('bau'); Y.pend('bau_fine'); Y.save(); Y.arrive('bau', () => Y.notify($t('Post vom Bauamt'), $t('Die Frist ist abgelaufen'), 'bau')); return; }
+    if (a.fin && P > a.fin.due) { const v = take(cap(a.fin.tax * 1.25)); a.last = { v }; a.fin = null; drop('fin'); Y.pend('fin_fine'); Y.save(); Y.arrive('fin', () => Y.notify($t('Mahnung vom Finanzamt'), $t('Die Frist ist abgelaufen'), 'fin')); return; }
+    // Neuer Besuch
+    if (P < a.next || S.story.q.length || Y.busy()) return;
+    if (!a.bau && !a.ok[S.mine] && S.st.bombs - a.b0 >= 15) {
+      a.bau = { m: S.mine, fee: feeOf(S.mine), due: P + DUE * 1.5 }; a.next = P + 420; Y.pend('bau_ask'); Y.save();
+      Y.arrive('bau', () => Y.notify($t('Das Bauamt ist da!'), $t('Frau Klöppel hat Fragen zu deinem Loch.'), 'bau'));
+    } else if (!a.fin && a.rev >= 1000 && P >= a.finAt && S.money >= 100) {
+      const full = Math.round(a.rev * RATE), tax = Math.max(10, cap(full));
+      a.fin = { rev: a.rev, tax, full, due: P + DUE * 1.5, abs: false }; a.rev = 0; a.next = P + 420; a.finAt = P + 1200; Y.pend('fin_ask'); Y.save();
+      Y.arrive('fin', () => Y.notify($t('Das Finanzamt ist da!'), $t('Herr Pfennig möchte über Steuern reden.'), 'fin'));
+    }
+  }
+  const sold = (v) => { A().rev += v; };
+
+  // Bezahlen (aus dem Gespräch oder im Shop unter „Aufgaben“)
+  function pay(k) {
+    const a = A(), c = a[k]; if (!c) return null;
+    const v = k === 'bau' ? c.fee : c.tax; if (S.money < v) return k + '_arm';
+    take(v); drop(k);
+    if (k === 'bau') { a.last = { v, m: c.m }; permit(c.m); } else { a.last = { v, g: Y.gift() }; a.fin = null; S.st.tax = (S.st.tax || 0) + 1; }
+    S.st.permits = a.permits; Y.save(); return k + '_ok';
+  }
+  function scenes(id) {
+    const a = A(), k = id.slice(0, 3), s = (t, x) => Object.assign({ who: k, t }, x), n = (t) => s(t, { note: true });
+    const b = a.bau || { fee: 0, m: S.mine, due: 0 }, f = a.fin || { rev: 0, tax: 0, full: 0, due: 0 }, L = a.last || { v: 0, m: S.mine };
+    const payB = { ask: true, choices: [[$t`${fmtN(b.fee)} Münzen bezahlen`, 'pay'], [$t('„Ich bezahle später.“'), 'later']] };
+    const payF = { ask: true, choices: [[$t`${fmtN(f.tax)} Münzen bezahlen`, 'pay'], ...(f.abs ? [] : [[$t('„Kann ich etwas absetzen?“'), 'abs']]), [$t('„Ich bezahle später.“'), 'later']] };
+    switch (id) {
+      case 'bau_ask': return [s($t('Guten Tag! Klöppel, Bauamt. Uns wurde ein Loch gemeldet. Ein sehr großes Loch.')), s($t`Haben Sie für die Mine „${MINES[b.m].n}“ überhaupt eine Baugenehmigung?`, { ask: true, choices: [[$t('„Klar! Hier, bitte.“'), 'bluff'], [$t('„Nein. Ich hätte gern eine.“'), 'nein'], [$t('„Das ist kein Bau. Das ist ein Loch.“'), 'loch']] })];
+      case 'bau_bluff': return [s($t('Das ist die Speisekarte vom Pommes-Laden.')), s($t`Formular 47-B kostet ${fmtN(b.fee)} Münzen. Damit dürfen Sie hier für immer graben. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
+      case 'bau_nein': return [s($t('Oh. Das sagt sonst nie jemand. Ich bin ganz gerührt.')), s($t`Formular 47-B, ${fmtN(b.fee)} Münzen, gilt für immer. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
+      case 'bau_loch': return [s($t('Ein Loch ist ein Hochhaus nach unten. Paragraf 7, Absatz Tief.')), s($t`Also: Formular 47-B für ${fmtN(b.fee)} Münzen. Gilt für immer, und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
+      case 'bau_ok': return [s($t('Stempel hier, Stempel da, Stempel auf der Hand … fertig! Weitersprengen.')), n($t`Baugenehmigung für „${MINES[L.m].n}“ erhalten: Erz bringt hier ab jetzt 5 % mehr.`)];
+      case 'bau_later': return [s($t('Gut. Ich warte. Aber nicht ewig, um vier ist Feierabend.')), n($t`Du hast noch ${left(b)} Minuten Spielzeit. Bezahlen kannst du im Shop unter „Aufgaben“.`)];
+      case 'bau_arm': return [s($t('Das reicht leider nicht. Verkaufen Sie erst mal etwas Erz.')), n($t`Du hast noch ${left(b)} Minuten Spielzeit. Bezahlen kannst du im Shop unter „Aufgaben“.`)];
+      case 'bau_fine': return [s($t('Die Frist ist um. Ich habe das jetzt selbst ausgefüllt. In Ihrer Handschrift.')), n($t`${fmtN(L.v)} Münzen Gebühr mit Zuschlag bezahlt. Dafür ist „${MINES[L.m].n}“ jetzt genehmigt: 5 % mehr für Erz.`)];
+      case 'fin_ask': return [s($t`Pfennig, Finanzamt. Sie haben Erz für ${fmtN(f.rev)} Münzen verkauft. Fleißig, fleißig.`), s(f.tax < f.full ? $t`Eigentlich wären das ${fmtN(f.full)} Münzen Steuern. Aber Ihr Geldbeutel sieht traurig aus. Sagen wir ${fmtN(f.tax)}.` : $t`Davon hätte die Stadt gern 8 %. Das macht ${fmtN(f.tax)} Münzen.`, payF)];
+      case 'fin_abs': {
+        const w = WRONG.slice().sort(() => Math.random() - 0.5).slice(0, 2), r = pick(RIGHT), o = [r, ...w].sort(() => Math.random() - 0.5); f.pickR = r[0];
+        return [s($t('Ausgaben für die Arbeit senken die Steuer. Was haben Sie denn gekauft?'), { ask: true, choices: o.map(([t]) => [$t`„${$t(t)}.“`, 'x' + t]) })];
+      }
+      case 'fin_gut': return [s($t((RIGHT.find((r) => r[0] === f.said) || RIGHT[0])[1])), s($t`Dann sind es nur noch ${fmtN(f.tax)} Münzen.`, payF)];
+      case 'fin_nein': return [s($t((WRONG.find((r) => r[0] === f.said) || WRONG[0])[1])), s($t`Es bleibt bei ${fmtN(f.tax)} Münzen.`, payF)];
+      case 'fin_ok': return [s($t('Pünktlich bezahlt! Das muss ich meiner Mutter erzählen.')), n($t`${fmtN(L.v)} Münzen Steuern bezahlt. Als Dank gibt es: ${L.g || $t('einen Händedruck')}.`)];
+      case 'fin_later': return [s($t('Wie Sie meinen. Ich zähle solange Ihre Fenster.')), n($t`Du hast noch ${left(f)} Minuten Spielzeit. Danach kommt ein Zuschlag dazu.`)];
+      case 'fin_arm': return [s($t('Das reicht nicht ganz. Ich komme wieder. Ich komme immer wieder.')), n($t`Du hast noch ${left(f)} Minuten Spielzeit. Bezahlen kannst du im Shop unter „Aufgaben“.`)];
+      case 'fin_fine': return [s($t('Zu spät! Ich habe mir das Geld samt Zuschlag schon geholt.')), n($t`${fmtN(L.v)} Münzen wurden abgezogen. Wer pünktlich zahlt, bekommt stattdessen ein Power-up.`)];
+      default: return [];
+    }
+  }
+  function answer(id, x) {
+    const k = id.slice(0, 3), c = A()[k]; if (!c) return null;
+    if (x === 'pay') return pay(k); if (x === 'later') return k + '_later';
+    if (k === 'bau') return 'bau_' + x;
+    if (x === 'abs') return 'fin_abs';
+    if (x[0] === 'x' && !c.abs) { c.abs = true; c.said = x.slice(1); const ok = c.said === c.pickR; if (ok) c.tax = Math.max(5, Math.round(c.tax * 0.6)); Y.save(); return ok ? 'fin_gut' : 'fin_nein'; }
+    return null;
+  }
+  const last = (id) => /_(ok|later|arm|fine)$/.test(id);
+  return { tick, sold, pay, scenes, answer, last, left };
+}
