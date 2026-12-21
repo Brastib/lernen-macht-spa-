@@ -206,6 +206,7 @@ export async function renderGames(ctx) {
     soloTile('ruler', 'Größen-Show', 'Von der Katze bis zur Sonne: rein- und rauszoomen', () => { const fx = openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'); import('./groesse.js').then((m) => m.groesseShow(fx)); }),
     soloTile('ruler', 'Größer oder kleiner?', best('gHLBest') ? `Dein Rekord: ${best('gHLBest')} am Stück` : 'Eiffelturm, Erde, Sternenkreuzer: was ist größer?', () => soloScore('groesse')),
     soloTile('ruler', 'Höhen schätzen', best('gEstBest') ? `Dein Rekord: ${best('gEstBest')} Punkte` : '8 Bauwerke und Berge in Metern schätzen', () => soloScore('gschaetz')),
+    soloTile('ore', 'Erzbomber', best('gErzBest') ? `Schon verdient: ${best('gErzBest').toLocaleString('de-DE')} Münzen` : 'Voxel-Insel sprengen, Erze sammeln, Shop & Minen', () => { const fx = openFx('Erzbomber', 'Bomben werfen · Erze sammeln · Shop'); import('./erzbomber.js').then((m) => m.erzbomber(fx)); }),
     soloTile('wordle', 'Wortjagd', best('gWortBest') ? `Dein Rekord: ${best('gWortBest')} Wörter am Stück` : '5 Buchstaben, 5 Versuche', () => soloScore('wortjagd')),
     soloTile('gallows', 'Galgenmännchen', best('gHangBest') ? `Dein Rekord: ${best('gHangBest')} Wörter am Stück` : 'Wörter raten, auch eigene Vokabeln', () => soloScore('hang')),
     soloTile('parkour', 'Kritzel-Parkour', best('gParkBest') ? `Dein Rekord: ${String(best('gParkBest')).replace('.', ',')} s` : 'Hindernis-Kurs so schnell wie möglich', () => soloScore('parkour')),
