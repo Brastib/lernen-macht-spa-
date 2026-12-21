@@ -3591,7 +3591,11 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   }
   const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
   function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
-    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) cityPart('shadow', m4.mul(m4.tr(p.x, CITY.G + 0.12, p.z), m4.sc(0.6 * k.w, 1, 0.5 * k.w)));
+    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) {   // Schatten in Sonnenrichtung (Beine, Körper, Kopf); auf der Straße steht die Figur tiefer als auf dem Gehweg
+      const gt = CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12);
+      const f = Math.hypot(sun[0], sun[2]) || 1, dx = -sun[0] / f, dz = -sun[2] / f, L = Math.min(1.1, f / Math.max(0.3, sun[1])), a = Math.atan2(dx, dz), low = p.re && p.re.k === 'duck' ? 0.6 : p.pose === 'sit' ? 0.75 : 1;
+      for (const [h0, h1, w] of [[0, 0.88, 0.42], [0.85, 1.58, 0.72], [1.55, 2.12, 0.6]]) { const m = (h0 + h1) / 2 * L * k.h * low, len = (h1 - h0) * L * k.h * low + 0.16; cityPart('shadow', m4.mul(m4.mul(m4.tr(p.x + dx * m, CITY.G + p.gy + 0.02 + h0 * 0.002, p.z + dz * m), m4.ry(a)), m4.sc(w * k.w, 1, len))); }
+    }
     const po = p.re ? p.re.k : p.pose, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6), S1 = Math.sin;
     let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null;   // Haltung: Beine, Arme (links/rechts), Kopf
     if (k.box) a1 = a2 = -1.2;
@@ -3606,7 +3610,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     else if (po === 'eat') { a2 = S1(t * 1.7) > 0.1 ? -2.25 : -1.1; hold = 'p_hotdog'; }
     else if (po === 'hammer') { a2 = -1.5 + S1(t * 8) * 0.75; hold = 'p_hammer'; lean = 0.1; }
     else if (po === 'talk') a2 = -0.7 + S1(t * 5) * 0.4;
-    const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + 0.1 + dy, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h)), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
+    const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h)), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
     const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : 'p_leg', arm = k.suit ? 'p_arm_suit' : 'p_arm';
     cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.125, 0.875, 0), m4.rx(l1))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.125, 0.875, 0), m4.rx(l2))));
