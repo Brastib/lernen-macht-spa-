@@ -49,7 +49,7 @@ const OREK = {};
 for (const o of ORES) { bl(o.id, o.n, o.c, o.hp, { glow: o.g }); BL[o.id].ore = o; OREK[o.k] = o; }
 
 const MINES = [
-  { n: 'Grünhügel', d: 'Sanfte Wiesen. Viel Kohle und Kupfer.', cost: 0, hp: 1, sky: ['#7cc4f5', '#e4f4ff'], fog: '#d6ecfa', tint: [1, 1, 1], surf: GRASS, sub: DIRT, subD: 4, stone: STONE, amp: 5, cave: 0.74, deco: 'tree', chests: 4,
+  { n: 'Grünhügel', d: 'Sanfte Wiesen. Viel Kohle und Kupfer.', cost: 0, hp: 1, sky: ['#7cc4f5', '#e4f4ff'], fog: '#d6ecfa', tint: [1, 1, 1], surf: GRASS, sub: DIRT, subD: 3, stone: STONE, amp: 5, cave: 0.74, deco: 'tree', chests: 4,
     ores: [['kohle', 70, 0.35, 1], ['kupfer', 42, 0.2, 0.85], ['eisen', 22, 0.06, 0.6], ['silber', 8, 0.02, 0.35]] },
   { n: 'Sonnenwüste', d: 'Sandstein und Dünen. Silber und etwas Gold.', cost: 2500, hp: 1.8, sky: ['#f6a562', '#fff0d2'], fog: '#f7dfbd', tint: [1.04, 0.99, 0.92], surf: SAND, sub: SAND, subD: 5, stone: SSTONE, amp: 7, cave: 0.75, deco: 'cactus', chests: 5,
     ores: [['kupfer', 55, 0.3, 1], ['eisen', 40, 0.15, 0.9], ['silber', 22, 0.05, 0.6], ['gold', 10, 0.02, 0.35]] },
@@ -133,6 +133,7 @@ const UIS = {
   pick: '<path d="M4 20l9-9"/><path d="M8.5 5.5c4-2.5 8.5-2 11 .5-2.5-.6-5.5 0-7.5 1.5M18.5 15.5c2.5-4 2-8.5-.5-11"/>',
   gem: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L8 9l4 11 4-11-1.5-5"/>',
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  cam: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><circle cx="12" cy="12" r="3"/>',
 };
 const uiIcon = (k, cls = 'eb-ui') => `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${UIS[k]}</svg>`;
 const svgEl = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
@@ -389,16 +390,32 @@ export function erzbomber(fx) {
     const host = (t) => t === m.stone || t === DEEP || t === m.sub || t === MAGMA || t === ICE || t === BASALT;
     for (const [k, nv, t0, t1] of m.ores) {
       const o = OREK[k], len = o.v > 80 ? 3 : o.v > 20 ? 4 : 6;
-      for (let v = 0; v < nv; v++) {
+      for (let v = 0; v < Math.round(nv * 1.3); v++) {
         let x = 1 + ((r() * (W - 2)) | 0), z = 1 + ((r() * (D - 2)) | 0);
         const hv = hgt[x + z * W], t = t0 + r() * (t1 - t0);
-        let y = Math.round(2 + t * (hv - 5));
+        let y = Math.round(hv - 2 - (1 - t) * (hv - 6) * 0.8);   // t=1 knapp unter der Oberfläche, t=0 tief
         const n = len + ((r() * len) | 0);
         for (let j = 0; j < n; j++) {
           if (inb(x, y, z)) { const i = idx(x, y, z); if (host(T[i])) T[i] = o.id; }
           const d = (r() * 6) | 0;
           if (d === 0) x++; else if (d === 1) x--; else if (d === 2) z++; else if (d === 3) z--; else if (d === 4) y++; else y--;
           x = Math.max(0, Math.min(W - 1, x)); z = Math.max(0, Math.min(D - 1, z)); y = Math.max(2, Math.min(H - 2, y));
+        }
+      }
+    }
+    // Flache Erz-Nester 1–4 Blöcke unter der Oberfläche (die zwei billigsten Erze der Mine) – schneller Erfolg am Anfang
+    {
+      const cheap = m.ores.slice(0, 2).map((q) => OREK[q[0]]);
+      for (let v = 0; v < 115; v++) {
+        const o = cheap[v % 3 === 2 ? 1 : 0];
+        let x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0);
+        let y = hgt[x + z * W] - 1 - (r() < 0.6 ? 0 : 1);
+        const n = 5 + ((r() * 6) | 0);
+        for (let j = 0; j < n; j++) {
+          if (inb(x, y, z)) { const i = idx(x, y, z); const t = T[i]; if (t === m.sub || t === m.stone || t === DEEP) T[i] = o.id; }
+          const d = (r() * 5) | 0;
+          if (d === 0) x++; else if (d === 1) x--; else if (d === 2) z++; else if (d === 3) z--; else if (r() < 0.5) y--;
+          x = Math.max(1, Math.min(W - 2, x)); z = Math.max(1, Math.min(D - 2, z)); y = Math.max(2, Math.min(hgt[x + z * W] - 1, y));
         }
       }
     }
@@ -457,7 +474,7 @@ export function erzbomber(fx) {
     root.style.background = `linear-gradient(180deg, ${mine.sky[0]}, ${mine.sky[1]})`;
     for (const c of chunks) c.dirty = true;
     if (!S.orders || !S.orders.length || fresh) S.orders = [newOrder(), newOrder(), newOrder()];
-    camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10;
+    camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10; CT.home = camT.slice(); CT.t = camT.slice();
   }
   const avgTop = () => { let s = 0; for (let i = 0; i < W * D; i++) s += SURF0[i]; return s / (W * D) - 2; };
 
@@ -619,6 +636,15 @@ export function erzbomber(fx) {
   // ---------- Kamera ----------
   const camT = [W / 2, 40, D / 2];
   const cam = { yaw: 0.8, pitch: 0.82, dist: 80, eye: [0, 0, 0], vp: null, fov: 0.78 };
+  const CT = { yaw: 0.8, pitch: 0.82, dist: 80, t: [W / 2, 40, D / 2], vy: 0, home: null };   // Ziele, zu denen die Kamera weich gleitet
+  const PMIN = 0.42, PMAX = 1.36, DMIN = 30, DMAX = 140;
+  function camReset() { CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = 80; CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
+  function camStep(dt) {
+    if (CT.vy) { CT.yaw += CT.vy * dt; CT.vy *= Math.exp(-dt * 4.5); if (Math.abs(CT.vy) < 0.02) CT.vy = 0; }
+    const k = 1 - Math.exp(-dt * 13);
+    cam.yaw += (CT.yaw - cam.yaw) * k; cam.pitch += (CT.pitch - cam.pitch) * k; cam.dist += (CT.dist - cam.dist) * k;
+    for (let a = 0; a < 3; a++) camT[a] += (CT.t[a] - camT[a]) * k;
+  }
   let cw = 1, chh = 1, dpr = 1;
   function resize() {
     const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -628,7 +654,7 @@ export function erzbomber(fx) {
   const ro = new ResizeObserver(resize); ro.observe(root); resize();
   function camUpdate() {
     const cp = Math.cos(cam.pitch);
-    const sx = (Math.random() - 0.5) * R.shake, sy = (Math.random() - 0.5) * R.shake, sz = (Math.random() - 0.5) * R.shake;
+    const sh = Math.min(1, R.shake) * 0.55, sx = Math.sin(R.time * 53) * sh, sy = Math.sin(R.time * 41 + 1) * sh * 0.6, sz = Math.sin(R.time * 47 + 2) * sh;
     cam.eye = [camT[0] + Math.sin(cam.yaw) * cp * cam.dist + sx, camT[1] + Math.sin(cam.pitch) * cam.dist + sy, camT[2] + Math.cos(cam.yaw) * cp * cam.dist + sz];
     const v = lookAt(cam.eye, [camT[0] + sx, camT[1] + sy, camT[2] + sz], [0, 1, 0]);
     cam.vp = mul(persp(cam.fov, cw / chh, 0.5, 600), v);
@@ -838,7 +864,7 @@ export function erzbomber(fx) {
     damageArea(cx, cy, cz, Rr, dmg, agg, sy);
     fireBurst(cx, cy, cz, Rr);
     R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 3.2, i: 1.2 }); if (R.fl.length > 4) R.fl.shift();
-    R.shake = Math.min(2.2, R.shake + Rr * 0.12);
+    R.shake = Math.min(1, R.shake + Rr * 0.06);
     sBoom(Rr);
     if (!agg0) showAgg(agg, cx, cy + 2, cz);
     if (U('chain') > 0 && Math.random() < U('chain')) {
@@ -932,7 +958,7 @@ export function erzbomber(fx) {
     if (b.type === 'atom') {
       explode(b.x, b.y, b.z, rr, dd);
       R.fl.push({ x: b.x, y: b.y + 6, z: b.z, r: rr * 7, i: 3 }); if (R.fl.length > 4) R.fl.shift();
-      R.shake = 4;
+      R.shake = 1.8;
       const fl = h('div', { style: { position: 'absolute', inset: '0', background: '#fff7d6', pointerEvents: 'none', zIndex: '4' } }); root.append(fl);
       fl.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => fl.remove();
       for (let i = 0; i < 200; i++) {   // Pilzwolke
@@ -1015,6 +1041,7 @@ export function erzbomber(fx) {
     const mc = h('div.eb-mc.eb-g', { title: 'Minen', style: { cursor: 'pointer' }, on: { click: () => openShop('mines') } }, h('div.eb-mch', null, mDot, mName), h('div.eb-mcs', null, mLeft, mPct), h('div.eb-bar', null, mBarI));
     // oben rechts
     const helpB = h('button.eb-ib.eb-g', { title: 'Hilfe', on: { click: () => showHelp() } }, ic('help'));
+    const camB = h('button.eb-ib.eb-g', { title: 'Kamera zurücksetzen (C)', on: { click: () => camReset() } }, ic('cam'));
     const muteB = h('button.eb-ib.eb-g', { title: 'Ton an/aus', on: { click: () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; muteB.replaceChildren(ic(S.mute ? 'mute' : 'snd')); save(); } } }, ic(S.mute ? 'mute' : 'snd'));
     const shopB = h('button.eb-shop', { on: { click: () => openShop('bombs') } }, ic('cart'), 'Shop');
     const badgesEl = h('div.eb-badges');
@@ -1035,7 +1062,7 @@ export function erzbomber(fx) {
       pwBtns[p.k] = { b, n }; pw.append(b);
     }
     const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
-    root.append(h('div.eb-tl', null, cash, mc), h('div.eb-tr', null, helpB, muteB, shopB), badgesEl, h('div.eb-bl', null, bag, sellBtn), hot, pw, toastEl);
+    root.append(h('div.eb-tl', null, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, shopB), badgesEl, h('div.eb-bl', null, bag, sellBtn), hot, pw, toastEl);
 
     let shown = -1, lastM = -1, segN = -1, segF = -1;
     const plus = (d) => { const el = h('span.eb-plus', { text: `+${fmtN(d)}` }); cash.querySelectorAll('.eb-plus').forEach((e) => e.remove()); cash.append(el); setTimeout(() => el.remove(), 1400); };
@@ -1233,23 +1260,24 @@ export function erzbomber(fx) {
     au(); cv.setPointerCapture(e.pointerId);
     const p = lp(e); ptr.set(e.pointerId, p);
     if (ptr.size === 1) { tapStart = { p, t: performance.now(), moved: false, btn: e.button }; gest = null; }
-    else { tapStart = null; const [a, b] = [...ptr.values()]; gest = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dist: cam.dist }; }
+    else { tapStart = null; const [a, b] = [...ptr.values()]; gest = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dist: CT.dist }; }
+    CT.vy = 0;
   });
   cv.addEventListener('pointermove', (e) => {
     const p = lp(e);
     if (!ptr.has(e.pointerId)) { if (e.pointerType === 'mouse') R.hover = pick(p[0], p[1]); return; }
     const old = ptr.get(e.pointerId); ptr.set(e.pointerId, p);
     if (ptr.size === 1 && tapStart) {
-      if (!tapStart.moved && Math.hypot(p[0] - tapStart.p[0], p[1] - tapStart.p[1]) > 8) tapStart.moved = true;
+      if (!tapStart.moved && Math.hypot(p[0] - tapStart.p[0], p[1] - tapStart.p[1]) > 11) tapStart.moved = true;
       if (tapStart.moved) {
         const dx = p[0] - old[0], dy = p[1] - old[1];
         if (tapStart.btn === 2 || e.shiftKey) pan(dx, dy);
-        else { cam.yaw -= dx * 0.0085; cam.pitch = Math.max(0.3, Math.min(1.45, cam.pitch + dy * 0.006)); }
+        else { CT.yaw -= dx * 0.0068; CT.pitch = Math.max(PMIN, Math.min(PMAX, CT.pitch + dy * 0.0048)); const now = performance.now(), dtm = Math.max(8, now - (tapStart.lt || now - 16)); tapStart.lt = now; tapStart.vy = -dx * 0.0068 / (dtm / 1000); }
       }
       if (e.pointerType === 'mouse') R.hover = null;
     } else if (ptr.size >= 2 && gest) {
       const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      cam.dist = Math.max(28, Math.min(150, gest.dist * gest.d / Math.max(20, d)));
+      CT.dist = Math.max(DMIN, Math.min(DMAX, gest.dist * gest.d / Math.max(20, d)));
       pan(m[0] - gest.m[0], m[1] - gest.m[1]); gest.m = m;
     }
   });
@@ -1260,15 +1288,16 @@ export function erzbomber(fx) {
       const hit = pick(tapStart.p[0], tapStart.p[1]);
       if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; }
     }
+    if (tapStart && tapStart.moved && tapStart.vy && performance.now() - (tapStart.lt || 0) < 80) CT.vy = Math.max(-4, Math.min(4, tapStart.vy * 0.6));   // Schwung
     if (ptr.size === 0) { tapStart = null; gest = null; } else if (ptr.size === 1) { gest = null; tapStart = null; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = Math.max(28, Math.min(150, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(DMIN, Math.min(DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
   function pan(dx, dy) {
-    const k = cam.dist * 0.0016, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
-    camT[0] = Math.max(0, Math.min(W, camT[0] - (c * dx - s * dy * 1.2) * k));
-    camT[2] = Math.max(0, Math.min(D, camT[2] - (-s * dx - c * dy * 1.2) * k));
+    const k = CT.dist * 0.0016, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+    CT.t[0] = Math.max(4, Math.min(W - 4, CT.t[0] - (c * dx - s * dy * 1.2) * k));
+    CT.t[2] = Math.max(4, Math.min(D - 4, CT.t[2] - (-s * dx - c * dy * 1.2) * k));
   }
   const onKey = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -1276,6 +1305,7 @@ export function erzbomber(fx) {
     if (n >= 1 && n <= 9) { const b = BOMBS[n - 1]; if (b && S.bombs[b.k]) { S.sel = b.k; R.armed = null; ui.pw(); ui.hot(); sTone(620, 0.06, 'triangle', 0.08); } }
     else if (pk) usePw(pk.k);
     else if (k === 'V') sell(false);
+    else if (k === 'C') camReset();
     else if (k === 'S') { if (ov) closeOv(); else openShop('bombs'); }
   };
   document.addEventListener('keydown', onKey);
@@ -1287,7 +1317,7 @@ export function erzbomber(fx) {
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; R.time += dt;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; R.time += dt; R.dt = dt;
     // Nachladen
     const mag = U('mag');
     if (R.ammo < mag) { R.relT += dt; if (R.relT >= U('rel')) { R.relT = 0; R.ammo = Math.min(mag, R.ammo + 1); } } else R.relT = 0;
@@ -1320,7 +1350,7 @@ export function erzbomber(fx) {
     // Zeiten
     if (R.radar > 0) R.radar -= dt; if (R.rush > 0) R.rush -= dt; if (R.tapMark > 0) R.tapMark -= dt;
     for (const f of R.fl) f.i *= Math.pow(0.02, dt);
-    R.shake *= Math.pow(0.004, dt);
+    R.shake *= Math.pow(0.002, dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
     ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); }
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
@@ -1330,7 +1360,7 @@ export function erzbomber(fx) {
     render();
   }
   function render() {
-    camUpdate();
+    camStep(R.dt || 0.016); camUpdate();
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
@@ -1364,23 +1394,28 @@ export function erzbomber(fx) {
       for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R.time * 0.5; const px = hv.x + 0.5 + Math.cos(a) * rr, pz = hv.z + 0.5 + Math.sin(a) * rr; box(px, Math.max(ty, topAt(px, pz) + 1.05), pz, 0.22 * pul, 0.08, 0.22 * pul, col[0], col[1], col[2], 1); }
       box(hv.x + 0.5, ty + 0.02, hv.z + 0.5, 0.5, 0.06, 0.5, col[0], col[1], col[2], 1);
     }
+    // Radar: leuchtende Platten fest auf der Oberfläche über jedem Erz (bestes Erz je Spalte, heller = weniger tief)
+    if (R.radar > 0) {
+      const best = new Map();
+      for (const i of R.radarList) {
+        const t = T[i]; if (!t) continue;
+        const x = i % W, z = ((i / W) | 0) % D, y = (i / (W * D)) | 0, c = x + z * W;
+        const v = BL[t].ore ? BL[t].ore.v : 400, o = best.get(c);
+        if (!o || v > o.v || (v === o.v && y > o.y)) best.set(c, { v, y, t, x, z });
+      }
+      const fade = Math.min(1, R.radar / 1.5), pul = 0.75 + 0.25 * Math.sin(R.time * 4);
+      for (const o of best.values()) {
+        const ty = topAt(o.x, o.z), dep = ty - o.y, br = Math.max(0.4, 1 - dep / 28);
+        const c = o.t === 20 ? [0.62, 0.6, 0.58] : hex3('#' + BL[o.t].c.map((q) => q.toString(16).padStart(2, '0')).join(''));
+        box(o.x + 0.5, ty + 1.04, o.z + 0.5, 0.82 * fade, 0.08, 0.82 * fade, c[0] * br, c[1] * br, c[2] * br, pul * br);
+        if (dep <= 4) box(o.x + 0.5, ty + 1.16, o.z + 0.5, 0.36 * fade, 0.1, 0.36 * fade, 1, 1, 1, 1);   // Erz direkt unter der Oberfläche
+      }
+    }
     if (icount) {
       gl.useProgram(PI.p);
       gl.uniformMatrix4fv(PI.u.uVP, false, cam.vp); gl.uniform3fv(PI.u.uSun, sun); gl.uniform3fv(PI.u.uFog, fc); gl.uniform2fv(PI.u.uFogR, fogR); gl.uniform3fv(PI.u.uEye, cam.eye); gl.uniform3fv(PI.u.uTint, mine.tint); gl.uniform1f(PI.u.uX, 0); gl.uniform1f(PI.u.uTime, R.time);
       gl.bindVertexArray(INST.vao); gl.bindBuffer(gl.ARRAY_BUFFER, INST.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, IDATA.subarray(0, icount * IS));
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
-    }
-    // Radar (durch die Erde sichtbar)
-    if (R.radar > 0) {
-      xcount = 0;
-      for (const i of R.radarList) { const t = T[i]; if (!t) continue; const x = i % W, z = ((i / W) | 0) % D, y = (i / (W * D)) | 0; xbox(x + 0.5, y + 0.5, z + 0.5, 0.5 + 0.12 * Math.sin(R.time * 5 + i), t === 20 ? [120, 112, 104] : BL[t].c); }
-      if (xcount) {
-        gl.useProgram(PI.p); gl.uniform1f(PI.u.uX, 1);
-        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.bindVertexArray(XINST.vao); gl.bindBuffer(gl.ARRAY_BUFFER, XINST.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, XDATA.subarray(0, xcount * IS));
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, xcount);
-        gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
-      }
     }
     gl.bindVertexArray(null);
     // Schwebende Texte
