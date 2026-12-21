@@ -95,10 +95,10 @@ const UPK = Object.fromEntries(UPS.map((u) => [u.k, u]));
 const upCost = (u, l) => Math.round(u.base * Math.pow(u.g, l));
 // Verbrauchs-Power-ups (Stückzahl im Lager)
 const PWS = [
-  { k: 'regen', c: '#4fb3ff', n: 'Bombenregen', d: '12 Bomben prasseln rund um dein Ziel.', cost: 250, key: 'Q', aim: true },
-  { k: 'radar', c: '#2ee6a8', n: 'Erz-Radar', d: '15 s lang Erze im Boden sehen.', cost: 200, key: 'W', aim: true },
-  { k: 'rush', c: '#ffc93d', n: 'Erzrausch', d: '30 s lang zählt jedes Erz doppelt.', cost: 500, key: 'E' },
-  { k: 'reload', c: '#b48cff', n: 'Sofort-Nachladen', d: 'Bombenlager voll, alle Abklingzeiten sofort bereit.', cost: 300, key: 'R' },
+  { k: 'regen', c: '#4fb3ff', cd: 30, n: 'Bombenregen', d: '12 Bomben prasseln rund um dein Ziel.', cost: 250, key: 'Q', aim: true },
+  { k: 'radar', c: '#2ee6a8', cd: 25, n: 'Erz-Radar', d: '15 s lang Erze im Boden sehen.', cost: 200, key: 'W', aim: true },
+  { k: 'rush', c: '#ffc93d', cd: 90, n: 'Erzrausch', d: '30 s lang zählt jedes Erz doppelt.', cost: 500, key: 'E' },
+  { k: 'reload', c: '#b48cff', cd: 60, n: 'Sofort-Nachladen', d: 'Bombenlager voll, alle Abklingzeiten sofort bereit.', cost: 300, key: 'R' },
 ];
 const PWK = Object.fromEntries(PWS.map((p) => [p.k, p]));
 // Arsenal: Bombentypen zum Freischalten (Münzen + Mine erreicht) und Aufwerten (Stufe 1–5)
@@ -327,7 +327,7 @@ function css() {
   .eb-pb .eb-ui { width:26px; height:26px; }
   .eb-pb .n { position:absolute; right:3px; bottom:3px; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:var(--gold); color:#2a1700; font:850 11.5px/18px var(--font); text-align:center; }
   .eb-pb .k { position:absolute; left:5px; top:3px; font:800 10px var(--font); opacity:.55; }
-  .eb-pb.zero { opacity:.45; } .eb-pb.zero .n { background:rgba(255,255,255,.25); color:#fff; }
+  .eb-pb.zero { opacity:.45; } .eb-pb .eb-cd { border-radius:15px; font-size:14px; } .eb-pb.cool .eb-ui { opacity:.5; } .eb-pb.zero .n { background:rgba(255,255,255,.25); color:#fff; }
   .eb-pb.on { background:linear-gradient(180deg,#ffe07a,#f2a51c); color:#2a1700; box-shadow:0 0 0 2px #fff, 0 0 20px rgba(255,201,61,.55); }
   /* Meldung oben */
   .eb-toast { position:absolute; top:16px; left:50%; transform:translate(-50%,-14px); display:flex; align-items:center; gap:10px; padding:11px 18px 11px 13px; font:750 15px var(--font); pointer-events:none; opacity:0; transition:opacity .25s, transform .25s; max-width:min(520px,calc(100% - 520px)); }
@@ -454,7 +454,7 @@ export function erzbomber(fx, player) {
   S.up = Object.assign(DEF().up, S.up); S.st = Object.assign(DEF().st, S.st);
   let refund = 0;   // alte Verbrauchs-Bomben (vor 2.81) als Münzen erstatten – die gibt es jetzt im Arsenal
   for (const [k, c] of [['mega', 400], ['drill', 300], ['scatter', 350]]) if (S.pw && k in S.pw) { refund += (S.pw[k] || 0) * Math.round(c * Math.pow(2.2, S.mine || 0)); delete S.pw[k]; }
-  S.pw = Object.assign(DEF().pw, S.pw); S.bombs = Object.assign({ std: 1 }, S.bombs);
+  S.pw = Object.assign(DEF().pw, S.pw); S.pwcd = S.pwcd || {}; S.bombs = Object.assign({ std: 1 }, S.bombs);
   if (refund) S.money += refund;
   if (!BOMBK[S.sel] || !S.bombs[S.sel]) S.sel = 'std';
   const U = (k) => UPK[k].val(S.up[k] || 0);
@@ -851,7 +851,7 @@ export function erzbomber(fx, player) {
   }
 
   // ---------- Laufzeit ----------
-  Object.assign(R, { cd: {}, burns: [], shake: 0, ammo: U('mag'), relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
+  Object.assign(R, { cd: {}, burns: [], xq: [], xTotal: 0, xDone: 0, xLoad: 0, uiDirty: false, shake: 0, ammo: U('mag'), relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
 
   // ---------- Ton ----------
   let AC = null, master = null, nbuf = null;
@@ -882,13 +882,16 @@ export function erzbomber(fx, player) {
   const sDeny = () => sTone(160, 0.16, 'square', 0.07);
 
   // ---------- Teilchen ----------
-  function part(p) { if (R.parts.length > 2200) R.parts.shift(); R.parts.push(p); }
+  // Teilchen: feste Obergrenze. Ist sie erreicht, wird das neue Teilchen verworfen (früher shift() = sehr teuer bei 2200 Teilchen)
+  const PARTMAX = 1800;
+  function part(p) { if (R.parts.length < PARTMAX) R.parts.push(p); }
+  const fxScale = () => Math.max(0.2, 1 - R.parts.length / PARTMAX) / (1 + R.xLoad * 0.15);   // weniger Effekte, wenn viel los ist
   function debris(x, y, z, c) {
     const a = Math.random() * 6.283, sp = 4 + Math.random() * 9;
     part({ k: 0, x, y, z, vx: Math.cos(a) * sp, vy: 5 + Math.random() * 11, vz: Math.sin(a) * sp, s: 0.22 + Math.random() * 0.25, c: [c[0] / 255, c[1] / 255, c[2] / 255], e: 0, life: 1.6 + Math.random() * 1.6, t: 0, rot: Math.random() * 6, rs: (Math.random() - 0.5) * 14 });
   }
   function fireBurst(x, y, z, Rr) {
-    const n = Math.min(70, 14 + Rr * 9);
+    const n = Math.round(Math.min(70, 14 + Rr * 9) * fxScale());
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, b = Math.random() * 3.14, sp = (0.5 + Math.random()) * Rr * 2.4;
       part({ k: 1, x, y, z, vx: Math.cos(a) * Math.sin(b) * sp, vy: Math.abs(Math.cos(b)) * sp * 0.8 + 1, vz: Math.sin(a) * Math.sin(b) * sp, s: 0.5 + Math.random() * 0.6 * Rr * 0.35, c: [1, 0.85, 0.3], e: 1, life: 0.45 + Math.random() * 0.45, t: 0, rot: Math.random() * 6, rs: (Math.random() - 0.5) * 6 });
@@ -936,7 +939,7 @@ export function erzbomber(fx, player) {
     const a = R.armed;
     if (a) {
       if ((S.pw[a] || 0) <= 0) { R.armed = null; ui.pw(); return; }
-      S.pw[a]--; R.armed = null;
+      S.pw[a]--; R.armed = null; pwStart(a);
       if (a === 'regen') { S.st.bombs += 12; for (let i = 0; i < 12; i++) { const an = Math.random() * 6.283, rr = 2 + Math.random() * 9; spawnBomb('rain', Math.max(0, Math.min(W - 1, Math.round(hit.x + Math.cos(an) * rr))), Math.max(0, Math.min(D - 1, Math.round(hit.z + Math.sin(an) * rr))), i * 0.22); } toast('Bombenregen!', 'regen'); }
       else if (a === 'radar') startRadar(hit);
       ui.pw(); return;
@@ -951,13 +954,19 @@ export function erzbomber(fx, player) {
     }
     S.st.bombs++; spawnBomb(k, hit.x, hit.z); ui.hot();
   }
+  // Power-up-Abklingzeit (Sekunden, in späteren Minen etwas kürzer). Ende als Uhrzeit gespeichert → gilt auch nach Neustart.
+  const pwCd = (k) => PWK[k].cd * Math.max(0.7, 1 - 0.04 * S.mine);
+  const pwLeft = (k) => Math.max(0, ((S.pwcd[k] || 0) - Date.now()) / 1000);
+  function pwStart(k) { S.pwcd[k] = Date.now() + pwCd(k) * 1000; }
   function usePw(k) {
     au();
+    if (pwLeft(k) > 0 && R.armed !== k) { sDeny(); toast(`${PWK[k].n} lädt noch ${Math.ceil(pwLeft(k))} s`, k); return; }
+    if (k === 'rush' && R.rush > 0) { sDeny(); toast('Erzrausch läuft schon.', 'rush'); return; }
     if ((S.pw[k] || 0) <= 0) { sDeny(); openShop('pw'); return; }
     if (PWK[k].aim) { R.armed = R.armed === k ? null : k; ui.pw(); toast(R.armed ? `${PWK[k].n} bereit – tippe auf den Boden` : 'Abgebrochen', k); sTone(700, 0.06, 'triangle', 0.08); return; }
-    S.pw[k]--;
+    S.pw[k]--; pwStart(k);
     if (k === 'rush') { R.rush = 30; toast('Erzrausch – 30 s doppelte Erze!', 'rush'); }
-    else if (k === 'reload') { R.ammo = U('mag'); R.relT = 0; R.cd = {}; toast('Alles nachgeladen!', 'reload'); }
+    else if (k === 'reload') { R.ammo = U('mag'); R.relT = 0; R.cd = {}; toast('Alle Bomben nachgeladen!', 'reload'); }
     sBuy(); ui.pw(); ui.hot(); save();
   }
   function startRadar(hit) {
@@ -1015,18 +1024,34 @@ export function erzbomber(fx, player) {
     for (let k = 0; k < kills.length; k += 4) removeBlock(kills[k], kills[k + 1], kills[k + 2], kills[k + 3], agg, Math.random() < pd);
     return nk;
   }
-  function explode(cx, cy, cz, Rr, dmg, agg0, sy = 1) {
+  // Explosionen laufen über eine Warteschlange: pro Bild nur so viele, wie ins Zeitbudget passen (Rest im nächsten Bild,
+  // ~16 ms später – wirkt trotzdem sofort). gen = Generation: nur echte Bomben (gen 0) dürfen Folge-Explosionen auslösen,
+  // Folge-Explosionen (gen 1) nie wieder welche → keine endlosen Ketten (Bug bis 2.84: Kettenreaktion löste sich selbst aus).
+  const XQ_MAX = 80;
+  function explode(cx, cy, cz, Rr, dmg, agg0, sy = 1, gen = 0, src = null) {
+    if (R.xq.length >= XQ_MAX && gen > 0) return;   // Sicherung: Folge-Explosionen verwerfen, wenn die Schlange voll ist
+    R.xq.push({ cx, cy, cz, Rr, dmg, agg0, sy, gen, src });
+    R.xTotal++;
+  }
+  function doExplode(q) {
+    const { cx, cy, cz, Rr, dmg, agg0, sy, gen } = q;
     const agg = agg0 || {};
     damageArea(cx, cy, cz, Rr, dmg, agg, sy);
     fireBurst(cx, cy, cz, Rr);
-    R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 3.2, i: 1.2 }); if (R.fl.length > 4) R.fl.shift();
+    if (R.fl.length < 4 || gen === 0) { R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 3.2, i: 1.2 }); if (R.fl.length > 4) R.fl.shift(); }
     R.shake = Math.min(1, R.shake + Rr * 0.06);
     sBoom(Rr);
+    R.xLoad += 1;
     if (!agg0) showAgg(agg, cx, cy + 2, cz);
-    if (U('chain') > 0 && Math.random() < U('chain')) {
-      for (let j = 0; j < 2; j++) { const a = Math.random() * 6.283, rr = Rr * 0.9; R.sched.push({ t: 0.22 + j * 0.15, fn: () => { const [r2, d2] = bombParams('mini'); explode(cx + Math.cos(a) * rr, cy - 0.5, cz + Math.sin(a) * rr, r2, d2); } }); }
+    if (gen === 0 && U('chain') > 0 && Math.random() < U('chain')) {
+      for (let j = 0; j < 2; j++) { const a = Math.random() * 6.283, rr = Rr * 0.9; R.sched.push({ t: 0.22 + j * 0.15, fn: () => { const [r2, d2] = bombParams('mini'); explode(cx + Math.cos(a) * rr, cy - 0.5, cz + Math.sin(a) * rr, r2, d2, undefined, 1, 1); } }); }
     }
-    ui.bag(); ui.prog();
+    R.uiDirty = true;
+  }
+  function runExplosions() {
+    const t0 = performance.now(); let n = 0;
+    while (R.xq.length && (n < 2 || (performance.now() - t0 < 7 && n < 8))) { doExplode(R.xq.shift()); n++; }
+    R.xDone += n; R.xms = (R.xms || 0) + performance.now() - t0; R.xMaxF = Math.max(R.xMaxF || 0, performance.now() - t0);
   }
   function showAgg(agg, x, y, z) {
     let k = 0, best = -1;
@@ -1107,6 +1132,7 @@ export function erzbomber(fx, player) {
     }
     if (b.type === 'napalm') {
       explode(b.x, b.y, b.z, rr * 0.7, dd * 1.6);
+      if (R.burns.length >= 4) R.burns.shift();
       R.burns.push({ x: b.x, y: b.y, z: b.z, r: rr, t: 6, tick: 0.25, dmg: dd, agg: {} });
       sTone(180, 1.2, 'sawtooth', 0.05, 0.05, 60);
       return;
@@ -1124,13 +1150,13 @@ export function erzbomber(fx, player) {
       setTimeout(() => sBoom(14), 120);
       return;
     }
-    if (b.agg) { explode(b.x, b.y, b.z, rr, dd, b.agg, sy); showAgg(b.agg, b.x, b.y + 2, b.z); }
-    else explode(b.x, b.y, b.z, rr, dd, undefined, sy);
+    if (b.agg) showAgg(b.agg, b.x, b.y + 3.5, b.z);   // Erze aus dem Bohr-/Suchtunnel
+    explode(b.x, b.y, b.z, rr, dd, undefined, sy, 0, b.type);
   }
   function burnStep(dt) {
     for (let i = R.burns.length - 1; i >= 0; i--) {
       const f = R.burns[i]; f.t -= dt; f.tick -= dt;
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < (fxScale() > 0.5 ? 3 : 1); k++) {
         const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d, ty = topVis(x, z);
         if (ty >= 0) part({ k: 1, x, y: Math.min(f.y + 2, ty + 1.2), z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5), s: 0.4 + Math.random() * 0.5, c: [1, 0.8, 0.3], e: 1, life: 0.5 + Math.random() * 0.5, t: 0, rot: Math.random() * 6, rs: 3 });
       }
@@ -1138,7 +1164,7 @@ export function erzbomber(fx, player) {
         f.tick = 0.3; f.y -= 0.3;
         const n = damageArea(f.x, f.y, f.z, f.r, f.dmg * 0.45, f.agg, 0.8, 8);
         if (R.fl.length < 4 || Math.random() < 0.3) { R.fl.push({ x: f.x, y: f.y + 1, z: f.z, r: f.r * 2.5, i: 0.55 }); if (R.fl.length > 4) R.fl.shift(); }
-        if (n) { ui.bag(); ui.prog(); }
+        if (n) R.uiDirty = true;
       }
       if (f.t <= 0) { showAgg(f.agg, f.x, f.y + 3, f.z); R.burns.splice(i, 1); }
     }
@@ -1245,8 +1271,8 @@ export function erzbomber(fx, player) {
     // unten rechts: Power-ups
     const pw = h('div.eb-pw.eb-g'), pwBtns = {};
     for (const p of PWS) {
-      const n = h('b.n'), b = h('button.eb-pb', { title: `${p.n} (Taste ${p.key}): ${p.d}`, style: { '--c': p.c }, on: { click: () => usePw(p.k) } }, ic(p.k), h('span.k', { text: p.key }), n);
-      pwBtns[p.k] = { b, n }; pw.append(b);
+      const n = h('b.n'), cdo = h('div.eb-cd'), b = h('button.eb-pb', { title: `${p.n} (Taste ${p.key}): ${p.d}`, style: { '--c': p.c }, on: { click: () => usePw(p.k) } }, ic(p.k), h('span.k', { text: p.key }), n, cdo);
+      pwBtns[p.k] = { b, n, cdo }; pw.append(b);
     }
     const lvLab = h('b'), lvSub = h('small');
     const zoom = (f) => { CT.dist = Math.max(DMIN, Math.min(DMAX, CT.dist * f)); sTone(700, 0.04, 'triangle', 0.05); };
@@ -1316,6 +1342,13 @@ export function erzbomber(fx, player) {
         const bd = BOMBK[S.sel]; selName.textContent = bd.n; selName.style.color = bd.col;
         if (S.sel === 'std') selInfo.textContent = `Lager ${Math.floor(R.ammo)}/${mag}`;
         else { const c = R.cd[S.sel] || 0; selInfo.textContent = c > 0 ? `lädt … ${Math.ceil(c)} s` : `bereit · Stufe ${S.bombs[S.sel]}`; }
+      },
+      pwTick: () => {
+        for (const p of PWS) {
+          const left = pwLeft(p.k), o = pwBtns[p.k], pc = left > 0 ? left / pwCd(p.k) * 100 : 0, txt = left > 0 ? String(Math.ceil(left)) : '';
+          o.cdo.style.setProperty('--p', pc.toFixed(1) + '%'); if (o.cdo.textContent !== txt) o.cdo.textContent = txt;
+          o.b.classList.toggle('cool', left > 0);
+        }
       },
       hotShake: () => { const el = slotEls[S.sel] && slotEls[S.sel].el; if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); },
       shopDot: () => {
@@ -1405,7 +1438,7 @@ export function erzbomber(fx, player) {
     });
     if (tab === 'pw') return PWS.map((p) => {
       const c = pwCost(p), c5 = Math.round(c * 4.5), n = S.pw[p.k] || 0;
-      return card(p.c, [h('b.eb-qty', { text: '×' + n }), head(ic(p.k), p.c, p.n, `Taste ${p.key}${p.aim ? ' · danach Ziel antippen' : ' · wirkt sofort'}`, true), h('p', { text: p.d }),
+      return card(p.c, [h('b.eb-qty', { text: '×' + n }), head(ic(p.k), p.c, p.n, `Taste ${p.key} · Abklingzeit ${Math.round(pwCd(p.k))} s`, true), h('p', { text: p.d }),
         h('div.eb-row', null, buyBtn(c, S.money >= c, () => { S.pw[p.k] = n + 1; ui.pw(); }, '1×'), buyBtn(c5, S.money >= c5, () => { S.pw[p.k] = n + 5; ui.pw(); }, '5×'))]);
     });
     if (tab === 'bag') {
@@ -1544,7 +1577,7 @@ export function erzbomber(fx, player) {
     const mag = U('mag');
     if (R.ammo < mag) { R.relT += dt; if (R.relT >= U('rel')) { R.relT = 0; R.ammo = Math.min(mag, R.ammo + 1); } } else R.relT = 0;
     for (const k in R.cd) if (R.cd[k] > 0) R.cd[k] = Math.max(0, R.cd[k] - dt);
-    ui.hot(); ui.tick(dt);
+    ui.hot(); ui.tick(dt); ui.pwTick();
     // Zeitpläne
     for (let i = R.sched.length - 1; i >= 0; i--) { const s = R.sched[i]; s.t -= dt; if (s.t <= 0) { R.sched.splice(i, 1); s.fn(); } }
     // Bomben
@@ -1553,6 +1586,9 @@ export function erzbomber(fx, player) {
       if (r === 'gone') { R.bombs.splice(i, 1); continue; }
       if (r === true) { R.bombs.splice(i, 1); impact(b); }
     }
+    runExplosions();
+    R.xLoad *= Math.pow(0.05, dt);
+    if (R.uiDirty) { R.uiDirty = false; ui.bag(); ui.prog(); }
     burnStep(dt);
     // Teilchen
     const P = R.parts;
@@ -1659,7 +1695,7 @@ export function erzbomber(fx, player) {
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { S, R, T, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { pwLeft, S, R, T, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
