@@ -65,19 +65,19 @@ for (const o of ORES) { bl(o.id, o.n, o.c, o.hp, { glow: o.g }); BL[o.id].ore = 
 const MINES = [
   { n: 'Grünhügel', size: 64, shape: 'hills', d: 'Sanfte Wiesen. Viel Kohle und Kupfer.', cost: 0, hp: 1, sky: ['#7cc4f5', '#e4f4ff'], fog: '#d6ecfa', tint: [1, 1, 1], surf: GRASS, sub: DIRT, subD: 3, stone: STONE, amp: 5, cave: 0.74, deco: 'tree', chests: 4,
     ores: [['kohle', 70, 0.35, 1], ['kupfer', 42, 0.2, 0.85], ['eisen', 22, 0.06, 0.6], ['silber', 8, 0.02, 0.35]] },
-  { n: 'Sonnenwüste', size: 64, shape: 'dunes', d: 'Sandstein und Dünen. Silber und etwas Gold.', cost: 2500, hp: 1.8, sky: ['#f6a562', '#fff0d2'], fog: '#f7dfbd', tint: [1.04, 0.99, 0.92], surf: SAND, sub: SAND, subD: 5, stone: SSTONE, amp: 7, cave: 0.75, deco: 'cactus', chests: 5,
+  { n: 'Sonnenwüste', size: 64, shape: 'dunes', d: 'Sandstein und Dünen. Silber und etwas Gold.', cost: 2000, hp: 1.8, sky: ['#f6a562', '#fff0d2'], fog: '#f7dfbd', tint: [1.04, 0.99, 0.92], surf: SAND, sub: SAND, subD: 5, stone: SSTONE, amp: 7, cave: 0.75, deco: 'cactus', chests: 5,
     ores: [['kupfer', 55, 0.3, 1], ['eisen', 40, 0.15, 0.9], ['silber', 22, 0.05, 0.6], ['gold', 10, 0.02, 0.35]] },
-  { n: 'Frostgipfel', size: 64, shape: 'peaks', d: 'Schnee und Eis. Gold und erste Rubine.', cost: 15000, hp: 3.2, sky: ['#8fb2f0', '#f0f5ff'], fog: '#e2eafb', tint: [0.95, 0.99, 1.06], surf: SNOW, sub: DIRT, subD: 3, stone: STONE, amp: 9, cave: 0.73, deco: 'pine', chests: 5, ice: true,
+  { n: 'Frostgipfel', size: 64, shape: 'peaks', d: 'Schnee und Eis. Gold und erste Rubine.', cost: 9000, hp: 3.2, sky: ['#8fb2f0', '#f0f5ff'], fog: '#e2eafb', tint: [0.95, 0.99, 1.06], surf: SNOW, sub: DIRT, subD: 3, stone: STONE, amp: 9, cave: 0.73, deco: 'pine', chests: 5, ice: true,
     ores: [['eisen', 50, 0.3, 1], ['silber', 38, 0.15, 0.9], ['gold', 22, 0.05, 0.6], ['rubin', 9, 0.02, 0.35]] },
-  { n: 'Glutkrater', size: 80, shape: 'crater', d: 'Asche, Basalt, Magma. Rubine und Smaragde.', cost: 90000, hp: 5.5, sky: ['#2b1420', '#a24a33'], fog: '#5c2a2a', tint: [1.08, 0.92, 0.86], surf: ASH, sub: BASALT, subD: 3, stone: BASALT, amp: 6, cave: 0.72, deco: 'spike', chests: 6, magma: true,
+  { n: 'Glutkrater', size: 80, shape: 'crater', d: 'Asche, Basalt, Magma. Rubine und Smaragde.', cost: 40000, hp: 5.5, sky: ['#2b1420', '#a24a33'], fog: '#5c2a2a', tint: [1.08, 0.92, 0.86], surf: ASH, sub: BASALT, subD: 3, stone: BASALT, amp: 6, cave: 0.72, deco: 'spike', chests: 6, magma: true,
     ores: [['silber', 45, 0.3, 1], ['gold', 36, 0.15, 0.9], ['rubin', 24, 0.05, 0.6], ['smaragd', 10, 0.02, 0.35]] },
-  { n: 'Kristalltiefe', size: 80, shape: 'spires', d: 'Leuchtende Kristalle. Diamanten und Sternenerz.', cost: 500000, hp: 9, sky: ['#120c2e', '#4d3590'], fog: '#2e2360', tint: [0.94, 0.92, 1.1], surf: CRYROCK, sub: CRYROCK, subD: 2, stone: CRYROCK, amp: 8, cave: 0.71, deco: 'crystal', chests: 7,
+  { n: 'Kristalltiefe', size: 80, shape: 'spires', d: 'Leuchtende Kristalle. Diamanten und Sternenerz.', cost: 160000, hp: 9, sky: ['#120c2e', '#4d3590'], fog: '#2e2360', tint: [0.94, 0.92, 1.1], surf: CRYROCK, sub: CRYROCK, subD: 2, stone: CRYROCK, amp: 8, cave: 0.71, deco: 'crystal', chests: 7,
     ores: [['gold', 45, 0.3, 1], ['smaragd', 34, 0.15, 0.9], ['diamant', 20, 0.05, 0.6], ['stern', 8, 0.02, 0.3]] },
-  { n: 'Pilzgrotte', size: 80, shape: 'terraces', d: 'Leuchtmoos und Riesenpilze. Sternenerz und Mondstein.', cost: 2500000, hp: 13, sky: ['#0d1a2a', '#2f6b7a'], fog: '#1f4652', tint: [0.92, 1.02, 1.08], surf: MOSS, sub: MOSS, subD: 2, stone: CRYROCK, amp: 7, cave: 0.7, deco: 'mush', chests: 7,
+  { n: 'Pilzgrotte', size: 80, shape: 'terraces', d: 'Leuchtmoos und Riesenpilze. Sternenerz und Mondstein.', cost: 600000, hp: 13, sky: ['#0d1a2a', '#2f6b7a'], fog: '#1f4652', tint: [0.92, 1.02, 1.08], surf: MOSS, sub: MOSS, subD: 2, stone: CRYROCK, amp: 7, cave: 0.7, deco: 'mush', chests: 7,
     ores: [['diamant', 45, 0.3, 1], ['stern', 32, 0.15, 0.9], ['mond', 18, 0.05, 0.6], ['meteor', 4, 0.02, 0.25]] },
-  { n: 'Meteoritenfeld', size: 96, shape: 'craters', d: 'Krater aus dem All. Meteoreisen und Mondstein.', cost: 12000000, hp: 19, sky: ['#05060c', '#1d2340'], fog: '#151a30', tint: [0.96, 0.96, 1.04], surf: REGO, sub: REGO, subD: 3, stone: METEOR, amp: 4, cave: 0.72, deco: 'meteor', chests: 8,
+  { n: 'Meteoritenfeld', size: 96, shape: 'craters', d: 'Krater aus dem All. Meteoreisen und Mondstein.', cost: 2200000, hp: 19, sky: ['#05060c', '#1d2340'], fog: '#151a30', tint: [0.96, 0.96, 1.04], surf: REGO, sub: REGO, subD: 3, stone: METEOR, amp: 4, cave: 0.72, deco: 'meteor', chests: 8,
     ores: [['stern', 45, 0.3, 1], ['mond', 32, 0.15, 0.9], ['meteor', 18, 0.05, 0.6], ['drache', 4, 0.02, 0.25]] },
-  { n: 'Drachenschlund', size: 96, shape: 'canyon', d: 'Obsidian, Lava und die Leere. Drachenglas und Ätherium.', cost: 60000000, hp: 27, sky: ['#14040c', '#5a0f2c'], fog: '#3a0a1e', tint: [1.12, 0.98, 1.08], surf: OBSID, sub: OBSID, subD: 3, stone: VOIDR, amp: 10, cave: 0.7, deco: 'obsid', chests: 9, magma: true, deep: OBSID,
+  { n: 'Drachenschlund', size: 96, shape: 'canyon', d: 'Obsidian, Lava und die Leere. Drachenglas und Ätherium.', cost: 8000000, hp: 27, sky: ['#14040c', '#5a0f2c'], fog: '#3a0a1e', tint: [1.12, 0.98, 1.08], surf: OBSID, sub: OBSID, subD: 3, stone: VOIDR, amp: 10, cave: 0.7, deco: 'obsid', chests: 9, magma: true, deep: OBSID,
     ores: [['mond', 45, 0.3, 1], ['meteor', 32, 0.15, 0.9], ['drache', 18, 0.05, 0.6], ['aether', 5, 0.02, 0.25]] },
 ];
 
@@ -91,10 +91,18 @@ const UPS = [
   { k: 'price', ic: 'tag', c: '#ffc93d', n: 'Händler', d: 'Jedes Erz bringt mehr Geld.', max: 10, base: 150, g: 1.9, val: (l) => 1 + l * 0.12, fmt: (v) => '+' + Math.round((v - 1) * 100) + ' %' },
   { k: 'luck', ic: 'clover', c: '#2ee68a', n: 'Glückspilz', d: 'Chance, dass ein Erz doppelt zählt.', max: 8, base: 120, g: 1.8, val: (l) => l * 0.07, fmt: (v) => Math.round(v * 100) + ' %' },
   { k: 'chain', ic: 'chain', c: '#a66bff', n: 'Kettenreaktion', d: 'Chance auf zwei kleine Nachexplosionen.', max: 8, base: 200, g: 1.85, val: (l) => l * 0.09, fmt: (v) => Math.round(v * 100) + ' %' },
-  { k: 'auto', ic: 'bot', c: '#2ee6c0', n: 'Auto-Verkauf', d: 'Verkauft alles automatisch, sobald der Rucksack voll ist.', max: 1, base: 2500, g: 1, val: (l) => l, fmt: (v) => (v ? 'an' : 'aus') },
+  { k: 'soft', mine: 1, ic: 'pick', c: '#e6c98a', n: 'Sandbrecher', d: 'Mehr Schaden gegen weiches Material (Erde, Sand, Schnee, Asche).', max: 6, base: 1500, g: 1.7, val: (l) => 1 + l * 0.3, fmt: (v) => '×' + v.toFixed(1).replace('.', ',') },
+  { k: 'deep', mine: 2, ic: 'layers', c: '#7fd0ff', n: 'Tiefenzünder', d: 'Bomben zünden tiefer im Boden – du kommst schneller nach unten.', max: 4, base: 6000, g: 1.8, val: (l) => l * 0.6, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+  { k: 'crit', mine: 3, ic: 'target', c: '#ff7a4a', n: 'Volltreffer', d: 'Chance auf eine Explosion mit doppeltem Schaden.', max: 6, base: 25000, g: 1.75, val: (l) => l * 0.05, fmt: (v) => Math.round(v * 100) + ' %' },
+  { k: 'orebrk', mine: 4, ic: 'gem', c: '#86f3ff', n: 'Erzbrecher', d: 'Erze und Truhen nehmen mehr Schaden – harte Erze fallen schneller.', max: 6, base: 100000, g: 1.75, val: (l) => 1 + l * 0.2, fmt: (v) => '×' + v.toFixed(1).replace('.', ',') },
+  { k: 'eff', mine: 5, ic: 'reload', c: '#b48cff', n: 'Bombeneffizienz', d: 'Spezialbomben kühlen schneller ab, Standardbomben sind manchmal gratis.', max: 6, base: 400000, g: 1.75, val: (l) => l * 0.06, fmt: (v) => Math.round(v * 100) + ' %' },
+  { k: 'echo', mine: 6, ic: 'wave', c: '#2ee6a8', n: 'Nachbeben', d: 'Chance auf eine zweite, schwächere Explosion an derselben Stelle.', max: 5, base: 1500000, g: 1.8, val: (l) => l * 0.08, fmt: (v) => Math.round(v * 100) + ' %' },
+  { k: 'midas', mine: 7, ic: 'coin', c: '#ffd23a', n: 'Midas-Hand', d: 'Alle Erze sind mehr wert – beim Verkaufen und bei Kunden.', max: 8, base: 5000000, g: 1.7, val: (l) => 1 + l * 0.08, fmt: (v) => '+' + Math.round((v - 1) * 100) + ' %' },
+  { k: 'auto', ic: 'bot', c: '#2ee6c0', n: 'Auto-Verkauf', d: 'Kann verkaufen, sobald der Rucksack voll ist. Ein-/Ausschalter neben „Verkaufen“.', max: 1, base: 2500, g: 1, val: (l) => l, fmt: (v) => (v ? 'an' : 'aus') },
 ];
 const UPK = Object.fromEntries(UPS.map((u) => [u.k, u]));
 const upCost = (u, l) => Math.round(u.base * Math.pow(u.g, l));
+const upOpen = (u, unl) => !u.mine || unl.includes(u.mine);   // Zonen-Upgrade erst in seiner Mine kaufbar
 // Verbrauchs-Power-ups (Stückzahl im Lager)
 const PWS = [
   { k: 'regen', c: '#4fb3ff', cd: 30, n: 'Bombenregen', d: '12 Bomben prasseln rund um dein Ziel.', cost: 250, key: 'Q', aim: true },
@@ -108,7 +116,7 @@ const BOMBS = [
   { k: 'std', n: 'Standardbombe', d: 'Zuverlässig. Lädt von selbst nach (Bombenlager).', unlock: 0, mine: 0, cd: 0, r: 1, dm: 1, col: '#ff5a3c' },
   { k: 'cluster', n: 'Splitterbombe', d: 'Zerplatzt beim Aufprall und schleudert 5 kleine Bomben weg.', unlock: 400, mine: 0, cd: 6, r: 0.8, dm: 0.9, col: '#ffb02e' },
   { k: 'drill', n: 'Bohrbombe', d: 'Bohrt sich 16 Blöcke tief in den Boden, dann Boom.', unlock: 1200, mine: 0, cd: 9, r: 1.15, dm: 1.3, col: '#9fb0c4' },
-  { k: 'dyn', n: 'Dynamit', d: 'Breiter, flacher Krater mit viel Kraft – stark gegen Gestein.', unlock: 3500, mine: 1, cd: 8, r: 1.45, dm: 1.8, sy: 0.55, col: '#e8333a' },
+  { k: 'dyn', n: 'Dynamit', d: 'Breiter, flacher Krater. Sprengt hartes Gestein mit 1,6-fachem Schaden und schleudert eine Druckwelle.', unlock: 3500, mine: 1, cd: 6, r: 1.65, dm: 2.1, sy: 0.5, hard: 1.6, col: '#e8333a' },
   { k: 'scatter', n: 'Streubombe', d: 'Teilt sich kurz über dem Boden in 7 Bomben.', unlock: 9000, mine: 1, cd: 12, r: 1, dm: 1, col: '#a66bff' },
   { k: 'napalm', n: 'Feuerbombe', d: 'Brennt 6 Sekunden und frisst sich immer tiefer.', unlock: 20000, mine: 2, cd: 14, r: 1.3, dm: 0.6, col: '#ff7a1a' },
   { k: 'mega', n: 'Megabombe', d: 'Riesiger Krater mit 2,6-facher Kraft.', unlock: 45000, mine: 2, cd: 20, r: 2.1, dm: 2.6, col: '#ffd23a' },
@@ -193,6 +201,9 @@ const UIS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   layers: '<path d="M12 3.5l9 4.5-9 4.5-9-4.5z"/><path d="M3 12.5l9 4.5 9-4.5"/><path d="M3 16.5l9 4.5 9-4.5" opacity=".55"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  wave: '<path d="M2 12h3l2.5-6 4 12 3-9 2 3h5.5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
   cam: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><circle cx="12" cy="12" r="3"/>',
 };
 const uiIcon = (k, cls = 'eb-ui') => `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${UIS[k]}</svg>`;
@@ -420,6 +431,32 @@ function css() {
   .eb-ll { display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 0; min-width:46px; }
   .eb-ll .eb-ui { width:18px; height:18px; opacity:.7; } .eb-ll b { font:850 17px var(--font); font-variant-numeric:tabular-nums; } .eb-ll small { font:700 10px var(--font); opacity:.6; text-transform:uppercase; letter-spacing:.5px; }
   .eb-lvl.deep .eb-ll .eb-ui { color:#7fd0ff; opacity:1; } .eb-lvl.deep .eb-ll b { color:#7fd0ff; }
+  /* Kunden, Abschnitte, Bestätigung */
+  .eb-custb { position:relative; } .eb-cb { position:absolute; right:-3px; top:-3px; min-width:19px; height:19px; padding:0 5px; box-sizing:border-box; border-radius:10px; background:#4fb3ff; color:#06233a; font:850 11.5px/19px var(--font); text-align:center; }
+  .eb-custb.ring .eb-ui { animation:ebring 1.6s infinite; transform-origin:50% 15%; } .eb-custb.ready .eb-cb { background:#5fd07a; color:#06331a; }
+  @keyframes ebring { 0%,60%,100% { transform:rotate(0); } 10% { transform:rotate(16deg); } 20% { transform:rotate(-14deg); } 30% { transform:rotate(10deg); } 40% { transform:rotate(-6deg); } }
+  .eb-cnew { position:absolute; right:14px; top:76px; z-index:4; display:flex; align-items:center; gap:11px; padding:10px 14px 10px 10px; cursor:pointer; max-width:340px; animation:ebcin .5s cubic-bezier(.2,1.3,.4,1); transition:opacity .5s, transform .5s; box-shadow:inset 0 0 0 1.5px #4fb3ff, 0 12px 30px rgba(0,0,0,.35); }
+  .eb-cnew.out { opacity:0; transform:translateX(30px); }
+  @keyframes ebcin { from { transform:translateX(120%); opacity:0; } }
+  .eb-cnew small { display:block; font:800 10.5px var(--font); color:#7fd0ff; text-transform:uppercase; letter-spacing:.6px; } .eb-cnew b { font:850 15px var(--font); }
+  .eb-cw { display:flex; align-items:center; gap:5px; font:700 13px var(--font); margin-top:3px; opacity:.9; }
+  .eb-cgo { font:800 12.5px var(--font); padding:7px 10px; border-radius:10px; background:#4fb3ff; color:#06233a; white-space:nowrap; }
+  .eb-avw { width:46px; height:46px; flex:none; } .eb-avw.big { width:72px; height:72px; } .eb-av { width:100%; height:100%; display:block; border-radius:50%; box-shadow:0 0 0 2px rgba(255,255,255,.25); }
+  .eb-avb { padding:0 !important; background:none !important; box-shadow:none !important; }
+  .eb-say { font-style:italic; opacity:.82 !important; }
+  .eb-want { display:flex; align-items:center; gap:8px; font:750 14px var(--font); } .eb-want b { font-variant-numeric:tabular-nums; } .eb-want span { opacity:.7; }
+  .eb-newc { animation:ebglow 1.8s infinite; } @keyframes ebglow { 50% { box-shadow:inset 0 0 0 2px #4fb3ff, 0 0 22px -6px #4fb3ff; } }
+  .eb-ph, .eb-tabs, .eb-cap { flex-shrink:0; }
+  .eb-sec { grid-column:1/-1; font:800 12px var(--font); text-transform:uppercase; letter-spacing:.8px; opacity:.55; padding:6px 2px 0; }
+  .eb-conf { position:absolute; inset:0; z-index:8; background:rgba(4,7,14,.6); display:grid; place-items:center; padding:16px; animation:ebfade .15s; }
+  .eb-confp { width:min(420px,100%); padding:20px; gap:12px; } .eb-confp h3 { margin:0; font:850 20px var(--font); } .eb-confp p { margin:0; opacity:.75; font:500 14px/1.4 var(--font); }
+  .eb-celeb { position:absolute; inset:0; z-index:7; display:grid; place-items:center; pointer-events:none; }
+  .eb-celc { display:flex; flex-direction:column; align-items:center; gap:6px; padding:22px 30px; position:relative; animation:ebcel 1.9s ease forwards; box-shadow:inset 0 0 0 2px #5fd07a, 0 20px 60px rgba(0,0,0,.5); }
+  .eb-celc > b { font:850 26px var(--font); } .eb-celc > span { opacity:.75; font:650 14px var(--font); }
+  .eb-chk { position:absolute; left:50%; top:76px; margin-left:18px; width:30px; height:30px; border-radius:50%; background:#2fae58; display:grid; place-items:center; box-shadow:0 0 0 3px #121621; } .eb-chk .eb-ui { width:20px; height:20px; color:#fff; stroke-width:3; }
+  @keyframes ebcel { 0% { transform:scale(.6); opacity:0; } 15% { transform:scale(1.06); opacity:1; } 25% { transform:scale(1); } 80% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(.95) translateY(-20px); } }
+  .eb-cfly { position:absolute; left:50%; top:50%; width:18px; height:18px; animation:ebfly 1.1s cubic-bezier(.2,.8,.3,1) forwards; opacity:0; }
+  @keyframes ebfly { 0% { transform:translate(-50%,-50%) scale(.4); opacity:0; } 15% { opacity:1; } 100% { transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity:0; } }
   /* HUD: Spieler + farbige Power-up-Symbole */
   .eb-who { display:flex; align-items:center; gap:8px; height:34px; padding:0 13px 0 6px; border-radius:12px; font:750 13.5px var(--font); }
   .eb-who i { width:24px; height:24px; border-radius:8px; display:grid; place-items:center; font:850 12px var(--font); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.35); }
@@ -444,7 +481,7 @@ export function erzbomber(fx, player) {
   if (!gl) { root.append(h('div.eb-err', { text: 'Dein Browser kann leider kein WebGL2 – Erzbomber braucht 3D-Grafik.' })); return Promise.resolve(null); }
 
   // ---------- Spielstand ----------
-  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { dmg: 0, rad: 0, mag: 0, rel: 0, bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 0, reload: 1 }, bombs: { std: 1, cluster: 0 }, sel: 'std', bag: {}, orders: [], mines: {}, mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
+  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { dmg: 0, rad: 0, mag: 0, rel: 0, bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 0, reload: 1 }, bombs: { std: 1, cluster: 0 }, sel: 'std', bag: {}, cust: [], custNext: 0, mines: {}, mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
   const SKEY = player && player.id && !player.guest ? 'gErzSave_' + player.id : player && player.guest ? 'gErzSave_gast' : 'gErzSave';
   let saved = store.get(SKEY, null);
   if (!saved && SKEY !== 'gErzSave' && !(player && player.guest)) {   // alten gemeinsamen Stand übernehmen (einmal)
@@ -463,7 +500,7 @@ export function erzbomber(fx, player) {
   // Alte Stände (S.seed/S.holes, Karte 48×48) passen nicht zur neuen Kartengröße → diese Mine startet frisch.
   let resized = false;
   if (S.seed !== undefined) { if ((S.holes || []).length) resized = true; delete S.seed; delete S.holes; }
-  S.mines = S.mines || {};
+  S.mines = S.mines || {}; delete S.orders; S.cust = S.cust || [];
   const U = (k) => UPK[k].val(S.up[k] || 0);
   let mine = MINES[S.mine] || MINES[0];
 
@@ -713,20 +750,9 @@ export function erzbomber(fx, player) {
     R.oreLeft = countOres(); R.emptyWarn = false;
     root.style.background = `linear-gradient(180deg, ${mine.sky[0]}, ${mine.sky[1]})`;
     for (const c of chunks) c.dirty = true;
-    if (!S.orders || !S.orders.length || fresh) S.orders = [newOrder(), newOrder(), newOrder()];
     CUT = H; R.li = 0; camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10; CT.home = camT.slice(); CT.t = camT.slice(); CT.dist = cam.dist = defDist(); R.oreTotal0 = R.oreTotal; makeLevels(); if (ui.level) ui.level();
   }
   const avgTop = () => { let s = 0; for (let i = 0; i < W * D; i++) s += SURF0[i]; return s / (W * D) - 2; };
-
-  // ---------- Aufträge ----------
-  function newOrder() {
-    const list = mine.ores; const tot = list.reduce((a, o) => a + o[1], 0);
-    let rr = Math.random() * tot, pick = list[0];
-    for (const o of list) { rr -= o[1]; if (rr <= 0) { pick = o; break; } }
-    const o = OREK[pick[0]];
-    const n = Math.max(2, Math.round((o.v > 80 ? 3 : o.v > 20 ? 7 : 15) * (0.7 + Math.random() * 0.8)));
-    return { k: o.k, n, r: Math.round(n * o.v * (1.9 + Math.random() * 0.6) * Math.pow(1.15, S.mine)) };
-  }
 
   // ---------- GL ----------
   const PC = prog(gl, VS_C, FS_C), PI = prog(gl, VS_I, FS_I);
@@ -1010,6 +1036,11 @@ export function erzbomber(fx, player) {
       part({ k: 4, x, y, z, vx: Math.cos(a) * sp, vy: 4 + Math.random() * 12, vz: Math.sin(a) * sp, s: 0.12, c: [1, 0.8, 0.35], e: 1, life: 0.5 + Math.random() * 0.6, t: 0, rot: 0, rs: 0 });
     }
   }
+  function shockwave(x, y, z, Rr) {   // flacher Staubring + mehr Brocken
+    const n = Math.round(34 * fxScale());
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283, sp = Rr * 3.2 + Math.random() * 3; part({ k: 2, x: x + Math.cos(a) * Rr * 0.6, y: y + 0.3, z: z + Math.sin(a) * Rr * 0.6, vx: Math.cos(a) * sp, vy: 0.4 + Math.random(), vz: Math.sin(a) * sp, s: 0.45 + Math.random() * 0.35, c: [0.72, 0.62, 0.5], e: 0, life: 0.9 + Math.random() * 0.4, t: 0, rot: Math.random() * 6, rs: 2 }); }
+    R.shake = Math.min(1.2, R.shake + 0.5); sTone(70, 0.5, 'sine', 0.35, 0, 30);
+  }
   function floatText(x, y, z, txt, col, big) {
     const el = h('div.eb-ft', { text: txt, style: { color: col || '#fff', fontSize: big ? '22px' : '' } });
     root.append(el); R.texts.push({ el, x, y, z, t: 0, life: big ? 2 : 1.4 });
@@ -1026,7 +1057,7 @@ export function erzbomber(fx, player) {
     if (type === 'mini') return [r * 0.6, d * 0.6, 1];
     return [r, d, 1];
   }
-  const bombCd = (k) => (BOMBK[k].cd || 0) * Math.pow(0.88, (S.bombs[k] || 1) - 1);
+  const bombCd = (k) => (BOMBK[k].cd || 0) * Math.pow(0.88, (S.bombs[k] || 1) - 1) * (1 - U('eff') * 0.8);
   function ringRadius(k) {
     if (k === 'regen') return 11; if (k === 'radar') return 20;
     const r = bombParams(k)[0];
@@ -1052,7 +1083,7 @@ export function erzbomber(fx, player) {
     const k = S.sel, bd = BOMBK[k];
     if (k === 'std') {
       if (R.ammo < 1) { sDeny(); toast('Lager leer – Nachschub kommt gleich.', 'reload'); ui.hotShake(); return; }
-      R.ammo--;
+      if (!(U('eff') > 0 && Math.random() < U('eff'))) R.ammo--;   // Bombeneffizienz: manchmal gratis
     } else {
       if ((R.cd[k] || 0) > 0) { sDeny(); toast(`${bd.n} lädt noch ${Math.ceil(R.cd[k])} s`, 'reload'); ui.hotShake(); return; }
       R.cd[k] = bombCd(k);
@@ -1114,15 +1145,21 @@ export function erzbomber(fx, player) {
     markDirty(x, y, z);
   }
   // Schaden in einer Kugel (sy < 1 = flach gedrückt). Gibt Zahl zerstörter Blöcke zurück.
-  function damageArea(cx, cy, cz, Rr, dmg, agg, sy = 1, debMax = 70) {
+  // mods: hard = Faktor gegen hartes Gestein (Dynamit). Weiches Material (Sandbrecher) und Erze (Erzbrecher) über Upgrades.
+  function damageArea(cx, cy, cz, Rr, dmg, agg, sy = 1, debMax = 70, mods = null) {
+    const soft = U('soft'), oreM = U('orebrk'), hard = mods && mods.hard ? mods.hard : 1, hardHP = 3.5 * mine.hp;
     const x0 = Math.max(0, Math.floor(cx - Rr)), x1 = Math.min(W - 1, Math.ceil(cx + Rr)), y0 = Math.max(0, Math.floor(cy - Rr * sy)), y1 = Math.min(H - 1, Math.ceil(cy + Rr * sy)), z0 = Math.max(0, Math.floor(cz - Rr)), z1 = Math.min(D - 1, Math.ceil(cz + Rr));
     const R2 = Rr * Rr; let kills = [];
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
       const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sy, dz = z + 0.5 - cz, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > R2) continue;
       const i = idx(x, y, z), t = T[i]; if (!t || t === BED) continue;
-      const f = 1 - Math.pow(Math.sqrt(d2) / Rr, 1.6) * 0.72;
-      HP[i] -= dmg * f;
+      const f = 1 - Math.pow(Math.sqrt(d2) / Rr, 1.6) * 0.72, B = BL[t];
+      let m = 1;
+      if (B.ore || t === CHEST) m = oreM * (hard > 1 ? hard : 1);
+      else if (B.hp <= 2) m = soft;
+      else if (hard > 1 && B.hp * mine.hp >= hardHP) m = hard;
+      HP[i] -= dmg * f * m;
       if (HP[i] <= 0) kills.push(i, x, y, z); else markDirty(x, y, z);
     }
     const nk = kills.length / 4, pd = Math.min(1, debMax / Math.max(1, nk));
@@ -1139,18 +1176,23 @@ export function erzbomber(fx, player) {
     R.xTotal++;
   }
   function doExplode(q) {
-    const { cx, cy, cz, Rr, dmg, agg0, sy, gen } = q;
+    const { cx, cy, cz, Rr, agg0, sy, gen, src } = q;
+    let { dmg } = q;
     const agg = agg0 || {};
-    damageArea(cx, cy, cz, Rr, dmg, agg, sy);
+    const bd = src ? BOMBK[src] : null;
+    if (gen === 0 && U('crit') > 0 && Math.random() < U('crit')) { dmg *= 2; floatText(cx, cy + 3.2, cz, 'Volltreffer!', '#ffb02e', true); R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 4, i: 1.8 }); }
+    damageArea(cx, cy, cz, Rr, dmg, agg, sy, 70, bd && bd.hard ? { hard: bd.hard } : null);
     fireBurst(cx, cy, cz, Rr);
+    if (src === 'dyn') shockwave(cx, cy, cz, Rr);
     if (R.fl.length < 4 || gen === 0) { R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 3.2, i: 1.2 }); if (R.fl.length > 4) R.fl.shift(); }
     R.shake = Math.min(1, R.shake + Rr * 0.06);
     sBoom(Rr);
     R.xLoad += 1;
     if (!agg0) showAgg(agg, cx, cy + 2, cz);
     if (gen === 0 && U('chain') > 0 && Math.random() < U('chain')) {
-      for (let j = 0; j < 2; j++) { const a = Math.random() * 6.283, rr = Rr * 0.9; R.sched.push({ t: 0.22 + j * 0.15, fn: () => { const [r2, d2] = bombParams('mini'); explode(cx + Math.cos(a) * rr, cy - 0.5, cz + Math.sin(a) * rr, r2, d2, undefined, 1, 1); } }); }
+      for (let j = 0; j < 2; j++) { const a = Math.random() * 6.283, rr = Rr * 0.9; R.sched.push({ t: 0.22 + j * 0.15, fn: () => { const [r2, d2] = bombParams('mini'); explode(cx + Math.cos(a) * rr, cy - 0.5, cz + Math.sin(a) * rr, r2, d2, undefined, 1, 1, src); } }); }
     }
+    if (gen === 0 && U('echo') > 0 && Math.random() < U('echo')) R.sched.push({ t: 0.35, fn: () => explode(cx, cy - 0.4, cz, Rr * 0.85, dmg * 0.6, undefined, sy, 1, src) });   // Nachbeben, löst selbst nichts mehr aus
     R.uiDirty = true;
   }
   function runExplosions() {
@@ -1256,7 +1298,7 @@ export function erzbomber(fx, player) {
       return;
     }
     if (b.agg) showAgg(b.agg, b.x, b.y + 3.5, b.z);   // Erze aus dem Bohr-/Suchtunnel
-    explode(b.x, b.y, b.z, rr, dd, undefined, sy, 0, b.type);
+    explode(b.x, b.y - U('deep'), b.z, rr, dd, undefined, sy, 0, b.type);
   }
   function burnStep(dt) {
     for (let i = R.burns.length - 1; i >= 0; i--) {
@@ -1339,8 +1381,57 @@ export function erzbomber(fx, player) {
     }
   }
 
+  // ---------- Kunden (ersetzen die alten Aufträge, die man endlos neu holen konnte) ----------
+  // Höchstens CMAX Kunden gleichzeitig, ein neuer alle 100–180 s (echte Zeit). Angebote verfallen nach 4 min,
+  // angenommene Aufträge nach 25 min. Bezahlung 1,35–1,65 × Erzwert → lohnt sich, ist aber keine Gelddruckmaschine.
+  const CNAMES = ['Frau Krause', 'Herr Yilmaz', 'Oma Hilde', 'Schmied Bernd', 'Frau Novak', 'Herr Schulz', 'Juwelierin Mia', 'Tüftler Paul', 'Bäckerin Lena', 'Kapitän Ole', 'Frau Becker', 'Herr Wagner', 'Professorin Kim', 'Goldschmied Ali', 'Lehrerin Sophie', 'Hausmeister Kurt', 'Erfinderin Ada', 'Bürgermeister Franz'];
+  const CWHY = { kohle: 'für den Ofen', kupfer: 'für neue Kabel', eisen: 'für die Schmiede', silber: 'für Besteck', gold: 'für einen Ring', rubin: 'für eine Krone', smaragd: 'für eine Kette', diamant: 'für eine Uhr', stern: 'für ein Teleskop', mond: 'für eine Leuchte', meteor: 'für ein Raumschiff', drache: 'für ein Schwert', aether: 'für einen Zauber' };
+  const CMAX = 3, C_OFFER = 4 * 60e3, C_ACC = 25 * 60e3;
+  const custGap = () => (100 + Math.random() * 80) * 1000;
+  function newCustomer() {
+    const list = mine.ores, tot = list.reduce((a, o) => a + o[1], 0);
+    let rr = Math.random() * tot, pick = list[0];
+    for (const o of list) { rr -= o[1]; if (rr <= 0) { pick = o; break; } }
+    const o = OREK[pick[0]], rare = list.indexOf(pick);
+    const n = rare <= 0 ? 10 + ((Math.random() * 9) | 0) : rare === 1 ? 6 + ((Math.random() * 6) | 0) : rare === 2 ? 3 + ((Math.random() * 4) | 0) : 2 + ((Math.random() * 2) | 0);
+    const hue = (Math.random() * 360) | 0;
+    return { id: Date.now() + Math.random(), name: CNAMES[(Math.random() * CNAMES.length) | 0], hue, skin: (Math.random() * 4) | 0, hair: (Math.random() * 5) | 0, k: o.k, n, pay: Math.round(n * o.v * (1.35 + Math.random() * 0.3) * U('midas')), until: Date.now() + C_OFFER, acc: false };
+  }
+  function custTick() {
+    const now = Date.now(); let ch = false;
+    for (let i = S.cust.length - 1; i >= 0; i--) { const c = S.cust[i]; if (now > c.until) { S.cust.splice(i, 1); ch = true; toast(`${c.name} ist wieder gegangen.`, 'bell'); } }
+    if (!S.custNext) S.custNext = now + 25e3;   // der erste Kunde kommt bald
+    if (now >= S.custNext) {
+      if (S.cust.length < CMAX) { const c = newCustomer(); S.cust.push(c); ui.custNew(c); ch = true; }
+      S.custNext = now + custGap();   // auch wenn voll: Kunden stauen sich nicht an
+    }
+    if (ch) { ui.custBadge(); save(); }
+  }
+  function custDeliver(c) {
+    if (R.busy || (S.bag[c.k] || 0) < c.n || !S.cust.includes(c)) return false;
+    R.busy = true;
+    S.bag[c.k] -= c.n; if (!S.bag[c.k]) delete S.bag[c.k];
+    S.money += c.pay; S.earned += c.pay; S.st.cust = (S.st.cust || 0) + 1;
+    S.cust = S.cust.filter((x) => x !== c);
+    au(); sCoins(); ui.money(); ui.bag(); ui.custBadge(); ui.celebrate(c); save();
+    R.busy = false; return true;
+  }
+  const SKINS = ['#f2d0b1', '#e0ac85', '#b9805a', '#7d5236'], HAIRS = ['#2b1d14', '#6b4426', '#d9a441', '#b0472e', '#9aa0a8'];
+  function avatarSvg(c) {
+    const shirt = `hsl(${c.hue} 65% 55%)`, sk = SKINS[c.skin], hr = HAIRS[c.hair];
+    return `<svg viewBox="0 0 48 48" class="eb-av"><circle cx="24" cy="24" r="24" fill="hsl(${c.hue} 40% 22%)"/><path d="M8 48c1-9 7-13 16-13s15 4 16 13z" fill="${shirt}"/><circle cx="24" cy="21" r="10" fill="${sk}"/><path d="M13.5 20c0-7 5-10.5 10.5-10.5S34.5 13 34.5 20c-3-4-6-5.5-10.5-5.5S16.5 16 13.5 20z" fill="${hr}"/><circle cx="20.3" cy="22" r="1.3" fill="#1d1d24"/><circle cx="27.7" cy="22" r="1.3" fill="#1d1d24"/><path d="M20.5 26.2q3.5 2.6 7 0" stroke="#7a3b2c" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  // Zurücksetzen einer Mine kostet Geld (abhängig von Zone und Fortschritt). Das allererste Zurücksetzen von Mine 1 ist gratis.
+  function resetCost() {
+    if (S.mine === 0 && !S.freeReset) return 0;
+    const mined = 1 - R.oreLeft / Math.max(1, R.oreTotal), base = S.mine === 0 ? 400 : MINES[S.mine].cost * 0.15;
+    return Math.round(base * (0.4 + 0.6 * mined));
+  }
+
   // ---------- Verkaufen ----------
-  function bagValue() { let v = 0; for (const k in S.bag) v += (OREK[k] ? OREK[k].v : 0) * S.bag[k]; return Math.round(v * U('price')); }
+  const priceF = () => U('price') * U('midas');
+  function bagValue() { let v = 0; for (const k in S.bag) v += (OREK[k] ? OREK[k].v : 0) * S.bag[k]; return Math.round(v * priceF()); }
   function sell(auto) {
     const v = bagValue(); if (!v) { if (!auto) { sDeny(); toast('Der Rucksack ist leer.', 'bag'); } return; }
     S.money += v; S.earned += v; S.bag = {};
@@ -1362,6 +1453,7 @@ export function erzbomber(fx, player) {
     const camB = h('button.eb-ib.eb-g', { title: 'Kamera zurücksetzen (C)', on: { click: () => camReset() } }, ic('cam'));
     const muteB = h('button.eb-ib.eb-g', { title: 'Ton an/aus', on: { click: () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; muteB.replaceChildren(ic(S.mute ? 'mute' : 'snd')); save(); } } }, ic(S.mute ? 'mute' : 'snd'));
     const shopB = h('button.eb-shop', { on: { click: () => openShop('bombs') } }, ic('cart'), 'Shop');
+    const custN = h('b.eb-cb'), custB = h('button.eb-ib.eb-g.eb-custb', { title: 'Kunden', on: { click: () => openShop('cust') } }, ic('bell'), custN);
     const badgesEl = h('div.eb-badges');
     // unten links: Rucksack + Verkaufen
     const bagCnt = h('span'), seg = h('div.eb-seg'), oresEl = h('div.eb-ores');
@@ -1392,7 +1484,7 @@ export function erzbomber(fx, player) {
     ui.level = () => { lvLab.textContent = R.li ? '−' + (R.surf - CUT) : '0'; lvSub.textContent = R.li ? 'Tiefe' : 'Oben'; lvl.classList.toggle('deep', R.li > 0); };
     const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
     const who = player ? h('div.eb-who.eb-g', { title: 'Dein Spielstand' }, h('i', { style: { background: player.color || '#4f7cff' }, text: (player.name || '?').trim().charAt(0).toUpperCase() }), player.name) : null;
-    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, shopB), badgesEl, h('div.eb-bl', null, bag, sellBtn), hot, pw, toastEl);
+    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, custB, shopB), badgesEl, h('div.eb-bl', null, bag, sellBtn), hot, pw, toastEl);
 
     let shown = -1, lastM = -1, segN = -1, segF = -1;
     const plus = (d) => { const el = h('span.eb-plus', { text: `+${fmtN(d)}` }); cash.querySelectorAll('.eb-plus').forEach((e) => e.remove()); cash.append(el); setTimeout(() => el.remove(), 1400); };
@@ -1455,9 +1547,28 @@ export function erzbomber(fx, player) {
           o.b.classList.toggle('cool', left > 0);
         }
       },
+      custBadge: () => {
+        const n = S.cust.length, nw = S.cust.some((c) => !c.acc), rd = S.cust.some((c) => c.acc && (S.bag[c.k] || 0) >= c.n);
+        custN.textContent = n || ''; custN.style.display = n ? '' : 'none'; custB.classList.toggle('ring', nw); custB.classList.toggle('ready', rd);
+      },
+      custNew: (c) => {   // auffällige, aber nicht störende Meldung oben rechts
+        const ore = OREK[c.k];
+        root.querySelectorAll('.eb-cnew').forEach((e) => e.remove());
+        const el = h('div.eb-cnew.eb-g', { on: { click: () => { el.remove(); openShop('cust'); } } },
+          h('div.eb-avw', null, svgEl(avatarSvg(c))),
+          h('div', null, h('small', { text: 'Neuer Kunde' }), h('b', { text: c.name }), h('div.eb-cw', null, sw(ore.c), h('span', { text: `${c.n}× ${ore.n}` }), h('i.eb-coin.s'), h('span', { text: fmtN(c.pay) }))),
+          h('span.eb-cgo', { text: 'Ansehen' }));
+        root.append(el); setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7600);
+        if (AC && !S.mute) { sTone(880, 0.25, 'sine', 0.12); sTone(660, 0.35, 'sine', 0.12, 0.22); }
+      },
+      celebrate: (c) => {   // Abschluss-Animation nach erfolgreicher Lieferung
+        const el = h('div.eb-celeb', null, h('div.eb-celc.eb-g', null, h('div.eb-avw.big', null, svgEl(avatarSvg(c))), h('div.eb-chk', null, ic('ok')), h('b', { text: 'Danke!' }), h('span', { text: `${c.name} zahlt` }), h('div.eb-big', null, h('i.eb-coin'), h('b', { text: '+' + fmtN(c.pay) }))));
+        for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; el.append(h('i.eb-cfly.eb-coin', { style: { '--dx': Math.cos(a) * (120 + Math.random() * 60) + 'px', '--dy': Math.sin(a) * (90 + Math.random() * 50) + 'px', animationDelay: (Math.random() * 0.15) + 's' } })); }
+        root.append(el); setTimeout(() => el.remove(), 1900);
+      },
       hotShake: () => { const el = slotEls[S.sel] && slotEls[S.sel].el; if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); },
       shopDot: () => {
-        const any = UPS.some((u) => (S.up[u.k] || 0) < u.max && upCost(u, S.up[u.k] || 0) <= S.money)
+        const any = UPS.some((u) => upOpen(u, S.unl) && (S.up[u.k] || 0) < u.max && upCost(u, S.up[u.k] || 0) <= S.money)
           || BOMBS.some((b) => (!S.bombs[b.k] && S.unl.includes(b.mine) && b.unlock <= S.money) || (S.bombs[b.k] && b.k !== 'std' && S.bombs[b.k] < BMAX && bUpCost(b, S.bombs[b.k]) <= S.money));
         shopB.classList.toggle('new', any);
       },
@@ -1493,10 +1604,10 @@ export function erzbomber(fx, player) {
   // Wie viel kann man sich je Reiter gerade leisten? (Zahl am Reiter)
   const canBuy = {
     bombs: () => BOMBS.filter((b) => (!S.bombs[b.k] && S.unl.includes(b.mine) && b.unlock <= S.money) || (S.bombs[b.k] && b.k !== 'std' && S.bombs[b.k] < BMAX && bUpCost(b, S.bombs[b.k]) <= S.money)).length,
-    up: () => UPS.filter((u) => (S.up[u.k] || 0) < u.max && upCost(u, S.up[u.k] || 0) <= S.money).length,
-    orders: () => S.orders.filter((o) => (S.bag[o.k] || 0) >= o.n).length,
+    up: () => UPS.filter((u) => upOpen(u, S.unl) && (S.up[u.k] || 0) < u.max && upCost(u, S.up[u.k] || 0) <= S.money).length,
+    cust: () => S.cust.filter((c) => !c.acc || (S.bag[c.k] || 0) >= c.n).length,
   };
-  const TABS = [['bombs', 'Bomben', null, 'Schalte neue Bomben frei und werte sie bis Stufe 5 auf.'], ['up', 'Upgrades', 'blast', 'Dauerhafte Verbesserungen für jede Bombe und deinen Rucksack.'], ['pw', 'Power-ups', 'rush', 'Einmal-Effekte zum Einsetzen. Im 5er-Pack 10 % günstiger.'], ['bag', 'Rucksack', 'bag', 'Deine Erze und was sie gerade wert sind.'], ['orders', 'Aufträge', 'ok', 'Liefere Erze ab und kassiere fast das Doppelte.'], ['mines', 'Minen', 'gem', 'Neue Inseln mit wertvolleren Erzen und härterem Gestein.'], ['stats', 'Statistik', 'chart', '']];
+  const TABS = [['bombs', 'Bomben', null, 'Schalte neue Bomben frei und werte sie bis Stufe 5 auf.'], ['up', 'Upgrades', 'blast', 'Dauerhafte Verbesserungen. Jede neue Mine schaltet ein eigenes Zonen-Upgrade frei.'], ['pw', 'Power-ups', 'rush', 'Einmal-Effekte zum Einsetzen. Im 5er-Pack 10 % günstiger.'], ['bag', 'Rucksack', 'bag', 'Deine Erze und was sie gerade wert sind.'], ['cust', 'Kunden', 'bell', 'Ab und zu kommen Kunden vorbei und bestellen Erze. Du entscheidest, wen du belieferst.'], ['mines', 'Minen', 'gem', 'Neue Inseln mit wertvolleren Erzen und härterem Gestein.'], ['stats', 'Statistik', 'chart', '']];
   function openShop(tab) {
     overlay('Shop', (body) => {
       const tabs = h('div.eb-tabs'), cap = h('div.eb-cap'), list = h('div.eb-list');
@@ -1535,12 +1646,16 @@ export function erzbomber(fx, player) {
       }
       return card(bd.col, [head(svgEl(bombSvg(bd.k)), bd.col, bd.n, sub), h('p', { text: bd.d }), stats, l && bd.k !== 'std' ? lvBar(l, BMAX) : null, act], (S.sel === bd.k ? '.cur' : '') + (!l && !mineOk ? '.dim' : ''));
     });
-    if (tab === 'up') return UPS.map((u) => {
-      const l = S.up[u.k] || 0, maxd = l >= u.max, c = upCost(u, l);
-      return card(u.c, [head(ic(u.ic), u.c, u.n, `Stufe ${l} von ${u.max}`, true), h('p', { text: u.d }),
-        h('div.eb-delta', null, h('b', { text: u.fmt(u.val(l)) }), maxd ? null : h('i', { text: '→' }), maxd ? null : h('b.nx', { text: u.fmt(u.val(l + 1)) })), lvBar(l, u.max),
-        maxd ? h('button.eb-btn', { disabled: true, text: 'Maximal' }) : buyBtn(c, S.money >= c, () => { S.up[u.k] = l + 1; if (u.k === 'mag') R.ammo = Math.min(U('mag'), R.ammo + 1); ui.bag(); ui.hot(); }, 'Verbessern')]);
-    });
+    if (tab === 'up') {
+      const upCard = (u) => {
+        const l = S.up[u.k] || 0, maxd = l >= u.max, c = upCost(u, l), open = upOpen(u, S.unl);
+        return card(u.c, [head(ic(u.ic), u.c, u.n, open ? `Stufe ${l} von ${u.max}` : `Ab Mine „${MINES[u.mine].n}“`, true), h('p', { text: u.d }),
+          h('div.eb-delta', null, h('b', { text: u.fmt(u.val(l)) }), maxd ? null : h('i', { text: '→' }), maxd ? null : h('b.nx', { text: u.fmt(u.val(l + 1)) })), lvBar(l, u.max),
+          !open ? h('button.eb-btn', { disabled: true }, ic('lock'), h('span', { text: MINES[u.mine].n }))
+            : maxd ? h('button.eb-btn', { disabled: true, text: 'Maximal' }) : buyBtn(c, S.money >= c, () => { S.up[u.k] = l + 1; S.st.upg = (S.st.upg || 0) + 1; if (u.k === 'mag') R.ammo = Math.min(U('mag'), R.ammo + 1); ui.bag(); ui.hot(); }, 'Verbessern')], open ? '' : '.dim');
+      };
+      return [h('div.eb-sec', { text: 'Grundlagen' }), ...UPS.filter((u) => !u.mine).map(upCard), h('div.eb-sec', { text: 'Zonen-Upgrades' }), ...UPS.filter((u) => u.mine).map(upCard)];
+    }
     if (tab === 'pw') return PWS.map((p) => {
       const c = pwCost(p), c5 = Math.round(c * 4.5), n = S.pw[p.k] || 0;
       return card(p.c, [h('b.eb-qty', { text: '×' + n }), head(ic(p.k), p.c, p.n, `Taste ${p.key} · Abklingzeit ${Math.round(pwCd(p.k))} s`, true), h('p', { text: p.d }),
@@ -1550,19 +1665,26 @@ export function erzbomber(fx, player) {
       const v = bagValue();
       const items = [card('#4f8cff', [head(ic('bag'), '#4f8cff', `${bagCount()} / ${U('bag')} Erze`, 'Rucksack', true), h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(v) }), h('small', { text: 'Wert beim Händler' })),
         h('button.eb-btn.green', { disabled: !v, on: { click: () => { sell(false); re(); } } }, h('span', { text: v ? 'Alles verkaufen' : 'Rucksack ist leer' }))])];
-      for (const o of ORES.filter((q) => S.bag[q.k])) items.push(card(o.c, [head(svgEl(uiIcon('gem')), o.c, o.n, `${S.bag[o.k]} Stück · je ${fmtN(o.v * U('price'))}`, true), h('div.eb-delta', null, h('span', { text: 'Wert' }), h('b.nx', { text: fmtN(o.v * S.bag[o.k] * U('price')) }))]));
-      items.push(card('#ffc93d', [head(ic('tag'), '#ffc93d', 'Erz-Preise', mine.n, true), ...mine.ores.map(([k]) => h('div.eb-lv', null, h('span', { style: { display: 'flex', gap: '7px', alignItems: 'center' } }, sw(OREK[k].c), OREK[k].n), h('b', { text: fmtN(OREK[k].v * U('price')) })))]));
+      for (const o of ORES.filter((q) => S.bag[q.k])) items.push(card(o.c, [head(svgEl(uiIcon('gem')), o.c, o.n, `${S.bag[o.k]} Stück · je ${fmtN(o.v * priceF())}`, true), h('div.eb-delta', null, h('span', { text: 'Wert' }), h('b.nx', { text: fmtN(o.v * S.bag[o.k] * priceF()) }))]));
+      items.push(card('#ffc93d', [head(ic('tag'), '#ffc93d', 'Erz-Preise', mine.n, true), ...mine.ores.map(([k]) => h('div.eb-lv', null, h('span', { style: { display: 'flex', gap: '7px', alignItems: 'center' } }, sw(OREK[k].c), OREK[k].n), h('b', { text: fmtN(OREK[k].v * priceF()) })))]));
       return items;
     }
-    if (tab === 'orders') {
-      const sw2 = Math.round(40 * Math.pow(3, S.mine));
-      return [...S.orders.map((o, i) => {
-        const ore = OREK[o.k], have = S.bag[o.k] || 0, ok = have >= o.n;
-        return card(ore.c, [head(svgEl(uiIcon('gem')), ore.c, `${o.n}× ${ore.n}`, `Du hast ${Math.min(have, o.n)} von ${o.n}`, true),
-          h('div.eb-bar', null, h('i', { style: { width: Math.min(100, have / o.n * 100) + '%' } })),
-          h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(o.r) }), h('small', { text: 'Belohnung' })),
-          h('button.eb-btn' + (ok ? '.green' : ''), { disabled: !ok, text: ok ? 'Abgeben' : `Noch ${o.n - have} fehlen`, on: { click: () => { if ((S.bag[o.k] || 0) < o.n) return; S.bag[o.k] -= o.n; if (!S.bag[o.k]) delete S.bag[o.k]; S.money += o.r; S.earned += o.r; S.orders[i] = newOrder(); au(); sCoins(); toast(`Auftrag erfüllt: +${fmtN(o.r)}`, 'ok'); ui.money(); ui.bag(); save(); re(); } } })], ok ? '.cur' : '');
-      }), card('#9fb0c4', [head(ic('swap'), '#9fb0c4', 'Neue Aufträge', 'Alle drei austauschen', true), h('p', { text: 'Passen dir die Aufträge nicht? Hol dir drei neue.' }), buyBtn(sw2, S.money >= sw2, () => { S.orders = [newOrder(), newOrder(), newOrder()]; }, 'Tauschen')])];
+    if (tab === 'cust') {
+      const out = S.cust.map((c) => {
+        const ore = OREK[c.k], have = S.bag[c.k] || 0, ok = have >= c.n;
+        const btns = c.acc
+          ? h('div.eb-row', null, h('button.eb-btn' + (ok ? '.green' : ''), { disabled: !ok, text: ok ? 'Liefern' : `Noch ${c.n - have} fehlen`, on: { click: () => { if (custDeliver(c)) re(); } } }), h('button.eb-btn.line', { text: 'Absagen', on: { click: () => { S.cust = S.cust.filter((x) => x !== c); ui.custBadge(); save(); re(); } } }))
+          : h('div.eb-row', null, h('button.eb-btn.gold', { text: 'Annehmen', on: { click: () => { c.acc = true; c.until = Date.now() + C_ACC; sBuy(); ui.custBadge(); save(); re(); } } }), h('button.eb-btn.line', { text: 'Ablehnen', on: { click: () => { S.cust = S.cust.filter((x) => x !== c); ui.custBadge(); save(); re(); } } }));
+        return card(ore.c, [
+          h('div.eb-ih', null, h('div.bi.eb-avb', null, svgEl(avatarSvg(c))), h('div', null, h('h4', { text: c.name }), h('small', { text: c.acc ? `Angenommen · noch ${mmss(c.until - Date.now())}` : `Wartet auf Antwort · ${mmss(c.until - Date.now())}` }))),
+          h('p.eb-say', { text: `„Ich brauche ${c.n}× ${ore.n} ${CWHY[c.k] || ''}.“` }),
+          h('div.eb-want', null, sw(ore.c), h('b', { text: `${Math.min(have, c.n)} / ${c.n}` }), h('span', { text: ore.n })),
+          h('div.eb-bar', null, h('i', { style: { width: Math.min(100, have / c.n * 100) + '%' } })),
+          h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(c.pay) }), h('small', { text: 'Bezahlung' })), btns], (c.acc && ok ? '.cur' : '') + (!c.acc ? '.eb-newc' : ''));
+      });
+      const left = S.custNext - Date.now();
+      out.push(card('#9fb0c4', [head(ic('bell'), '#9fb0c4', S.cust.length >= CMAX ? 'Laden ist voll' : 'Nächster Kunde', S.cust.length >= CMAX ? `Höchstens ${CMAX} Kunden gleichzeitig` : `in etwa ${mmss(left)}`, true), h('p', { text: 'Kunden kommen von selbst vorbei. Nimm nur an, was du schaffst – angenommene Aufträge laufen nach 25 Minuten ab.' })]));
+      return out;
     }
     if (tab === 'mines') {
       const out = MINES.map((m, i) => {
@@ -1576,13 +1698,30 @@ export function erzbomber(fx, player) {
             : own ? h('button.eb-btn.green', { text: 'Hinreisen', on: { click: () => { switchMine(i); closeOv(); } } })
               : buyBtn(m.cost, S.money >= m.cost, () => { S.unl.push(i); setTimeout(() => { switchMine(i); closeOv(); }, 0); }, 'Freischalten'));
       });
-      out.push(card('#9fb0c4', [head(ic('reload'), '#9fb0c4', 'Mine neu befüllen', mine.n, true), h('p', { text: 'Neue Insel mit frischen Erzen. Rucksack und Bomben bleiben.' }),
-        h('button.eb-btn', { text: 'Neu befüllen', on: { click: (e) => { const b = e.currentTarget; if (b.dataset.sure) { refill(); closeOv(); } else { b.dataset.sure = 1; b.textContent = 'Sicher? Nochmal tippen'; } } } })]));
+      const rc = resetCost();
+      out.push(card('#9fb0c4', [head(ic('reload'), '#9fb0c4', 'Mine neu befüllen', mine.n, true), h('p', { text: 'Neue Insel mit frischen Erzen. Der Preis hängt davon ab, wie viel du hier schon abgebaut hast. Rucksack und Bomben bleiben.' }),
+        h('div.eb-big', null, h('i.eb-coin'), h('b', { text: rc ? fmtN(rc) : 'Gratis' }), h('small', { text: rc ? 'Kosten' : 'einmalig' })),
+        h('button.eb-btn', { disabled: S.money < rc, text: S.money < rc ? `Es fehlen ${fmtN(rc - S.money)}` : 'Neu befüllen …', on: { click: () => confirmReset(re) } })]));
       return out;
     }
     const st = S.st;
     return [['coin', '#ffc93d', 'Insgesamt verdient', fmtN(S.earned)], ['blast', '#ff5a3c', 'Bomben geworfen', fmtN(st.bombs)], ['stack', '#9fb0c4', 'Blöcke gesprengt', fmtN(st.blocks)], ['gem', '#2ee68a', 'Erze gesammelt', fmtN(st.ores)], ['chain', '#a66bff', 'Bomben im Arsenal', `${BOMBS.filter((b) => S.bombs[b.k]).length} / ${BOMBS.length}`], ['pick', '#4fb3ff', 'Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]]
       .map(([i, c, a, b]) => card(c, [head(ic(i), c, b, a, true)], '.eb-stat'));
+  }
+  function confirmReset(re) {
+    const rc = resetCost();
+    const box2 = h('div.eb-conf', null, h('div.eb-panel.eb-confp', null,
+      h('h3', { text: `„${mine.n}“ neu befüllen?` }),
+      h('p', { text: 'Alles, was du hier abgebaut hast, kommt zurück – die Insel startet komplett neu.' }),
+      h('div.eb-big', null, h('i.eb-coin'), h('b', { text: rc ? fmtN(rc) : 'Gratis' }), h('small', { text: rc ? 'werden abgebucht' : 'einmalig kostenlos' })),
+      h('div.eb-row', null, h('button.eb-btn.line', { text: 'Abbrechen', on: { click: () => box2.remove() } }),
+        h('button.eb-btn.gold', { text: 'Ja, neu befüllen', on: { click: (e) => {
+          const b = e.currentTarget; if (b.disabled) return; b.disabled = true;   // Schutz gegen Doppel-Abbuchung
+          const cost = resetCost(); if (S.money < cost) { sDeny(); box2.remove(); return; }
+          S.money -= cost; if (S.mine === 0) S.freeReset = true; ui.money();
+          box2.remove(); refill(); closeOv();
+        } } }))));
+    root.append(box2);
   }
   function switchMine(i) { saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
   function refill() { S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
@@ -1715,7 +1854,7 @@ export function erzbomber(fx, player) {
     for (const f of R.fl) f.i *= Math.pow(0.02, dt);
     R.shake *= Math.pow(0.002, dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
-    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); }
+    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); }
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
     if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.', 'gem'); }
     // Chunks neu bauen (höchstens 8 pro Bild)
@@ -1794,14 +1933,14 @@ export function erzbomber(fx, player) {
 
   // ---------- Start ----------
   loadMine(fresh0);
-  ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot();
+  ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge();
   if (resized) setTimeout(() => toast('Die Minen sind jetzt größer – deine Insel wurde neu erschaffen. Ab jetzt bleibt jede Mine dauerhaft gespeichert.', 'gem'), 600);
   if (refund) setTimeout(() => toast(`Alte Spezial-Bomben erstattet: +${fmtN(refund)} Münzen – neue gibt es im Arsenal!`, 'bag'), 400);
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
