@@ -1,6 +1,6 @@
 # Erzbomber – technische Notizen
 
-Voxel-Bombenspiel in `js/erzbomber.js` (eigener WebGL2-Renderer, kein Framework).
+Voxel-Bombenspiel in `js/erzbomber.js` (Bomben-Modelle: `js/erzbomben.js`; eigener WebGL2-Renderer, kein Framework).
 Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19) gebaut sind.
 
 ## Speicherstand
@@ -106,3 +106,17 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - Erdreich unter der Stadt (Fels + Erde): kein Blick ins Leere mehr beim Sprengen am Rand oder in der Ebenen-Ansicht.
 - Sonnenschatten (Schattenkarte 2048, Handy 1024), nur neu bei Änderungen; gleiche Licht-/Farbstimmung (`GLSL_SH`/`grade`) für Blöcke, Stadt und Effekte.
 - Fix: Stadt-Shader hielt jede Fläche für „leuchtend“ (Alpha 255 statt nur 254) → Stadt war unbeleuchtet. Bodenabdunklung nur noch an Wänden.
+
+## 2.98 – Pixel-Bomben, 10-Stufen-Upgrades, Bohrrausch
+- **Pixel-Bomben**: `js/erzbomben.js` baut jede Bombe als Voxel-Modell (`BUILD`). Daraus entstehen das 3D-Netz (`bombMeshes`) und das Shop-Bild (`bombIcon`). Farben je Bombe/Gold-Skin in `bombTint`. Kein Download, keine Blender-Modelle mehr.
+- **Upgrades**: höchstens 10 Stufen, Preis ×2,9 je Stufe, Sprengkraft/Radius/Cooldown für jede Bombe; alte Stände werden umgerechnet (`S.uv = 3`), Kauf über das Maximum ist gesperrt.
+- **Bohrrausch**: Bohrer sammelt Energie (`DRILL_NEED` 1.200 Blöcke), Blitz-Knopf/Taste F, eigene Upgrades `DRILLX`.
+- **Erze**: Mine 1 oben, ab Mine 2 vor allem in der Mitte. Goldene Skins ab 5.000 Punkten.
+
+## 2.99 – Voxel-Update
+- **Stadt**: alle 77 Modelle neu als Würfel-Bauten. `python3 tools/city_voxel.py /tmp/stadt.bin && gzip -9 -n -c /tmp/stadt.bin > img/erz/stadt.bin.gz` (nur numpy, kein Blender). Format `ERZM` unverändert, Namen der alten Modelle bleiben gültig.
+- Alles in der Stadt sitzt im 0,25-Raster; Pflanzen nur in Vierteldrehungen und ohne Skalierung (Größe = eigenes Modell).
+- **Pixel-Texturen** (8×8 je Block) rechnet der Block-Shader `FS_C`; Art je Block in `TEXK`. Erze sind jetzt eine Fläche mit Nestern im Shader (vorher 9 Flächen).
+- `mixH` ist nur für die Helligkeit je Block. `hsh` nie ändern: daran hängen die gespeicherten Welten.
+- Fix: Der Weg am Erzhandel führte zum Schaufenster, jetzt zur Tür. Die Box von Mr. X steht rechts im Schaufenster.
+- Last: Stadt ca. 470.000 Dreiecke (vorher 152.000), im Handy-Modus ca. 250.000. Auf echten Geräten noch nicht gemessen.

@@ -159,6 +159,12 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'voxel-299', ver: '2.99', title: 'DAS VOXEL-UPDATE', sub: 'Dasselbe Spiel – komplett neu gebaut', hero: { bomb: 'mega', tag: 'Neu', d: 'Die ganze Stadt besteht jetzt aus Würfeln: 22 neu entworfene Häuser und Läden, Fachwerkhäuser, Hochhäuser, Taxi, Polizei, Lieferwagen und neue Bewohner mit echten Pixel-Gesichtern.' },
+    items: [
+      { ic: 'gem', n: 'Pixel-Texturen', d: 'Gras, Erde, Stein, Holz, Laub und Magma haben jetzt eine eigene Pixel-Oberfläche. Erze glitzern als kleine Kristall-Nester im Gestein.' },
+      { ic: 'bag', n: 'Neuer Erzhandel', d: 'Mit großem Schaufenster, Dachkristall und richtiger Ladentür.' },
+      { ic: 'news', n: 'Mehr Leben', d: 'Kirschbäume, Blumen, Dachgärten, Brunnen und Wolken, die um die Stadt ziehen.' },
+      { ic: 'trophy', n: 'Alles bleibt', d: 'Dein Spielstand, deine Minen, Bomben und Preise sind unverändert.' }] },
   { id: 'bal-298', ver: '2.98', title: 'BOMBEN-UPDATE', sub: 'Teil 3: Pixel-Bomben, Bohrrausch und faire Wirtschaft', hero: { bomb: 'drill', tag: 'Neu', d: 'BOHRRAUSCH: Beim Bohren sammelt die Bohrbombe Energie. Ist sie voll, tippst du auf den Blitz (Taste F) – dann bohrt sie doppelt so schnell, breiter und tiefer, lädt fast sofort nach und bringt Bonus-Erze.' },
     items: [
       { ic: 'blast', n: 'Pixel-Bomben', d: 'Alle Bomben sind jetzt echte Pixel-Modelle aus Würfeln – jede mit eigener Form, größer im Flug und mit passendem Pixel-Bild im Shop.' },
@@ -300,6 +306,8 @@ const svgEl = (s) => { const t = document.createElement('template'); t.innerHTML
 const fmtN = (n) => { n = Math.floor(n); if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' Mrd'; if (n >= 1e6) return (n / 1e6).toFixed(2).replace('.', ',') + ' Mio'; return n.toLocaleString('de-DE'); };
 
 // ---------------- Zufall & Rauschen ----------------
+// Nur fürs Aussehen (Helligkeit je Block): mischt jede Achse einzeln, damit keine Streifen entstehen. hsh() bleibt unverändert – daran hängen die Welten.
+function mixH(x, y, z) { let k = Math.imul(x + 1, 0x9e3779b1); k ^= k >>> 15; k = Math.imul(k + y, 0x85ebca6b); k ^= k >>> 13; k = Math.imul(k + z, 0xc2b2ae35); k ^= k >>> 16; k = Math.imul(k, 0x27d4eb2d); return ((k ^ (k >>> 15)) >>> 0) / 4294967296; }
 function hsh(x, y, z, s) {
   let k = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(z | 0, 0x9e3779b1) ^ Math.imul(s | 0, 0x85ebca6b);
   k = Math.imul(k ^ (k >>> 15), 0x2c1b3c6d); k = Math.imul(k ^ (k >>> 12), 0x297a2d39);
@@ -337,35 +345,56 @@ vec3 grade(vec3 c,float sh){ c*=mix(vec3(.56,.6,.74),vec3(1.05,1.02,.96),sh);   
  float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.06); return c; }`;
 const VS_C = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aE;
-uniform mat4 uVP; out vec3 vC; out float vL; out float vG; out vec3 vW;
-void main(){ vW=aP; vC=aC.rgb; vL=aC.a*1.12; vG=aE.r; gl_Position=uVP*vec4(aP,1.); }`;
+uniform mat4 uVP; out vec3 vC; out float vL; out float vG; out vec3 vW; flat out vec3 vX;
+void main(){ vW=aP; vC=aC.rgb; vL=aC.a*1.12; vG=aE.r; vX=floor(aE.gba*255.+.5); gl_Position=uVP*vec4(aP,1.); }`;
+// 2.99: Pixel-Texturen (8×8 je Block) werden im Shader gerechnet – keine Bilddateien. vX = (Zweitfarbe RGB565 hoch, niedrig, Art).
+// Art: 1 Gras 2 Erde 3 Stein 4 Sand 5 Holz 6 Laub 7 Kristall/Eis 8 Magma · +64 Seite mit Gras-/Schneerand · +128 Erz (Zweitfarbe = Erz)
 const FS_C = `#version 300 es
-precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW;
+precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW; flat in vec3 vX;
 ${GLSL_SH}
 uniform vec3 uSun;
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; out vec4 o;
-void main(){ vec3 c=vC*vL*uTint;
- // 2.95: plastischere Blöcke – weiche Kantenschattierung + feine Oberflächenstruktur (pro Block, ohne Texturen)
- vec3 nn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(nn,uEye-vW)<0.) nn=-nn; vec3 fn=abs(nn); vec2 uv=fn.y>.5?vW.xz:(fn.x>.5?vW.zy:vW.xy);
- vec2 fr=fract(uv); float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=.86+.14*smoothstep(0.,.11,ed);
- vec2 cell=floor(uv*5.)+floor(vW.y+.001)*vec2(3.1,7.7); float hn=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453); c*=.965+.07*hn;
- if(fn.y>.5) c*=1.03;
- float nd=dot(nn,uSun), sh=nd>.02?shadowAt(vW+nn*.06):.0; c=grade(c*.94,nd>.02?mix(.32,1.,sh):.62);
+float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+void main(){
+ vec3 nn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(nn,uEye-vW)<0.) nn=-nn; nn=sign(nn)*step(vec3(.5),abs(nn)); vec3 fn=abs(nn); bool top=fn.y>.5; vec2 uv=top?vW.xz:(fn.x>.5?vW.zy:vW.xy);
+ vec3 b=floor(vW-nn*.02), sd=b*vec3(1.31,1.73,2.17)+fn*vec3(3.1,5.3,7.9); vec2 fr=fract(uv), pc=min(floor(fr*8.),7.), fw2=fwidth(uv); float fw=max(fw2.x,fw2.y)*8., det=1.-smoothstep(.9,3.,fw);
+ float n=H(vec3(pc,1.)+sd), f=1., g=vG; vec3 al=vC; int tp=int(vX.z), kind=tp&63;
+ float c16=vX.x*256.+vX.y; vec3 c2=vec3(floor(c16/2048.)/31.,mod(floor(c16/32.),64.)/63.,mod(c16,32.)/31.);
+ bool rim=(tp&64)!=0&&pc.y>=6.-floor(H(vec3(pc.x,3.,2.)+sd)*2.2); if(rim){ al=c2; kind=1; if(pc.y<6.) f=.9; }
+ if(kind==1){ f*=.9+.2*floor(n*4.)/3.; if(top&&H(b*1.7+.3)>.93&&g<.05&&vC.g>vC.r*1.25){ vec2 q=abs(pc-vec2(3.+floor(H(b)*3.),4.)); float m=q.x+q.y; vec3 fc=H(b+5.)<.4?vec3(1.,.95,.9):H(b+5.)<.7?vec3(1.,.82,.25):vec3(1.,.5,.62); if(m<1.5&&det>.05) al=m<.5?vec3(1.,.72,.15):fc; } }
+ else if(kind==2) f=n<.13?.78:n>.9?1.2:.94+.1*n;
+ else if(kind==3){ f=.9+.17*H(vec3(floor(pc/vec2(3.,2.)),2.)+sd); if(n<.08) f*=.82; else if(n>.93) f*=1.12; }
+ else if(kind==4) f=.95+.08*n-(mod(pc.y+floor(H(vec3(pc.x,1.,4.)+sd)*2.),4.)<1.?.05:0.);
+ else if(kind==5) f=top?.9+.18*mod(floor(length(pc-3.5)),2.):.84+.26*H(vec3(pc.x,floor(pc.y/3.),4.)+sd);
+ else if(kind==6) f=n<.2?.7:n>.8?1.2:.98;
+ else if(kind==7){ float q=mod(pc.x+pc.y+floor(H(sd)*5.),6.); f=q<1.?1.22:q<2.?1.1:.95+.06*n; }
+ else if(kind==8){ float q=H(vec3(floor(pc/2.),5.)+sd); if(q<.5){ f=.42+.2*n; g*=.25; } else f=1.05+.1*n; }
+ if(tp>=128){ float in_=0.; vec3 oc=c2; g=0.;   // Erz: 4 Pixel-Nester mit Glanz oben links, Schatten unten rechts
+  for(int i=0;i<4;i++){ float fi=float(i); vec2 ce=vec2(mod(fi,2.)*4.+1.+floor(H(sd+fi*1.7)*2.),floor(fi/2.)*4.+1.+floor(H(sd+fi*2.9+4.)*2.)), q=pc-ce; float rr=1.+floor(H(sd+fi*3.7+9.)*2.);
+   if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
+ al*=mix(1.,f,det); vec3 c=al*vL*uTint; if(top) c*=1.03;
+ float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
+ float nd=dot(nn,uSun), sh=nd>.02?shadowAt(vW+nn*.06):.0; c=grade(c*.98,nd>.02?mix(.32,1.,sh):.62);
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
- float g=vG*(.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3)); c=mix(c,vC*1.3,g);
- float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.9); o=vec4(c,1.); }`;
+ g*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,al*1.3,g);
+ float ff=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,ff*ff*.9); o=vec4(c,1.); }`;
+// Texturart je Block (siehe FS_C)
+const TEXK = { 1: 2, 2: 2, 3: 3, 4: 3, 5: 3, 6: 4, 7: 4, 8: 2, 9: 7, 10: 3, 11: 8, 12: 3, 13: 5, 14: 6, 15: 5, 16: 7, 17: 6, 18: 2, 34: 2, 35: 5, 36: 6, 37: 4, 38: 3, 39: 7, 40: 3 };
+const c565 = (c) => ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
+
 const VS_I = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 iP; layout(location=3) in vec3 iS; layout(location=4) in vec4 iC; layout(location=5) in float iR;
-uniform mat4 uVP; uniform vec3 uSun; out vec3 vC; out vec3 vR; out float vE; out vec3 vW;
+uniform mat4 uVP; uniform vec3 uSun; out vec3 vC; out vec3 vR; out float vE; out vec3 vW; out vec3 vP;
 mat3 rot(vec3 a,float t){ a=normalize(a); float s=sin(t),c=cos(t),q=1.-c;
  return mat3(q*a.x*a.x+c,q*a.x*a.y+a.z*s,q*a.z*a.x-a.y*s, q*a.x*a.y-a.z*s,q*a.y*a.y+c,q*a.y*a.z+a.x*s, q*a.z*a.x+a.y*s,q*a.y*a.z-a.x*s,q*a.z*a.z+c); }
 void main(){ float id=float(gl_InstanceID); mat3 R=mat3(1.); if(iR>0.) R=rot(vec3(sin(id*12.99),cos(id*78.23),.6+sin(id*3.7)),iR); else if(iR<0.){ float q=-iR, c=cos(q), s=sin(q); R=mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
- vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vR=iC.rgb; vC=iC.rgb*(.58+.42*max(dot(n,uSun),0.)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
+ vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vP=aP*iS*6.-aN*.02+20.; vR=iC.rgb; vC=iC.rgb*(.58+.42*max(dot(n,uSun),0.)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
 const FS_I = `#version 300 es
-precision highp float; in vec3 vC; in vec3 vR; in float vE; in vec3 vW;
+precision highp float; in vec3 vC; in vec3 vR; in float vE; in vec3 vW; in vec3 vP;
+float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; out vec4 o;
-void main(){ vec3 c=mix(vC*uTint,vR*1.25,vE);
+void main(){ vec3 c=mix(vC*uTint,vR*1.25,vE); if(uX<.5) c*=.9+.2*floor(H(floor(vP))*4.)/3.;
  if(uX>1.5){ o=vec4(vR*(1.05+.2*sin(uTime*7.)),.93); return; }
  if(uX>0.){ o=vec4(mix(vR,vec3(1.),.3)*(.85+.25*sin(uTime*6.)),.82); return; }
  c=mix(grade(c,shadowAt(vW+vec3(0.,.08,0.))),c,vE);
@@ -1157,7 +1186,7 @@ precision mediump float; void main(){}`);
     return a && b ? 0 : 3 - (a + b + c);
   }
   const AOV = [0.52, 0.68, 0.84, 1];
-  function quad(d, s, u, v, u0, u1, v0, v1, col, L, glow) {
+  function quad(d, s, u, v, u0, u1, v0, v1, col, L, glow, tex = 0, c2 = 0) {
     if (nv + 4 >= VF.length / 5) grow();
     const base = nv;
     const cs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
@@ -1168,7 +1197,7 @@ precision mediump float; void main(){}`);
       VF[o] = p3[0]; VF[o + 1] = p3[1]; VF[o + 2] = p3[2];
       VF[o + d] += s > 0 ? 1 : 0; VF[o + u] += uf; VF[o + v] += vf;
       const b = o * 4 + 12;
-      VU[b] = col[0]; VU[b + 1] = col[1]; VU[b + 2] = col[2]; VU[b + 3] = Math.max(0, Math.min(255, lt * 227)); VU[b + 4] = glow * 255; VU[b + 5] = 0; VU[b + 6] = 0; VU[b + 7] = 0;
+      VU[b] = col[0]; VU[b + 1] = col[1]; VU[b + 2] = col[2]; VU[b + 3] = Math.max(0, Math.min(255, lt * 227)); VU[b + 4] = glow * 255; VU[b + 5] = c2 >> 8; VU[b + 6] = c2 & 255; VU[b + 7] = tex;
       nv++;
     }
     if (L[0] + L[2] > L[1] + L[3]) { IB[ni++] = base; IB[ni++] = base + 1; IB[ni++] = base + 2; IB[ni++] = base; IB[ni++] = base + 2; IB[ni++] = base + 3; }
@@ -1184,7 +1213,7 @@ precision mediump float; void main(){}`);
       const i = idx(x, y, z), t = T[i]; if (!t) continue;
       const B = BL[t];
       const dm = t === BED ? 0 : Math.max(0, Math.min(1, 1 - HP[i] / maxHP(t)));
-      const jf = (0.93 + hsh(x, y, z, 7) * 0.14) * (1 - 0.42 * dm);
+      const jf = (0.93 + mixH(x, y, z) * 0.13) * (1 - 0.42 * dm);
       const dep = SURF0[x + z * W] - y;
       const df = dep > 1 ? Math.max(0.5, 1 - (dep - 1) * 0.013) : 1;
       for (let f = 0; f < 6; f++) {
@@ -1201,7 +1230,7 @@ precision mediump float; void main(){}`);
         if (B.ore || t === CHEST) {
           const hostT = y < H * 0.3 ? (mine.deep || DEEP) : mine.stone;
           const hc = jit(BL[hostT].c, jf, tmpC2);
-          if (edge) { quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, 0); continue; }
+          if (edge) { quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, 0, TEXK[hostT] || 3); continue; }
           if (t === CHEST) {
             const wc = jit(B.c, jf, tmpC); quad(d, s, u, v, 0, 1, 0, 1, wc, Lq, 0);
             const gc = [255 * (1 - 0.3 * dm), 196 * (1 - 0.3 * dm), 58 * (1 - 0.3 * dm)];
@@ -1210,22 +1239,18 @@ precision mediump float; void main(){}`);
             continue;
           }
           const oc = jit(B.c, jf * (0.95 + hsh(x, y, z, 3) * 0.1), tmpC);
-          for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-            const isO = (a === 1 && b === 1) || hsh(x * 3 + a, y * 3 + b, z + f * 31, 11) < 0.42;
-            quad(d, s, u, v, a / 3, (a + 1) / 3, b / 3, (b + 1) / 3, isO ? oc : hc, Lq, isO ? B.ore.g : 0);
-          }
+          quad(d, s, u, v, 0, 1, 0, 1, hc, Lq, B.ore.g, 128 + (TEXK[hostT] || 3), c565(oc));
           continue;
         }
         const c0 = jit(B.c, jf, tmpC);
         if (B.top) {
-          if (f === 2) { quad(d, s, u, v, 0, 1, 0, 1, jit(B.top, jf, tmpC2), Lq, B.glow); continue; }   // Deckel
+          if (f === 2) { quad(d, s, u, v, 0, 1, 0, 1, jit(B.top, jf, tmpC2), Lq, B.glow, 1); continue; }   // Deckel
           if (d !== 1) {   // Seite mit Gras-/Schnee-Rand oben
-            quad(d, s, u, v, 0, 1, 0, 0.72, c0, Lq, B.glow);
-            quad(d, s, u, v, 0, 1, 0.72, 1, jit(B.top, jf, tmpC2), Lq, B.glow);
+            quad(d, s, u, v, 0, 1, 0, 1, c0, Lq, B.glow, 64 + (TEXK[t] || 2), c565(jit(B.top, jf, tmpC2)));
             continue;
           }
         }
-        quad(d, s, u, v, 0, 1, 0, 1, c0, Lq, B.glow);
+        quad(d, s, u, v, 0, 1, 0, 1, c0, Lq, B.glow, TEXK[t] || 3);
       }
     }
     gl.bindVertexArray(ch.vao);
@@ -1976,7 +2001,7 @@ precision mediump float; void main(){}`);
   function meshQDraw(fc, fogR) {
     if (!R.meshQ.length || !PMg) { R.meshQ.length = 0; return; }
     gl.useProgram(PMg.p);
-    gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, -99); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, fogR);
+    gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, -99); gl.uniform1f(PMg.u.uPx, 0); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, fogR);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, [1, 1, 1]); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); shadowUniforms(PMg);
     gl.bindVertexArray(BMESH.vao);
     for (const q of R.meshQ) { gl.uniform1f(PMg.u.uSpec, q.spec); gl.uniform3fv(PMg.u.uRimC, q.rim); gl.uniform1f(PMg.u.uGl, q.gl); gl.uniformMatrix4fv(PMg.u.uM, false, q.M); gl.uniform3fv(PMg.u.uT, q.t); gl.drawArrays(gl.TRIANGLES, BMESH.idx[q.k].o, BMESH.idx[q.k].n); }
@@ -2927,24 +2952,26 @@ precision mediump float; void main(){}`);
   }
 
   // ---------- Stadt (2.95): rein optische Umgebung um das Grundstück ----------
-  // Modelle kommen aus Blender (img/erz/stadt.bin.gz, Skript tools/city_blend.py): Vertexfarben-Dreiecke, int16-Positionen (/64),
+  // Modelle sind Voxel-Bauten (img/erz/stadt.bin.gz, Skript tools/city_voxel.py): Vertexfarben-Dreiecke, int16-Positionen (/64),
   // int8-Normalen, RGBA (A: 255 normal, 254 leuchtend, 1–4 = Färbung im Spiel). Statische Stadt = ein Puffer je Mine,
   // Autos/Menschen = Einzelteile mit eigener Matrix (Gliedmaßen schwingen beim Laufen).
   // Gameplay bleibt unverändert: Würfe treffen nur das Grundstück, nichts in der Stadt ist abbaubar.
   const VS_M = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
 uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl;
-out vec3 vC; out vec3 vW; out float vE; out vec3 vN;
-void main(){ vec4 w=uM*vec4(aP/64.,1.); vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
+out vec3 vC; out vec3 vW; out float vE; out vec3 vN; out vec3 vP;
+void main(){ vec4 w=uM*vec4(aP/64.,1.); vP=aP/64.-aN*.03; vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
  if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; }
  float ao=mix(clamp(.62+.38*(w.y-uG)/2.2,.62,1.),1.,clamp(n.y,0.,1.)); float l=.74+.34*max(dot(n,uSun),0.)+.06*max(n.y,0.)-.08*max(-n.y,0.);
  vC=mix(b*l*ao,b*1.15,vE); vW=w.xyz; gl_Position=uVP*w; }`;
   const FS_M = `#version 300 es
-precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN;
+precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN; in vec3 vP; uniform float uPx;
+float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
 uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform vec3 uRimC; out vec4 o;
 void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
- vec3 c=mix(vC,vC*uTint,.35); float nd=dot(normalize(vN),uSun), sh=nd>.02?shadowAt(vW+normalize(vN)*.08):0.;
+ vec3 c=mix(vC,vC*uTint,.35);
+ if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02?shadowAt(vW+normalize(vN)*.08):0.;
  c=mix(grade(c,nd>.02?mix(.32,1.,sh):.55),c,vE);
  if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh), rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
@@ -3011,19 +3038,22 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       for (const [px, pz] of [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]) { const wx = px * sx * c0 + pz * sz * s0 + x, wz = -px * sx * s0 + pz * sz * c0 + z; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
       return { k, x0, z0, x1, z1, y0: y + b[1] * sy, y1: y + b[4] * sy };
     };
-    const isPlant = (k) => /^(tree|bush)/.test(k);
+    const isPlant = (k) => /^(tree|bush|flower)/.test(k);
     const hits = (a, b, m = -0.15) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > m && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > m && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
     const zoneOk = (f) => {   // liegt die Grundfläche in einer Fahrbahn oder Laufspur?
       const near = Math.max(0, -f.x1, f.x0 - W, -f.z1, f.z0 - D), far = Math.max(-f.x0, f.x1 - W, -f.z0, f.z1 - D);
       return !NOGO.some(([lo, hi]) => near < hi && far > lo);
     };
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
-      if (!CITY.idx[k]) return false; const f = footOf(k, x, y, z, yaw, sx, sy, sz);
+      if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
+      if (isPlant(k)) { yaw = Math.round(yaw / 1.5708) * 1.5708; sx = sy = sz = 1; }   // Pflanzen: nur Vierteldrehungen, Größe über eigene Modelle
+      const f = footOf(k, x, y, z, yaw, sx, sy, sz);
       if (!zoneOk(f)) return false;
       for (const g of CITY.foot) if (hits(f, g) && !(plantsMayTouch && isPlant(g.k) && isPlant(k))) return false;
       place(k, x, y, z, yaw, sx, sy, sz); return true;
     };
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
+      x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;   // alles sitzt im Würfelraster
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
       CITY.foot.push(footOf(k, x, y, z, yaw, sx, sy, sz));
       const i16 = new Int16Array(dst.buffer), i8 = new Int8Array(dst.buffer), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -3062,16 +3092,16 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
         for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5]]) quad(cx + a, gy + 0.01, cz + b, cx + c, cz + d, LINE, 0.04);
         place('hoop', cx - 7.6, gy, cz, Math.PI / 2); place('hoop', cx + 7.6, gy, cz, -Math.PI / 2);
         for (let k = 0; k < 4; k++) place('bench', cx - 4.5 + k * 3, gy, cz + 6.5, Math.PI);
-        for (let k = 0; k < 5; k++) placeFree('tree_r', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
+        for (let k = 0; k < 5; k++) placeFree(k % 2 ? 'tree_s' : 'tree_s2', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
       } else if (ci === 2) {   // Parkplatz mit geparkten Autos
         quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [74, 77, 84], 0.06);
         for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.5, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.5, LINE, 0.03); }
-        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van'][Math.floor(hsh(k + sgn * 7) * 3)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
+        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van', 'car_hatch', 'car_truck'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
       } else {   // Park mit Brunnen
         quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [124, 200, 84], 0.06); quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
         quad(cx - 4, gy + 0.005, cz - 4, cx + 4, cz + 4, [214, 204, 178], 0.04); place('fountain', cx, gy + 0.04, cz, 0);
-        for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_r', 'tree_o', 'bush'][k % 3], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
         place('bench', cx + 4.6, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 4.6, gy + 0.01, cz, Math.PI / 2); place('lamp', cx + 4.4, gy, cz + 4.4, 0); place('lamp', cx - 4.4, gy, cz - 4.4, Math.PI);
+        for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
       }
     });
     for (let i = 0; i < 26; i++) {   // Umland: Felder hinter der Stadt
@@ -3079,30 +3109,30 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       const c = [[132, 196, 84], [200, 186, 98], [150, 196, 90], [176, 150, 96]][i % 4], sz = 10 + hsh(i) * 12;
       quad(cx - sz, gy - 0.5, cz - sz * 0.7, cx + sz, cz + sz * 0.7, c, 0.42);
     }
-    const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_r', 'bush'];   // Waldgürtel rund um die Stadt
-    for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 5], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
+    const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_g', 'tree_p', 'tree_r', 'tree_a', 'bush'];   // Waldgürtel rund um die Stadt
+    for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 8], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
     for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
       const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z);
-      place('turbine', x, gy - 0.1, z, yaw); CITY.rotors.push({ x: x + Math.sin(yaw) * 1.55, y: gy - 0.1 + 28.4, z: z + Math.cos(yaw) * 1.55, yaw, ph: i * 1.3 });
+      place('turbine', x, gy - 0.1, z, yaw); CITY.rotors.push({ x: x + Math.sin(yaw) * 1.7, y: gy - 0.1 + 28.25, z: z + Math.cos(yaw) * 1.7, yaw, ph: i * 1.3 });
     }
 
     for (let s = 0, L = ringLen(7); s < L; s += 3) { const [x, z, tx, tz] = ringPos(7, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, LINE, 0.03); }
     for (let i = 0; i < 7; i++) quad(W / 2 - 3.6 + i * 1.2, gy, D + 3.2, W / 2 - 3.0 + i * 1.2, D + 10.8, LINE, 0.03);   // Zebrastreifen vor dem Laden
     // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
-    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_blue', 'f_ora', 'f_yel', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
-    const BACK = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'b_tower', 'b_apart2'];
+    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_pink', 'b_town2', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
+    const BACK = ['f_blue', 'f_yel', 'f_pur', 'f_red', 'f_pink', 'b_tower', 'b_apart2', 'b_tower'];
     const sides = [{ yaw: 0, len: W, pos: (u, d) => [u, -d] }, { yaw: Math.PI, len: W, pos: (u, d) => [W - u, D + d] }, { yaw: Math.PI / 2, len: D, pos: (u, d) => [-d, D - u] }, { yaw: -Math.PI / 2, len: D, pos: (u, d) => [W + d, u] }];
     const wOf = (k) => { const b = CITY.idx[k].b; return b[3] - b[0]; };
     // Sondergebäude der vorderen Reihe: Seite 1 = Laden (Story) + Pommes, 0 = Klinik, 2 = Burger + Apotheke, 3 = Baustelle
     const SPEC = [[['b_hosp', 0.5]], [['shop', 0.5], ['b_fries', 0.82]], [['b_burger', 0.3], ['b_drug', 0.72]], [['site', 0.5]]];
-    let hi = 0;
+    let hi = 0, last = '';
     sides.forEach((sd, si) => {
       for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
         const d0 = row ? Z.row2 : Z.front; let u = -8;
         const spec = row ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
         while (u < sd.len + 8) {
           if (u + 12 > sd.len + 12 && !spec.some((q) => !q.done)) break;   // nicht in die Ecken (dort liegen Parks/Plätze)
-          let k = row ? BACK[Math.floor(hsh(++hi) * BACK.length)] : BLD[Math.floor(hsh(++hi) * BLD.length)];
+          const LS = row ? BACK : BLD; let k = LS[Math.floor(hsh(++hi) * LS.length)]; if (k === last) k = LS[(LS.indexOf(k) + 1) % LS.length]; last = k;   // nie zweimal dasselbe Haus nebeneinander
           const w = wOf(k);
           const sp = spec.find((q) => !q.done && u + w > q.c - q.w / 2 - 1 && u < q.c + q.w / 2 + 1);
           if (sp) {
@@ -3118,7 +3148,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
             } else place(sp.k, sx, gy, sz, sd.yaw);
             u = sp.c + sp.w / 2 + 1.5; continue;
           }
-          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw, 1, row ? 1 + hsh(hi + 2) * 0.5 : 1, 1);
+          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw);
           if (!row) {   // Vorgarten: Weg zur Tür und Büsche
             const [p0x, p0z] = sd.pos(u + w / 2 - 0.9, Z.walk), [p1x, p1z] = sd.pos(u + w / 2 + 0.9, Z.front);
             quad(Math.min(p0x, p1x), gy, Math.min(p0z, p1z), Math.max(p0x, p1x), Math.max(p0z, p1z), [214, 204, 178], 0.03);
@@ -3138,13 +3168,17 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
         const [lx, lz] = sd.pos(u, 14.0); placeFree('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
         const r = hsh(u * 3 + si);
         if (Math.abs(u + 5 - door) > 2.5) { const [bx, bz] = sd.pos(u + 5, 14.8); placeFree(r < 0.3 ? 'bench' : r < 0.5 ? 'bin' : r < 0.62 ? 'hydrant' : 'planter', bx, gy + 0.1, bz, sd.yaw + Math.PI); }
-        if (Math.abs(u + 8 - door) > 2.5) { const [tx, tz] = sd.pos(u + 8, 14.85); if (placeFree(hsh(u + si) < 0.5 ? 'tree_r' : 'tree_o', tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
+        if (Math.abs(u + 8 - door) > 2.5) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
       }
       const [gx, gz] = sd.pos(-6, 14.0); placeFree('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
       for (let u = -6; u < sd.len + 6; u += 4.5) {   // Hinterhöfe zwischen den Häuserreihen
-        if (hsh(u * 1.7 + si * 13) < 0.6) { const [hx, hz] = sd.pos(u, Z.front + 13.5 + hsh(u + si) * 1.4); placeFree(['tree_r', 'tree_o', 'bush', 'tree_p'][Math.floor(hsh(u * 3.1) * 4)], hx, gy, hz, hsh(u) * 6, 0.8, 0.9 + hsh(u + 6) * 0.4, 0.8); }
+        if (hsh(u * 1.7 + si * 13) < 0.6) { const [hx, hz] = sd.pos(u, Z.front + 13.5 + hsh(u + si) * 1.4); placeFree(['tree_b', 'tree_s2', 'bush', 'tree_p', 'tree_k'][Math.floor(hsh(u * 3.1) * 5)], hx, gy, hz, hsh(u) * 6, 0.8, 0.9 + hsh(u + 6) * 0.4, 0.8); }
       }
     });
+    for (let i = 0, n = MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
+      const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
+    }
+    CITY.clouds = []; for (let i = 0; i < 14; i++) CITY.clouds.push({ k: 'cloud' + (1 + i % 3), a: i / 14 * 6.283 + hsh(i) * 0.3, r: Math.max(W, D) / 2 + 95 + hsh(i * 2.2) * 70, y: 26 + hsh(i * 5.1) * 26, s: 1 + hsh(i * 3.9) * 0.9 });
     const all = new Uint8Array(nv * 16); let off = 0; for (const a of out) { all.set(a, off); off += a.length; }
     if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
     gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
@@ -3165,10 +3199,11 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96,
       tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)], x: 0, z: 0, yaw: 0, wave: 0 };
   }
+  const carKind = (i) => (i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : { k: i === 6 ? 'car_truck' : cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC) });
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
-    for (let i = 0, n = mob ? 5 : 8; i < n; i++) { const lane = i % 2, o = lane ? 9 : 5; CITY.cars.push({ o, s: ringLen(o) * i / n + Math.random() * 6, dir: lane ? -1 : 1, v: 7, vmax: 6 + Math.random() * 4, k: cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC), x: 0, z: 0, yaw: 0 }); }
+    for (let i = 0, n = mob ? 5 : 8; i < n; i++) { const lane = i % 2, o = lane ? 9 : 5; CITY.cars.push({ o, s: ringLen(o) * i / n + Math.random() * 6, dir: lane ? -1 : 1, v: 7, vmax: 6 + Math.random() * 4, ...carKind(i), x: 0, z: 0, yaw: 0 }); }
     for (let i = 0, n = mob ? 9 : 16; i < n; i++) { const ring = i % 3 ? 1 : 0; CITY.peds.push(newPed(ring, ringLen(ring ? 12.5 : 1.5) * Math.random())); }
     for (const w of CITY.walk) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
     CITY.walk = [];
@@ -3253,20 +3288,20 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
   }
   const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
   function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
-    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) cityPart('shadow', m4.mul(m4.tr(p.x, CITY.G + 0.12, p.z), m4.sc(0.75 * k.w, 1, 0.75 * k.w)));
+    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) cityPart('shadow', m4.mul(m4.tr(p.x, CITY.G + 0.12, p.z), m4.sc(0.6 * k.w, 1, 0.5 * k.w)));
     const sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * 0.6, bob = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * 0.04;
     const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + 0.1 + bob, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h));
-    const T4 = new Float32Array(k.tint.flat()), sw2 = k.suit ? 0.21 : k.body === 'p_torso_broad' ? 0.25 : 0.2;
+    const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : 'p_leg', arm = k.suit ? 'p_arm_suit' : 'p_arm';
-    cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.1, 0.88, 0), m4.rx(sw))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.1, 0.88, 0), m4.rx(-sw))));
+    cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.125, 0.875, 0), m4.rx(sw))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.125, 0.875, 0), m4.rx(-sw))));
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(root, m4.tr(0, 0.86, 0)));
     const wave = p.wave > 0 ? -2.6 + Math.sin(p.t * 14) * 0.4 : 0, carry = k.box ? -1.2 : 0;
-    cityPart(arm, m4.mul(root, m4.mul(m4.tr(-sw2, 1.44, 0), m4.rx(carry || -sw))));
-    cityPart(arm, m4.mul(root, m4.mul(m4.mul(m4.tr(sw2, 1.44, 0), m4.rx(carry || wave || sw)), m4.ry(0))));
-    const head = m4.mul(root, m4.mul(m4.tr(0, 1.5, 0), m4.ry(p.look || 0)));
+    cityPart(arm, m4.mul(root, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(carry || -sw))));
+    cityPart(arm, m4.mul(root, m4.mul(m4.tr(sr, 1.5, 0), m4.rx(carry || wave || sw))));
+    const head = m4.mul(root, m4.mul(m4.tr(0, 1.625, 0), m4.ry(p.look || 0)));
     cityPart('p_head', head); if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
     for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : m4.mul(root, m4.tr(0, 0.86, 0)));
-    if (k.bag) cityPart('p_bag', m4.mul(root, m4.mul(m4.tr(sw2 + 0.04, 1.44, 0), m4.rx(sw * 0.5))));
+    if (k.bag) cityPart('p_bag', m4.mul(root, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
   }
   const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
@@ -3276,16 +3311,18 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
     gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
-    gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
-    gl.bindVertexArray(CITY.vao);
+    gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
+    gl.bindVertexArray(CITY.vao); gl.uniform1f(PMg.u.uPx, 0);
+    const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
+    if (!MOBILE || cam.pitch < 0.5) for (const c of CITY.clouds || []) { const a = c.a + R.time * 0.0035; cityPart(c.k, m4.mul(m4.mul(m4.tr(W / 2 + Math.cos(a) * c.r, CITY.G + c.y, D / 2 + Math.sin(a) * c.r), m4.ry(Math.round(a / 1.5708) * 1.5708)), m4.sc(c.s, c.s, c.s)), cloudT); }   // Voxel-Wolken ziehen langsam um die Stadt
+    gl.uniform1f(PMg.u.uPx, 8);
     for (const c of CITY.parked || []) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.rz(performance.now() / 1000 * 0.9 + r.ph)));
     for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
     for (const p of CITY.peds) { if (p.st === 'inside') continue; p.ph += (p.v * 4.2) * (R.dt || 0.016); drawPerson(p, p); }
     for (const w of CITY.walk) { w.v = w.sp; w.ph = (w.ph || 0) + w.sp * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, w.who === 'x' ? MRXK : JOELK, { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
-      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(-4.0, 0.45, -0.95), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
-      cityPart('bin', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.tr(-4.0, 0, -0.95), m4.sc(1.5, 0.48, 1.5))));   // kleiner Sockel
+      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(4.25, 0.5, -1.25), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
     }
     gl.bindVertexArray(null);
   }
