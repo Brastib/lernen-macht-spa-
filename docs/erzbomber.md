@@ -128,3 +128,17 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Icons**: `js/erzicons.js` (14×14-Raster, Umriss automatisch), dazu Erz-Bilder, Minen-Landschaften und Gesichter. Schrift: Jersey 15 (OFL, `vendor/fonts`), lange Texte bleiben in der normalen Schrift.
 - **HUD-Stil**: CSS-Block „3.0 – Voxel-HUD“ am Ende von `css()`; Pixel-Kanten über `--pix`/`--u`.
 - **Bomben**: Grundform `block()` = Design der ersten Version 2.80. **Grafik-Schalter** (Hilfe): Ruhig (Standard) / Viele Details, `gErzDetail`, Uniform `uDet`.
+
+## 3.1 – Englisch (Ore Bomber)
+- Spiele-Menü und Erzbomber sind standardmäßig Englisch, der Rest der App bleibt Deutsch. Schalter: Werkzeuge → Einstellungen „Spiele-Sprache“, Spiele → „…“, im Spiel unter Hilfe. Umschalten speichert `gLang` (`en`/`de`) und lädt neu.
+- `js/gamelang.js`: Sprache, `translator(tabelle)`, Menü-Texte `M`, `trMenu` (deutscher Text bleibt in `data-de`; Filter und `gRecent` arbeiten damit). `js/erzlang.js`: Tabelle für das Spiel, `$t`.
+- Neuer Text im Spiel: `$t('Deutsch')` oder `` $t`Deutsch ${x}` `` und Eintrag in `erzlang.js` (`{0}`, `{1}`). Fehlt der Eintrag, erscheint Deutsch. Zahlen: `DP` (Komma/Punkt), `NL` (Zahlenformat).
+
+## 3.2 – Stadtleben, Ämter, Ruhig-Modus
+- **`js/erzstadt.js`** (neu): `createLife` = Bewohner, Autos, Sprechblasen; `createAmt` = Bauamt und Finanzamt. `erzbomber.js` zeichnet nur (`drawPerson` liest `p.pose`/`p.re.k`, `p.tilt`, `p.look`).
+- **Tagesabläufe**: Rollen `std`, `work`, `gaff`, `jog`, `dog`, `old`. Ablauf: `next()` wählt ein Ziel aus `CITY.poi` → Gehweg (`ring`) → Abstecher (`leg`) → Tätigkeit (`act`) → zurück. Straße nur am Zebrastreifen, Autos halten dort (`CITY.roadFree`).
+- **Reaktionen**: `incoming(b)` beim Fallen, `alarm()` beim Knall; Charakter `temp` 0 ängstlich, 1 neugierig, 2 cool, 3 grummelig; Gewöhnung über `hab`. Höchstens 3 Sprechblasen (Handy 2), Schalter `gErzTalk`.
+- **Ämter** (`S.amt`): laufen über Spielzeit, nutzen die Story-Gespräche (`S.story.q`, Kennungen `bau_*`/`fin_*`). Genehmigung je Mine = 3 % des Minenpreises (mind. 120), danach +5 % Verkaufspreis dort (`PERMIT`). Steuern 8 % der Verkäufe, höchstens 20 % des Geldes; pünktlich = 1 Power-up. Nichts sperrt das Spiel.
+- **Grafik** `gErzDetail`: `ruhig` = nur die Insel im Aussehen von 2.80 (`ISLE`, Shader `uOld`, Stadt wird nicht geladen), `stadt` = Standard, `voll`.
+- **Umland**: Felder in festem Raster (vorher zufällig, überlappten auf gleicher Höhe → Flackern), Wäldchen, Heuballen, Stufen-Berge.
+- **Balance**: Bohrer schwächer, Black Hole viel stärker, Bomben im Flug kleiner. **Fix**: `.stage svg { position:absolute }` aus `style.css` verschob in der App die Symbole im HUD → `.eb svg { position:static }`. Update-Log scrollt auf dem Handy.

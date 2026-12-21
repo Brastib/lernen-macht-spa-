@@ -1,8 +1,9 @@
 // Hauptteil: Bibliothek mit Fächern, Büchern und Seiten.
+import { M, gameLang, switchLang } from './gamelang.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '301';   // gleich wie VERSION in sw.js
+const APP_VERSION = '302';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -256,6 +257,7 @@ async function renderLibrary() {
       tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Web, Python, Lua', () => go({ view: 'code' }))));
     view.append(h('h2.section', { text: 'Einstellungen' }), h('div.ptiles.rowtiles.small', null,
       tile('', 'save', 'Sicherung', 'Alles sichern oder laden', () => backupSheet({ saveFile, onLoad: () => $('fileBackup').click(), after: render })),
+      tile('', 'abc', 'Spiele-Sprache', gameLang === 'en' ? 'Englisch · auf Deutsch umschalten' : 'Deutsch · switch to English', () => switchLang(gameLang === 'en' ? 'de' : 'en')),
       tile('', 'moon', 'Darstellung', 'Hell oder dunkel', () => themeSheet()),
       tile('', 'bolt', 'Lokale KI', 'Für Lernkarten aus Text', async () => (await import('./autocards.js')).aiSettingsSheet()),
       tile('', 'search', 'Texterkennung', 'Text in allen Scans erkennen', async () => ocrFlow(await db.listAllPages())),
@@ -265,8 +267,8 @@ async function renderLibrary() {
 
   if (tab === 'spiele') {
     view.append(h('div.ghubhome', null,
-      h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: 'Spielezentrale online' }), h('small', { text: 'Profil, Freunde, Spielersuche, Rangliste' })), icon('right')),
-      h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: 'Alle Spiele' }), h('small', { text: 'Allein, zu zweit, Party, Turnier, Quiz' })), icon('right'))));
+      h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: M('Spielezentrale online') }), h('small', { text: M('Profil, Freunde, Spielersuche, Rangliste') })), icon('right')),
+      h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: M('Alle Spiele') }), h('small', { text: M('Allein, zu zweit, Party, Turnier, Quiz') })), icon('right'))));
     view.append(...gameHome(go));
   }
 
