@@ -424,6 +424,7 @@ function css() {
   .eb-btn:disabled { opacity:.42; cursor:default; }
   .eb-btn.gold { background:linear-gradient(180deg,#ffdf74,#f3a81e); color:#2a1700; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 2px 0 #a7630a; }
   .eb-btn.green { background:linear-gradient(180deg,#62d983,#2fa653); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 0 #1b6e37; }
+  .eb-btn.danger { background:linear-gradient(180deg,#ff6170,#d92c3f); color:#fff; }
   .eb-btn.line { background:transparent; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25); }
   .eb-help { padding:18px 22px 22px; display:flex; flex-direction:column; gap:12px; font:500 15px/1.45 var(--font); overflow-y:auto; }
   .eb-help b { font-weight:800; } .eb-hrow { display:flex; gap:12px; align-items:flex-start; } .eb-hrow .ic { width:36px; height:36px; flex:none; border-radius:11px; background:rgba(255,255,255,.08); display:grid; place-items:center; } .eb-hrow .ic .eb-ui { color:var(--gold); }
@@ -2008,7 +2009,9 @@ export function erzbomber(fx, player) {
     }
     const st = S.st;
     return [['trophy', '#ffd23a', 'Erfolge', `${ACH.filter((a) => S.ach[a[0]]).length} / ${ACH.length}`], ['gem', '#86f3ff', 'Minen zu 100 %', fmtN(st.mDone || 0)], ['coin', '#ffc93d', 'Insgesamt verdient', fmtN(S.earned)], ['blast', '#ff5a3c', 'Bomben geworfen', fmtN(st.bombs)], ['stack', '#9fb0c4', 'Blöcke gesprengt', fmtN(st.blocks)], ['gem', '#2ee68a', 'Erze gesammelt', fmtN(st.ores)], ['chain', '#a66bff', 'Bomben im Arsenal', `${BOMBS.filter((b) => S.bombs[b.k]).length} / ${BOMBS.length}`], ['pick', '#4fb3ff', 'Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]]
-      .map(([i, c, a, b]) => card(c, [head(ic(i), c, b, a, true)], '.eb-stat'));
+      .map(([i, c, a, b]) => card(c, [head(ic(i), c, b, a, true)], '.eb-stat'))
+      .concat([card('#ff4d5e', [head(ic('reload'), '#ff4d5e', 'Spielstand zurücksetzen', 'Neu anfangen', true), h('p', { text: 'Löscht Münzen, Bomben, Upgrades, Minen, Erfolge und Skins dieses Profils. Dein Rekord bleibt.' }),
+        h('button.eb-btn.danger', { text: 'Zurücksetzen …', on: { click: confirmWipe } })], '.eb-wipe')]);
   }
   function confirmReset(re) {
     const rc = resetCost();
@@ -2024,6 +2027,26 @@ export function erzbomber(fx, player) {
           box2.remove(); refill(); closeOv();
         } } }))));
     root.append(box2);
+  }
+  // Kompletter Neustart des Profils (ab 2.90) – mit Bestätigung, Rekord gErzBest bleibt
+  function confirmWipe() {
+    const box2 = h('div.eb-conf', null, h('div.eb-panel.eb-confp', null,
+      h('h3', { text: 'Wirklich alles zurücksetzen?' }),
+      h('p', { text: 'Münzen, Bomben, Upgrades, freigeschaltete Minen, Erfolge und goldene Skins werden gelöscht. Das kann man nicht rückgängig machen.' }),
+      h('div.eb-row', null, h('button.eb-btn.line', { text: 'Abbrechen', on: { click: () => box2.remove() } }),
+        h('button.eb-btn.danger', { text: 'Ja, alles löschen', on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; box2.remove(); wipe(); } } }))));
+    root.append(box2);
+  }
+  function wipe() {
+    const mute = S.mute;
+    for (const k of Object.keys(S)) delete S[k];
+    Object.assign(S, DEF(), { mute, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], bup: { std: { dmg: 0, rad: 0 } } });
+    S.st.ok = {}; S.st.upg = 0;
+    Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], achQ: [], radar: 0, rush: 0, cd: {}, goldNext: null, armed: null });
+    R.ammo = U('mag'); R.relT = 0;
+    closeOv(); loadMine(true); save();
+    ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
+    toast('Spielstand zurückgesetzt – viel Spaß beim Neustart!', 'reload');
   }
   function switchMine(i) { saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
   function refill() { S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
@@ -2264,7 +2287,7 @@ export function erzbomber(fx, player) {
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
