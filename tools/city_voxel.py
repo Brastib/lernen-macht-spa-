@@ -434,6 +434,28 @@ def props():
     for x, y, z, a, b, c in bl: v.fn(-13, 0, -7, 13, 7, 7, lambda p, q, r: ('t1' if q > 1 else 't1:e4') if ((p - x) / a) ** 2 + ((q - y - .5) / b) ** 2 + ((r - z) / c) ** 2 < 1 else None)
     put('cloud%d' % (n + 1), v, bottom=True)
 
+def details():   # 3.0: mehr Stadtleben (Würfel 1/8 Block)
+  U = .125; K = '2b2f38'
+  v = V(U, -.5, 0, -.5, .5, 4, .5); v.box(-.25, 0, -.25, .25, .25, .25, K); v.box(-U, .25, -U, U, 2.375, U, '3a404b'); v.box(-.25, 2.25, -.25, .25, 3.75, .125, '1d2028'); v.box(-.375, 3.625, -.25, .375, 3.75, .25, '1d2028')
+  for y, c in ((3.25, 'e:ff4a3a'), (2.875, '6b5420'), (2.5, '1f5a34')): v.box(-.125, y, .125, .125, y + .25, .25, c)
+  put('ampel', v, bottom=True)
+  v = V(U, -.5, 0, -.5, .5, 1.75, .5); v.box(-U, 0, -U, U, .75, U, '8d949c'); v.box(-.375, .625, -.25, .375, 1.375, .25, 'ffc62e'); v.box(-.25, 1.375, -.25, .25, 1.5, .25, 'ffd95a'); v.box(-.25, 1.125, .25, .25, 1.25, .375, '1d2028'); v.box(-.125, .75, .25, .125, 1, .375, '1d2028'); put('briefkasten', v, bottom=True)
+  v = V(U, -.375, 0, -.375, .375, 1, .375); v.box(-.25, 0, -.25, .25, .125, .25, 'f2762e'); v.box(-.125, .125, -.125, .125, .75, .125, 'f2762e'); v.box(-.125, .375, -.125, .125, .5, .125, 'ffffff'); put('huetchen', v)
+  v = V(U, -.75, 0, -.75, .75, 1.125, .75); v.box(-.5, 0, -.5, .5, 1, .5, 'b0703e'); [v.box(a, 0, b, a + U, 1, b + U, '7a4a28') for a in (-.5, .375) for b in (-.5, .375)]; [v.box(-.5, y, z, .5, y + U, z + U, '7a4a28') for y in (0, .875) for z in (-.5, .375)]; [v.box(x, y, -.5, x + U, y + U, .5, '7a4a28') for y in (0, .875) for x in (-.5, .375)]; put('kiste', v)
+  v = V(U, -1, 0, -1.25, 1, 1.75, 1.25)   # Lore mit Erzen
+  for x in (-.5, .375): v.box(x, 0, -1.25, x + U, .125, 1.25, '8d949c')
+  for z in (-1, 0, .875): v.box(-.75, 0, z, .75, .0625 + U / 2, z + .25, '6b4629')
+  v.box(-.625, .375, -.75, .625, 1.125, .75, '5b616a'); v.box(-.5, .5, -.625, .5, 1.125, .625, None); v.box(-.5, .5, -.625, .5, 1, .625, '6d7482'); v.box(-.625, 1.125, -.75, .625, 1.25, -.625, '3a404b'); v.box(-.625, 1.125, .625, .625, 1.25, .75, '3a404b')
+  for x in (-.625, .5):
+    for z in (-.5, .25): v.box(x, .125, z, x + U, .5, z + .375, '1d1f25')
+  for i, c in enumerate(['5ad1ff', 'ffd23a', 'ff4a6a', '2ee68a', 'cf86ff', 'ff9a4a', 'ffd23a', '5ad1ff']): x, z = -.5 + (i % 4) * .25, -.5 + (i // 4) * .5; v.box(x, 1, z, x + .25, 1.125 + (i * 5 % 3) * U, z + .25, 'e:' + c)
+  put('lore', v, bottom=True)
+  for n, (a, b) in enumerate(((1, 0), (-1, 0))):   # Vogel, zwei Flügelstellungen
+    v = V(U, -.875, -.375, -.5, .875, .5, .5); v.box(-.125, -.125, -.375, .125, .125, .25, 'f4f7fb'); v.box(-.125, 0, .25, .125, .125, .375, 'ff9a2e'); v.box(-.125, 0, -.5, .125, .125, -.375, 'c3ccd8')
+    for s_ in (-1, 1): v.box(min(s_ * .125, s_ * .5), 0, -.125, max(s_ * .125, s_ * .5), .125, .125, 'f4f7fb'); v.box(min(s_ * .5, s_ * .75), U * a, -.125, max(s_ * .5, s_ * .75), U * a + U, .125, '8591a3')
+    put('vogel%d' % (n + 1), v, bottom=True)
+
+
 # ---------- Autos (Front +z) ----------
 def car(name, L, W, H, kind):
   U = .125; l, w = L / 2, W / 2; T, TD = 't1', 't1:c8'; v = V(U, -w - .125, 0, -l - .125, w + .125, H + .5, l + .125); g, gh = '2c4660', '5f8cb0'; by = .875 if kind != 'van' else 1.0
@@ -515,7 +537,7 @@ def people():
 
 flat('f_blue', '4a86e0', 'ffd046', deco=0); flat('f_yel', 'f6cb48', '3565c4', fl=5, deco=2); flat('f_ora', 'f0954a', 'f6f2ea', W=10, fl=3, deco=1, accent='8a4a2c'); flat('f_red', 'd8584a', 'f6f2ea', W=8, fl=4, deco=3); flat('f_mint', '86d8b8', 'ee5a4c', W=11, fl=3, deco=3); flat('f_pink', 'f2a0b8', 'ffffff', W=9, fl=4, deco=1, accent='b8567a'); flat('f_pur', '9a80d8', 'ffd046', W=9, fl=6, deco=2)
 town('b_town1', 'f2e8d2', '6a4630', 'b8503a'); town('b_town2', 'cfdcc0', '4f5a44', '4f6f8a'); apart('b_apart1', 'e4dccb', 'e0793a'); apart('b_apart2', 'b8cbe0', '3f8f7a'); brick('b_brick1', 'BÄCKER', '3f8f5a'); brick('b_brick2', 'BÜCHER', '3565c4', '8f5a48')
-cafe(); tower(); small('b_small1', 'f2ead8', '5f7f9e'); small('b_small2', 'f6d79a', 'a84a36'); shop(); hosp(); food('b_burger', 'burger'); food('b_fries', 'fries'); food('b_drug', 'drug'); props()
+cafe(); tower(); small('b_small1', 'f2ead8', '5f7f9e'); small('b_small2', 'f6d79a', 'a84a36'); shop(); hosp(); food('b_burger', 'burger'); food('b_fries', 'fries'); food('b_drug', 'drug'); props(); details()
 car('car_hatch', 4, 2, 1.625, 'hatch'); car('car_sedan', 4.5, 2, 1.5, 'sedan'); car('car_van', 5, 2, 2.125, 'van'); car('car_taxi', 4.5, 2, 1.5, 'taxi'); car('car_police', 4.5, 2, 1.5, 'police'); car('car_truck', 5.25, 2, 2.25, 'truck'); people()
 
 index, blob_, off = {}, bytearray(), 0

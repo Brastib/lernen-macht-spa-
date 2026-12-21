@@ -34,74 +34,51 @@ function model(build) {
 }
 
 const em = (c) => ({ c, e: true });
+// Grundform der allerersten Erzbomber-Bombe (2.80): Würfel mit drei überkreuzten Blöcken, dünnes Farbband, Kappe, Lunte.
+// a = halbe Kernbreite, b = halbe Gesamtbreite, c = halbe Armbreite. Bewusst wenige, klare Formen ohne Muster.
+function block(o, a, b, c, band) {
+  const q = (x, y, z) => (Math.abs(x) <= a && Math.abs(y) <= a && Math.abs(z) <= a) || (Math.abs(x) <= b && Math.abs(y) <= c && Math.abs(z) <= c) || (Math.abs(x) <= c && Math.abs(y) <= b && Math.abs(z) <= c) || (Math.abs(x) <= c && Math.abs(y) <= c && Math.abs(z) <= b);
+  o.fill(-b, -b, -b, b, b, b, (x, y, z) => (Math.abs(y) <= band && Math.abs(x) <= b && Math.abs(z) <= b && Math.abs(x) + Math.abs(z) < b * 2 - 1 && (q(x, y, z) || Math.max(Math.abs(x), Math.abs(z)) >= a) ? 'a' : q(x, y, z) ? 'b' : null));
+  for (const t of [1, -1]) for (const [x, z] of [[-c * t, t * b], [t * b, c * t]]) if (o.get(x, c, z)) o.set(x, c, z, [150, 158, 178]);   // ein klarer Glanzpunkt je Seite
+}
+const top = (o, y, r = 1, h = 2) => { o.fill(-r, y, -r, r, y, r, () => 'm'); for (let k = 1; k <= h; k++) o.set(0, y + k, 0, 'f'); o.tip = [0, y + h + 1, 0]; };
 const BUILD = {
-  std(o) { o.ball(4.75, (x, y) => (Math.abs(y) <= 1 ? 'a' : 'b')); for (let i = 0; i < 4; i++) { const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][i]; o.set(4 * c, 0, 4 * s, 'm'); } o.fuse(5); },
-  shard(o) { o.ball(2.3, (x, y) => (y === 0 ? 'a' : 'b')); o.set(0, 3, 0, 'm'); o.tip = [0, 4, 0]; },
-  scatter(o) {
-    o.ball(4.75, (x, y) => (y === 0 ? 'm' : 'b'));
-    for (let i = 0; i < 6; i++) {   // sechs Mini-Bomben am Gürtel
-      const cx = Math.round(Math.cos(i / 6 * TAU) * 5.6), cz = Math.round(Math.sin(i / 6 * TAU) * 5.6);
-      for (let y = -2; y <= 0; y++) for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) { if (Math.abs(x) + Math.abs(y + 1) + Math.abs(z) < 3) o.set(cx + x, y, cz + z, 'a'); }
-    }
-    o.fuse(5);
+  std(o) { block(o, 3, 4, 2, 0); top(o, 5); },
+  shard(o) { o.fill(-2, -2, -2, 2, 2, 2, (x, y, z) => ((Math.abs(x) === 2) + (Math.abs(y) === 2) + (Math.abs(z) === 2) > 1 && y ? null : y === 0 ? 'a' : 'b')); o.set(0, 3, 0, 'm'); o.tip = [0, 4, 0]; },
+  scatter(o) { block(o, 3, 4, 2, 0); for (const [x, z] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) o.fill(x - 1, -2, z - 1, x + 1, 0, z + 1, () => 'a'); top(o, 5); },
+  mega(o) { block(o, 6, 7, 4, 1); o.fill(-2, 8, -2, 2, 9, 2, () => 'm'); o.set(0, 10, 0, 'f'); o.set(0, 11, 0, 'f'); o.set(0, 12, 0, 'f'); o.tip = [0, 13, 0]; },
+  drill(o) {   // schlichter Motorblock wie 2.80: grauer Quader, rotes Band, Kernfenster, Warnlicht
+    o.fill(-3, 0, -3, 3, 8, 3, (x, y, z) => (Math.abs(x) === 3 && Math.abs(z) === 3 ? null : y === 6 || y === 7 ? 'a' : 'b'));
+    o.fill(-4, 6, -4, 4, 7, 4, (x, y, z) => (Math.abs(x) + Math.abs(z) < 7 && Math.max(Math.abs(x), Math.abs(z)) === 4 ? 'a' : null));
+    o.fill(-4, 0, -4, 4, 0, 4, (x, y, z) => (Math.abs(x) + Math.abs(z) < 7 ? DARK : null));
+    o.fill(-1, 9, -1, 1, 9, 1, () => 'm'); o.set(0, 10, 0, [255, 214, 80], 1, true);
   },
-  mega(o) {
-    o.ball(7.45, (x, y) => (Math.abs(y) <= 1 ? 'a' : Math.abs(y) === 5 ? 'm' : 'b'));
-    o.face(['...#...', '..###..', '#######', '.#####.', '.##.##.'], 2, { '#': WHITE });   // Stern
-    for (const [c, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const y of [-1, 1]) o.set(5 * c, y, 5 * s, 'm');
-    o.disc(8, 2.3, 'm'); o.fuse(9, 1.5);
+  drillh(o) {   // Bohrkopf: vier eckige Stufen, die sich drehen, mit einer dunklen Rille und heller Spitze
+    [[4, -1, -3], [3, -4, -5], [2, -6, -7], [1, -8, -9]].forEach(([r, a, b]) => o.fill(-r, b, -r, r, a, r, (x, y, z) => (Math.abs(x) === r && Math.abs(z) === r && r > 1 ? null : y === b && Math.max(Math.abs(x), Math.abs(z)) === r ? [92, 98, 114] : 'm')));
+    o.set(0, -10, 0, WHITE); o.set(0, -11, 0, WHITE);
   },
-  drill(o) {   // Bohrkopf mit Wendel, Motorblock, Flossen
-    o.fill(-3, 0, -3, 3, 5, 3, (x, y, z) => (x * x + z * z <= 11 ? 'b' : null));
-    for (const y of [0, 5]) o.disc(y, 3.65, [214, 62, 48]);
-    for (let y = -1; y >= -7; y--) { const r = 3.4 + (y + 1) * 0.5; o.disc(y, Math.max(0.4, r), (x, _, z) => { const a = Math.atan2(z, x) / TAU + y * 0.17; return (((a * 2) % 1) + 1) % 1 < 0.42 && x * x + z * z > 0.5 ? DARK : 'm'; }); }
-    for (const [c, s] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { for (let y = 2; y <= 6; y++) o.set(4 * c, y, 4 * s, DARK); o.set(3 * c, 3, 3 * s, 'a'); o.set(3 * c, 2, 3 * s, 'a'); }
-    o.disc(6, 1.5, 'm'); o.set(0, 7, 0, 'm'); o.tip = [0, 8, 0];
-  },
-  napalm(o) {   // Brandstoff-Kanister
-    o.fill(-3, -5, -3, 3, 5, 3, (x, y, z) => (x * x + z * z <= (Math.abs(y) === 5 ? 6 : 11) ? (Math.abs(y) === 4 ? DARK : 'a') : null));
-    o.face(['..o..', '.oo..', '.ooo.', 'oo#oo', '.###.'], 2, { o: em(FIRE2), '#': em([255, 246, 200]) });
-    o.disc(6, 1.5, 'm'); o.set(0, 7, 0, 'm');
-    o.icon = [[0, 8, 0, FIRE], [-1, 8, 0, FIRE], [1, 8, 0, FIRE], [0, 9, 0, FIRE2], [1, 9, 0, FIRE], [-1, 9, 0, FIRE], [0, 10, 0, FIRE], [0, 8, 1, FIRE2]]; o.flame = 8;
-  },
-  quake(o) {   // Kugel mit leuchtendem Riss und vier Bodenkrallen
-    o.ball(4.75, () => 'b');
-    o.face(['....x....', '...xx....', 'x..x.x..x', '.xx..xxx.', '.x....x..'], 2, { x: 'a' });
-    for (const [c, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { for (let y = -5; y <= 0; y++) o.set(4 * c, y, 4 * s, 'm', y < -3 ? 0.8 : 1); o.set(3 * c, 0, 3 * s, 'm'); o.set(3 * c, -1, 3 * s, 'm'); }
-    o.disc(5, 1.5, 'm'); o.set(0, 6, 0, 'a');
-  },
-  laser(o) {   // Metallwürfel mit Linsen in alle Richtungen
-    o.fill(-4, -4, -4, 4, 4, 4, (x, y, z) => { const e = (Math.abs(x) === 4) + (Math.abs(y) === 4) + (Math.abs(z) === 4); return e >= 3 ? null : e === 2 ? 'm' : 'b'; });
-    const lens = ['.###.', '#xxx#', '#xox#', '#xxx#', '.###.'];
-    o.face(lens, 2, { '#': DARK, x: 'a', o: em(WHITE) });
-    o.fill(-2, 4, -2, 2, 4, 2, (x, y, z) => (Math.abs(x) === 2 || Math.abs(z) === 2 ? 'm' : null));
-    for (const p of [[5, 0, 0], [-5, 0, 0], [0, 0, 5], [0, 0, -5]]) o.set(...p, 'a');
-    o.set(0, 5, 0, 'a');
-  },
-  recy(o) {   // achteckiger Nano-Behälter mit Pfeil-Ring
-    o.fill(-4, -4, -4, 4, 4, 4, (x, y, z) => { if (Math.abs(x) + Math.abs(z) > 6) return null; const t = Math.abs(y); if (t === 4 && Math.abs(x) + Math.abs(z) > 5) return null; return t >= 3 ? 'm' : 'b'; });
-    o.face(['..xx.', '.x..x', 'xxx.x', '.x..x', '..xx.'], 2, { x: 'a' });
-    for (const [c, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let y = -2; y <= 2; y++) o.set(3 * c, y, 3 * s, 'a');
-    o.disc(5, 2.3, 'm'); o.set(0, 6, 0, 'a');
-  },
-  bh(o) {   // schwarze Kugel mit schräger, leuchtender Scheibe (goldener Skin = White Hole)
-    o.ball(3.45, () => 'b');
-    o.fill(-7, 0, -7, 7, 0, 7, (x, y, z) => { const d = Math.hypot(x, z); if (d < 4.5 || d > 7.3) return null; const c = d < 5.4 ? 'm' : 'a'; o.set(x, Math.round(x * 0.34), z, c, c === 'm' ? 1 : (x + z) & 1 ? 1 : 0.72, false); return null; });
+  napalm(o) { o.fill(-3, -5, -3, 3, 4, 3, (x, y, z) => (Math.abs(x) === 3 && Math.abs(z) === 3 ? null : y === 2 || y === -3 ? DARK : 'a')); o.fill(-1, 5, -1, 1, 5, 1, () => 'm'); o.flame = 6; o.icon = [[0, 6, 0, FIRE], [-1, 6, 0, FIRE], [1, 6, 0, FIRE], [0, 7, 0, FIRE2], [1, 7, 0, FIRE], [-1, 7, 0, FIRE], [0, 8, 0, FIRE2], [0, 9, 0, FIRE]]; },
+  quake(o) { block(o, 3, 4, 2, 0); for (const [x, z] of [[4, 4], [4, -4], [-4, 4], [-4, -4]]) o.fill(Math.min(x, x), -5, Math.min(z, z), x, 0, z, () => 'm'); o.fill(-1, 5, -1, 1, 5, 1, () => 'm'); o.set(0, 6, 0, 'a'); },
+  laser(o) { o.fill(-4, -4, -4, 4, 4, 4, (x, y, z) => { const e = (Math.abs(x) === 4) + (Math.abs(y) === 4) + (Math.abs(z) === 4); return e >= 2 ? (e === 3 ? null : 'm') : 'b'; }); o.face(['xxx', 'xox', 'xxx'], 1, { x: 'a', o: em(WHITE) }); o.fill(-1, 5, -1, 1, 5, 1, () => 'm'); },
+  recy(o) { block(o, 3, 4, 2, 0); for (const y of [-2, 2]) o.fill(-4, y, -4, 4, y, 4, (x, _, z) => (Math.max(Math.abs(x), Math.abs(z)) === 4 && Math.abs(x) + Math.abs(z) < 7 ? 'a' : null)); o.fill(-2, 5, -2, 2, 5, 2, () => 'm'); o.set(0, 6, 0, 'a'); },
+  bh(o) {   // schwarzer Block mit leuchtender, schräger Scheibe (goldener Skin = White Hole)
+    block(o, 2, 3, 2, -1); o.fill(-6, 0, -6, 6, 0, 6, (x, y, z) => { const d = Math.hypot(x, z); if (d < 4.4 || d > 6.6) return null; o.set(x, Math.round(x * 0.34), z, d < 5.3 ? 'm' : 'a'); return null; });
   },
 };
 BUILD.rain = BUILD.std;
+const FULL = { drill: ['drill', 'drillh'] };   // Icons aus mehreren Teilen
 
 const cache = {};
 const get = (k) => cache[k] || (cache[k] = model(BUILD[k] || BUILD.std));
-// leichte, feste Helligkeits-Unterschiede je Pixel → sieht nach Pixel-Textur aus, flackert nicht
-const jit = (x, y, z) => [0.86, 0.94, 1, 0.96][((x * 73 ^ y * 151 ^ z * 283) >>> 1) & 3];
+// fast einfarbig: nur ein Hauch Unterschied je Würfel (3.0: ruhiger, wie das erste Design)
+const jit = (x, y, z) => [0.97, 1, 1, 0.98][((x * 73 ^ y * 151 ^ z * 283) >>> 1) & 3];
 
 // Farben der Bombe: 4 Färbungen für den Stadt-Shader (uT)
-export function bombTint(k, acc, gold) {
+export function bombTint(k, acc, gold, head) {
   if (k === 'bh') return gold ? [[1, 1, 1], [0.72, 0.87, 1], [1, 0.9, 0.5], [0.6, 0.45, 0.26]] : [[0.05, 0.04, 0.09], acc, [1, 0.72, 0.3], [0.6, 0.45, 0.26]];
   if (gold) return [[1, 0.76, 0.2], [1, 0.95, 0.66], [0.9, 0.6, 0.12], [0.6, 0.4, 0.16]];
-  const body = { drill: [0.6, 0.65, 0.74], mega: [0.26, 0.27, 0.33], recy: [0.2, 0.3, 0.33], laser: [0.3, 0.32, 0.4] }[k] || [0.27, 0.29, 0.36];
-  return [body, acc, [0.78, 0.81, 0.87], [0.74, 0.54, 0.3]];
+  const body = { drill: [0.6, 0.63, 0.7], laser: [0.24, 0.25, 0.3] }[k] || [0.17, 0.18, 0.22];
+  return [body, acc, head || [0.78, 0.81, 0.87], [0.74, 0.54, 0.3]];
 }
 
 const CODE = { b: 1, a: 2, m: 3, f: 4 };
@@ -142,12 +119,12 @@ export const bombFlame = (k) => (get(k).flame || 0) * VOX;
 
 // Pixel-Icon: Blick von vorn, jeder Modell-Pixel = ein Bild-Pixel, Licht von links oben in festen Stufen, dunkler Umriss
 const icons = {};
-export function bombIcon(k, accHex, gold) {
-  const id = k + (gold ? 'g' : ''); if (icons[id]) return icons[id];
-  const o = get(k), acc = [1, 3, 5].map((i) => parseInt(accHex.slice(i, i + 2), 16) / 255), T = bombTint(k, acc, gold), px = new Map();
+export function bombIcon(k, accHex, gold, head, hid = '') {
+  const id = k + (gold ? 'g' : '') + hid; if (icons[id]) return icons[id];
+  const o = get(k), acc = [1, 3, 5].map((i) => parseInt(accHex.slice(i, i + 2), 16) / 255), T = bombTint(k, acc, gold, head), px = new Map();
   const put = (x, y, z, c, lit) => { const q = x + ',' + y, a = px.get(q); if (!a || z > a.z) px.set(q, { x, y, z, c, lit }); };
   const flat = k === 'bh' ? (v) => Math.round(-v.z * 0.36) * (v.c !== 'b') : () => 0;   // Scheibe des Black Hole schräg von oben zeigen
-  for (const v of o.M.values()) put(v.x, v.y + flat(v), v.z, Array.isArray(v.c) ? v.c.map((q) => q * v.s) : T[CODE[v.c] - 1].map((q) => q * 255 * v.s), !v.e);
+  for (const q of FULL[k] || [k]) for (const v of get(q).M.values()) put(v.x, v.y + flat(v), v.z, Array.isArray(v.c) ? v.c.map((q) => q * v.s) : T[CODE[v.c] - 1].map((q) => q * 255 * v.s), !v.e);
   if (o.tip) { const [x, y] = o.tip; for (const [a, b, c] of [[0, 0, WHITE], [1, 0, FIRE2], [-1, 0, FIRE2], [0, 1, FIRE2], [0, -1, FIRE2], [1, 1, FIRE], [-1, 1, FIRE], [1, -1, FIRE]]) put(x + a, y + b, 20 - Math.abs(a) - Math.abs(b), c, false); }
   for (const [x, y, z, c] of o.icon) put(x, y, z + 20, c, false);
   const all = [...px.values()], x0 = Math.min(...all.map((p) => p.x)), x1 = Math.max(...all.map((p) => p.x)), y0 = Math.min(...all.map((p) => p.y)), y1 = Math.max(...all.map((p) => p.y));

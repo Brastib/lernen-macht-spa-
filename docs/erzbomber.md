@@ -120,3 +120,11 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - `mixH` ist nur für die Helligkeit je Block. `hsh` nie ändern: daran hängen die gespeicherten Welten.
 - Fix: Der Weg am Erzhandel führte zum Schaufenster, jetzt zur Tür. Die Box von Mr. X steht rechts im Schaufenster.
 - Last: Stadt ca. 470.000 Dreiecke (vorher 152.000), im Handy-Modus ca. 250.000. Auf echten Geräten noch nicht gemessen.
+
+## 3.0 – Bohrer, Voxel-HUD, ruhigere Grafik
+- **Bohrer**: Schacht → `huntStart`/`huntStep` steuert von Erzader zu Erzader (`findOre`, `drillEat`, `drillMagnet`), ohne Erz in der Nähe Seitenstollen wie vorher. Upgrades `dhunt` (Erzjagd), `dmag` (Erzmagnet). Kopf-Stufen `HEADS` nach Summe aller Bohrer-Upgrades (+1 Ader, +8 % Tempo). `drawDrill` zeichnet Motorblock + drehenden Kopf, unter der Erde als Umriss (`xr`). Live-Anzeige `ui.tele`/`R.tele`. Bohrrausch braucht jetzt 1.500 Blöcke, weil jede Bohrung mehr abbaut.
+- **Bohr-Schwarm** (Power-up `moles`, Taste T): 5 Mini-Bohrer, zählen für die ausgerüstete Bombe.
+- **Preise**: `LATE` – ab der 5. Stufe halber Preis (Bomben + Werkstatt, Spieler-Feedback). Bei Zonen-Upgrades ist Stufe 5 dadurch etwas günstiger als Stufe 4.
+- **Icons**: `js/erzicons.js` (14×14-Raster, Umriss automatisch), dazu Erz-Bilder, Minen-Landschaften und Gesichter. Schrift: Jersey 15 (OFL, `vendor/fonts`), lange Texte bleiben in der normalen Schrift.
+- **HUD-Stil**: CSS-Block „3.0 – Voxel-HUD“ am Ende von `css()`; Pixel-Kanten über `--pix`/`--u`.
+- **Bomben**: Grundform `block()` = Design der ersten Version 2.80. **Grafik-Schalter** (Hilfe): Ruhig (Standard) / Viele Details, `gErzDetail`, Uniform `uDet`.
