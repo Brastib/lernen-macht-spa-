@@ -1,4 +1,5 @@
 // Games: Spieler, Duelle (Tic-Tac-Toe, Windflug, Papierflieger) und Turnier „jeder gegen jeden“.
+import { M, gameLang, switchLang } from './gamelang.js';
 import { $, h, icon, sheet, menu, toast, confirmSheet } from './ui.js';
 import { enhanceGames, whoPlays } from './nav.js';
 import { listProfiles, pickPlayers, pickerGrid, editProfile, profileSheet, avatar, totals, recordDuel, recordCpu, recordScore, clearStats, registerGames, statsOf } from './profiles.js';
@@ -114,13 +115,14 @@ export async function renderGames(ctx) {
   const again = () => renderGames(ctx);
   const tour = store.get('gTour', null);
   ctx.setHeader({
-    back: { label: 'Bibliothek', go: () => ctx.go({ view: 'library' }) },
-    eyebrow: 'Pause', title: 'Spiele',
-    meta: tour && !tour.done ? `Turnier läuft · ${tour.matches.filter((m) => m.res).length} von ${tour.matches.length} Duellen` : 'Allein, zu zweit oder als Gruppe',
-    actions: [ctx.iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
-      { label: 'Neues Profil', icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
+    back: { label: M('Bibliothek'), go: () => ctx.go({ view: 'library' }) },
+    eyebrow: M('Pause'), title: M('Spiele'),
+    meta: tour && !tour.done ? M`Turnier läuft · ${tour.matches.filter((m) => m.res).length} von ${tour.matches.length} Duellen` : M('Allein, zu zweit oder als Gruppe'),
+    actions: [ctx.iconBtn('more', M('Mehr'), (e) => menu(e.currentTarget, [
+      { label: M('Neues Profil'), icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
       tour ? { label: 'Turnier beenden', icon: 'trash', onClick: async () => { if (await confirmSheet('Turnier beenden?', 'Tabelle und Ergebnisse dieses Turniers werden gelöscht.', 'Beenden')) { store.set('gTour', null); again(); } } } : null,
       { label: 'Bestenliste leeren', icon: 'trash', onClick: async () => { if (await confirmSheet('Bestenliste leeren?', 'Alle Siege, Unentschieden, Niederlagen und Profil-Rekorde werden auf null gesetzt.', 'Leeren')) { clearStats(); store.set('gStats', {}); again(); } } },
+      { label: gameLang === 'en' ? 'Sprache: Deutsch' : 'Language: English', icon: 'abc', onClick: () => switchLang(gameLang === 'en' ? 'de' : 'en') },
     ].filter(Boolean)))],
   });
   const view = $('view');
@@ -206,7 +208,7 @@ export async function renderGames(ctx) {
     soloTile('ruler', 'Größen-Show', 'Von der Katze bis zur Sonne: rein- und rauszoomen', () => { const fx = openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'); import('./groesse.js').then((m) => m.groesseShow(fx)); }),
     soloTile('ruler', 'Größer oder kleiner?', best('gHLBest') ? `Dein Rekord: ${best('gHLBest')} am Stück` : 'Eiffelturm, Erde, Sternenkreuzer: was ist größer?', () => soloScore('groesse')),
     soloTile('ruler', 'Höhen schätzen', best('gEstBest') ? `Dein Rekord: ${best('gEstBest')} Punkte` : '8 Bauwerke und Berge in Metern schätzen', () => soloScore('gschaetz')),
-    soloTile('ore', 'Erzbomber', best('gErzBest') ? `Schon verdient: ${best('gErzBest').toLocaleString('de-DE')} Münzen` : 'Voxel-Insel sprengen, Erze sammeln, Shop & Minen', async () => { const p = await me('Erzbomber'); if (!p) return; const fx = openFx('Erzbomber', `${p.name} · Bomben werfen · Erze sammeln`); const m = await import('./erzbomber.js'); const r = await m.erzbomber(fx, p); if (r && r.score) recordScore('erzbomber', p, r.score); }),
+    soloTile('ore', 'Erzbomber', best('gErzBest') ? M`Schon verdient: ${best('gErzBest').toLocaleString(gameLang === 'en' ? 'en-US' : 'de-DE')} Münzen` : M('Voxel-Insel sprengen, Erze sammeln, Shop & Minen'), async () => { const p = await me(M('Erzbomber')); if (!p) return; const fx = openFx(M('Erzbomber'), M`${p.name} · Bomben werfen · Erze sammeln`); const m = await import('./erzbomber.js'); const r = await m.erzbomber(fx, p); if (r && r.score) recordScore('erzbomber', p, r.score); }),
     soloTile('wordle', 'Wortjagd', best('gWortBest') ? `Dein Rekord: ${best('gWortBest')} Wörter am Stück` : '5 Buchstaben, 5 Versuche', () => soloScore('wortjagd')),
     soloTile('gallows', 'Galgenmännchen', best('gHangBest') ? `Dein Rekord: ${best('gHangBest')} Wörter am Stück` : 'Wörter raten, auch eigene Vokabeln', () => soloScore('hang')),
     soloTile('parkour', 'Kritzel-Parkour', best('gParkBest') ? `Dein Rekord: ${String(best('gParkBest')).replace('.', ',')} s` : 'Hindernis-Kurs so schnell wie möglich', () => soloScore('parkour')),
@@ -392,7 +394,7 @@ function tourPanel(t, again) {
 // ---------- freies Duell ----------
 async function freeDuel(key, after) {
   const guests = presetWho('duel', 2);
-  const pick = await pickPlayers({ title: `${GAMES[key].name}: Wer spielt?`, min: 2, max: 2, key: 'duel', guests });
+  const pick = await pickPlayers({ title: M`${GAMES[key].name}: Wer spielt?`, min: 2, max: 2, key: 'duel', guests });
   if (!pick || pick.length !== 2) return;
   await runDuel(key, pick[0], pick[1], { tour: false });
   after();
@@ -411,7 +413,7 @@ async function me(title) {
   if (ps.length === 1) return { id: ps[0].id, name: ps[0].name, color: ps[0].color, av: ps[0].av || '' };
   const w = whoPlays(), only = w.n === 1 && w.ids.length === 1 && ps.find((p) => p.id === w.ids[0]);
   if (only) return { id: only.id, name: only.name, color: only.color, av: only.av || '' };
-  const r = await pickPlayers({ title: `${title}: Wer spielt?`, min: 1, max: 1, key: 'solo' });
+  const r = await pickPlayers({ title: M`${title}: Wer spielt?`, min: 1, max: 1, key: 'solo' });
   return r && r[0];
 }
 const CPU0 = { name: 'Computer', color: '#8a8f98' };
@@ -534,7 +536,7 @@ export function openFx(title, sub) {
   const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.planefx')) close(); };
   const root = h('div.gamefx', null,
     h('div.gtop', null, h('div.gtitle', null, h('b', { text: title }), h('small', { text: sub })),
-      h('button.btn.round.gclose', { 'aria-label': 'Schließen', title: 'Schließen', on: { click: close } }, icon('close'))),
+      h('button.btn.round.gclose', { 'aria-label': M('Schließen'), title: M('Schließen'), on: { click: close } }, icon('close'))),
     stage);
   document.body.append(root);
   document.documentElement.classList.add('fxopen');   // Seite dahinter festhalten, damit oben nichts durchscheint
