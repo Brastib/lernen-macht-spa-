@@ -86,3 +86,11 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - Erfolgs-Meldung als kompakte Pille (`.eb.mobile .eb-ban2`), Erfolgskarten kompakt (`.eb-achc`: Name, Beschreibung, Belohnung in einer Zeile, überall).
 - Hochformat: Bombe mittig unten, Rucksack/Verkaufen links, Power-ups rechts – alles in einer Höhe. Meldungen gestaffelt (Erfolg 104 px, Hinweise 150 px, Update-Karte 196 px).
 - Querformat: Shop zweispaltig ohne Erklärzeile, Update-Karte oben zwischen Münzen und Knöpfen, Update-Übersicht dreispaltig.
+
+## Großes Update 2.95 – Stadt, Mr. X, neue Werkzeuge
+- **Stadt um das Grundstück** (nur Kulisse, Spiel unverändert): Straßenring mit Autos, Gehwege mit Passanten, Häuserreihen, Laden neben dem Grundstück, Ecken-Parks, Hinterhöfe, Umland. Modelle werden mit Blender gebaut: `tools/city_blend.py` (Blender als Python-Modul, `pip install bpy`) → `python3 tools/city_blend.py /tmp/stadt.bin && gzip -9 -c /tmp/stadt.bin > img/erz/stadt.bin.gz`. Format: `ERZM` + JSON-Index + Vertices (int16-Position, int8-Normale, RGBA; Alpha 1–4 = einfärbbare Teile, 254 = leuchtend).
+- **Mr. X / Joel** laufen sichtbar über den Gehweg zum Laden; Meldung erst bei Ankunft. Box steht danach im Schaufenster.
+- **Truhenspürer** (Taste R): ungefährer Hinweis auf die nächste Truhe, eigener Cooldown.
+- **X-Ray-Radar**: Passanten/Autos als grüne Umrisse durch Blöcke, Truhen mit eigener Markierung.
+- **Balancing**: Gold-Midas begrenzt (max. 70 Blöcke), Bomben 2/3 und Spezialbomben stärker, Bohrer überarbeitet (Schacht + Seitengänge), Preise moderat höher, goldene Skins mit kleinen Boni.
+- **Grafik**: Blockkanten und leichte Farbvariation im Block-Shader, Bodenschatten, Bäume nur noch auf ebenem Boden.

@@ -158,6 +158,17 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'stadt-1', ver: '2.95', title: 'BOMBEN-UPDATE', sub: 'Teil 2: Die Stadt, Mr. X, neue Werkzeuge und stärkere Bomben', hero: { bomb: 'bh', tag: 'Highlight', d: 'Das schwarze Loch zieht Blöcke immer schneller in sich hinein – mit Akkretionsscheibe, Verzerrung und Kollaps. Goldener Skin: das White Hole, das alles wegstößt.' },
+    items: [{ bomb: 'quake' }, { bomb: 'laser' }, { bomb: 'recy' },
+      { bomb: 'drill', n: 'Bohrbombe überarbeitet', d: 'Breiterer Schacht durch jedes Gestein, tiefer und mit vier Seitenstollen am Ende. Ideal für die wertvollen tiefen Erze.' },
+      { bomb: 'scatter', n: 'Streubombe stärker', d: 'Stärkere und größere Teilbomben, schneller nachgeladen. Alle Waffen sind etwas stärker – und etwas teurer.' },
+      { ic: 'gem', n: 'Die Stadt', d: 'Dein Grundstück liegt jetzt mitten in einer Stadt: Straßen, Autos, Passanten, Läden – und dein eigener ERZHANDEL.' },
+      { ic: 'bell', n: 'Mr. X', d: 'Ein Mann im Anzug kommt mit einer mysteriösen Box in deinen Laden. Was machst du?' },
+      { ic: 'find', n: 'Truhenspürer', d: 'Neues Werkzeug (Taste R): zeigt Richtung, Entfernung und Tiefe der nächsten Truhe – nur den ungefähren Bereich.' },
+      { ic: 'radar', n: 'X-Ray-Radar', d: 'Das Radar zeigt jetzt auch Truhen und Passanten durch alle Blöcke hindurch.' },
+      { ic: 'trophy', n: 'Goldene Skins', d: 'Mit goldenem Skin gibt es 8 % Chance auf ein Bonus-Erz, und Effekte halten länger.' },
+      { ic: 'up', n: 'Grafik & Balancing', d: 'Plastischere Blöcke, kürzere Power-up-Cooldowns, günstigere Power-ups und ein fairerer Gold-Krater.' }],
+    foot: 'Die Stadt ist nur Kulisse – gesprengt wird weiter auf deinem Grundstück. Die neuen Bomben schaltest du im Shop unter „Bomben“ frei.' },
   { id: 'bomben-1', ver: '2.93', title: 'BOMBEN-UPDATE', sub: 'Vier neue Bomben mit ganz eigenen Abbau-Mechaniken', hero: { bomb: 'bh', tag: 'Highlight' },
     items: [{ bomb: 'quake' }, { bomb: 'laser' }, { bomb: 'recy' }], foot: 'Die neuen Bomben schaltest du im Shop unter „Bomben“ frei, sobald du die passende Mine erreicht hast. Jede hat eigene Upgrades.' },
 ];
@@ -343,6 +354,11 @@ const FS_C = `#version 300 es
 precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW;
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; out vec4 o;
 void main(){ vec3 c=vC*vL*uTint;
+ // 2.95: plastischere Blöcke – weiche Kantenschattierung + feine Oberflächenstruktur (pro Block, ohne Texturen)
+ vec3 fn=abs(normalize(cross(dFdx(vW),dFdy(vW)))); vec2 uv=fn.y>.5?vW.xz:(fn.x>.5?vW.zy:vW.xy);
+ vec2 fr=fract(uv); float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=.86+.14*smoothstep(0.,.11,ed);
+ vec2 cell=floor(uv*5.)+floor(vW.y+.001)*vec2(3.1,7.7); float hn=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453); c*=.965+.07*hn;
+ if(fn.y>.5) c*=1.03;
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
  float g=vG*(.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3)); c=mix(c,vC*1.3,g);
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.9); o=vec4(c,1.); }`;
@@ -968,7 +984,10 @@ export function erzbomber(fx, player) {
     for (let c = 0; c < Math.round(nDeco * AREA); c++) {
       const x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0), y = hgt[x + z * W] + 1;
       if (y > H - 9 || T[idx(x, y - 1, z)] !== m.surf || F.noDeco && F.noDeco(x, z)) continue;
-      const put = (a, b, cc, t) => { if (inb(a, b, cc) && !T[idx(a, b, cc)]) T[idx(a, b, cc)] = t; };
+      // Bäume/Tannen nur auf ebenem Boden: am Hang steckt die Krone sonst im Nachbarhügel (Zufallsfolge bleibt gleich, gespeicherte Minen passen weiter)
+      let flat = true;
+      if (m.deco === 'tree' || m.deco === 'pine') for (let a = -2; a <= 2 && flat; a++) for (let cc = -2; cc <= 2; cc++) { const nx = x + a, nz = z + cc; if (nx >= 0 && nz >= 0 && nx < W && nz < D && hgt[nx + nz * W] > y) { flat = false; break; } }
+      const put = (a, b, cc, t) => { if (flat && inb(a, b, cc) && !T[idx(a, b, cc)]) T[idx(a, b, cc)] = t; };
       if (m.deco === 'tree') {
         const th = 3 + ((r() * 2) | 0);
         for (let j = 0; j < th; j++) put(x, y + j, z, WOOD);
@@ -1029,6 +1048,7 @@ export function erzbomber(fx, player) {
   };
   function saveMineState() { if (ORIG && S.mines[S.mine]) S.mines[S.mine].holes = holesEncode(); }
   function loadMine(fresh) {
+    if (typeof CITY !== 'undefined' && CITY.ok) setTimeout(cityBuild, 0);   // Stadt passend zur neuen Insel
     mine = MINES[S.mine] || MINES[0];
     const st = mineState(S.mine);
     alloc(mine.size);
@@ -1509,6 +1529,7 @@ export function erzbomber(fx, player) {
     const bd = src ? BOMBK[src] : null;
     if (gen === 0 && U('crit') > 0 && Math.random() < U('crit')) { dmg *= 2; floatText(cx, cy + 3.2, cz, 'Volltreffer!', '#ffb02e', true); R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 4, i: 1.8 }); }
     damageArea(cx, cy, cz, Rr, dmg, agg, sy, 70, src === 'mega' ? { hard: SP('mega') } : null, src);
+    if (gen === 0 && Rr > 3) cityAlarm(cx, cz, Rr);
     { let hit = 0; for (const k in agg) hit += agg[k]; if (hit > (S.st.bestHit || 0)) S.st.bestHit = hit; if (gen < 1 && S.cust.length) chal('hit', hit); }
     if (gen < 1) { R.bt.push(R.time); while (R.bt.length && R.bt[0] < R.time - 5) R.bt.shift(); if (R.bt.length > (S.st.burst || 0)) S.st.burst = R.bt.length; if (S.cust.length) chal('burst', R.bt.length); }
     if (gen === 0 && src && R.goldNext && R.goldNext === srcKey(src)) midasMoment(cx, cy, cz, Rr, sy);
@@ -2045,7 +2066,7 @@ export function erzbomber(fx, player) {
     const id = S.story.q[0]; if (!id || root.querySelector('.eb-conf')) return;
     let steps = storyScenes(id), i = 0;
     const box2 = h('div.eb-conf.eb-story');
-    const finish = () => { S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.length) setTimeout(storyOpen, 350); };
+    const finish = () => { if (['yes', 'no', 'return', 'paid', 'angry'].includes(id)) cityLeave('x'); if (id.startsWith('joel_')) cityLeave('joel'); S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.length) setTimeout(storyOpen, 350); };
     const draw = () => {
       const s2 = steps[i], last = i === steps.length - 1;
       const btns = s2.choices
@@ -2075,18 +2096,18 @@ export function erzbomber(fx, player) {
   function storyTick() {
     const st = S.story, now = Date.now(); let ch = false;
     if (st.st === 'none' && !st.firstAt && (S.st.play || 0) >= MRX_MIN_PLAY && (S.st.bombs || 0) >= MRX_MIN_BOMBS && !st.q.length && !storyBusy()) {
-      st.st = 'met'; st.firstAt = now; storyPend('intro'); ch = true; storyNotify('Unbekannter Besucher', 'Ein Mann im Anzug möchte dich sprechen', 'x');
+      st.st = 'met'; st.firstAt = now; storyPend('intro'); ch = true; cityArrive('x', () => storyNotify('Ein Besucher ist im Laden!', 'Mr. X – Ein Mann im Anzug mit einer mysteriösen Box.', 'x'));
     }
     if (st.choice === 'no' && !st.returned && st.returnAt && now >= st.returnAt) {
       st.returned = true; st.st = 'debt'; st.debtActive = true; st.debtDue = now + MRX_DUE; storyPend('return'); ch = true;
-      storyNotify('Mister X ist zurück.', 'Er will mit dir reden', 'x'); setTimeout(() => toast(`Neue Aufgabe: ${MRX_DEBT} Gold`, 'bell'), 2500);
+      cityArrive('x', () => { storyNotify('Ein Besucher ist im Laden!', 'Mr. X ist zurück – und wirkt gar nicht freundlich.', 'x'); setTimeout(() => toast(`Neue Aufgabe: ${MRX_DEBT} Gold`, 'bell'), 2500); });
     }
     if (st.debtActive && !st.debtPaid && !st.debtExpired && now >= st.debtDue) {
       st.debtActive = false; st.debtExpired = true; st.angry = true; st.st = 'angry'; storyPend('angry'); ch = true;   // Storystatus misterXAngry
-      storyNotify('Mister X ist verärgert.', 'Die Frist ist abgelaufen', 'x');
+      cityArrive('x', () => storyNotify('Mister X ist verärgert.', 'Die Frist ist abgelaufen', 'x'));
     }
     if (st.choice === 'yes' && st.box && !st.joelQ && st.joelAt && now >= st.joelAt && !storyBusy()) {
-      st.joelQ = true; storyPend('joel'); ch = true; storyNotify('Joel hat eine Frage', 'Es geht um die Box', 'joel');
+      st.joelQ = true; storyPend('joel'); ch = true; cityArrive('joel', () => storyNotify('Joel hat eine Frage', 'Es geht um die Box', 'joel'));
     }
     if (ch) save();
   }
@@ -2568,7 +2589,7 @@ export function erzbomber(fx, player) {
   // ---------- Update-Ankündigungen (wiederverwendbar: neuer Eintrag in UPDATES genügt) ----------
   function updCard(it, hero) {
     const bd = it.bomb ? BOMBK[it.bomb] : null, n = it.n || (bd && bd.n), d = it.d || (bd && bd.d);
-    const where = bd ? `Ab Mine „${MINES[bd.mine].n}“ · ${fmtN(bd.unlock)} Münzen` : '';
+    const where = bd && !it.n ? `Ab Mine „${MINES[bd.mine].n}“ · ${fmtN(bd.unlock)} Münzen` : '';
     const icon = bd ? svgEl(bombSvg(bd.k)) : ic(it.ic || 'news');
     if (hero) return h('div.eb-uphero', null, h('div.eb-upviz'), h('div', null, h('span.eb-chipx', { text: it.tag || 'Neu' }), h('h3', { text: n }), h('p', { text: d }), where ? h('small.m', { text: where }) : null));
     return h('div.eb-upit', { style: { '--c': bd ? bd.col : '#9fb0c4' } }, icon, h('h4', { text: n }), h('p', { text: d }), where ? h('small', { text: where }) : null);
@@ -2730,7 +2751,7 @@ export function erzbomber(fx, player) {
       else if (p.k === 5) { p.vx *= 1 - 2.2 * dt; p.vz *= 1 - 2.2 * dt; p.vy = p.vy * (1 - 2.4 * dt) - 1.1 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     }
     // Zeiten
-    findTick(dt);
+    findTick(dt); citySim(dt);
     if (R.radar > 0) R.radar -= dt; if (R.rush > 0) R.rush -= dt; if (R.tapMark > 0) R.tapMark -= dt;
     for (const f of R.fl) f.i *= Math.pow(0.02, dt);
     R.shake *= Math.pow(0.002, dt);
@@ -2755,6 +2776,7 @@ export function erzbomber(fx, player) {
     for (let i = R.fl.length; i < 4; i++) fl[i * 4 + 3] = 1;
     gl.uniform4fv(PC.u.uFl, fl); gl.uniform1fv(PC.u.uFlI, fi);
     for (const c of chunks) if (c.n) { gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); }
+    cityDraw(fc, fogR);
     // Instanzen
     icount = 0;
     for (const b of R.bombs) drawBomb(b);
@@ -2821,6 +2843,7 @@ export function erzbomber(fx, player) {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     }
+    cityXrayDraw();
     gl.bindVertexArray(null);
     // Schwebende Texte
     for (let i = R.texts.length - 1; i >= 0; i--) {
@@ -2833,8 +2856,298 @@ export function erzbomber(fx, player) {
     }
   }
 
+  // ---------- Stadt (2.95): rein optische Umgebung um das Grundstück ----------
+  // Modelle kommen aus Blender (img/erz/stadt.bin.gz, Skript tools/city_blend.py): Vertexfarben-Dreiecke, int16-Positionen (/64),
+  // int8-Normalen, RGBA (A: 255 normal, 254 leuchtend, 1–4 = Färbung im Spiel). Statische Stadt = ein Puffer je Mine,
+  // Autos/Menschen = Einzelteile mit eigener Matrix (Gliedmaßen schwingen beim Laufen).
+  // Gameplay bleibt unverändert: Würfe treffen nur das Grundstück, nichts in der Stadt ist abbaubar.
+  const VS_M = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
+uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG;
+out vec3 vC; out vec3 vW; out float vE;
+void main(){ vec4 w=uM*vec4(aP/64.,1.); vec3 n=normalize(mat3(uM)*aN); float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
+ if(a>253.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; }
+ float ao=clamp(.62+.38*(w.y-uG)/2.2,.62,1.); float l=.52+.4*max(dot(n,uSun),0.)+.08*max(n.y,0.)-.06*max(-n.y,0.);
+ vC=mix(b*l*ao,b*1.15,vE); vW=w.xyz; gl_Position=uVP*w; }`;
+  const FS_M = `#version 300 es
+precision highp float; in vec3 vC; in vec3 vW; in float vE; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; out vec4 o;
+void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
+ vec3 c=mix(vC,vC*uTint,.35); float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
+  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null };
+  let PMg = null;
+  const m4 = {
+    id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    mul: (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+    tr: (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
+    ry: (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rx: (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+    sc: (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]),
+  };
+  async function cityLoad() {
+    try {
+      if (typeof DecompressionStream === 'undefined') return;
+      const res = await fetch('img/erz/stadt.bin.gz'); if (!res.ok) return;
+      const ab = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const dv = new DataView(ab); if (dv.getUint32(0, true) !== 0x4d5a5245) return;   // 'ERZM'
+      const jl = dv.getUint32(4, true); CITY.idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl)));
+      CITY.raw = new Uint8Array(ab, 8 + jl);
+      PMg = prog(gl, VS_M, FS_M);
+      CITY.vbo = gl.createBuffer(); CITY.vao = gl.createVertexArray(); gl.bindVertexArray(CITY.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, CITY.raw, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
+      CITY.ok = true; cityBuild();
+    } catch (e) { CITY.ok = false; console.warn('Stadt nicht geladen', e); }
+  }
+  function cityAttribs() {
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 16, 8);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+  }
+  // Rundweg um das Grundstück: Rechteck mit Abstand o zum Rand, Ecken mit Radius r. s = Weg in Blöcken.
+  function ringLen(o) { const r = Math.min(4, o * 0.6 + 0.5); return 2 * (W + 2 * o - 2 * r) + 2 * (D + 2 * o - 2 * r) + 2 * Math.PI * r; }
+  function ringPos(o, s) {
+    const r = Math.min(4, o * 0.6 + 0.5), a = W + 2 * o - 2 * r, b = D + 2 * o - 2 * r, q = Math.PI / 2 * r, L = 2 * a + 2 * b + 4 * q;
+    s = ((s % L) + L) % L; const x0 = -o + r, z0 = -o + r, x1 = W + o - r, z1 = D + o - r;
+    const arc = (cx, cz, a0, t) => { const an = a0 + t / r; return [cx + Math.cos(an) * r, cz + Math.sin(an) * r, -Math.sin(an), Math.cos(an)]; };
+    if (s < a) return [x0 + s, -o, 1, 0]; s -= a;
+    if (s < q) return arc(x1, z0, -Math.PI / 2, s); s -= q;
+    if (s < b) return [W + o, z0 + s, 0, 1]; s -= b;
+    if (s < q) return arc(x1, z1, 0, s); s -= q;
+    if (s < a) return [x1 - s, D + o, -1, 0]; s -= a;
+    if (s < q) return arc(x0, z1, Math.PI / 2, s); s -= q;
+    if (s < b) return [-o, z1 - s, 0, -1]; s -= b;
+    return arc(x0, z0, Math.PI, s);
+  }
+  const hsh = (n) => { const x = Math.sin(n * 127.1 + S.mine * 311.7) * 43758.5453; return x - Math.floor(x); };
+  // Statische Stadt für die aktuelle Mine bauen (Boden, Straßen, Gebäude, Stadtmöbel)
+  function cityBuild() {
+    if (!CITY.ok) return;
+    const out = []; let nv = 0;
+    let G = 0; { const hs = []; for (let i = 0; i < W; i += 2) { hs.push(topAt(i, 0), topAt(i, D - 1)); } for (let i = 0; i < D; i += 2) { hs.push(topAt(0, i), topAt(W - 1, i)); } hs.sort((a, b) => a - b); G = hs[Math.floor(hs.length * 0.2)] + 1; }
+    CITY.G = G;
+    const bytesFor = (k) => { const a = CITY.idx[k]; return a ? CITY.raw.subarray(a.o * 16, (a.o + a.n) * 16) : null; };
+    const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
+      const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
+      const i16 = new Int16Array(dst.buffer), i8 = new Int8Array(dst.buffer), c = Math.cos(yaw), s = Math.sin(yaw);
+      for (let v = 0; v < n; v++) {
+        const p = v * 8, px = i16[p] / 64 * sx, py = i16[p + 1] / 64 * sy, pz = i16[p + 2] / 64 * sz;
+        i16[p] = Math.round((px * c + pz * s + x) * 64); i16[p + 1] = Math.round((py + y) * 64); i16[p + 2] = Math.round((-px * s + pz * c + z) * 64);
+        const b = v * 16 + 8, nx = i8[b], nz = i8[b + 2]; i8[b] = Math.round(nx * c + nz * s); i8[b + 2] = Math.round(-nx * s + nz * c);
+      }
+      out.push(dst); nv += n;
+    };
+    const quad = (x0, y, z0, x1, z1, col, h = 0.02) => {   // flache Box (Boden, Linien)
+      const a = new Uint8Array(36 * 16), i16 = new Int16Array(a.buffer), i8 = new Int8Array(a.buffer); let v = 0;
+      const P = (x, yy, z, nx, ny, nz) => { const p = v * 8; i16[p] = Math.round(x * 64); i16[p + 1] = Math.round(yy * 64); i16[p + 2] = Math.round(z * 64); const b = v * 16; i8[b + 8] = nx; i8[b + 9] = ny; i8[b + 10] = nz; a[b + 12] = col[0]; a[b + 13] = col[1]; a[b + 14] = col[2]; a[b + 15] = 255; v++; };
+      const y1 = y + h, F = (pts, n) => { for (const t of [0, 1, 2, 0, 2, 3]) P(...pts[t], ...n); };
+      F([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 127, 0]);
+      F([[x0, y, z0], [x1, y, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -127]); F([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 127]);
+      F([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-127, 0, 0]); F([[x1, y, z0], [x1, y, z1], [x1, y1, z1], [x1, y1, z0]], [127, 0, 0]);
+      F([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -127, 0]);
+      out.push(a); nv += 36;
+    };
+    const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
+    const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [96, 150, 70], LINE = [236, 236, 228], OUT = [120, 150, 92];
+    quad(-260, gy - 0.6, -260, W + 260, D + 260, OUT, 0.5);      // Umland
+    ring(0, 3, gy - 0.1, WALK, 0.2); ring(3, 11, gy - 0.12, ASPH, 0.12); ring(11, 14, gy - 0.1, WALK, 0.2); ring(14, 52, gy - 0.12, GRASS, 0.1);
+    ring(2.9, 3.1, gy - 0.1, CURB, 0.26); ring(10.9, 11.1, gy - 0.1, CURB, 0.26);
+    ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
+    for (const [cx, cz] of [[-24, -24], [W + 24, -24], [-24, D + 24], [W + 24, D + 24]]) {   // kleine Parks an den Ecken
+      quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [104, 162, 76], 0.06); quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [212, 198, 168], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [212, 198, 168], 0.04);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.4, r = 5 + hsh(cx + i) * 2.5; place(i % 2 ? 'tree' : 'tree2', cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1.1, 1.1 + hsh(i + cz) * 0.4, 1.1); }
+      place('bench', cx + 2.2, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 2.2, gy + 0.01, cz, Math.PI / 2); place('planter', cx, gy + 0.01, cz + 3, 0);
+    }
+    for (let i = 0; i < 40; i++) {   // Umland: Wiesenflecken, Felder und Baumgruppen hinter der Stadt
+      const a = hsh(i * 9.1) * 6.283, r = Math.max(W, D) / 2 + 58 + hsh(i * 3.3) * 70, cx = W / 2 + Math.cos(a) * r, cz = D / 2 + Math.sin(a) * r;
+      const c = [[110, 156, 80], [132, 160, 88], [150, 138, 92], [98, 140, 74]][i % 4], sz = 8 + hsh(i) * 14;
+      quad(cx - sz, gy - 0.5, cz - sz * 0.7, cx + sz, cz + sz * 0.7, c, 0.42);
+      for (let k = 0; k < 3; k++) place(k % 2 ? 'tree' : 'tree2', cx + (hsh(i * 7 + k) - 0.5) * sz, gy - 0.1, cz + (hsh(i * 5 + k) - 0.5) * sz, k, 1.3, 1.3 + hsh(k + i) * 0.6, 1.3);
+    }
+    for (let s = 0, L = ringLen(7); s < L; s += 3) { const [x, z, tx, tz] = ringPos(7, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, LINE, 0.03); }
+    for (let i = 0; i < 7; i++) quad(W / 2 - 3.6 + i * 1.2, gy, D + 3.2, W / 2 - 3.0 + i * 1.2, D + 10.8, LINE, 0.03);   // Zebrastreifen vor dem Laden
+    // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
+    const BLD = ['b_town1', 'b_apart1', 'b_brick1', 'b_cafe', 'b_town2', 'b_small1', 'b_apart2', 'b_brick2', 'b_tower', 'b_small2'];
+    const sides = [{ yaw: 0, len: W, pos: (u, d) => [u, -d] }, { yaw: Math.PI, len: W, pos: (u, d) => [W - u, D + d] }, { yaw: Math.PI / 2, len: D, pos: (u, d) => [-d, D - u] }, { yaw: -Math.PI / 2, len: D, pos: (u, d) => [W + d, u] }];
+    let hi = 0;
+    sides.forEach((sd, si) => {
+      for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
+        const d0 = row ? 31 : 15.2; let u = -8;
+        while (u < sd.len + 8) {
+          let k = BLD[Math.floor(hsh(++hi) * BLD.length)];
+          if (row && hsh(hi + 0.5) < 0.5) k = hsh(hi) < 0.5 ? 'b_tower' : 'b_apart2';
+          const bb = CITY.idx[k].b, w = bb[3] - bb[0];
+          if (si === 1 && row === 0 && u + w > sd.len / 2 - 7 && u < sd.len / 2 + 7) {   // Platz für den Laden
+            const sw = CITY.idx.shop.b[3] - CITY.idx.shop.b[0], [sx, sz] = sd.pos(sd.len / 2, d0);
+            place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sd.len / 2 - 3.9, 12.5); u = sd.len / 2 + sw / 2 + 1.5; continue;
+          }
+          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw, 1, row ? 1 + hsh(hi + 2) * 0.5 : 1, 1); u += w + 1.2 + hsh(hi + 3) * 1.5;
+        }
+      }
+      for (let u = 4; u < sd.len; u += 11) {   // Laternen, Bänke, Mülleimer, Bäume, Hydranten auf dem äußeren Gehweg
+        const [lx, lz] = sd.pos(u, 13.55); place('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
+        const r = hsh(u * 3 + si);
+        const [bx, bz] = sd.pos(u + 5, 13.6); place(r < 0.3 ? 'bench' : r < 0.5 ? 'bin' : r < 0.62 ? 'hydrant' : 'planter', bx, gy + 0.1, bz, sd.yaw + Math.PI);
+        const [tx, tz] = sd.pos(u + 8, 11.9); place(hsh(u + si) < 0.5 ? 'tree' : 'tree2', tx, gy + 0.1, tz, hsh(u) * 6, 0.85, 0.85, 0.85);   // Straßenbaum mit Baumscheibe
+        quad(tx - 0.75, gy + 0.1, tz - 0.75, tx + 0.75, tz + 0.75, [92, 74, 56], 0.02);
+      }
+      const [gx, gz] = sd.pos(-6, 13.4); place('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
+      for (let u = -10; u < sd.len + 10; u += 4.5) {   // Hinterhöfe: Bäume und Hecken zwischen den Häuserreihen
+        if (hsh(u * 1.7 + si * 13) < 0.55) { const [hx, hz] = sd.pos(u, 27.5 + hsh(u + si) * 2.5); place(hsh(u * 3.1) < 0.5 ? 'tree' : 'tree2', hx, gy, hz, hsh(u) * 6, 1 + hsh(u + 5) * 0.4, 1 + hsh(u + 6) * 0.5, 1 + hsh(u + 5) * 0.4); }
+      }
+    });
+    const all = new Uint8Array(nv * 16); let off = 0; for (const a of out) { all.set(a, off); off += a.length; }
+    if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
+    gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
+    CITY.st.n = nv; citySpawn();
+  }
+  // ---------- Autos und Passanten ----------
+  const CARC = [[0.78, 0.12, 0.14], [0.13, 0.32, 0.62], [0.92, 0.92, 0.9], [0.12, 0.12, 0.14], [0.95, 0.7, 0.15], [0.2, 0.52, 0.3], [0.55, 0.58, 0.62]];
+  const SKINS3 = [[0.96, 0.82, 0.7], [0.86, 0.66, 0.5], [0.66, 0.46, 0.32], [0.42, 0.28, 0.2], [0.98, 0.86, 0.76]];
+  const CHAIRS = [[0.12, 0.09, 0.07], [0.35, 0.22, 0.12], [0.72, 0.55, 0.3], [0.85, 0.82, 0.78], [0.55, 0.18, 0.1]];
+  const TOPS = [[0.85, 0.25, 0.25], [0.2, 0.45, 0.8], [0.95, 0.85, 0.3], [0.25, 0.6, 0.4], [0.9, 0.9, 0.88], [0.4, 0.3, 0.6], [0.95, 0.55, 0.2], [0.3, 0.32, 0.36]];
+  const BOTS = [[0.15, 0.2, 0.35], [0.25, 0.25, 0.28], [0.45, 0.35, 0.25], [0.12, 0.12, 0.14], [0.55, 0.55, 0.6]];
+  const cpick = (a) => a[Math.floor(Math.random() * a.length)];
+  function newPed(ring, s) {
+    const body = Math.random(), bt = body < 0.45 ? 'p_torso_slim' : body < 0.8 ? 'p_torso_broad' : 'p_torso_dress';
+    const hair = bt === 'p_torso_dress' ? cpick(['p_hair_long', 'p_hair_bun']) : cpick(['p_hair_short', 'p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']);
+    const acc = []; if (Math.random() < 0.2) acc.push('p_backpack'); if (Math.random() < 0.15) acc.push('p_glasses');
+    return { ring, o: ring ? 12.5 : 1.5, s, dir: Math.random() < 0.5 ? 1 : -1, lat: 0.45, sp: 0.9 + Math.random() * 0.8, v: 0, st: 'walk', t: 0, wait: 4 + Math.random() * 14, ph: Math.random() * 6, look: 0,
+      body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96,
+      tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)], x: 0, z: 0, yaw: 0, wave: 0 };
+  }
+  function citySpawn() {
+    const mob = typeof MOBILE !== 'undefined' && MOBILE;
+    CITY.cars = []; CITY.peds = [];
+    for (let i = 0, n = mob ? 5 : 8; i < n; i++) { const lane = i % 2, o = lane ? 9 : 5; CITY.cars.push({ o, s: ringLen(o) * i / n + Math.random() * 6, dir: lane ? -1 : 1, v: 7, vmax: 6 + Math.random() * 4, k: cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC), x: 0, z: 0, yaw: 0 }); }
+    for (let i = 0, n = mob ? 9 : 16; i < n; i++) { const ring = i % 3 ? 1 : 0; CITY.peds.push(newPed(ring, ringLen(ring ? 12.5 : 1.5) * Math.random())); }
+    for (const w of CITY.walk) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
+    CITY.walk = [];
+  }
+  function citySim(dt) {
+    if (!CITY.ok || !CITY.st) return;
+    for (const c of CITY.cars) {   // Abstand halten, in Kurven langsamer
+      const L = ringLen(c.o); let gap = 99;
+      for (const o of CITY.cars) if (o !== c && o.o === c.o) { const d = ((o.s - c.s) * c.dir % L + L) % L; if (d < gap) gap = d; }
+      const tgt = gap < 6 ? 0 : gap < 12 ? c.vmax * (gap - 6) / 6 : c.vmax;
+      c.v += (tgt - c.v) * Math.min(1, dt * 2); c.s += c.v * c.dir * dt;
+      const [x, z, tx, tz] = ringPos(c.o, c.s); c.x = x; c.z = z; c.yaw = Math.atan2(tx * c.dir, tz * c.dir);
+    }
+    const door = CITY.door;
+    for (const p of CITY.peds) {
+      p.t += dt; const L = ringLen(p.o);
+      if (p.st === 'walk') {
+        let tv = p.sp;
+        for (const q of CITY.peds) {   // Rücksicht: langsamer hinter Langsameren, Ausweichen nach rechts, manchmal grüßen
+          if (q === p || q.o !== p.o || q.st === 'inside') continue;
+          const d = ((q.s - p.s) * p.dir % L + L) % L;
+          if (d < 1.6 && q.dir === p.dir) tv = Math.min(tv, q.v * 0.9);
+          if (d < 2.2 && q.dir !== p.dir && Math.random() < dt * 0.4 && !p.wave) p.wave = 1.2;
+        }
+        p.v += (tv - p.v) * Math.min(1, dt * 3); p.s += p.v * p.dir * dt;
+        if ((p.wait -= dt) <= 0) { p.st = 'stop'; p.t = 0; p.wait = 1.5 + Math.random() * 3; }
+        if (p.ring && door && Math.hypot(p.x - door[0], p.z - door[1]) < 1.2 && Math.random() < 0.35 && !p.shopCd) { p.st = 'toShop'; p.t = 0; }
+        if (p.shopCd) p.shopCd = Math.max(0, p.shopCd - dt);
+      } else if (p.st === 'stop') { p.v = 0; p.look = Math.sin(p.t * 1.6) * 0.9; if (p.t > p.wait) { p.st = 'walk'; p.wait = 6 + Math.random() * 16; p.look = 0; } }
+      else if (p.st === 'toShop') { p.v = 0.8; p.lat = Math.min(1.6, p.lat + dt * 1.2); if (p.lat >= 1.6) { p.st = 'inside'; p.t = 0; p.wait = 6 + Math.random() * 10; } }
+      else if (p.st === 'inside') { if (p.t > p.wait) { p.st = 'out'; p.t = 0; } }
+      else if (p.st === 'out') { p.lat = Math.max(0.45, p.lat - dt * 1.2); p.v = 0.8; if (p.lat <= 0.45) { p.st = 'walk'; p.shopCd = 20; } }
+      else if (p.st === 'alarm') { p.v = 0; if (p.t > 2.5) { p.st = 'walk'; p.look = 0; } }
+      if (p.wave > 0) p.wave = Math.max(0, p.wave - dt);
+      const [x, z, tx, tz] = ringPos(p.o, p.s), nx = tz, nz = -tx, lat = p.lat * p.dir;   // rechts gehen (je Richtung)
+      p.x = x + nx * lat * (p.ring ? 1 : 1); p.z = z + nz * lat; const fy = Math.atan2(tx * p.dir, tz * p.dir);
+      p.yaw = p.st === 'alarm' ? Math.atan2(W / 2 - p.x, D / 2 - p.z) : p.st === 'toShop' || p.st === 'out' ? fy + (p.st === 'toShop' ? 1 : -1) * p.dir * 1.2 : fy;
+    }
+    for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
+      if (w.done) continue; w.t += dt;
+      let st = w.sp * dt;
+      while (st > 0 && !w.done) {
+        const tgt = w.path[w.i]; if (!tgt) { w.done = true; if (w.onEnd) w.onEnd(); break; }
+        const dx = tgt[0] - w.x, dz = tgt[1] - w.z, d = Math.hypot(dx, dz);
+        if (d > 1e-4) w.yaw = Math.atan2(dx, dz);
+        if (d <= st) { w.x = tgt[0]; w.z = tgt[1]; w.i++; st -= d; } else { w.x += dx / d * st; w.z += dz / d * st; st = 0; }
+      }
+    }
+    CITY.walk = CITY.walk.filter((w) => !w.done);
+  }
+  function cityAlarm(cx, cz, r) {   // Passanten reagieren auf große Explosionen
+    if (!CITY.ok) return;
+    for (const p of CITY.peds) if (p.st === 'walk' || p.st === 'stop') { const d = Math.hypot(p.x - cx, p.z - cz); if (d < 30 + r * 3 && Math.random() < 0.7) { p.st = 'alarm'; p.t = 0; p.wave = Math.random() < 0.4 ? 1.6 : 0; } }
+  }
+  // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
+  function storyPath(fromCorner) {
+    const L = ringLen(12.5), dz = CITY.door, path = []; let sd = 0, best = 1e9;
+    for (let s = 0; s < L; s += 1) { const [x, z] = ringPos(12.5, s); const d = Math.hypot(x - dz[0], z - dz[1]); if (d < best) { best = d; sd = s; } }
+    const s0 = sd + (fromCorner ? -1 : 1) * Math.min(L / 2 - 2, W * 0.42 + 8);
+    const n = Math.ceil(Math.abs(sd - s0)), dir = Math.sign(sd - s0);
+    for (let i = 0; i <= n; i++) { const [x, z, tx, tz] = ringPos(12.5, s0 + dir * i); path.push([x + tz * 0.45 * dir, z - tx * 0.45 * dir]); }
+    const [ix, iz, itx, itz] = ringPos(12.5, sd); path.push([ix + itz * 1.6, iz - itx * 1.6]);
+    return path;
+  }
+  function cityArrive(who, cb) {
+    if (!CITY.ok || !CITY.door) { cb(); return; }
+    const path = storyPath(true), [x, z] = path[0];
+    CITY.walk = CITY.walk.filter((w) => w.who !== who);
+    CITY.walk.push({ who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : 1.6, box: who === 'x' && !S.story.choice, onEnd: cb });
+  }
+  function cityLeave(who) {
+    if (!CITY.ok || !CITY.door) return;
+    const p = storyPath(false).reverse(), [x, z] = p[0];
+    CITY.walk = CITY.walk.filter((w) => w.who !== who);
+    CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: null });
+  }
+  // ---------- Zeichnen ----------
+  function cityPart(k, M, tint) {
+    const a = CITY.idx[k]; if (!a) return;
+    gl.uniformMatrix4fv(PMg.u.uM, false, M); if (tint) gl.uniform3fv(PMg.u.uT, tint);
+    gl.drawArrays(gl.TRIANGLES, a.o, a.n);
+  }
+  const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
+  function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) cityPart('shadow', m4.mul(m4.tr(p.x, CITY.G + 0.12, p.z), m4.sc(0.75 * k.w, 1, 0.75 * k.w)));
+    const sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * 0.6, bob = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * 0.04;
+    const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + 0.1 + bob, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h));
+    const T4 = new Float32Array(k.tint.flat()), sw2 = k.suit ? 0.21 : k.body === 'p_torso_broad' ? 0.25 : 0.2;
+    const leg = k.suit ? 'p_leg_suit' : 'p_leg', arm = k.suit ? 'p_arm_suit' : 'p_arm';
+    cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.1, 0.88, 0), m4.rx(sw))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.1, 0.88, 0), m4.rx(-sw))));
+    cityPart(k.suit ? 'p_suit' : k.body, m4.mul(root, m4.tr(0, 0.86, 0)));
+    const wave = p.wave > 0 ? -2.6 + Math.sin(p.t * 14) * 0.4 : 0, carry = k.box ? -1.2 : 0;
+    cityPart(arm, m4.mul(root, m4.mul(m4.tr(-sw2, 1.44, 0), m4.rx(carry || -sw))));
+    cityPart(arm, m4.mul(root, m4.mul(m4.mul(m4.tr(sw2, 1.44, 0), m4.rx(carry || wave || sw)), m4.ry(0))));
+    const head = m4.mul(root, m4.mul(m4.tr(0, 1.5, 0), m4.ry(p.look || 0)));
+    cityPart('p_head', head); if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : m4.mul(root, m4.tr(0, 0.86, 0)));
+    if (k.bag) cityPart('p_bag', m4.mul(root, m4.mul(m4.tr(sw2 + 0.04, 1.44, 0), m4.rx(sw * 0.5))));
+    if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
+  }
+  const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
+  const JOELK = { body: 'p_torso_broad', hat: 'p_hood', beard: true, h: 0.74, w: 1.22, tint: [[0.18, 0.5, 0.24], [0.35, 0.25, 0.15], [0.86, 0.66, 0.5], [0.55, 0.3, 0.12]] };
+  function cityDraw(fc, fogR) {
+    if (!CITY.ok || !CITY.st || !CITY.st.n) return;
+    gl.useProgram(PMg.p);
+    gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
+    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0);
+    gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
+    gl.bindVertexArray(CITY.vao);
+    for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
+    for (const p of CITY.peds) { if (p.st === 'inside') continue; p.ph += (p.v * 4.2) * (R.dt || 0.016); drawPerson(p, p); }
+    for (const w of CITY.walk) { w.v = w.sp; w.ph = (w.ph || 0) + w.sp * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, w.who === 'x' ? MRXK : JOELK, { box: w.box })); }
+    if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
+      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(-4.0, 0.45, -0.95), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
+      cityPart('bin', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.tr(-4.0, 0, -0.95), m4.sc(1.5, 0.48, 1.5))));   // kleiner Sockel
+    }
+    gl.bindVertexArray(null);
+  }
+  function cityXrayDraw() {   // X-Ray-Radar: Passanten im Umkreis als grüne Silhouette durch alles hindurch
+    if (!CITY.ok || !(R.radar > 0)) return;
+    gl.useProgram(PMg.p); gl.uniform1f(PMg.u.uX, 1); gl.uniform1f(PMg.u.uTime, R.time);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(CITY.vao);
+    const cx = CT.t[0], cz = CT.t[2];
+    for (const p of [...CITY.peds, ...CITY.walk]) { if (p.st === 'inside' || Math.hypot(p.x - cx, p.z - cz) > 45) continue; drawPerson(p, p.who ? Object.assign({}, p.who === 'x' ? MRXK : JOELK) : Object.assign({}, p, { w: p.w * 1.06, h: p.h * 1.04 })); }
+    gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform1f(PMg.u.uX, 0);
+  }
+
   // ---------- Start ----------
   loadMine(fresh0);
+  cityLoad();
   ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
   if (resized) setTimeout(() => toast('Die Minen sind jetzt größer – deine Insel wurde neu erschaffen. Ab jetzt bleibt jede Mine dauerhaft gespeichert.', 'gem'), 600);
   if (refund) setTimeout(() => toast(`Alte Spezial-Bomben erstattet: +${fmtN(refund)} Münzen – neue gibt es im Arsenal!`, 'bag'), 400);
@@ -2845,7 +3158,7 @@ export function erzbomber(fx, player) {
   if (S.story.q.length) setTimeout(() => storyNotify('Story', S.story.q[0].startsWith('joel') ? 'Joel möchte mit dir reden' : 'Mister X möchte mit dir reden', S.story.q[0].startsWith('joel') ? 'joel' : 'x'), 1500);   // offene Gespräche nach dem Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
