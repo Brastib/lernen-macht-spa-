@@ -111,7 +111,7 @@ const upCost = (u, l) => nice(u.cost ? u.cost(l) : u.base * Math.pow(u.g, l));
 const upOpen = (u, unl) => !u.mine || unl.includes(u.mine);   // Zonen-Upgrade erst in seiner Mine kaufbar
 // Verbrauchs-Power-ups (Stückzahl im Lager)
 const PWS = [
-  { k: 'regen', c: '#4fb3ff', cd: 75, n: 'Bombenhagel', d: '6 Kopien deiner ausgerüsteten Bombe fallen rund um dein Ziel.', cost: 300, key: 'Q', aim: true },
+  { k: 'regen', c: '#4fb3ff', cd: 75, n: 'Bombenhagel', d: 'Mehrere Kopien deiner ausgerüsteten Bombe fallen rund um dein Ziel (6 Stück, bei Spezialbomben weniger).', cost: 300, key: 'Q', aim: true },
   { k: 'radar', c: '#2ee6a8', cd: 45, n: 'Erz-Radar', d: '20 s lang alle Erze der ganzen Mine sehen – ideal für die letzten Erze.', cost: 200, key: 'W' },
   { k: 'rush', c: '#ffc93d', cd: 90, n: 'Erzrausch', d: '30 s lang zählt jedes Erz doppelt.', cost: 500, key: 'E' },
 ];
@@ -129,6 +129,36 @@ const BOMBS = [
     sp: { n: 'Brenndauer', d: 'Das Feuer brennt länger und kommt tiefer.', ic: 'flame', max: 5, val: (l) => 4 + l, fmt: (v) => v + ' s' } },
   { k: 'mega', n: 'Große Bombe', d: 'Riesiger Krater mit Druckwelle. Sprengt hartes Gestein besonders gut.', unlock: 70000, mine: 3, r: 1.9, dm: 2.2, mag: 1, rel: 9, col: '#ffd23a',
     sp: { n: 'Felsbrecher', d: 'Mehr Schaden gegen hartes Gestein.', ic: 'pick', max: 5, val: (l) => 1.3 + l * 0.2, fmt: (v) => '×' + v.toFixed(1).replace('.', ',') } },
+  // ab 2.93: Spezialbomben ohne normale Explosion – eigene Mechanik (R.fx) und eigene Upgrade-Bäume (ups). dm = Grundkraft gegen hartes Gestein.
+  { k: 'quake', n: 'Seismische Bombe', d: 'Löst eine Erdbebenwelle aus, die sich waagerecht durch deine aktuelle Ebene frisst.', unlock: 150000, mine: 3, dm: 1.5, mag: 1, rel: 7, col: '#e0a050', hagel: 3, mech: true,
+    ups: [
+      { k: 'range', s: 'Reichweite', n: 'Wellenreichweite', d: 'Wie weit die Welle läuft.', ic: 'wave', max: 6, val: (l) => 10 + l * 2.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
+      { k: 'width', s: 'Breite', n: 'Wellenbreite', d: 'Wie viele Ebenen die Welle auf einmal abträgt.', ic: 'layers', max: 4, val: (l) => 2 + l, fmt: (v) => v + ' Ebenen' },
+      { k: 'speed', s: 'Tempo', n: 'Ausbreitungsgeschwindigkeit', d: 'Wie schnell sich die Welle ausbreitet.', ic: 'up', max: 5, val: (l) => 6 + l * 2.5, fmt: (v) => v + ' Blöcke/s' },
+      { k: 'cap', s: 'Kapazität', n: 'Abbaukapazität', d: 'Wie viele Blöcke eine Welle höchstens abbaut.', ic: 'stack', max: 6, val: (l) => 180 + l * 80, fmt: (v) => v + ' Blöcke' }] },
+  { k: 'laser', n: 'Laserschneidbombe', d: 'Schneidet mit Laserstrahlen ganze Reihen und Spalten sauber aus dem Gelände – präzise, ohne Explosion.', unlock: 500000, mine: 4, dm: 2.4, mag: 1, rel: 5.2, col: '#ff3b5c', hagel: 3, mech: true,
+    ups: [
+      { k: 'cnt', s: 'Laser', n: 'Anzahl der Laser', d: 'Mehr Laserlinien pro Bombe (Kreuz, dann parallele Schnitte).', ic: 'target', max: 4, val: (l) => 2 + l, fmt: (v) => v + ' Laser' },
+      { k: 'len', s: 'Länge', n: 'Schnittlänge', d: 'Wie weit jeder Laser in beide Richtungen schneidet.', ic: 'ring', max: 6, val: (l) => 8 + l * 2.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
+      { k: 'extra', s: 'Extra', n: 'Zusätzliche Schnitte', d: 'Jeder Laser schneidet danach noch einmal zwei Ebenen tiefer.', ic: 'layers', max: 3, val: (l) => l, fmt: (v) => '+' + v + (v === 1 ? ' Schnitt' : ' Schnitte') },
+      { k: 'speed', s: 'Tempo', n: 'Schnittgeschwindigkeit', d: 'Wie schnell die Laser schneiden.', ic: 'up', max: 5, val: (l) => 7 + l * 4, fmt: (v) => v + ' Blöcke/s' }] },
+  { k: 'recy', n: 'Recyclingbombe', d: 'Markiert Blöcke – Erze zuerst – und lässt sie von Nanopartikeln Stück für Stück zerlegen. Alles landet automatisch im Rucksack.', unlock: 2000000, mine: 5, dm: 1.6, mag: 1, rel: 7, col: '#2ee6c8', hagel: 2, mech: true,
+    ups: [
+      { k: 'cnt', s: 'Markiert', n: 'Markierte Blöcke', d: 'Wie viele Blöcke pro Bombe markiert werden.', ic: 'stack', max: 6, val: (l) => 60 + l * 35, fmt: (v) => v + ' Blöcke' },
+      { k: 'speed', s: 'Tempo', n: 'Abbaugeschwindigkeit', d: 'Wie schnell die Nanopartikel zerlegen.', ic: 'reload', max: 5, val: (l) => 14 + l * 7, fmt: (v) => v + ' Blöcke/s' },
+      { k: 'rad', s: 'Radius', n: 'Markierungsradius', d: 'Wie weit um den Einschlag markiert wird.', ic: 'ring', max: 5, val: (l) => 5 + l * 0.8, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+      { k: 'cap', s: 'Härte', n: 'Maximale Abbaukapazität', d: 'Wie hartes Gestein die Nanopartikel noch zerlegen können.', ic: 'pick', max: 6, val: (l) => 1 + l * 0.35, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') }] },
+  { k: 'bh', n: 'Black Hole', d: 'Erzeugt ein kleines schwarzes Loch, das umliegende Blöcke immer schneller ansaugt und verschlingt. Die mächtigste Bombe im Spiel. Goldener Skin: das White Hole, das alles wegstößt.', unlock: 8000000, mine: 6, dm: 2.8, mag: 1, rel: 8, col: '#b26bff', hagel: 2, mech: true,
+    ups: [
+      { k: 'rad', s: 'Radius', n: 'Gravitationsradius', d: 'Wie weit das schwarze Loch Blöcke ansaugt.', ic: 'ring', max: 5, val: (l) => 6.5 + l * 1, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+      { k: 'pull', s: 'Sog', n: 'Anziehungskraft', d: 'Saugt schneller und reißt auch härteres Gestein heraus.', ic: 'blast', max: 6, val: (l) => 1 + l * 0.25, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
+      { k: 'dur', s: 'Dauer', n: 'Dauer des schwarzen Lochs', d: 'Wie lange das schwarze Loch bestehen bleibt.', ic: 'reload', max: 5, val: (l) => 3.5 + l * 0.8, fmt: (v) => v.toFixed(1).replace('.', ',') + ' s' },
+      { k: 'max', s: 'Maximum', n: 'Maximal eingesogene Blöcke', d: 'Wie viele Blöcke ein schwarzes Loch höchstens verschlingt.', ic: 'stack', max: 6, val: (l) => 380 + l * 160, fmt: (v) => v + ' Blöcke' }] },
+];
+// Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
+const UPDATES = [
+  { id: 'bomben-1', ver: '2.93', title: 'BOMBEN-UPDATE', sub: 'Vier neue Bomben mit ganz eigenen Abbau-Mechaniken', hero: { bomb: 'bh', tag: 'Highlight' },
+    items: [{ bomb: 'quake' }, { bomb: 'laser' }, { bomb: 'recy' }], foot: 'Die neuen Bomben schaltest du im Shop unter „Bomben“ frei, sobald du die passende Mine erreicht hast. Jede hat eigene Upgrades.' },
 ];
 const BOMBK = Object.fromEntries(BOMBS.map((b) => [b.k, b]));
 const OLDB = { cluster: 'scatter', dyn: 'mega', atom: 'mega', seeker: 'drill' };   // ab 2.91 zusammengelegt
@@ -166,7 +196,7 @@ const ACH = [
   ['hit30', 'Goldader', 'Sammle 30 Erze mit einer einzigen Explosion.', (S) => [S.st.bestHit || 0, 30], 250],
   ['bottom', 'Bis zum Grund', 'Sprenge einen Block direkt über dem Grundfels.', (S) => [S.st.bottom || 0, 1], 50],
   ['bombs5', 'Arsenal', 'Schalte 3 Bombenarten frei.', (S) => [nB(S), 3], 150],
-  ['bombs9', 'Waffenkammer', 'Schalte alle 5 Bombenarten frei.', (S) => [nB(S), 5], 4000],
+  ['bombs9', 'Waffenkammer', 'Schalte alle Bombenarten frei.', (S) => [nB(S), BOMBS.length], 4000],
   ['blvl5', 'Meisterbombe', 'Bringe die Sprengkraft einer Bombe auf Stufe 20.', (S) => [Math.max(...BOMBS.map((b) => ((S.bup || {})[b.k] || {}).dmg || 0)), 20], 400],
   ['mine3', 'Weltenbummler', 'Schalte 3 Minen frei.', (S) => [S.unl.length, 3], 100],
   ['mine6', 'Entdecker', 'Schalte 6 Minen frei.', (S) => [S.unl.length, 6], 2500],
@@ -216,6 +246,11 @@ function bombSvg(k, gold) {
     + `<rect x="18" y="29" width="26" height="5" fill="#2b1a12"/><rect x="18" y="46" width="26" height="5" fill="#2b1a12"/><rect x="21" y="24" width="3.5" height="30" rx="1.7" fill="#fff" opacity=".3"/>`
     + `<path d="M31 35l4 7h-8z" fill="#ffcf3a" stroke="#2b1a12" stroke-width="1"/><rect x="25" y="17" width="12" height="6" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/>`
     + `<path d="M31 18c-9-5-4-12-1-16 1 5 8 6 7 12 3-2 4-6 3-8 5 5 4 12-2 14z" fill="#ff7a1a"/><path d="M31.5 17c-4-3-2-7 0-9 1 3 5 4 4 8z" fill="#ffe27a"/>`;
+  else if (k === 'quake') g = shadow(32, 20) + sphere(32, 32, 18) + `<path d="M8 52l7-6 6 6 6-6 6 6 6-6 6 6 6-6 5 4" fill="none" stroke="${c}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 32h8l3-7 4 14 4-12 3 5h14" fill="none" stroke="${gold ? '#fff3b0' : '#ffe0a8'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` + fuse(32, 14)
+  else if (k === 'laser') g = shadow(32, 16) + `<path d="M4 34h56" stroke="${c}" stroke-width="2.4" opacity=".8"/><path d="M32 4v56" stroke="${c}" stroke-width="2.4" opacity=".8"/><rect x="18" y="20" width="28" height="28" rx="8" fill="url(#${id}M)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/><circle cx="32" cy="34" r="7.5" fill="#1a0a10" stroke="${c}" stroke-width="2.2"/><circle cx="32" cy="34" r="3.3" fill="${gold ? '#fff3b0' : '#ffd0da'}"/><circle cx="32" cy="34" r="10" fill="url(#${id}G)"/>`
+  else if (k === 'recy') g = shadow(32, 18) + `<path d="M32 12l18 10v20L32 52 14 42V22z" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.5" stroke-linejoin="round"/><g fill="none" stroke="${gold ? '#5c3a00' : '#063a33'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M26 27l6-5 6 5"/><path d="M40 33l-1 8-8 1"/><path d="M24 41l-2-8 4-3"/></g>` + [[10, 14], [54, 16], [56, 46], [9, 48]].map(([x, y]) => `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="${c}"/>`).join('')
+  else if (k === 'bh' && gold) g = `<circle cx="32" cy="32" r="28" fill="url(#${id}G)"/><ellipse cx="32" cy="33" rx="27" ry="8" fill="none" stroke="#bfe0ff" stroke-width="3.2"/><circle cx="32" cy="32" r="13" fill="#fff" stroke="#ffe27a" stroke-width="2"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="1.4" opacity=".6"/><path d="M5 33a27 8 0 0 0 54 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i * 0.785; return `<path d="M${32 + Math.cos(a) * 19} ${32 + Math.sin(a) * 19}L${32 + Math.cos(a) * 27} ${32 + Math.sin(a) * 27}" stroke="#ffe27a" stroke-width="2" stroke-linecap="round"/>`; }).join('')
+  else if (k === 'bh') g = `<circle cx="32" cy="32" r="28" fill="url(#${id}G)"/><ellipse cx="32" cy="33" rx="27" ry="8" fill="none" stroke="${gold ? '#ffe27a' : '#ffb04a'}" stroke-width="3.2" opacity=".9"/><circle cx="32" cy="32" r="13" fill="#000" stroke="${gold ? '#fff3b0' : '#ffd79a'}" stroke-width="1.8"/><path d="M5 33a27 8 0 0 0 54 0" fill="none" stroke="${gold ? '#fff3b0' : '#ffe0b0'}" stroke-width="3.6" stroke-linecap="round"/><path d="M19 26a14 5 0 0 1 26 0" fill="none" stroke="${gold ? '#ffe27a' : '#ff9a3c'}" stroke-width="1.8" opacity=".85"/>`
   else if (k === 'mega') g = shadow(31, 22) + sphere(31, 36, 22) + fuse(31, 14, 1.1)
     + `<path d="M31 29.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z" fill="url(#${id}C)" stroke="rgba(0,0,0,.4)" stroke-width=".8"/>`
     + [0, 1, 2, 3, 4, 5, 6].map((i) => `<circle cx="${12 + i * 6.3}" cy="${40.5 + Math.sin(i / 6 * Math.PI) * 2.6}" r="1.2" fill="#fff3c4"/>`).join('');
@@ -229,6 +264,7 @@ function bombSvg(k, gold) {
 }
 const UIS = {
   flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.6-8.3.8 1.6 1.8 2.6 3 3.1-.2-2.7.8-5.3 2.9-7.6.4 3.3 1.8 5.3 3.4 7.4 1 1.4 1.6 3 1.6 5 0 3.8-2.7 6.6-6.5 6.6z"/><path d="M12 21c-1.7 0-2.8-1.2-2.8-2.8 0-1.6 1.2-2.6 2.8-4.4 1.6 1.8 2.8 2.8 2.8 4.4 0 1.6-1.1 2.8-2.8 2.8z"/>',
+  news: '<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18v3H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-6-4-6-1.5 0 1.6 3 1.5 6 1.5zM12 7.5c1.5-3.5 6-4 6-1.5 0 1.6-3 1.5-6 1.5z"/>',
   wrench: '<path d="M14.7 6.3a4.2 4.2 0 0 0 5.6 5.6l-8.6 8.6a2.3 2.3 0 0 1-3.3-3.3z"/><path d="M14.7 6.3a4.2 4.2 0 0 1 5-2.7l-2.6 2.6.5 2.2 2.2.5 2.6-2.6a4.2 4.2 0 0 1-2.7 5"/>',
   help: '<path d="M9.2 9.2a3 3 0 1 1 4.2 2.8c-.9.4-1.4 1.1-1.4 2v.8"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/><circle cx="12" cy="12" r="9.2"/>',
   snd: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
@@ -398,6 +434,39 @@ function css() {
   .eb-item.eb-spc { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
   .eb-uphd .eb-btn { margin-top:4px; }
   .eb-big.eb-rew { flex-wrap:wrap; } .eb-big.eb-rew b { font-size:16px; } .eb-rew small { flex-basis:100%; margin-left:0; }
+  /* Black Hole: Bildschirm-Linse über dem 3D-Bild */
+  .eb-bh { position:absolute; left:0; top:0; pointer-events:none; z-index:1; will-change:transform; }
+  .eb-bh > i { position:absolute; border-radius:50%; display:block; }
+  .eb-bhl { inset:0; -webkit-backdrop-filter:blur(2.4px) saturate(1.9) brightness(.86) hue-rotate(-12deg); backdrop-filter:blur(2.4px) saturate(1.9) brightness(.86) hue-rotate(-12deg); -webkit-mask:radial-gradient(circle, transparent 23%, #000 31%, #000 52%, transparent 70%); mask:radial-gradient(circle, transparent 23%, #000 31%, #000 52%, transparent 70%); animation:ebbhw 1.4s ease-in-out infinite; }
+  .eb-bhd { inset:20%; background:conic-gradient(from 0deg, rgba(255,150,60,0), rgba(255,214,150,.85) 12%, rgba(255,120,40,.05) 32%, rgba(255,230,180,.7) 52%, rgba(200,90,255,.05) 72%, rgba(255,190,110,.8) 90%, rgba(255,150,60,0)); -webkit-mask:radial-gradient(circle, transparent 40%, #000 45%, #000 60%, transparent 71%); mask:radial-gradient(circle, transparent 40%, #000 45%, #000 60%, transparent 71%); filter:blur(1.2px); mix-blend-mode:screen; animation:ebbhspin .9s linear infinite; }
+  .eb-bhc { inset:38%; background:radial-gradient(circle, #000 64%, #08040e 70%, rgba(0,0,0,0) 74%); box-shadow:0 0 0 1.5px rgba(255,222,170,.95), 0 0 12px 3px rgba(255,160,70,.65), 0 0 34px 10px rgba(150,80,255,.35), inset 0 0 10px #000; }
+  .eb-bh.white .eb-bhc { background:radial-gradient(circle, #fff 35%, #e8f4ff 55%, rgba(190,225,255,.6) 68%, rgba(255,255,255,0) 74%); box-shadow:0 0 0 1.5px #fff, 0 0 18px 6px rgba(200,230,255,.9), 0 0 50px 16px rgba(120,170,255,.5); }
+  .eb-bh.white .eb-bhd { background:conic-gradient(from 0deg, rgba(160,200,255,0), rgba(255,255,255,.9) 12%, rgba(140,190,255,.05) 32%, rgba(220,240,255,.75) 52%, rgba(120,160,255,.05) 72%, rgba(255,255,255,.85) 90%, rgba(160,200,255,0)); animation-direction:reverse; }
+  .eb-bh.white .eb-bhl { -webkit-backdrop-filter:blur(2.4px) brightness(1.35) saturate(.6); backdrop-filter:blur(2.4px) brightness(1.35) saturate(.6); }
+  @keyframes ebbhspin { to { transform:rotate(360deg); } }
+  @keyframes ebbhw { 50% { transform:scale(1.05) rotate(6deg); } }
+  .eb-bh.born .eb-bhc { animation:ebbhborn .7s ease-out; } @keyframes ebbhborn { 0% { box-shadow:0 0 0 2px #fff, 0 0 60px 30px rgba(220,180,255,.9); } }
+  .eb-bh.die { animation:ebbhdie .6s ease-in forwards; } @keyframes ebbhdie { 0% { filter:brightness(1); } 55% { filter:brightness(3); transform-origin:center; } 100% { opacity:0; filter:brightness(4); } }
+  /* Update-Ankündigung */
+  .eb-updt { position:absolute; left:50%; top:132px; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 10px; border-radius:18px; max-width:calc(100% - 24px); box-sizing:border-box; animation:ebupin .5s cubic-bezier(.2,1.4,.4,1); box-shadow:0 0 0 1px rgba(178,107,255,.55), 0 10px 30px rgba(0,0,0,.4), 0 0 30px rgba(178,107,255,.25); }
+  .eb-updt.out { animation:ebupout .35s forwards; } @keyframes ebupin { from { opacity:0; transform:translate(-50%,-14px) scale(.96); } } @keyframes ebupout { to { opacity:0; transform:translate(-50%,-10px); } }
+  .eb-updt .ic { width:46px; height:46px; flex:none; border-radius:13px; background:radial-gradient(circle at 50% 50%, #2a1446, #0b0614); display:grid; place-items:center; } .eb-updt .ic .eb-bic { width:40px; height:40px; }
+  .eb-updt small { display:block; font:850 11px var(--font); letter-spacing:1px; color:#c9a2ff; } .eb-updt b { display:block; font:900 16px var(--font); letter-spacing:.5px; }
+  .eb-updt .eb-btn { height:44px; padding:0 14px; white-space:nowrap; } .eb-updx { border:0; background:transparent; color:#fff; opacity:.6; width:44px; height:44px; cursor:pointer; font:700 18px var(--font); }
+  .eb-upd { width:min(760px,100%); max-height:calc(100% - 24px); overflow:auto; padding:0 !important; }
+  .eb-uph { position:relative; padding:22px 22px 18px; background:radial-gradient(120% 140% at 85% 0%, rgba(178,107,255,.45), transparent 55%), radial-gradient(90% 120% at 0% 100%, rgba(255,140,60,.25), transparent 60%), #120c1f; border-radius:22px 22px 0 0; overflow:hidden; }
+  .eb-uph small { font:850 12px var(--font); letter-spacing:1.4px; color:#d9bfff; } .eb-uph h2 { margin:4px 0 4px; font:950 34px/1 var(--font); letter-spacing:1px; background:linear-gradient(90deg,#fff,#e2c9ff 60%,#ffb36b); -webkit-background-clip:text; background-clip:text; color:transparent; } .eb-uph p { margin:0; opacity:.8; font:600 14.5px var(--font); }
+  .eb-upx { position:absolute; right:14px; top:14px; }
+  .eb-uphero { display:flex; gap:18px; align-items:center; margin:14px 16px 6px; padding:16px; border-radius:18px; background:linear-gradient(135deg, rgba(178,107,255,.18), rgba(255,140,60,.1)); box-shadow:inset 0 0 0 1px rgba(178,107,255,.45); }
+  .eb-upviz { position:relative; width:120px; height:120px; flex:none; border-radius:50%; background:radial-gradient(circle, #000 25%, transparent 26%), conic-gradient(from 0deg, transparent, rgba(255,214,150,.9) 12%, transparent 30%, rgba(255,180,90,.75) 55%, transparent 72%, rgba(200,120,255,.8) 90%, transparent); animation:ebbhspin 2.4s linear infinite; box-shadow:0 0 40px rgba(178,107,255,.45); }
+  .eb-upviz::after { content:''; position:absolute; inset:36%; border-radius:50%; background:#000; box-shadow:0 0 0 2px rgba(255,222,170,.95), 0 0 18px 4px rgba(255,160,70,.7); }
+  .eb-uphero h3 { margin:6px 0 4px; font:900 22px var(--font); } .eb-uphero p { margin:0 0 6px; opacity:.82; font:500 14px/1.45 var(--font); }
+  .eb-chipx { display:inline-block; padding:3px 9px; border-radius:20px; font:850 11px var(--font); letter-spacing:.8px; background:linear-gradient(90deg,#b26bff,#ff8a3c); color:#fff; }
+  .eb-upgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; padding:8px 16px 4px; }
+  .eb-upit { padding:12px; border-radius:16px; background:rgba(255,255,255,.05); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+  .eb-upit .eb-bic { width:46px; height:46px; } .eb-upit h4 { margin:6px 0 3px; font:850 15.5px var(--font); color:var(--c); } .eb-upit p { margin:0; font:500 13px/1.4 var(--font); opacity:.78; } .eb-upit small, .eb-uphero small.m { display:block; margin-top:6px; font:700 11.5px var(--font); opacity:.55; }
+  .eb-upf { padding:10px 18px 18px; display:flex; flex-direction:column; gap:12px; } .eb-upf p { margin:0; font:500 13px/1.45 var(--font); opacity:.65; }
+  .eb.mobile .eb-updt { top:176px; } .eb.mobile .eb-uphero { flex-direction:column; text-align:center; } .eb.mobile .eb-uph h2 { font-size:28px; } .eb.mobile .eb-upd { max-height:100%; border-radius:0; }
   .eb-slot.ready { animation:ebready .45s ease-out; } @keyframes ebready { 40% { transform:translateY(-3px) scale(1.12); } }
   /* Power-ups unten rechts */
   .eb-pw { position:absolute; right:14px; bottom:14px; display:flex; flex-direction:column; gap:8px; padding:8px; }
@@ -687,6 +756,8 @@ export function erzbomber(fx, player) {
   const UB = (k, u) => UPK[u].val(bLv(k, u));   // Wert eines Bomben-Upgrades für Bombe k
   const SP = (k) => BOMBK[k].sp.val(bLv(k, 'sp'));   // Wert des Spezial-Upgrades (Teilbomben, Bohrtiefe, …)
   const magOf = (k) => BTR.mag.val(bLv(k, 'mag'), BOMBK[k]);
+  const UX = (k, id) => BOMBK[k].ups.find((q) => q.k === id).val(bLv(k, id));   // Upgrade-Wert einer Spezialbombe
+  const mechPow = (k) => { const bd = BOMBK[k]; let n = 0; for (const u of bd.ups) n += bLv(k, u.k); return UPK.dmg.val(bBase(k) + n * 1.2) * bd.dm; };   // Kraft gegen hartes Gestein
   const relOf = (k) => BTR.rel.val(bLv(k, 'rel'), BOMBK[k]) * (1 - U('eff'));
   let mine = MINES[S.mine] || MINES[0];
 
@@ -1173,7 +1244,7 @@ export function erzbomber(fx, player) {
   }
 
   // ---------- Laufzeit ----------
-  Object.assign(R, { rr: 0, bt: [], goldNext: null, achQ: [], cd: {}, burns: [], xq: [], xTotal: 0, xDone: 0, xLoad: 0, uiDirty: false, shake: 0, ammo: {}, relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
+  Object.assign(R, { rr: 0, bt: [], goldNext: null, achQ: [], cd: {}, burns: [], fx: [], xq: [], xTotal: 0, xDone: 0, xLoad: 0, uiDirty: false, shake: 0, ammo: {}, relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
 
   // ---------- Ton ----------
   let AC = null, master = null, nbuf = null;
@@ -1258,6 +1329,7 @@ export function erzbomber(fx, player) {
   }
   function ringRadius(k) {
     if (k === 'regen') return 9.5;
+    if (BOMBK[k] && BOMBK[k].mech) return k === 'quake' ? UX(k, 'range') : k === 'laser' ? UX(k, 'len') : UX(k, 'rad');
     const r = bombParams(k)[0];
     return k === 'scatter' ? UB('scatter', 'rad') * 2.4 : k === 'napalm' ? r * 1.2 : r;
   }
@@ -1275,9 +1347,9 @@ export function erzbomber(fx, player) {
       if ((S.pw[a] || 0) <= 0) { R.armed = null; ui.pw(); return; }
       S.pw[a]--; R.armed = null; pwStart(a);
       if (a === 'regen') {   // Bombenhagel: Kopien der ausgerüsteten Bombe (ohne Volltreffer/Kettenreaktion)
-        const k = S.sel; S.st.bombs += 6;
-        for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283 + Math.random() * 0.5, rr = 3 + Math.random() * 5.5; spawnBomb(k, Math.max(0, Math.min(W - 1, Math.round(hit.x + Math.cos(an) * rr))), Math.max(0, Math.min(D - 1, Math.round(hit.z + Math.sin(an) * rr))), 0.15 + i * 0.22, true); }
-        toast(`Bombenhagel: 6× ${BOMBK[k].n}!`, 'regen');
+        const k = S.sel, nh = BOMBK[k].hagel || 6; S.st.bombs += nh;
+        for (let i = 0; i < nh; i++) { const an = i / nh * 6.283 + Math.random() * 0.5, rr = 3 + Math.random() * 5.5; spawnBomb(k, Math.max(0, Math.min(W - 1, Math.round(hit.x + Math.cos(an) * rr))), Math.max(0, Math.min(D - 1, Math.round(hit.z + Math.sin(an) * rr))), 0.15 + i * 0.22, true); }
+        toast(`Bombenhagel: ${nh}× ${BOMBK[k].n}!`, 'regen');
       }
       ui.pw(); return;
     }
@@ -1454,6 +1526,7 @@ export function erzbomber(fx, player) {
     return false;
   }
   function impact(b) {
+    if (BOMBK[b.type] && BOMBK[b.type].mech) { mechStart(b); return; }
     const [rr, dd, sy] = bombParams(b.type, b.mul || 1);
     if (b.type === 'napalm') {
       explode(b.x, b.y, b.z, rr * 0.7, dd * 1.6, undefined, 1, b.sub ? 0.5 : 0, 'napalm');
@@ -1466,6 +1539,215 @@ export function erzbomber(fx, player) {
     // Teilbomben (Splitter, 6 von 7 Streu-Splittern) lösen keine Volltreffer/Kettenreaktion/Nachbeben aus – sonst
     // würfelte die Streubombe 7× pro Wurf und brachte auf Stufe 5 ein Vielfaches anderer Bomben (Ursache Geld-Exploit).
     explode(b.x, b.y - U('deep'), b.z, rr, dd, undefined, sy, b.sub ? 0.5 : 0, b.type);
+  }
+  // ---------- Spezialbomben (ab 2.93): Seismik, Laser, Recycling, Black Hole ----------
+  // Keine normale Explosion: jede hat einen eigenen Ablauf in R.fx. Abgebaut wird nur auf und unter der Ebene des Einschlags
+  // (yMax), Ressourcen laufen wie überall über removeBlock – jeder Block zählt genau einmal.
+  function mechHit(i, x, y, z, dmg, agg, src, deb) {
+    const t = T[i]; if (!t || t === BED) return 0;
+    const B = BL[t], m = B.ore || t === CHEST ? U('orebrk') : B.hp <= 2 ? U('soft') : 1;
+    HP[i] -= dmg * m;
+    if (HP[i] <= 0) { removeBlock(i, x, y, z, agg, deb, src); R.uiDirty = true; return 1; }
+    markDirty(x, y, z); return 0;
+  }
+  const blkCol = (t) => { const c = BL[t].c; return [c[0] / 255, c[1] / 255, c[2] / 255]; };
+  const aggSum = (a) => { let n = 0; for (const k in a) n += a[k]; return n; };
+  function mechStart(b) {
+    const k = b.type, cx = Math.floor(b.x), cz = Math.floor(b.z);
+    const cut = b.cut === undefined ? CUT : b.cut, lvl = cut < H;
+    const yMax = lvl ? Math.min(H - 2, cut) : H - 2;   // Ebenen-Ansicht: darüber (andere Ebenen) wird nichts abgebaut
+    let iy = Math.min(yMax, Math.floor(b.y)); while (iy > 1 && !solid(cx, iy, cz)) iy--;
+    const f = { k, x: b.x, z: b.z, cx, cz, iy, yMax, lvl, t: 0, agg: {}, n: 0, pw: mechPow(k) };
+    const white = k === 'bh' && isGold('bh');   // goldener Skin des Black Holes = White Hole: stößt alles weg
+    if (isGold(k) && !white) goldSparkle(b.x, iy + 1, b.z, 3, 0);
+    if (k === 'quake') {
+      Object.assign(f, { r: 0, R: UX(k, 'range'), v: UX(k, 'speed'), ly: UX(k, 'width'), cap: UX(k, 'cap') });
+      sTone(55, 1.4, 'sawtooth', 0.12, 0, 30); sTone(90, 0.5, 'square', 0.06); R.shake = Math.max(R.shake, 0.5);
+      R.fl.push({ x: b.x, y: iy + 1, z: b.z, r: 6, i: 0.6 }); if (R.fl.length > 4) R.fl.shift();
+    } else if (k === 'laser') {
+      const cnt = UX(k, 'cnt'); f.len = UX(k, 'len'); f.passes = 1 + UX(k, 'extra'); f.sp = UX(k, 'speed'); f.L = [];
+      for (let i = 0; i < cnt; i++) f.L.push({ axis: i % 2, off: i < 2 ? 0 : i < 4 ? 3 : -3, delay: 0.25 + i * 0.28, p: 0, c: 0, pass: 0, done: false });
+      sTone(1400, 0.25, 'sine', 0.05, 0, 2200);
+    } else if (k === 'recy') {
+      const rad = UX(k, 'rad'), hard = f.pw * UX(k, 'cap'), cy = iy + 0.5, list = [];
+      for (let y = Math.max(1, Math.floor(cy - rad)); y <= Math.min(yMax, Math.ceil(cy + rad)); y++) for (let z = Math.max(0, cz - Math.ceil(rad)); z <= Math.min(D - 1, cz + Math.ceil(rad)); z++) for (let x = Math.max(0, cx - Math.ceil(rad)); x <= Math.min(W - 1, cx + Math.ceil(rad)); x++) {
+        const dx = x - cx, dy = (y + 0.5 - cy) * 1.15, dz = z - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > rad) continue;
+        const i = idx(x, y, z), t = T[i]; if (!t || t === BED) continue;
+        const B = BL[t], m = B.ore || t === CHEST ? U('orebrk') : B.hp <= 2 ? U('soft') : 1;
+        if (HP[i] > hard * m) continue;   // zu hart für die Nanopartikel
+        list.push({ i, x, y, z, d, ore: B.ore || t === CHEST ? 0 : 1 });
+      }
+      list.sort((a, c) => a.ore - c.ore || a.d - c.d);   // Erze zuerst, dann von innen nach außen
+      f.list = list.slice(0, UX(k, 'cnt')).sort((a, c) => a.d - c.d); f.q = 0; f.acc = 0; f.sp = UX(k, 'speed'); f.rad = rad;
+      sTone(660, 0.3, 'triangle', 0.06); sTone(990, 0.3, 'triangle', 0.05, 0.12);
+    } else if (k === 'bh') {
+      Object.assign(f, { cy: iy + 0.8, R: UX(k, 'rad'), pull: UX(k, 'pull'), dur: UX(k, 'dur'), max: UX(k, 'max'), fly: [], scan: 0, cur: 0, cs: 0 });
+      f.hard = f.pw * f.pull;
+      f.white = white;
+      f.el = h('div.eb-bh.born' + (white ? '.white' : ''), null, h('i.eb-bhl'), h('i.eb-bhd'), h('i.eb-bhc')); root.append(f.el);
+      sTone(70, 2.5, 'sine', 0.2, 0, 34); sTone(140, 1.2, 'sawtooth', 0.05, 0.1, 60);
+    }
+    R.fx.push(f); if (R.fx.length > 10) mechEnd(R.fx.shift());
+    S.st.mech = (S.st.mech || 0) + 1;
+  }
+  function mechEnd(f) {
+    if (f.k === 'bh') {
+      for (const v of f.fly) part({ k: 5, x: f.x, y: f.cy, z: f.z, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.5) * 9, vz: (Math.random() - 0.5) * 9, s: 0.12, c: v.c, e: 1, life: 0.6, t: 0, rot: 0, rs: 4, ph: 0 });
+      f.fly = [];
+      if (f.el) { const el = f.el; el.classList.add('die'); setTimeout(() => el.remove(), 650); f.el = null; }
+      R.fl.push({ x: f.x, y: f.cy, z: f.z, r: f.R * 3, i: 2.2 }); if (R.fl.length > 4) R.fl.shift();
+      R.shake = Math.max(R.shake, 1.1); sBoom(7); sTone(40, 0.9, 'sine', 0.2, 0, 120);
+      for (let i = 0; i < 40 * fxScale(); i++) { const a = Math.random() * 6.283, e = Math.random() * 6.283; part({ k: 5, x: f.x, y: f.cy, z: f.z, vx: Math.cos(a) * Math.cos(e) * 10, vy: Math.sin(e) * 6, vz: Math.sin(a) * Math.cos(e) * 10, s: 0.12, c: f.white ? (Math.random() < 0.5 ? [1, 1, 1] : [0.6, 0.8, 1]) : Math.random() < 0.5 ? [0.75, 0.5, 1] : [1, 0.8, 0.5], e: 1, life: 0.9, t: 0, rot: 0, rs: 4, ph: Math.random() * 6 }); }
+    }
+    const hit = aggSum(f.agg);
+    if (hit) { showAgg(f.agg, f.x, (f.cy || f.iy) + 2.5, f.z); if (hit > (S.st.bestHit || 0)) S.st.bestHit = hit; if (S.cust.length) chal('hit', hit); }
+    if (R.goldNext === f.k) midasMoment(f.x, f.iy, f.z, f.k === 'quake' ? 4 : f.k === 'bh' ? f.R * 0.8 : 3.5, 1);
+    R.uiDirty = true;
+  }
+  function mechClear() { for (const f of R.fx) if (f.el) f.el.remove(); R.fx = []; }
+  function bhRadius(f) {   // wächst, dehnt sich aus, zieht sich am Ende wieder zusammen
+    const t = f.t, g = 0.7, end = Math.max(g + 0.2, f.dur - 0.9);
+    if (t < g) return f.R * 0.35 * (t / g);
+    if (t < end) return f.R * (0.35 + 0.65 * Math.min(1, (t - g) / (f.dur * 0.45)));
+    return f.R * Math.max(0, (f.dur - t) / 0.9);
+  }
+  function mechStep(dt) {
+    for (let j = R.fx.length - 1; j >= 0; j--) {
+      const f = R.fx[j]; f.t += dt; let done = false;
+      if (f.k === 'quake') {
+        const r0 = f.r, r1 = Math.min(f.R, f.r + f.v * dt); f.r = r1;
+        const x0 = Math.max(0, Math.floor(f.x - r1)), x1 = Math.min(W - 1, Math.ceil(f.x + r1)), z0 = Math.max(0, Math.floor(f.z - r1)), z1 = Math.min(D - 1, Math.ceil(f.z + r1));
+        for (let z = z0; z <= z1 && f.n < f.cap; z++) for (let x = x0; x <= x1 && f.n < f.cap; x++) {
+          const dx = x + 0.5 - f.x, dz = z + 0.5 - f.z, d = Math.sqrt(dx * dx + dz * dz);
+          if (d < r0 || d >= r1) continue;
+          const yt = f.lvl ? f.iy : Math.max(f.iy - 6, Math.min(f.iy + 4, topAt(x, z)));   // Ebenen-Ansicht: exakt waagerecht, sonst dem Gelände folgend
+          for (let y = Math.min(yt, f.yMax); y > yt - f.ly && y > 0; y--) f.n += mechHit(idx(x, y, z), x, y, z, f.pw * (1 - d / f.R * 0.35), f.agg, 'quake', Math.random() < 0.2);
+        }
+        for (let a = 0; a < 7 * fxScale(); a++) { const an = Math.random() * 6.283, x = f.x + Math.cos(an) * f.r, z = f.z + Math.sin(an) * f.r; part({ k: 0, x, y: f.iy + 1.1, z, vx: Math.cos(an) * 2, vy: 3 + Math.random() * 4, vz: Math.sin(an) * 2, s: 0.16 + Math.random() * 0.12, c: [0.62, 0.5, 0.36], e: 0, life: 0.7, t: 0, rot: Math.random() * 6, rs: 6 }); }
+        R.shake = Math.max(R.shake, 0.25 * (1 - f.r / f.R));
+        done = f.r >= f.R || f.n >= f.cap;
+      } else if (f.k === 'laser') {
+        let all = true;
+        for (const l of f.L) {
+          if (l.done) continue; all = false;
+          if (f.t < l.delay) continue;
+          l.p = Math.min(f.len, l.p + f.sp * dt);
+          const yt = f.iy - l.pass * 2;
+          while (l.c <= l.p) {
+            for (const sg of l.c === 0 ? [1] : [1, -1]) {
+              const x = f.cx + (l.axis === 0 ? l.c * sg : l.off), z = f.cz + (l.axis === 1 ? l.c * sg : l.off);
+              for (const y of [yt, yt - 1]) if (y > 0 && y <= f.yMax && inb(x, y, z)) f.n += mechHit(idx(x, y, z), x, y, z, f.pw, f.agg, 'laser', Math.random() < 0.35);
+            }
+            l.c++;
+          }
+          if (Math.random() < 0.8 * fxScale()) for (const sg of [1, -1]) { const tx = f.cx + 0.5 + (l.axis === 0 ? l.p * sg : l.off), tz = f.cz + 0.5 + (l.axis === 1 ? l.p * sg : l.off); part({ k: 4, x: tx, y: yt + 0.5, z: tz, vx: (Math.random() - 0.5) * 7, vy: 3 + Math.random() * 5, vz: (Math.random() - 0.5) * 7, s: 0.08, c: [1, 0.85, 0.5], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 }); }
+          if (l.p >= f.len) { if (l.pass + 1 < f.passes) { l.pass++; l.p = 0; l.c = 0; l.delay = f.t + 0.15; } else l.done = true; }
+        }
+        if (Math.random() < 0.3) sTone(1800 + Math.random() * 400, 0.05, 'sine', 0.015);
+        done = all;
+      } else if (f.k === 'recy') {
+        if (f.t > 0.7) {
+          f.acc += f.sp * dt;
+          while (f.acc >= 1 && f.q < f.list.length) {
+            f.acc--; const q = f.list[f.q++], t = T[q.i]; if (!t || t === BED) continue;
+            const c = blkCol(t); removeBlock(q.i, q.x, q.y, q.z, f.agg, false, 'recy'); f.n++; R.uiDirty = true;
+            for (let a = 0; a < 4; a++) part({ k: 5, x: q.x + Math.random(), y: q.y + Math.random(), z: q.z + Math.random(), vx: (f.x - q.x) * 0.8, vy: 1.5 + Math.random() * 2, vz: (f.z - q.z) * 0.8, s: 0.09, c: a < 2 ? [0.3, 1, 0.9] : c, e: 1, life: 0.7, t: 0, rot: 0, rs: 4, ph: Math.random() * 6 });
+            f.last = q;
+          }
+          if (f.q && Math.random() < 0.25) sTone(1200 + Math.random() * 600, 0.04, 'triangle', 0.02);
+        }
+        done = f.q >= f.list.length && f.t > 0.8;
+      } else if (f.k === 'bh') {
+        f.cur = bhRadius(f); f.cs = 0.3 + 1.2 * f.cur / f.R;
+        if (f.t > 0.7 && f.t < f.dur - 0.9 && f.cy > 3) f.cy -= 0.9 * dt;   // sinkt langsam in den Boden und frisst sich nach unten
+        f.scan -= dt;
+        if (f.scan <= 0 && f.n < f.max && f.t < f.dur - 0.9 && f.cur > 0.8) {
+          f.scan = 0.07;
+          const r = f.cur, cands = [];
+          for (let y = Math.max(1, Math.floor(f.cy - r)); y <= Math.min(f.yMax, Math.ceil(f.cy + r)); y++) for (let z = Math.max(0, Math.floor(f.z - r)); z <= Math.min(D - 1, Math.ceil(f.z + r)); z++) for (let x = Math.max(0, Math.floor(f.x - r)); x <= Math.min(W - 1, Math.ceil(f.x + r)); x++) {
+            const dx = x + 0.5 - f.x, dy = y + 0.5 - f.cy, dz = z + 0.5 - f.z, d = dx * dx + dy * dy + dz * dz; if (d > r * r) continue;
+            const i = idx(x, y, z), t = T[i]; if (!t || t === BED) continue;
+            const B = BL[t], m = B.ore || t === CHEST ? U('orebrk') : B.hp <= 2 ? U('soft') : 1;
+            if (HP[i] > f.hard * m) continue;
+            cands.push([d + Math.random() * 3, i, x, y, z]);
+          }
+          cands.sort((a, c) => a[0] - c[0]);
+          const take = Math.min(cands.length, f.max - f.n, Math.ceil(160 * f.pull * 0.07));
+          for (let q = 0; q < take; q++) {
+            const [, i, x, y, z] = cands[q], c = blkCol(T[i]);
+            removeBlock(i, x, y, z, f.agg, false, 'bh'); f.n++; R.uiDirty = true;
+            if (f.fly.length < 650) { const dx = x + 0.5 - f.x, dz = z + 0.5 - f.z; f.fly.push({ x: x + 0.5, y: y + 0.5, z: z + 0.5, vx: -dz * 0.6, vy: f.white ? 4 : 1.5, vz: dx * 0.6, c, s: 0.92, r: Math.random() * 6, t: 0 }); }
+          }
+        }
+        // eingesogene Blöcke: immer schneller zum Zentrum, mit Drall, werden kleiner und verschwinden im Ereignishorizont
+        const G = 26 + 34 * f.pull;
+        for (let q = f.fly.length - 1; q >= 0; q--) {
+          const v = f.fly[q], dx = f.x - v.x, dy = f.cy - v.y, dz = f.z - v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-4;
+          if (f.white) {   // White Hole: nach außen schleudern, Blöcke zerfallen im Flug
+            const a = G * 1.4 / (d * 0.5 + 1); v.t += dt;
+            v.vx += (-dx / d * a - dz / d * a * 0.25) * dt; v.vy += (-dy / d * a + 3) * dt; v.vz += (-dz / d * a + dx / d * a * 0.25) * dt;
+            v.x += v.vx * dt; v.y += v.vy * dt; v.z += v.vz * dt; v.r += dt * 6; v.s = Math.max(0, 0.92 * (1 - v.t / 1.3));
+            if (v.t > 1.3) { f.fly[q] = f.fly[f.fly.length - 1]; f.fly.pop(); }
+            continue;
+          }
+          const a = G / (d * d * 0.25 + 1);
+          v.vx += (dx / d * a - dz / d * a * 0.35) * dt; v.vy += dy / d * a * dt; v.vz += (dz / d * a + dx / d * a * 0.35) * dt;
+          const damp = Math.pow(0.35, dt); v.vx *= damp; v.vy *= damp; v.vz *= damp;
+          v.x += v.vx * dt; v.y += v.vy * dt; v.z += v.vz * dt; v.r += dt * (4 + 12 / d);
+          v.s = Math.min(0.92, d * 0.42);
+          if (d < f.cs * 0.9 + 0.15) { f.fly[q] = f.fly[f.fly.length - 1]; f.fly.pop(); }
+        }
+        if (f.t < f.dur - 0.5) R.shake = Math.max(R.shake, 0.12 + 0.18 * f.cur / f.R);
+        done = f.t >= f.dur;
+      }
+      if (done) { R.fx.splice(j, 1); mechEnd(f); }
+    }
+  }
+  function mechDraw() {
+    const tm = R.time;
+    for (const f of R.fx) {
+      if (f.k === 'quake') {   // leuchtende Bruchkante am Wellenrand
+        const n = Math.max(12, Math.round(f.r * 6)), y = f.iy + 1.04;
+        for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = f.x + Math.cos(a) * f.r, z = f.z + Math.sin(a) * f.r; if (x < 0 || z < 0 || x >= W || z >= D) continue; const hh = 0.3 + 0.22 * Math.sin(a * 7 + tm * 20); box(x, y + hh * 0.5, z, 0.6, hh, 0.6, 1, 0.66, 0.3, 0.95, -a); box(x, y + hh + 0.18, z, 0.32, 0.32, 0.32, 0.55, 0.42, 0.3, 0, a * 3 + tm * 5); }
+      } else if (f.k === 'laser') {
+        box(f.cx + 0.5, f.iy + 2.6 + Math.sin(tm * 4) * 0.08, f.cz + 0.5, 0.9, 0.45, 0.9, 0.25, 0.27, 0.32, 0.1, -tm * 2);   // Laser-Kopf
+        box(f.cx + 0.5, f.iy + 2.42, f.cz + 0.5, 0.2, 0.08, 0.2, 1, 0.3, 0.4, 1);
+        for (const l of f.L) {
+          if (l.done || f.t < l.delay) continue;
+          const yt = f.iy - l.pass * 2, L = l.p * 2 + 0.2, ox = l.axis === 1 ? l.off : 0, oz = l.axis === 0 ? l.off : 0;
+          const fl = 0.85 + 0.15 * Math.sin(tm * 50);
+          if (l.axis === 0) box(f.cx + 0.5 + ox, yt + 0.02, f.cz + 0.5 + oz, L, 0.2 * fl, 0.2 * fl, 1, 0.16, 0.3, 1);
+          else box(f.cx + 0.5 + ox, yt + 0.02, f.cz + 0.5 + oz, 0.2 * fl, 0.2 * fl, L, 1, 0.16, 0.3, 1);
+          for (const sg of [1, -1]) { const tx = f.cx + 0.5 + (l.axis === 0 ? l.p * sg : l.off), tz = f.cz + 0.5 + (l.axis === 1 ? l.p * sg : l.off); box(tx, yt + 0.02, tz, 0.45, 0.45, 0.45, 1, 0.92, 0.85, 1, tm * 9); }
+          if (f.t - l.delay < 0.2) box(f.cx + 0.5 + ox, (f.iy + 2.4 + yt) / 2, f.cz + 0.5 + oz, 0.06, f.iy + 2.4 - yt, 0.06, 1, 0.3, 0.4, 1);
+        }
+      } else if (f.k === 'recy') {   // Drohne + markierte Blöcke + Nanostrahl
+        const dy = f.iy + 3 + Math.sin(tm * 3) * 0.15;
+        box(f.x, dy, f.z, 0.9, 0.36, 0.9, 0.82, 0.88, 0.9, 0.05, -tm * 1.5);
+        for (let a = 0; a < 4; a++) { const an = a * 1.571 + tm * 1.5; box(f.x + Math.cos(an) * 0.8, dy, f.z + Math.sin(an) * 0.8, 0.28, 0.12, 0.28, 0.18, 1, 0.85, 1); }
+        const mk = Math.min(1, f.t / 0.6) * f.rad + 0.6, pul = 0.75 + 0.25 * Math.sin(tm * 8);
+        for (let q = f.q; q < f.list.length; q++) { const o = f.list[q]; if (o.d > mk) continue; if (!T[o.i]) continue; box(o.x + 0.5, o.y + 1.03, o.z + 0.5, 0.5 * pul, 0.07, 0.5 * pul, 0.2, 1, 0.85, 1); }
+        if (f.last && f.t > 0.7 && f.q < f.list.length) { const o = f.last; for (let s2 = 1; s2 < 8; s2++) { const u = s2 / 8; box(f.x + (o.x + 0.5 - f.x) * u, dy + (o.y + 0.5 - dy) * u, f.z + (o.z + 0.5 - f.z) * u, 0.13, 0.13, 0.13, 0.3, 1, 0.9, 1); } }
+      } else if (f.k === 'bh') {
+        const k2 = f.cur / f.R;
+        if (f.cur > 0.05) {   // Akkretionsscheibe: innen heiß und schnell, außen rötlich und langsamer, leicht gekippt
+          const N = 120, cs = f.cs, tilt = 0.38, st = Math.sin(tilt), ct = Math.cos(tilt);
+          for (let i = 0; i < N; i++) {
+            const band = (i % 6) / 6, rr = cs * (1.3 + band * 1.6), sp = 3.2 / (0.6 + band), a = i / N * 6.283 * 3.7 + tm * sp;
+            const x = f.x + Math.cos(a) * rr, y = f.cy + Math.sin(a) * rr * st, z = f.z + Math.sin(a) * rr * ct;
+            const c = f.white ? (band < 0.3 ? [1, 1, 1] : band < 0.6 ? [0.75, 0.9, 1] : [0.45, 0.65, 1]) : band < 0.3 ? [1, 0.95, 0.82] : band < 0.6 ? [1, 0.7, 0.32] : [0.95, 0.35, 0.2], s = (0.13 + 0.09 * (1 - band)) * (0.6 + k2 * 0.8);
+            box(x, y, z, s * 1.8, s * 0.6, s, c[0], c[1], c[2], 1, f.white ? a : -a);
+          }
+        }
+        for (const v of f.fly) { const d = Math.hypot(v.x - f.x, v.y - f.cy, v.z - f.z), glow = f.white ? Math.min(1, v.t * 1.2) : Math.max(0, 1 - d / (f.R * 0.8)); box(v.x, v.y, v.z, v.s, v.s, v.s, v.c[0] * (1 - glow) + glow, v.c[1] * (1 - glow) + glow * 0.6, v.c[2] * (1 - glow) + glow * 0.3, glow * 0.9, v.r); }
+        // Bildschirm-Linse: runder Ereignishorizont, Lichtring, Verzerrung (backdrop-filter) – folgt der Kamera
+        if (f.el) {
+          const p = project(f.x, f.cy, f.z), p2 = project(f.x, f.cy + Math.max(0.05, f.cs), f.z);
+          if (!p || !p2) f.el.style.display = 'none';
+          else { const pr = Math.max(2, Math.abs(p2[1] - p[1])), size = pr / 0.12; f.el.style.display = ''; f.el.style.width = f.el.style.height = size + 'px'; f.el.style.transform = `translate(${p[0] - size / 2}px, ${p[1] - size / 2}px)`; }
+        }
+      }
+    }
   }
   function burnStep(dt) {
     for (let i = R.burns.length - 1; i >= 0; i--) {
@@ -1846,6 +2128,7 @@ export function erzbomber(fx, player) {
     const mc = h('div.eb-mc.eb-g', { title: 'Minen', style: { cursor: 'pointer' }, on: { click: () => openShop('mines') } }, h('div.eb-mch', null, mDot, mName), h('div.eb-mcs', null, mLeft, mPct), h('div.eb-bar', null, mBarI));
     // oben rechts
     const helpB = h('button.eb-ib.eb-g', { title: 'Hilfe', on: { click: () => showHelp() } }, ic('help'));
+    const newsB = h('button.eb-ib.eb-g', { title: 'Neuigkeiten', on: { click: () => showUpdate() } }, ic('news'));
     const camB = h('button.eb-ib.eb-g', { title: 'Kamera zurücksetzen (C)', on: { click: () => camReset() } }, ic('cam'));
     const muteB = h('button.eb-ib.eb-g', { title: 'Ton an/aus', on: { click: () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; muteB.replaceChildren(ic(S.mute ? 'mute' : 'snd')); save(); } } }, ic(S.mute ? 'mute' : 'snd'));
     const shopB = h('button.eb-shop', { on: { click: () => openShop('bombs') } }, ic('cart'), 'Shop');
@@ -1882,7 +2165,7 @@ export function erzbomber(fx, player) {
     ui.level = () => { lvLab.textContent = R.li ? '−' + (R.surf - CUT) : '0'; lvSub.textContent = R.li ? 'Tiefe' : 'Oben'; lvl.classList.toggle('deep', R.li > 0); };
     const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
     const who = player ? h('div.eb-who.eb-g', { title: 'Dein Spielstand' }, h('i', { style: { background: player.color || '#4f7cff' }, text: (player.name || '?').trim().charAt(0).toUpperCase() }), player.name) : null;
-    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, custB, shopB, MOBILE ? mobileMenu() : null), badgesEl, h('div.eb-bl', null, bag, h('div.eb-sellrow', null, sellBtn, autoB)), hot, pw, toastEl);
+    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, newsB, helpB, muteB, custB, shopB, MOBILE ? mobileMenu() : null), badgesEl, h('div.eb-bl', null, bag, h('div.eb-sellrow', null, sellBtn, autoB)), hot, pw, toastEl);
 
     let shown = -1, lastM = -1, segN = -1, segF = -1;
     const plus = (d) => { const el = h('span.eb-plus', { text: `+${fmtN(d)}` }); cash.querySelectorAll('.eb-plus').forEach((e) => e.remove()); cash.append(el); setTimeout(() => el.remove(), 1400); };
@@ -1994,9 +2277,13 @@ export function erzbomber(fx, player) {
   function upgradeItems() {
     const k = S.sel, bd = BOMBK[k], f = bCostF(k), out = [];
     const tr = (id, o) => { const l = bLv(k, id); return Object.assign({ id, grp: 'b', l, open: true, buy: () => { S.bup[k] = S.bup[k] || {}; S.bup[k][id] = l + 1; if (id === 'mag') R.ammo[k] = Math.min(magOf(k), ammoOf(k) + 1); } }, o(l)); };
-    for (const u of UPS.filter((q) => q.bomb)) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: u.c, max: u.max, cost: nice(upCost(u, l) * f), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)) })));
-    for (const id of ['rel', 'mag']) { const t = BTR[id]; out.push(tr(id, (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: nice(t.cost(l) * f), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
-    const sp = bd.sp; out.push(tr('sp', (l) => ({ n: sp.n, d: sp.d, ic: sp.ic, c: bd.col, max: sp.max, cost: nice(BTR.sp.cost(l) * f), cur: sp.fmt(sp.val(l)), nxt: sp.fmt(sp.val(l + 1)), spc: true })));
+    if (bd.ups) {   // Spezialbombe: eigener Upgrade-Baum, Preise passend zum späten Spiel
+      for (const u of bd.ups) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: bd.col, max: u.max, cost: nice(bd.unlock * 0.08 * Math.pow(3, l)), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
+      for (const id of ['rel', 'mag']) { const t = BTR[id]; out.push(tr(id, (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: nice(t.cost(l) * bd.unlock / 12000), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
+    }
+    if (!bd.ups) for (const u of UPS.filter((q) => q.bomb)) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: u.c, max: u.max, cost: nice(upCost(u, l) * f), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)) })));
+    if (!bd.ups) for (const id of ['rel', 'mag']) { const t = BTR[id]; out.push(tr(id, (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: nice(t.cost(l) * f), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
+    const sp = bd.sp; if (sp) out.push(tr('sp', (l) => ({ n: sp.n, d: sp.d, ic: sp.ic, c: bd.col, max: sp.max, cost: nice(BTR.sp.cost(l) * f), cur: sp.fmt(sp.val(l)), nxt: sp.fmt(sp.val(l + 1)), spc: true })));
     const gen = (u, grp) => { const l = S.up[u.k] || 0; return { id: u.k, grp, n: u.n, d: u.d, ic: u.ic, c: u.c, l, max: u.max, cost: upCost(u, l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), open: upOpen(u, S.unl), mine: u.mine, buy: () => { S.up[u.k] = l + 1; if (u.k === 'auto') { S.autoOn = true; ui.auto(); } } }; };
     for (const u of UPS.filter((q) => !q.bomb && !q.mine)) out.push(gen(u, 'g'));
     for (const u of UPS.filter((q) => q.mine)) out.push(gen(u, 'z'));
@@ -2033,9 +2320,10 @@ export function erzbomber(fx, player) {
     const mastBar = (k) => { const m = Math.min(MAST, Math.floor(S.mast[k] || 0)); return [h('div.eb-want', null, h('span.eb-sw2', null, svgEl(bombSvg(k, true))), h('b', { text: `${fmtN(m)} / ${fmtN(MAST)}` }), h('span', { text: 'Meisterschaft' })), h('div.eb-bar.gold', null, h('i', { style: { width: (m / MAST * 100).toFixed(1) + '%' } }))]; };
     if (tab === 'bombs') return BOMBS.map((bd) => {
       const own = !!S.bombs[bd.k], mineOk = S.unl.includes(bd.mine), cur = S.sel === bd.k;
-      const [rr, dd, sy] = bombParams(bd.k), rt = relOf(bd.k), mg = magOf(bd.k);
-      const sub = own ? (cur ? 'Ausgerüstet' : 'Im Besitz') + ` · Sprengkraft ${bLv(bd.k, 'dmg')} · Radius ${bLv(bd.k, 'rad')}` : mineOk ? 'Bereit zum Freischalten' : `Gesperrt bis Mine „${MINES[bd.mine].n}“`;
-      const stats = h('div.eb-stats', null,
+      const [rr, dd, sy] = bd.mech ? [0, 0, 1] : bombParams(bd.k), rt = relOf(bd.k), mg = magOf(bd.k);
+      const sub = own ? (cur ? 'Ausgerüstet' : 'Im Besitz') + (bd.mech ? ` · ${bd.ups.reduce((a, u) => a + bLv(bd.k, u.k), 0)} Upgrade-Stufen` : ` · Sprengkraft ${bLv(bd.k, 'dmg')} · Radius ${bLv(bd.k, 'rad')}`) : mineOk ? 'Bereit zum Freischalten' : `Gesperrt bis Mine „${MINES[bd.mine].n}“`;
+      const stats = bd.mech ? h('div.eb-stats', null, ...bd.ups.slice(0, 2).map((u) => h('div', null, h('small', { text: u.s }), u.fmt(u.val(bLv(bd.k, u.k))))), h('div', null, h('small', { text: 'Nachladen' }), rt.toFixed(1).replace('.', ',') + ' s'))
+      : h('div.eb-stats', null,
         h('div', null, h('small', { text: 'Schaden' }), fmtN(dd * 10)),
         h('div', null, h('small', { text: 'Krater' }), (bd.k === 'scatter' ? `${SP('scatter')}× ` + (UB('scatter', 'rad') * 0.8).toFixed(1) : rr.toFixed(1)).replace('.', ',') + (sy < 1 ? ' flach' : '')),
         h('div', null, h('small', { text: 'Nachladen' }), rt.toFixed(1).replace('.', ',') + ' s' + (mg > 1 ? ` · ${mg}×` : '')));
@@ -2048,8 +2336,8 @@ export function erzbomber(fx, player) {
         act = h('div.eb-row', null, selB, upB);
       }
       const skin = S.skins[bd.k]
-        ? h('button.eb-btn.eb-skinb' + (S.skinOn[bd.k] ? '.on' : ''), { on: { click: () => { S.skinOn[bd.k] = !S.skinOn[bd.k]; ui.hot(); save(); re(); } } }, h('span.eb-sw2', null, svgEl(bombSvg(bd.k, true))), h('span', { text: S.skinOn[bd.k] ? 'Goldener Skin: an' : 'Goldener Skin: aus' }))
-        : own ? h('div', null, ...mastBar(bd.k), h('small.eb-skinh', { text: `Goldener Skin: sammle ${fmtN(MAST)} Erze mit dieser Bombe. Geschaffte Aufgaben bringen Extra-Punkte.` })) : null;
+        ? h('button.eb-btn.eb-skinb' + (S.skinOn[bd.k] ? '.on' : ''), { on: { click: () => { S.skinOn[bd.k] = !S.skinOn[bd.k]; ui.hot(); save(); re(); } } }, h('span.eb-sw2', null, svgEl(bombSvg(bd.k, true))), h('span', { text: (bd.k === 'bh' ? 'White Hole' : 'Goldener Skin') + (S.skinOn[bd.k] ? ': an' : ': aus') }))
+        : own ? h('div', null, ...mastBar(bd.k), h('small.eb-skinh', { text: `${bd.k === 'bh' ? 'Goldener Skin „White Hole“ (das Gegenteil: stößt alles weg)' : 'Goldener Skin'}: sammle ${fmtN(MAST)} Erze mit dieser Bombe. Geschaffte Aufgaben bringen Extra-Punkte.` })) : null;
       return card(bd.col, [head(svgEl(bombSvg(bd.k, isGold(bd.k))), bd.col, bd.n, sub), h('p', { text: bd.d }), stats, act, skin], (cur ? '.cur' : '') + (!own && !mineOk ? '.dim' : ''));
     });
     const upCard = (q) => {
@@ -2178,17 +2466,18 @@ export function erzbomber(fx, player) {
     root.append(box2);
   }
   function wipe() {
-    const mute = S.mute;
+    const mute = S.mute, updSeen = S.updSeen;
     for (const k of Object.keys(S)) delete S[k];
-    Object.assign(S, DEF(), { mute, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], story: STORY0(), mast: {}, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
+    Object.assign(S, DEF(), { mute, updSeen, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], story: STORY0(), mast: {}, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
     S.st.ok = {}; S.st.upg = 0;
+    mechClear();
     Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], achQ: [], radar: 0, rush: 0, cd: {}, goldNext: null, armed: null, ammo: {}, relT: 0 });
     closeOv(); loadMine(true); save();
     ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
     toast('Spielstand zurückgesetzt – viel Spaß beim Neustart!', 'reload');
   }
-  function switchMine(i) { saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
-  function refill() { S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
+  function switchMine(i) { mechClear(); saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
+  function refill() { mechClear(); S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
   function mobileMenu() {   // nur im Handy-Modus: ein Menü-Knopf statt Kamera/Hilfe/Ton
     const b = h('button.eb-ib.eb-g.eb-menub', { title: 'Menü', on: { click: () => {
       const old = root.querySelector('.eb-mmenu'); if (old) { old.remove(); return; }
@@ -2197,10 +2486,40 @@ export function erzbomber(fx, player) {
         item('cam', 'Kamera zurücksetzen', () => camReset()),
         item(S.mute ? 'mute' : 'snd', S.mute ? 'Ton an' : 'Ton aus', () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; save(); }),
         document.fullscreenEnabled ? item('plus', document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild', () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); }) : null,
+        item('news', 'Neuigkeiten: ' + UPDATES[0].title, () => showUpdate()),
         item('help', 'Hilfe & Handy-Modus', () => showHelp()));
       root.append(m);
     } } }, svgEl('<svg viewBox="0 0 24 24" class="eb-ui" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>'));
     return b;
+  }
+  // ---------- Update-Ankündigungen (wiederverwendbar: neuer Eintrag in UPDATES genügt) ----------
+  function updCard(it, hero) {
+    const bd = it.bomb ? BOMBK[it.bomb] : null, n = it.n || (bd && bd.n), d = it.d || (bd && bd.d);
+    const where = bd ? `Ab Mine „${MINES[bd.mine].n}“ · ${fmtN(bd.unlock)} Münzen` : '';
+    const icon = bd ? svgEl(bombSvg(bd.k)) : ic(it.ic || 'news');
+    if (hero) return h('div.eb-uphero', null, h('div.eb-upviz'), h('div', null, h('span.eb-chipx', { text: it.tag || 'Neu' }), h('h3', { text: n }), h('p', { text: d }), where ? h('small.m', { text: where }) : null));
+    return h('div.eb-upit', { style: { '--c': bd ? bd.col : '#9fb0c4' } }, icon, h('h4', { text: n }), h('p', { text: d }), where ? h('small', { text: where }) : null);
+  }
+  function showUpdate(u = UPDATES[0]) {
+    root.querySelectorAll('.eb-updt').forEach((e) => e.remove());
+    const box2 = h('div.eb-conf', { on: { pointerdown: (e) => { if (e.target === box2) box2.remove(); } } });
+    const close = () => box2.remove();
+    box2.append(h('div.eb-panel.eb-upd', null,
+      h('div.eb-uph', null, h('small', { text: `NEU IN VERSION ${u.ver}` }), h('h2', { text: u.title }), h('p', { text: u.sub }), h('button.eb-ib.eb-g.eb-upx', { title: 'Schließen', on: { click: close } }, ic('ok'))),
+      u.hero ? updCard(u.hero, true) : null,
+      h('div.eb-upgrid', null, ...u.items.map((it) => updCard(it))),
+      h('div.eb-upf', null, u.foot ? h('p', { text: u.foot }) : null, h('button.eb-btn.gold', { text: 'Weiterspielen', on: { click: close } }))));
+    root.append(box2); sTone(520, 0.2, 'triangle', 0.08); sTone(780, 0.3, 'triangle', 0.08, 0.15);
+  }
+  function updTeaser(u = UPDATES[0]) {   // auffällig, aber nicht störend: kleine Karte oben, verschwindet von selbst
+    root.querySelectorAll('.eb-updt').forEach((e) => e.remove());
+    const el = h('div.eb-updt.eb-g', null,
+      h('div.ic', null, svgEl(bombSvg(u.hero && u.hero.bomb ? u.hero.bomb : 'std'))),
+      h('div', null, h('small', { text: `NEU · VERSION ${u.ver}` }), h('b', { text: u.title })),
+      h('button.eb-btn.gold', { text: 'Update ansehen', on: { click: () => { el.remove(); showUpdate(u); } } }),
+      h('button.eb-updx', { title: 'Schließen', text: '×', on: { click: () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); } } }));
+    root.append(el); setTimeout(() => { if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 350); } }, 25000);
+    if (AC && !S.mute) { sTone(660, 0.2, 'triangle', 0.08); sTone(990, 0.3, 'triangle', 0.08, 0.15); }
   }
   function showHelp(first) {
     overlay('So geht Erzbomber', (body) => {
@@ -2320,7 +2639,7 @@ export function erzbomber(fx, player) {
     runExplosions();
     R.xLoad *= Math.pow(0.05, dt);
     if (R.uiDirty) { R.uiDirty = false; ui.bag(); ui.prog(); }
-    burnStep(dt);
+    burnStep(dt); mechStep(dt);
     // Teilchen
     const P = R.parts;
     for (let i = P.length - 1; i >= 0; i--) {
@@ -2365,6 +2684,7 @@ export function erzbomber(fx, player) {
     // Instanzen
     icount = 0;
     for (const b of R.bombs) drawBomb(b);
+    mechDraw();
     for (const p of R.parts) {
       const a = p.t / p.life; let s = p.s, c = p.c, e = p.e;
       if (p.k === 0) { if (a > 0.75) s *= (1 - a) / 0.25; }
@@ -2426,10 +2746,11 @@ export function erzbomber(fx, player) {
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
   storyTick();   // fällige Story-Ereignisse sofort nach dem Laden nachholen
+  { const u = UPDATES[0]; if (fresh0) S.updSeen = u.id; else if (S.updSeen !== u.id) { S.updSeen = u.id; save(); setTimeout(() => updTeaser(u), 2400); } }
   if (S.story.q.length) setTimeout(() => storyNotify('Story', S.story.q[0].startsWith('joel') ? 'Joel möchte mit dir reden' : 'Mister X möchte mit dir reden', S.story.q[0].startsWith('joel') ? 'joel' : 'x'), 1500);   // offene Gespräche nach dem Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

@@ -70,3 +70,14 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Aufgaben** statt Erz-Aufträgen: höchstens 2, von den Stammkunden; Typen ore/hit/deep/burst/chest (`chal()` zählt mit). Belohnung nur Power-ups + Meisterschaft, kein Geld.
 - **Migration** (`saved.bv !== 2`): alte Bombenstufen → Sprengkraft/Nachladen, altes Lager/Nachladen → Standardbombe, doppelte alte Bomben werden mit 60 % ihres Preises erstattet, Skins wandern zum Nachfolger, Meisterschaft aus den gespeicherten `ms.by`.
 - **Tests**: Bot-Simulation (`sim6.py`): alle 8 Minen nach ~4 Std. bei einem Bot, der zur Hälfte direkt auf Erze zielt; Bombenvergleich (`bcmp.py`); Migration (`mig6.py`); Belastung 8 Streubomben × 10 Teilbomben + Bombenhagel (max. 9 ms/Bild).
+
+## Bomben-Update 2.93: Seismik, Laser, Recycling, Black Hole
+- Neue Bomben mit `mech: true` und eigenem Upgrade-Baum `ups` (je 4 Upgrades + Nachladen + Lager, gespeichert in `S.bup[k]`). Kraft gegen hartes Gestein: `mechPow(k)` (steigt mit jeder Upgrade-Stufe und der Mine).
+- Ablauf ohne Explosion in `R.fx` (`mechStart` → `mechStep` → `mechEnd`, Zeichnen in `mechDraw`). Abbau nur über `mechHit`/`removeBlock` → jedes Erz zählt genau einmal. In der Ebenen-Ansicht wird nichts oberhalb der gewählten Ebene abgebaut (`yMax`).
+  - **Seismische Bombe** (Mine 4): waagerechte Welle (Ring wächst mit `speed`), trägt `width` Ebenen ab, bis `range` oder `cap` erreicht ist; ohne Ebenen-Ansicht folgt sie dem Gelände (±4).
+  - **Laserschneidbombe** (Mine 5): Laser schneiden Reihen/Spalten (2 Blöcke hoch) nacheinander, `extra` = weitere Schnitte zwei Ebenen tiefer.
+  - **Recyclingbombe** (Mine 6): markiert bis `cnt` Blöcke im Radius (Erze zuerst, nur was die Kapazität schafft), Nanopartikel zerlegen sie mit `speed` pro Sekunde.
+  - **Black Hole** (Mine 7): wächst, dehnt sich aus, sinkt langsam ein und zieht sich zusammen; saugt Blöcke an (als fliegende Voxel, max. 650 sichtbar), Kollaps mit Lichtblitz. Bildschirm-Linse `.eb-bh` (runder Ereignishorizont, Lichtring, `backdrop-filter`-Verzerrung) folgt per `project()`. Goldener Skin = **White Hole** (`f.white`): stößt alle Blöcke nach außen weg.
+- Bombenhagel nutzt `bd.hagel` Kopien (Spezialbomben 2–3 statt 6).
+- **Update-Ankündigungen**: `UPDATES` (neuestes zuerst). Einmal pro Profil (`S.updSeen`) erscheint eine Karte „Update ansehen“, danach jederzeit über den Geschenk-Knopf oben rechts bzw. das Handy-Menü. Neues Update = neuer Eintrag oben in `UPDATES`.
+- Tests: `e7.py` (Ebenen-Grenze + Erz-Zählung je Bombe), `bcmp7.py` (Geld in 3 Min., späte Mine: Große Bombe ≈ 630k, Seismik ≈ 640k, Laser ≈ 690k, Recycling ≈ 660k, Black Hole ≈ 790k), `bhperf.py` (3 Black Holes: Spiel-Schritt ≤ 6 ms), `w7.py` (White Hole).
