@@ -61,12 +61,7 @@ def prism(bm, x0, x1, y0, y1, z0, h, mat, along='X'):   # Satteldach: First entl
   vs = [bm.verts.new(p) for p in pts]
   for f in fs: bm.faces.new([vs[i] for i in f]).material_index = PI[mat]
   return vs
-SMOOTH = ('bomb_', 'tree_', 'bush', 'p_head')
 def obj(name, bm, bevel=0.03):
-  if name.startswith(SMOOTH):   # glatte Schattierung, harte Kanten nur an echten Knicken (> 40°)
-    for f in bm.faces: f.smooth = True
-    for e in bm.edges:
-      if not e.is_manifold or e.calc_face_angle(0) > math.radians(40): e.smooth = False
   me = bpy.data.meshes.new(name); bm.normal_update(); bm.to_mesh(me); bm.free()
   for m in MATS: me.materials.append(m)
   o = bpy.data.objects.new(name, me); SC.collection.objects.link(o)
@@ -435,61 +430,6 @@ def misc():
 b_flat('f_blue', 'v_blue', 'rim_yel'); b_flat('f_yel', 'v_yel', 'rim_blue', fl=5); b_flat('f_ora', 'v_ora', 'roof_w', W=10, fl=3); b_flat('f_red', 'v_red', 'roof_w', W=8, fl=4); b_flat('f_mint', 'v_mint', 'rim_red', W=11, fl=3)
 b_hosp(); b_food('b_burger', 'burger'); b_food('b_fries', 'fries'); b_food('b_drug', 'drug'); misc()
 
-# ---------- Bomben (2.98): echte runde 3D-Bomben. Färbung im Spiel: t1 = Körper, t2 = Akzent (Band/Typfarbe), t3 = Metall, t4 = Lunte ----------
-def rivets(bm, r, z, n, mat='skin'):
-  for i in range(n):
-    a = i / n * 2 * math.pi; sphere(bm, math.cos(a) * r, math.sin(a) * r, z, 0.035 * (r / 0.55) + 0.01, mat, u=6, v=4)
-def fuse_top(bm, r):   # Zünderkappe, Gewinde, gebogene Lunte
-  cyl(bm, 0, 0, r * 0.93, r * 0.30, r * 0.20, 'skin', seg=16); cyl(bm, 0, 0, r * 1.06, r * 0.24, r * 0.08, 'skin', seg=16)
-  for i in range(3): cyl(bm, 0, 0, r * (0.88 + i * 0.06), r * 0.315, r * 0.025, 'hair', seg=16)
-  pts = [(0, 0, r * 1.08), (r * 0.04, 0, r * 1.2), (r * 0.12, 0, r * 1.3), (r * 0.24, 0, r * 1.36), (r * 0.34, 0, r * 1.36)]
-  for (a, b) in zip(pts, pts[1:]):
-    mx, my, mz = [(p + q) / 2 for p, q in zip(a, b)]; dx, dz = b[0] - a[0], b[2] - a[2]; L = math.hypot(dx, dz)
-    M = Matrix.Translation((mx, my, mz)) @ Matrix.Rotation(math.atan2(dx, dz), 4, 'Y') @ Matrix.Diagonal((r * 0.07, r * 0.07, L * 1.15, 1))
-    v = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=6, radius1=1, radius2=1, depth=1, matrix=M)['verts']; setmat(v, 'bottom')
-def ball_bomb(name, r=0.55, band=True, mega=False):
-  bm = new_bm(); sphere(bm, 0, 0, 0, r, 'top', u=24, v=16)
-  if band: cyl(bm, 0, 0, 0, r * 1.015, r * 0.26, 'paint', seg=28); rivets(bm, r * 1.03, r * 0.09, 12); rivets(bm, r * 1.03, -r * 0.09, 12)
-  if mega:
-    for z in (r * 0.55, -r * 0.55): cyl(bm, 0, 0, z, r * 0.86, r * 0.1, 'skin', seg=28)
-    for i in range(4):   # Leitwerk unten
-      a = i * math.pi / 2; box(bm, math.cos(a) * r * 0.5, math.sin(a) * r * 0.5, -r * 0.95, r * 0.5 if i % 2 == 0 else 0.05, 0.05 if i % 2 == 0 else r * 0.5, r * 0.45, 'paint', rz=0)
-  fuse_top(bm, r); return obj(name, bm, 0)
-def scatter_bomb():
-  bm = new_bm(); r = 0.5; sphere(bm, 0, 0, 0.05, r, 'top', u=22, v=14); cyl(bm, 0, 0, 0.05, r * 1.02, r * 0.18, 'skin', seg=24)
-  for i in range(6):   # Teilbomben am Gürtel
-    a = i / 6 * 2 * math.pi; cx, cy = math.cos(a) * r * 0.98, math.sin(a) * r * 0.98
-    sphere(bm, cx, cy, -0.12, 0.17, 'paint', u=12, v=8); cyl(bm, cx, cy, -0.12, 0.175, 0.05, 'skin', seg=12)
-  fuse_top(bm, r); obj('bomb_scatter', bm, 0)
-def drill_bomb():
-  bm = new_bm()
-  cyl(bm, 0, 0, 0.32, 0.4, 0.7, 'top', seg=24); cyl(bm, 0, 0, 0.7, 0.43, 0.1, 'paint', seg=24); cyl(bm, 0, 0, -0.02, 0.43, 0.1, 'paint', seg=24)
-  rivets(bm, 0.41, 0.6, 10); rivets(bm, 0.41, 0.06, 10)
-  cyl(bm, 0, 0, -0.35, 0.38, 0.6, 'skin', seg=24, r2=0.04)   # Bohrkegel
-  for k in range(14):   # Wendel um den Kegel
-    t = k / 14; z = -0.08 - t * 0.56; rr = 0.37 * (1 - t) + 0.05; a = t * 4 * math.pi
-    box(bm, math.cos(a) * rr, math.sin(a) * rr, z, 0.16, 0.06, 0.05, 'hair', rz=a + math.pi / 2)
-  for i in range(3):   # Stabilisierungsflossen
-    a = i / 3 * 2 * math.pi; box(bm, math.cos(a) * 0.48, math.sin(a) * 0.48, 0.5, 0.05 if i else 0.22, 0.22 if i else 0.05, 0.5, 'paint', rz=a)
-  cyl(bm, 0, 0, 0.82, 0.2, 0.16, 'skin', seg=16); sphere(bm, 0, 0, 0.92, 0.1, 'paint', u=10, v=6)
-  obj('bomb_drill', bm, 0)
-def napalm_bomb():
-  bm = new_bm()
-  cyl(bm, 0, 0, 0, 0.36, 0.95, 'top', seg=24); sphere(bm, 0, 0, 0.47, 0.36, 'top', u=20, v=10, sz=0.35); sphere(bm, 0, 0, -0.47, 0.36, 'top', u=20, v=10, sz=0.35)
-  for z in (0.3, -0.3): cyl(bm, 0, 0, z, 0.375, 0.09, 'hair', seg=24)
-  box(bm, 0, -0.37, 0, 0.26, 0.03, 0.26, 'paint', rz=0)   # Warnschild
-  cyl(bm, 0, 0, 0.62, 0.14, 0.12, 'skin', seg=12); cyl(bm, 0, 0, 0.7, 0.08, 0.08, 'skin', seg=10)
-  obj('bomb_napalm', bm, 0)
-def tech_bomb():   # Spezialbomben: Kugel mit leuchtendem Kern-Ring (Akzent leuchtet im Spiel), Kühlrippen
-  bm = new_bm(); r = 0.6; sphere(bm, 0, 0, 0, r, 'top', u=24, v=16)
-  cyl(bm, 0, 0, 0, r * 1.04, r * 0.16, 'paint', seg=32)
-  for i in range(8): a = i / 8 * 2 * math.pi; box(bm, math.cos(a) * r * 0.86, math.sin(a) * r * 0.86, r * 0.42, 0.06, 0.06, r * 0.36, 'skin', rz=a)
-  for z in (r * 0.55, -r * 0.55): cyl(bm, 0, 0, z, r * 0.84, r * 0.06, 'skin', seg=28)
-  cyl(bm, 0, 0, r * 0.95, r * 0.3, r * 0.2, 'skin', seg=16); sphere(bm, 0, 0, r * 1.07, r * 0.16, 'paint', u=12, v=8)
-  obj('bomb_tech', bm, 0)
-ball_bomb('bomb_std'); ball_bomb('bomb_mega', r=1.0, mega=True); ball_bomb('bomb_small', r=0.32, band=True)
-scatter_bomb(); drill_bomb(); napalm_bomb(); tech_bomb()
-
 # ---------- Export ----------
 def export(path):
   dg = bpy.context.evaluated_depsgraph_get(); assets = {}
@@ -505,9 +445,8 @@ def export(path):
       name, col, code = PAL[PI.get(pn, 0)]
       r, g, b = int(col[0:2], 16), int(col[2:4], 16), int(col[4:6], 16)
       a = 255 if code == 'n' else 254 if code == 'e' else int(code[1])
-      fn = tri.normal
-      for li, vi in zip(tri.loops, tri.vertices):
-        n = (nm3 @ (me.corner_normals[li].vector if hasattr(me, 'corner_normals') else fn)).normalized()
+      n = (nm3 @ tri.normal).normalized()
+      for vi in tri.vertices:
         p = mw @ me.vertices[vi].co
         arr.append((p.x, p.z, -p.y, n.x, n.z, -n.y, r, g, b, a))
     ev.to_mesh_clear()

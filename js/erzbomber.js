@@ -6,6 +6,7 @@
 // geht an das erste Profil, das öffnet). Verdientes Geld insgesamt als Rekord (gErzBest = bester aller Spieler).
 import { h } from './ui.js';
 import { store } from './sketch.js';
+import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.js';
 
 // ---------------- Welt ----------------
 // Kartengröße hängt von der Mine ab (W×D), Höhe ist fest. W/D/NCX/NCZ werden beim Laden einer Mine gesetzt.
@@ -158,9 +159,9 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
-  { id: 'bal-298', ver: '2.98', title: 'BOMBEN-UPDATE', sub: 'Teil 3: Neue 3D-Bomben, Bohrrausch und faire Wirtschaft', hero: { bomb: 'drill', tag: 'Neu', d: 'BOHRRAUSCH: Beim Bohren sammelt die Bohrbombe Energie. Ist sie voll, tippst du auf den Blitz (Taste F) – dann bohrt sie doppelt so schnell, breiter und tiefer, lädt fast sofort nach und bringt Bonus-Erze.' },
+  { id: 'bal-298', ver: '2.98', title: 'BOMBEN-UPDATE', sub: 'Teil 3: Pixel-Bomben, Bohrrausch und faire Wirtschaft', hero: { bomb: 'drill', tag: 'Neu', d: 'BOHRRAUSCH: Beim Bohren sammelt die Bohrbombe Energie. Ist sie voll, tippst du auf den Blitz (Taste F) – dann bohrt sie doppelt so schnell, breiter und tiefer, lädt fast sofort nach und bringt Bonus-Erze.' },
     items: [
-      { ic: 'blast', n: 'Neue 3D-Bomben', d: 'Runde Bomben mit Band, Nieten, Zünderkappe und Lunte – jede Bombenart mit eigener Form und Farbe.' },
+      { ic: 'blast', n: 'Pixel-Bomben', d: 'Alle Bomben sind jetzt echte Pixel-Modelle aus Würfeln – jede mit eigener Form, größer im Flug und mit passendem Pixel-Bild im Shop.' },
       { ic: 'up', n: 'Upgrades neu', d: 'Höchstens 10 Stufen pro Upgrade. Sprengkraft, Explosionsradius und Cooldown für jede Bombe – die ersten Stufen sind viel günstiger. Deine bisherigen Stufen wurden umgerechnet.' },
       { ic: 'layers', n: 'Erze tiefer', d: 'Ab der zweiten Mine liegen die Erze vor allem in der Mitte der Mine. Nur die Oberfläche abzutragen lohnt sich dort nicht mehr – grab tiefer!' },
       { ic: 'trophy', n: 'Goldene Skins', d: 'Viel stärkerer Goldglanz, Glitzerspur beim Fallen und länger leuchtende Goldpartikel. Neu: 5.000 Meisterschaftspunkte nötig (bereits verdiente Skins bleiben).' }],
@@ -250,53 +251,8 @@ const ACH = [
 ];
 
 // ---------------- Icons (eigene SVGs) ----------------
-// Bomben-Icons: 64er-Raster, Kugel mit Licht/Schatten, gewölbtes Band, Metallkappe, Lunte mit glühendem Funken
-const shade = (hex, f) => { const c = rgb(hex).map((q) => Math.max(0, Math.min(255, Math.round(f > 0 ? q + (255 - q) * f : q * (1 + f))))); return `rgb(${c.join(',')})`; };
-function bombSvg(k, gold) {
-  const c = gold ? '#ffe27a' : BOMBK[k] ? BOMBK[k].col : '#ff5a3c', id = 'eb' + k + (gold ? 'g' : '');
-  const defs = `<defs>
-    <radialGradient id="${id}B" cx=".34" cy=".3" r=".8">${gold ? '<stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#e3a514"/><stop offset="1" stop-color="#5c3a00"/>' : '<stop offset="0" stop-color="#7d8494"/><stop offset=".45" stop-color="#2a2e38"/><stop offset="1" stop-color="#07080b"/>'}</radialGradient>
-    <linearGradient id="${id}C" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(c, 0.45)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></linearGradient>
-    <linearGradient id="${id}M" x1="0" x2="1">${gold ? '<stop offset="0" stop-color="#8a5a00"/><stop offset=".35" stop-color="#fff1a8"/><stop offset=".6" stop-color="#e0a21a"/><stop offset="1" stop-color="#7a4d00"/>' : '<stop offset="0" stop-color="#5c6370"/><stop offset=".35" stop-color="#e6ebf2"/><stop offset=".6" stop-color="#9aa3b1"/><stop offset="1" stop-color="#4a505c"/>'}</linearGradient>
-    <radialGradient id="${id}S"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffe680"/><stop offset=".65" stop-color="#ff9a1a" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/></radialGradient>
-    <radialGradient id="${id}G" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
-  </defs>`;
-  const shadow = (cx, w) => `<ellipse cx="${cx}" cy="59" rx="${w}" ry="3.2" fill="#000" opacity=".35"/>`;
-  const sphere = (cx, cy, r, band = true) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}B)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/>`
-    + (band ? `<clipPath id="${id}k${cx}${cy}"><circle cx="${cx}" cy="${cy}" r="${r - 0.6}"/></clipPath><g clip-path="url(#${id}k${cx}${cy})"><ellipse cx="${cx}" cy="${cy + r * 0.12}" rx="${r * 1.1}" ry="${r * 0.3}" fill="none" stroke="url(#${id}C)" stroke-width="${r * 0.3}"/></g>` : '')
-    + `<ellipse cx="${cx - r * 0.36}" cy="${cy - r * 0.4}" rx="${r * 0.3}" ry="${r * 0.19}" transform="rotate(-35 ${cx - r * 0.36} ${cy - r * 0.4})" fill="#fff" opacity=".55"/><circle cx="${cx - r * 0.12}" cy="${cy - r * 0.62}" r="${r * 0.06}" fill="#fff" opacity=".8"/>`;
-  const fuse = (x, y, s = 1) => `<rect x="${x - 5 * s}" y="${y - 3 * s}" width="${10 * s}" height="${6 * s}" rx="${2 * s}" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)" stroke-width="1"/>`
-    + `<path d="M${x} ${y - 3 * s}c${1 * s} ${-6 * s} ${6 * s} ${-9 * s} ${11 * s} ${-9 * s}" stroke="#4a2e16" stroke-width="${3.6 * s}" fill="none" stroke-linecap="round"/><path d="M${x} ${y - 3 * s}c${1 * s} ${-6 * s} ${6 * s} ${-9 * s} ${11 * s} ${-9 * s}" stroke="#c48a4c" stroke-width="${1.6 * s}" fill="none" stroke-linecap="round" stroke-dasharray="${2 * s} ${2 * s}"/>`
-    + `<circle cx="${x + 11 * s}" cy="${y - 12 * s}" r="${8 * s}" fill="url(#${id}S)"/><path d="M${x + 11 * s} ${y - 19 * s}l${1.2 * s} ${5 * s} ${5 * s} ${-1.8 * s} ${-3.6 * s} ${3.8 * s} ${3.6 * s} ${3.8 * s} ${-5 * s} ${-1.8 * s} ${-1.2 * s} ${5 * s} ${-1.2 * s} ${-5 * s} ${-5 * s} ${1.8 * s} ${3.6 * s} ${-3.8 * s} ${-3.6 * s} ${-3.8 * s} ${5 * s} ${1.8 * s}z" fill="#fff6c4"/>`;
-  let g = '';
-  if (k === 'cluster') g = shadow(32, 22) + sphere(18, 43, 11) + sphere(46, 43, 11) + sphere(32, 30, 12) + fuse(32, 18, 0.8);
-  else if (k === 'drill') g = shadow(32, 12) + `<path d="M19 16h26v16l-13 26-13-26z" fill="url(#${id}M)" stroke="rgba(0,0,0,.55)" stroke-width="1.4" stroke-linejoin="round"/>`
-    + `<path d="M19 22l26-5M19.5 29l25-5M22 37l20-4.5M26 45l12-3" stroke="rgba(30,34,42,.65)" stroke-width="2.4"/>`
-    + `<rect x="17" y="10" width="30" height="8" rx="3" fill="#e2483a" stroke="rgba(0,0,0,.5)" stroke-width="1.2"/><rect x="17" y="10" width="30" height="3" rx="1.5" fill="#fff" opacity=".35"/>`
-    + `<rect x="27" y="4" width="10" height="7" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/><circle cx="32" cy="56" r="5" fill="url(#${id}S)"/>`;
-  else if (k === 'dyn') g = shadow(32, 18) + [14, 24, 34].map((x) => `<rect x="${x}" y="20" width="12" height="34" rx="5" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.3"/><rect x="${x + 2.5}" y="22" width="2.6" height="30" rx="1.3" fill="#fff" opacity=".35"/><ellipse cx="${x + 6}" cy="21.5" rx="5" ry="2" fill="${shade(c, 0.5)}"/>`).join('')
-    + `<rect x="11" y="34" width="38" height="7" rx="2" fill="#2b211c" stroke="rgba(0,0,0,.6)"/><text x="30" y="40" font-family="Arial Black,Arial,sans-serif" font-size="6" font-weight="900" fill="#ffcf3a" text-anchor="middle">TNT</text>` + fuse(36, 20, 0.85);
-  else if (k === 'scatter') g = shadow(30, 16) + sphere(30, 38, 17) + fuse(30, 21) + [[7, 14], [55, 26], [9, 52], [54, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="url(#${id}G)"/><path d="M${x} ${y - 5}l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="${shade(c, 0.35)}"/>`).join('');
-  else if (k === 'napalm') g = shadow(31, 15) + `<rect x="18" y="22" width="26" height="34" rx="6" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/>`
-    + `<rect x="18" y="29" width="26" height="5" fill="#2b1a12"/><rect x="18" y="46" width="26" height="5" fill="#2b1a12"/><rect x="21" y="24" width="3.5" height="30" rx="1.7" fill="#fff" opacity=".3"/>`
-    + `<path d="M31 35l4 7h-8z" fill="#ffcf3a" stroke="#2b1a12" stroke-width="1"/><rect x="25" y="17" width="12" height="6" rx="2" fill="url(#${id}M)" stroke="rgba(0,0,0,.5)"/>`
-    + `<path d="M31 18c-9-5-4-12-1-16 1 5 8 6 7 12 3-2 4-6 3-8 5 5 4 12-2 14z" fill="#ff7a1a"/><path d="M31.5 17c-4-3-2-7 0-9 1 3 5 4 4 8z" fill="#ffe27a"/>`;
-  else if (k === 'quake') g = shadow(32, 20) + sphere(32, 32, 18) + `<path d="M8 52l7-6 6 6 6-6 6 6 6-6 6 6 6-6 5 4" fill="none" stroke="${c}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 32h8l3-7 4 14 4-12 3 5h14" fill="none" stroke="${gold ? '#fff3b0' : '#ffe0a8'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` + fuse(32, 14)
-  else if (k === 'laser') g = shadow(32, 16) + `<path d="M4 34h56" stroke="${c}" stroke-width="2.4" opacity=".8"/><path d="M32 4v56" stroke="${c}" stroke-width="2.4" opacity=".8"/><rect x="18" y="20" width="28" height="28" rx="8" fill="url(#${id}M)" stroke="rgba(0,0,0,.55)" stroke-width="1.4"/><circle cx="32" cy="34" r="7.5" fill="#1a0a10" stroke="${c}" stroke-width="2.2"/><circle cx="32" cy="34" r="3.3" fill="${gold ? '#fff3b0' : '#ffd0da'}"/><circle cx="32" cy="34" r="10" fill="url(#${id}G)"/>`
-  else if (k === 'recy') g = shadow(32, 18) + `<path d="M32 12l18 10v20L32 52 14 42V22z" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.5" stroke-linejoin="round"/><g fill="none" stroke="${gold ? '#5c3a00' : '#063a33'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M26 27l6-5 6 5"/><path d="M40 33l-1 8-8 1"/><path d="M24 41l-2-8 4-3"/></g>` + [[10, 14], [54, 16], [56, 46], [9, 48]].map(([x, y]) => `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="${c}"/>`).join('')
-  else if (k === 'bh' && gold) g = `<circle cx="32" cy="32" r="28" fill="url(#${id}G)"/><ellipse cx="32" cy="33" rx="27" ry="8" fill="none" stroke="#bfe0ff" stroke-width="3.2"/><circle cx="32" cy="32" r="13" fill="#fff" stroke="#ffe27a" stroke-width="2"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="1.4" opacity=".6"/><path d="M5 33a27 8 0 0 0 54 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i * 0.785; return `<path d="M${32 + Math.cos(a) * 19} ${32 + Math.sin(a) * 19}L${32 + Math.cos(a) * 27} ${32 + Math.sin(a) * 27}" stroke="#ffe27a" stroke-width="2" stroke-linecap="round"/>`; }).join('')
-  else if (k === 'bh') g = `<circle cx="32" cy="32" r="28" fill="url(#${id}G)"/><ellipse cx="32" cy="33" rx="27" ry="8" fill="none" stroke="${gold ? '#ffe27a' : '#ffb04a'}" stroke-width="3.2" opacity=".9"/><circle cx="32" cy="32" r="13" fill="#000" stroke="${gold ? '#fff3b0' : '#ffd79a'}" stroke-width="1.8"/><path d="M5 33a27 8 0 0 0 54 0" fill="none" stroke="${gold ? '#fff3b0' : '#ffe0b0'}" stroke-width="3.6" stroke-linecap="round"/><path d="M19 26a14 5 0 0 1 26 0" fill="none" stroke="${gold ? '#ffe27a' : '#ff9a3c'}" stroke-width="1.8" opacity=".85"/>`
-  else if (k === 'mega') g = shadow(31, 22) + sphere(31, 36, 22) + fuse(31, 14, 1.1)
-    + `<path d="M31 29.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z" fill="url(#${id}C)" stroke="rgba(0,0,0,.4)" stroke-width=".8"/>`
-    + [0, 1, 2, 3, 4, 5, 6].map((i) => `<circle cx="${12 + i * 6.3}" cy="${40.5 + Math.sin(i / 6 * Math.PI) * 2.6}" r="1.2" fill="#fff3c4"/>`).join('');
-  else if (k === 'seeker') g = `<circle cx="31" cy="36" r="27" fill="url(#${id}G)"/><circle cx="31" cy="36" r="24" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>` + shadow(31, 15) + sphere(31, 36, 16)
-    + `<path d="M31 6v8M31 58v4M3 36h6M53 36h7" stroke="${c}" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="38" r="4.2" fill="${shade(c, 0.4)}" stroke="#063" stroke-width="1"/><circle cx="31" cy="38" r="1.8" fill="#fff"/>` + fuse(31, 21, 0.75);
-  else if (k === 'atom') g = shadow(32, 20) + `<circle cx="32" cy="33" r="23" fill="url(#${id}C)" stroke="rgba(0,0,0,.55)" stroke-width="1.5"/>`
-    + [0, 120, 240].map((a) => { const p = (d, r) => [32 + r * Math.cos((a - 90 + d) * Math.PI / 180), 33 + r * Math.sin((a - 90 + d) * Math.PI / 180)]; const [ax, ay] = p(-30, 7), [bx, by] = p(-30, 18.5), [cx2, cy2] = p(30, 18.5), [dx, dy] = p(30, 7); return `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}A18.5 18.5 0 0 1 ${cx2.toFixed(1)} ${cy2.toFixed(1)}L${dx.toFixed(1)} ${dy.toFixed(1)}A7 7 0 0 0 ${ax.toFixed(1)} ${ay.toFixed(1)}z" fill="#15151a"/>`; }).join('')
-    + `<circle cx="32" cy="33" r="4.2" fill="#15151a"/><ellipse cx="24" cy="21" rx="8" ry="4.5" transform="rotate(-35 24 21)" fill="#fff" opacity=".45"/>`;
-  else g = shadow(30, 15) + sphere(30, 37, 18) + fuse(30, 19);
-  return `<svg viewBox="0 0 64 64" class="eb-bic">${defs}${g}</svg>`;
-}
+// Bomben-Icons: Pixel-Bilder aus denselben Voxel-Modellen wie im Spiel (js/erzbomben.js)
+const bombSvg = (k, gold) => bombIcon(k, BOMBK[k] ? BOMBK[k].col : '#ff5a3c', gold);
 const UIS = {
   flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.6-8.3.8 1.6 1.8 2.6 3 3.1-.2-2.7.8-5.3 2.9-7.6.4 3.3 1.8 5.3 3.4 7.4 1 1.4 1.6 3 1.6 5 0 3.8-2.7 6.6-6.5 6.6z"/><path d="M12 21c-1.7 0-2.8-1.2-2.8-2.8 0-1.6 1.2-2.6 2.8-4.4 1.6 1.8 2.8 2.8 2.8 4.4 0 1.6-1.1 2.8-2.8 2.8z"/>',
   news: '<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18v3H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-6-4-6-1.5 0 1.6 3 1.5 6 1.5zM12 7.5c1.5-3.5 6-4 6-1.5 0 1.6-3 1.5-6 1.5z"/>',
@@ -1980,103 +1936,51 @@ precision mediump float; void main(){}`);
   }
   const hex3 = (c) => rgb(c).map((q) => q / 255);
   const isGold = (k) => !!(S.skins[k] && S.skinOn[k]);
-  // 2.98: Bomben als echte 3D-Modelle (Blender, img/erz/stadt.bin). Ohne geladene Modelle: alte Würfel-Bomben als Rückfall.
-  const BMOD = { std: ['bomb_std', 0.55], rain: ['bomb_std', 0.55], scatter: ['bomb_scatter', 0.5], shard: ['bomb_small', 0.32], drill: ['bomb_drill', 0], napalm: ['bomb_napalm', 0], mega: ['bomb_mega', 1], quake: ['bomb_tech', 0], laser: ['bomb_tech', 0], recy: ['bomb_tech', 0], bh: ['bomb_tech', 0] };
-  const BODY = { napalm: [0.86, 0.32, 0.1], drill: [0.5, 0.53, 0.6], mega: [0.17, 0.18, 0.21] };
+  // 2.98: Pixel-Bomben – Voxel-Modelle aus js/erzbomben.js, gezeichnet mit dem Stadt-Shader (Licht, Schatten, Glanz).
   R.meshQ = [];
-  function meshBomb(b, spin, goldS) {
-    const md = BMOD[b.type]; if (!md || typeof CITY === 'undefined' || !CITY.ok || !CITY.idx[md[0]]) return false;
-    const bk = srcKey(b.type), bd = BOMBK[bk], acc = bd ? hex3(bd.col) : [0.95, 0.3, 0.2];
-    const body = goldS ? [1, 0.76, 0.26] : BODY[bk] || [0.15, 0.16, 0.19], metal = goldS ? [1, 0.88, 0.5] : [0.74, 0.76, 0.8];
-    const t = new Float32Array([...body, ...(goldS ? [1, 0.92, 0.6] : acc), ...metal, 0.62, 0.45, 0.26]);
-    const tilt = b.drill > 0 ? 0 : Math.sin(b.wob + R.time * 2.3) * 0.12, rush = bk === 'drill' && R.drillRush > 0;
-    const SC = b.drill > 0 ? 1.3 : b.type === 'shard' ? 1.35 : 1.6;   // aus der Spielkamera gut erkennbar
+  const BMESH = { vao: null, idx: null };
+  function bombMeshInit() {
+    const m = bombMeshes(); BMESH.idx = m.idx; if (!PMg) PMg = prog(gl, VS_M, FS_M);
+    const vbo = gl.createBuffer(); BMESH.vao = gl.createVertexArray(); gl.bindVertexArray(BMESH.vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
+  }
+  function drawBomb(b) {
+    const t = b.type, bk = srcKey(t), md = BMESH.idx[t] ? t : 'std', bd = BOMBK[bk], goldS = isGold(bk), drilling = b.drill > 0;
+    const spin = drilling ? (b.spin || R.time * 16) : b.wob + R.time * 1.6, rush = bk === 'drill' && R.drillRush > 0;
+    const T = new Float32Array(bombTint(bk, bd ? hex3(bd.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.3, 0.2], goldS).flat());
+    const tilt = drilling ? 0 : Math.sin(b.wob + R.time * 2.3) * 0.12, SC = drilling ? 1.3 : t === 'shard' ? 1.35 : 1.6;   // aus der Spielkamera gut erkennbar
     const M = m4.mul(m4.mul(m4.mul(m4.tr(b.x, b.y, b.z), m4.ry(spin)), m4.rx(tilt)), m4.sc(SC, SC, SC));
-    const glow = bd && bd.mech ? 0.55 + 0.35 * Math.sin(R.time * 6) : rush ? 0.9 : bk === 'drill' && b.drill > 0 ? 0.35 : 0;
-    R.meshQ.push({ k: md[0], M, t, spec: goldS ? 2.2 : 0.8, rim: goldS ? [1, 0.78, 0.3] : [0.55, 0.62, 0.75], gl: glow });
-    const r = md[1] * SC;
-    if (r) {   // Funke an der Lunte (dreht sich mit der Bombe)
-      const c = Math.cos(spin), s2 = Math.sin(spin), tx = b.x + c * r * 0.36, ty = b.y + r * 1.38, tz = b.z - s2 * r * 0.36, f = 0.7 + Math.random() * 0.45;
-      box(tx, ty, tz, r * 0.3 * f, r * 0.3 * f, r * 0.3 * f, 1, 0.85, 0.35, 1); box(tx, ty, tz, r * 0.15 * f, r * 0.15 * f, r * 0.15 * f, 1, 1, 0.9, 1);
-      if (Math.random() < 0.35) part({ k: 4, x: tx, y: ty, z: tz, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, s: 0.09, c: [1, 0.8, 0.35], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 });
+    const glow = bd && bd.mech ? 0.6 + 0.4 * Math.sin(R.time * 6) : rush ? 0.9 : bk === 'drill' && drilling ? 0.35 : 0;
+    R.meshQ.push({ k: md, M, t: T, spec: goldS ? 1.6 : 0, rim: goldS ? [1, 0.78, 0.3] : [0, 0, 0], gl: glow });
+    const at = (x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
+    const tip = bombTip(md), px = 0.125 * SC, big = t === 'mega' ? 1.5 : t === 'shard' ? 0.8 : 1;
+    if (tip) {   // Pixel-Funke an der Lunte
+      const [x, y, z] = at(...tip), f = px * big * (Math.random() < 0.5 ? 2 : 3);
+      box(x, y, z, f, f, f, 1, 0.72, 0.2, 1); box(x, y, z, f * 1.4, f * 0.45, f * 0.45, 1, 0.95, 0.7, 1); box(x, y, z, f * 0.45, f * 1.4, f * 0.45, 1, 0.95, 0.7, 1);
+      if (Math.random() < 0.35) part({ k: 4, x, y, z, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, s: 0.09, c: [1, 0.8, 0.35], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 });
+    }
+    const fy = bombFlame(md);
+    if (fy) {   // Pixel-Flamme am Kanister
+      const [x, y, z] = at(0, fy, 0), f = 0.8 + Math.random() * 0.4;
+      box(x, y, z, 0.42 * f, 0.34 * f, 0.42 * f, 1, 0.45, 0.1, 1); box(x, y + 0.28, z, 0.26 * f, 0.34 * f, 0.26 * f, 1, 0.82, 0.32, 1);
+      if (Math.random() < 0.5) part({ k: 1, x, y: y + 0.3, z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: (Math.random() - 0.5), s: 0.25, c: [1, 0.8, 0.3], e: 1, life: 0.4, t: 0, rot: Math.random() * 6, rs: 3 });
     }
     if (goldS && Math.random() < 0.6 * fxScale()) part({ k: 5, x: b.x + (Math.random() - 0.5) * 1.2, y: b.y + (Math.random() - 0.3) * 1.2, z: b.z + (Math.random() - 0.5) * 1.2, vx: 0, vy: 0.4, vz: 0, s: 0.12 + Math.random() * 0.1, c: [1, 0.86, 0.4], e: 1, life: 1.2 + Math.random(), t: 0, rot: Math.random() * 6, rs: 3, ph: Math.random() * 6 });   // goldene Glitzerspur
     if (rush && Math.random() < 0.8 * fxScale()) { const a = Math.random() * 6.283; part({ k: 4, x: b.x + Math.cos(a) * 0.5, y: b.y - 0.3, z: b.z + Math.sin(a) * 0.5, vx: Math.cos(a) * 6, vy: 3 + Math.random() * 5, vz: Math.sin(a) * 6, s: 0.14, c: [0.4, 0.9, 1], e: 1, life: 0.5, t: 0, rot: 0, rs: 0 }); }
-    return true;
+    // Rauchspur beim Fallen
+    if (!drilling && b.vy < -4 && Math.random() < 0.4) part({ k: 2, x: b.x + (Math.random() - 0.5) * 0.2, y: b.y + 0.6, z: b.z + (Math.random() - 0.5) * 0.2, vx: 0, vy: 0.6, vz: 0, s: 0.18 + Math.random() * 0.12, c: [0.6, 0.6, 0.62], e: 0, life: 0.6 + Math.random() * 0.3, t: 0, rot: Math.random() * 6, rs: 1 });
+    if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && !drilling) {
+      const ty = topVis(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 1.0 * Math.max(0.35, 1 - (b.y - ty) / 45) * (t === 'mega' ? 1.9 : 1); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
+    }
   }
   function meshQDraw(fc, fogR) {
     if (!R.meshQ.length || !PMg) { R.meshQ.length = 0; return; }
     gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, -99); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, fogR);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, [1, 1, 1]); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); shadowUniforms(PMg);
-    gl.bindVertexArray(CITY.vao);
-    for (const q of R.meshQ) { gl.uniform1f(PMg.u.uSpec, q.spec); gl.uniform3fv(PMg.u.uRimC, q.rim); gl.uniform1f(PMg.u.uGl, q.gl); cityPart(q.k, q.M, q.t); }
+    gl.bindVertexArray(BMESH.vao);
+    for (const q of R.meshQ) { gl.uniform1f(PMg.u.uSpec, q.spec); gl.uniform3fv(PMg.u.uRimC, q.rim); gl.uniform1f(PMg.u.uGl, q.gl); gl.uniformMatrix4fv(PMg.u.uM, false, q.M); gl.uniform3fv(PMg.u.uT, q.t); gl.drawArrays(gl.TRIANGLES, BMESH.idx[q.k].o, BMESH.idx[q.k].n); }
     gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0); gl.bindVertexArray(null); R.meshQ.length = 0;
-  }
-  function drawBomb(b) {
-    const t = b.type, tm = R.time;
-    const goldS = isGold(srcKey(t));
-    const col = goldS ? [0.35, 0.22, 0.05] : BOMBK[t] ? hex3(BOMBK[t].col) : t === 'shard' ? hex3(BOMBK.scatter.col) : t === 'bomblet' ? hex3(BOMBK.cluster.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.25, 0.2];
-    const spin = b.drill > 0 ? (b.spin || tm * 16) : b.seek ? tm * 16 : b.wob + tm * 1.6;
-    const sp = -((spin % 6.283) + 0.001), sp2 = -(((spin + 0.785) % 6.283) + 0.001);
-    const cs = Math.cos(spin), sn = Math.sin(spin);
-    const x = b.x, y = b.y, z = b.z;
-    const off = (ox, oz) => [x + ox * cs - oz * sn, z + ox * sn + oz * cs];
-    // runder Körper: Scheiben übereinander, je zweimal (0° und 45°) gedreht
-    const ball = (cx, cy, cz, r, c, e = 0, n = 5) => {
-      for (let k = 0; k < n; k++) {
-        const yy = -r + (k + 0.5) * (2 * r / n), w = 2 * Math.sqrt(Math.max(0, r * r - yy * yy)) * 0.93, hh = 2 * r / n + 0.01;
-        const lit = 0.82 + 0.3 * (k / (n - 1));
-        box(cx, cy + yy, cz, w, hh, w, c[0] * lit, c[1] * lit, c[2] * lit, e, sp);
-        box(cx, cy + yy, cz, w, hh, w, c[0] * lit, c[1] * lit, c[2] * lit, e, sp2);
-      }
-    };
-    const cyl = (cx, cy, cz, r, hh, c, e = 0) => { box(cx, cy, cz, r * 1.8, hh, r * 1.8, c[0], c[1], c[2], e, sp); box(cx, cy, cz, r * 1.8, hh, r * 1.8, c[0], c[1], c[2], e, sp2); };
-    const spark = (cx, cy, cz, s2) => { const f = 0.7 + Math.random() * 0.45; box(cx, cy, cz, s2 * f, s2 * f, s2 * f, 1, 0.85, 0.35, 1); box(cx, cy, cz, s2 * 0.5 * f, s2 * 0.5 * f, s2 * 0.5 * f, 1, 1, 0.9, 1); };
-    const METAL = goldS ? [1, 0.86, 0.45] : [0.6, 0.63, 0.68], DARK = goldS ? [0.98, 0.74, 0.18] : [0.2, 0.21, 0.25];
-    const fuse = (r) => {   // Deckel + gebogene Lunte + Funke
-      cyl(x, y + r * 0.98, z, r * 0.3, r * 0.22, METAL);
-      const [fx, fz] = off(r * 0.1, 0); box(fx, y + r * 1.22, fz, r * 0.11, r * 0.3, r * 0.11, 0.55, 0.38, 0.2, 0);
-      const [gx, gz] = off(r * 0.24, 0); box(gx, y + r * 1.4, gz, r * 0.11, r * 0.16, r * 0.11, 0.55, 0.38, 0.2, 0);
-      spark(gx, y + r * 1.52, gz, r * 0.34);
-      if (Math.random() < 0.35) part({ k: 4, x: gx, y: y + r * 1.55, z: gz, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, s: 0.09, c: [1, 0.8, 0.35], e: 1, life: 0.35, t: 0, rot: 0, rs: 0 });
-    };
-    const gloss = (r) => { const [hx, hz] = off(-r * 0.38, -r * 0.3); box(hx, y + r * 0.42, hz, r * 0.22, r * 0.14, r * 0.22, 0.9, 0.92, 0.96, 0.35); };
-    if (meshBomb(b, spin, goldS)) { /* 3D-Modell */ }
-    else if (t === 'drill') {
-      cyl(x, y + 0.35, z, 0.42, 0.8, METAL); cyl(x, y + 0.78, z, 0.46, 0.14, [0.88, 0.24, 0.2], 0.1);
-      const cone = [[0.36, -0.12], [0.27, -0.32], [0.18, -0.5], [0.09, -0.66]];
-      cone.forEach(([r, yy], i) => cyl(x, y + yy, z, r, 0.2, i % 2 ? [0.45, 0.48, 0.52] : [0.75, 0.78, 0.82]));
-      for (let q = 0; q < 3; q++) { const a = q * 2.094; const [px, pz] = off(Math.cos(a) * 0.43, Math.sin(a) * 0.43); box(px, y + 0.35, pz, 0.08, 0.7, 0.08, 0.3, 0.32, 0.36, 0); }
-      cyl(x, y + 0.95, z, 0.16, 0.18, METAL); spark(x, y + 1.12, z, b.drill > 0 ? 0.3 : 0.2);
-    } else if (t === 'dyn') {
-      for (const [ox, oz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) { const [px, pz] = off(ox, oz); cyl(px, y, pz, 0.16, 1.15, [0.86, 0.18, 0.2], 0.05); box(px, y + 0.59, pz, 0.2, 0.05, 0.2, 0.95, 0.9, 0.8, 0); }
-      cyl(x, y + 0.18, z, 0.42, 0.13, [0.18, 0.14, 0.12]); cyl(x, y - 0.25, z, 0.42, 0.13, [0.18, 0.14, 0.12]);
-      box(x, y + 0.78, z, 0.06, 0.32, 0.06, 0.55, 0.38, 0.2, 0); spark(x, y + 0.98, z, 0.22);
-    } else if (t === 'napalm') {
-      cyl(x, y, z, 0.38, 1.05, [0.78, 0.27, 0.1]); cyl(x, y + 0.26, z, 0.4, 0.1, [0.14, 0.1, 0.08]); cyl(x, y - 0.26, z, 0.4, 0.1, [0.14, 0.1, 0.08]);
-      const [hx, hz] = off(0, -0.36); box(hx, y, hz, 0.22, 0.22, 0.04, 1, 0.82, 0.2, 0.6);
-      cyl(x, y + 0.6, z, 0.2, 0.14, METAL);
-      const fl = 0.8 + Math.random() * 0.4; box(x, y + 0.78, z, 0.3 * fl, 0.32 * fl, 0.3 * fl, 1, 0.5, 0.12, 1); box(x, y + 0.95, z, 0.18 * fl, 0.22 * fl, 0.18 * fl, 1, 0.85, 0.35, 1);
-      if (Math.random() < 0.5) part({ k: 1, x, y: y + 0.9, z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: (Math.random() - 0.5), s: 0.25, c: [1, 0.8, 0.3], e: 1, life: 0.4, t: 0, rot: Math.random() * 6, rs: 3 });
-    } else {
-      const r = t === 'mega' ? 1 : t === 'atom' ? 1.15 : t === 'cluster' ? 0.48 : t === 'shard' ? 0.32 : t === 'bomblet' ? 0.3 : t === 'rain' ? 0.42 : 0.55;
-      const body = t === 'atom' && !goldS ? [0.86, 0.9, 0.22] : DARK;
-      ball(x, y, z, r, body, 0, r > 0.8 ? 7 : 5);
-      if (t === 'atom') { cyl(x, y, z, r * 1.01, r * 0.16, [0.1, 0.1, 0.1]); cyl(x, y + r * 0.45, z, r * 0.88, r * 0.08, [0.1, 0.1, 0.1]); for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); box(px, y + r * 1.1, pz, a % 3.14 ? 0.08 : r * 0.7, r * 0.5, a % 3.14 ? r * 0.7 : 0.08, 0.25, 0.25, 0.27, 0); } }
-      else cyl(x, y, z, r * 1.02, r * 0.26, col, t === 'seeker' ? 0.6 + 0.4 * Math.sin(tm * 8) : 0.18);
-      if (t === 'mega') { for (let q = 0; q < 10; q++) { const a = q * 0.628; const [px, pz] = off(Math.cos(a) * r * 1.03, Math.sin(a) * r * 1.03); box(px, y, pz, 0.09, 0.09, 0.09, 0.95, 0.85, 0.5, 0.2); } cyl(x, y + r * 0.55, z, r * 0.86, r * 0.1, col, 0.15); }
-      if (t === 'cluster') for (let q = 0; q < 4; q++) { const a = q * 1.571 + tm * 2; const [px, pz] = [x + Math.cos(a) * 0.62, z + Math.sin(a) * 0.62]; ball(px, y - 0.12, pz, 0.2, DARK, 0, 3); box(px, y - 0.12, pz, 0.42, 0.07, 0.42, col[0], col[1], col[2], 0.3); }
-      if (t === 'scatter') for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 1.15, Math.sin(a) * r * 1.15); box(px, y, pz, 0.14, 0.14, 0.14, col[0], col[1], col[2], 1); }
-      if (t === 'seeker') { for (let q = 0; q < 4; q++) { const a = q * 1.571; const [px, pz] = off(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62); box(px, y + r * 0.85, pz, a % 3.14 ? 0.06 : r * 0.5, r * 0.45, a % 3.14 ? r * 0.5 : 0.06, 0.2, 0.22, 0.24, 0); } const [ex, ez] = off(0, -r * 0.95); box(ex, y + r * 0.15, ez, 0.16, 0.16, 0.06, col[0], col[1], col[2], 1); }
-      if (t !== 'atom') gloss(r);
-      if (t !== 'seeker' && t !== 'atom') fuse(r); else spark(x, y + r * 1.25, z, r * 0.25);
-    }
-    // Rauchspur beim Fallen
-    if (!b.drill && !b.seek && b.vy < -4 && Math.random() < 0.4) part({ k: 2, x: x + (Math.random() - 0.5) * 0.2, y: y + 0.6, z: z + (Math.random() - 0.5) * 0.2, vx: 0, vy: 0.6, vz: 0, s: 0.18 + Math.random() * 0.12, c: [0.6, 0.6, 0.62], e: 0, life: 0.6 + Math.random() * 0.3, t: 0, rot: Math.random() * 6, rs: 1 });
-    if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && b.drill <= 0 && !b.seek) {
-      const ty = topVis(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 1.0 * Math.max(0.35, 1 - (b.y - ty) / 45) * (t === 'mega' ? 1.9 : t === 'atom' ? 2.2 : 1); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
-    }
   }
 
   // ---------- Kunden (ersetzen die alten Aufträge, die man endlos neu holen konnte) ----------
@@ -3064,7 +2968,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       const dv = new DataView(ab); if (dv.getUint32(0, true) !== 0x4d5a5245) return;   // 'ERZM'
       const jl = dv.getUint32(4, true); CITY.idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl)));
       CITY.raw = new Uint8Array(ab, 8 + jl);
-      PMg = prog(gl, VS_M, FS_M);
+      if (!PMg) PMg = prog(gl, VS_M, FS_M);
       CITY.vbo = gl.createBuffer(); CITY.vao = gl.createVertexArray(); gl.bindVertexArray(CITY.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, CITY.raw, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
       CITY.ok = true; cityBuild();
@@ -3396,6 +3300,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
 
   // ---------- Start ----------
   loadMine(fresh0);
+  bombMeshInit();
   cityLoad();
   ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
   if (resized) setTimeout(() => toast('Die Minen sind jetzt größer – deine Insel wurde neu erschaffen. Ab jetzt bleibt jede Mine dauerhaft gespeichert.', 'gem'), 600);
