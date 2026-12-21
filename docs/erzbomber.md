@@ -50,3 +50,12 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Stammkunden** (`NPCS`): Bastian (will Münzen, zahlt mit 2 Power-ups), Joel (Zwerg, viel vom häufigsten Erz), Bartosz (will Gold, sonst das wertvollste Erz; abweisen/ablaufen → klaut 5 % der Münzen, höchstens seinen Auftragswert), Ben (zwei Erzsorten für eine Anschaffung, mehr Zeit). Wechselnde Sprüche. Aufträge jetzt als Liste `c.items` oder Münzwunsch `c.coin`.
 - **Spielstand zurücksetzen:** Statistik-Reiter → „Zurücksetzen …“ mit Bestätigung (`wipe()`), Rekord gErzBest bleibt.
 - **Bot-Messung (Chromium, sehr fleißiger Bot):** Mitte Sonnenwüste ≈ Rucksack 6–7/15, Nachladen 6–7/14. Ein echter Spieler ist langsamer.
+
+## Story „Mister X – Die mysteriöse Box“ (Episode 1, 2.91)
+- Zustand in `S.story` (`STORY0()`): `st` (none/met/box/declined/debt/paid/angry), `choice`, `firstAt`, `returnAt`, `returned`, `debtActive`, `debtPaid`, `paidAt`, `debtDue`, `debtExpired`, `angry` (= misterXAngry), `box`, `boxAt`, `joelAt`, `joelQ`, `joelAsked`, `joelAnswer`, Dialog-Warteschlange `q`.
+- Auslöser: frühestens nach 20 Min. Spielzeit (`S.st.play`) und 40 Würfen, kein offenes Fenster/Dialog, nur einmal pro Spielstand.
+- Zeiten sind Zeitstempel (`Date.now`): Rückkehr 30 Min. nach Ablehnung, Frist 72 Std., Joel 15 Min. nach Annahme. `storyTick()` läuft jede Sekunde und direkt nach dem Laden → läuft offline weiter.
+- Ereignisse setzen ihre Flags sofort und nur einmal; Dialoge (`storyOpen`) zeigen nur an, außer den Antworten (Box ja/nein, Joels Frage), die nie überschrieben werden.
+- Wiederverwendet: Meldung oben rechts wie bei neuen Kunden, Toasts, Kunden-Reiter (Gespräch + Aufgabe „Eine offene Rechnung“ mit Bezahl-Knopf), Bestätigungs-Panel `.eb-conf`, Avatare, Rucksack-Reiter (Box als Story-Gegenstand, nicht verkaufbar).
+- Bezahlen (`storyPay`): nur bei aktiver Forderung vor Fristende, genug Münzen, einmal (Doppelklick-Schutz). Gold = Münzen.
+- Bewusst offen: Identität von Mister X, Box öffnen/Inhalt, Joels Vergangenheit, Folgen von misterXAngry.

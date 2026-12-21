@@ -505,6 +505,11 @@ function css() {
   .eb-bpb.on { border-color:#ffc93d; background:rgba(255,201,61,.14); box-shadow:0 0 0 1px #ffc93d inset; }
   .eb-bpb small { opacity:.75; }
   .eb-sec { grid-column:1/-1; font:800 12px var(--font); text-transform:uppercase; letter-spacing:.8px; opacity:.55; padding:6px 2px 0; }
+  .eb-stp .eb-say { font:600 16px/1.45 var(--font); opacity:1; margin:2px 0; }
+  .eb-stn { font-style:italic; }
+  .eb-stc { opacity:.45; font:700 11px var(--font); }
+  .eb-stch { display:grid; gap:8px; }
+  .eb-stl { background:none; border:0; color:inherit; opacity:.55; font:600 12.5px var(--font); cursor:pointer; padding:4px; }
   .eb-conf { position:absolute; inset:0; z-index:8; background:rgba(4,7,14,.6); display:grid; place-items:center; padding:16px; animation:ebfade .15s; }
   .eb-confp { width:min(420px,100%); padding:20px; gap:12px; } .eb-confp h3 { margin:0; font:850 20px var(--font); } .eb-confp p { margin:0; opacity:.75; font:500 14px/1.4 var(--font); }
   .eb-celeb { position:absolute; inset:0; z-index:7; display:grid; place-items:center; pointer-events:none; }
@@ -1610,6 +1615,114 @@ export function erzbomber(fx, player) {
     au(); sCoins(); ui.money(); ui.bag(); ui.custBadge(); ui.celebrate(c); save();
     R.busy = false; return true;
   }
+  // ---------- Story: „Mister X – Die mysteriöse Box“ (Episode 1, ab 2.91) ----------
+  // Alles hängt an S.story (wird mit dem Profil gespeichert). Zeiten sind echte Zeitstempel (Date.now) → laufen offline weiter
+  // und werden nach dem Laden in storyTick() nachgeholt. Jedes Ereignis setzt seine Flags sofort und genau einmal;
+  // die Dialoge stehen danach in der Warteschlange S.story.q und werden nur angezeigt (sie ändern nichts mehr, außer der
+  // Antwort auf eine Frage). Gold = Münzen.
+  const MRX_MIN_PLAY = 20 * 60, MRX_MIN_BOMBS = 40;   // frühestens nach 20 Min. Spielzeit und 40 Würfen
+  const MRX_RETURN = 30 * 60e3, MRX_DUE = 72 * 3600e3, MRX_DEBT = 300, JOEL_AFTER = 15 * 60e3;
+  const STORY0 = () => ({ st: 'none', choice: null, firstAt: 0, returnAt: 0, returned: false, debtActive: false, debtPaid: false, paidAt: 0, debtDue: 0, debtExpired: false, angry: false, box: false, boxAt: 0, joelAt: 0, joelQ: false, joelAsked: false, joelAnswer: null, q: [] });
+  S.story = Object.assign(STORY0(), S.story || {});
+  const MRX = { name: 'Mister X', mrx: true };
+  const JOEL = { name: 'Joel', npc: 'joel', hue: 115, skin: 1, hair: 3 };
+  function mrxSvg() {   // schwarzer Anzug, Hut, Gesicht im Schatten
+    return `<svg viewBox="0 0 48 48" class="eb-av"><circle cx="24" cy="24" r="24" fill="#14161c"/><path d="M7 48c1-10 7-14 17-14s16 4 17 14z" fill="#0b0c10"/><path d="M20 34l4 9 4-9z" fill="#f2f2f2"/><path d="M23 35h2l.8 7-1.8 2-1.8-2z" fill="#8a1020"/><path d="M15 34l9 9-4-9zM33 34l-9 9 4-9z" fill="#1c1e26"/><circle cx="24" cy="22" r="9.5" fill="#c9a98c"/><path d="M14.5 21.5c2-2 6-3 9.5-3s7.5 1 9.5 3l-.5 3c-2.5-1.5-5.5-2-9-2s-6.5.5-9 2z" fill="#000" opacity=".55"/><rect x="11" y="14.5" width="26" height="3" rx="1.5" fill="#050608"/><path d="M15.5 15c0-6 3.5-9 8.5-9s8.5 3 8.5 9z" fill="#050608"/><rect x="15.5" y="12.5" width="17" height="2" fill="#8a1020"/><path d="M21 28q3 1.2 6 0" stroke="#5a3a2a" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>`;
+  }
+  const storyAv = (who) => svgEl(who === 'x' ? mrxSvg() : avatarSvg(JOEL));
+  const storyPend = (id) => { if (!S.story.q.includes(id)) S.story.q.push(id); };
+  const storyBusy = () => !!(ov || root.querySelector('.eb-conf') || R.achBusy);
+  // Dialoge: Schritte nacheinander, je ein Satz; letzter Schritt kann Auswahlknöpfe haben
+  function storyScenes(id) {
+    const x = (t) => ({ who: 'x', t }), j = (t) => ({ who: 'joel', t });
+    if (id === 'intro') return [x('Guten Tag. Ich hätte hier eine Box, die ich gerne vorübergehend bei Ihnen abgeben würde.'),
+      { who: 'x', t: 'Wäre das möglich?', ask: true, choices: [['Ja, Box annehmen', 'yes'], ['Nein, Box ablehnen', 'no']] }];
+    if (id === 'yes') return [x('Ausgezeichnet. Ich wusste, dass ich mich auf Sie verlassen kann.'), { who: 'x', t: 'Mister X stellt die Box ab, nickt kurz und geht.', note: true }];
+    if (id === 'no') return [x('Wie Sie wünschen. Einen schönen Tag noch.'), { who: 'x', t: 'Mister X nimmt seine Box wieder mit und verschwindet.', note: true }];
+    if (id === 'return') return [x('Wir müssen noch einmal miteinander sprechen. Ich glaube, Sie haben vergessen, dass wir eine Vereinbarung haben.'), x(`Sie schulden mir ${MRX_DEBT} Gold. Sie haben drei Tage Zeit, das Geld aufzutreiben.`), { who: 'x', t: 'Neue Aufgabe im Reiter „Kunden“: „Eine offene Rechnung“.', note: true }];
+    if (id === 'paid') return [x('Eine vernünftige Entscheidung. Wir werden uns sicher wiedersehen.')];
+    if (id === 'angry') return [x('Ich hatte Sie gewarnt. Jetzt müssen wir die Angelegenheit anders regeln.')];
+    if (id === 'joel') return [j('Hey, was ist das denn für eine Box?'), { who: 'joel', t: 'Wo hast du die her?', ask: true, choices: [['„Hat mir ein Typ vorbeigebracht.“', 'typ'], ['„Geht dich nichts an.“', 'nix'], ['„Keine Ahnung, steht schon eine Weile hier.“', 'weile']] }];
+    if (id === 'joel_typ') return [j('Ein Typ im Anzug? Warte mal … Das klingt irgendwie komisch.'), j('Pass lieber auf, mit wem du dich einlässt.')];
+    if (id === 'joel_nix') return [j('Schon gut, schon gut. Ich bin ja nur ein Zwerg.'), j('Aber so eine Box stellt einem doch niemand einfach so hin. Ich behalte sie im Auge.')];
+    if (id === 'joel_weile') return [j('Eine Weile? Und du hast nie reingeschaut?'), j('Komisch. Ich hab irgendwie das Gefühl, die Box schaut eher uns an.')];
+    return [];
+  }
+  // Antworten: ändern den Zustand genau einmal (bereits getroffene Entscheidungen werden nie überschrieben)
+  function storyAnswer(id, a) {
+    const st = S.story, now = Date.now();
+    if (id === 'intro') {
+      if (st.choice) return null;
+      st.choice = a;
+      if (a === 'yes') { st.st = 'box'; st.box = true; st.boxAt = now; st.joelAt = now + JOEL_AFTER; toast('Eine unbekannte Box wurde bei dir abgegeben.', 'bag'); }
+      else { st.st = 'declined'; st.returnAt = now + MRX_RETURN; }
+      save(); return a;
+    }
+    if (id === 'joel') {
+      if (st.joelAsked) return null;
+      st.joelAsked = true; st.joelAnswer = a; save(); return 'joel_' + a;
+    }
+    return null;
+  }
+  function storyOpen() {
+    const id = S.story.q[0]; if (!id || root.querySelector('.eb-conf')) return;
+    let steps = storyScenes(id), i = 0;
+    const box2 = h('div.eb-conf.eb-story');
+    const finish = () => { S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.length) setTimeout(storyOpen, 350); };
+    const draw = () => {
+      const s2 = steps[i], last = i === steps.length - 1;
+      const btns = s2.choices
+        ? h('div.eb-stch', null, ...s2.choices.map(([t, a]) => h('button.eb-btn' + (a === 'no' || a === 'nix' ? '.line' : '.gold'), { text: t, on: { click: (e) => {
+          if (e.currentTarget.disabled) return; e.currentTarget.disabled = true;
+          const nx = storyAnswer(id, a); S.story.q = S.story.q.filter((q) => q !== id);
+          if (nx) { S.story.q.unshift(nx); save(); box2.remove(); storyOpen(); } else finish();
+        } } })))
+        : h('div.eb-row', null, h('button.eb-btn.' + (last ? 'green' : 'gold'), { text: last ? 'Schließen' : 'Weiter', on: { click: () => { if (last) finish(); else { i++; draw(); } } } }));
+      box2.replaceChildren(h('div.eb-panel.eb-confp.eb-stp', null,
+        h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(s2.who)), h('div', null, h('h4', { text: s2.who === 'x' ? 'Mister X' : 'Joel' }), h('small', { text: s2.who === 'x' ? 'Ein Mann im schwarzen Anzug' : 'Stammkunde · Zwerg' }))),
+        h(s2.note ? 'p.eb-stn' : 'p.eb-say', { text: s2.note ? s2.t : `„${s2.t}“` }),
+        h('small.eb-stc', { text: `${i + 1} / ${steps.length}` }), btns,
+        s2.choices ? h('button.eb-stl', { text: 'Später antworten', on: { click: () => box2.remove() } }) : null));
+    };
+    draw(); root.append(box2);
+  }
+  function storyNotify(title, sub, who) {   // gleiche Meldung oben rechts wie bei neuen Kunden, Klick öffnet das Gespräch
+    root.querySelectorAll('.eb-cnew').forEach((e) => e.remove());
+    const el = h('div.eb-cnew.eb-g', { on: { click: () => { el.remove(); storyOpen(); } } },
+      h('div.eb-avw', null, storyAv(who)), h('div', null, h('small', { text: title }), h('b', { text: sub })), h('span.eb-cgo', { text: 'Ansehen' }));
+    root.append(el); setTimeout(() => el.classList.add('out'), 9000); setTimeout(() => el.remove(), 9600);
+    if (AC && !S.mute) { sTone(330, 0.4, 'sine', 0.1); sTone(247, 0.6, 'sine', 0.1, 0.3); }
+    ui.custBadge();
+  }
+  // Wird jede Sekunde (und direkt nach dem Laden) aufgerufen. Fällige Ereignisse werden genau einmal ausgelöst.
+  function storyTick() {
+    const st = S.story, now = Date.now(); let ch = false;
+    if (st.st === 'none' && !st.firstAt && (S.st.play || 0) >= MRX_MIN_PLAY && (S.st.bombs || 0) >= MRX_MIN_BOMBS && !st.q.length && !storyBusy()) {
+      st.st = 'met'; st.firstAt = now; storyPend('intro'); ch = true; storyNotify('Unbekannter Besucher', 'Ein Mann im Anzug möchte dich sprechen', 'x');
+    }
+    if (st.choice === 'no' && !st.returned && st.returnAt && now >= st.returnAt) {
+      st.returned = true; st.st = 'debt'; st.debtActive = true; st.debtDue = now + MRX_DUE; storyPend('return'); ch = true;
+      storyNotify('Mister X ist zurück.', 'Er will mit dir reden', 'x'); setTimeout(() => toast(`Neue Aufgabe: ${MRX_DEBT} Gold`, 'bell'), 2500);
+    }
+    if (st.debtActive && !st.debtPaid && !st.debtExpired && now >= st.debtDue) {
+      st.debtActive = false; st.debtExpired = true; st.angry = true; st.st = 'angry'; storyPend('angry'); ch = true;   // Storystatus misterXAngry
+      storyNotify('Mister X ist verärgert.', 'Die Frist ist abgelaufen', 'x');
+    }
+    if (st.choice === 'yes' && st.box && !st.joelQ && st.joelAt && now >= st.joelAt && !storyBusy()) {
+      st.joelQ = true; storyPend('joel'); ch = true; storyNotify('Joel hat eine Frage', 'Es geht um die Box', 'joel');
+    }
+    if (ch) save();
+  }
+  function storyPay() {
+    const st = S.story;
+    storyTick();   // erst fällige Ereignisse verarbeiten: nach Fristende kann nicht mehr bezahlt werden
+    if (R.busy || !st.debtActive || st.debtPaid || st.debtExpired || Date.now() >= st.debtDue || S.money < MRX_DEBT) return false;
+    R.busy = true;
+    S.money -= MRX_DEBT; st.debtPaid = true; st.debtActive = false; st.paidAt = Date.now(); st.st = 'paid'; storyPend('paid');
+    ui.money(); save(); toast('Forderung beglichen', 'ok'); R.busy = false;
+    setTimeout(storyOpen, 300); return true;
+  }
+  const fmtLeft = (ms) => { const m = Math.max(0, Math.ceil(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} Std ${m % 60} Min` : `${m} Min`; };
   const SKINS = ['#f2d0b1', '#e0ac85', '#b9805a', '#7d5236'], HAIRS = ['#2b1d14', '#6b4426', '#d9a441', '#b0472e', '#9aa0a8'];
   function npcExtra(c, hr) {   // Erkennungszeichen der Stammkunden
     const p = npcOf(c); if (!p) return '';
@@ -1806,7 +1919,7 @@ export function erzbomber(fx, player) {
       },
       custBadge: () => {
         const n = S.cust.length, nw = S.cust.some((c) => !c.acc), rd = S.cust.some((c) => c.acc && cReady(c));
-        custN.textContent = n || ''; custN.style.display = n ? '' : 'none'; custB.classList.toggle('ring', nw); custB.classList.toggle('ready', rd);
+        custN.textContent = n || ''; custN.style.display = n ? '' : 'none'; custB.classList.toggle('ring', nw || S.story.q.length > 0); custB.classList.toggle('ready', rd);
       },
       custNew: (c) => {   // auffällige, aber nicht störende Meldung oben rechts
         root.querySelectorAll('.eb-cnew').forEach((e) => e.remove());
@@ -1949,6 +2062,8 @@ export function erzbomber(fx, player) {
       const v = bagValue();
       const items = [card('#4f8cff', [head(ic('bag'), '#4f8cff', `${bagCount()} / ${U('bag')} Erze`, 'Rucksack', true), h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(v) }), h('small', { text: 'Wert beim Händler' })),
         h('button.eb-btn.green', { disabled: !v, on: { click: () => { sell(false); re(); } } }, h('span', { text: v ? 'Alles verkaufen' : 'Rucksack ist leer' }))])];
+      if (S.story.box) items.push(card('#8a1020', [head(svgEl(`<svg viewBox="0 0 48 48"><path d="M8 17l16-8 16 8v18l-16 8-16-8z" fill="#2a1d18"/><path d="M8 17l16 8 16-8M24 25v18" stroke="#6b4a32" stroke-width="2" fill="none"/><path d="M8 17l16-8 16 8-16 8z" fill="#3b2a22"/><rect x="20" y="29" width="8" height="7" rx="1.5" fill="#c9a24a"/><path d="M21.5 29v-2.5a2.5 2.5 0 015 0V29" stroke="#c9a24a" stroke-width="1.6" fill="none"/></svg>`), '#8a1020', 'Unbekannte Box', 'Story-Gegenstand · verschlossen', true),
+        h('p', { text: 'Ein Mann im schwarzen Anzug hat sie bei dir abgegeben. Sie ist fest verschlossen und lässt sich nicht öffnen. Was wohl drin ist?' })], '.eb-boxc'));
       for (const o of ORES.filter((q) => S.bag[q.k])) items.push(card(o.c, [head(svgEl(uiIcon('gem')), o.c, o.n, `${S.bag[o.k]} Stück · je ${fmtN(o.v * priceF())}`, true), h('div.eb-delta', null, h('span', { text: 'Wert' }), h('b.nx', { text: fmtN(o.v * S.bag[o.k] * priceF()) }))]));
       items.push(card('#ffc93d', [head(ic('tag'), '#ffc93d', 'Erz-Preise', mine.n, true), ...mine.ores.map(([k]) => h('div.eb-lv', null, h('span', { style: { display: 'flex', gap: '7px', alignItems: 'center' } }, sw(OREK[k].c), OREK[k].n), h('b', { text: fmtN(OREK[k].v * priceF()) })))]));
       return items;
@@ -1971,6 +2086,18 @@ export function erzbomber(fx, player) {
           h('p.eb-say', { text: `„${c.say || `Ich brauche ${cItems(c)[0].n}× ${OREK[cItems(c)[0].k].n}.`}“` }), ...wants, reward,
           c.steal ? h('small.eb-skinh', { text: 'Achtung: Weist du ihn ab oder läuft die Zeit ab, klaut er 5 % deiner Münzen.' }) : null, btns], (c.acc && ok ? '.cur' : '') + (!c.acc ? '.eb-newc' : ''));
       });
+      const sty = S.story, extra = [];
+      if (sty.q.length) extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(sty.q[0].startsWith('joel') ? 'joel' : 'x')), h('div', null, h('h4', { text: sty.q[0].startsWith('joel') ? 'Joel möchte reden' : 'Mister X wartet' }), h('small', { text: 'Gespräch' }))),
+        h('button.eb-btn.gold', { text: 'Gespräch öffnen', on: { click: () => storyOpen() } })], '.cur'));
+      if (sty.debtActive && !sty.debtPaid) {
+        const okp = S.money >= MRX_DEBT;
+        extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: 'Eine offene Rechnung' }), h('small', { text: `Mister X · Frist noch ${fmtLeft(sty.debtDue - Date.now())}` }))),
+          h('p.eb-say', { text: `„Sie schulden mir ${MRX_DEBT} Gold.“` }),
+          h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(MRX_DEBT) }), h('small', { text: 'Forderung' })),
+          h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? `${MRX_DEBT} Gold bezahlen` : `Es fehlen ${fmtN(MRX_DEBT - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; storyPay(); re(); } } }),
+          h('small.eb-skinh', { text: 'Wird nicht automatisch abgezogen. Du kannst jederzeit bezahlen.' })], '.eb-newc'));
+      }
+      out.unshift(...extra);
       const left = S.custNext - Date.now();
       out.push(card('#9fb0c4', [head(ic('bell'), '#9fb0c4', S.cust.length >= CMAX ? 'Laden ist voll' : 'Nächster Kunde', S.cust.length >= CMAX ? `Höchstens ${CMAX} Kunden gleichzeitig` : `in etwa ${mmss(left)}`, true), h('p', { text: 'Kunden kommen von selbst vorbei. Nimm nur an, was du schaffst – angenommene Aufträge laufen nach 25 Minuten ab.' })]));
       return out;
@@ -2040,7 +2167,7 @@ export function erzbomber(fx, player) {
   function wipe() {
     const mute = S.mute;
     for (const k of Object.keys(S)) delete S[k];
-    Object.assign(S, DEF(), { mute, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], bup: { std: { dmg: 0, rad: 0 } } });
+    Object.assign(S, DEF(), { mute, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], story: STORY0(), bup: { std: { dmg: 0, rad: 0 } } });
     S.st.ok = {}; S.st.upg = 0;
     Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], achQ: [], radar: 0, rush: 0, cd: {}, goldNext: null, armed: null });
     R.ammo = U('mag'); R.relT = 0;
@@ -2204,7 +2331,8 @@ export function erzbomber(fx, player) {
     for (const f of R.fl) f.i *= Math.pow(0.02, dt);
     R.shake *= Math.pow(0.002, dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
-    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); mineCheck(); achCheck(); }
+    S.st.play = (S.st.play || 0) + dt;
+    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); storyTick(); mineCheck(); achCheck(); }
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
     if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.', 'gem'); }
   }
@@ -2285,9 +2413,11 @@ export function erzbomber(fx, player) {
   if (refund) setTimeout(() => toast(`Alte Spezial-Bomben erstattet: +${fmtN(refund)} Münzen – neue gibt es im Arsenal!`, 'bag'), 400);
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
+  storyTick();   // fällige Story-Ereignisse sofort nach dem Laden nachholen
+  if (S.story.q.length) setTimeout(() => storyNotify('Story', S.story.q[0].startsWith('joel') ? 'Joel möchte mit dir reden' : 'Mister X möchte mit dir reden', S.story.q[0].startsWith('joel') ? 'joel' : 'x'), 1500);   // offene Gespräche nach dem Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
