@@ -2880,6 +2880,7 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
     mul: (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
     tr: (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
     ry: (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+    rz: (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
     rx: (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
     sc: (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]),
   };
@@ -2946,52 +2947,93 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
       out.push(a); nv += 36;
     };
     const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
-    const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [96, 150, 70], LINE = [236, 236, 228], OUT = [120, 150, 92];
-    quad(-260, gy - 0.6, -260, W + 260, D + 260, OUT, 0.5);      // Umland
-    ring(0, 3, gy - 0.1, WALK, 0.2); ring(3, 11, gy - 0.12, ASPH, 0.12); ring(11, 14, gy - 0.1, WALK, 0.2); ring(14, 52, gy - 0.12, GRASS, 0.1);
+    const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
+    ring(0.45, 300, gy - 0.6, OUT, 0.5);      // Umland (nur außerhalb des Grundstücks, sonst schaut die Platte durch tiefe Mulden)
+    CITY.parked = []; CITY.rotors = [];
+    ring(0, 3, gy - 0.1, WALK, 0.2); ring(3, 11, gy - 0.12, ASPH, 0.12); ring(11, 14, gy - 0.1, WALK, 0.2); ring(14, 43, gy - 0.12, GRASS, 0.1); ring(43, 44.5, gy - 0.1, WALK, 0.2); ring(44.5, 50.5, gy - 0.12, ASPH, 0.12); ring(50.5, 52, gy - 0.1, WALK, 0.2); ring(52, 70, gy - 0.12, GRASS, 0.1);
+    for (let s = 0, L = ringLen(47.5); s < L; s += 3) { const [x, z, tx, tz] = ringPos(47.5, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, [240, 200, 60], 0.03); }   // äußere Straße
     ring(2.9, 3.1, gy - 0.1, CURB, 0.26); ring(10.9, 11.1, gy - 0.1, CURB, 0.26);
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
-    for (const [cx, cz] of [[-24, -24], [W + 24, -24], [-24, D + 24], [W + 24, D + 24]]) {   // kleine Parks an den Ecken
-      quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [104, 162, 76], 0.06); quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [212, 198, 168], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [212, 198, 168], 0.04);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.4, r = 5 + hsh(cx + i) * 2.5; place(i % 2 ? 'tree' : 'tree2', cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1.1, 1.1 + hsh(i + cz) * 0.4, 1.1); }
-      place('bench', cx + 2.2, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 2.2, gy + 0.01, cz, Math.PI / 2); place('planter', cx, gy + 0.01, cz + 3, 0);
-    }
-    for (let i = 0; i < 40; i++) {   // Umland: Wiesenflecken, Felder und Baumgruppen hinter der Stadt
-      const a = hsh(i * 9.1) * 6.283, r = Math.max(W, D) / 2 + 58 + hsh(i * 3.3) * 70, cx = W / 2 + Math.cos(a) * r, cz = D / 2 + Math.sin(a) * r;
-      const c = [[110, 156, 80], [132, 160, 88], [150, 138, 92], [98, 140, 74]][i % 4], sz = 8 + hsh(i) * 14;
+    const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
+    [[-24, -24], [W + 24, -24], [-24, D + 24], [W + 24, D + 24]].forEach(([cx, cz], ci) => {   // Ecken: Parks, Sportplatz, Parkplatz
+      if (ci === 1) {   // Basketballplatz
+        quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [190, 190, 186], 0.06); quad(cx - 7, gy, cz - 4.5, cx + 7, cz + 4.5, [210, 122, 60], 0.04);
+        for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5]]) quad(cx + a, gy + 0.01, cz + b, cx + c, cz + d, LINE, 0.04);
+        place('hoop', cx - 7.6, gy, cz, Math.PI / 2); place('hoop', cx + 7.6, gy, cz, -Math.PI / 2);
+        for (let k = 0; k < 4; k++) place('bench', cx - 4.5 + k * 3, gy, cz + 6.5, Math.PI);
+        for (let k = 0; k < 5; k++) place('tree_r', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
+      } else if (ci === 2) {   // Parkplatz mit geparkten Autos
+        quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [74, 77, 84], 0.06);
+        for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.5, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.5, LINE, 0.03); }
+        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van'][Math.floor(hsh(k + sgn * 7) * 3)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
+      } else {   // Park mit Brunnen
+        quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [124, 200, 84], 0.06); quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
+        quad(cx - 4, gy + 0.005, cz - 4, cx + 4, cz + 4, [214, 204, 178], 0.04); place('fountain', cx, gy + 0.04, cz, 0);
+        for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; place(['tree_r', 'tree_o', 'bush'][k % 3], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
+        place('bench', cx + 4.6, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 4.6, gy + 0.01, cz, Math.PI / 2); place('lamp', cx + 4.4, gy, cz + 4.4, 0); place('lamp', cx - 4.4, gy, cz - 4.4, Math.PI);
+      }
+    });
+    for (let i = 0; i < 26; i++) {   // Umland: Felder hinter der Stadt
+      const a = hsh(i * 9.1) * 6.283, r = Math.max(W, D) / 2 + 95 + hsh(i * 3.3) * 60, cx = W / 2 + Math.cos(a) * r, cz = D / 2 + Math.sin(a) * r;
+      const c = [[132, 196, 84], [200, 186, 98], [150, 196, 90], [176, 150, 96]][i % 4], sz = 10 + hsh(i) * 12;
       quad(cx - sz, gy - 0.5, cz - sz * 0.7, cx + sz, cz + sz * 0.7, c, 0.42);
-      for (let k = 0; k < 3; k++) place(k % 2 ? 'tree' : 'tree2', cx + (hsh(i * 7 + k) - 0.5) * sz, gy - 0.1, cz + (hsh(i * 5 + k) - 0.5) * sz, k, 1.3, 1.3 + hsh(k + i) * 0.6, 1.3);
     }
+    const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_r', 'bush'];   // Waldgürtel rund um die Stadt
+    for (let i = 0; i < NT; i++) { const o = 54 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; place(TK[i % 5], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc); }
+    for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
+      const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z);
+      place('turbine', x, gy - 0.1, z, yaw); CITY.rotors.push({ x: x + Math.sin(yaw) * 1.55, y: gy - 0.1 + 28.4, z: z + Math.cos(yaw) * 1.55, yaw, ph: i * 1.3 });
+    }
+
     for (let s = 0, L = ringLen(7); s < L; s += 3) { const [x, z, tx, tz] = ringPos(7, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, LINE, 0.03); }
     for (let i = 0; i < 7; i++) quad(W / 2 - 3.6 + i * 1.2, gy, D + 3.2, W / 2 - 3.0 + i * 1.2, D + 10.8, LINE, 0.03);   // Zebrastreifen vor dem Laden
     // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
-    const BLD = ['b_town1', 'b_apart1', 'b_brick1', 'b_cafe', 'b_town2', 'b_small1', 'b_apart2', 'b_brick2', 'b_tower', 'b_small2'];
+    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_blue', 'f_ora', 'f_yel', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
+    const BACK = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'b_tower', 'b_apart2'];
     const sides = [{ yaw: 0, len: W, pos: (u, d) => [u, -d] }, { yaw: Math.PI, len: W, pos: (u, d) => [W - u, D + d] }, { yaw: Math.PI / 2, len: D, pos: (u, d) => [-d, D - u] }, { yaw: -Math.PI / 2, len: D, pos: (u, d) => [W + d, u] }];
+    const wOf = (k) => { const b = CITY.idx[k].b; return b[3] - b[0]; };
+    // Sondergebäude der vorderen Reihe: Seite 1 = Laden (Story) + Pommes, 0 = Klinik, 2 = Burger + Apotheke, 3 = Baustelle
+    const SPEC = [[['b_hosp', 0.5]], [['shop', 0.5], ['b_fries', 0.82]], [['b_burger', 0.3], ['b_drug', 0.72]], [['site', 0.5]]];
     let hi = 0;
     sides.forEach((sd, si) => {
       for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
         const d0 = row ? 31 : 15.2; let u = -8;
+        const spec = row ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
         while (u < sd.len + 8) {
-          let k = BLD[Math.floor(hsh(++hi) * BLD.length)];
-          if (row && hsh(hi + 0.5) < 0.5) k = hsh(hi) < 0.5 ? 'b_tower' : 'b_apart2';
-          const bb = CITY.idx[k].b, w = bb[3] - bb[0];
-          if (si === 1 && row === 0 && u + w > sd.len / 2 - 7 && u < sd.len / 2 + 7) {   // Platz für den Laden
-            const sw = CITY.idx.shop.b[3] - CITY.idx.shop.b[0], [sx, sz] = sd.pos(sd.len / 2, d0);
-            place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sd.len / 2 - 3.9, 12.5); u = sd.len / 2 + sw / 2 + 1.5; continue;
+          let k = row ? BACK[Math.floor(hsh(++hi) * BACK.length)] : BLD[Math.floor(hsh(++hi) * BLD.length)];
+          const w = wOf(k);
+          const sp = spec.find((q) => !q.done && u + w > q.c - q.w / 2 - 1 && u < q.c + q.w / 2 + 1);
+          if (sp) {
+            sp.done = true; const [sx, sz] = sd.pos(sp.c, d0);
+            if (sp.k === 'shop') { place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sp.c - 3.9, 12.5); }
+            else if (sp.k === 'site') {   // Baustelle: Erdboden, Rohbau, Kran, Bauzaun
+              const [ax, az] = sd.pos(sp.c - 8, 14.3), [bx, bz] = sd.pos(sp.c + 8, 29.5);
+              quad(Math.min(ax, bx), gy - 0.04, Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), [156, 118, 82], 0.08);
+              const [qx, qz] = sd.pos(sp.c - 1.5, 17.5); place('site', qx, gy + 0.04, qz, sd.yaw);
+              const [kx, kz] = sd.pos(sp.c + 5.5, 26); place('crane', kx, gy + 0.04, kz, sd.yaw + 0.6);
+              for (const o of [-4.5, 4.5]) { const [fx, fz] = sd.pos(sp.c + o * 1.5, 14.6); place('fence', fx, gy + 0.04, fz, sd.yaw); }
+            } else place(sp.k, sx, gy, sz, sd.yaw);
+            u = sp.c + sp.w / 2 + 1.5; continue;
           }
-          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw, 1, row ? 1 + hsh(hi + 2) * 0.5 : 1, 1); u += w + 1.2 + hsh(hi + 3) * 1.5;
+          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw, 1, row ? 1 + hsh(hi + 2) * 0.5 : 1, 1);
+          if (!row) {   // Vorgarten: Weg zur Tür und Büsche
+            const [p0x, p0z] = sd.pos(u + w / 2 - 0.9, 14), [p1x, p1z] = sd.pos(u + w / 2 + 0.9, 15.3);
+            quad(Math.min(p0x, p1x), gy, Math.min(p0z, p1z), Math.max(p0x, p1x), Math.max(p0z, p1z), [214, 204, 178], 0.03);
+            if (hsh(hi + 7) < 0.7) { const [bx, bz] = sd.pos(u + 0.9, 14.6); place('bush', bx, gy, bz, hsh(hi) * 6, 0.8, 0.8, 0.8); }
+          }
+          u += w + 1.2 + hsh(hi + 3) * 1.5;
         }
       }
       for (let u = 4; u < sd.len; u += 11) {   // Laternen, Bänke, Mülleimer, Bäume, Hydranten auf dem äußeren Gehweg
         const [lx, lz] = sd.pos(u, 13.55); place('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
         const r = hsh(u * 3 + si);
         const [bx, bz] = sd.pos(u + 5, 13.6); place(r < 0.3 ? 'bench' : r < 0.5 ? 'bin' : r < 0.62 ? 'hydrant' : 'planter', bx, gy + 0.1, bz, sd.yaw + Math.PI);
-        const [tx, tz] = sd.pos(u + 8, 11.9); place(hsh(u + si) < 0.5 ? 'tree' : 'tree2', tx, gy + 0.1, tz, hsh(u) * 6, 0.85, 0.85, 0.85);   // Straßenbaum mit Baumscheibe
+        const [tx, tz] = sd.pos(u + 8, 11.9); place(hsh(u + si) < 0.5 ? 'tree_r' : 'tree_o', tx, gy + 0.1, tz, hsh(u) * 6, 0.75, 0.8, 0.75);   // Straßenbaum mit Baumscheibe
         quad(tx - 0.75, gy + 0.1, tz - 0.75, tx + 0.75, tz + 0.75, [92, 74, 56], 0.02);
       }
       const [gx, gz] = sd.pos(-6, 13.4); place('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
       for (let u = -10; u < sd.len + 10; u += 4.5) {   // Hinterhöfe: Bäume und Hecken zwischen den Häuserreihen
-        if (hsh(u * 1.7 + si * 13) < 0.55) { const [hx, hz] = sd.pos(u, 27.5 + hsh(u + si) * 2.5); place(hsh(u * 3.1) < 0.5 ? 'tree' : 'tree2', hx, gy, hz, hsh(u) * 6, 1 + hsh(u + 5) * 0.4, 1 + hsh(u + 6) * 0.5, 1 + hsh(u + 5) * 0.4); }
+        if (hsh(u * 1.7 + si * 13) < 0.55) { const [hx, hz] = sd.pos(u, 27.5 + hsh(u + si) * 2.5); place(['tree_r', 'tree_o', 'bush', 'tree_p'][Math.floor(hsh(u * 3.1) * 4)], hx, gy, hz, hsh(u) * 6, 1 + hsh(u + 5) * 0.4, 1 + hsh(u + 6) * 0.5, 1 + hsh(u + 5) * 0.4); }
       }
     });
     const all = new Uint8Array(nv * 16); let off = 0; for (const a of out) { all.set(a, off); off += a.length; }
@@ -3127,6 +3169,8 @@ void main(){ if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0);
     gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
     gl.bindVertexArray(CITY.vao);
+    for (const c of CITY.parked || []) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); }
+    for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.rz(performance.now() / 1000 * 0.9 + r.ph)));
     for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
     for (const p of CITY.peds) { if (p.st === 'inside') continue; p.ph += (p.v * 4.2) * (R.dt || 0.016); drawPerson(p, p); }
     for (const w of CITY.walk) { w.v = w.sp; w.ph = (w.ph || 0) + w.sp * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, w.who === 'x' ? MRXK : JOELK, { box: w.box })); }

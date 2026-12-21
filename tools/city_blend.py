@@ -22,7 +22,11 @@ PAL = [
   ('skin_dark', 'cfcfcf', 't3'), ('hair', 'ffffff', 't4'), ('shoe', '2a2a2e', 'n'), ('eye', '17181c', 'n'), ('eye_w', 'f5f5f2', 'n'),
   ('mouth', '7a3b36', 'n'), ('suit', '1d1f26', 'n'), ('shirt_w', 'f2f2f0', 'n'), ('tie', '8a1020', 'n'), ('box', '3a2a20', 'n'),
   ('box_band', 'b08a3a', 'n'), ('beard', 'b06a2a', 'n'), ('hood', '2f7d3a', 'n'), ('bag', '6d4b2e', 'n'), ('cafe_sign', 'f6e7c8', 'e'),
-  ('neon', '58e0ff', 'e'), ('shadow', '34363b', 'n'), ('bark', '6e4a2c', 'n'), ('ore_b', '5ad1ff', 'e'), ('shelf', '7a5638', 'n'), ('counter', '5a3f2a', 'n'),
+  ('neon', '58e0ff', 'e'), ('v_blue', '3a78d6', 'n'), ('v_yel', 'f0c53a', 'n'), ('v_ora', 'ec8f2e', 'n'), ('v_red', 'cf4a3a', 'n'), ('v_mint', '7fd3b0', 'n'),
+  ('rim_red', 'e0342c', 'n'), ('rim_green', '5cbf3a', 'n'), ('rim_yel', 'f6c232', 'n'), ('rim_blue', '2c5fb8', 'n'), ('roof_w', 'eceef0', 'n'),
+  ('pad', 'b9bcc3', 'n'), ('court', 'd27a3c', 'n'), ('line_w', 'ffffff', 'n'), ('water', '5cc0ee', 'e'), ('crane', 'f2c230', 'n'),
+  ('bun', 'd9963a', 'n'), ('meat', '5a3220', 'n'), ('lettuce', '6cc43a', 'n'), ('cheese', 'f6c232', 'n'), ('fries', 'f8d850', 'n'),
+  ('turb', 'f2f4f6', 'n'), ('leaf_l', '74c44a', 'n'), ('leaf_m', '5aa83a', 'n'), ('pine', '2f7a3a', 'n'), ('shadow', '34363b', 'n'), ('bark', '6e4a2c', 'n'), ('ore_b', '5ad1ff', 'e'), ('shelf', '7a5638', 'n'), ('counter', '5a3f2a', 'n'),
 ]
 PI = {n: i for i, (n, c, k) in enumerate(PAL)}
 MATS = []
@@ -319,6 +323,112 @@ b_brick('b_brick1', 'BÄCKEREI'); b_brick('b_brick2', 'BUCHLADEN'); b_cafe('b_ca
 shop(); props()
 car('car_hatch', 3.9, 1.75, 1.4, (0.35, 2.0)); car('car_sedan', 4.5, 1.8, 1.4, (0.3, 2.3)); car('car_van', 4.9, 1.9, 2.0, None, van=True)
 people()
+
+
+# ---------- Stil 2.96: bunte Flachdach-Stadt (Vorlage: Low-Poly-Stadt) ----------
+def roof_rim(bm, W, Dp, H, rim, ac=2):
+  box(bm, 0, Dp / 2, H + 0.06, W - 0.2, Dp - 0.2, 0.12, 'roof_w')
+  for (x, y, sx, sy) in ((0, 0, W + 0.3, 0.35), (0, Dp, W + 0.3, 0.35), (-W / 2, Dp / 2, 0.35, Dp + 0.3), (W / 2, Dp / 2, 0.35, Dp + 0.3)):
+    box(bm, x, y, H + 0.35, sx, sy, 0.7, rim)
+  for i in range(ac):
+    x = -W / 4 + i * W / 2.6; y = Dp * (0.35 + 0.3 * (i % 2))
+    box(bm, x, y, H + 0.6, 1.6, 1.2, 1.0, 'metal'); cyl(bm, x + 0.3, y - 0.61, H + 0.6, 0.35, 0.05, 'metal_dark', seg=10, axis='Y')
+  box(bm, W / 2 - 1.2, Dp - 1.2, H + 0.9, 1.0, 1.0, 1.6, 'roof_w'); box(bm, W / 2 - 1.2, Dp - 1.2, H + 1.75, 1.2, 1.2, 0.12, 'metal')
+def b_flat(name, wall, rim, W=9.0, Dp=8.0, fl=4, fh=2.9):
+  bm = new_bm(); H = fl * fh
+  box(bm, 0, Dp / 2, H / 2, W, Dp, H, wall); box(bm, 0, Dp / 2, 0.15, W + 0.2, Dp + 0.2, 0.3, 'concrete')
+  for f in range(fl):
+    for c in range(3):
+      x = -W / 2 + (c + 0.5) * W / 3
+      if f == 0 and c == 1: door(bm, x, -0.14, w=1.5, mat='glass_shop'); box(bm, x, -0.7, 2.75, 2.4, 1.4, 0.15, rim); continue
+      window(bm, x, f * fh + 1.5, 1.4, 1.5, 0, lit=random.random() < 0.15, frame='trim', sill=True, cross=False)
+    if f and f % 2 == 0: balcony(bm, -W / 2 + W / 6, 0, f * fh + 0.2, 2.2)
+  side_windows(bm, [(-1, -W / 2), (1, W / 2)], 1.5, Dp - 1.5, fl, fh, 0, 2)
+  roof_rim(bm, W, Dp, H, rim); return obj(name, bm, 0)
+def b_hosp():
+  bm = new_bm(); W, Dp, fl, fh = 15.0, 10.0, 4, 3.0; H = fl * fh
+  box(bm, 0, Dp / 2, H / 2, W, Dp, H, 'wall_white'); box(bm, 0, Dp / 2, 0.15, W + 0.2, Dp + 0.2, 0.3, 'concrete')
+  for f in range(fl):
+    for c in range(5):
+      x = -W / 2 + (c + 0.5) * W / 5
+      if f == 0 and c == 2: continue
+      window(bm, x, f * fh + 1.5, 1.6, 1.5, 0, lit=random.random() < 0.3, frame='trim', sill=False, cross=False)
+    box(bm, 0, -0.1, f * fh + 0.05, W + 0.05, 0.2, 0.25, 'rim_red')
+  door(bm, 0, -0.14, w=2.6, mat='glass_shop')
+  box(bm, 0, -1.8, 3.0, 5.0, 3.6, 0.3, 'wall_white'); box(bm, 0, -1.8, 3.2, 5.2, 3.8, 0.12, 'rim_red')
+  for x in (-2.3, 2.3): cyl(bm, x, -3.4, 1.5, 0.12, 3.0, 'metal', seg=8)
+  box(bm, -5, -0.16, H - 1.3, 2.2, 0.1, 0.6, 'rim_red'); box(bm, -5, -0.16, H - 1.3, 0.6, 0.1, 2.2, 'rim_red')
+  roof_rim(bm, W, Dp, H, 'rim_red', ac=1)
+  cyl(bm, 1.5, Dp / 2, H + 0.16, 3.4, 0.08, 'pad', seg=24); cyl(bm, 1.5, Dp / 2, H + 0.18, 3.0, 0.06, 'rim_yel', seg=24); cyl(bm, 1.5, Dp / 2, H + 0.2, 2.75, 0.06, 'pad', seg=24)
+  for dx in (-0.8, 0.8): box(bm, 1.5 + dx, Dp / 2, H + 0.25, 0.35, 2.6, 0.05, 'line_w')
+  box(bm, 1.5, Dp / 2, H + 0.25, 1.6, 0.35, 0.05, 'line_w')
+  o = obj('b_hosp', bm, 0); text('b_hosp__t', 'KLINIK', -0.5, -0.18, H - 0.6, 1.1, 'rim_red'); return o
+def b_food(name, kind):
+  bm = new_bm(); W, Dp, H = 10.0, 8.0, 3.6
+  box(bm, 0, Dp / 2, H / 2, W, Dp, H, 'wall_white'); box(bm, 0, Dp / 2, 0.15, W + 0.2, Dp + 0.2, 0.3, 'concrete')
+  for x in (-3, 3): window(bm, x, 1.7, 3.2, 2.3, -0.14, frame='metal_dark', sill=False, cross=False, glass='glass_shop')
+  door(bm, 0, -0.14, w=1.6, mat='glass_shop'); awning(bm, 0, 0, 2.9, W - 0.5, 'awn_r', 'awn_w', depth=1.2)
+  roof_rim(bm, W, Dp, H, 'rim_red' if kind != 'drug' else 'rim_green', ac=1)
+  if kind == 'burger':
+    cx, cy, z = -1.5, Dp / 2, H + 0.7
+    cyl(bm, cx, cy, z - 0.3, 0.2, 0.8, 'metal_dark', seg=8)
+    sphere(bm, cx, cy, z + 1.7, 1.6, 'bun', u=14, v=8, sz=0.55); cyl(bm, cx, cy, z + 1.15, 1.7, 0.35, 'meat', seg=16)
+    cyl(bm, cx, cy, z + 1.4, 1.75, 0.12, 'cheese', seg=4); cyl(bm, cx, cy, z + 0.95, 1.75, 0.1, 'lettuce', seg=16)
+    cyl(bm, cx, cy, z + 0.7, 1.6, 0.4, 'bun', seg=16)
+  elif kind == 'fries':
+    cx, cy, z = -1.5, Dp / 2, H + 0.6
+    cyl(bm, cx, cy, z + 0.9, 1.1, 1.8, 'rim_red', seg=4, r2=1.4)
+    for i in range(14): box(bm, cx - 0.9 + (i % 5) * 0.45, cy - 0.6 + (i // 5) * 0.55, z + 2.2 + random.random() * 0.6, 0.25, 0.25, 1.6, 'fries')
+  else:
+    cyl(bm, -2.5, -0.5, H - 0.3, 0.8, 0.2, 'rim_green', seg=16, axis='Y')
+    box(bm, -2.5, -0.62, H - 0.3, 0.9, 0.05, 0.28, 'line_w'); box(bm, -2.5, -0.62, H - 0.3, 0.28, 0.05, 0.9, 'line_w')
+  o = obj(name, bm, 0)
+  text(name + '__t', {'burger': 'BURGER', 'fries': 'POMMES', 'drug': 'APOTHEKE'}[kind], 1.8, -0.2, 3.3, 0.6, 'rim_red' if kind != 'drug' else 'rim_green')
+  return o
+def misc():
+  bm = new_bm()   # Turmkran
+  for (x, y) in ((-0.6, -0.6), (0.6, -0.6), (-0.6, 0.6), (0.6, 0.6)): box(bm, x, y, 10, 0.18, 0.18, 20, 'crane')
+  for z in range(1, 20, 2):
+    box(bm, 0, -0.6, z, 1.3, 0.1, 0.1, 'crane'); box(bm, 0, 0.6, z, 1.3, 0.1, 0.1, 'crane'); box(bm, -0.6, 0, z + 1, 0.1, 1.3, 0.1, 'crane'); box(bm, 0.6, 0, z + 1, 0.1, 1.3, 0.1, 'crane')
+  box(bm, 0, 0, 0.4, 3, 3, 0.8, 'concrete'); box(bm, 0, -0.3, 19.2, 2, 2, 1.6, 'crane'); box(bm, 0, -0.95, 19.3, 1.7, 0.05, 1.0, 'glass')
+  box(bm, 5, 0, 20.4, 16, 0.9, 0.5, 'crane'); box(bm, -5, 0, 20.4, 6, 0.9, 0.5, 'crane'); box(bm, -6.5, 0, 19.6, 2.4, 1.6, 1.4, 'concrete')
+  box(bm, 0, 0, 22.5, 0.4, 0.4, 4, 'crane'); box(bm, 10, 0, 14.5, 0.05, 0.05, 11.5, 'metal_dark'); box(bm, 10, 0, 8.6, 0.5, 0.5, 0.4, 'metal_dark')
+  obj('crane', bm, 0)
+  bm = new_bm()   # Rohbau
+  for f in range(3): box(bm, 0, 4, f * 3 + 0.15, 12, 8, 0.3, 'concrete')
+  for f in range(2):
+    for x in (-5.8, -2, 2, 5.8):
+      for y in (0.2, 4, 7.8): box(bm, x, y, f * 3 + 1.65, 0.4, 0.4, 2.7, 'concrete')
+  box(bm, -3.9, 7.8, 1.65, 3.8, 0.3, 2.7, 'concrete'); box(bm, 3.9, 4, 4.65, 0.3, 7.6, 2.7, 'concrete')
+  box(bm, 4, 0.5, 6.4, 3, 1.2, 0.5, 'wood'); obj('site', bm, 0)
+  bm = new_bm()   # Bauzaun
+  for x in range(5): box(bm, -4 + x * 2, 0, 0.9, 1.9, 0.06, 1.6, 'metal'); box(bm, -4 + x * 2, 0, 0.2, 0.4, 0.4, 0.4, 'rim_red')
+  obj('fence', bm, 0)
+  bm = new_bm()   # Brunnen
+  cyl(bm, 0, 0, 0.35, 3.2, 0.7, 'concrete', seg=20); cyl(bm, 0, 0, 0.62, 2.85, 0.1, 'water', seg=20); cyl(bm, 0, 0, 1.2, 0.35, 1.8, 'concrete', seg=10)
+  cyl(bm, 0, 0, 2.1, 1.1, 0.3, 'concrete', seg=14); cyl(bm, 0, 0, 2.28, 0.95, 0.06, 'water', seg=14); cyl(bm, 0, 0, 2.9, 0.12, 1.3, 'water', seg=8)
+  obj('fountain', bm, 0)
+  bm = new_bm()   # Basketballkorb
+  cyl(bm, 0, 0.5, 1.6, 0.1, 3.2, 'metal_dark', seg=8); box(bm, 0, 0.1, 3.0, 0.1, 0.9, 0.1, 'metal_dark')
+  box(bm, 0, -0.35, 3.3, 1.8, 0.08, 1.1, 'line_w'); box(bm, 0, -0.4, 3.2, 0.6, 0.05, 0.45, 'rim_red'); cyl(bm, 0, -0.65, 2.95, 0.25, 0.05, 'rim_red', seg=12)
+  obj('hoop', bm, 0)
+  bm = new_bm()   # Windrad (Mast)
+  cyl(bm, 0, 0, 14, 0.7, 28, 'turb', seg=12, r2=0.4); box(bm, 0, 0.3, 28.4, 1.2, 3, 1.4, 'turb'); obj('turbine', bm, 0)
+  bm = new_bm()   # Windrad-Rotor: Nabe im Ursprung, Blätter in der Blender-X/Z-Ebene (dreht im Spiel um die z-Achse)
+  sphere(bm, 0, 0, 0, 0.6, 'turb', u=10, v=6, sy=1.4)
+  for i in range(3):
+    a = i * 2 * math.pi / 3
+    M = Matrix.Rotation(a, 4, 'Y') @ Matrix.Translation((5.5, 0, 0)) @ Matrix.Diagonal((10.0, 0.15, 0.8, 1))
+    r = bmesh.ops.create_cube(bm, size=1.0, matrix=M); setmat(r['verts'], 'turb')
+  obj('rotor', bm, 0)
+  bm = new_bm()   # runde Bäume und Tannen (wenig Polygone, für Wälder)
+  cyl(bm, 0, 0, 1.0, 0.18, 2.0, 'bark', seg=6); sphere(bm, 0, 0, 2.9, 1.5, 'leaf_l', u=8, v=6); obj('tree_r', bm, 0)
+  bm = new_bm(); cyl(bm, 0, 0, 1.0, 0.18, 2.0, 'bark', seg=6); sphere(bm, 0, 0, 2.6, 1.2, 'leaf_m', u=8, v=6, sz=1.25); obj('tree_o', bm, 0)
+  bm = new_bm(); cyl(bm, 0, 0, 0.6, 0.18, 1.2, 'bark', seg=6); cyl(bm, 0, 0, 2.4, 1.4, 2.6, 'pine', seg=8, r2=0.6); cyl(bm, 0, 0, 4.2, 1.0, 2.2, 'pine', seg=8, r2=0.0); obj('tree_p', bm, 0)
+  bm = new_bm(); sphere(bm, 0, 0, 0.5, 0.75, 'leaf_m', u=7, v=5, sz=0.8); sphere(bm, 0.6, 0.2, 0.4, 0.55, 'leaf_l', u=7, v=5); obj('bush', bm, 0)
+
+b_flat('f_blue', 'v_blue', 'rim_yel'); b_flat('f_yel', 'v_yel', 'rim_blue', fl=5); b_flat('f_ora', 'v_ora', 'roof_w', W=10, fl=3); b_flat('f_red', 'v_red', 'roof_w', W=8, fl=4); b_flat('f_mint', 'v_mint', 'rim_red', W=11, fl=3)
+b_hosp(); b_food('b_burger', 'burger'); b_food('b_fries', 'fries'); b_food('b_drug', 'drug'); misc()
 
 # ---------- Export ----------
 def export(path):
