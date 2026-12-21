@@ -8,6 +8,7 @@ import { h } from './ui.js';
 import { store } from './sketch.js';
 import { $t, DP, NL, gameLang, switchLang } from './erzlang.js';
 import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.js';
+import { surf, buildRoads, spawnCars, RD, roadGeo } from './erzstrassen.js';
 import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
 
@@ -167,7 +168,8 @@ const BOMBS = [
 const UPDATES = [
   { id: 'stadt-302', ver: '3.2', title: $t('DIE STADT LEBT'), sub: $t('Bewohner mit Tagesablauf, zwei neue Ämter und Balance'), hero: { bomb: 'bh', tag: $t('Viel stärker'), d: $t('Das Schwarze Loch ist jetzt mit Abstand die mächtigste Bombe: viel größerer Radius, mehr Sog, dreimal so viele Blöcke. Es zieht Erze zuerst heraus, und jedes zweite zählt doppelt.') },
     items: [
-      { ic: 'news', n: $t('Richtige Tagesabläufe'), d: $t('Die Leute gehen zur Arbeit, essen Pommes, sitzen auf Bänken, quatschen, joggen, führen Hunde aus und schauen dir beim Sprengen zu. Autos halten am Zebrastreifen.') },
+      { ic: 'news', n: $t('Richtige Tagesabläufe'), d: $t('Die Leute gehen zur Arbeit, essen Pommes, sitzen auf Bänken, quatschen, joggen, führen Hunde aus und schauen dir beim Sprengen zu.') },
+      { ic: 'layers', n: $t('Echtes Straßennetz'), d: $t('Kreuzungen mit Ampeln, Zebrastreifen an jeder Ecke, Rechtsverkehr und Häuserblocks. Autos und Leute halten sich an Rot und Grün.') },
       { ic: 'blast', n: $t('Achtung, Bombe!'), d: $t('Fällt etwas vom Himmel, schauen alle hoch: Manche filmen, manche jubeln, manche rennen. Sprechblasen kannst du in der Hilfe ausschalten.') },
       { ic: 'ok', n: $t('Das Bauamt'), d: $t('Frau Klöppel fragt nach deiner Baugenehmigung. Sie gilt für immer, und Erz aus dieser Mine bringt 5 % mehr.') },
       { ic: 'coin', n: $t('Das Finanzamt'), d: $t('Herr Pfennig möchte 8 % Steuern auf deine Verkäufe, aber nie mehr als ein Fünftel deines Geldes. Wer pünktlich zahlt, bekommt ein Power-up.') },
@@ -3101,6 +3103,7 @@ precision mediump float; void main(){}`);
     icount = 0;
     for (const b of R.bombs) drawBomb(b);
     mechDraw();
+    if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
     for (const p of R.parts) {
       const a = p.t / p.life; let s = p.s, c = p.c, e = p.e;
       if (p.k === 0) { if (a > 0.75) s *= (1 - a) / 0.25; }
@@ -3233,18 +3236,24 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 16, 12);
   }
   // Rundweg um das Grundstück: Rechteck mit Abstand o zum Rand, Ecken mit Radius r. s = Weg in Blöcken.
-  function ringLen(o) { const r = Math.min(4, o * 0.6 + 0.5); return 2 * (W + 2 * o - 2 * r) + 2 * (D + 2 * o - 2 * r) + 2 * Math.PI * r; }
+  // o = Abstand zum Grundstück · ab 1000: Gehweg rund um einen Häuserblock (0–3 Ecken, 4–7 Seiten)
+  function ringBox(o) {
+    if (o < 1000) return [-o, -o, W + o, D + o, o > 11 && o < 14 ? 0.8 : Math.min(4, o * 0.6 + 0.5)];
+    const X = [[-47.7, -12.5], [-1.5, W + 1.5], [W + 12.5, W + 47.7]], Y = [[-47.7, -12.5], [-1.5, D + 1.5], [D + 12.5, D + 47.7]], [i, j] = [[0, 0], [2, 0], [0, 2], [2, 2], [1, 0], [1, 2], [0, 1], [2, 1]][o - 1000];
+    return [X[i][0], Y[j][0], X[i][1], Y[j][1], 0.8];
+  }
+  function ringLen(o) { const [a, b, c, d, r] = ringBox(o); return 2 * (c - a - 2 * r) + 2 * (d - b - 2 * r) + 2 * Math.PI * r; }
   function ringPos(o, s) {
-    const r = Math.min(4, o * 0.6 + 0.5), a = W + 2 * o - 2 * r, b = D + 2 * o - 2 * r, q = Math.PI / 2 * r, L = 2 * a + 2 * b + 4 * q;
-    s = ((s % L) + L) % L; const x0 = -o + r, z0 = -o + r, x1 = W + o - r, z1 = D + o - r;
+    const [bx0, bz0, bx1, bz1, r] = ringBox(o), a = bx1 - bx0 - 2 * r, b = bz1 - bz0 - 2 * r, q = Math.PI / 2 * r, L = 2 * a + 2 * b + 4 * q;
+    s = ((s % L) + L) % L; const x0 = bx0 + r, z0 = bz0 + r, x1 = bx1 - r, z1 = bz1 - r;
     const arc = (cx, cz, a0, t) => { const an = a0 + t / r; return [cx + Math.cos(an) * r, cz + Math.sin(an) * r, -Math.sin(an), Math.cos(an)]; };
-    if (s < a) return [x0 + s, -o, 1, 0]; s -= a;
+    if (s < a) return [x0 + s, bz0, 1, 0]; s -= a;
     if (s < q) return arc(x1, z0, -Math.PI / 2, s); s -= q;
-    if (s < b) return [W + o, z0 + s, 0, 1]; s -= b;
+    if (s < b) return [bx1, z0 + s, 0, 1]; s -= b;
     if (s < q) return arc(x1, z1, 0, s); s -= q;
-    if (s < a) return [x1 - s, D + o, -1, 0]; s -= a;
+    if (s < a) return [x1 - s, bz1, -1, 0]; s -= a;
     if (s < q) return arc(x0, z1, Math.PI / 2, s); s -= q;
-    if (s < b) return [-o, z1 - s, 0, -1]; s -= b;
+    if (s < b) return [bx0, z1 - s, 0, -1]; s -= b;
     return arc(x0, z0, Math.PI, s);
   }
   function ringS(o, x, z) {   // Umkehrung von ringPos: nächste Stelle auf dem Rundweg (grob, dann fein)
@@ -3263,7 +3272,6 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     // Zonen (Abstand zum Grundstücksrand): Mauer 0–0,45 · Gehweg innen bis 3 · Straße 3–11 · Gehweg außen 11–15,5 (Laufspur 11,35–13,65, Möbelstreifen dahinter)
     // · Vorgarten bis 18,5 · Häuserreihe ab 18,5 · Hinterhof · zweite Reihe ab 34,5 · Gehweg/Straße/Gehweg 47–56 · Wald ab 58
     const Z = { walk: 15.5, front: 18.5, row2: 34.5, w2: 47, r2a: 48.5, r2b: 54.5, w2b: 56 };
-    const NOGO = [[0, 3], [3, 11], [11.35, 13.65], [Z.w2, Z.w2b]];
     const footOf = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       const b = CITY.idx[k].b, c0 = Math.cos(yaw), s0 = Math.sin(yaw); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const [px, pz] of [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]) { const wx = px * sx * c0 + pz * sz * s0 + x, wz = -px * sx * s0 + pz * sz * c0 + z; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
@@ -3271,9 +3279,13 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     };
     const isPlant = (k) => /^(tree|bush|flower)/.test(k);
     const hits = (a, b, m = -0.15) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > m && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > m && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
-    const zoneOk = (f) => {   // liegt die Grundfläche in einer Fahrbahn oder Laufspur?
-      const near = Math.max(0, -f.x1, f.x0 - W, -f.z1, f.z0 - D), far = Math.max(-f.x0, f.x1 - W, -f.z0, f.z1 - D);
-      return !NOGO.some(([lo, hi]) => near < hi && far > lo);
+    const zoneOk = (f) => {   // liegt die Grundfläche auf einer Fahrbahn oder Laufspur?
+      const nx = Math.max(1, Math.ceil((f.x1 - f.x0) / 0.8)), nz = Math.max(1, Math.ceil((f.z1 - f.z0) / 0.8));
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        const x = f.x0 + (f.x1 - f.x0) * i / nx, z = f.z0 + (f.z1 - f.z0) * j / nz, k = surf(W, D, x, z); if (k === 'grass') continue; if (k !== 'walk') return false;
+        const a = Math.max(-x, x - W), b = Math.max(-z, z - D), m = Math.max(a, b); if (!(m > 13.6 && m < 15.6 && Math.min(a, b) < 0)) return false;   // nur der Möbelstreifen vor den Häusern
+      }
+      return true;
     };
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
       if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
@@ -3309,15 +3321,36 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
     ring(0.45, 300, gy - 0.6, OUT, 0.5);      // Umland (nur außerhalb des Grundstücks, sonst schaut die Platte durch tiefe Mulden)
     CITY.parked = []; CITY.chim = []; CITY.rotors = []; CITY.foot = []; CITY.yard = []; CITY.off = {}; CITY.poi = { home: [], work: [], food: [], bench: [], site: [], shop: null }; const doorsU = [[], [], [], []], dOf = (k) => (CITY.idx[k] && CITY.idx[k].d) || 0; CITY.W = W; CITY.D = D;
-    ring(0, 3, gy - 0.1, WALK, 0.2); ring(3, 11, gy - 0.12, ASPH, 0.12); ring(11, Z.walk, gy - 0.1, WALK, 0.2); ring(Z.walk, Z.w2, gy - 0.12, GRASS, 0.1); ring(Z.w2, Z.r2a, gy - 0.1, WALK, 0.2); ring(Z.r2a, Z.r2b, gy - 0.12, ASPH, 0.12); ring(Z.r2b, Z.w2b, gy - 0.1, WALK, 0.2); ring(Z.w2b, 75, gy - 0.12, GRASS, 0.1);
-    ring(10.9, 11.1, gy - 0.1, CURB, 0.26); ring(Z.r2a - 0.1, Z.r2a + 0.1, gy - 0.1, CURB, 0.26); ring(Z.r2b - 0.1, Z.r2b + 0.1, gy - 0.1, CURB, 0.26);
+    // 3.2: Boden aus einem Raster – jede Zelle hat genau eine Art (surf), nichts liegt doppelt
+    {
+      const cuts = (N) => { const o = [0, RD.wi, RD.ri, RD.sw, RD.front, RD.o0, RD.o1, RD.o2, RD.o3, RD.end]; return [...o.map((v) => -v), ...o.map((v) => N + v)].sort((a, b) => a - b); };
+      const X = cuts(W), Y = cuts(D), ty = (i, j) => (i < 0 || j < 0 || i >= X.length - 1 || j >= Y.length - 1 ? 'out' : surf(W, D, (X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2));
+      const nz = (x, z, l) => CITY.net.zebras.some((q) => Math.hypot(q.x + q.dz * 4 - x, q.z + q.dx * 4 - z) < l || Math.hypot(q.x - q.dz * 4 - x, q.z - q.dx * 4 - z) < l);   // Bordstein am Zebrastreifen abgesenkt
+      CITY.net = buildRoads(W, D);
+      for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length - 1; i++) {
+        const t = ty(i, j); if (t === 'plot') continue; let e = i; while (e + 1 < X.length - 1 && ty(e + 1, j) === t) e++;
+        const c = t === 'road' ? ASPH : t === 'walk' ? WALK : GRASS, top = t === 'road' ? 0 : t === 'walk' ? 0.1 : -0.02;
+        quad(X[i], gy - 0.3, Y[j], X[e + 1], Y[j + 1], c, 0.3 + top); i = e;
+      }
+      const curb = (x0, z0, x1, z1) => { const L = Math.max(x1 - x0, z1 - z0), h = x1 - x0 > z1 - z0; for (let a = 0; a < L; a += 1) { const b = Math.min(L, a + 1), m = (a + b) / 2, cx = h ? x0 + m : x0, cz = h ? z0 : z0 + m; if (nz(cx, cz, 1.9)) continue; if (h) quad(x0 + a, gy + 0.1, z0 - 0.11, x0 + b, z0 + 0.11, CURB, 0.06); else quad(x0 - 0.11, gy + 0.1, z0 + a, x0 + 0.11, z0 + b, CURB, 0.06); } };
+      for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length; i++) { const a = ty(i - 1, j), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i], Y[j + 1]); }
+      for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length; j++) { const a = ty(i, j - 1), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i + 1], Y[j]); }
+      // Markierungen: Mittellinie, Haltelinien, Zebrastreifen
+      const bar = (cx, cz, dx, dz, len, wid, col, h = 0.03) => quad(cx - Math.abs(dx) * len / 2 - Math.abs(dz) * wid / 2, gy, cz - Math.abs(dz) * len / 2 - Math.abs(dx) * wid / 2, cx + Math.abs(dx) * len / 2 + Math.abs(dz) * wid / 2, cz + Math.abs(dz) * len / 2 + Math.abs(dx) * wid / 2, col, h);
+      for (const e of CITY.net.edges) {
+        const hw = e.outer ? 3 : 4;
+        if (e.a.id < e.b.id) { const n = Math.max(1, Math.floor((e.L - 1) / 3)), g = e.L / n; for (let k = 0; k < n; k++) { const d = e.s0 + g * (k + 0.5), x = e.a.x + e.dx * d, z = e.a.z + e.dz * d; if (e.zeb && Math.hypot(x - e.zeb.z.x, z - e.zeb.z.z) < 3.4) continue; bar(x, z, e.dx, e.dz, 1.5, 0.16, LINE); } }
+        if (e.b.lit || !e.outer) { const d = e.s0 + e.L - 0.2; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }   // Haltelinie nur auf der eigenen Fahrspur
+        if (e.zeb) { const d = e.s0 + e.zeb.d - 2.6; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }
+      }
+      for (const q of CITY.net.zebras) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.035); }
+    }
     // Erdreich unter der Stadt: wer an den Rand oder tief sprengt, sieht Erde und Fels statt ins Leere
     ring(0, 300, -2, [104, 100, 96], Math.max(1, gy - 6 + 2)); ring(0, 300, gy - 6, [128, 92, 62], 5.4);
-    for (let s = 0, L = ringLen((Z.r2a + Z.r2b) / 2); s < L; s += 3) { const [x, z, tx, tz] = ringPos((Z.r2a + Z.r2b) / 2, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, [240, 200, 60], 0.03); }   // äußere Straße
-    ring(2.9, 3.1, gy - 0.1, CURB, 0.26); ring(10.9, 11.1, gy - 0.1, CURB, 0.26);
+    CITY.lamps = [];
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
-    [[-24, -24], [W + 24, -24], [-24, D + 24], [W + 24, D + 24]].forEach(([cx, cz], ci) => {   // Ecken: Parks, Sportplatz, Parkplatz
+    [[-30, -36], [W + 30, -36], [-30, D + 36], [W + 30, D + 36]].forEach(([cx, cz], ci) => {   // Ecken: Parks, Sportplatz, Parkplatz
       if (ci === 1) {   // Basketballplatz
         quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [190, 190, 186], 0.06); quad(cx - 7, gy, cz - 4.5, cx + 7, cz + 4.5, [210, 122, 60], 0.04);
         for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5]]) quad(cx + a, gy + 0.01, cz + b, cx + c, cz + d, LINE, 0.04);
@@ -3327,9 +3360,10 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       } else if (ci === 2) {   // Parkplatz mit geparkten Autos
         quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [74, 77, 84], 0.06);
         for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.5, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.5, LINE, 0.03); }
+        quad(cx + 9, gy - 0.05, cz - 2, -RD.ri, cz + 2, [74, 77, 84], 0.165); CITY.drive = { x: -RD.sw, z: cz };   // Ausfahrt zur Straße
         for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van', 'car_hatch', 'car_truck'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
       } else {   // Park mit Brunnen
-        quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [124, 200, 84], 0.06); quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
+        quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
         quad(cx - 4, gy + 0.005, cz - 4, cx + 4, cz + 4, [214, 204, 178], 0.04); place('fountain', cx, gy + 0.04, cz, 0);
         place('bench', cx + 4.6, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 4.6, gy + 0.01, cz, Math.PI / 2); place('lamp', cx + 4.4, gy, cz + 4.4, 0); place('lamp', cx - 4.4, gy, cz - 4.4, Math.PI);
         for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
@@ -3360,8 +3394,6 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_g', 'tree_p', 'tree_r', 'tree_a', 'bush'];   // Waldgürtel rund um die Stadt
     for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 8], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
 
-    for (let s = 0, L = ringLen(7); s < L; s += 3) { const [x, z, tx, tz] = ringPos(7, s); quad(x - Math.abs(tx) * 0.7 - Math.abs(tz) * 0.08, gy, z - Math.abs(tz) * 0.7 - Math.abs(tx) * 0.08, x + Math.abs(tx) * 0.7 + Math.abs(tz) * 0.08, z + Math.abs(tz) * 0.7 + Math.abs(tx) * 0.08, LINE, 0.03); }
-    for (let i = 0; i < 7; i++) quad(W / 2 - 3.6 + i * 1.2, gy, D + 3.2, W / 2 - 3.0 + i * 1.2, D + 10.8, LINE, 0.03);   // Zebrastreifen vor dem Laden
     // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
     const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_pink', 'b_town2', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
     const BACK = ['f_blue', 'f_yel', 'f_pur', 'f_red', 'f_pink', 'b_tower', 'b_apart2', 'b_tower'];
@@ -3372,13 +3404,17 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     let hi = 0, last = '';
     sides.forEach((sd, si) => {
       for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
-        const d0 = row ? Z.row2 : Z.front; let u = -8;
-        const spec = row ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
-        while (u < sd.len + 8) {
-          if (u + 12 > sd.len + 12 && !spec.some((q) => !q.done)) break;   // nicht in die Ecken (dort liegen Parks/Plätze)
-          const LS = row ? BACK : BLD; let k = LS[Math.floor(hsh(++hi) * LS.length)]; if (k === last) k = LS[(LS.indexOf(k) + 1) % LS.length]; last = k;   // nie zweimal dasselbe Haus nebeneinander
+        const d0 = row ? Z.row2 : Z.front;
+        for (const [u0, u1] of [[1.5, sd.len - 1.5], ...(si < 2 && !row && !MOBILE ? [[-45.5, -16], [sd.len + 16, sd.len + 45.5]] : [])]) {
+        let u = u0; const corner = u0 !== 1.5;
+        const spec = row || corner ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
+        while (u < u1) {
+          const LS = row ? BACK : BLD; let k = LS[Math.floor(hsh(++hi) * LS.length)]; if (k === last) k = LS[(LS.indexOf(k) + 1) % LS.length];
+          const nx = spec.filter((q) => !q.done).sort((a, b) => a.c - b.c)[0], lim = nx ? nx.c - nx.w / 2 - 0.8 : u1;   // nächster fester Platz
+          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last); q++) k = LS[(a + q + 1) % LS.length];
+          if (!nx && u + wOf(k) > lim) break; last = k;
           const w = wOf(k);
-          const sp = spec.find((q) => !q.done && u + w > q.c - q.w / 2 - 1 && u < q.c + q.w / 2 + 1);
+          const sp = nx && u + w > lim ? nx : null;
           if (sp) {
             sp.done = true; const [sx, sz] = sd.pos(sp.c, d0);
             if (sp.k === 'shop') { place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sp.c - 3.9, 12.5); CITY.doorLat = Z.front - 12.5 - 0.6;
@@ -3398,12 +3434,12 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
           }
           const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw);
           if (!row) {   // Vorgarten: Weg zur Tür und Büsche
-            const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); doorsU[si].push([du, k]);
+            const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); if (!corner) doorsU[si].push([du, k]);
             quad(Math.min(p0x, p1x), gy, Math.min(p0z, p1z), Math.max(p0x, p1x), Math.max(p0z, p1z), [214, 204, 178], 0.03);
             CITY.yard.push([sd, si, u, w, hi]);
           }
           u += w + 1.2 + hsh(hi + 3) * 1.5;
-        }
+        } }
       }
     });
     sides.forEach((sd, si) => {   // Deko erst, wenn alle Häuser stehen – dann kann nichts mehr hineinragen
@@ -3427,8 +3463,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     // 3.0: Ampeln an den Ecken, Gullys, Baustellen-Hütchen, Lore am Laden, Imbiss, Bushaltestelle, Werbetafel, Kisten
     sides.forEach((sd, si) => {
       const L = sd.len, at = (k, u, d, y = 0.1, turn = Math.PI) => { const [x, z] = sd.pos(u, d); return placeFree(k, x, gy + y, z, sd.yaw + turn); };
-      { const [x, z] = sd.pos(-1.2, 14); placeFree('ampel', x, gy + 0.1, z, sd.yaw); }
-      for (const [f, d, back] of [[0.12, 4.4, 1], [0.52, 9.6, -1], [0.86, 4.4, 1]]) { const [x, z] = sd.pos(L * f, d), ax = Math.abs(Math.cos(sd.yaw)) > 0.5; for (let q = 0; q < 5; q++) { const w = 0.9 - q * 0.18, o = q * 0.18 * back; quad(x + (ax ? o + 1 : -w / 2), gy, z + (ax ? -w / 2 : o + 1), x + (ax ? o + 1.18 : w / 2), z + (ax ? w / 2 : o + 1.18), LINE, 0.03); } }   // Pfeile auf der Fahrbahn
+
       const pick = (list, f, d) => { for (let q = 0; q < 14; q++) if (at(list, L * f + q * 1.1, d)) return; };
       if (si === 0) pick('briefkasten', 0.7, 14.6);
       if (si === 1) { pick('lore', 0.6, 16.9); pick('kiste', 0.66, 16.6); pick('kiste', 0.3, 16.6); }
@@ -3447,6 +3482,13 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       if (si === 1 && CITY.door) { const u = sd.len * 0.5 - 3.9; P.shop = { s: at(u), pts: [way(u, 14.2), way(u, Z.front - 0.1)], yaw: sd.yaw + Math.PI }; }
     });
     for (const k of ['food', 'site', 'work', 'home']) CITY.poi[k] = CITY.poi[k].filter((q) => { let a = ringPos(12.5, q.s); for (const e of q.pts.map((v) => (k === 'work' || k === 'home' ? [v[0], v[1]] : v))) { for (let t = 0; t <= 1; t += 0.1) { const x = a[0] + (e[0] - a[0]) * t, z = a[1] + (e[1] - a[1]) * t; if (CITY.foot.some((f) => !/^(b_|f_|shop|site|crane|cloud)/.test(f.k) && x > f.x0 - 0.2 && x < f.x1 + 0.2 && z > f.z0 - 0.2 && z < f.z1 + 0.2 && f.y0 < gy + 1.5)) return false; } a = e; } return true; });   // nur Wege, auf denen nichts steht
+    for (const e of CITY.net.edges) {   // Ampeln: rechts an jeder Haltelinie, Blick zum Verkehr
+      if (!e.b.lit) continue; const d = e.s0 + e.L + 0.2, x = e.a.x + e.dx * d + e.rx * 4.6, z = e.a.z + e.dz * d + e.rz * 4.6, yaw = Math.atan2(-e.dx, -e.dz);
+      place('ampel', x, gy + 0.1, z, yaw); CITY.lamps.push({ n: e.b, ax: e.dx ? 'x' : 'z', x: Math.round(x * 4) / 4 - e.dx * 0.26, z: Math.round(z * 4) / 4 - e.dz * 0.26, w: e.dx ? 0.05 : 0.22, d: e.dx ? 0.22 : 0.05 });
+    }
+    for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
+      const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
+    }
     CITY.birds = Array.from({ length: MOBILE ? 4 : 11 }, (_, i) => ({ a: hsh(i * 3.7) * 6.283, r: W * 0.35 + hsh(i * 1.9) * 34, y: 21 + hsh(i * 7.7) * 13, sp: 0.09 + hsh(i * 2.3) * 0.08, ph: i * 1.7 }));
     for (let i = 0, n = !DETAIL ? 26 : MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
       const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
@@ -3476,7 +3518,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
-    for (let i = 0, n = mob ? 5 : 8; i < n; i++) { const lane = i % 2, o = lane ? 9 : 5; CITY.cars.push({ o, s: ringLen(o) * i / n + Math.random() * 6, dir: lane ? -1 : 1, v: 7, vmax: 6 + Math.random() * 4, ...carKind(i), x: 0, z: 0, yaw: 0 }); }
+    CITY.cars = spawnCars(CITY.net, mob ? 7 : 14, carKind);
+
     life.spawn();
     for (const w of CITY.walk) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
     CITY.walk = [];
@@ -3493,7 +3536,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       let st = w.sp * dt;
       while (st > 0 && !w.done) {
         const tgt = w.path[w.i]; if (!tgt) { w.done = true; if (w.onEnd) w.onEnd(); break; }
-        const dx = tgt[0] - w.x, dz = tgt[1] - w.z, d = Math.hypot(dx, dz);
+        const dx = tgt[0] - w.x, dz = tgt[1] - w.z, d = Math.hypot(dx, dz), ax = w.x + dx / (d || 1) * 0.5, az = w.z + dz / (d || 1) * 0.5;
+        if (!CITY.net.road(w.x, w.z) && CITY.net.road(ax, az) && !CITY.net.mayWalk(ax, az)) { w.wait = true; break; } w.wait = false;   // an der Ampel warten
         if (d > 1e-4) w.yaw = Math.atan2(dx, dz);
         if (d <= st) { w.x = tgt[0]; w.z = tgt[1]; w.i++; st -= d; } else { w.x += dx / d * st; w.z += dz / d * st; st = 0; }
       }
@@ -3585,7 +3629,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.rz(performance.now() / 1000 * 0.9 + r.ph)));
     for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
     for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog) drawDog(p.dog); }
-    for (const w of CITY.walk) { w.v = w.sp; w.ph = (w.ph || 0) + w.sp * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+    for (const w of CITY.walk) { w.v = w.wait ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
       const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(4.25, 0.5, -1.25), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
     }
@@ -3614,7 +3658,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   if (S.story.q.length) setTimeout(() => { if (S.story.q.length) { const w = whoOf(S.story.q[0]); storyNotify(AMT_WHO[w] ? $t('Amt') : 'Story', $t`${whoN(w)} möchte mit dir reden`, w); } }, 1500);   // offene Gespräche nach dem Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

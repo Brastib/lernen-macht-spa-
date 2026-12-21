@@ -136,9 +136,12 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 
 ## 3.2 – Stadtleben, Ämter, Ruhig-Modus
 - **`js/erzstadt.js`** (neu): `createLife` = Bewohner, Autos, Sprechblasen; `createAmt` = Bauamt und Finanzamt. `erzbomber.js` zeichnet nur (`drawPerson` liest `p.pose`/`p.re.k`, `p.tilt`, `p.look`).
-- **Tagesabläufe**: Rollen `std`, `work`, `gaff`, `jog`, `dog`, `old`. Ablauf: `next()` wählt ein Ziel aus `CITY.poi` → Gehweg (`ring`) → Abstecher (`leg`) → Tätigkeit (`act`) → zurück. Straße nur am Zebrastreifen, Autos halten dort (`CITY.roadFree`).
+- **Tagesabläufe**: Rollen `std`, `work`, `gaff`, `jog`, `dog`, `old`. Ablauf: `next()` wählt ein Ziel aus `CITY.poi` → Gehweg (`ring`) → Abstecher (`leg`) → Tätigkeit (`act`) → zurück. Straße nur am Zebrastreifen und nur bei Grün (`CITY.net.mayWalk`).
 - **Reaktionen**: `incoming(b)` beim Fallen, `alarm()` beim Knall; Charakter `temp` 0 ängstlich, 1 neugierig, 2 cool, 3 grummelig; Gewöhnung über `hab`. Höchstens 3 Sprechblasen (Handy 2), Schalter `gErzTalk`.
 - **Ämter** (`S.amt`): laufen über Spielzeit, nutzen die Story-Gespräche (`S.story.q`, Kennungen `bau_*`/`fin_*`). Genehmigung je Mine = 3 % des Minenpreises (mind. 120), danach +5 % Verkaufspreis dort (`PERMIT`). Steuern 8 % der Verkäufe, höchstens 20 % des Geldes; pünktlich = 1 Power-up. Nichts sperrt das Spiel.
 - **Grafik** `gErzDetail`: `ruhig` = nur die Insel im Aussehen von 2.80 (`ISLE`, Shader `uOld`, Stadt wird nicht geladen), `stadt` = Standard, `voll`.
 - **Umland**: Felder in festem Raster (vorher zufällig, überlappten auf gleicher Höhe → Flackern), Wäldchen, Heuballen, Stufen-Berge.
 - **Balance**: Bohrer schwächer, Black Hole viel stärker, Bomben im Flug kleiner. **Fix**: `.stage svg { position:absolute }` aus `style.css` verschob in der App die Symbole im HUD → `.eb svg { position:static }`. Update-Log scrollt auf dem Handy.
+- **Straßennetz** `js/erzstrassen.js`: Raster in Form „#“ (4 Straßen ums Grundstück laufen bis zur äußeren Ringstraße). `surf(W, D, x, z)` sagt für jeden Punkt, was dort liegt (Straße, Gehweg, Wiese); der Boden wird daraus zellenweise gebaut, deshalb liegt nichts doppelt. `buildRoads` = Knoten, Fahrspuren, Kurven, Zebrastreifen, Ampelphasen; `stepRoads` = Verkehr (Rechtsverkehr, Kurven werden an der Kreuzung reserviert, abbiegende Autos warten auf Fußgänger). 4 Ampelkreuzungen mit je 4 Zebrastreifen, dazu einer vor dem Laden.
+- Gehwege: `ringBox(o)` – 12,5 außen, 1,5 innen, ab 1000 rund um einen Häuserblock. `zoneOk` prüft jede Deko gegen `surf`.
+- Prüfskripte (nicht im Repo): town.py (7 Min Stadtleben: niemand neben dem Zebrastreifen, keine Unfälle, keine Überschneidungen), walk.py (Beamte, Mr. X, Joel), city4.py (Ämter).

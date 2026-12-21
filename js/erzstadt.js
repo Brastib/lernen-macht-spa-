@@ -1,6 +1,7 @@
 // Erzbomber – Stadtleben (ab 3.1): Tagesabläufe, Reaktionen auf Bomben, Sprechblasen, Autos am Zebrastreifen
 // und die Ämter (Bauamt, Finanzamt). Zeichnen passiert in erzbomber.js (drawPerson liest p.pose / p.tilt / p.look).
 import { $t } from './erzlang.js';
+import { stepRoads } from './erzstrassen.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -46,32 +47,35 @@ export function createLife(X) {
   function makePed(role, i) {
     const p = X.newLook(); Object.assign(p, { role, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
     if (role === 'work') { Object.assign(p, WORKER); p.temp = 2; p.tint[0] = [0.35, 0.42, 0.55]; const s = CITY.poi.site; if (s.length) p.s = s[0].s + (i % 3 - 1) * 3; }
-    if (role === 'jog') { p.sp = 3.1; p.bag = false; p.acc = []; p.temp = 2; }
+    if (role === 'jog') { p.sp = 3.1; if (i % 2) p.o = 1004 + i % 4; p.bag = false; p.acc = []; p.temp = 2; }
     if (role === 'dog') { const c = pick([[0.72, 0.48, 0.28], [0.25, 0.22, 0.2], [0.93, 0.88, 0.78], [0.55, 0.56, 0.6]]); p.dog = { x: 0, z: 0, yaw: 0, ph: 0, hop: 0, tint: [c, [1, 1, 1], [1, 1, 1], [1, 1, 1]] }; p.sp = 1.1; }
     if (role === 'old') { p.sp = 0.7; p.tint[3] = [0.86, 0.86, 0.88]; p.hair = pick(['p_hair_bun', 'p_hair_short']); if (!p.acc.includes('p_glasses')) p.acc.push('p_glasses'); p.temp = 3; }
     p.home = CITY.poi.home.length ? CITY.poi.home[(i * 5 + 3) % CITY.poi.home.length] : null;
     if (role === 'gaff' || (role === 'std' && i % 4 === 0)) { p.o = INN; p.s = ringLen(INN) * Math.random(); }
+    if (role === 'block') { p.o = 1000 + i % 8; p.s = ringLen(p.o) * Math.random(); if (i % 3 === 0) p.sp = 0.8; }
     const [x, z] = ringPos(p.o, p.s); p.x = x; p.z = z; p.yaw = 0; if (p.dog) { p.dog.x = x; p.dog.z = z; }
     next(p); return p;
   }
   function spawn() {
     bubs.forEach((b) => b.el.remove()); bubs = [];
-    const plan = MOBILE ? ['gaff', 'work', 'work', 'jog', 'dog', 'old', 'std', 'std', 'std', 'std', 'std', 'std'] : ['gaff', 'gaff', 'gaff', 'work', 'work', 'work', 'work', 'jog', 'jog', 'dog', 'dog', 'old', 'old', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std'];
+    const plan = MOBILE ? ['gaff', 'work', 'work', 'jog', 'dog', 'old', 'std', 'std', 'std', 'std', 'std', 'std'] : ['gaff', 'gaff', 'gaff', 'work', 'work', 'work', 'work', 'jog', 'jog', 'dog', 'dog', 'old', 'old', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', 'std', ...(MOBILE ? ['block', 'block', 'block', 'block'] : ['block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block', 'block'])];
     CITY.peds = plan.map(makePed);
   }
 
   // ---- Tagesablauf: Ziel wählen → am Gehweg hinlaufen → Abstecher → etwas tun → zurück ----
   const near = (list, p, n = 5) => { const L = ringLen(OUT), d = (q) => { const a = Math.abs(q.s - p.s) % L; return Math.min(a, L - a); }; const l = list.filter((q) => !q.by && q !== p.lastPoi && d(q) > 4).sort((a, b) => d(a) - d(b)).slice(0, n); return l.length ? pick(l) : null; };
   function turn(p) { if (!p.goal || p.goal.s === undefined) return; const L = ringLen(p.o), d = ((p.goal.s - p.s) % L + L) % L; p.dir = d < L / 2 ? 1 : -1; }
-  function cross(p, toIn) {
-    const [W, D] = X.size(), x = W / 2 + (Math.random() - 0.5) * 3, a = [x, D + 11.4], b = [x, D + 2.7];
-    p.goal = toIn ? { k: 'cross', s: ringS(OUT, x, D + OUT), pts: [a, b], o: INN } : { k: 'cross', s: ringS(INN, x, D + INN), pts: [b, a], o: OUT };
-    p.st = 'ring'; turn(p);
+  function cross(p, toIn) {   // Gehweg innen ↔ außen: über einen der neun Zebrastreifen, möglichst nah
+    const [W, D] = X.size(), L = ringLen(p.o), list = CITY.net.zebras.map((q) => {
+      const nx = q.dx ? 0 : q.x < W / 2 ? 1 : -1, nz = q.dx ? (q.z < D / 2 ? 1 : -1) : 0, inn = (q.dx ? q.x > -3 && q.x < W + 3 : q.z > -3 && q.z < D + 3); if (!inn) return null;   // Richtung zum Grundstück
+      const j = (Math.random() - 0.5) * 1.4, jx = q.dx ? j : 0, jz = q.dx ? 0 : j, a = [q.x - nx * 4.45 + jx, q.z - nz * 4.45 + jz], b = [q.x + nx * 4.4 + jx, q.z + nz * 4.4 + jz], s = ringS(p.o, toIn ? a[0] : b[0], toIn ? a[1] : b[1]), d = Math.abs(s - p.s) % L; return { a, b, s, d: Math.min(d, L - d) };
+    }).filter(Boolean).sort((u, v) => u.d - v.d), c = pick(list.slice(0, 2));
+    p.goal = { k: 'cross', s: c.s, pts: toIn ? [c.a, c.b] : [c.b, c.a], o: toIn ? INN : OUT }; p.st = 'ring'; turn(p);
   }
   function next(p) {
     const P = CITY.poi; if (p.poi) { p.poi.by = null; p.lastPoi = p.poi; p.poi = null; }
     p.pose = null; p.act = null; p.st = 'ring'; p.t = 0;
-    if (p.role === 'jog') { p.goal = null; return; }
+    if (p.role === 'jog' || p.o >= 1000) { p.goal = null; return; }
     if (p.o === INN) {
       p.seenN = (p.seenN || 0) + 1;
       if (p.seenN < (p.role === 'gaff' ? 6 : 2) + Math.random() * 2) { const L = ringLen(INN); p.goal = { k: 'watch', s: (p.s + (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 22) + L) % L, dur: 7 + Math.random() * 12 }; turn(p); return; }
@@ -131,11 +135,11 @@ export function createLife(X) {
   }
 
   function simPed(p, dt) {
-    p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt);
+    p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
     const [W, D] = X.size(); let face = null, tv = 0;
     if (p.pre && (p.pre.t -= dt) <= 0) { react(p, p.pre.k, p.pre.k === 'run' ? 2.2 + Math.random() : 1.9 + Math.random() * 0.6, p.pre.at); p.pre = null; }
     if (p.re && (p.re.t += dt) > p.re.dur) { p.re = null; if (p.st === 'ring') turn(p); }
-    const re = p.re, road = p.st === 'leg' && p.goal && p.goal.k === 'cross';   // auf der Straße bleibt niemand stehen
+    const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (onR) p.chat = null; const re = p.re;   // auf der Straße bleibt niemand stehen
     if (p.st === 'ring') {
       if (p.chat) {
         const q = p.chat.q; p.chat.t += dt; face = Math.atan2(q.x - p.x, q.z - p.z); p.pose = 'talk';
@@ -143,11 +147,15 @@ export function createLife(X) {
         if (p.chat.t > 5.4 || re || p.pre || q.re) { p.chat = null; p.pose = null; p.chatCd = 35 + Math.random() * 40; }
       } else if (!re || re.k === 'run') {
         const L = ringLen(p.o); tv = re ? 3.6 : p.sp;
-        if (!re) for (const q of CITY.peds) {   // Rücksicht und kleine Gespräche
+        if (p.o === OUT) {   // Gehweg quert an den Ecken die Seitenstraßen: nur bei Grün
+          if (onR) tv = Math.max(tv, 2.1);
+          else { const q = ringPos(p.o, p.s + p.dir * 0.75); if (CITY.net.road(q[0], q[1]) && !CITY.net.mayWalk(q[0], q[1])) { if (re) { p.dir *= -1; } else { tv = 0; p.v = 0; p.hold = 0.3; } } }
+        }
+        if (!re && !onR && tv) for (const q of CITY.peds) {   // Rücksicht und kleine Gespräche
           if (q === p || q.o !== p.o || q.st !== 'ring' || q.hid) continue;
           const d = ((q.s - p.s) * p.dir % L + L) % L;
           if (d < 1.5 && q.dir === p.dir && q.sp < p.sp && p.role !== 'jog') tv = Math.min(tv, q.v * 0.95);
-          if (d < 1.7 && d > 0.7 && q.dir !== p.dir && !q.chat && !q.re && p.chatCd <= 0 && q.chatCd <= 0 && p.role !== 'jog' && q.role !== 'jog' && !CITY.peds.some((r) => r.chat && r !== p)) { const l = pick(T.chat); p.chat = { q, t: 0, a: 1, line: l[0] }; q.chat = { q: p, t: 0, a: 0, line: l[1] }; tv = 0; }
+          if (d < 1.7 && d > 0.7 && q.dir !== p.dir && !q.chat && !q.re && !CITY.net.road(q.x, q.z) && !(q.hold > 0) && p.chatCd <= 0 && q.chatCd <= 0 && p.role !== 'jog' && q.role !== 'jog' && !CITY.peds.some((r) => r.chat && r !== p)) { const l = pick(T.chat); p.chat = { q, t: 0, a: 1, line: l[0] }; q.chat = { q: p, t: 0, a: 0, line: l[1] }; tv = 0; }
         }
         p.v += (tv - p.v) * Math.min(1, dt * 4); const st = p.v * dt; let end = false;
         if (p.goal && p.goal.s !== undefined && !re) { const d = ((p.goal.s - p.s) * p.dir % L + L) % L; if (d <= st + 0.02 || d > L - 0.3) end = true; }
@@ -159,11 +167,11 @@ export function createLife(X) {
       }
     } else if (p.st === 'leg') {
       const g = p.goal, pts = g.pts;
-      if (road && p.i === 1 && !p.go) { p.pose = null; face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.roadFree || p.t > 8) p.go = true; }   // am Zebrastreifen gucken und warten
+      if (road && p.i === 1 && !p.go) { p.pose = null; face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.net.mayWalk((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)) p.go = true; }   // am Zebrastreifen gucken und warten
       else if (!re || re.k === 'run' || road) {
-        tv = re ? 2.8 : road ? 1.9 : p.sp;
+        tv = re ? 2.8 : road ? 2.1 : p.sp;
         const q = p.back ? (p.i >= 0 ? pts[p.i] : null) : pts[p.i];
-        if (!q) { if (p.back) { p.s = ringS(p.o, p.x, p.z); next(p); } else arrive(p); }
+        if (!q) { if (p.back) { if (!p.rp) p.rp = ringPos(p.o, p.goal.s); if (walkTo(p, p.rp, tv * dt)) { p.rp = null; p.s = p.goal.s; next(p); } } else arrive(p); }   // erst ganz zurück auf den Gehweg
         else if (walkTo(p, q, tv * dt)) { p.i += p.back ? -1 : 1; p.t = 0; if (p.i === 1) p.go = false; }
         face = p.fy;
       }
@@ -175,7 +183,7 @@ export function createLife(X) {
       if (p.t > (g.dur || 6) && !re) {
         if (p.peek) { p.peek = false; p.hid = false; p.act = 'watch'; p.t = 0; g.dur = 4; say(p, pick(T.out), 1); return; }
         p.hid = false; p.pose = null; p.act = null;
-        if (g.pts) { p.st = 'leg'; p.back = true; p.i = g.pts.length - 2; if (p.i < 0) { p.s = ringS(p.o, p.x, p.z); next(p); } } else next(p);
+        if (g.pts) { p.st = 'leg'; p.back = true; p.i = g.pts.length - 2; p.rp = null; } else next(p);
       }
     }
     if (re && !(road && re.k !== 'run')) {
@@ -192,20 +200,7 @@ export function createLife(X) {
   }
 
   function sim(dt) {
-    const [W, D] = X.size(); let busy = false;
-    for (const p of CITY.peds) if (p.st === 'leg' && p.goal && p.goal.k === 'cross') busy = true;
-    CITY.roadFree = true;
-    for (const c of CITY.cars) {   // Abstand halten, vor dem Zebrastreifen anhalten, bei Knall bremsen
-      const L = ringLen(c.o); let gap = 99;
-      for (const o of CITY.cars) if (o !== c && o.o === c.o) { const d = ((o.s - c.s) * c.dir % L + L) % L; if (d < gap) gap = d; }
-      const dz = ((ringS(c.o, W / 2, D + c.o) - c.s) * c.dir % L + L) % L;
-      if (busy && dz > 6 && dz < 30) gap = Math.min(gap, dz - 1);
-      if ((dz < 6.5 && dz > 0) || dz > L - 4.5) CITY.roadFree = false; else if (dz < 14 && c.v > 2.5) CITY.roadFree = false;
-      if (c.brk > 0) { c.brk -= dt; gap = 0; }
-      const tgt = gap < 6 ? 0 : gap < 14 ? c.vmax * (gap - 6) / 8 : c.vmax;
-      c.v += (tgt - c.v) * Math.min(1, dt * (tgt < c.v ? 5 : 1.6)); c.s += c.v * c.dir * dt;
-      const [x, z, tx, tz] = ringPos(c.o, c.s); c.x = x; c.z = z; c.yaw = Math.atan2(tx * c.dir, tz * c.dir);
-    }
+    stepRoads(CITY.net, CITY.cars, [...CITY.peds, ...CITY.walk], dt);
     for (const b of R.bombs) if (!b.seen && !b.sub && b.type !== 'shard' && b.type !== 'mini') { b.seen = 1; if (b.y > CITY.G + 5) incoming(b); }
     for (const p of CITY.peds) simPed(p, dt);
     drawBubs(dt);
