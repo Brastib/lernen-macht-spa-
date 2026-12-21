@@ -75,15 +75,67 @@ const UPS = [
 ];
 const UPK = Object.fromEntries(UPS.map((u) => [u.k, u]));
 const upCost = (u, l) => Math.round(u.base * Math.pow(u.g, l));
+// Verbrauchs-Power-ups (Stückzahl im Lager)
 const PWS = [
-  { k: 'regen', n: 'Bombenregen', e: '🌧️', d: '12 Bomben prasseln rund um dein Ziel.', cost: 250 },
-  { k: 'mega', n: 'Megabombe', e: '💥', d: 'Riesiger Krater mit doppelter Kraft.', cost: 400 },
-  { k: 'drill', n: 'Bohrbombe', e: '🔩', d: 'Bohrt 16 Blöcke tief, dann Boom.', cost: 300 },
-  { k: 'scatter', n: 'Streubombe', e: '✴️', d: 'Teilt sich kurz über dem Boden in 7 Bomben.', cost: 350 },
-  { k: 'radar', n: 'Erz-Radar', e: '📡', d: '15 s lang Erze im Boden sehen.', cost: 200 },
-  { k: 'rush', n: 'Erzrausch', e: '✨', d: '30 s lang zählt jedes Erz doppelt.', cost: 500 },
+  { k: 'regen', n: 'Bombenregen', d: '12 Bomben prasseln rund um dein Ziel.', cost: 250, key: 'Q', aim: true },
+  { k: 'radar', n: 'Erz-Radar', d: '15 s lang Erze im Boden sehen.', cost: 200, key: 'W', aim: true },
+  { k: 'rush', n: 'Erzrausch', d: '30 s lang zählt jedes Erz doppelt.', cost: 500, key: 'E' },
+  { k: 'reload', n: 'Sofort-Nachladen', d: 'Bombenlager voll, alle Abklingzeiten sofort bereit.', cost: 300, key: 'R' },
 ];
 const PWK = Object.fromEntries(PWS.map((p) => [p.k, p]));
+// Arsenal: Bombentypen zum Freischalten (Münzen + Mine erreicht) und Aufwerten (Stufe 1–5)
+const BOMBS = [
+  { k: 'std', n: 'Standardbombe', d: 'Zuverlässig. Lädt von selbst nach (Bombenlager).', unlock: 0, mine: 0, cd: 0, r: 1, dm: 1, col: '#ff5a3c' },
+  { k: 'cluster', n: 'Splitterbombe', d: 'Zerplatzt beim Aufprall und schleudert 5 kleine Bomben weg.', unlock: 400, mine: 0, cd: 6, r: 0.8, dm: 0.9, col: '#ffb02e' },
+  { k: 'drill', n: 'Bohrbombe', d: 'Bohrt sich 16 Blöcke tief in den Boden, dann Boom.', unlock: 1200, mine: 0, cd: 9, r: 1.15, dm: 1.3, col: '#9fb0c4' },
+  { k: 'dyn', n: 'Dynamit', d: 'Breiter, flacher Krater mit viel Kraft – stark gegen Gestein.', unlock: 3500, mine: 1, cd: 8, r: 1.45, dm: 1.8, sy: 0.55, col: '#e8333a' },
+  { k: 'scatter', n: 'Streubombe', d: 'Teilt sich kurz über dem Boden in 7 Bomben.', unlock: 9000, mine: 1, cd: 12, r: 1, dm: 1, col: '#a66bff' },
+  { k: 'napalm', n: 'Feuerbombe', d: 'Brennt 6 Sekunden und frisst sich immer tiefer.', unlock: 20000, mine: 2, cd: 14, r: 1.3, dm: 0.6, col: '#ff7a1a' },
+  { k: 'mega', n: 'Megabombe', d: 'Riesiger Krater mit 2,6-facher Kraft.', unlock: 45000, mine: 2, cd: 20, r: 2.1, dm: 2.6, col: '#ffd23a' },
+  { k: 'seeker', n: 'Erzsucher', d: 'Gräbt sich selbst zum nächsten Erz und sprengt dort.', unlock: 110000, mine: 3, cd: 16, r: 1, dm: 1.4, col: '#2ee68a' },
+  { k: 'atom', n: 'Atombombe', d: 'Gewaltiger Krater, Pilzwolke. Sehr lange Abklingzeit.', unlock: 400000, mine: 4, cd: 90, r: 3.4, dm: 5, col: '#d4ff3a' },
+];
+const BOMBK = Object.fromEntries(BOMBS.map((b) => [b.k, b]));
+const BMAX = 5;
+const bLvlMul = (l) => 1 + 0.25 * (Math.max(1, l) - 1);
+const bUpCost = (b, l) => Math.round(Math.max(150, b.unlock * 0.5) * Math.pow(1.9, l - 1));
+
+// ---------------- Icons (eigene SVGs) ----------------
+const GB = '<defs><radialGradient id="ebGB" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#6b707c"/><stop offset="1" stop-color="#0d0f13"/></radialGradient><linearGradient id="ebGM" x1="0" x2="1"><stop offset="0" stop-color="#cdd6e2"/><stop offset=".5" stop-color="#7d8898"/><stop offset="1" stop-color="#4a5260"/></linearGradient></defs>';
+const shine = (cx, cy, r) => `<path d="M${cx - r * 0.62} ${cy - r * 0.2}a${r * 0.7} ${r * 0.7} 0 0 1 ${r * 0.45}-${r * 0.48}" stroke="rgba(255,255,255,.6)" stroke-width="${Math.max(1.6, r * 0.16)}" fill="none" stroke-linecap="round"/>`;
+const ball = (cx, cy, r, band) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#ebGB)"/>${band ? `<path d="M${cx - r + 0.6} ${cy}h${2 * r - 1.2}" stroke="${band}" stroke-width="${r * 0.32}"/>` : ''}${shine(cx, cy, r)}`;
+const fuse = (x, y, s = 1) => `<rect x="${x - 3.2 * s}" y="${y - 2 * s}" width="${6.4 * s}" height="${4.4 * s}" rx="1.4" fill="#767b86"/><path d="M${x} ${y - 2 * s}q${2 * s} ${-6 * s} ${8 * s} ${-7 * s}" stroke="#b07a45" stroke-width="${2.2 * s}" fill="none" stroke-linecap="round"/><circle cx="${x + 8 * s}" cy="${y - 9 * s}" r="${3.4 * s}" fill="#ffcf3a"/><circle cx="${x + 8 * s}" cy="${y - 9 * s}" r="${1.6 * s}" fill="#fff"/>`;
+function bombSvg(k) {
+  const c = BOMBK[k] ? BOMBK[k].col : '#ff5a3c';
+  let g = '';
+  if (k === 'cluster') g = ball(14, 32, 8.5, c) + ball(33, 32, 8.5, c) + ball(24, 17, 8.5, c) + fuse(24, 9, 0.7);
+  else if (k === 'drill') g = `<path d="M13 10h22v14l-11 18-11-18z" fill="url(#ebGM)"/><path d="M13 18l22-4M14 26l20-4M18 33l12-3" stroke="rgba(0,0,0,.35)" stroke-width="2"/><rect x="12" y="7" width="24" height="6" rx="2" fill="${c === '#9fb0c4' ? '#e04b3a' : c}"/>`;
+  else if (k === 'dyn') g = `${[13, 21, 29].map((x) => `<rect x="${x}" y="14" width="8" height="26" rx="2.5" fill="${c}"/><rect x="${x + 1.5}" y="15" width="2" height="24" rx="1" fill="rgba(255,255,255,.35)"/>`).join('')}<rect x="11" y="27" width="28" height="4" fill="#3a2a22"/>${fuse(25, 14, 0.9)}`;
+  else if (k === 'scatter') g = ball(22, 27, 13, c) + fuse(22, 14) + [[5, 9], [42, 20], [8, 43], [41, 42]].map(([x, y]) => `<path d="M${x} ${y - 3.5}l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="${c}"/>`).join('');
+  else if (k === 'napalm') g = `<rect x="13" y="16" width="20" height="27" rx="4" fill="#c24a1c"/><rect x="13" y="22" width="20" height="4" fill="#2a1a14"/><rect x="13" y="33" width="20" height="4" fill="#2a1a14"/><rect x="16" y="17" width="3" height="24" rx="1.5" fill="rgba(255,255,255,.28)"/><path d="M23 15c-6-4-2-9 0-12 1 4 6 5 5 10 3-2 3-5 3-6 3 4 3 9-1 11" fill="${c}"/><path d="M24 15c-2-2-1-5 0-6 1 2 3 3 2 6" fill="#ffe08a"/>`;
+  else if (k === 'mega') g = ball(23, 27, 16, c) + fuse(23, 11, 1.1) + `<path d="M23 21l2 4.2 4.6.6-3.4 3.2.9 4.6-4.1-2.3-4.1 2.3.9-4.6-3.4-3.2 4.6-.6z" fill="${c}"/>`;
+  else if (k === 'seeker') g = `<circle cx="22" cy="27" r="19" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="5 4"/>` + ball(22, 27, 11.5, c) + fuse(22, 15.5, 0.85) + `<path d="M22 4v6M22 44v4M2 27h4M38 27h6" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`;
+  else if (k === 'atom') g = `<circle cx="24" cy="25" r="18" fill="${c}"/><circle cx="24" cy="25" r="3.4" fill="#141414"/>${[0, 120, 240].map((a) => `<path d="M24 25 L${24 + 15 * Math.cos((a - 90 - 30) * Math.PI / 180)} ${25 + 15 * Math.sin((a - 90 - 30) * Math.PI / 180)} A15 15 0 0 1 ${24 + 15 * Math.cos((a - 90 + 30) * Math.PI / 180)} ${25 + 15 * Math.sin((a - 90 + 30) * Math.PI / 180)}Z" fill="#141414"/>`).join('')}<circle cx="24" cy="25" r="6.4" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="24" cy="25" r="18" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`;
+  else g = ball(22, 28, 14, c) + fuse(22, 14);
+  return `<svg viewBox="0 0 48 48" class="eb-bic">${GB}${g}</svg>`;
+}
+const UIS = {
+  help: '<path d="M9.2 9.2a3 3 0 1 1 4.2 2.8c-.9.4-1.4 1.1-1.4 2v.8"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/><circle cx="12" cy="12" r="9.2"/>',
+  snd: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  cart: '<path d="M3 4h2.4l2.2 11h10.6l2-7.5H6.4"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  bag: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M9 12.5h6"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  regen: '<path d="M7 13a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.3 3.3 0 0 1 17 13z"/><circle cx="8" cy="17.5" r="1.7" fill="currentColor"/><circle cx="12.5" cy="20" r="1.7" fill="currentColor"/><circle cx="16.5" cy="17" r="1.7" fill="currentColor"/>',
+  radar: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/><circle cx="15.5" cy="14.5" r="1.2" fill="currentColor"/>',
+  rush: '<path d="M12 3l2.2 5.6L20 9.5l-4.4 3.8 1.4 6-5-3.2-5 3.2 1.4-6L4 9.5l5.8-.9z"/>',
+  reload: '<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19.5 4v4.5H15"/>',
+  pick: '<path d="M4 20l9-9"/><path d="M8.5 5.5c4-2.5 8.5-2 11 .5-2.5-.6-5.5 0-7.5 1.5M18.5 15.5c2.5-4 2-8.5-.5-11"/>',
+  gem: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L8 9l4 11 4-11-1.5-5"/>',
+  ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const uiIcon = (k, cls = 'eb-ui') => `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${UIS[k]}</svg>`;
+const svgEl = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
 
 const fmtN = (n) => { n = Math.floor(n); if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' Mrd'; if (n >= 1e6) return (n / 1e6).toFixed(2).replace('.', ',') + ' Mio'; return n.toLocaleString('de-DE'); };
 
@@ -152,61 +204,113 @@ function css() {
   if (document.getElementById('eb-css')) return;
   const s = document.createElement('style'); s.id = 'eb-css';
   s.textContent = `
-  .eb { position:absolute; inset:0; overflow:hidden; color:#fff; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-family:var(--font,system-ui); }
+  .eb { --gold:#ffc93d; --gold2:#f29d12; --glass:rgba(13,17,27,.66); --line:rgba(255,255,255,.1); position:absolute; inset:0; overflow:hidden; color:#fff; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-family:var(--font,system-ui); }
   .eb canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
-  .eb-card { background:rgba(12,16,26,.6); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-radius:16px; box-shadow:0 0 0 1px rgba(255,255,255,.09), 0 8px 24px rgba(0,0,0,.25); }
-  .eb-tl { position:absolute; left:12px; top:12px; padding:10px 14px 12px; min-width:170px; }
-  .eb-money { font:800 25px var(--font); display:flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
-  .eb-coin { width:19px; height:19px; border-radius:50%; flex:none; display:inline-block; background:radial-gradient(circle at 35% 30%,#fff4b8,#ffc81f 45%,#c58600); box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.2); }
-  .eb-mine { font:600 13px var(--font); opacity:.78; margin-top:2px; }
-  .eb-prog { height:5px; border-radius:3px; background:rgba(255,255,255,.14); overflow:hidden; margin-top:7px; } .eb-prog i { display:block; height:100%; background:linear-gradient(90deg,#ffd84a,#ff8a3c); transition:width .3s; }
-  .eb-tr { position:absolute; right:12px; top:12px; display:flex; gap:8px; }
-  .eb-btn { height:48px; min-width:48px; padding:0 16px; border:0; border-radius:14px; font:750 16px var(--font); color:#fff; background:rgba(12,16,26,.62); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); box-shadow:0 0 0 1px rgba(255,255,255,.1); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; }
-  .eb-btn:active { transform:translateY(1px); } .eb-btn:disabled { opacity:.42; cursor:default; }
-  .eb-btn.gold { background:linear-gradient(#ffd451,#f2a51c); color:#2b1900; box-shadow:0 3px 0 #a86a08; -webkit-backdrop-filter:none; backdrop-filter:none; }
-  .eb-btn.green { background:linear-gradient(#5fd07a,#2fa653); box-shadow:0 3px 0 #1d7a39; -webkit-backdrop-filter:none; backdrop-filter:none; }
-  .eb-bl { position:absolute; left:12px; bottom:12px; display:flex; flex-direction:column; gap:8px; width:236px; }
-  .eb-bag { padding:10px 12px; cursor:pointer; display:flex; flex-direction:column; gap:6px; }
-  .eb-bagh { display:flex; justify-content:space-between; font:700 14px var(--font); } .eb-bagh span { opacity:.75; font-weight:600; }
-  .eb-bagbar { height:8px; border-radius:4px; background:rgba(255,255,255,.14); overflow:hidden; } .eb-bagbar i { display:block; height:100%; background:linear-gradient(90deg,#6fd3ff,#4f7cff); transition:width .2s; }
-  .eb-bag.full .eb-bagbar i { background:linear-gradient(90deg,#ff7a5a,#ff3b3b); } .eb-bag.full { animation:ebp .9s infinite; }
-  @keyframes ebp { 50% { box-shadow:0 0 0 2px #ff4b3b, 0 8px 24px rgba(0,0,0,.25); } }
-  .eb-ores { display:flex; flex-wrap:wrap; gap:6px 10px; font:700 13px var(--font); } .eb-ores span { display:inline-flex; align-items:center; gap:4px; }
-  .eb-sw { width:14px; height:14px; border-radius:4px; flex:none; display:inline-block; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
-  .eb-pw { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); display:flex; gap:7px; padding:7px; }
-  .eb-pwb { width:56px; height:56px; border-radius:13px; border:0; background:rgba(255,255,255,.08); color:#fff; font-size:25px; position:relative; cursor:pointer; padding:0; line-height:56px; }
-  .eb-pwb b { position:absolute; right:4px; bottom:3px; font:800 12px/1 var(--font); background:rgba(0,0,0,.55); border-radius:6px; padding:2px 4px; }
-  .eb-pwb.on { background:#ffd451; box-shadow:0 0 0 3px #fff; } .eb-pwb.zero { opacity:.38; }
-  .eb-ammo { position:absolute; right:12px; bottom:12px; padding:10px 12px; display:flex; flex-direction:column; align-items:flex-end; gap:7px; min-width:130px; }
-  .eb-ammoh { font:700 13px var(--font); opacity:.8; }
-  .eb-pips { display:flex; gap:5px; flex-wrap:wrap; max-width:210px; justify-content:flex-end; }
-  .eb-pip { width:15px; height:15px; border-radius:50%; background:rgba(255,255,255,.08); box-shadow:inset 0 0 0 2px rgba(255,255,255,.18); }
-  .eb-pip.on { background:radial-gradient(circle at 35% 30%,#6a6a6a,#121212 70%); box-shadow:inset 0 0 0 2px #ff6a3c; }
-  .eb-rel { width:100%; height:4px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden; } .eb-rel i { display:block; height:100%; background:#ff8a3c; }
-  .eb-ft { position:absolute; left:0; top:0; pointer-events:none; font:850 17px var(--font); text-shadow:0 2px 0 rgba(0,0,0,.5),0 0 8px rgba(0,0,0,.4); white-space:nowrap; will-change:transform; }
-  .eb-toast { position:absolute; top:76px; left:50%; transform:translateX(-50%); padding:10px 16px; font:700 15px var(--font); pointer-events:none; transition:opacity .35s; opacity:0; text-align:center; max-width:80%; }
-  .eb-badges { position:absolute; top:76px; right:12px; display:flex; flex-direction:column; gap:6px; align-items:flex-end; pointer-events:none; }
-  .eb-badge { padding:6px 12px; font:750 14px var(--font); }
-  .eb-ov { position:absolute; inset:0; background:rgba(4,7,14,.55); display:flex; align-items:center; justify-content:center; padding:14px; z-index:5; }
-  .eb-panel { width:min(780px,100%); max-height:100%; display:flex; flex-direction:column; overflow:hidden; background:rgba(16,20,32,.92); }
-  .eb-ph { display:flex; align-items:center; gap:10px; padding:14px 14px 0; } .eb-ph h3 { margin:0; font:800 20px var(--font); flex:1; }
-  .eb-tabs { display:flex; gap:6px; padding:12px 14px 8px; overflow-x:auto; }
-  .eb-tab { padding:9px 15px; border-radius:12px; border:0; background:rgba(255,255,255,.08); color:#fff; font:700 15px var(--font); cursor:pointer; white-space:nowrap; } .eb-tab.on { background:#fff; color:#141824; }
-  .eb-list { padding:6px 14px 16px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; -webkit-overflow-scrolling:touch; }
-  .eb-item { background:rgba(255,255,255,.06); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:7px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.05); }
-  .eb-item.cur { box-shadow:inset 0 0 0 2px #ffd451; }
-  .eb-item h4 { margin:0; font:800 16px var(--font); display:flex; gap:8px; align-items:center; } .eb-item p { margin:0; font:500 13px/1.35 var(--font); opacity:.75; flex:1; }
-  .eb-lv { font:700 12.5px var(--font); opacity:.85; display:flex; justify-content:space-between; gap:6px; }
-  .eb-lvbar { display:flex; gap:2px; } .eb-lvbar i { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.14); } .eb-lvbar i.on { background:#ffd451; }
-  .eb-item .eb-btn { height:42px; font-size:15px; }
-  .eb-help { padding:18px 20px 20px; display:flex; flex-direction:column; gap:10px; font:500 15px/1.45 var(--font); overflow-y:auto; }
-  .eb-help b { font-weight:800; } .eb-help ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+  .eb-ui { width:22px; height:22px; flex:none; }
+  .eb-bic { width:100%; height:100%; display:block; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+  .eb-g { background:linear-gradient(180deg,rgba(30,36,52,.72),rgba(12,15,24,.74)); -webkit-backdrop-filter:blur(14px) saturate(1.3); backdrop-filter:blur(14px) saturate(1.3); border-radius:18px; box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 1px rgba(0,0,0,.25), 0 10px 30px rgba(0,0,0,.28); }
+  .eb-coin { width:20px; height:20px; border-radius:50%; flex:none; display:inline-block; background:radial-gradient(circle at 34% 30%,#fff6c2 0 12%,#ffd23a 30%,#e8a00c 70%,#b37200); box-shadow:inset 0 -2px 0 rgba(0,0,0,.22), inset 0 0 0 2px rgba(255,255,255,.18), 0 1px 2px rgba(0,0,0,.4); }
+  .eb-coin.s { width:14px; height:14px; }
+  /* oben links */
+  .eb-tl { position:absolute; left:14px; top:14px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+  .eb-cash { display:flex; align-items:center; gap:10px; height:50px; padding:0 18px 0 12px; position:relative; }
+  .eb-cash .eb-coin { width:28px; height:28px; }
+  .eb-cash b { font:850 26px/1 var(--font); letter-spacing:-.3px; font-variant-numeric:tabular-nums; text-shadow:0 2px 0 rgba(0,0,0,.25); }
+  .eb-plus { position:absolute; left:100%; top:50%; margin-left:8px; transform:translateY(-50%); font:850 17px var(--font); color:var(--gold); text-shadow:0 2px 0 rgba(0,0,0,.4); white-space:nowrap; pointer-events:none; animation:ebplus 1.3s ease-out forwards; }
+  @keyframes ebplus { 0%{opacity:0;transform:translate(-6px,-50%) scale(.8)} 15%{opacity:1;transform:translate(0,-50%) scale(1.08)} 70%{opacity:1} 100%{opacity:0;transform:translate(8px,-110%)} }
+  .eb-mc { padding:9px 13px 11px; min-width:200px; }
+  .eb-mch { display:flex; align-items:center; gap:8px; font:750 14px var(--font); }
+  .eb-dot { width:12px; height:12px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.35); flex:none; }
+  .eb-mcs { display:flex; justify-content:space-between; gap:12px; font:600 12px var(--font); opacity:.72; margin:5px 0 6px; }
+  .eb-bar { height:6px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .eb-bar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#ffe16a,#ff9a3c); transition:width .35s; }
+  /* oben rechts */
+  .eb-tr { position:absolute; right:14px; top:14px; display:flex; gap:8px; align-items:center; }
+  .eb-ib { width:50px; height:50px; border:0; color:#fff; cursor:pointer; display:grid; place-items:center; padding:0; }
+  .eb-shop { height:50px; padding:0 20px 0 16px; border:0; border-radius:16px; cursor:pointer; display:flex; align-items:center; gap:9px; font:850 17px var(--font); color:#2a1700; background:linear-gradient(180deg,#ffe07a,#ffbe2e 55%,#f09a12); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 #a7630a, 0 10px 24px rgba(240,154,18,.35); position:relative; }
+  .eb-shop .eb-ui { width:24px; height:24px; }
+  .eb-shop.new::after { content:''; position:absolute; right:-4px; top:-4px; width:14px; height:14px; border-radius:50%; background:#ff3b4f; box-shadow:0 0 0 3px rgba(13,17,27,.8); animation:ebpop 1.6s infinite; }
+  @keyframes ebpop { 50% { transform:scale(1.25); } }
+  button.eb-ib:active, .eb-shop:active, .eb-slot:active, .eb-pb:active, .eb-sell:active { transform:translateY(1px) scale(.98); }
+  .eb-badges { position:absolute; top:74px; right:14px; display:flex; flex-direction:column; gap:6px; align-items:flex-end; pointer-events:none; }
+  .eb-badge { display:flex; align-items:center; gap:8px; padding:7px 12px 7px 9px; font:750 14px var(--font); }
+  .eb-badge .eb-ui { width:18px; height:18px; color:var(--gold); }
+  /* Rucksack unten links */
+  .eb-bl { position:absolute; left:14px; bottom:14px; width:244px; display:flex; flex-direction:column; gap:8px; }
+  .eb-bag { padding:11px 13px 12px; cursor:pointer; display:flex; flex-direction:column; gap:8px; }
+  .eb-bagh { display:flex; align-items:center; gap:8px; font:750 14px var(--font); } .eb-bagh .eb-ui { width:19px; height:19px; opacity:.9; }
+  .eb-bagh span { margin-left:auto; font:700 13px var(--font); opacity:.75; font-variant-numeric:tabular-nums; }
+  .eb-seg { display:flex; gap:3px; height:8px; } .eb-seg i { flex:1; border-radius:3px; background:rgba(255,255,255,.12); } .eb-seg i.on { background:linear-gradient(180deg,#7fdcff,#3f8cff); } .eb-bag.full .eb-seg i.on { background:linear-gradient(180deg,#ff8a6a,#ff3b3b); }
+  .eb-bag.full { animation:ebfull 1s infinite; } @keyframes ebfull { 50% { box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 2px #ff4b3b, 0 10px 30px rgba(0,0,0,.28); } }
+  .eb-ores { display:flex; flex-wrap:wrap; gap:5px; min-height:0; } .eb-ores:empty::before { content:'Noch keine Erze – sprenge tiefer!'; font:600 12px var(--font); opacity:.55; }
+  .eb-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 8px 3px 4px; border-radius:9px; background:rgba(255,255,255,.08); font:750 12.5px var(--font); font-variant-numeric:tabular-nums; }
+  .eb-sw { width:15px; height:15px; border-radius:5px; flex:none; display:inline-block; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.2); }
+  .eb-sell { height:52px; border:0; border-radius:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; font:850 17px var(--font); color:#fff; background:linear-gradient(180deg,#6be08a,#2fae58 60%,#258f48); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 3px 0 #1b6e37, 0 10px 22px rgba(47,174,88,.3); }
+  .eb-sell:disabled { filter:grayscale(1); opacity:.5; cursor:default; box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 3px 0 rgba(0,0,0,.3); }
+  .eb-sell b { font-variant-numeric:tabular-nums; }
+  /* Bomben-Leiste unten Mitte */
+  .eb-hot { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:7px; max-width:calc(100% - 560px); }
+  .eb-selname { display:flex; align-items:center; gap:10px; padding:6px 14px; font:800 14px var(--font); white-space:nowrap; }
+  .eb-selname small { font:650 12.5px var(--font); opacity:.7; }
+  .eb-slots { display:flex; gap:6px; padding:7px; overflow-x:auto; max-width:100%; scrollbar-width:none; } .eb-slots::-webkit-scrollbar { display:none; }
+  .eb-slot { position:relative; width:58px; height:58px; flex:none; border:0; padding:8px; border-radius:15px; cursor:pointer; background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); transition:transform .12s, box-shadow .12s; }
+  .eb-slot.sel { background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.07)); box-shadow:inset 0 0 0 2px var(--c), 0 0 18px -2px var(--c); transform:translateY(-3px); }
+  .eb-slot .k { position:absolute; left:5px; top:4px; font:800 10px var(--font); opacity:.6; }
+  .eb-slot .n { position:absolute; right:4px; bottom:3px; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:rgba(0,0,0,.65); font:850 11.5px/18px var(--font); text-align:center; }
+  .eb-cd { position:absolute; inset:0; border-radius:15px; pointer-events:none; background:conic-gradient(rgba(6,8,14,.72) var(--p,0%), transparent 0); display:grid; place-items:center; font:850 15px var(--font); text-shadow:0 1px 3px #000; }
+  .eb-slot.lock { opacity:.85; } .eb-slot.lock .eb-bic { filter:grayscale(1) brightness(.55); }
+  .eb-slot.lock .lk { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font:800 10.5px var(--font); color:var(--gold); text-shadow:0 1px 2px #000; }
+  .eb-slot.lock .lk .eb-ui { width:18px; height:18px; color:#fff; }
+  .eb-slot.ready { animation:ebready .45s ease-out; } @keyframes ebready { 40% { transform:translateY(-3px) scale(1.12); } }
+  /* Power-ups unten rechts */
+  .eb-pw { position:absolute; right:14px; bottom:14px; display:flex; flex-direction:column; gap:8px; padding:8px; }
+  .eb-pb { position:relative; width:56px; height:56px; border:0; border-radius:15px; cursor:pointer; color:#fff; display:grid; place-items:center; background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); }
+  .eb-pb .eb-ui { width:26px; height:26px; }
+  .eb-pb .n { position:absolute; right:3px; bottom:3px; min-width:18px; height:18px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:var(--gold); color:#2a1700; font:850 11.5px/18px var(--font); text-align:center; }
+  .eb-pb .k { position:absolute; left:5px; top:3px; font:800 10px var(--font); opacity:.55; }
+  .eb-pb.zero { opacity:.45; } .eb-pb.zero .n { background:rgba(255,255,255,.25); color:#fff; }
+  .eb-pb.on { background:linear-gradient(180deg,#ffe07a,#f2a51c); color:#2a1700; box-shadow:0 0 0 2px #fff, 0 0 20px rgba(255,201,61,.55); }
+  /* Meldung oben */
+  .eb-toast { position:absolute; top:16px; left:50%; transform:translate(-50%,-14px); display:flex; align-items:center; gap:10px; padding:11px 18px 11px 13px; font:750 15px var(--font); pointer-events:none; opacity:0; transition:opacity .25s, transform .25s; max-width:min(520px,calc(100% - 520px)); }
+  .eb-toast.on { opacity:1; transform:translate(-50%,0); }
+  .eb-toast .ic { width:28px; height:28px; flex:none; display:grid; place-items:center; } .eb-toast .ic .eb-ui { color:var(--gold); }
+  .eb-ft { position:absolute; left:0; top:0; pointer-events:none; font:850 17px var(--font); text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35); white-space:nowrap; will-change:transform; }
+  /* Fenster */
+  .eb-ov { position:absolute; inset:0; background:rgba(4,7,14,.5); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:14px; z-index:5; animation:ebfade .18s; }
+  @keyframes ebfade { from { opacity:0; } }
+  .eb-panel { width:min(860px,100%); max-height:100%; display:flex; flex-direction:column; overflow:hidden; border-radius:22px; background:linear-gradient(180deg,#1c2232,#121622); box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(0,0,0,.4), 0 30px 80px rgba(0,0,0,.5); animation:ebin .22s cubic-bezier(.2,1.2,.4,1); }
+  @keyframes ebin { from { transform:translateY(14px) scale(.97); opacity:0; } }
+  .eb-ph { display:flex; align-items:center; gap:12px; padding:16px 16px 0 20px; } .eb-ph h3 { margin:0; font:850 22px var(--font); flex:1; letter-spacing:-.2px; }
+  .eb-ph .eb-cash { height:42px; padding:0 14px 0 10px; border-radius:14px; } .eb-ph .eb-cash b { font-size:20px; } .eb-ph .eb-cash .eb-coin { width:22px; height:22px; }
+  .eb-x { width:42px; height:42px; border:0; border-radius:13px; background:rgba(255,255,255,.08); color:#fff; font:700 18px var(--font); cursor:pointer; }
+  .eb-tabs { display:flex; gap:6px; padding:14px 16px 10px; overflow-x:auto; scrollbar-width:none; } .eb-tabs::-webkit-scrollbar { display:none; }
+  .eb-tab { display:flex; align-items:center; gap:7px; padding:9px 14px; border-radius:12px; border:0; background:rgba(255,255,255,.06); color:rgba(255,255,255,.85); font:750 14.5px var(--font); cursor:pointer; white-space:nowrap; } .eb-tab .eb-ui { width:18px; height:18px; }
+  .eb-tab.on { background:#fff; color:#141824; }
+  .eb-list { padding:6px 16px 18px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(236px,1fr)); gap:10px; -webkit-overflow-scrolling:touch; }
+  .eb-item { background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.035)); border-radius:16px; padding:13px; display:flex; flex-direction:column; gap:8px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); }
+  .eb-item.cur { box-shadow:inset 0 0 0 2px var(--gold); }
+  .eb-item.dim { opacity:.6; }
+  .eb-item h4 { margin:0; font:850 16px var(--font); display:flex; gap:9px; align-items:center; } .eb-item p { margin:0; font:500 13px/1.38 var(--font); opacity:.72; flex:1; }
+  .eb-ih { display:flex; gap:12px; align-items:center; } .eb-ih .bi { width:54px; height:54px; flex:none; border-radius:14px; padding:6px; box-sizing:border-box; background:radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 35%, transparent), rgba(255,255,255,.04) 70%); }
+  .eb-ih h4 + small { display:block; font:700 12px var(--font); opacity:.65; margin-top:2px; }
+  .eb-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; } .eb-stats div { background:rgba(0,0,0,.22); border-radius:9px; padding:5px 6px; text-align:center; font:800 13px var(--font); font-variant-numeric:tabular-nums; } .eb-stats small { display:block; font:650 10px var(--font); opacity:.6; text-transform:uppercase; letter-spacing:.4px; }
+  .eb-lv { font:700 12.5px var(--font); opacity:.85; display:flex; justify-content:space-between; gap:6px; align-items:center; }
+  .eb-lvbar { display:flex; gap:3px; } .eb-lvbar i { flex:1; height:5px; border-radius:3px; background:rgba(255,255,255,.12); } .eb-lvbar i.on { background:linear-gradient(90deg,#ffe16a,#ffb02e); }
+  .eb-row { display:flex; gap:6px; } .eb-row > * { flex:1 1 0; min-width:0; padding:0 8px; font-size:14px; }
+  .eb-btn { height:44px; padding:0 14px; border:0; border-radius:13px; font:800 15px var(--font); color:#fff; background:rgba(255,255,255,.1); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; }
+  .eb-btn:disabled { opacity:.42; cursor:default; }
+  .eb-btn.gold { background:linear-gradient(180deg,#ffdf74,#f3a81e); color:#2a1700; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 2px 0 #a7630a; }
+  .eb-btn.green { background:linear-gradient(180deg,#62d983,#2fa653); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 0 #1b6e37; }
+  .eb-btn.line { background:transparent; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25); }
+  .eb-help { padding:18px 22px 22px; display:flex; flex-direction:column; gap:12px; font:500 15px/1.45 var(--font); overflow-y:auto; }
+  .eb-help b { font-weight:800; } .eb-hrow { display:flex; gap:12px; align-items:flex-start; } .eb-hrow .ic { width:36px; height:36px; flex:none; border-radius:11px; background:rgba(255,255,255,.08); display:grid; place-items:center; } .eb-hrow .ic .eb-ui { color:var(--gold); }
   .eb-err { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:30px; font:600 16px var(--font); color:var(--ink,#222); }
-  @media (max-width:760px) { .eb-bl { width:190px; } .eb-pw { bottom:auto; top:120px; left:auto; right:8px; transform:none; flex-direction:column; } .eb-pwb { width:50px; height:50px; line-height:50px; font-size:22px; } .eb-money { font-size:21px; } }
+  @media (max-width:1100px) { .eb-hot { max-width:calc(100% - 28px); } .eb-bl, .eb-pw { bottom:128px; } .eb-toast { max-width:calc(100% - 40px); top:136px; } .eb-bl { width:220px; } }
+  @media (max-width:600px) { .eb-slot { width:50px; height:50px; padding:5px; } .eb-bl, .eb-pw { bottom:118px; } .eb-bl { width:170px; } .eb-cash b { font-size:21px; } .eb-mc { min-width:0; } .eb-tr { gap:6px; } .eb-ib { width:44px; height:44px; } .eb-shop { padding:0 14px; } }
   `;
   document.head.append(s);
 }
-const sw = (c) => h('i.eb-sw', { style: { background: `radial-gradient(circle at 30% 30%, rgba(255,255,255,.55) 0 18%, transparent 20%), ${c}` } });
+const sw = (c) => h('i.eb-sw', { style: { background: `radial-gradient(circle at 30% 28%, rgba(255,255,255,.6) 0 14%, transparent 17%), radial-gradient(circle at 68% 66%, rgba(255,255,255,.3) 0 10%, transparent 13%), ${c}` } });
 
 // =====================================================================
 export function erzbomber(fx) {
@@ -220,9 +324,14 @@ export function erzbomber(fx) {
   if (!gl) { root.append(h('div.eb-err', { text: 'Dein Browser kann leider kein WebGL2 – Erzbomber braucht 3D-Grafik.' })); return Promise.resolve(null); }
 
   // ---------- Spielstand ----------
-  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { dmg: 0, rad: 0, mag: 0, rel: 0, bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, mega: 1, drill: 1, scatter: 1, radar: 1, rush: 0 }, bag: {}, orders: [], seed: (Math.random() * 1e9) | 0, holes: [], mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
+  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { dmg: 0, rad: 0, mag: 0, rel: 0, bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 0, reload: 1 }, bombs: { std: 1, cluster: 0 }, sel: 'std', bag: {}, orders: [], seed: (Math.random() * 1e9) | 0, holes: [], mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
   const S = Object.assign(DEF(), store.get('gErzSave', null) || {});
-  S.up = Object.assign(DEF().up, S.up); S.pw = Object.assign(DEF().pw, S.pw); S.st = Object.assign(DEF().st, S.st);
+  S.up = Object.assign(DEF().up, S.up); S.st = Object.assign(DEF().st, S.st);
+  let refund = 0;   // alte Verbrauchs-Bomben (vor 2.81) als Münzen erstatten – die gibt es jetzt im Arsenal
+  for (const [k, c] of [['mega', 400], ['drill', 300], ['scatter', 350]]) if (S.pw && k in S.pw) { refund += (S.pw[k] || 0) * Math.round(c * Math.pow(2.2, S.mine || 0)); delete S.pw[k]; }
+  S.pw = Object.assign(DEF().pw, S.pw); S.bombs = Object.assign({ std: 1 }, S.bombs);
+  if (refund) S.money += refund;
+  if (!BOMBK[S.sel] || !S.bombs[S.sel]) S.sel = 'std';
   const U = (k) => UPK[k].val(S.up[k] || 0);
   let mine = MINES[S.mine] || MINES[0];
 
@@ -560,7 +669,7 @@ export function erzbomber(fx) {
   }
 
   // ---------- Laufzeit ----------
-  Object.assign(R, { shake: 0, ammo: U('mag'), relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
+  Object.assign(R, { cd: {}, burns: [], shake: 0, ammo: U('mag'), relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
 
   // ---------- Ton ----------
   let AC = null, master = null, nbuf = null;
@@ -618,13 +727,20 @@ export function erzbomber(fx) {
   }
 
   // ---------- Bomben ----------
-  function bombParams(type) {
-    const r = U('rad'), d = U('dmg');
-    if (type === 'mega') return [r * 2.1, d * 2.6];
-    if (type === 'shard') return [r * 0.72, d * 0.8];
-    if (type === 'drill') return [r * 1.15, d * 1.3];
-    if (type === 'mini') return [r * 0.6, d * 0.6];
-    return [r, d];
+  // [Radius, Schaden, Höhen-Faktor] – mul = Stufen-Faktor der Mutterbombe (Splitter, Streu)
+  function bombParams(type, mul = 1) {
+    const r = U('rad'), d = U('dmg'), bd = BOMBK[type];
+    if (bd) return [r * bd.r, d * bd.dm * bLvlMul(S.bombs[type] || 1), bd.sy || 1];
+    if (type === 'shard') return [r * 0.72, d * 0.8 * mul, 1];
+    if (type === 'bomblet') return [r * 0.55, d * 0.75 * mul, 1];
+    if (type === 'mini') return [r * 0.6, d * 0.6, 1];
+    return [r, d, 1];
+  }
+  const bombCd = (k) => (BOMBK[k].cd || 0) * Math.pow(0.88, (S.bombs[k] || 1) - 1);
+  function ringRadius(k) {
+    if (k === 'regen') return 11; if (k === 'radar') return 20;
+    const r = bombParams(k)[0];
+    return k === 'scatter' ? U('rad') * 2.4 : k === 'cluster' ? r * 2 : k === 'napalm' ? r * 1.2 : r;
   }
   function spawnBomb(type, x, z, delay) {
     const ty = topAt(x, z);
@@ -634,19 +750,33 @@ export function erzbomber(fx) {
     return b;
   }
   function fire(hit) {
-    const a = R.armed;
     au();
+    const a = R.armed;
     if (a) {
       if ((S.pw[a] || 0) <= 0) { R.armed = null; ui.pw(); return; }
-      S.pw[a]--; R.armed = null; S.st.bombs++;
-      if (a === 'regen') { for (let i = 0; i < 12; i++) { const an = Math.random() * 6.283, rr = 2 + Math.random() * 9; spawnBomb('rain', Math.max(0, Math.min(W - 1, Math.round(hit.x + Math.cos(an) * rr))), Math.max(0, Math.min(D - 1, Math.round(hit.z + Math.sin(an) * rr))), i * 0.22); } toast('🌧️ Bombenregen!'); }
+      S.pw[a]--; R.armed = null;
+      if (a === 'regen') { S.st.bombs += 12; for (let i = 0; i < 12; i++) { const an = Math.random() * 6.283, rr = 2 + Math.random() * 9; spawnBomb('rain', Math.max(0, Math.min(W - 1, Math.round(hit.x + Math.cos(an) * rr))), Math.max(0, Math.min(D - 1, Math.round(hit.z + Math.sin(an) * rr))), i * 0.22); } toast('Bombenregen!', 'regen'); }
       else if (a === 'radar') startRadar(hit);
-      else if (a === 'rush') { R.rush = 30; toast('✨ Erzrausch – 30 s doppelte Erze!'); sBuy(); }
-      else spawnBomb(a, hit.x, hit.z);
       ui.pw(); return;
     }
-    if (R.ammo < 1) { sDeny(); toast('Keine Bomben – gleich kommt Nachschub.'); return; }
-    R.ammo--; S.st.bombs++; spawnBomb('normal', hit.x, hit.z); ui.ammo();
+    const k = S.sel, bd = BOMBK[k];
+    if (k === 'std') {
+      if (R.ammo < 1) { sDeny(); toast('Lager leer – Nachschub kommt gleich.', 'reload'); ui.hotShake(); return; }
+      R.ammo--;
+    } else {
+      if ((R.cd[k] || 0) > 0) { sDeny(); toast(`${bd.n} lädt noch ${Math.ceil(R.cd[k])} s`, 'reload'); ui.hotShake(); return; }
+      R.cd[k] = bombCd(k);
+    }
+    S.st.bombs++; spawnBomb(k, hit.x, hit.z); ui.hot();
+  }
+  function usePw(k) {
+    au();
+    if ((S.pw[k] || 0) <= 0) { sDeny(); openShop('pw'); return; }
+    if (PWK[k].aim) { R.armed = R.armed === k ? null : k; ui.pw(); toast(R.armed ? `${PWK[k].n} bereit – tippe auf den Boden` : 'Abgebrochen', k); sTone(700, 0.06, 'triangle', 0.08); return; }
+    S.pw[k]--;
+    if (k === 'rush') { R.rush = 30; toast('Erzrausch – 30 s doppelte Erze!', 'rush'); }
+    else if (k === 'reload') { R.ammo = U('mag'); R.relT = 0; R.cd = {}; toast('Alles nachgeladen!', 'reload'); }
+    sBuy(); ui.pw(); ui.hot(); save();
   }
   function startRadar(hit) {
     R.radar = 15; R.radarC = [hit.x + 0.5, hit.y, hit.z + 0.5]; R.radarList = [];
@@ -656,7 +786,7 @@ export function erzbomber(fx) {
       const dx = x - hit.x, dy = (y - hit.y) * 0.8, dz = z - hit.z; if (dx * dx + dy * dy + dz * dz > rr * rr) continue;
       R.radarList.push(idx(x, y, z));
     }
-    toast(`📡 Radar: ${R.radarList.length} Erzblöcke in der Nähe`); sTone(900, 0.4, 'sine', 0.1, 0, 1800);
+    toast(`Radar: ${R.radarList.length} Erzblöcke in der Nähe`, 'radar'); sTone(900, 0.4, 'sine', 0.1, 0, 1800);
   }
   function bagCount() { let n = 0; for (const k in S.bag) n += S.bag[k]; return n; }
   function collect(o, x, y, z, agg) {
@@ -664,7 +794,7 @@ export function erzbomber(fx) {
     const cap = U('bag'), have = bagCount();
     if (have + n > cap) {
       if (S.up.auto) { sell(true); }
-      else { n = Math.max(0, cap - have); if (!n) { if (R.time - R.fullWarn > 2.5) { R.fullWarn = R.time; toast('🎒 Rucksack voll! Verkaufe deine Erze.'); sDeny(); } return; } }
+      else { n = Math.max(0, cap - have); if (!n) { if (R.time - R.fullWarn > 2.5) { R.fullWarn = R.time; toast('Rucksack voll! Verkaufe deine Erze.', 'bag'); sDeny(); } return; } }
     }
     S.bag[o.k] = (S.bag[o.k] || 0) + n; S.st.ores += n;
     agg[o.k] = (agg[o.k] || 0) + n;
@@ -675,7 +805,7 @@ export function erzbomber(fx) {
     const coins = Math.round((90 + Math.random() * 260) * Math.pow(4.2, S.mine));
     S.money += coins; S.earned += coins;
     let extra = '';
-    if (Math.random() < 0.4) { const p = PWS[(Math.random() * PWS.length) | 0]; S.pw[p.k] = (S.pw[p.k] || 0) + 1; extra = ` + ${p.e} ${p.n}`; }
+    if (Math.random() < 0.4) { const p = PWS[(Math.random() * PWS.length) | 0]; S.pw[p.k] = (S.pw[p.k] || 0) + 1; extra = ` + ${p.n}`; }
     floatText(x + 0.5, y + 1.5, z + 0.5, `Schatz! +${fmtN(coins)}${extra}`, '#ffd451', true);
     sCoins(); setTimeout(sBuy, 200); ui.money(); ui.pw();
   }
@@ -687,20 +817,25 @@ export function erzbomber(fx) {
     if (deb) { const c = B.ore ? B.c : (B.top && !solid(x, y + 1, z) ? B.top : B.c); debris(x + 0.5, y + 0.5, z + 0.5, c); }
     markDirty(x, y, z);
   }
-  function explode(cx, cy, cz, Rr, dmg, agg0) {
-    const agg = agg0 || {};
-    const x0 = Math.max(0, Math.floor(cx - Rr)), x1 = Math.min(W - 1, Math.ceil(cx + Rr)), y0 = Math.max(0, Math.floor(cy - Rr)), y1 = Math.min(H - 1, Math.ceil(cy + Rr)), z0 = Math.max(0, Math.floor(cz - Rr)), z1 = Math.min(D - 1, Math.ceil(cz + Rr));
+  // Schaden in einer Kugel (sy < 1 = flach gedrückt). Gibt Zahl zerstörter Blöcke zurück.
+  function damageArea(cx, cy, cz, Rr, dmg, agg, sy = 1, debMax = 70) {
+    const x0 = Math.max(0, Math.floor(cx - Rr)), x1 = Math.min(W - 1, Math.ceil(cx + Rr)), y0 = Math.max(0, Math.floor(cy - Rr * sy)), y1 = Math.min(H - 1, Math.ceil(cy + Rr * sy)), z0 = Math.max(0, Math.floor(cz - Rr)), z1 = Math.min(D - 1, Math.ceil(cz + Rr));
     const R2 = Rr * Rr; let kills = [];
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, dz = z + 0.5 - cz, d2 = dx * dx + dy * dy + dz * dz;
+      const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sy, dz = z + 0.5 - cz, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > R2) continue;
       const i = idx(x, y, z), t = T[i]; if (!t || t === BED) continue;
       const f = 1 - Math.pow(Math.sqrt(d2) / Rr, 1.6) * 0.72;
       HP[i] -= dmg * f;
       if (HP[i] <= 0) kills.push(i, x, y, z); else markDirty(x, y, z);
     }
-    const nk = kills.length / 4, pd = Math.min(1, 70 / Math.max(1, nk));
+    const nk = kills.length / 4, pd = Math.min(1, debMax / Math.max(1, nk));
     for (let k = 0; k < kills.length; k += 4) removeBlock(kills[k], kills[k + 1], kills[k + 2], kills[k + 3], agg, Math.random() < pd);
+    return nk;
+  }
+  function explode(cx, cy, cz, Rr, dmg, agg0, sy = 1) {
+    const agg = agg0 || {};
+    damageArea(cx, cy, cz, Rr, dmg, agg, sy);
     fireBurst(cx, cy, cz, Rr);
     R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 3.2, i: 1.2 }); if (R.fl.length > 4) R.fl.shift();
     R.shake = Math.min(2.2, R.shake + Rr * 0.12);
@@ -716,7 +851,32 @@ export function erzbomber(fx) {
     for (const o of ORES) if (agg[o.k]) { floatText(x, y + k * 1.4, z, `+${agg[o.k]} ${o.n}`, o.k === 'kohle' ? '#d9d2c8' : o.c); k++; best = Math.max(best, ORES.indexOf(o)); }
     if (best >= 0) sPick(best);
   }
+  function nearestOre(cx, cy, cz, rr) {
+    let best = null, bd = 1e9;
+    for (let y = Math.max(0, cy - rr); y <= Math.min(H - 1, cy + rr); y++) for (let z = Math.max(0, cz - rr); z <= Math.min(D - 1, cz + rr); z++) for (let x = Math.max(0, cx - rr); x <= Math.min(W - 1, cx + rr); x++) {
+      const t = T[idx(x, y, z)]; if (!(BL[t] && (BL[t].ore || t === CHEST))) continue;
+      const d = (x - cx) ** 2 + (y - cy) ** 2 * 0.7 + (z - cz) ** 2; if (d < bd) { bd = d; best = [x + 0.5, y + 0.5, z + 0.5]; }
+    }
+    return best;
+  }
   function bombStep(b, dt) {
+    if (b.seek) {   // Erzsucher gräbt sich zum Ziel
+      const sp = 20, [tx, ty, tz] = b.seek;
+      for (let s = 0; s < 4; s++) {
+        const dx = tx - b.x, dy = ty - b.y, dz = tz - b.z, L = Math.hypot(dx, dy, dz);
+        if (L < 0.6) return true;
+        const st = Math.min(L, sp * dt / 4); b.x += dx / L * st; b.y += dy / L * st; b.z += dz / L * st;
+        const cx = Math.floor(b.x), cy = Math.floor(b.y), cz = Math.floor(b.z);
+        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e++) {
+          if (a * a + c * c + e * e > 1) continue;
+          const x = cx + a, y = cy + e, z = cz + c; if (!inb(x, y, z)) continue;
+          const i = idx(x, y, z); if (T[i] && T[i] !== BED && !(Math.abs(x + 0.5 - tx) < 0.6 && Math.abs(y + 0.5 - ty) < 0.6 && Math.abs(z + 0.5 - tz) < 0.6)) { b.agg = b.agg || {}; removeBlock(i, x, y, z, b.agg, Math.random() < 0.4); }
+        }
+      }
+      if (Math.random() < 0.7) part({ k: 4, x: b.x, y: b.y + 0.4, z: b.z, vx: (Math.random() - 0.5) * 8, vy: 4 + Math.random() * 5, vz: (Math.random() - 0.5) * 8, s: 0.12, c: [0.4, 1, 0.6], e: 1, life: 0.45, t: 0, rot: 0, rs: 0 });
+      R.shake = Math.max(R.shake, 0.18);
+      return false;
+    }
     if (b.drill > 0) {
       const sp = 26, step = Math.max(1, Math.ceil(sp * dt / 0.35));
       for (let s = 0; s < step; s++) {
@@ -744,187 +904,318 @@ export function erzbomber(fx) {
       if (b.y < -5) return 'gone';
       if (b.type === 'scatter' && !b.split && b.y - b.ty < 13 && b.y > b.ty) {
         b.split = true;
-        for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + Math.random() * 0.4, sp = 5 + Math.random() * 4; R.bombs.push({ type: 'shard', x: b.x, y: b.y, z: b.z, vx: Math.cos(a) * sp, vy: b.vy * 0.5 + 4, vz: Math.sin(a) * sp, ty: -1, drill: 0, split: true, wob: Math.random() * 6 }); }
+        for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + Math.random() * 0.4, sp = 5 + Math.random() * 4; R.bombs.push({ type: 'shard', mul: bLvlMul(S.bombs.scatter || 1), x: b.x, y: b.y, z: b.z, vx: Math.cos(a) * sp, vy: b.vy * 0.5 + 4, vz: Math.sin(a) * sp, ty: -1, drill: 0, split: true, wob: Math.random() * 6 }); }
         sTone(700, 0.15, 'square', 0.06);
         return 'gone';
       }
       if (solid(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z))) {
         if (b.type === 'drill') { b.drill = 16; b.lastY = Math.floor(b.y); b.vx = b.vz = 0; return false; }
+        if (b.type === 'seeker') { const t = nearestOre(Math.floor(px), Math.floor(py), Math.floor(pz), 12); b.x = px; b.y = py; b.z = pz; if (t) { b.seek = t; b.vx = b.vy = b.vz = 0; sTone(500, 0.3, 'sawtooth', 0.05, 0, 1400); return false; } return true; }
         b.x = px; b.y = py; b.z = pz; return true;
       }
     }
     return false;
   }
+  function impact(b) {
+    const [rr, dd, sy] = bombParams(b.type, b.mul || 1);
+    if (b.type === 'cluster') {
+      explode(b.x, b.y, b.z, rr, dd);
+      for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + Math.random() * 0.6, sp = 5 + Math.random() * 4; R.bombs.push({ type: 'bomblet', mul: bLvlMul(S.bombs.cluster || 1), x: b.x, y: b.y + 1.2, z: b.z, vx: Math.cos(a) * sp, vy: 9 + Math.random() * 5, vz: Math.sin(a) * sp, ty: -1, drill: 0, split: true, wob: Math.random() * 6 }); }
+      return;
+    }
+    if (b.type === 'napalm') {
+      explode(b.x, b.y, b.z, rr * 0.7, dd * 1.6);
+      R.burns.push({ x: b.x, y: b.y, z: b.z, r: rr, t: 6, tick: 0.25, dmg: dd, agg: {} });
+      sTone(180, 1.2, 'sawtooth', 0.05, 0.05, 60);
+      return;
+    }
+    if (b.type === 'atom') {
+      explode(b.x, b.y, b.z, rr, dd);
+      R.fl.push({ x: b.x, y: b.y + 6, z: b.z, r: rr * 7, i: 3 }); if (R.fl.length > 4) R.fl.shift();
+      R.shake = 4;
+      const fl = h('div', { style: { position: 'absolute', inset: '0', background: '#fff7d6', pointerEvents: 'none', zIndex: '4' } }); root.append(fl);
+      fl.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => fl.remove();
+      for (let i = 0; i < 200; i++) {   // Pilzwolke
+        const a = Math.random() * 6.283, st = Math.random() < 0.45, rr2 = st ? Math.random() * 2.2 : 4 + Math.random() * rr * 0.8;
+        part({ k: 1, x: b.x + Math.cos(a) * rr2 * 0.6, y: b.y + (st ? Math.random() * 6 : 10 + Math.random() * 4), z: b.z + Math.sin(a) * rr2 * 0.6, vx: Math.cos(a) * (st ? 0.5 : 3 + Math.random() * 3), vy: st ? 9 + Math.random() * 6 : 3 + Math.random() * 3, vz: Math.sin(a) * (st ? 0.5 : 3 + Math.random() * 3), s: 0.45 + Math.random() * 0.55, c: [1, 0.9, 0.4], e: 1, life: 1.3 + Math.random() * 1.1, t: 0, rot: Math.random() * 6, rs: (Math.random() - 0.5) * 2 });
+      }
+      setTimeout(() => sBoom(14), 120);
+      return;
+    }
+    if (b.agg) { explode(b.x, b.y, b.z, rr, dd, b.agg, sy); showAgg(b.agg, b.x, b.y + 2, b.z); }
+    else explode(b.x, b.y, b.z, rr, dd, undefined, sy);
+  }
+  function burnStep(dt) {
+    for (let i = R.burns.length - 1; i >= 0; i--) {
+      const f = R.burns[i]; f.t -= dt; f.tick -= dt;
+      for (let k = 0; k < 3; k++) {
+        const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d, ty = topAt(x, z);
+        if (ty >= 0) part({ k: 1, x, y: Math.min(f.y + 2, ty + 1.2), z, vx: (Math.random() - 0.5), vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5), s: 0.4 + Math.random() * 0.5, c: [1, 0.8, 0.3], e: 1, life: 0.5 + Math.random() * 0.5, t: 0, rot: Math.random() * 6, rs: 3 });
+      }
+      if (f.tick <= 0) {
+        f.tick = 0.3; f.y -= 0.3;
+        const n = damageArea(f.x, f.y, f.z, f.r, f.dmg * 0.45, f.agg, 0.8, 8);
+        if (R.fl.length < 4 || Math.random() < 0.3) { R.fl.push({ x: f.x, y: f.y + 1, z: f.z, r: f.r * 2.5, i: 0.55 }); if (R.fl.length > 4) R.fl.shift(); }
+        if (n) { ui.bag(); ui.prog(); }
+      }
+      if (f.t <= 0) { showAgg(f.agg, f.x, f.y + 3, f.z); R.burns.splice(i, 1); }
+    }
+  }
+  const hex3 = (c) => rgb(c).map((q) => q / 255);
   function drawBomb(b) {
-    const sc = b.type === 'mega' ? 1.9 : b.type === 'shard' ? 0.6 : b.type === 'rain' ? 0.75 : 1;
-    const band = b.type === 'mega' ? [1, 0.78, 0.2] : b.type === 'scatter' || b.type === 'shard' ? [0.7, 0.4, 1] : b.type === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.25, 0.2];
+    const t = b.type;
+    const sc = t === 'mega' ? 1.9 : t === 'atom' ? 2.4 : t === 'shard' ? 0.6 : t === 'bomblet' ? 0.5 : t === 'rain' ? 0.75 : 1;
+    const band = BOMBK[t] ? hex3(BOMBK[t].col) : t === 'shard' ? hex3(BOMBK.scatter.col) : t === 'bomblet' ? hex3(BOMBK.cluster.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.25, 0.2];
     const wob = Math.sin(R.time * 9 + b.wob) * 0.04 * sc, x = b.x + wob, y = b.y, z = b.z;
-    if (b.type === 'drill') {
+    const spark = (yy, s2) => { const fl = 0.7 + Math.random() * 0.3; box(x, yy, z, s2 * fl, s2 * fl, s2 * fl, 1, 0.85, 0.3, 1); };
+    if (t === 'drill') {
       box(x, y + 0.6, z, 0.85, 1.2, 0.85, 0.55, 0.58, 0.62, 0); box(x, y + 0.95, z, 0.9, 0.18, 0.9, 0.95, 0.25, 0.2, 0);
       box(x, y - 0.15, z, 0.6, 0.45, 0.6, 0.7, 0.72, 0.76, 0); box(x, y - 0.5, z, 0.32, 0.35, 0.32, 0.85, 0.86, 0.9, 0);
       box(x, y + 1.35, z, 0.18, 0.25, 0.18, 1, 0.85, 0.3, b.drill > 0 ? 1 : 0.6);
+    } else if (t === 'dyn') {
+      for (const [ox, oz] of [[-0.27, 0], [0.27, 0], [0, 0.27], [0, -0.27]]) box(x + ox, y, z + oz, 0.3, 1.25, 0.3, band[0], band[1], band[2], 0.05);
+      box(x, y, z, 0.86, 0.2, 0.86, 0.22, 0.16, 0.12, 0); box(x, y + 0.72, z, 0.08, 0.3, 0.08, 0.55, 0.38, 0.2, 0); spark(y + 0.92, 0.2);
+    } else if (t === 'napalm') {
+      box(x, y, z, 0.72, 1.15, 0.72, 0.76, 0.29, 0.11, 0); box(x, y + 0.2, z, 0.76, 0.14, 0.76, 0.16, 0.1, 0.08, 0); box(x, y - 0.25, z, 0.76, 0.14, 0.76, 0.16, 0.1, 0.08, 0);
+      box(x, y + 0.75, z, 0.4, 0.3, 0.4, 1, 0.55, 0.15, 1); box(x, y + 0.98, z, 0.22, 0.22, 0.22, 1, 0.85, 0.35, 1);
     } else {
-      const k = 0.11, bc = 0.12;
-      box(x, y, z, 0.9 * sc, 0.9 * sc, 0.9 * sc, bc, bc, bc + 0.02, 0);
-      box(x, y, z, 1.1 * sc, 0.66 * sc, 0.66 * sc, k, k, k + 0.02, 0); box(x, y, z, 0.66 * sc, 1.1 * sc, 0.66 * sc, k, k, k + 0.02, 0); box(x, y, z, 0.66 * sc, 0.66 * sc, 1.1 * sc, k, k, k + 0.02, 0);
-      box(x, y, z, 1.13 * sc, 0.17 * sc, 1.13 * sc, band[0], band[1], band[2], 0.15);
+      const k = t === 'atom' ? 0.75 : 0.11, bc = t === 'atom' ? 0.78 : 0.12, kc = t === 'atom' ? [0.85, 0.95, 0.25] : [k, k, k + 0.02], bcc = t === 'atom' ? [0.9, 1, 0.3] : [bc, bc, bc + 0.02];
+      box(x, y, z, 0.9 * sc, 0.9 * sc, 0.9 * sc, bcc[0], bcc[1], bcc[2], 0);
+      box(x, y, z, 1.1 * sc, 0.66 * sc, 0.66 * sc, kc[0], kc[1], kc[2], 0); box(x, y, z, 0.66 * sc, 1.1 * sc, 0.66 * sc, kc[0], kc[1], kc[2], 0); box(x, y, z, 0.66 * sc, 0.66 * sc, 1.1 * sc, kc[0], kc[1], kc[2], 0);
+      if (t === 'atom') { box(x, y, z, 1.13 * sc, 0.16 * sc, 1.13 * sc, 0.08, 0.08, 0.08, 0); box(x, y - 0.75 * sc, z, 0.9 * sc, 0.35 * sc, 0.12 * sc, 0.2, 0.2, 0.22, 0); box(x, y - 0.75 * sc, z, 0.12 * sc, 0.35 * sc, 0.9 * sc, 0.2, 0.2, 0.22, 0); }
+      else box(x, y, z, 1.13 * sc, 0.17 * sc, 1.13 * sc, band[0], band[1], band[2], t === 'seeker' ? 0.7 : 0.15);
+      if (t === 'cluster') for (let q = 0; q < 4; q++) { const a = q * 1.571 + R.time * 3; box(x + Math.cos(a) * 0.62, y - 0.1, z + Math.sin(a) * 0.62, 0.3, 0.3, 0.3, 0.12, 0.12, 0.14, 0); }
+      if (t === 'seeker') for (let q = 0; q < 4; q++) { const a = q * 1.571; box(x + Math.cos(a) * 0.55, y + 0.45, z + Math.sin(a) * 0.55, 0.12, 0.4, 0.12, band[0], band[1], band[2], b.seek ? 1 : 0.3); }
       box(x, y + 0.62 * sc, z, 0.32 * sc, 0.2 * sc, 0.32 * sc, 0.5, 0.5, 0.52, 0);
       box(x, y + 0.82 * sc, z, 0.11 * sc, 0.26 * sc, 0.11 * sc, 0.55, 0.38, 0.2, 0);
-      const fl = 0.7 + Math.random() * 0.3;
-      box(x, y + 1.02 * sc, z, 0.2 * sc * fl, 0.2 * sc * fl, 0.2 * sc * fl, 1, 0.85, 0.3, 1);
+      spark(y + 1.02 * sc, 0.2 * sc);
     }
-    if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && b.drill <= 0) {
+    if (b.y > 0 && b.x >= 0 && b.z >= 0 && b.x < W && b.z < D && b.drill <= 0 && !b.seek) {
       const ty = topAt(b.x, b.z); if (ty >= 0 && ty < b.y) { const s = 0.9 * sc * Math.max(0.35, 1 - (b.y - ty) / 45); box(Math.floor(b.x) + 0.5, ty + 1.02, Math.floor(b.z) + 0.5, s, 0.04, s, 0.06, 0.06, 0.08, 0); }
     }
   }
 
-  // ---------- Verkaufen / Shop ----------
+  // ---------- Verkaufen ----------
   function bagValue() { let v = 0; for (const k in S.bag) v += (OREK[k] ? OREK[k].v : 0) * S.bag[k]; return Math.round(v * U('price')); }
   function sell(auto) {
-    const v = bagValue(); if (!v) { if (!auto) { sDeny(); toast('Der Rucksack ist leer.'); } return; }
+    const v = bagValue(); if (!v) { if (!auto) { sDeny(); toast('Der Rucksack ist leer.', 'bag'); } return; }
     S.money += v; S.earned += v; S.bag = {};
-    au(); sCoins(); toast(`${auto ? 'Auto-Verkauf: ' : 'Verkauft: '}+${fmtN(v)} Münzen`);
-    const bt = ui.sellBtn.getBoundingClientRect(), rr = root.getBoundingClientRect();
-    const el = h('div.eb-ft', { text: `+${fmtN(v)}`, style: { color: '#ffd451', fontSize: '24px', transform: `translate(${bt.left - rr.left + 20}px,${bt.top - rr.top - 10}px)` } }); root.append(el);
-    el.animate([{ opacity: 1, transform: el.style.transform }, { opacity: 0, transform: `translate(${bt.left - rr.left + 20}px,${bt.top - rr.top - 70}px)` }], { duration: 1100, easing: 'ease-out' }).onfinish = () => el.remove();
+    au(); sCoins(); toast(`${auto ? 'Auto-Verkauf' : 'Verkauft'}: +${fmtN(v)} Münzen`, 'bag');
+    ui.sellBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 260 });
     ui.money(); ui.bag(); save();
   }
 
-  // ---------- Oberfläche ----------
+  // ---------- Oberfläche (HUD) ----------
   const ui = {};
+  const ic = (k) => svgEl(uiIcon(k));
   {
-    const money = h('span', { text: '0' }), mineEl = h('div.eb-mine'), progI = h('i');
-    const tl = h('div.eb-tl.eb-card', null, h('div.eb-money', null, h('i.eb-coin'), money), mineEl, h('div.eb-prog', null, progI));
-    const muteB = h('button.eb-btn', { title: 'Ton', on: { click: () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; muteB.textContent = S.mute ? '🔇' : '🔊'; save(); } } }, S.mute ? '🔇' : '🔊');
-    const helpB = h('button.eb-btn', { title: 'Hilfe', text: '?', on: { click: () => showHelp() } });
-    const shopB = h('button.eb-btn.gold', { on: { click: () => openShop('up') } }, '🛒 Shop');
-    const tr = h('div.eb-tr', null, helpB, muteB, shopB);
-    const bagH = h('div.eb-bagh'), bagI = h('i'), oresEl = h('div.eb-ores');
-    const bag = h('div.eb-bag.eb-card', { on: { click: () => openShop('bag') } }, bagH, h('div.eb-bagbar', null, bagI), oresEl);
-    const sellBtn = h('button.eb-btn.green', { on: { click: () => sell(false) } });
-    const bl2 = h('div.eb-bl', null, bag, sellBtn);
-    const pwBar = h('div.eb-pw.eb-card');
-    const pwBtns = {};
+    // oben links: Geld + Mine
+    const cashB = h('b', { text: '0' }), cash = h('div.eb-cash.eb-g', null, h('i.eb-coin'), cashB);
+    const mDot = h('i.eb-dot'), mName = h('b'), mLeft = h('span'), mPct = h('span'), mBarI = h('i');
+    const mc = h('div.eb-mc.eb-g', { title: 'Minen', style: { cursor: 'pointer' }, on: { click: () => openShop('mines') } }, h('div.eb-mch', null, mDot, mName), h('div.eb-mcs', null, mLeft, mPct), h('div.eb-bar', null, mBarI));
+    // oben rechts
+    const helpB = h('button.eb-ib.eb-g', { title: 'Hilfe', on: { click: () => showHelp() } }, ic('help'));
+    const muteB = h('button.eb-ib.eb-g', { title: 'Ton an/aus', on: { click: () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; muteB.replaceChildren(ic(S.mute ? 'mute' : 'snd')); save(); } } }, ic(S.mute ? 'mute' : 'snd'));
+    const shopB = h('button.eb-shop', { on: { click: () => openShop('bombs') } }, ic('cart'), 'Shop');
+    const badgesEl = h('div.eb-badges');
+    // unten links: Rucksack + Verkaufen
+    const bagCnt = h('span'), seg = h('div.eb-seg'), oresEl = h('div.eb-ores');
+    const bag = h('div.eb-bag.eb-g', { title: 'Rucksack ansehen', on: { click: () => openShop('bag') } }, h('div.eb-bagh', null, ic('bag'), h('b', { text: 'Rucksack' }), bagCnt), seg, oresEl);
+    const sellV = h('b');
+    const sellBtn = h('button.eb-sell', { on: { click: () => sell(false) } }, h('span', { text: 'Verkaufen' }), h('i.eb-coin'), sellV);
+    // unten Mitte: Bomben-Leiste
+    const selName = h('b'), selInfo = h('small');
+    const slots = h('div.eb-slots.eb-g');
+    const hot = h('div.eb-hot', null, h('div.eb-selname.eb-g', null, selName, selInfo), slots);
+    let slotEls = {}, slotKey = '';
+    // unten rechts: Power-ups
+    const pw = h('div.eb-pw.eb-g'), pwBtns = {};
     for (const p of PWS) {
-      const cnt = h('b'), b = h('button.eb-pwb', { title: `${p.n}: ${p.d}`, on: { click: () => { au(); if ((S.pw[p.k] || 0) <= 0) { openShop('pw'); return; } R.armed = R.armed === p.k ? null : p.k; if (R.armed && p.k === 'rush') { fire({ x: 0, y: 0, z: 0 }); return; } ui.pw(); toast(R.armed ? `${p.e} ${p.n} bereit – tippe auf den Boden` : 'Normale Bombe'); sTone(700, 0.06, 'triangle', 0.08); } } }, p.e, cnt);
-      pwBtns[p.k] = { b, cnt }; pwBar.append(b);
+      const n = h('b.n'), b = h('button.eb-pb', { title: `${p.n} (Taste ${p.key}): ${p.d}`, on: { click: () => usePw(p.k) } }, ic(p.k), h('span.k', { text: p.key }), n);
+      pwBtns[p.k] = { b, n }; pw.append(b);
     }
-    const pips = h('div.eb-pips'), relI = h('i');
-    const ammo = h('div.eb-ammo.eb-card', null, h('div.eb-ammoh', { text: 'Bomben' }), pips, h('div.eb-rel', null, relI));
-    const toastEl = h('div.eb-toast.eb-card'), badges = h('div.eb-badges');
-    root.append(tl, tr, bl2, pwBar, ammo, toastEl, badges);
-    let lastMoney = -1, lastAmmo = -1, lastMag = -1;
+    const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
+    root.append(h('div.eb-tl', null, cash, mc), h('div.eb-tr', null, helpB, muteB, shopB), badgesEl, h('div.eb-bl', null, bag, sellBtn), hot, pw, toastEl);
+
+    let shown = -1, lastM = -1, segN = -1, segF = -1;
+    const plus = (d) => { const el = h('span.eb-plus', { text: `+${fmtN(d)}` }); cash.querySelectorAll('.eb-plus').forEach((e) => e.remove()); cash.append(el); setTimeout(() => el.remove(), 1400); };
+    function slotFor(bd) {
+      const l = S.bombs[bd.k] || 0;
+      const cd = h('div.eb-cd'), n = h('b.n');
+      const el = h('button.eb-slot' + (l ? '' : '.lock'), { title: bd.n, style: { '--c': bd.col }, on: { click: () => {
+        au();
+        if (!S.bombs[bd.k]) { openShop('bombs'); return; }
+        S.sel = bd.k; R.armed = null; ui.pw(); sTone(620, 0.06, 'triangle', 0.08); ui.hot();
+      } } }, svgEl(bombSvg(bd.k)));
+      if (l) el.append(h('span.k', { text: String(BOMBS.indexOf(bd) + 1) }), cd, n);
+      else el.append(h('div.lk', null, ic('lock'), h('span', { text: S.unl.includes(bd.mine) ? fmtN(bd.unlock) : MINES[bd.mine].n })));
+      return { el, cd, n, ready: true };
+    }
     Object.assign(ui, {
-      sellBtn, toastEl, badges,
-      money: () => { if (lastMoney !== S.money) { lastMoney = S.money; money.textContent = fmtN(S.money); } },
-      prog: () => { const p = Math.max(0, R.oreLeft / R.oreTotal); progI.style.width = (p * 100).toFixed(1) + '%'; mineEl.textContent = `${mine.n} · Erze übrig ${Math.round(p * 100)} %`; },
+      sellBtn, toastEl,
+      money: () => { if (S.money > lastM && lastM >= 0) plus(S.money - lastM); lastM = S.money; },
+      tick: (dt) => {
+        if (shown < 0) shown = S.money;
+        if (shown !== S.money) { const d = S.money - shown; shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); cashB.textContent = fmtN(Math.round(shown)); }
+        else if (cashB.textContent !== fmtN(S.money)) cashB.textContent = fmtN(S.money);
+      },
+      prog: () => {
+        const p = Math.max(0, R.oreLeft / R.oreTotal);
+        mBarI.style.width = (p * 100).toFixed(1) + '%'; mName.textContent = mine.n; mDot.style.background = `linear-gradient(${mine.sky[0]},${mine.sky[1]})`;
+        mLeft.textContent = `Mine ${S.mine + 1} von ${MINES.length} · Erze übrig`; mPct.textContent = Math.round(p * 100) + ' %';
+      },
       bag: () => {
-        const n = bagCount(), cap = U('bag'); bagH.replaceChildren(h('b', { text: '🎒 Rucksack' }), h('span', { text: `${n} / ${cap}` }));
-        bagI.style.width = Math.min(100, n / cap * 100) + '%'; bag.classList.toggle('full', n >= cap);
-        oresEl.replaceChildren(...ORES.filter((o) => S.bag[o.k]).map((o) => h('span', null, sw(o.c), String(S.bag[o.k]))));
-        const v = bagValue(); sellBtn.replaceChildren(h('span', { text: 'Verkaufen' }), h('i.eb-coin'), h('span', { text: fmtN(v) })); sellBtn.disabled = !v;
+        const n = bagCount(), cap = U('bag'), segs = 16, f = Math.min(segs, Math.ceil(n / cap * segs - 1e-9));
+        bagCnt.textContent = `${n} / ${cap}`; bag.classList.toggle('full', n >= cap);
+        if (segN !== segs || segF !== f) { segN = segs; segF = f; seg.replaceChildren(...Array.from({ length: segs }, (_, i) => h('i' + (i < f ? '.on' : '')))); }
+        oresEl.replaceChildren(...ORES.filter((o) => S.bag[o.k]).map((o) => h('span.eb-chip', { title: o.n }, sw(o.c), String(S.bag[o.k]))));
+        const v = bagValue(); sellV.textContent = fmtN(v); sellBtn.disabled = !v;
       },
-      pw: () => { for (const p of PWS) { const n = S.pw[p.k] || 0; pwBtns[p.k].cnt.textContent = n; pwBtns[p.k].b.classList.toggle('zero', !n); pwBtns[p.k].b.classList.toggle('on', R.armed === p.k); } },
-      ammo: () => {
-        const mag = U('mag'), a = Math.floor(R.ammo);
-        if (a !== lastAmmo || mag !== lastMag) { lastAmmo = a; lastMag = mag; pips.replaceChildren(...Array.from({ length: mag }, (_, i) => h('i.eb-pip' + (i < a ? '.on' : '')))); }
-        relI.style.width = (R.ammo >= mag ? 100 : (R.relT / U('rel')) * 100) + '%';
+      pw: () => { for (const p of PWS) { const n = S.pw[p.k] || 0; pwBtns[p.k].n.textContent = n; pwBtns[p.k].b.classList.toggle('zero', !n); pwBtns[p.k].b.classList.toggle('on', R.armed === p.k); } },
+      hot: () => {
+        const own = BOMBS.filter((b) => S.bombs[b.k]), next = BOMBS.find((b) => !S.bombs[b.k]);
+        const list = next ? [...own, next] : own;
+        const key = list.map((b) => b.k + (S.bombs[b.k] || 0)).join(',') + '|' + S.unl.length;
+        if (key !== slotKey) { slotKey = key; slotEls = {}; slots.replaceChildren(...list.map((b) => { const s2 = slotFor(b); slotEls[b.k] = s2; return s2.el; })); }
+        const mag = U('mag');
+        for (const b of own) {
+          const s2 = slotEls[b.k]; if (!s2) continue;
+          s2.el.classList.toggle('sel', S.sel === b.k);
+          let p = 0, txt = '';
+          if (b.k === 'std') { const a = Math.floor(R.ammo); s2.n.textContent = a; if (a < 1) { p = (1 - R.relT / U('rel')) * 100; txt = Math.ceil(U('rel') - R.relT); } }
+          else { const c = R.cd[b.k] || 0; s2.n.textContent = S.bombs[b.k] > 1 ? 'St ' + S.bombs[b.k] : ''; s2.n.style.display = S.bombs[b.k] > 1 ? '' : 'none'; if (c > 0) { p = c / bombCd(b.k) * 100; txt = Math.ceil(c); } }
+          s2.cd.style.setProperty('--p', p.toFixed(1) + '%'); if (s2.cd.textContent !== String(txt)) s2.cd.textContent = txt;
+          const rdy = p === 0; if (rdy && !s2.ready) { s2.el.classList.remove('ready'); void s2.el.offsetWidth; s2.el.classList.add('ready'); if (b.k !== 'std') sTone(980, 0.08, 'sine', 0.06); } s2.ready = rdy;
+        }
+        const bd = BOMBK[S.sel]; selName.textContent = bd.n; selName.style.color = bd.col;
+        if (S.sel === 'std') selInfo.textContent = `Lager ${Math.floor(R.ammo)}/${mag}`;
+        else { const c = R.cd[S.sel] || 0; selInfo.textContent = c > 0 ? `lädt … ${Math.ceil(c)} s` : `bereit · Stufe ${S.bombs[S.sel]}`; }
       },
+      hotShake: () => { const el = slotEls[S.sel] && slotEls[S.sel].el; if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); },
+      shopDot: () => {
+        const any = UPS.some((u) => (S.up[u.k] || 0) < u.max && upCost(u, S.up[u.k] || 0) <= S.money)
+          || BOMBS.some((b) => (!S.bombs[b.k] && S.unl.includes(b.mine) && b.unlock <= S.money) || (S.bombs[b.k] && b.k !== 'std' && S.bombs[b.k] < BMAX && bUpCost(b, S.bombs[b.k]) <= S.money));
+        shopB.classList.toggle('new', any);
+      },
+      badges: () => {
+        const list = [];
+        if (R.rush > 0) list.push(['rush', `Erzrausch ${Math.ceil(R.rush)} s`]);
+        if (R.radar > 0) list.push(['radar', `Radar ${Math.ceil(R.radar)} s`]);
+        if (R.armed) list.push([R.armed, `${PWK[R.armed].n}: Ziel antippen`]);
+        const key = list.map((l) => l[1]).join('|'); if (badgesEl.dataset.k === key) return; badgesEl.dataset.k = key;
+        badgesEl.replaceChildren(...list.map(([k, t]) => h('div.eb-badge.eb-g', null, ic(k), t)));
+      },
+      toast: (t, k) => { toastTx.textContent = t; toastIc.replaceChildren(k === 'bomb' ? h('span', { style: { width: '28px', height: '28px', display: 'block' } }, svgEl(bombSvg(S.sel))) : ic(UIS[k] ? k : 'gem')); toastEl.classList.add('on'); },
     });
   }
   let toastT = 0;
-  function toast(t) { ui.toastEl.textContent = t; ui.toastEl.style.opacity = 1; toastT = 2.4; }
-  function badges() {
-    const list = [];
-    if (R.rush > 0) list.push(`✨ Erzrausch ${Math.ceil(R.rush)} s`);
-    if (R.radar > 0) list.push(`📡 Radar ${Math.ceil(R.radar)} s`);
-    const key = list.join('|'); if (ui.badges.dataset.k === key) return; ui.badges.dataset.k = key;
-    ui.badges.replaceChildren(...list.map((t) => h('div.eb-badge.eb-card', { text: t })));
-  }
+  function toast(t, k) { ui.toast(t, k); toastT = 2.6; }
 
   let ov = null;
-  function closeOv() { if (ov) { ov.remove(); ov = null; } }
+  function closeOv() { if (ov) { ov.remove(); ov = null; ui.hot(); ui.pw(); } }
   function overlay(title, build) {
     closeOv();
+    const cb = h('b'), cash = h('div.eb-cash', { style: { background: 'rgba(0,0,0,.28)' } }, h('i.eb-coin'), cb);
     const body = h('div', { style: { display: 'contents' } });
-    const pan = h('div.eb-panel.eb-card', null, h('div.eb-ph', null, h('h3', { text: title }), h('button.eb-btn', { text: '✕', on: { click: closeOv } })), body);
+    const pan = h('div.eb-panel', null, h('div.eb-ph', null, h('h3', { text: title }), cash, h('button.eb-x', { text: '✕', title: 'Schließen', on: { click: closeOv } })), body);
     ov = h('div.eb-ov', { on: { pointerdown: (e) => { if (e.target === ov) closeOv(); } } }, pan);
-    root.append(ov); build(body);
+    ov.setCash = () => { cb.textContent = fmtN(S.money); };
+    root.append(ov); ov.setCash(); build(body);
   }
   function lvBar(l, m) { if (m > 16) return h('div.eb-lvbar', null, h('i.on', { style: { flex: l / m } }), h('i', { style: { flex: 1 - l / m + 0.0001 } })); return h('div.eb-lvbar', null, ...Array.from({ length: m }, (_, i) => h('i' + (i < l ? '.on' : '')))); }
+  const TABS = [['bombs', 'Bomben', null], ['up', 'Upgrades', 'pick'], ['pw', 'Power-ups', 'rush'], ['bag', 'Rucksack', 'bag'], ['orders', 'Aufträge', 'ok'], ['mines', 'Minen', 'gem'], ['stats', 'Statistik', 'radar']];
   function openShop(tab) {
     overlay('Shop', (body) => {
       const tabs = h('div.eb-tabs'), list = h('div.eb-list');
-      const T5 = [['up', '⚙️ Upgrades'], ['pw', '🧨 Power-ups'], ['bag', '🎒 Rucksack'], ['orders', '📜 Aufträge'], ['mines', '⛏️ Minen'], ['stats', '📊 Statistik']];
-      const moneyLine = h('div', { style: { padding: '8px 16px 0', font: '700 15px var(--font)', display: 'flex', alignItems: 'center', gap: '8px' } });
       const render = () => {
-        moneyLine.replaceChildren(h('i.eb-coin'), h('span', { text: fmtN(S.money) + ' Münzen' }));
-        tabs.replaceChildren(...T5.map(([k, n]) => h('button.eb-tab' + (k === tab ? '.on' : ''), { text: n, on: { click: () => { tab = k; render(); } } })));
+        ov.setCash();
+        tabs.replaceChildren(...TABS.map(([k, n, i]) => h('button.eb-tab' + (k === tab ? '.on' : ''), { on: { click: () => { tab = k; render(); list.scrollTop = 0; } } }, i ? ic(i) : h('span', { style: { width: '18px', height: '18px', display: 'block' } }, svgEl(bombSvg('std'))), n)));
         list.replaceChildren(...build(tab, render));
       };
-      body.append(moneyLine, tabs, list); render();
+      body.append(tabs, list); render();
     });
   }
   function build(tab, re) {
-    const buyBtn = (cost, ok, fn, label) => h('button.eb-btn' + (ok ? '.gold' : ''), { disabled: !ok, on: { click: () => { if (S.money < cost) { sDeny(); return; } S.money -= cost; fn(); au(); sBuy(); ui.money(); save(); re(); } } }, label || '', h('i.eb-coin'), fmtN(cost));
+    const buyBtn = (cost, ok, fn, label, cls = 'gold') => h('button.eb-btn' + (ok ? '.' + cls : ''), { disabled: !ok, on: { click: () => { if (S.money < cost) { sDeny(); return; } S.money -= cost; fn(); au(); sBuy(); ui.money(); save(); re(); } } }, label || '', h('i.eb-coin.s'), fmtN(cost));
+    const head = (iconEl, col, title, sub) => h('div.eb-ih', null, h('div.bi', { style: { '--c': col } }, iconEl), h('div', null, h('h4', { text: title }), sub ? h('small', { text: sub }) : null));
+    if (tab === 'bombs') return BOMBS.map((bd) => {
+      const l = S.bombs[bd.k] || 0, mineOk = S.unl.includes(bd.mine);
+      const [rr, dd, sy] = bombParams(bd.k);
+      const cdv = bd.k === 'std' ? U('rel') : bombCd(bd.k);
+      const sub = l ? (bd.k === 'std' ? 'Immer dabei' : `Stufe ${l} von ${BMAX}`) : mineOk ? 'Noch gesperrt' : `Ab Mine „${MINES[bd.mine].n}“`;
+      const stats = h('div.eb-stats', null,
+        h('div', null, h('small', { text: 'Schaden' }), fmtN(dd * 10) ),
+        h('div', null, h('small', { text: 'Krater' }), (rr * (bd.k === 'cluster' ? 2 : 1)).toFixed(1).replace('.', ',') + (sy < 1 ? ' flach' : '')),
+        h('div', null, h('small', { text: bd.k === 'std' ? 'Nachladen' : 'Abkühlen' }), cdv.toFixed(cdv < 10 ? 1 : 0).replace('.', ',') + ' s'));
+      let act;
+      if (!l) act = mineOk ? buyBtn(bd.unlock, S.money >= bd.unlock, () => { S.bombs[bd.k] = 1; S.sel = bd.k; R.cd[bd.k] = 0; toast(`${bd.n} freigeschaltet!`, 'bomb'); ui.hot(); }, 'Freischalten ')
+        : h('button.eb-btn', { disabled: true }, ic('lock'), `Erst Mine „${MINES[bd.mine].n}“`);
+      else {
+        const selB = S.sel === bd.k ? h('button.eb-btn.line', { disabled: true }, ic('ok'), 'Ausgerüstet') : h('button.eb-btn.green', { text: 'Ausrüsten', on: { click: () => { S.sel = bd.k; R.armed = null; sTone(620, 0.06, 'triangle', 0.08); save(); re(); } } });
+        const upB = bd.k === 'std' ? null : l >= BMAX ? h('button.eb-btn', { disabled: true, text: 'Max. Stufe' }) : buyBtn(bUpCost(bd, l), S.money >= bUpCost(bd, l), () => { S.bombs[bd.k] = l + 1; toast(`${bd.n} jetzt Stufe ${l + 1}`, 'bomb'); ui.hot(); }, '▲ ');
+        act = h('div.eb-row', null, selB, upB);
+      }
+      return h('div.eb-item' + (S.sel === bd.k ? '.cur' : '') + (!l && !mineOk ? '.dim' : ''), null, head(svgEl(bombSvg(bd.k)), bd.col, bd.n, sub), h('p', { text: bd.d }), stats, l && bd.k !== 'std' ? lvBar(l, BMAX) : null, act);
+    });
     if (tab === 'up') return UPS.map((u) => {
       const l = S.up[u.k] || 0, maxd = l >= u.max, c = upCost(u, l);
       return h('div.eb-item', null, h('h4', { text: u.n }), h('p', { text: u.d }),
         h('div.eb-lv', null, h('span', { text: `Stufe ${l}/${u.max}` }), h('span', { text: maxd ? u.fmt(u.val(l)) : `${u.fmt(u.val(l))} → ${u.fmt(u.val(l + 1))}` })), lvBar(l, u.max),
-        maxd ? h('button.eb-btn', { disabled: true, text: 'Maximal' }) : buyBtn(c, S.money >= c, () => { S.up[u.k] = l + 1; if (u.k === 'mag') R.ammo = Math.min(U('mag'), R.ammo + 1); ui.bag(); ui.ammo(); }, 'Kaufen '));
+        maxd ? h('button.eb-btn', { disabled: true, text: 'Maximal' }) : buyBtn(c, S.money >= c, () => { S.up[u.k] = l + 1; if (u.k === 'mag') R.ammo = Math.min(U('mag'), R.ammo + 1); ui.bag(); ui.hot(); }, 'Kaufen '));
     });
     if (tab === 'pw') return PWS.map((p) => {
       const c = Math.round(p.cost * Math.pow(2.2, S.mine));
-      return h('div.eb-item', null, h('h4', null, h('span', { text: p.e, style: { fontSize: '22px' } }), p.n), h('p', { text: p.d }), h('div.eb-lv', null, h('span', { text: `Im Lager: ${S.pw[p.k] || 0}` })),
-        h('div', { style: { display: 'flex', gap: '6px' } }, buyBtn(c, S.money >= c, () => { S.pw[p.k] = (S.pw[p.k] || 0) + 1; ui.pw(); }, '1× '), buyBtn(c * 5, S.money >= c * 5, () => { S.pw[p.k] = (S.pw[p.k] || 0) + 5; ui.pw(); }, '5× ')));
+      return h('div.eb-item', null, head(ic(p.k), '#ffc93d', p.n, `Im Lager: ${S.pw[p.k] || 0} · Taste ${p.key}`), h('p', { text: p.d }),
+        h('div.eb-row', null, buyBtn(c, S.money >= c, () => { S.pw[p.k] = (S.pw[p.k] || 0) + 1; ui.pw(); }, '1× '), buyBtn(c * 5, S.money >= c * 5, () => { S.pw[p.k] = (S.pw[p.k] || 0) + 5; ui.pw(); }, '5× ')));
     });
     if (tab === 'bag') {
       const items = ORES.filter((o) => S.bag[o.k]).map((o) => h('div.eb-item', null, h('h4', null, sw(o.c), o.n), h('div.eb-lv', null, h('span', { text: `${S.bag[o.k]} Stück` }), h('span', { text: `je ${fmtN(o.v * U('price'))}` })), h('div.eb-lv', null, h('span', { text: 'Wert' }), h('b', { text: fmtN(o.v * S.bag[o.k] * U('price')) }))));
       const v = bagValue();
-      items.unshift(h('div.eb-item', null, h('h4', { text: `🎒 ${bagCount()} / ${U('bag')} Erze` }), h('p', { text: v ? 'Verkaufe alles auf einmal beim Händler.' : 'Noch leer. Sprenge Erze frei – sie landen automatisch hier.' }),
-        h('button.eb-btn.green', { disabled: !v, on: { click: () => { sell(false); re(); } } }, 'Alles verkaufen ', h('i.eb-coin'), fmtN(v))));
-      items.push(h('div.eb-item', null, h('h4', { text: 'Erz-Preise' }), ...mine.ores.map(([k]) => h('div.eb-lv', null, h('span', null, sw(OREK[k].c), ' ' + OREK[k].n), h('span', { text: fmtN(OREK[k].v * U('price')) })))));
+      items.unshift(h('div.eb-item', null, head(ic('bag'), '#4f8cff', `${bagCount()} / ${U('bag')} Erze`, 'Rucksack'), h('p', { text: v ? 'Verkaufe alles auf einmal beim Händler.' : 'Noch leer. Sprenge Erze frei – sie landen automatisch hier.' }),
+        h('button.eb-btn.green', { disabled: !v, on: { click: () => { sell(false); re(); } } }, 'Alles verkaufen ', h('i.eb-coin.s'), fmtN(v))));
+      items.push(h('div.eb-item', null, h('h4', { text: 'Erz-Preise hier' }), ...mine.ores.map(([k]) => h('div.eb-lv', null, h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, sw(OREK[k].c), OREK[k].n), h('span', { text: fmtN(OREK[k].v * U('price')) })))));
       return items;
     }
     if (tab === 'orders') {
       return [...S.orders.map((o, i) => {
         const ore = OREK[o.k], have = S.bag[o.k] || 0, ok = have >= o.n;
-        return h('div.eb-item', null, h('h4', null, sw(ore.c), `${o.n}× ${ore.n}`), h('p', { text: `Du hast ${have}. Belohnung statt Verkauf – fast doppelt so viel.` }),
-          h('div.eb-lv', null, h('span', { text: 'Belohnung' }), h('span', null, h('i.eb-coin', { style: { width: '13px', height: '13px', verticalAlign: '-2px' } }), ' ' + fmtN(o.r))),
-          h('button.eb-btn' + (ok ? '.green' : ''), { disabled: !ok, text: ok ? 'Abgeben' : `Noch ${o.n - have} fehlen`, on: { click: () => { if ((S.bag[o.k] || 0) < o.n) return; S.bag[o.k] -= o.n; if (!S.bag[o.k]) delete S.bag[o.k]; S.money += o.r; S.earned += o.r; S.orders[i] = newOrder(); au(); sCoins(); toast(`📜 Auftrag erfüllt: +${fmtN(o.r)}`); ui.money(); ui.bag(); save(); re(); } } }));
+        return h('div.eb-item', null, h('h4', null, sw(ore.c), `${o.n}× ${ore.n}`), h('p', { text: `Du hast ${have}. Bringt fast doppelt so viel wie Verkaufen.` }),
+          h('div.eb-bar', null, h('i', { style: { width: Math.min(100, have / o.n * 100) + '%' } })),
+          h('div.eb-lv', null, h('span', { text: 'Belohnung' }), h('span', { style: { display: 'flex', gap: '5px', alignItems: 'center' } }, h('i.eb-coin.s'), fmtN(o.r))),
+          h('button.eb-btn' + (ok ? '.green' : ''), { disabled: !ok, text: ok ? 'Abgeben' : `Noch ${o.n - have} fehlen`, on: { click: () => { if ((S.bag[o.k] || 0) < o.n) return; S.bag[o.k] -= o.n; if (!S.bag[o.k]) delete S.bag[o.k]; S.money += o.r; S.earned += o.r; S.orders[i] = newOrder(); au(); sCoins(); toast(`Auftrag erfüllt: +${fmtN(o.r)}`, 'ok'); ui.money(); ui.bag(); save(); re(); } } }));
       }), h('div.eb-item', null, h('h4', { text: 'Neue Aufträge' }), h('p', { text: 'Passen dir die Aufträge nicht? Tausche alle drei aus.' }), buyBtn(Math.round(40 * Math.pow(3, S.mine)), S.money >= Math.round(40 * Math.pow(3, S.mine)), () => { S.orders = [newOrder(), newOrder(), newOrder()]; }, 'Tauschen '))];
     }
     if (tab === 'mines') {
       const out = MINES.map((m, i) => {
-        const own = S.unl.includes(i), cur = S.mine === i;
-        return h('div.eb-item' + (cur ? '.cur' : ''), null, h('h4', null, h('span.eb-sw', { style: { width: '18px', height: '18px', background: `linear-gradient(${m.sky[0]},${m.sky[1]})` } }), m.n), h('p', { text: m.d }),
-          h('div.eb-ores', null, ...m.ores.map(([k]) => h('span', null, sw(OREK[k].c), OREK[k].n))),
-          h('div.eb-lv', null, h('span', { text: `Gestein ×${String(m.hp).replace('.', ',')} härter` })),
-          cur ? h('button.eb-btn', { disabled: true, text: 'Du bist hier' })
+        const own = S.unl.includes(i), cur = S.mine === i, nb = BOMBS.filter((b) => b.mine === i && b.unlock);
+        return h('div.eb-item' + (cur ? '.cur' : ''), null, h('h4', null, h('span.eb-sw', { style: { width: '20px', height: '20px', background: `linear-gradient(${m.sky[0]},${m.sky[1]})` } }), m.n), h('p', { text: m.d }),
+          h('div.eb-ores', null, ...m.ores.map(([k]) => h('span.eb-chip', null, sw(OREK[k].c), OREK[k].n))),
+          h('div.eb-lv', null, h('span', { text: `Gestein ×${String(m.hp).replace('.', ',')} härter` }), nb.length ? h('span', { text: `+${nb.length} Bomben` }) : null),
+          cur ? h('button.eb-btn.line', { disabled: true }, ic('ok'), 'Du bist hier')
             : own ? h('button.eb-btn.green', { text: 'Hinreisen', on: { click: () => { switchMine(i); closeOv(); } } })
               : buyBtn(m.cost, S.money >= m.cost, () => { S.unl.push(i); setTimeout(() => { switchMine(i); closeOv(); }, 0); }, 'Freischalten '));
       });
-      out.push(h('div.eb-item', null, h('h4', { text: '♻️ Mine neu befüllen' }), h('p', { text: `Neue Insel in ${mine.n} mit frischen Erzen. Der Rucksack bleibt.` }),
+      out.push(h('div.eb-item', null, h('h4', { text: 'Mine neu befüllen' }), h('p', { text: `Neue Insel in ${mine.n} mit frischen Erzen. Rucksack und Bomben bleiben.` }),
         h('button.eb-btn', { text: 'Neu befüllen', on: { click: (e) => { const b = e.currentTarget; if (b.dataset.sure) { refill(); closeOv(); } else { b.dataset.sure = 1; b.textContent = 'Sicher? Nochmal tippen'; } } } })));
       return out;
     }
     const st = S.st;
-    return [h('div.eb-item', null, h('h4', { text: '📊 Statistik' }), ...[['Insgesamt verdient', fmtN(S.earned)], ['Bomben geworfen', fmtN(st.bombs)], ['Blöcke gesprengt', fmtN(st.blocks)], ['Erze gesammelt', fmtN(st.ores)], ['Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]].map(([a, b]) => h('div.eb-lv', null, h('span', { text: a }), h('b', { text: b }))))];
+    return [h('div.eb-item', null, h('h4', { text: 'Statistik' }), ...[['Insgesamt verdient', fmtN(S.earned)], ['Bomben geworfen', fmtN(st.bombs)], ['Blöcke gesprengt', fmtN(st.blocks)], ['Erze gesammelt', fmtN(st.ores)], ['Bomben im Arsenal', `${BOMBS.filter((b) => S.bombs[b.k]).length} / ${BOMBS.length}`], ['Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]].map(([a, b]) => h('div.eb-lv', null, h('span', { text: a }), h('b', { text: b }))))];
   }
-  function switchMine(i) { save(); S.mine = i; S.seed = (Math.random() * 1e9) | 0; S.holes = []; R.bombs = []; R.parts = []; R.radar = 0; loadMine(true); toast(`⛏️ Willkommen in ${mine.n}!`); ui.prog(); ui.bag(); save(); }
-  function refill() { S.seed = (Math.random() * 1e9) | 0; S.holes = []; R.bombs = []; R.radar = 0; loadMine(true); toast('♻️ Frische Insel – neue Erze warten!'); ui.prog(); save(); }
+  function switchMine(i) { save(); S.mine = i; S.seed = (Math.random() * 1e9) | 0; S.holes = []; R.bombs = []; R.parts = []; R.burns = []; R.radar = 0; loadMine(true); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
+  function refill() { S.seed = (Math.random() * 1e9) | 0; S.holes = []; R.bombs = []; R.burns = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
   function showHelp(first) {
     overlay('So geht Erzbomber', (body) => {
+      const row = (icEl, ...t) => h('div.eb-hrow', null, h('span.ic', null, icEl), h('div', null, ...t));
+      const bi = h('span', { style: { width: '28px', height: '28px', display: 'block' } }, svgEl(bombSvg('std')));
       body.append(h('div.eb-help', null,
-        h('div', null, 'Unter der Erde liegen ', h('b', { text: 'Erze' }), '. Sprenge sie frei – sie landen von allein in deinem Rucksack.'),
-        h('ul', null,
-          h('li', null, h('b', { text: 'Tippen' }), ' auf den Boden: Bombe fällt genau dort runter. Der Ring zeigt den Krater.'),
-          h('li', null, h('b', { text: 'Ziehen' }), ' dreht die Insel, ', h('b', { text: 'zwei Finger' }), ' zoomen und verschieben (Maus: Rad zoomt, Rechtsklick verschiebt).'),
-          h('li', null, 'Bomben laden von selbst nach. Hartes Gestein braucht mehrere Treffer oder mehr ', h('b', { text: 'Sprengkraft' }), '.'),
-          h('li', null, h('b', { text: 'Verkaufen' }), ' bringt Münzen. Im ', h('b', { text: 'Shop' }), ' gibt es Upgrades, Power-ups, Aufträge und neue Minen.'),
-          h('li', null, 'Power-ups unten: antippen, dann auf den Boden tippen. ', h('b', { text: 'Schatztruhen' }), ' geben viele Münzen.'),
-          h('li', null, 'Tasten: 1–6 Power-ups, V verkaufen, S Shop.')),
-        h('button.eb-btn.gold', { text: first ? "Los geht's!" : 'Weiter', style: { alignSelf: 'center', marginTop: '6px', padding: '0 30px' }, on: { click: () => { S.help = true; save(); closeOv(); au(); } } })));
+        row(ic('gem'), 'Unter der Erde liegen ', h('b', { text: 'Erze' }), '. Sprenge sie frei – sie landen von allein in deinem Rucksack.'),
+        row(bi, h('b', { text: 'Tippen' }), ' auf den Boden: Bombe fällt genau dort runter. Der Ring zeigt den Krater. ', h('b', { text: 'Ziehen' }), ' dreht, ', h('b', { text: 'zwei Finger' }), ' zoomen und verschieben.'),
+        row(ic('lock'), 'Unten in der Bomben-Leiste wählst du deine Bombe. Neue Bomben schaltest du im ', h('b', { text: 'Shop' }), ' frei und wertest sie bis Stufe 5 auf. Spezialbomben brauchen nach dem Wurf kurz zum Abkühlen.'),
+        row(ic('bag'), h('b', { text: 'Verkaufen' }), ' bringt Münzen. Aufträge bringen noch mehr. Schatztruhen geben viele Münzen.'),
+        row(ic('rush'), 'Power-ups rechts unten: Bombenregen und Radar antippen, dann aufs Ziel tippen. Erzrausch und Nachladen wirken sofort.'),
+        row(ic('pick'), 'Tasten: 1–9 Bomben, Q W E R Power-ups, V verkaufen, S Shop. Maus: Rad zoomt, Rechtsklick verschiebt.'),
+        h('button.eb-btn.gold', { text: first ? "Los geht's!" : 'Weiter', style: { alignSelf: 'center', marginTop: '6px', padding: '0 34px', height: '50px', fontSize: '17px' }, on: { click: () => { S.help = true; save(); closeOv(); au(); } } })));
     });
   }
 
@@ -981,9 +1272,11 @@ export function erzbomber(fx) {
   }
   const onKey = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    const n = +e.key; if (n >= 1 && n <= 6) { const p = PWS[n - 1]; if ((S.pw[p.k] || 0) > 0) { R.armed = R.armed === p.k ? null : p.k; if (R.armed === 'rush') fire({ x: 0, y: 0, z: 0 }); ui.pw(); } }
-    else if (e.key === 'v' || e.key === 'V') sell(false);
-    else if (e.key === 's' || e.key === 'S') { if (ov) closeOv(); else openShop('up'); }
+    const n = +e.key, k = (e.key || '').toUpperCase(), pk = PWS.find((p) => p.key === k);
+    if (n >= 1 && n <= 9) { const b = BOMBS[n - 1]; if (b && S.bombs[b.k]) { S.sel = b.k; R.armed = null; ui.pw(); ui.hot(); sTone(620, 0.06, 'triangle', 0.08); } }
+    else if (pk) usePw(pk.k);
+    else if (k === 'V') sell(false);
+    else if (k === 'S') { if (ov) closeOv(); else openShop('bombs'); }
   };
   document.addEventListener('keydown', onKey);
 
@@ -998,15 +1291,17 @@ export function erzbomber(fx) {
     // Nachladen
     const mag = U('mag');
     if (R.ammo < mag) { R.relT += dt; if (R.relT >= U('rel')) { R.relT = 0; R.ammo = Math.min(mag, R.ammo + 1); } } else R.relT = 0;
-    ui.ammo();
+    for (const k in R.cd) if (R.cd[k] > 0) R.cd[k] = Math.max(0, R.cd[k] - dt);
+    ui.hot(); ui.tick(dt);
     // Zeitpläne
     for (let i = R.sched.length - 1; i >= 0; i--) { const s = R.sched[i]; s.t -= dt; if (s.t <= 0) { R.sched.splice(i, 1); s.fn(); } }
     // Bomben
     for (let i = R.bombs.length - 1; i >= 0; i--) {
       const b = R.bombs[i], r = bombStep(b, dt);
       if (r === 'gone') { R.bombs.splice(i, 1); continue; }
-      if (r === true) { R.bombs.splice(i, 1); const [rr, dd] = bombParams(b.type); if (b.agg) { explode(b.x, b.y, b.z, rr, dd, b.agg); showAgg(b.agg, b.x, b.y + 2, b.z); } else explode(b.x, b.y, b.z, rr, dd); }
+      if (r === true) { R.bombs.splice(i, 1); impact(b); }
     }
+    burnStep(dt);
     // Teilchen
     const P = R.parts;
     for (let i = P.length - 1; i >= 0; i--) {
@@ -1026,10 +1321,10 @@ export function erzbomber(fx) {
     if (R.radar > 0) R.radar -= dt; if (R.rush > 0) R.rush -= dt; if (R.tapMark > 0) R.tapMark -= dt;
     for (const f of R.fl) f.i *= Math.pow(0.02, dt);
     R.shake *= Math.pow(0.004, dt);
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.style.opacity = 0; }
-    badges();
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
+    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); }
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
-    if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.'); }
+    if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.', 'gem'); }
     // Chunks neu bauen (höchstens 8 pro Bild)
     let rebuilt = 0; for (const c of chunks) if (c.dirty && rebuilt < 8) { meshChunk(c); rebuilt++; }
     render();
@@ -1064,9 +1359,8 @@ export function erzbomber(fx) {
     // Zielring
     const hv = R.hover && (R.tapMark > 0 || !('ontouchstart' in window) || R.armed) ? R.hover : null;
     if (hv) {
-      let rr = bombParams(R.armed === 'mega' ? 'mega' : R.armed === 'drill' ? 'drill' : 'normal')[0];
-      if (R.armed === 'regen') rr = 11; if (R.armed === 'radar') rr = 20; if (R.armed === 'scatter') rr = U('rad') * 2.4;
-      const col = R.armed ? [1, 0.82, 0.3] : [1, 1, 1], ty = topAt(hv.x, hv.z) + 1.05, n = Math.max(16, Math.round(rr * 7)), pul = 0.8 + Math.sin(R.time * 6) * 0.2;
+      const rk = R.armed || S.sel, rr = ringRadius(rk);
+      const col = R.armed ? [1, 0.82, 0.3] : hex3(BOMBK[S.sel].col).map((q) => 0.55 + q * 0.45), ty = topAt(hv.x, hv.z) + 1.05, n = Math.max(16, Math.round(rr * 7)), pul = 0.8 + Math.sin(R.time * 6) * 0.2;
       for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R.time * 0.5; const px = hv.x + 0.5 + Math.cos(a) * rr, pz = hv.z + 0.5 + Math.sin(a) * rr; box(px, Math.max(ty, topAt(px, pz) + 1.05), pz, 0.22 * pul, 0.08, 0.22 * pul, col[0], col[1], col[2], 1); }
       box(hv.x + 0.5, ty + 0.02, hv.z + 0.5, 0.5, 0.06, 0.5, col[0], col[1], col[2], 1);
     }
@@ -1102,12 +1396,13 @@ export function erzbomber(fx) {
 
   // ---------- Start ----------
   loadMine(!S.holes || !S.holes.length ? !store.get('gErzSave', null) : false);
-  ui.money(); ui.bag(); ui.pw(); ui.ammo(); ui.prog();
+  ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot();
+  if (refund) setTimeout(() => toast(`Alte Spezial-Bomben erstattet: +${fmtN(refund)} Münzen – neue gibt es im Arsenal!`, 'bag'), 400);
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { S, R, T, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { S, R, T, usePw, impact, BOMBS, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
