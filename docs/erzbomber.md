@@ -94,3 +94,7 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **X-Ray-Radar**: Passanten/Autos als grüne Umrisse durch Blöcke, Truhen mit eigener Markierung.
 - **Balancing**: Gold-Midas begrenzt (max. 70 Blöcke), Bomben 2/3 und Spezialbomben stärker, Bohrer überarbeitet (Schacht + Seitengänge), Preise moderat höher, goldene Skins mit kleinen Boni.
 - **Grafik**: Blockkanten und leichte Farbvariation im Block-Shader, Bodenschatten, Bäume nur noch auf ebenem Boden.
+
+## 2.96 – Stadt im Low-Poly-Stil
+- Bunte Flachdachhäuser (farbiger Dachrand, Klimageräte), Klinik mit Landeplatz, Burger- und Pommesladen, Apotheke, Baustelle mit Kran, Brunnenparks, Basketballplatz, Parkplatz mit geparkten Autos, äußere Straße, Waldgürtel, Windräder (Rotor dreht sich).
+- Fix: Die Umland-Bodenplatte lag auch unter dem Grundstück und schaute als glatte grüne Fläche durch tiefe Mulden. Jetzt nur noch außerhalb.
