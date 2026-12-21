@@ -131,7 +131,7 @@ const BOMBS = [
     sp: { n: $t('Zündverstärker'), d: $t('Chance, dass eine Ladung beim Werfen nicht verbraucht wird.'), ic: 'clover', max: 5, val: (l) => l * 0.06, fmt: (v) => Math.round(v * 100) + ' %' } },
   { k: 'scatter', n: $t('Streubombe'), d: $t('Teilt sich kurz über dem Boden in viele kleine Bomben und räumt eine große Fläche ab.'), unlock: 450, mine: 0, r: 1, dm: 1, mag: 1, rel: 4.2, col: '#a66bff',
     sp: { n: $t('Teilbomben'), d: $t('Mehr Teilbomben. Je mehr es sind, desto schwächer wird jede einzelne.'), ic: 'chain', max: 5, val: (l) => 5 + l, fmt: (v) => v + $t(' Stück') } },
-  { k: 'drill', n: $t('Bohrbombe'), d: $t('Bohrmaschine mit Spürnase: frisst einen Schacht durch jedes Gestein, jagt danach selbst von Erzader zu Erzader und explodiert am Ende. Ein Magnet zieht Erze am Weg heraus.'), unlock: 2900, mine: 1, r: 1.3, dm: 1.5, mag: 2, rel: 6.5, col: '#ff8a3c',
+  { k: 'drill', n: 'Joel’s Po Piekser', d: $t('Bohrmaschine mit Spürnase: frisst einen Schacht durch jedes Gestein, jagt danach selbst von Erzader zu Erzader und explodiert am Ende. Ein Magnet zieht Erze am Weg heraus.'), unlock: 2900, mine: 1, r: 1.3, dm: 1.5, mag: 2, rel: 6.5, col: '#ff8a3c',
     sp: { n: $t('Bohrtiefe'), d: $t('Tieferer Schacht, bevor die Erzjagd beginnt.'), ic: 'depth', max: 5, val: (l) => 14 + l * 3, fmt: (v) => v + $t(' Blöcke') } },
   { k: 'napalm', n: $t('Feuerbombe'), d: $t('Brennt mehrere Sekunden und frisst sich immer tiefer in den Boden.'), unlock: 17000, mine: 2, r: 1.3, dm: 0.6, mag: 1, rel: 8, col: '#ff7a1a',
     sp: { n: $t('Brenndauer'), d: $t('Das Feuer brennt länger und kommt tiefer.'), ic: 'flame', max: 5, val: (l) => 4 + l, fmt: (v) => v + ' s' } },
