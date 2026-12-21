@@ -40,3 +40,12 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - Erfolge, 100 %-Mine, goldener Skin, Midas, Autoverkauf-Schalter, Neustart.
 - Handy hoch/quer und iPad: keine überlappenden Bedienelemente, Tippen wirft Bombe, keine Fehler.
 - Nicht getestet: echte Android-Geräte und echtes iPad (nur Emulation im Browser).
+
+## Balancing-Update 2.90
+- **Ursache Streubombe:** Jeder der 7 Splitter war eine eigene „echte“ Explosion und würfelte Volltreffer, Kettenreaktion und Nachbeben → auf Stufe 5 ein Vielfaches anderer Bomben. Jetzt löst nur ein Splitter solche Boni aus (Teilbomben: Generation 0,5), Splitter etwas schwächer.
+- **Upgrades je Bombe:** `S.bup[k] = { dmg, rad }`, dazu die Bombenstufe `S.bombs[k]` (jetzt auch für die Standardbombe). Bombenlager und Nachladen gehören zur Standardbombe. Der Reiter „Upgrades“ zeigt oben die ausgerüstete Bombe (`upgradeItems()`), darunter „Allgemein“ und Zonen-Upgrades. Spätere Bomben starten mit Grund-Sprengkraft = Mine × 4 und sind je Bombenart 15 % teurer aufzuwerten. Alte Stände: jede vorhandene Bombe übernimmt einmalig die alten gemeinsamen Stufen.
+- **Kostenkurven:** `curve(c0, cMitte, cEnde, max)` – erste Stufen günstig, die Hälfte etwa ab Mitte Sonnenwüste, die letzten Stufen erst in tiefen Minen. Rucksack wächst langsamer (×1,38 statt ×1,45 je Stufe).
+- **Geldquellen:** Erfolge geheim und ≈ 1 % der alten Belohnung; Truhen ≈ 2 % des nächsten Minenpreises; 100 %-Bonus 10 % statt 30 % des Minenpreises; Händler/Glück/Kette/Midas etwas schwächer; Kunden zahlen 25–45 % mehr als der Händler (inkl. Händler-Upgrade).
+- **Ebenen:** Beim Ebenenwechsel werden die betroffenen Chunks sofort neu gebaut, sonst reihum (keine „verhungernden“ Chunks mehr). Jede Bombe merkt sich die Ebene beim Abwurf (`b.cut`), ein Wechsel danach ändert ihr Ziel nicht.
+- **Stammkunden** (`NPCS`): Bastian (will Münzen, zahlt mit 2 Power-ups), Joel (Zwerg, viel vom häufigsten Erz), Bartosz (will Gold, sonst das wertvollste Erz; abweisen/ablaufen → klaut 5 % der Münzen, höchstens seinen Auftragswert), Ben (zwei Erzsorten für eine Anschaffung, mehr Zeit). Wechselnde Sprüche. Aufträge jetzt als Liste `c.items` oder Münzwunsch `c.coin`.
+- **Bot-Messung (Chromium, sehr fleißiger Bot):** Mitte Sonnenwüste ≈ Rucksack 6–7/15, Nachladen 6–7/14. Ein echter Spieler ist langsamer.
