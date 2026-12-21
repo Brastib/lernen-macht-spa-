@@ -1618,7 +1618,16 @@ precision mediump float; void main(){}`);
     if (ammoOf(k) < 1) { sDeny(); toast($t`${bd.n} lädt nach … ${Math.ceil(relOf(k) - R.relT)} s`, 'reload'); ui.hotShake(); return; }
     if (!(k === 'std' && Math.random() < SP('std'))) R.ammo[k]--;   // Zündverstärker: manchmal gratis
     S.st.bombs++; if (k === 'napalm') S.st.napalm = (S.st.napalm || 0) + 1; if (k === 'mega') S.st.atom = (S.st.atom || 0) + 1;
-    spawnBomb(k, hit.x, hit.z); ui.hot();
+    spawnBomb(k, hit.x, hit.z); ui.hot(); if (S.st.bombs % 100 === 0) party();
+  }
+  function party() {   // jede 100. Bombe: Feuerwerk, die Stadt jubelt, ein Power-up geschenkt
+    const g = rnd(['rush', 'regen', 'radar']); S.pw[g] = (S.pw[g] || 0) + 1; ui.pw(); save(); toast($t`${S.st.bombs} Bomben! Die Stadt feiert: 1× ${PWK[g].n}`, 'trophy');
+    const top = topAt(W >> 1, D >> 1) + 16; if (CITY.ok && CITY.peds) life.cheer();
+    for (let i = 0; i < 9; i++) R.sched.push({ t: 0.5 + i * 0.45, fn: () => {
+      const x = W * (0.2 + Math.random() * 0.6), z = D * (0.2 + Math.random() * 0.6), y = top + Math.random() * 8, c = [[1, 0.3, 0.3], [1, 0.82, 0.25], [0.35, 0.9, 1], [0.5, 1, 0.45], [0.85, 0.45, 1]][i % 5];
+      for (let q = 0; q < 46; q++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, w = Math.sqrt(1 - u * u), v = 9 + Math.random() * 3; part({ k: 5, x, y, z, vx: Math.cos(a) * w * v, vy: u * v + 2, vz: Math.sin(a) * w * v, s: 0.5, c, e: 1, life: 1.5 + Math.random() * 0.6, t: 0, rot: 0, rs: 0, ph: Math.random() * 6 }); }
+      sTone(300 + Math.random() * 500, 0.35, 'triangle', 0.07, 0, 90);
+    } });
   }
   // Power-up-Abklingzeit (Sekunden, in späteren Minen etwas kürzer). Ende als Uhrzeit gespeichert → gilt auch nach Neustart.
   const pwCd = (k) => PWK[k].cd * Math.max(0.7, 1 - 0.04 * S.mine);

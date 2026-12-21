@@ -10,7 +10,7 @@ const TX = {
   fall: { 0: ['Lauf!', 'Hilfe, von oben!', 'In Deckung!', 'Nicht schon wieder!', 'Weg hier!'], 1: ['Da! Am Himmel!', 'Schau mal hoch!', 'Oh, eine Bombe!', 'Das muss ich filmen!', 'Drei … zwei … eins …'], 2: ['Aha. Montag.', 'Kenn ich schon.', 'Pff. Klein.'], 3: ['Das gibt’s doch nicht!', 'Und wer putzt das weg?', 'Unverschämtheit!'] },
   boom: { 0: ['Mein Herz!', 'Ich hab Staub im Ohr!', 'Ich zieh um!', 'Lebe ich noch?'], 1: ['Noch mal! Noch mal!', 'Wow!', '10 von 10!', 'Hast du das gesehen?!', 'Zugabe!'], 2: ['Hab schon lauter geniest.', 'Nett.', 'Mein Kaffee schwappt.'], 3: ['Ruhe da drüben!', 'Ich ruf das Bauamt!', 'Meine Fenster!', 'Es ist Mittagsruhe!'] },
   big: ['WAS WAR DAS?!', 'Der Boden wackelt!', 'Alle weg hier!', 'Mein Hut ist weg!', 'Steht mein Haus noch?'],
-  type: { mega: ['Ist das eine … ATOMBOMBE?!', 'RENNT!'], bh: ['Das saugt ja alles weg!', 'Haltet eure Hüte fest!'], drill: ['Bohrt da einer?', 'Klingt wie beim Zahnarzt.'], napalm: ['Wird das warm hier!', 'Wer grillt denn da?'], quake: ['Erdbeben!'], laser: ['Uh, Lichtshow!'], recy: ['Endlich räumt mal einer auf.'], scatter: ['Das werden ja immer mehr!'] },
+  type: { mega: ['Ist das eine … ATOMBOMBE?!', 'RENNT!'], bh: ['Das saugt ja alles weg!', 'Haltet eure Hüte fest!'], drill: ['Bohrt da einer?', 'Klingt wie beim Zahnarzt.', 'Joel, lauf!', 'Nicht schon wieder der Piekser!', 'Autsch. Armer Joel.'], napalm: ['Wird das warm hier!', 'Wer grillt denn da?'], quake: ['Erdbeben!'], laser: ['Uh, Lichtshow!'], recy: ['Endlich räumt mal einer auf.'], scatter: ['Das werden ja immer mehr!'] },
   out: ['Was war das für ein Krach?', 'Wer war das?!', 'Ich wollte schlafen!'],
   work: ['Helm auf!', 'Fester!', 'Feierabend?', 'Das wird mal ein Haus.', 'Wer hat den Hammer?'],
   go: { food: ['Erst mal Pommes!', 'Ich hab Hunger.', 'Burger-Zeit!'], bench: ['Kurz hinsetzen.', 'Meine Füße!'], work: ['Ich komm zu spät!', 'Ab zur Arbeit.'], home: ['Endlich nach Hause.', 'Feierabend!'], shop: ['Ich brauch noch Erz.', 'Ob es heute Gold gibt?'], watch: ['Ich geh mal gucken.', 'Heute wird wieder gesprengt!'] },
@@ -205,7 +205,8 @@ export function createLife(X) {
     for (const p of CITY.peds) simPed(p, dt);
     drawBubs(dt);
   }
-  return { spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
+  const cheer = () => { for (const p of CITY.peds) if (!p.hid && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
+  return { cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
 }
 
 // ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------
