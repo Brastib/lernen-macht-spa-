@@ -241,14 +241,14 @@ def brick(name, sign, awn, wall='a8523c'):
   for x in (-3, 3): win(v, x, .75, 3, 1.75, frame='d9c08a', cross=False, lit=True)
   door(v, 0, 1.5, 2.25, '7a4c2c', 'd9c08a'); awning(v, -4.75, 4.75, 3.0, awn)
   for f in range(1, fl):
-    for x in (-3.25, .125, 3.5): win(v, x - .0, f * fh + 1, 1.25, 1.5, sill='e8dfcc', frame='e8dfcc'); v.box(x - 1, f * fh + 2.75, 0, x + .75, f * fh + 3, .25, 'e8dfcc')
+    for x in ((-3.5, 3.75) if f == 1 else (-3.25, .125, 3.5)): win(v, x - .0, f * fh + 1, 1.25, 1.5, sill='e8dfcc', frame='e8dfcc'); v.box(x - 1, f * fh + 2.75, 0, x + .75, f * fh + 3, .25, 'e8dfcc')
   sides(v, W, D, fl, fh, 1, frame='e8dfcc'); v.box(-W / 2 - .25, H - .5, -D - .25, W / 2 + .25, H + .25, .5, 'e8dfcc')
   for i in range(20): v.box(-W / 2 + i * .5, H - .75, 0, -W / 2 + i * .5 + .25, H - .5, .25, 'e8dfcc')
   v.box(-W / 2 + .25, H, -D + .25, W / 2 - .25, H + .5, 0, None); v.box(-W / 2 + .25, H - .25, -D + .25, W / 2 - .25, H, 0, '8d8f94'); tank(v, 2.5, -5, H); ac(v, -2.5, -3, H)
   for k in range(3):   # Feuertreppe rechts
     y = (k + 1) * 3 + .25; v.box(W / 2, y, -5, W / 2 + .75, y + .25, -1, '30343c'); v.box(W / 2 + .5, y + .75, -5, W / 2 + .75, y + 1, -1, '30343c')
     for i in range(12): v.box(W / 2 + .25, y - 3 + i * .25, -4.5 + i * .25, W / 2 + .75, y - 2.75 + i * .25, -4.25 + i * .25, '4a505a')
-  put(name, v, text(sign, 0, 3.75, .0, 'e:ffe6a0', '232a34', frame='d9c08a'))
+  put(name, v, text(sign, 0, 4, .0, 'e:ffe6a0', '232a34', frame='d9c08a'))
 def cafe():
   W, D = 10, 8; wall = 'e0a860'; v = shell(W, D, 6, wall, 3.25, 5); v.speck(wall, .03, mul(wall, .92))
   v.box(-W / 2, 0, -.25, W / 2, 3.25, 0, '6a4630')
@@ -257,10 +257,10 @@ def cafe():
   for x in (-3.25, .125, 3.5): win(v, x, 4, 1.25, 1.25, box=True, sill='f2e4c4', shutter='3f7a5a')
   sides(v, W, D, 2, 3, 1); gable(v, -W / 2, W / 2, -D, 0, 6, '8f3f30', '7a3326', wall); v.box(-3.5, 7, -6, -2.5, 10.5, -5, '8f4a38')
   for x in (-3.5, -.5):   # Tische mit Sonnenschirm
-    v.box(x, 0, 2, x + .25, 2.25, 2.25, 'e8e4da'); v.box(x - .5, .75, 1.5, x + .75, 1, 2.75, 'f6f2ea')
-    for k, r in enumerate((1.25, 1, .5)): v.box(x - r, 2.25 + k * .25, 2.125 - r, x + r + .25, 2.5 + k * .25, 2.125 + r, 'c8483c' if k % 2 == 0 else 'f6f2ea')
-    for q in (-1, 1): v.box(x + q, 0, 1.75, x + q + .5, .5, 2.25, '8a5a36')
-  put('b_cafe', v, text('CAFÉ', 1.5, 5.45, 0, 'e:ffe9b0', '4a3022', frame='f2e4c4'))
+    v.box(x, 0, 2.75, x + .25, 2.5, 3, 'e8e4da'); v.box(x - .5, .75, 2.25, x + .75, 1, 3.5, 'f6f2ea')   # 3.7: Abstand zur Markise
+    for k, r in enumerate((1, .75, .25)): v.box(x - r, 2.5 + k * .25, 2.75 - r, x + r + .25, 2.75 + k * .25, 3 + r, 'c8483c' if k % 2 == 0 else 'f6f2ea')
+    for q in (-1, 1): v.box(x + q, 0, 2.5, x + q + .5, .5, 3, '8a5a36')
+  put('b_cafe', v, text('CAFÉ', 0, 5.65, .5, 'e:ffe9b0', '4a3022', frame='f2e4c4'))
 def tower():
   W, D, H = 11, 11, 28; g1, g2 = '4d7fa8', '3f6c92'; v = V(.25, -W / 2 - .25, 0, -D - .25, W / 2 + .25, H + 5, 2.5); v.box(-W / 2, 0, -D, W / 2, H, 0, g1)
   for y in range(3, H, 3): v.box(-W / 2, y, -D, W / 2, y + .5, 0, 'dfe5ea')
