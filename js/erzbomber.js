@@ -511,6 +511,44 @@ function css() {
   .eb-auto { width:64px; flex:none; border:0; border-radius:16px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; color:#fff; font:800 11px var(--font); background:rgba(12,16,26,.66); box-shadow:inset 0 0 0 1px rgba(255,255,255,.1); }
   .eb-tg { width:34px; height:18px; border-radius:9px; background:rgba(255,255,255,.18); position:relative; transition:background .2s; } .eb-tg::after { content:''; position:absolute; left:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#fff; transition:left .2s; }
   .eb-auto.on .eb-tg { background:#2fae58; } .eb-auto.on .eb-tg::after { left:18px; } .eb-auto.on { color:#8ff0aa; }
+  /* ---------- Android-/Handy-Modus (nur .eb.mobile) ---------- */
+  .eb-hset { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.05); }
+  .eb-seg2 { display:flex; gap:4px; padding:4px; border-radius:12px; background:rgba(0,0,0,.3); } .eb-seg2 button { border:0; border-radius:9px; padding:8px 12px; background:transparent; color:#fff; font:750 13.5px var(--font); cursor:pointer; } .eb-seg2 button.on { background:#fff; color:#141824; }
+  .eb-menub { display:none; }
+  .eb-mmenu { position:absolute; right:10px; top:60px; z-index:6; display:flex; flex-direction:column; padding:6px; min-width:220px; animation:ebfade .15s; }
+  .eb-mi { display:flex; align-items:center; gap:12px; height:48px; padding:0 12px; border:0; border-radius:12px; background:transparent; color:#fff; font:700 15px var(--font); text-align:left; cursor:pointer; } .eb-mi:active { background:rgba(255,255,255,.08); }
+  .eb.mobile .eb-menub { display:grid; }
+  .eb.mobile .eb-tr > .eb-ib:not(.eb-menub):not(.eb-custb) { display:none; }
+  .eb.mobile .eb-tl { left:10px; top:10px; gap:6px; } .eb.mobile .eb-tr { right:10px; top:10px; gap:6px; }
+  .eb.mobile .eb-who { display:none; }
+  .eb.mobile .eb-cash { height:42px; padding:0 13px 0 9px; } .eb.mobile .eb-cash .eb-coin { width:22px; height:22px; } .eb.mobile .eb-cash b { font-size:19px; }
+  .eb.mobile .eb-mc { min-width:0; width:150px; padding:7px 10px 8px; } .eb.mobile .eb-mcs { display:none; } .eb.mobile .eb-mch { font-size:12.5px; margin-bottom:5px; }
+  .eb.mobile .eb-ib { width:44px; height:44px; } .eb.mobile .eb-shop { height:44px; padding:0 13px; font-size:15px; }
+  .eb.mobile .eb-shop .eb-ui { width:22px; height:22px; }
+  .eb.mobile .eb-lvl { left:auto; right:8px; top:46%; padding:5px; gap:4px; } .eb.mobile .eb-lvl .eb-lb { width:40px; height:40px; } .eb.mobile .eb-lvl .eb-lb:nth-child(-n+2), .eb.mobile .eb-lsep { display:none; } .eb.mobile .eb-ll { min-width:40px; padding:2px 0; } .eb.mobile .eb-ll .eb-ui { display:none; }
+  .eb.mobile .eb-hot { left:6px; right:6px; bottom:8px; transform:none; max-width:none; align-items:stretch; gap:5px; }
+  .eb.mobile .eb-selname { align-self:center; padding:4px 12px; font-size:12.5px; } .eb.mobile .eb-selname small { font-size:11.5px; }
+  .eb.mobile .eb-slots { padding:5px; gap:5px; justify-content:flex-start; } .eb.mobile .eb-slot { width:50px; height:50px; padding:5px; border-radius:13px; }
+  .eb.mobile .eb-bl { left:8px; bottom:180px; width:auto; flex-direction:row; align-items:stretch; gap:6px; }
+  .eb.mobile .eb-bag { padding:7px 10px; gap:4px; min-width:112px; } .eb.mobile .eb-bagh { font-size:12.5px; } .eb.mobile .eb-bagh .eb-ui { width:16px; height:16px; } .eb.mobile .eb-bagh b { display:none; }
+  .eb.mobile .eb-seg { height:5px; } .eb.mobile .eb-ores { display:none; }
+  .eb.mobile .eb-sell { height:auto; min-height:44px; padding:0 12px; font-size:14px; } .eb.mobile .eb-sell > span:first-child { display:none; }
+  .eb.mobile .eb-auto { width:50px; border-radius:13px; }
+  .eb.mobile .eb-pw { right:8px; bottom:118px; flex-direction:row; padding:5px; gap:5px; } .eb.mobile .eb-pb { width:44px; height:44px; border-radius:12px; } .eb.mobile .eb-pb .eb-ui { width:22px; height:22px; } .eb.mobile .eb-pb .k { display:none; }
+  .eb.mobile .eb-toast { top:110px; max-width:calc(100% - 24px); font-size:13.5px; padding:9px 14px 9px 10px; }
+  .eb.mobile .eb-badges { top:110px; } .eb.mobile .eb-cnew { top:110px; right:8px; left:8px; max-width:none; }
+  .eb.mobile .eb-ban2 { top:110px; width:calc(100% - 24px); box-sizing:border-box; } .eb.mobile .eb-ban2 b { font-size:14.5px; }
+  .eb.mobile .eb-ov { padding:0; } .eb.mobile .eb-panel { width:100%; height:100%; max-height:none; border-radius:0; }
+  .eb.mobile .eb-list { grid-template-columns:1fr; padding:8px 10px 24px; gap:10px; } .eb.mobile .eb-tabs { margin:8px 10px 0; } .eb.mobile .eb-tab { padding:8px 11px; font-size:13.5px; } .eb.mobile .eb-pt small { display:none; }
+  .eb.mobile .eb-ph { padding:12px 10px 2px 12px; } .eb.mobile .eb-ph .bi { display:none; } .eb.mobile .eb-cashs b { font-size:17px; }
+  .eb.mobile .eb-help { padding:14px; font-size:14px; }
+  /* Handy quer: wenig Höhe → Leiste unten, Rucksack links, Power-ups rechts als Spalte */
+  @media (orientation: landscape) {
+    .eb.mobile .eb-hot { left:50%; right:auto; transform:translateX(-50%); max-width:calc(100% - 300px); bottom:6px; } .eb.mobile .eb-selname { display:none; }
+    .eb.mobile .eb-bl { bottom:8px; flex-direction:column; } .eb.mobile .eb-pw { bottom:8px; flex-direction:column; } .eb.mobile .eb-pw .eb-pb { width:40px; height:40px; }
+    .eb.mobile .eb-lvl { right:auto; left:8px; top:60px; transform:none; } .eb.mobile .eb-mc { display:none; }
+    .eb.mobile .eb-toast, .eb.mobile .eb-badges, .eb.mobile .eb-cnew, .eb.mobile .eb-ban2 { top:60px; } .eb.mobile .eb-cnew { left:auto; max-width:340px; }
+  }
   /* HUD: Spieler + farbige Power-up-Symbole */
   .eb-who { display:flex; align-items:center; gap:8px; height:34px; padding:0 13px 0 6px; border-radius:12px; font:750 13.5px var(--font); }
   .eb-who i { width:24px; height:24px; border-radius:8px; display:grid; place-items:center; font:850 12px var(--font); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.35); }
@@ -527,11 +565,17 @@ const sw = (c) => h('i.eb-sw', { style: { background: `radial-gradient(circle at
 export function erzbomber(fx, player) {
   css();
   const stage = fx.stage;
-  const root = h('div.eb');
+  // ---------- Android-/Handy-Modus ----------
+  // Eigene Oberfläche für Smartphones (gerätebezogene Einstellung gErzHandy: 'auto' | 'on' | 'off').
+  // Alles Handy-Spezifische hängt an MOBILE bzw. an der Klasse .eb.mobile – iPad/PC bleiben unverändert.
+  const HANDY = store.get('gErzHandy', 'auto');
+  const phoneLike = () => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; } catch (e) { return false; } };
+  const MOBILE = HANDY === 'on' || (HANDY === 'auto' && phoneLike());
+  const root = h('div.eb' + (MOBILE ? '.mobile' : ''));
   stage.replaceChildren(root);
   const cv = h('canvas');
   root.append(cv);
-  const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'high-performance' });
+  const gl = cv.getContext('webgl2', { antialias: !MOBILE, alpha: true, premultipliedAlpha: false, powerPreference: 'high-performance' });
   if (!gl) { root.append(h('div.eb-err', { text: 'Dein Browser kann leider kein WebGL2 – Erzbomber braucht 3D-Grafik.' })); return Promise.resolve(null); }
 
   // ---------- Spielstand ----------
@@ -992,7 +1036,7 @@ export function erzbomber(fx, player) {
   }
   let cw = 1, chh = 1, dpr = 1;
   function resize() {
-    const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2);
     cw = Math.max(1, r.width); chh = Math.max(1, r.height);
     cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
   }
@@ -1051,6 +1095,7 @@ export function erzbomber(fx, player) {
   }
   function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   function sBoom(size) {
+    if (MOBILE && navigator.vibrate && R.time - (R.lastVib || 0) > 0.12) { R.lastVib = R.time; try { navigator.vibrate(Math.min(60, 12 + size * 6)); } catch (e) { /* egal */ } }   // Android: kurzes Rütteln
     if (!AC || S.mute || R.time - R.lastBoom < 0.045) return; R.lastBoom = R.time;
     const t = AC.currentTime, src = AC.createBufferSource(); src.buffer = nbuf;
     const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(90, t + 0.5 + size * 0.1);
@@ -1072,7 +1117,7 @@ export function erzbomber(fx, player) {
 
   // ---------- Teilchen ----------
   // Teilchen: feste Obergrenze. Ist sie erreicht, wird das neue Teilchen verworfen (früher shift() = sehr teuer bei 2200 Teilchen)
-  const PARTMAX = 1800;
+  const PARTMAX = MOBILE ? 1000 : 1800;
   function part(p) { if (R.parts.length < PARTMAX) R.parts.push(p); }
   const fxScale = () => Math.max(0.2, 1 - R.parts.length / PARTMAX) / (1 + R.xLoad * 0.15);   // weniger Effekte, wenn viel los ist
   function debris(x, y, z, c) {
@@ -1607,7 +1652,7 @@ export function erzbomber(fx, player) {
     ui.level = () => { lvLab.textContent = R.li ? '−' + (R.surf - CUT) : '0'; lvSub.textContent = R.li ? 'Tiefe' : 'Oben'; lvl.classList.toggle('deep', R.li > 0); };
     const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
     const who = player ? h('div.eb-who.eb-g', { title: 'Dein Spielstand' }, h('i', { style: { background: player.color || '#4f7cff' }, text: (player.name || '?').trim().charAt(0).toUpperCase() }), player.name) : null;
-    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, custB, shopB), badgesEl, h('div.eb-bl', null, bag, h('div.eb-sellrow', null, sellBtn, autoB)), hot, pw, toastEl);
+    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, helpB, muteB, custB, shopB, MOBILE ? mobileMenu() : null), badgesEl, h('div.eb-bl', null, bag, h('div.eb-sellrow', null, sellBtn, autoB)), hot, pw, toastEl);
 
     let shown = -1, lastM = -1, segN = -1, segF = -1;
     const plus = (d) => { const el = h('span.eb-plus', { text: `+${fmtN(d)}` }); cash.querySelectorAll('.eb-plus').forEach((e) => e.remove()); cash.append(el); setTimeout(() => el.remove(), 1400); };
@@ -1740,7 +1785,8 @@ export function erzbomber(fx, player) {
           const c = canBuy[k] ? canBuy[k]() : 0;
           return h('button.eb-tab' + (k === tab ? '.on' : ''), { on: { click: () => { tab = k; render(); list.scrollTop = 0; } } }, i ? ic(i) : h('span.eb-tbi', null, svgEl(bombSvg('std'))), n, c ? h('b.eb-tc', { text: String(c) }) : null);
         }));
-        const t = TABS.find((x) => x[0] === tab); cap.textContent = t[3]; cap.hidden = !t[3];
+        let t = TABS.find((x) => x[0] === tab); if (!t) { t = TABS[0]; tab = t[0]; }   // unbekannter Reiter → erster
+        cap.textContent = t[3]; cap.hidden = !t[3];
         list.replaceChildren(...build(tab, render));
       };
       body.append(tabs, cap, list); render();
@@ -1865,6 +1911,19 @@ export function erzbomber(fx, player) {
   }
   function switchMine(i) { saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
   function refill() { S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
+  function mobileMenu() {   // nur im Handy-Modus: ein Menü-Knopf statt Kamera/Hilfe/Ton
+    const b = h('button.eb-ib.eb-g.eb-menub', { title: 'Menü', on: { click: () => {
+      const old = root.querySelector('.eb-mmenu'); if (old) { old.remove(); return; }
+      const item = (icon, t, fn) => h('button.eb-mi', { on: { click: () => { m.remove(); fn(); } } }, ic(icon), h('span', { text: t }));
+      const m = h('div.eb-mmenu.eb-g', null,
+        item('cam', 'Kamera zurücksetzen', () => camReset()),
+        item(S.mute ? 'mute' : 'snd', S.mute ? 'Ton an' : 'Ton aus', () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; save(); }),
+        document.fullscreenEnabled ? item('plus', document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild', () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); }) : null,
+        item('help', 'Hilfe & Handy-Modus', () => showHelp()));
+      root.append(m);
+    } } }, svgEl('<svg viewBox="0 0 24 24" class="eb-ui" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>'));
+    return b;
+  }
   function showHelp(first) {
     overlay('So geht Erzbomber', (body) => {
       const row = (icEl, ...t) => h('div.eb-hrow', null, h('span.ic', null, icEl), h('div', null, ...t));
@@ -1877,6 +1936,7 @@ export function erzbomber(fx, player) {
         row(ic('layers'), h('b', { text: 'Ebenen' }), ' links: mit ▲/▼ schneidest du die Insel auf und siehst tiefere Schichten. Bomben fallen dann direkt auf diese Ebene. + und − zoomen.'),
         row(ic('rush'), 'Power-ups rechts unten: Bombenregen und Radar antippen, dann aufs Ziel tippen. Erzrausch und Nachladen wirken sofort.'),
         row(ic('pick'), 'Tasten: 1–9 Bomben, Q W E R Power-ups, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.'),
+        h('div.eb-hset', null, h('b', { text: 'Handy-Modus (Android)' }), h('div.eb-seg2', null, ...[['auto', 'Automatisch'], ['on', 'An'], ['off', 'Aus']].map(([k, t]) => h('button' + (HANDY === k ? '.on' : ''), { text: t, on: { click: () => { store.set('gErzHandy', k); save(); toast('Wird beim nächsten Start von Erzbomber übernommen.', 'help'); closeOv(); } } })))),
         h('button.eb-btn.gold', { text: first ? "Los geht's!" : 'Weiter', style: { alignSelf: 'center', marginTop: '6px', padding: '0 34px', height: '50px', fontSize: '17px' }, on: { click: () => { S.help = true; save(); closeOv(); au(); } } })));
     });
   }
@@ -1892,6 +1952,7 @@ export function erzbomber(fx, player) {
   const ptr = new Map(); let gest = null, tapStart = null;
   const lp = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.addEventListener('pointerdown', (e) => {
+    const mm = root.querySelector('.eb-mmenu'); if (mm) mm.remove();
     au(); cv.setPointerCapture(e.pointerId);
     const p = lp(e); ptr.set(e.pointerId, p);
     if (ptr.size === 1) { tapStart = { p, t: performance.now(), moved: false, btn: e.button }; gest = null; }
@@ -1903,7 +1964,7 @@ export function erzbomber(fx, player) {
     if (!ptr.has(e.pointerId)) { if (e.pointerType === 'mouse') R.hover = pick(p[0], p[1]); return; }
     const old = ptr.get(e.pointerId); ptr.set(e.pointerId, p);
     if (ptr.size === 1 && tapStart) {
-      if (!tapStart.moved && Math.hypot(p[0] - tapStart.p[0], p[1] - tapStart.p[1]) > 11) tapStart.moved = true;
+      if (!tapStart.moved && Math.hypot(p[0] - tapStart.p[0], p[1] - tapStart.p[1]) > (MOBILE ? 15 : 11)) tapStart.moved = true;
       if (tapStart.moved) {
         const dx = p[0] - old[0], dy = p[1] - old[1];
         if (tapStart.btn === 2 || e.shiftKey) pan(dx, dy);
@@ -2080,7 +2141,7 @@ export function erzbomber(fx, player) {
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
