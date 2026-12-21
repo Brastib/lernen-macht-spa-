@@ -202,6 +202,7 @@ export async function renderGames(ctx) {
     soloTile('mill', 'Mühle', 'Gegen den Computer', () => vsCpu('muehle')),
     soloTile('pinball', 'Kritzelflipper', best('gFlipBest') ? `Dein Rekord: ${best('gFlipBest')} Punkte` : '3 Kugeln, so viele Punkte wie möglich', () => soloScore('flipper')),
     soloTile('dice', 'Notenwürfel', best('gNoteBest') ? `Dein Rekord: Schnitt ${((600 - best('gNoteBest') * 5) / 100).toFixed(2).replace('.', ',')}` : 'Würfel dir ein Zeugnis – 3 Joker', () => soloScore('notenwurf')),
+    soloTile('cookie', 'Krümelreich', 'Keks-Clicker: Omas, Öfen, Raketen – bau dein Keks-Imperium', () => { const fx = openFx('Krümelreich', 'Speichert automatisch · backt auch, wenn du weg bist'); import('./keks.js').then((m) => m.keksGame(fx)); }),
     soloTile('ruler', 'Größen-Show', 'Von der Katze bis zur Sonne: rein- und rauszoomen', () => { const fx = openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'); import('./groesse.js').then((m) => m.groesseShow(fx)); }),
     soloTile('ruler', 'Größer oder kleiner?', best('gHLBest') ? `Dein Rekord: ${best('gHLBest')} am Stück` : 'Eiffelturm, Erde, Sternenkreuzer: was ist größer?', () => soloScore('groesse')),
     soloTile('ruler', 'Höhen schätzen', best('gEstBest') ? `Dein Rekord: ${best('gEstBest')} Punkte` : '8 Bauwerke und Berge in Metern schätzen', () => soloScore('gschaetz')),
