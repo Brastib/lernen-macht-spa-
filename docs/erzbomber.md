@@ -59,3 +59,14 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - Wiederverwendet: Meldung oben rechts wie bei neuen Kunden, Toasts, Kunden-Reiter (Gespräch + Aufgabe „Eine offene Rechnung“ mit Bezahl-Knopf), Bestätigungs-Panel `.eb-conf`, Avatare, Rucksack-Reiter (Box als Story-Gegenstand, nicht verkaufbar).
 - Bezahlen (`storyPay`): nur bei aktiver Forderung vor Fristende, genug Münzen, einmal (Doppelklick-Schutz). Gold = Münzen.
 - Bewusst offen: Identität von Mister X, Box öffnen/Inhalt, Joels Vergangenheit, Folgen von misterXAngry.
+
+## Umbau 2.92: Bomben, Ausrüstung, Power-ups, Skins, Aufgaben
+- **5 Bomben** statt 9: Standard, Streubombe (nimmt Splitterbombe auf), Bohrbombe (nimmt Erzsucher auf), Feuerbombe, Große Bombe (nimmt Dynamit, Megabombe und Atombombe auf). `OLDB` ordnet alte Bomben ihren Nachfolgern zu.
+- **Eine Bombe ausgerüstet** (`S.sel`), nur sie wird geworfen und lädt nach. Jede Bombe hat Ladungen (`mag`) und Nachladezeit (`rel`), `R.ammo[k]` je Bombe, `equip(k)` wechselt.
+- **Upgrades je Bombe** in `S.bup[k] = { dmg, rad, rel, mag, sp }`; `sp` = eigenes Spezial-Upgrade (Zündverstärker, Teilbomben, Bohrtiefe, Brenndauer, Felsbrecher). Upgrade-Reiter zeigt nur die ausgerüstete Bombe, allgemeine und Zonen-Upgrades stehen im neuen Reiter **Werkstatt**.
+- Radius-Upgrades addieren sich zum Grundkrater (`R0 * bd.r + Upgrade`), damit große Bomben nicht doppelt profitieren. Mehr Teilbomben → jede schwächer (`(7/n)^0.6`).
+- **Power-ups**: Bombenhagel (6 Kopien der ausgerüsteten Bombe, ohne Volltreffer/Kette), Erz-Radar (ganze Mine, 20 s), Erzrausch. Sofort-Nachladen entfernt (wird erstattet).
+- **Goldene Skins**: Meisterschaft `S.mast[k]` = Erze mit dieser Bombe, Ziel `MAST` (2.000); Aufgaben geben +150/+200. Goldener Skin: dezenter Goldstaub bei der Explosion (Partikel `k: 5`).
+- **Aufgaben** statt Erz-Aufträgen: höchstens 2, von den Stammkunden; Typen ore/hit/deep/burst/chest (`chal()` zählt mit). Belohnung nur Power-ups + Meisterschaft, kein Geld.
+- **Migration** (`saved.bv !== 2`): alte Bombenstufen → Sprengkraft/Nachladen, altes Lager/Nachladen → Standardbombe, doppelte alte Bomben werden mit 60 % ihres Preises erstattet, Skins wandern zum Nachfolger, Meisterschaft aus den gespeicherten `ms.by`.
+- **Tests**: Bot-Simulation (`sim6.py`): alle 8 Minen nach ~4 Std. bei einem Bot, der zur Hälfte direkt auf Erze zielt; Bombenvergleich (`bcmp.py`); Migration (`mig6.py`); Belastung 8 Streubomben × 10 Teilbomben + Bombenhagel (max. 9 ms/Bild).
