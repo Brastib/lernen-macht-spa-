@@ -650,13 +650,41 @@ function css() {
   .eb.mobile .eb-list { grid-template-columns:1fr; padding:8px 10px 24px; gap:10px; } .eb.mobile .eb-tabs { margin:8px 10px 0; } .eb.mobile .eb-tab { padding:8px 11px; font-size:13.5px; } .eb.mobile .eb-pt small { display:none; }
   .eb.mobile .eb-ph { padding:12px 10px 2px 12px; } .eb.mobile .eb-ph .bi { display:none; } .eb.mobile .eb-cashs b { font-size:17px; }
   .eb.mobile .eb-help { padding:14px; font-size:14px; }
+  /* Handy-Überarbeitung 2.94: kompakte Meldungen und Erfolge, HUD in einer Zeile unten */
+  .eb-achc { gap:8px; } .eb-achr { display:flex; align-items:center; gap:6px; font:850 15px var(--font); color:#ffd23a; }
+  .eb.mobile .eb-ban2 { top:104px; width:auto; max-width:calc(100% - 28px); gap:9px; padding:6px 14px 6px 6px; border-radius:14px; }
+  .eb.mobile .eb-bani { width:30px; height:30px; border-radius:9px; } .eb.mobile .eb-bani .eb-ui { width:17px; height:17px; } .eb.mobile .eb-bani .eb-bic { width:26px; height:26px; }
+  .eb.mobile .eb-ban2 small { font-size:9.5px; letter-spacing:.5px; } .eb.mobile .eb-ban2 b { display:block; font-size:12.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .eb.mobile .eb-toast { top:150px; } .eb.mobile .eb-badges { top:150px; }
+  .eb.mobile .eb-updt { top:196px; gap:8px; padding:6px 6px 6px 6px; border-radius:14px; } .eb.mobile .eb-updt .ic { width:36px; height:36px; border-radius:10px; } .eb.mobile .eb-updt .ic .eb-bic { width:30px; height:30px; }
+  .eb.mobile .eb-updt small { font-size:9.5px; } .eb.mobile .eb-updt b { font-size:13px; white-space:nowrap; } .eb.mobile .eb-updt .eb-btn { padding:0 11px; font-size:13px; }
+  .eb.mobile .eb-achc { flex-direction:row; align-items:center; gap:10px; padding:9px 12px; border-radius:14px; }
+  .eb.mobile .eb-achc .eb-ih { flex:1; min-width:0; gap:10px; } .eb.mobile .eb-achc .eb-ih .bi { width:34px; height:34px; border-radius:10px; padding:5px; }
+  .eb.mobile .eb-achc .eb-ih h4 { font-size:14px; } .eb.mobile .eb-achc .eb-ih small { font-size:11.5px; line-height:1.3; } .eb.mobile .eb-achr { flex:none; font-size:13.5px; }
+  .eb.mobile .eb-skins { gap:6px; } .eb.mobile .eb-skin { width:46px; height:46px; border-radius:12px; padding:4px; }
+  .eb.mobile .eb-hot { left:50%; right:auto; transform:translateX(-50%); bottom:10px; max-width:calc(100% - 200px); align-items:center; gap:4px; }
+  .eb.mobile .eb-selname { flex-direction:column; gap:0; padding:3px 10px; font-size:11.5px; line-height:1.25; text-align:center; white-space:nowrap; }
+  .eb.mobile .eb-slots { padding:5px; gap:5px; } .eb.mobile .eb-slot.eb-swap { min-width:50px; padding:4px 6px; }
+  .eb.mobile .eb-bl { left:8px; bottom:10px; width:104px; flex-direction:column; gap:6px; }
+  .eb.mobile .eb-bag { min-width:0; padding:7px 9px; } .eb.mobile .eb-sellrow { gap:5px; } .eb.mobile .eb-sell { min-height:44px; padding:0 8px; font-size:13.5px; } .eb.mobile .eb-auto { width:44px; flex:none; }
+  .eb.mobile .eb-pw { right:8px; bottom:10px; flex-direction:column; }
+  .eb.mobile .eb-upviz { width:84px; height:84px; } .eb.mobile .eb-uphero { margin:10px 10px 4px; padding:12px; gap:10px; } .eb.mobile .eb-upgrid { padding:6px 10px 4px; gap:8px; } .eb.mobile .eb-uph { padding:16px 16px 14px; }
   /* Handy quer: wenig Höhe → Leiste unten, Rucksack links, Power-ups rechts als Spalte */
   @media (orientation: landscape) {
     .eb.mobile .eb-hot { left:50%; right:auto; transform:translateX(-50%); max-width:calc(100% - 300px); bottom:6px; } .eb.mobile .eb-selname { display:none; }
     .eb.mobile .eb-bl { bottom:8px; flex-direction:column; } .eb.mobile .eb-pw { bottom:8px; flex-direction:column; } .eb.mobile .eb-pw .eb-pb { width:40px; height:40px; }
     .eb.mobile .eb-lvl { right:auto; left:8px; top:60px; transform:none; } .eb.mobile .eb-mc { display:none; }
     .eb.mobile .eb-toast, .eb.mobile .eb-badges, .eb.mobile .eb-cnew, .eb.mobile .eb-ban2 { top:60px; } .eb.mobile .eb-cnew { left:auto; max-width:340px; }
+  }  @media (orientation: landscape) {
+    .eb.mobile .eb-ban2 { top:58px; max-width:360px; } .eb.mobile .eb-toast, .eb.mobile .eb-badges { top:100px; } .eb.mobile .eb-updt { top:8px; max-width:calc(100% - 330px); }
+    .eb.mobile .eb-hot { max-width:calc(100% - 300px); bottom:6px; }
+    .eb.mobile .eb-bl { bottom:8px; width:112px; } .eb.mobile .eb-pw { bottom:8px; }
+    .eb.mobile .eb-list { grid-template-columns:1fr 1fr; }
+    .eb.mobile .eb-cap { display:none; } .eb.mobile .eb-ph { padding:6px 10px 0 12px; } .eb.mobile .eb-tabs { margin-top:4px; } .eb.mobile .eb-tab { padding:6px 10px; }
+    .eb.mobile .eb-uphero { flex-direction:row; text-align:left; } .eb.mobile .eb-upviz { width:70px; height:70px; } .eb.mobile .eb-upgrid { grid-template-columns:repeat(3,1fr); }
+    .eb.mobile .eb-achc .eb-ih small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   }
+
   /* HUD: Spieler + farbige Power-up-Symbole */
   .eb-who { display:flex; align-items:center; gap:8px; height:34px; padding:0 13px 0 6px; border-radius:12px; font:750 13.5px var(--font); }
   .eb-who i { width:24px; height:24px; border-radius:8px; display:grid; place-items:center; font:850 12px var(--font); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.35); }
@@ -2428,8 +2456,7 @@ export function erzbomber(fx, player) {
         h('div.eb-sec', { text: `Erfolge · ${done} / ${ACH.length}` })];
       // Geheime Erfolge: nur geschaffte werden gezeigt, der Rest bleibt eine Überraschung
       for (const [id, n, d, , rew] of ACH.filter((a) => S.ach[a[0]]).sort((a, b) => S.ach[b[0]] - S.ach[a[0]])) {
-        out.push(card('#ffd23a', [head(ic('trophy'), '#ffd23a', n, 'Geschafft', true), h('p', { text: d }),
-          h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(rew) }), h('small', { text: 'kassiert' }))], '.cur'));
+        out.push(card('#ffd23a', [head(ic('trophy'), '#ffd23a', n, d, true), h('div.eb-achr', null, h('i.eb-coin.s'), h('b', { text: '+' + fmtN(rew) }))], '.cur.eb-achc'));
       }
       const hid = ACH.length - done;
       if (hid) out.push(card('#5a6478', [head(ic('lock'), '#5a6478', `${hid} geheime Erfolge`, 'Noch nicht entdeckt', true), h('p', { text: 'Was du dafür tun musst, verrät dir keiner. Spiel einfach weiter – sie zeigen sich, sobald du sie schaffst.' })]));

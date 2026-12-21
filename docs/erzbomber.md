@@ -81,3 +81,8 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - Bombenhagel nutzt `bd.hagel` Kopien (Spezialbomben 2–3 statt 6).
 - **Update-Ankündigungen**: `UPDATES` (neuestes zuerst). Einmal pro Profil (`S.updSeen`) erscheint eine Karte „Update ansehen“, danach jederzeit über den Geschenk-Knopf oben rechts bzw. das Handy-Menü. Neues Update = neuer Eintrag oben in `UPDATES`.
 - Tests: `e7.py` (Ebenen-Grenze + Erz-Zählung je Bombe), `bcmp7.py` (Geld in 3 Min., späte Mine: Große Bombe ≈ 630k, Seismik ≈ 640k, Laser ≈ 690k, Recycling ≈ 660k, Black Hole ≈ 790k), `bhperf.py` (3 Black Holes: Spiel-Schritt ≤ 6 ms), `w7.py` (White Hole).
+
+## Handy-Überarbeitung 2.94
+- Erfolgs-Meldung als kompakte Pille (`.eb.mobile .eb-ban2`), Erfolgskarten kompakt (`.eb-achc`: Name, Beschreibung, Belohnung in einer Zeile, überall).
+- Hochformat: Bombe mittig unten, Rucksack/Verkaufen links, Power-ups rechts – alles in einer Höhe. Meldungen gestaffelt (Erfolg 104 px, Hinweise 150 px, Update-Karte 196 px).
+- Querformat: Shop zweispaltig ohne Erklärzeile, Update-Karte oben zwischen Münzen und Knöpfen, Update-Übersicht dreispaltig.
