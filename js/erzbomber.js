@@ -3114,7 +3114,9 @@ precision mediump float; void main(){}`);
     mechDraw();
     if (CITY.ok && CITY.st) for (const c of CITY.cars) {   // Bremslichter und Blaulicht
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, y, z, w, r, g, b) => box(c.x + x * k + z * s, CITY.G + y, c.z - x * s + z * k, w, w * 0.8, w, r, g, b, 1);
-      const l = CITY.idx[c.k].b[2]; if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x, 0.62, l + 0.1, 0.3, 1, 0.12, 0.08); c.pv = c.v;
+      const l = CITY.idx[c.k].b[2]; c.roll = (c.roll || 0) + c.v * (R.dt || 0.016) / 0.42;   // Räder: Speichen drehen passend zum Tempo
+      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 110) for (const z of [l + 0.875, -l - 0.875]) for (const x of [-1.1, 1.1]) for (let q = 0; q < 3; q++) { const a = c.roll + q * 2.094; at(x, 0.4 + Math.cos(a) * 0.25, z + Math.sin(a) * 0.25, 0.13, 0.42, 0.44, 0.48); }
+      if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x, 0.62, l + 0.1, 0.3, 1, 0.12, 0.08); c.pv = c.v;
       if (c.k === 'car_police') { const f = Math.floor(R.time * 5) % 2; at(f ? 0.27 : -0.27, 1.66, -0.12, 0.42, f ? 0.2 : 1, f ? 0.45 : 0.15, f ? 1 : 0.15); }
     }
     if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
