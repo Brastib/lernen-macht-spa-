@@ -98,3 +98,11 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 ## 2.96 – Stadt im Low-Poly-Stil
 - Bunte Flachdachhäuser (farbiger Dachrand, Klimageräte), Klinik mit Landeplatz, Burger- und Pommesladen, Apotheke, Baustelle mit Kran, Brunnenparks, Basketballplatz, Parkplatz mit geparkten Autos, äußere Straße, Waldgürtel, Windräder (Rotor dreht sich).
 - Fix: Die Umland-Bodenplatte lag auch unter dem Grundstück und schaute als glatte grüne Fläche durch tiefe Mulden. Jetzt nur noch außerhalb.
+
+## 2.97 – Stadt sauber + gemeinsames Licht
+- Zonen um das Grundstück (Abstand zum Rand): Gehweg innen 0,45–3 · Straße 3–11 · Gehweg außen 11–15,5 (Laufspur 11,35–13,65, dahinter Möbelstreifen) · Vorgarten bis 18,5 · Häuserreihe · Hinterhof · 2. Reihe ab 34,5 · Gehweg/Straße 47–56 · Wald ab 58.
+- Deko nur über `placeFree()`: wird weggelassen, wenn sie in Fahrbahn/Laufspur liegt oder ein Haus berührt. `CITY.foot` speichert alle Grundflächen (Prüfskript: test/foot.py + fana.py, Ergebnis 0 Überschneidungen in Mine 1 und 4).
+- Passanten gehen beim Ladenbesuch immer zur Ladenseite bis zur Tür; Mr. X/Joel laufen über den Vorgartenweg bis zur Tür.
+- Erdreich unter der Stadt (Fels + Erde): kein Blick ins Leere mehr beim Sprengen am Rand oder in der Ebenen-Ansicht.
+- Sonnenschatten (Schattenkarte 2048, Handy 1024), nur neu bei Änderungen; gleiche Licht-/Farbstimmung (`GLSL_SH`/`grade`) für Blöcke, Stadt und Effekte.
+- Fix: Stadt-Shader hielt jede Fläche für „leuchtend“ (Alpha 255 statt nur 254) → Stadt war unbeleuchtet. Bodenabdunklung nur noch an Wänden.
