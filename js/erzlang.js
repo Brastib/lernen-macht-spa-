@@ -648,6 +648,10 @@ const EN = {
   'an': 'on',
   'aus': 'off',
   // 3.2: Stadtleben, Ämter, Ruhig-Modus
+  '{0} Bomben! Die Stadt feiert: 1× {1}': '{0} bombs! The city is celebrating: 1× {1}',
+  'Joel, lauf!': 'Joel, run!',
+  'Nicht schon wieder der Piekser!': 'Not the Piekser again!',
+  'Autsch. Armer Joel.': 'Ouch. Poor Joel.',
   'Echtes Straßennetz': 'A real road network',
   'Kreuzungen mit Ampeln, Zebrastreifen an jeder Ecke, Rechtsverkehr und Häuserblocks. Autos und Leute halten sich an Rot und Grün.': 'Intersections with traffic lights, crosswalks at every corner and proper city blocks. Cars and people obey red and green.',
   'Erzeugt ein kleines schwarzes Loch, das umliegende Blöcke immer schneller ansaugt und verschlingt. Zieht zuerst die Erze heraus und bringt oft doppelte Beute. Mit Abstand die mächtigste Bombe im Spiel. Goldener Skin: das White Hole, das alles wegstößt.': 'Creates a small black hole that sucks in and swallows nearby blocks faster and faster. Pulls the ores out first and often brings double loot. By far the most powerful bomb in the game. Golden skin: the White Hole, which pushes everything away.',
