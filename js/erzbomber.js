@@ -8,7 +8,9 @@ import { h } from './ui.js';
 import { store } from './sketch.js';
 
 // ---------------- Welt ----------------
-const W = 48, D = 48, H = 64, CS = 16, NCX = W / CS, NCY = H / CS, NCZ = D / CS;
+// Kartengröße hängt von der Mine ab (W×D), Höhe ist fest. W/D/NCX/NCZ werden beim Laden einer Mine gesetzt.
+let W = 48, D = 48, NCX = 3, NCZ = 3;
+const H = 64, CS = 16, NCY = H / CS;
 const idx = (x, y, z) => x + z * W + y * W * D;
 const rgb = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 
@@ -61,21 +63,21 @@ const OREK = {};
 for (const o of ORES) { bl(o.id, o.n, o.c, o.hp, { glow: o.g }); BL[o.id].ore = o; OREK[o.k] = o; }
 
 const MINES = [
-  { n: 'Grünhügel', d: 'Sanfte Wiesen. Viel Kohle und Kupfer.', cost: 0, hp: 1, sky: ['#7cc4f5', '#e4f4ff'], fog: '#d6ecfa', tint: [1, 1, 1], surf: GRASS, sub: DIRT, subD: 3, stone: STONE, amp: 5, cave: 0.74, deco: 'tree', chests: 4,
+  { n: 'Grünhügel', size: 64, shape: 'hills', d: 'Sanfte Wiesen. Viel Kohle und Kupfer.', cost: 0, hp: 1, sky: ['#7cc4f5', '#e4f4ff'], fog: '#d6ecfa', tint: [1, 1, 1], surf: GRASS, sub: DIRT, subD: 3, stone: STONE, amp: 5, cave: 0.74, deco: 'tree', chests: 4,
     ores: [['kohle', 70, 0.35, 1], ['kupfer', 42, 0.2, 0.85], ['eisen', 22, 0.06, 0.6], ['silber', 8, 0.02, 0.35]] },
-  { n: 'Sonnenwüste', d: 'Sandstein und Dünen. Silber und etwas Gold.', cost: 2500, hp: 1.8, sky: ['#f6a562', '#fff0d2'], fog: '#f7dfbd', tint: [1.04, 0.99, 0.92], surf: SAND, sub: SAND, subD: 5, stone: SSTONE, amp: 7, cave: 0.75, deco: 'cactus', chests: 5,
+  { n: 'Sonnenwüste', size: 64, shape: 'dunes', d: 'Sandstein und Dünen. Silber und etwas Gold.', cost: 2500, hp: 1.8, sky: ['#f6a562', '#fff0d2'], fog: '#f7dfbd', tint: [1.04, 0.99, 0.92], surf: SAND, sub: SAND, subD: 5, stone: SSTONE, amp: 7, cave: 0.75, deco: 'cactus', chests: 5,
     ores: [['kupfer', 55, 0.3, 1], ['eisen', 40, 0.15, 0.9], ['silber', 22, 0.05, 0.6], ['gold', 10, 0.02, 0.35]] },
-  { n: 'Frostgipfel', d: 'Schnee und Eis. Gold und erste Rubine.', cost: 15000, hp: 3.2, sky: ['#8fb2f0', '#f0f5ff'], fog: '#e2eafb', tint: [0.95, 0.99, 1.06], surf: SNOW, sub: DIRT, subD: 3, stone: STONE, amp: 9, cave: 0.73, deco: 'pine', chests: 5, ice: true,
+  { n: 'Frostgipfel', size: 64, shape: 'peaks', d: 'Schnee und Eis. Gold und erste Rubine.', cost: 15000, hp: 3.2, sky: ['#8fb2f0', '#f0f5ff'], fog: '#e2eafb', tint: [0.95, 0.99, 1.06], surf: SNOW, sub: DIRT, subD: 3, stone: STONE, amp: 9, cave: 0.73, deco: 'pine', chests: 5, ice: true,
     ores: [['eisen', 50, 0.3, 1], ['silber', 38, 0.15, 0.9], ['gold', 22, 0.05, 0.6], ['rubin', 9, 0.02, 0.35]] },
-  { n: 'Glutkrater', d: 'Asche, Basalt, Magma. Rubine und Smaragde.', cost: 90000, hp: 5.5, sky: ['#2b1420', '#a24a33'], fog: '#5c2a2a', tint: [1.08, 0.92, 0.86], surf: ASH, sub: BASALT, subD: 3, stone: BASALT, amp: 6, cave: 0.72, deco: 'spike', chests: 6, magma: true,
+  { n: 'Glutkrater', size: 80, shape: 'crater', d: 'Asche, Basalt, Magma. Rubine und Smaragde.', cost: 90000, hp: 5.5, sky: ['#2b1420', '#a24a33'], fog: '#5c2a2a', tint: [1.08, 0.92, 0.86], surf: ASH, sub: BASALT, subD: 3, stone: BASALT, amp: 6, cave: 0.72, deco: 'spike', chests: 6, magma: true,
     ores: [['silber', 45, 0.3, 1], ['gold', 36, 0.15, 0.9], ['rubin', 24, 0.05, 0.6], ['smaragd', 10, 0.02, 0.35]] },
-  { n: 'Kristalltiefe', d: 'Leuchtende Kristalle. Diamanten und Sternenerz.', cost: 500000, hp: 9, sky: ['#120c2e', '#4d3590'], fog: '#2e2360', tint: [0.94, 0.92, 1.1], surf: CRYROCK, sub: CRYROCK, subD: 2, stone: CRYROCK, amp: 8, cave: 0.71, deco: 'crystal', chests: 7,
+  { n: 'Kristalltiefe', size: 80, shape: 'spires', d: 'Leuchtende Kristalle. Diamanten und Sternenerz.', cost: 500000, hp: 9, sky: ['#120c2e', '#4d3590'], fog: '#2e2360', tint: [0.94, 0.92, 1.1], surf: CRYROCK, sub: CRYROCK, subD: 2, stone: CRYROCK, amp: 8, cave: 0.71, deco: 'crystal', chests: 7,
     ores: [['gold', 45, 0.3, 1], ['smaragd', 34, 0.15, 0.9], ['diamant', 20, 0.05, 0.6], ['stern', 8, 0.02, 0.3]] },
-  { n: 'Pilzgrotte', d: 'Leuchtmoos und Riesenpilze. Sternenerz und Mondstein.', cost: 2500000, hp: 13, sky: ['#0d1a2a', '#2f6b7a'], fog: '#1f4652', tint: [0.92, 1.02, 1.08], surf: MOSS, sub: MOSS, subD: 2, stone: CRYROCK, amp: 7, cave: 0.7, deco: 'mush', chests: 7,
+  { n: 'Pilzgrotte', size: 80, shape: 'terraces', d: 'Leuchtmoos und Riesenpilze. Sternenerz und Mondstein.', cost: 2500000, hp: 13, sky: ['#0d1a2a', '#2f6b7a'], fog: '#1f4652', tint: [0.92, 1.02, 1.08], surf: MOSS, sub: MOSS, subD: 2, stone: CRYROCK, amp: 7, cave: 0.7, deco: 'mush', chests: 7,
     ores: [['diamant', 45, 0.3, 1], ['stern', 32, 0.15, 0.9], ['mond', 18, 0.05, 0.6], ['meteor', 4, 0.02, 0.25]] },
-  { n: 'Meteoritenfeld', d: 'Krater aus dem All. Meteoreisen und Mondstein.', cost: 12000000, hp: 19, sky: ['#05060c', '#1d2340'], fog: '#151a30', tint: [0.96, 0.96, 1.04], surf: REGO, sub: REGO, subD: 3, stone: METEOR, amp: 4, cave: 0.72, deco: 'meteor', chests: 8,
+  { n: 'Meteoritenfeld', size: 96, shape: 'craters', d: 'Krater aus dem All. Meteoreisen und Mondstein.', cost: 12000000, hp: 19, sky: ['#05060c', '#1d2340'], fog: '#151a30', tint: [0.96, 0.96, 1.04], surf: REGO, sub: REGO, subD: 3, stone: METEOR, amp: 4, cave: 0.72, deco: 'meteor', chests: 8,
     ores: [['stern', 45, 0.3, 1], ['mond', 32, 0.15, 0.9], ['meteor', 18, 0.05, 0.6], ['drache', 4, 0.02, 0.25]] },
-  { n: 'Drachenschlund', d: 'Obsidian, Lava und die Leere. Drachenglas und Ätherium.', cost: 60000000, hp: 27, sky: ['#14040c', '#5a0f2c'], fog: '#3a0a1e', tint: [1.12, 0.98, 1.08], surf: OBSID, sub: OBSID, subD: 3, stone: VOIDR, amp: 10, cave: 0.7, deco: 'obsid', chests: 9, magma: true, deep: OBSID,
+  { n: 'Drachenschlund', size: 96, shape: 'canyon', d: 'Obsidian, Lava und die Leere. Drachenglas und Ätherium.', cost: 60000000, hp: 27, sky: ['#14040c', '#5a0f2c'], fog: '#3a0a1e', tint: [1.12, 0.98, 1.08], surf: OBSID, sub: OBSID, subD: 3, stone: VOIDR, amp: 10, cave: 0.7, deco: 'obsid', chests: 9, magma: true, deep: OBSID,
     ores: [['mond', 45, 0.3, 1], ['meteor', 32, 0.15, 0.9], ['drache', 18, 0.05, 0.6], ['aether', 5, 0.02, 0.25]] },
 ];
 
@@ -442,7 +444,7 @@ export function erzbomber(fx, player) {
   if (!gl) { root.append(h('div.eb-err', { text: 'Dein Browser kann leider kein WebGL2 – Erzbomber braucht 3D-Grafik.' })); return Promise.resolve(null); }
 
   // ---------- Spielstand ----------
-  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { dmg: 0, rad: 0, mag: 0, rel: 0, bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 0, reload: 1 }, bombs: { std: 1, cluster: 0 }, sel: 'std', bag: {}, orders: [], seed: (Math.random() * 1e9) | 0, holes: [], mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
+  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { dmg: 0, rad: 0, mag: 0, rel: 0, bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 0, reload: 1 }, bombs: { std: 1, cluster: 0 }, sel: 'std', bag: {}, orders: [], mines: {}, mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
   const SKEY = player && player.id && !player.guest ? 'gErzSave_' + player.id : player && player.guest ? 'gErzSave_gast' : 'gErzSave';
   let saved = store.get(SKEY, null);
   if (!saved && SKEY !== 'gErzSave' && !(player && player.guest)) {   // alten gemeinsamen Stand übernehmen (einmal)
@@ -457,15 +459,26 @@ export function erzbomber(fx, player) {
   S.pw = Object.assign(DEF().pw, S.pw); S.pwcd = S.pwcd || {}; S.bombs = Object.assign({ std: 1 }, S.bombs);
   if (refund) S.money += refund;
   if (!BOMBK[S.sel] || !S.bombs[S.sel]) S.sel = 'std';
+  // Ab 2.86: jede Mine hat ihren eigenen gespeicherten Zustand in S.mines[i] = { seed, w, holes }.
+  // Alte Stände (S.seed/S.holes, Karte 48×48) passen nicht zur neuen Kartengröße → diese Mine startet frisch.
+  let resized = false;
+  if (S.seed !== undefined) { if ((S.holes || []).length) resized = true; delete S.seed; delete S.holes; }
+  S.mines = S.mines || {};
   const U = (k) => UPK[k].val(S.up[k] || 0);
   let mine = MINES[S.mine] || MINES[0];
 
   // ---------- Welt-Daten ----------
-  const N = W * D * H;
-  const T = new Uint8Array(N), HP = new Float32Array(N);
+  let N = 0, T = new Uint8Array(0), HP = new Float32Array(0);
   let CUT = H;   // Ebenen-Ansicht: alles oberhalb von CUT ist ausgeblendet (H = aus)
   let ORIG = null;
-  const SURF0 = new Int16Array(W * D);
+  let SURF0 = new Int16Array(0);
+  // Speicher für eine Mine der Größe size×size anlegen (nur wenn sich die Größe ändert) und Chunks neu aufbauen
+  function alloc(size) {
+    if (size === W && N) return;
+    W = D = size; NCX = NCZ = size / CS; N = W * D * H;
+    T = new Uint8Array(N); HP = new Float32Array(N); SURF0 = new Int16Array(W * D);
+    buildChunks();
+  }
   const R = { oreTotal: 1, oreLeft: 0 };
   const inb = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D;
   const getT = (x, y, z) => (inb(x, y, z) ? T[idx(x, y, z)] : 0);
@@ -475,21 +488,90 @@ export function erzbomber(fx, player) {
   const maxHP = (t) => (t === BED ? Infinity : BL[t].hp * mine.hp);
   const topAt = (x, z) => { x = Math.max(0, Math.min(W - 1, x | 0)); z = Math.max(0, Math.min(D - 1, z | 0)); for (let y = H - 1; y >= 0; y--) if (T[idx(x, y, z)]) return y; return -1; };
 
+  // Eigene Geländeform je Mine: liefert Höhe, bevorzugtes Erz-Gebiet (rich 0..1) und ggf. eigenen Oberflächen-Block
+  function shapeSetup(m, r, base) {
+    const amp = m.amp, cx = W / 2, cz = D / 2;
+    const rnd = (a, b) => a + r() * (b - a);
+    const spots = (n, pad, rmin, rmax) => Array.from({ length: n }, () => ({ x: rnd(pad, W - pad), z: rnd(pad, D - pad), r: rnd(rmin, rmax), h: r() }));
+    const dist = (x, z, p) => Math.hypot(x - p.x, z - p.z);
+    let F;
+    if (m.shape === 'dunes') {   // Dünen + Tafelberge (Abbau in den Tafelbergen)
+      const mesas = spots(3, 14, 6, 10);
+      F = (x, z, fb) => {
+        let h = base + Math.sin(x * 0.28 + z * 0.08 + fb * 2) * 2.2 + fb * amp, rich = 0.3, top = 0;
+        for (const p of mesas) { const d = dist(x, z, p); if (d < p.r) { h = base + 9 + p.h * 3; rich = 1; top = SSTONE; } else if (d < p.r + 1.6) h = Math.max(h, base + 4); }
+        return { h, rich, top };
+      };
+    } else if (m.shape === 'peaks') {   // Drei Berge + gefrorener See
+      const mts = spots(3, 14, 0, 0).map((p) => ({ ...p, hh: rnd(14, 19) })), lake = spots(1, 12, 6, 8)[0], sg = W * 0.11;
+      F = (x, z, fb) => {
+        let mt = 0; for (const p of mts) mt += p.hh * Math.exp(-(dist(x, z, p) ** 2) / (2 * sg * sg));
+        let h = base - 3 + fb * 3 + mt, top = 0;
+        if (dist(x, z, lake) < lake.r && mt < 5) { h = base - 4; top = ICE; }
+        return { h, rich: Math.min(1, 0.25 + mt / 12), top };
+      };
+      F.noDeco = (x, z) => dist(x, z, lake) < lake.r + 1;
+    } else if (m.shape === 'crater') {   // Vulkan mit Lavasee in der Mitte, Erze rund um den Kraterrand
+      F = (x, z, fb) => {
+        const d = Math.hypot(x - cx, z - cz), rim = 16 * Math.exp(-(((d - W * 0.24) / (W * 0.09)) ** 2));
+        let h = base - 3 + fb * 2 + rim, top = 0;
+        if (d < W * 0.15) { h = base - 7 + fb; top = d < W * 0.1 ? MAGMA : 0; }
+        return { h, rich: Math.exp(-(((d - W * 0.22) / (W * 0.12)) ** 2)), top };
+      };
+      F.noDeco = (x, z) => Math.hypot(x - cx, z - cz) < W * 0.17;
+    } else if (m.shape === 'spires') {   // Flaches Kristallfeld mit hohen Felsnadeln
+      const sp = spots(Math.round(W * D / 380), 6, 1.6, 3.2).map((p) => ({ ...p, hh: rnd(8, 17) }));
+      F = (x, z, fb) => {
+        let h = base - 4 + fb * amp * 0.6, rich = 0.35;
+        for (const p of sp) { const d = dist(x, z, p); if (d < p.r) h += p.hh * (1 - (d / p.r) ** 4 * 0.3); if (d < p.r + 5) rich = 1; }
+        return { h, rich };
+      };
+    } else if (m.shape === 'terraces') {   // Stufen-Terrassen
+      F = (x, z, fb) => { const v = base + fb * amp * 1.8; return { h: Math.round(v / 3) * 3 + 1, rich: 0.35 + 0.65 * Math.max(0, fb) }; };
+    } else if (m.shape === 'craters') {   // Große Einschlagkrater, Erze darunter
+      const cr = spots(Math.round(W * D / 1100), 12, 6, 12).map((p) => ({ ...p, dd: rnd(5, 9) }));
+      F = (x, z, fb) => {
+        let h = base - 1 + fb * 2, rich = 0.3;
+        for (const p of cr) { const d = dist(x, z, p); if (d < p.r) { h -= p.dd * (1 - (d / p.r) ** 2); rich = 1; } else if (d < p.r + 2) h += 1.5; }
+        return { h, rich };
+      };
+    } else if (m.shape === 'canyon') {   // Hochebene mit tiefer Schlucht und Lavafluss
+      const off = rnd(-W * 0.1, W * 0.1);
+      F = (x, z, fb) => {
+        const u = (x - z) / Math.SQRT2 + Math.sin((x + z) * 0.07) * 6 - off, d = Math.abs(u);
+        if (d < 7) return { h: base - 12 + d * 1.6, rich: 1, top: d < 2 ? MAGMA : 0 };
+        return { h: base + 5 + fb * 2, rich: d < 12 ? 1 : 0.3 };
+      };
+      F.noDeco = (x, z) => Math.abs((x - z) / Math.SQRT2 + Math.sin((x + z) * 0.07) * 6 - off) < 9;
+    } else {   // 'hills': Hügel mit Flusstal (Abbau im Tal)
+      const ph = rnd(0, 6);
+      F = (x, z, fb) => {
+        const zr = cz + Math.sin(x * 0.09 + ph) * D * 0.2, d = Math.abs(z - zr);
+        let h = base + 2 + fb * amp * 1.4; if (d < 7) h -= (7 - d) * 1.1;
+        return { h, rich: d < 10 ? 1 : 0.4 };
+      };
+    }
+    return F;
+  }
   function generate(seed) {
     T.fill(0);
     const r = rng(seed), m = mine, s = seed & 0xffff;
     const hgt = new Int16Array(W * D);
-    const base = Math.round(H * 0.66);
+    const base = Math.round(H * 0.62);
+    const F = shapeSetup(m, r, base);
+    const rich = new Float32Array(W * D);   // 0..1: wo die Erz-Adern bevorzugt liegen (eigene Abbaugebiete je Karte)
     for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
       let n = 0, a = 1, f = 0.045, t = 0;
       for (let o = 0; o < 4; o++) { n += (noise3(x * f, 0.5, z * f, s + o * 17) - 0.5) * a; t += a; a *= 0.5; f *= 2; }
-      const hv = Math.max(8, Math.min(H - 10, Math.round(base + (n / t) * 2 * m.amp * 1.4)));
+      const sh = F(x, z, (n / t) * 2);
+      rich[x + z * W] = sh.rich;
+      const hv = Math.max(8, Math.min(H - 8, Math.round(sh.h)));
       hgt[x + z * W] = hv; SURF0[x + z * W] = hv;
       for (let y = 0; y <= hv; y++) {
         let b;
         const dep = hv - y;
         if (y === 0 || (y === 1 && hsh(x, y, z, s) < 0.6)) b = BED;
-        else if (dep === 0) b = m.surf;
+        else if (dep === 0) b = sh.top || m.surf;
         else if (dep <= m.subD) b = m.sub;
         else if (y < H * 0.3) b = m.deep || DEEP;
         else b = m.stone;
@@ -513,12 +595,14 @@ export function erzbomber(fx, player) {
       const i = idx(x, y, z); if (T[i] !== STONE) continue;
       if (noise3(x * 0.12, y * 0.12, z * 0.12, s + 66) > 0.77) T[i] = ICE;
     }
+    const AREA = (W * D) / (48 * 48);
     // Erz-Adern
     const host = (t) => t === m.stone || t === DEEP || t === m.sub || t === MAGMA || t === ICE || t === BASALT || t === VOIDR || t === (m.deep || DEEP);
     for (const [k, nv, t0, t1] of m.ores) {
       const o = OREK[k], len = o.v > 80 ? 3 : o.v > 20 ? 4 : 6;
-      for (let v = 0; v < Math.round(nv * 1.1); v++) {
+      for (let v = 0; v < Math.round(nv * 1.1 * AREA); v++) {
         let x = 1 + ((r() * (W - 2)) | 0), z = 1 + ((r() * (D - 2)) | 0);
+        for (let tr = 0; tr < 6 && r() > 0.3 + 0.7 * rich[x + z * W]; tr++) { x = 1 + ((r() * (W - 2)) | 0); z = 1 + ((r() * (D - 2)) | 0); }
         const hv = hgt[x + z * W], t = t0 + r() * (t1 - t0);
         let y = Math.round(hv - 2 - (1 - t) * (hv - 6) * 0.8);   // t=1 knapp unter der Oberfläche, t=0 tief
         const n = len + ((r() * len) | 0);
@@ -533,7 +617,7 @@ export function erzbomber(fx, player) {
     // Flache Erz-Nester 1–4 Blöcke unter der Oberfläche (die zwei billigsten Erze der Mine) – schneller Erfolg am Anfang
     {
       const cheap = m.ores.slice(0, 2).map((q) => OREK[q[0]]);
-      for (let v = 0; v < 75; v++) {
+      for (let v = 0; v < Math.round(75 * AREA); v++) {
         const o = cheap[v % 3 === 2 ? 1 : 0];
         let x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0);
         let y = hgt[x + z * W] - 1 - (r() < 0.6 ? 0 : 1);
@@ -547,16 +631,16 @@ export function erzbomber(fx, player) {
       }
     }
     // Schatztruhen
-    for (let c = 0, tries = 0; c < m.chests && tries < 400; tries++) {
+    for (let c = 0, tries = 0; c < Math.round(m.chests * AREA) && tries < 900; tries++) {
       const x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0), hv = hgt[x + z * W];
       const y = 3 + ((r() * Math.max(1, hv - 12)) | 0);
       const i = idx(x, y, z); if (host(T[i])) { T[i] = CHEST; c++; }
     }
     // Deko oben drauf
     const nDeco = m.deco === 'tree' ? 14 : m.deco === 'pine' ? 16 : m.deco === 'cactus' ? 12 : m.deco === 'spike' ? 14 : m.deco === 'mush' ? 13 : m.deco === 'meteor' ? 9 : m.deco === 'obsid' ? 16 : 18;
-    for (let c = 0; c < nDeco; c++) {
+    for (let c = 0; c < Math.round(nDeco * AREA); c++) {
       const x = 2 + ((r() * (W - 4)) | 0), z = 2 + ((r() * (D - 4)) | 0), y = hgt[x + z * W] + 1;
-      if (y > H - 9 || T[idx(x, y - 1, z)] !== m.surf) continue;
+      if (y > H - 9 || T[idx(x, y - 1, z)] !== m.surf || F.noDeco && F.noDeco(x, z)) continue;
       const put = (a, b, cc, t) => { if (inb(a, b, cc) && !T[idx(a, b, cc)]) T[idx(a, b, cc)] = t; };
       if (m.deco === 'tree') {
         const th = 3 + ((r() * 2) | 0);
@@ -595,26 +679,42 @@ export function erzbomber(fx, player) {
         if (r() < 0.6) put(x + 1, y, z, CRYSTAL);
       }
     }
+    if (F.post) F.post(hgt);
     ORIG = T.slice();
   }
   function countOres() { let n = 0; for (let i = 0; i < N; i++) if (BL[T[i]] && BL[T[i]].ore) n++; return n; }
+  // Weggesprengte Blöcke als Läufe [Abstand zum letzten Lauf, Länge] in Basis 36 – kompakt auch bei großen Karten
   function holesEncode() {
-    const out = []; let i = 0;
-    while (i < N) { if (ORIG[i] && !T[i]) { const s = i; while (i < N && ORIG[i] && !T[i]) i++; out.push(s, i - s); } else i++; }
-    return out;
+    const out = []; let i = 0, last = 0;
+    while (i < N) { if (ORIG[i] && !T[i]) { const s0 = i; while (i < N && ORIG[i] && !T[i]) i++; out.push((s0 - last).toString(36), (i - s0).toString(36)); last = i; } else i++; }
+    return out.join(',');
   }
+  function holesApply(str) {
+    if (!str) return;
+    const a = typeof str === 'string' ? str.split(',').map((q) => parseInt(q, 36)) : str;
+    let pos = 0;
+    for (let k = 0; k + 1 < a.length; k += 2) { const st = pos + a[k], e = st + a[k + 1]; for (let i = st; i < e && i < N; i++) T[i] = 0; pos = e; }
+  }
+  const mineState = (i) => {
+    const m = MINES[i]; let st = S.mines[i];
+    if (!st || st.w !== m.size) st = S.mines[i] = { seed: (Math.random() * 1e9) | 0, w: m.size, holes: '' };
+    return st;
+  };
+  function saveMineState() { if (ORIG && S.mines[S.mine]) S.mines[S.mine].holes = holesEncode(); }
   function loadMine(fresh) {
     mine = MINES[S.mine] || MINES[0];
-    generate(S.seed);
+    const st = mineState(S.mine);
+    alloc(mine.size);
+    generate(st.seed);
     let tot = 0; for (let i = 0; i < N; i++) if (BL[ORIG[i]] && BL[ORIG[i]].ore) tot++;
     R.oreTotal = Math.max(1, tot);
-    if (!fresh && Array.isArray(S.holes)) for (let k = 0; k + 1 < S.holes.length; k += 2) for (let i = S.holes[k], e = i + S.holes[k + 1]; i < e && i < N; i++) T[i] = 0;
+    holesApply(st.holes);
     for (let i = 0; i < N; i++) HP[i] = T[i] ? maxHP(T[i]) : 0;
     R.oreLeft = countOres(); R.emptyWarn = false;
     root.style.background = `linear-gradient(180deg, ${mine.sky[0]}, ${mine.sky[1]})`;
     for (const c of chunks) c.dirty = true;
     if (!S.orders || !S.orders.length || fresh) S.orders = [newOrder(), newOrder(), newOrder()];
-    CUT = H; R.li = 0; camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10; CT.home = camT.slice(); CT.t = camT.slice(); makeLevels(); if (ui.level) ui.level();
+    CUT = H; R.li = 0; camT[0] = W / 2; camT[2] = D / 2; camT[1] = avgTop() - 10; CT.home = camT.slice(); CT.t = camT.slice(); CT.dist = cam.dist = defDist(); R.oreTotal0 = R.oreTotal; makeLevels(); if (ui.level) ui.level();
   }
   const avgTop = () => { let s = 0; for (let i = 0; i < W * D; i++) s += SURF0[i]; return s / (W * D) - 2; };
 
@@ -630,8 +730,12 @@ export function erzbomber(fx, player) {
 
   // ---------- GL ----------
   const PC = prog(gl, VS_C, FS_C), PI = prog(gl, VS_I, FS_I);
-  const chunks = [];
-  for (let cy = 0; cy < NCY; cy++) for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) chunks.push({ cx, cy, cz, vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), n: 0, dirty: true });
+  let chunks = [];
+  function buildChunks() {
+    for (const c of chunks) { gl.deleteVertexArray(c.vao); gl.deleteBuffer(c.vb); gl.deleteBuffer(c.ib); }
+    chunks = [];
+    for (let cy = 0; cy < NCY; cy++) for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) chunks.push({ cx, cy, cz, vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), n: 0, dirty: true });
+  }
   const chunkAt = (x, y, z) => chunks[((y / CS) | 0) * NCX * NCZ + ((z / CS) | 0) * NCX + ((x / CS) | 0)];
   function markDirty(x, y, z) {
     const c = chunkAt(x, y, z); if (c) c.dirty = true;
@@ -779,7 +883,8 @@ export function erzbomber(fx, player) {
   const camT = [W / 2, 40, D / 2];
   const cam = { yaw: 0.8, pitch: 0.82, dist: 80, eye: [0, 0, 0], vp: null, fov: 0.78 };
   const CT = { yaw: 0.8, pitch: 0.82, dist: 80, t: [W / 2, 40, D / 2], vy: 0, home: null };   // Ziele, zu denen die Kamera weich gleitet
-  const PMIN = 0.42, PMAX = 1.36, DMIN = 18, DMAX = 140;
+  const PMIN = 0.42, PMAX = 1.36, DMIN = 18; let DMAX = 140;
+  const defDist = () => { DMAX = W * 2.7; return 22 + W * 1.25; };
   // Ebenen: 0 = Oberfläche, dann alle 4 Blöcke tiefer
   R.levels = [H]; R.li = 0;
   function makeLevels() { R.surf = Math.round(avgTop() + 10); R.levels = [H]; for (let y = Math.floor(avgTop() + 10) - 4; y >= 6; y -= 4) R.levels.push(y); }
@@ -794,7 +899,7 @@ export function erzbomber(fx, player) {
     if (ui.level) ui.level();
     if (!quiet) { sTone(i ? 420 - i * 12 : 620, 0.08, 'triangle', 0.07); toast(i ? `Ebene −${R.surf - CUT}: Bomben fallen direkt auf diese Ebene` : 'Zurück an der Oberfläche', 'layers'); }
   }
-  function camReset() { CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = 80; CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
+  function camReset() { CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
   function camStep(dt) {
     if (CT.vy) { CT.yaw += CT.vy * dt; CT.vy *= Math.exp(-dt * 4.5); if (Math.abs(CT.vy) < 0.02) CT.vy = 0; }
     const k = 1 - Math.exp(-dt * 13);
@@ -1479,8 +1584,8 @@ export function erzbomber(fx, player) {
     return [['coin', '#ffc93d', 'Insgesamt verdient', fmtN(S.earned)], ['blast', '#ff5a3c', 'Bomben geworfen', fmtN(st.bombs)], ['stack', '#9fb0c4', 'Blöcke gesprengt', fmtN(st.blocks)], ['gem', '#2ee68a', 'Erze gesammelt', fmtN(st.ores)], ['chain', '#a66bff', 'Bomben im Arsenal', `${BOMBS.filter((b) => S.bombs[b.k]).length} / ${BOMBS.length}`], ['pick', '#4fb3ff', 'Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]]
       .map(([i, c, a, b]) => card(c, [head(ic(i), c, b, a, true)], '.eb-stat'));
   }
-  function switchMine(i) { save(); S.mine = i; S.seed = (Math.random() * 1e9) | 0; S.holes = []; R.bombs = []; R.parts = []; R.burns = []; R.radar = 0; loadMine(true); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
-  function refill() { S.seed = (Math.random() * 1e9) | 0; S.holes = []; R.bombs = []; R.burns = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
+  function switchMine(i) { saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
+  function refill() { S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast('Frische Insel – neue Erze warten!', 'gem'); ui.prog(); save(); }
   function showHelp(first) {
     overlay('So geht Erzbomber', (body) => {
       const row = (icEl, ...t) => h('div.eb-hrow', null, h('span.ic', null, icEl), h('div', null, ...t));
@@ -1499,7 +1604,7 @@ export function erzbomber(fx, player) {
 
   // ---------- Speichern ----------
   function save() {
-    S.holes = holesEncode();
+    saveMineState();
     store.set(SKEY, S);
     if (S.earned > store.get('gErzBest', 0)) store.set('gErzBest', Math.floor(S.earned));
   }
@@ -1690,12 +1795,13 @@ export function erzbomber(fx, player) {
   // ---------- Start ----------
   loadMine(fresh0);
   ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot();
+  if (resized) setTimeout(() => toast('Die Minen sind jetzt größer – deine Insel wurde neu erschaffen. Ab jetzt bleibt jede Mine dauerhaft gespeichert.', 'gem'), 600);
   if (refund) setTimeout(() => toast(`Alte Spezial-Bomben erstattet: +${fmtN(refund)} Münzen – neue gibt es im Arsenal!`, 'bag'), 400);
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { pwLeft, S, R, T, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
