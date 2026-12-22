@@ -1,6 +1,7 @@
 // Games: Spieler, Duelle (Tic-Tac-Toe, Windflug, Papierflieger) und Turnier „jeder gegen jeden“.
 import { frageGeraet } from './geraet.js';
 import { isJoel, openJoel } from './joel.js';
+import { openGrubenfest } from './grubenfest.js';
 import { M, gameLang, switchLang } from './gamelang.js';
 import { $, h, icon, sheet, menu, toast, confirmSheet } from './ui.js';
 import { enhanceGames, whoPlays } from './nav.js';
@@ -157,6 +158,10 @@ export async function renderGames(ctx) {
     h('button.btn.primary', { text: 'Neues Turnier', on: { click: async () => { if (await newTournament()) again(); } } })));
 
   // Papierpanzer: großer eigener Bereich
+  view.append(h('h2.section', { text: 'Grubenfest', 'data-min': '1', 'data-max': '6' }), h('div.ghero', null,
+    h('span.gheroic', null, icon('dice')),
+    h('div.gherotx', null, h('b', { text: 'Grubenfest' }), h('small', { text: M('Spieleabend mit 17 Spielen: Brettspiel, Königsweg, Casino, Turnier') })),
+    h('button.btn.primary', { text: M('Öffnen'), on: { click: () => openGrubenfest() } })));
   view.append(h('h2.section', { text: 'Pixel Panzer', 'data-min': '1', 'data-max': '8' }), h('div.ghero.tkhero', null,
     h('span.gheroic', null, icon('tank')),
     h('div.gherotx', null, h('b', { text: 'Pixel-Panzer-Arena' }), h('small', { text: '12 Modi, 12 Karten mit Wetter, 36 Waffen, bis zu 8 Panzer. Liga mit Tabelle und Rangverlauf, Garage mit Upgrades. Neu: Kartenkrieg in Echtzeit mit 100 Karten.' })),
