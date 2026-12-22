@@ -54,7 +54,7 @@ export function createLife(X) {
   // ---- Figuren ----
   const WORKER = { body: 'p_torso_broad', hair: null, hat: 'p_helm', acc: ['p_weste'], bag: false, w: 1.06 };
   function makePed(role, i) {
-    const p = X.newLook(); Object.assign(p, { role, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
+    const p = X.newLook(); Object.assign(p, { role, lat: 0.2 + Math.random() * 0.5, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
     p.gait = role === 'old' ? 0.6 : role === 'jog' ? 1.05 : 0.75 + Math.random() * 0.5; p.subT = 4 + Math.random() * 25; if (role === 'std') p.sp = 0.95 + Math.random() * 0.95;   // jeder geht anders
     if (role === 'work') { Object.assign(p, WORKER); p.temp = 2; p.tint[0] = [0.35, 0.42, 0.55]; const s = CITY.poi.site; if (s.length) p.s = s[0].s + (i % 3 - 1) * 3; }
     if (role === 'jog') { p.sp = 3.1; if (i % 2) p.o = 1004 + i % 4; p.bag = false; p.acc = []; p.temp = 2; }
