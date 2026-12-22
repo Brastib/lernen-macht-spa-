@@ -3591,10 +3591,9 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   }
   const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
   function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
-    if (!(R.radar > 0 && gl.isEnabled(gl.BLEND))) {   // Schatten in Sonnenrichtung (Beine, Körper, Kopf); auf der Straße steht die Figur tiefer als auf dem Gehweg
+    // Schatten der Menschen: raus bis zum Tag-Nacht-Zyklus (Code dafür in PR 243)
+    {
       const gt = CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12);
-      const f = Math.hypot(sun[0], sun[2]) || 1, dx = -sun[0] / f, dz = -sun[2] / f, L = Math.min(1.1, f / Math.max(0.3, sun[1])), a = Math.atan2(dx, dz), low = p.re && p.re.k === 'duck' ? 0.6 : p.pose === 'sit' ? 0.75 : 1;
-      for (const [h0, h1, w] of [[0, 0.88, 0.42], [0.85, 1.58, 0.72], [1.55, 2.12, 0.6]]) { const m = (h0 + h1) / 2 * L * k.h * low, len = (h1 - h0) * L * k.h * low + 0.16; cityPart('shadow', m4.mul(m4.mul(m4.tr(p.x + dx * m, CITY.G + p.gy + 0.02 + h0 * 0.002, p.z + dz * m), m4.ry(a)), m4.sc(w * k.w, 1, len))); }
     }
     const po = p.re ? p.re.k : p.pose, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6), S1 = Math.sin;
     let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null;   // Haltung: Beine, Arme (links/rechts), Kopf
@@ -3630,7 +3629,6 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     bau: { body: 'p_torso_broad', hair: 'p_hair_bun', hat: 'p_helm', acc: ['p_weste', 'p_klemm'], h: 0.98, w: 1.04, tint: [[0.9, 0.88, 0.8], [0.22, 0.26, 0.36], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] },
     fin: { body: 'p_torso_slim', hair: 'p_hair_short', acc: ['p_glasses', 'p_koffer'], h: 1.06, w: 0.92, tint: [[0.3, 0.36, 0.48], [0.22, 0.26, 0.36], [0.95, 0.82, 0.7], [0.62, 0.64, 0.68]] } };
   function drawDog(g) {
-    cityPart('shadow', m4.mul(m4.tr(g.x, CITY.G + 0.12, g.z), m4.sc(0.5, 1, 0.8)));
     cityPart(Math.sin(g.ph) > 0 && g.v > 0.4 ? 'hund2' : 'hund1', m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + Math.abs(Math.sin(g.hop * 9)) * 0.3 * g.hop, g.z), m4.ry(g.yaw)), m4.sc(0.95, 0.95, 0.95)), new Float32Array(g.tint.flat()));
   }
   function cityDraw(fc, fogR) {
