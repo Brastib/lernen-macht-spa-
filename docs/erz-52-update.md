@@ -49,3 +49,8 @@
 - Hund in Teilen (hund_k/kopf/bein/rute, `g.si` = sitzt), Leine endet an `p.hand`. Autofederung `c.KM` (Glas nutzt dieselbe Matrix). Brunnen `CITY.brunnen`. Panzer-Übung `granaten` in erzbasis.js.
 - Überschneidungen: `wald()` prüft Bäume, `dinge` in `trennen` lässt Leute um Laternen/Ampeln ausweichen.
 - Rock: `rock54()` = Vorderbahn p_rock_v, Rückenbahn p_rock_h, Unterrock p_rock (weit weg nur dieser); Winkel p.rv/p.rh folgen den Beinen.
+
+## 5.5 Tierwelt (22.12.2026, 12:54)
+- `js/erztiere.js` (`createTiere`): Weiden (`feld`, k = kuh/schaf/pferd; Handy ohne Pferde), Rehe auf der Lichtung `rotte`, Bauern/Gäste als betrieb-Akteure (role bauer/besuch), Katzen/Ratten auf dem Rasenstreifen (`ort`, `stadtFrei`), Falter an `blumen`. `schreck(x,z,r)` kommt aus cityAlarm.
+- Modelle: `tiere55()` in city_voxel.py; je Tier _k/_h/_b/_s und _f (alles in einem, für die Ferne). Maße in `ART` müssen dazu passen.
+- Neue Haltungen: putzt, lockt, hockt, giesst; Gegenstände p.eimer, p.buerste. Sprechblasenhöhe `p.bh`.

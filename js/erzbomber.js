@@ -15,6 +15,7 @@ import { grasProg, grasBau } from './erzgras.js';
 import { createSturz, STURZ0 } from './erzsturz.js';
 import { createAlltag } from './erzalltag.js';
 import { createBasis } from './erzbasis.js';
+import { createTiere } from './erztiere.js';
 import { createBaustelle } from './erzbaustelle.js';
 import { createLed } from './erzled.js';
 import { gebirge } from './erzberge.js';
@@ -176,6 +177,11 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'tiere-550', ver: '5.5', title: $t('TIERE ÜBERALL'), sub: $t('Weiden, Rehe, Katzen und Schmetterlinge'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Vor der Stadt gibt es jetzt Weiden mit Kühen, Schafen und Pferden. Bauern bringen Heu und Wasser, streicheln und bürsten die Tiere. Am Waldrand leben Rehe.') },
+    items: [
+      { ic: 'find', n: $t('Katze gegen Ratte'), d: $t('Ratten huschen an den Häusern entlang, Katzen schleichen sich an und jagen sie. Manchmal erwischen sie eine, manchmal nicht.') },
+      { ic: 'gem', n: $t('Schmetterlinge'), d: $t('Bunte Schmetterlinge flattern tagsüber von Blume zu Blume.') },
+      { ic: 'user', n: $t('Alle reagieren aufeinander'), d: $t('Leute streicheln Katzen, erschrecken vor Ratten und locken Tiere an den Zaun. Hunde bellen Katzen an, und bei großen Explosionen oder dem Hubschrauber laufen die Tiere weg.') }] },
   { id: 'reden-540', ver: '5.4', title: $t('LEUTE, DIE REDEN'), sub: $t('Gespräche, Bewegungen und viele Fehler'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Die Leute begrüßen sich, reden abwechselnd, hören zu, nicken und lachen. Es gibt viele neue Gespräche und kleine Geschichten, die beim nächsten Mal weitergehen.') },
     items: [
       { ic: 'user', n: $t('Gespräche starten immer'), d: $t('Will jemand mit dir reden, kannst du ihn jetzt im Shop unter „Aufgaben“ sofort hereinrufen. Vorher blieb der Knopf manchmal gesperrt.') },
@@ -3559,7 +3565,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     };
     const postOf = (x, y, z) => ({ k: 'lamp', x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3, y0: y, y1: y + 6 });
     // 5.4: Bäume im Umland stehen nie in Häusern, Windrädern, im Tunnelberg oder ineinander
-    const wald = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => { const f = footOf(k, x, y, z, yaw, sx, sy, sz), e = Math.min(f.x1 - f.x0, f.z1 - f.z0) * 0.16; if (CITY.foot.some((g) => /^(tree|bush|fern_|turbine|tunnel|site|b_|f_|huegel)/.test(g.k) && f.x0 + e < g.x1 && f.x1 - e > g.x0 && f.z0 + e < g.z1 && f.z1 - e > g.z0)) return false; place(k, x, y, z, yaw, sx, sy, sz); return true; };
+    const wald = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => { const f = footOf(k, x, y, z, yaw, sx, sy, sz), e = Math.min(f.x1 - f.x0, f.z1 - f.z0) * 0.16; if (CITY.foot.some((g) => /^(tree|bush|fern_|turbine|tunnel|site|b_|f_|huegel|weide)/.test(g.k) && f.x0 + e < g.x1 && f.x1 - e > g.x0 && f.z0 + e < g.z1 && f.z1 - e > g.z0)) return false; place(k, x, y, z, yaw, sx, sy, sz); return true; };
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
       if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
       if (isPlant(k)) { yaw = Math.round(yaw / 1.5708) * 1.5708; sx = sy = sz = 1; }   // Pflanzen: nur Vierteldrehungen, Größe über eigene Modelle
@@ -3651,7 +3657,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     }
     // Erdreich unter der Stadt: wer an den Rand oder tief sprengt, sieht Erde und Fels statt ins Leere
     ring(0, 300, -2, [104, 100, 96], Math.max(1, gy - 6 + 2)); ring(0, 300, gy - 6, [128, 92, 62], 5.4);
-    CITY.lamps = []; CITY.berg = []; CITY.brunnen = []; baustelle.weg(); basis.bau({ place, quad, gy });
+    CITY.lamps = []; CITY.berg = []; CITY.brunnen = []; baustelle.weg(); basis.bau({ place, quad, gy }); tiere.bau({ place, quad, gy });
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
     {   // Bahnstrecke am Stadtrand: Damm, Schwellen, Gleise, Bahnsteig und zwei Tunnel (4.0)
@@ -3898,6 +3904,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     pend: storyPend, save: () => save(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, besuch: () => (VIS.cur ? VIS.cur.who : VIS.q.length ? VIS.q[0].who : null), gift, toast: (...a) => toast(...a), setGfx: (v) => setGfx(v), titel, rebuild: () => { if (CITY.ok) cityBuild(); }, follow, folgt: (o) => R.fol === o, lookEnd: () => lookEnd(), sTone, part });
   const baustelle = createBaustelle({ CITY, R, S, MOBILE, betrieb, $t, say: (...a) => life.say(...a), DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a) });
   const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, ton: (...a) => sTone(...a) });
+  const tiere = createTiere({ CITY, R, MOBILE, betrieb, life, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, sicht: (d) => sicht(d), heli: () => basis.heli });
   const alltag = createAlltag({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
@@ -3909,7 +3916,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
     if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start();
+    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start();
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
@@ -3918,7 +3925,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); alltag.trennen(dt); life.redeSim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3932,7 +3939,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     }
     CITY.walk = CITY.walk.filter((w) => !w.done); alltag.bewegung(dt);
   }
-  function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) life.alarm(cx, cz, r, src); }
+  function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) { life.alarm(cx, cz, r, src); tiere.schreck(cx, cz, r); } }
   // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
   function storyPath(fromCorner, who) {
     const L = ringLen(12.5), dz = CITY.door, path = [], sd = ringS(12.5, dz[0], dz[1]), of = CITY.off && CITY.off[who];
@@ -4029,6 +4036,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'liegestuetz') { const u = 0.5 + 0.5 * S1(t * 3.6); dy = 0.1 + u * 0.2; a1 = a2 = -1.42 - (1 - u) * 0.25; tilt = -0.55; }
     else if (po === 'kniebeuge') { const u = 0.5 - 0.5 * Math.cos(t * 3.2); l1 = l2 = -1.35 * u; a1 = a2 = -0.3 - 1.25 * u; lean = 0.42 * u; tilt = -0.2 * u; }
     else if (po === 'schaufel') { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); lean = 0.28 + e * 0.38; a1 = -0.95 - e * 0.15; a2 = -0.6 + e * 0.1; tilt = 0.25; l1 = -0.35; l2 = 0.28; look2 = q > 0.55 && q < 0.85 ? 0.25 : 0; }
+    else if (po === 'putzt') { a2 = -1.2 + S1(t * 4) * 0.28; lean = 0.12; tilt = 0.12; }
+    else if (po === 'lockt') { a2 = -1.4 + S1(t * 2.4) * 0.07; lean = 0.14; }
+    else if (po === 'hockt') { l1 = -1.75; l2 = -1.5; a2 = -0.95 + S1(t * 4.4) * 0.2; a1 = -0.55; lean = 0.42; tilt = 0.2; }
+    else if (po === 'giesst') { a1 = -1.15; a2 = -0.95; lean = 0.25; tilt = 0.25; }
     else if (po === 'talkfrag') { a1 = -0.72 + S1(t * 2.1) * 0.12; a2 = -0.78 + S1(t * 2.6 + 1) * 0.14; tilt = -0.06; }
     else if (po === 'talkruf') { a2 = -1.75 + S1(t * 7.5) * 0.28; a1 = -0.5 + S1(t * 3.2) * 0.25; lean = 0.09; tilt = -0.08; }
     else if (po === 'hoert') { tilt = 0.05 + Math.pow(Math.max(0, S1(t * 1.9 + p.lat * 7)), 6) * 0.3; if (p.lat > 0.42) a1 = a2 = -0.8; else { a1 = 0.06; a2 = -0.05; } }
@@ -4071,8 +4082,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (geht && lauf) { const v = lauf * 0.2; l1 -= v; l2 -= v; if (!vollA && a1 === -sw) { a1 = -sw * (1 + lauf * 0.5) - lauf * 0.15; a2 = sw * (1 + lauf * 0.5) - lauf * 0.15; } }
     if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (vv > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (0.03 + lauf * 0.13); tilt -= amp * 0.02 * S1(p.ph * 2); } }
     let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l2 < -0.5 ? -l2 : 0;
-    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel' || po === 'schaufel') { k1 = 0.45; k2 = 0.15; } else if (po === 'schuh') { k1 = 1.5; k2 = 1.35; } else if (po === 'kniebeuge') { k1 = k2 = -l1 * 1.72; } else if (po === 'liegestuetz') k1 = k2 = 0.05;
-    if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt', 'schuh', 'kniebeuge', 'schaufel'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
+    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel' || po === 'schaufel') { k1 = 0.45; k2 = 0.15; } else if (po === 'schuh') { k1 = 1.5; k2 = 1.35; } else if (po === 'hockt') { k1 = 2.25; k2 = 2.1; } else if (po === 'kniebeuge') { k1 = k2 = -l1 * 1.72; } else if (po === 'liegestuetz') k1 = k2 = 0.05;
+    if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt', 'schuh', 'hockt', 'kniebeuge', 'schaufel'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
     const dreh = geht && !p.veh ? -sw * 0.32 : !po && !p.veh && !p.carry ? S1(t * 0.55 + p.lat * 9) * 0.07 : 0;   // Oberkörper dreht gegen die Beine, im Stehen verlagert sich das Gewicht
     let e1 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.5 : po === 'talkfrag' ? -0.95 : po === 'talkruf' ? -0.5 : po === 'hoert' ? (p.lat > 0.42 ? -1.35 : -0.1) : po === 'lacht' ? -1.1 : po === 'winkt' ? -0.1 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.45 : po === 'kratz' ? -1.45 + S1(t * 15) * 0.16 : po === 'gaehn' ? -1.75 : po === 'talkfrag' ? -1.0 : po === 'talkruf' ? -0.55 : po === 'hoert' ? (p.lat > 0.42 ? -1.25 : -0.1) : po === 'lacht' ? -1.0 : po === 'winkt' ? -0.35 + S1(t * 11) * 0.45 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
     if (!po && !sb && vv < 0.1) dy += S1(t * 1.7 + p.lat * 5) * 0.006;   // atmen
@@ -4149,6 +4160,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (p.fern) cityPart('p_fernglas', head); if (p.megafon) { if (po === 'mega') { const M = m4.mul(head, m4.mul(m4.tr(0, 0.1, 0.29), m4.sc(0.8, 0.8, 0.8))); cityPart('p_megafon', M); if (!FLAT) for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; cityPart('p_schall', m4.mul(M, m4.mul(m4.tr(0, 0, 0.95 + u * 1.5), m4.sc(0.35 + u * 0.75, 0.35 + u * 0.75, Math.max(0.05, 1 - u))))); } } else cityPart('p_megafon', m4.mul(auf(2, a2 * 0.3 - lean), m4.mul(m4.mul(m4.rx(1.15), m4.sc(0.68, 0.68, 0.68)), m4.tr(0, 0.2, -0.22)))); } if (p.lampe && !p.megafon) cityPart('p_lampe', HA2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
     if (p.knueppel) cityPart('p_knueppel', m4.mul(gel && Math.abs(e2) > 0.04 ? m4.mul(A2, m4.mul(m4.tr(0, -0.25, 0), m4.rx(e2))) : A2, m4.mul(m4.tr(0.03, gel && Math.abs(e2) > 0.04 ? -0.27 : -0.52, 0.02), m4.rx(po === 'knueppel' ? -1.0 : -0.5))));
     if (p.carry) cityPart(p.carry, m4.mul(top, m4.tr(0, p.carry.startsWith('p_tablett') ? 1.13 : 1.04, 0.46)));
+    if (p.eimer) cityPart('p_eimer', m4.mul(auf(1, po === 'giesst' ? 1.1 + S1(t * 3) * 0.1 : a1 * 0.3 - lean), m4.tr(0, 0.02, 0))); if (p.buerste) cityPart('p_buerste', HA2);
     if (p.dog) p.hand = [H2[12], H2[13] - 0.04, H2[14]];
     if (k.bag) { const hoch = Math.min(1, Math.max(0, (Math.abs(a1 + e1) - 0.75) * 2.5)); cityPart('p_bag', m4.mul(hoch > 0.5 ? m4.mul(U1, m4.mul(m4.tr(0.031, -0.06, -0.031), m4.mul(m4.rx(-(a1 + e1)), m4.ry(-n1)))) : auf(1, a1 * 0.3 - lean), m4.tr(0, 0.6, 0))); }   // hängt in der Hand; braucht man die Hand, rutscht die Tasche in die Armbeuge
     if (k.box) cityPart('p_box', m4.mul(top, m4.tr(0, 1.04, 0.47)));
@@ -4182,6 +4194,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
     for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && (!p.plat || p.role === 'spion' && p.gy > -0.05 && p.gy < 0.05) && near(p)) drawPerson(p, p);
+    tiere.draw({ cityPart, m4, box }, true);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
@@ -4307,7 +4320,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       }
     }
     { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
-      alltag.draw(Q); basis.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
+      alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
@@ -4342,7 +4355,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { baustelle, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

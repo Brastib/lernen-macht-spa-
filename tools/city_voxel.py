@@ -2085,6 +2085,121 @@ def rock54():
   teil('p_rock_v', 0, 1); teil('p_rock_h', 0, -1); teil('p_rock', 1, 0)
 rock54()
 
+# ---------- 5.5: Tierwelt (Rumpf _k, Kopf _h mit Gelenk, Bein _b, Schwanz _s; _f = alles in einem für die Ferne) ----------
+def tiere55():
+  def rund(b, x0, y0, z0, x1, y1, z1, c, r=1):   # Quader mit gebrochenen Kanten
+    b(x0 + r, y0, z0 + r, x1 - r, y1, z1 - r, c); b(x0, y0 + r, z0 + r, x1, y1 - r, z1 - r, c); b(x0 + r, y0 + r, z0, x1 - r, y1 - r, z1, c)
+  def tier(name, U, rumpf, kopf, kp, bein, beine, bh, rute, rp):
+    B = 22
+    PX(name + '_k', -B, 0, -B, B, B * 2, B, lambda b, v: rumpf(b), U=U); PX(name + '_h', -B, -B, -B, B, B, B, lambda b, v: kopf(b), U=U); PX(name + '_b', -4, -B, -4, 4, 2, 4, lambda b, v: bein(b), U=U)
+    if rute: PX(name + '_s', -4, -B, -B, 4, B, 4, lambda b, v: rute(b), U=U)
+    def ganz(b, v):
+      o = lambda dx, dy, dz: (lambda a, c, d, e, g, h, q: b(a + dx, c + dy, d + dz, e + dx, g + dy, h + dz, q)); rumpf(b); kopf(o(0, *kp)); [bein(o(x, bh, z)) for x, z in beine]
+      if rute: rute(o(0, *rp))
+    PX(name + '_f', -B, 0, -B, B, B * 2 + 6, B * 2, ganz, U=U)
+  U = 1 / 16
+  # Kuh: t1 Fell, t2 Flecken
+  def kuh_k(b):
+    rund(b, -5, 11, -13, 5, 22, 12, 't1'); b(-4, 21, -11, 4, 23, 8, 't1'); rund(b, -5, 10, -6, 5, 13, 6, 't1:e8')
+    for x0, x1 in ((-5, -4), (4, 5)): b(x0, 14, -10, x1, 20, -3, 't2'); b(x0, 12, -8, x1, 15, -5, 't2'); b(x0, 16, 3, x1, 21, 9, 't2'); b(x0, 14, 5, x1, 17, 8, 't2')
+    b(-4, 22, -8, 4, 23, -2, 't2'); b(-2, 22, 3, 4, 23, 7, 't2'); b(-4, 21, -10, 4, 22, -3, 't2'); b(-3, 9, -8, 3, 11, -3, 'f0a8a8'); [b(x, 8, z, x + 1, 9, z + 1, 'e08c8c') for x in (-2, 1) for z in (-7, -5)]
+  def kuh_h(b):
+    b(-3, -5, -3, 3, 4, 3, 't1'); b(-2, -4, 2, 2, 3, 6, 't1'); rund(b, -3, -2, 5, 3, 5, 13, 't1'); b(-1, 0, 13, 1, 5, 14, 'ffffff') if False else None
+    b(-3, 1, 5, -1, 5, 10, 't2'); b(1, 1, 5, 3, 5, 10, 't2'); b(-1, 4, 6, 1, 5, 12, 'f4efe6'); b(-3, -2, 12, 3, 2, 15, 'f0b4a8'); b(-2, 0, 15, -1, 1, 16, '7a4a44'); b(1, 0, 15, 2, 1, 16, '7a4a44'); b(-2, -2, 14, 2, -1, 15, 'c98a80')
+    for sx in (-4, 3): b(sx, 2, 8, sx + 1, 4, 10, '1d1f26'); b(sx, 3, 9, sx + 1, 4, 10, 'ffffff')
+    b(-7, 3, 5, -3, 5, 7, 't2'); b(3, 3, 5, 7, 5, 7, 't2'); b(-6, 3, 7, -4, 4, 8, 'f0b4a8'); b(4, 3, 7, 6, 4, 8, 'f0b4a8')
+    for q in (-1, 1): x = -4 if q < 0 else 3; b(x, 5, 6, x + 1, 7, 7, 'efe6cc'); b(x + q, 7, 6, x + q + 1, 9, 7, 'd8caa4')
+    b(-3, -6, 0, 3, -5, 3, '8a4a2a'); b(-1, -9, 1, 1, -6, 3, 'f2c23a'); b(-1, -10, 1, 1, -9, 3, 'c99a20')
+  def kuh_b(b): b(-1, -9, -1, 2, 1, 2, 't1:e0'); b(-1, -11, -1, 2, -9, 2, '4a4038'); b(-1, -6, -2, 2, -4, 2, 't1:d0')
+  def kuh_s(b): b(0, -9, -1, 1, 1, 0, 't1:e0'); b(-1, -12, -2, 2, -9, 1, 't2')
+  tier('kuh', U, kuh_k, kuh_h, (20, 11), kuh_b, ((-4, 8), (2, 8), (-4, -11), (2, -11)), 11, kuh_s, (21, -13))
+  # Schaf: Wolle in Büscheln, dunkles Gesicht (t2)
+  rs = random.Random(55); W1, W2, W3 = 'f6f2e8', 'e6dfd0', 'fffdf6'
+  locken = [(rs.randrange(-5, 4), rs.randrange(7, 15), rs.randrange(-8, 7)) for _ in range(90)]
+  def schaf_k(b):
+    rund(b, -5, 6, -8, 5, 16, 8, 't1', 2); b(-4, 15, -6, 4, 17, 6, 't1')
+    for i, (x, y, z) in enumerate(locken):
+      c = 't1:ec' if i % 3 else 't1:dc'
+      if i % 3 == 0: b(-6, y, z, -5, y + 2, z + 2, c) if abs(z) < 6 and 8 < y < 14 else None; b(5, y - 1, z, 6, y + 1, z + 2, c) if abs(z) < 6 and 8 < y < 14 else None
+      elif i % 3 == 1: b(x, 17, z, x + 2, 18, z + 2, 't1') if abs(z) < 5 and -4 <= x < 3 else None
+      else: b(x, y, -9, x + 2, y + 2, -8, c) if -3 <= x < 2 and 8 < y < 13 else None
+    b(-1, 11, -11, 2, 14, -8, 't1:ec')
+  def schaf_h(b):
+    b(-3, -2, -2, 3, 4, 2, 't1'); rund(b, -2, -2, 1, 3, 4, 8, 't2'); b(-3, 3, 0, 4, 6, 5, 't1'); b(-2, 5, 1, 3, 7, 4, 't1:f4'); b(-1, -2, 7, 2, 0, 9, 't2:c8'); b(-1, -1, 9, 0, 0, 10, '14100e') if False else None
+    for sx in (-3, 3): b(sx, 1, 4, sx + 1, 3, 6, 'ffffff'); b(sx, 1, 5, sx + 1, 2, 6, '14100e')
+    b(-6, 1, 1, -2, 3, 3, 't2'); b(3, 1, 1, 7, 3, 3, 't2')
+  def schaf_b(b): b(-1, -5, -1, 1, 1, 1, 't2'); b(-1, -6, -1, 1, -5, 1, '1a1614')
+  tier('schaf', U, schaf_k, schaf_h, (12, 7), schaf_b, ((-3, 5), (3, 5), (-3, -5), (3, -5)), 6, None, None)
+  # Pferd: t1 Fell, t2 Mähne und Schweif, t3 Socken/Blesse
+  def pferd_k(b): rund(b, -4, 14, -12, 4, 24, 11, 't1'); rund(b, -4, 15, 5, 4, 26, 11, 't1'); rund(b, -4, 15, -13, 4, 25, -5, 't1'); b(-3, 13, -7, 3, 15, 6, 't1:dc'); b(-1, 25, 5, 1, 26, 10, 't2')
+  def pferd_h(b):
+    for i in range(11): b(-2, -4 + i, -2 + i // 2, 2, -2 + i, 5 + i // 2 - i // 5, 't1'); b(-1, -2 + i, -4 + i // 2, 1, 1 + i, -1 + i // 2, 't2')
+    rund(b, -3, 6, 3, 3, 12, 10, 't1'); b(-2, 5, 9, 2, 10, 17, 't1'); b(-2, 5, 14, 2, 9, 18, 't1:c8'); b(-1, 10, 8, 1, 11, 15, 't3'); b(-1, 9, 15, 1, 10, 17, 't3'); b(-1, 11, 2, 1, 14, 9, 't2')
+    for sx in (-3, 1): b(sx, 12, 4, sx + 2, 15, 6, 't1:e0')
+    for sx in (-4, 3): b(sx, 9, 7, sx + 1, 11, 9, '17130f'); b(sx, 10, 8, sx + 1, 11, 9, 'ffffff')
+    for sx in (-3, 2): b(sx, 7, 17, sx + 1, 8, 18, '2a1c16'); b(sx, 6, 5, sx + 1, 7, 13, '8a3a24')
+    b(-3, 6, 12, 3, 7, 13, '8a3a24')
+  def pferd_b(b): b(-1, -11, -1, 2, 1, 2, 't1:e4'); b(-1, -5, -2, 2, 1, 2, 't1'); b(-1, -13, -1, 2, -9, 2, 't3'); b(-1, -14, -1, 2, -12, 3, '3a302a')
+  def pferd_s(b): b(-1, -3, -3, 1, 1, 0, 't2'); b(-1, -11, -4, 2, -2, -1, 't2'); b(0, -13, -4, 1, -11, -2, 't2:d0')
+  tier('pferd', U, pferd_k, pferd_h, (22, 9), pferd_b, ((-3, 7), (2, 7), (-3, -10), (2, -10)), 14, pferd_s, (24, -12))
+  # Reh: t1 Fell
+  def reh_k(b): rund(b, -3, 10, -8, 3, 17, 7, 't1'); b(-2, 9, -5, 2, 11, 5, 'e2c39a'); b(-2, 11, -9, 2, 16, -8, 'f7f0e2'); [b(x, 17, z, x + 1, 18, z + 1, None) for x in (0,) for z in (0,)]; [b(x, 15, z, x + 1, 16, z + 1, 'f0dcb8') for x in (-3, 2) for z in (-5, -2, 1, 4)]
+  def reh_h(b, bock=False):
+    b(-1, -4, -1, 2, 6, 3, 't1'); b(-1, 1, 0, 2, 7, 4, 't1'); b(-2, 5, 1, 3, 10, 6, 't1'); b(-1, 5, 6, 2, 8, 10, 't1:e8'); b(-1, 5, 9, 2, 7, 11, 'f0e4cc'); b(0, 6, 11, 1, 7, 12, '17130f')
+    for sx in (-3, 3): b(sx, 7, 4, sx + 1, 9, 6, '17130f'); b(sx, 8, 5, sx + 1, 9, 6, 'ffffff')
+    b(-5, 9, 1, -2, 12, 3, 't1:d8'); b(3, 9, 1, 6, 12, 3, 't1:d8'); b(-4, 9, 3, -2, 11, 4, 'f0dcc4'); b(3, 9, 3, 5, 11, 4, 'f0dcc4')
+    if bock:
+      for q, x in ((-1, -2), (1, 2)): b(x, 10, 3, x + 1, 17, 4, 'cdb68a'); b(x + q, 13, 3, x + q + 1, 15, 4, 'cdb68a'); b(x + q, 16, 3, x + q + 1, 19, 4, 'e2d2ac'); b(x, 14, 4, x + 1, 15, 6, 'e2d2ac')
+  def reh_b(b): b(-1, -4, -1, 1, 1, 2, 't1'); b(-1, -9, 0, 1, -3, 1, 't1:d8'); b(-1, -10, -1, 1, -9, 1, '2a211b')
+  tier('reh', U, reh_k, reh_h, (14, 5), reh_b, ((-2, 4), (2, 4), (-2, -7), (2, -7)), 10, None, None); PX('reh_h2', -22, -22, -22, 22, 22, 22, lambda b, v: reh_h(b, True), U=U)
+  # Katze: t1 Fell, t2 Streifen
+  def katze_k(b): rund(b, -3, 4, -7, 3, 10, 6, 't1'); [b(-3, 7, z, 3, 10, z + 1, 't2') or b(-2, 9, z, 2, 10, z + 1, 't2') for z in (-5, -2, 1)]; b(-2, 4, -4, 2, 5, 4, 'f4ece0'); b(-1, 5, 6, 1, 8, 7, 'f4ece0')
+  def katze_h(b):
+    rund(b, -4, -3, 0, 4, 4, 6, 't1'); b(-2, -3, 6, 2, 0, 7, 'f4ece0'); b(-1, -1, 7, 1, 0, 8, 'e8787a')
+    for q, x in ((-1, -4), (1, 2)): b(x, 4, 1, x + 2, 6, 3, 't1'); b(x + (q > 0), 6, 1, x + 1 + (q > 0), 7, 2, 't1'); b(x, 4, 3, x + 2, 5, 4, 'f0a8a8')
+    for x in (-3, 1): b(x, 0, 6, x + 2, 2, 7, '8fdc5a'); b(x + (x < 0), 0, 6, x + 1 + (x < 0), 2, 7, '14160f')
+    [b(x, 3, 2, x + 1, 4, 6, 't2') for x in (-2, 0)]
+  def katze_b(b): b(-1, -4, -1, 1, 1, 1, 't1'); b(-1, -4, -1, 1, -3, 2, 'f4ece0')
+  def katze_s(b): b(-1, 0, -5, 1, 2, 0, 't1'); b(-1, 1, -7, 1, 8, -5, 't1'); b(-1, 6, -7, 1, 8, -5, 't2'); b(-1, 8, -6, 1, 10, -4, 't1'); b(-1, 3, -7, 1, 4, -5, 't2')
+  tier('katze', 1 / 22, katze_k, katze_h, (9, 5), katze_b, ((-2, 4), (2, 4), (-2, -5), (2, -5)), 4, katze_s, (8, -6))
+  PX('ratte', -4, 0, -8, 4, 8, 10, lambda b, v: [rund(b, -3, 1, -6, 3, 6, 3, 't1'), b(-2, 1, 3, 2, 5, 6, 't1'), b(-1, 1, 6, 1, 3, 8, 't1:e0'), b(-1, 2, 8, 1, 3, 9, 'f08a8a'), b(-4, 4, 2, -2, 7, 3, 'f0a8a0'), b(2, 4, 2, 4, 7, 3, 'f0a8a0'), b(-3, 3, 4, -2, 4, 5, '120e0c'), b(2, 3, 4, 3, 4, 5, '120e0c'), b(-1, 1, 7, 1, 2, 8, 'fffef4')] + [b(x, 0, z, x + 1, 1, z + 2, 'f0a8a0') for x in (-3, 2) for z in (-5, 1)], U=1 / 26)
+  PX('ratte_s', -2, 0, -12, 2, 5, 1, lambda b, v: [b(0, 0, -5, 1, 1, 0, 'e89a92'), b(0, 0, -9, 1, 1, -5, 'e08c84'), b(0, 1, -12, 1, 2, -9, 'd87e78')], U=1 / 26)
+  def fluegel(q):
+    def f(b, v):
+      P = ('0012222', '0112332', '1122332', '1123322', '0112211', '0011220', '0012321', '0012221', '0001110')   # Muster eines Flügels, Zeile = z
+      for j, row in enumerate(P):
+        for i, c in enumerate(row):
+          if c != '0': x = i if q > 0 else -i - 1; b(x, 0, 4 - j, x + 1, 1, 5 - j, {'1': '1c1814', '2': 't1', '3': 't2'}[c])
+      if q > 0: b(-1, -1, -3, 1, 1, 4, '1c1814'); b(-1, 1, 4, 0, 2, 6, '1c1814'); b(0, 1, 4, 1, 2, 6, '1c1814')
+    return f
+  PX('falter_r', -8, -1, -5, 8, 3, 7, fluegel(1), U=1 / 24); PX('falter_l', -8, -1, -5, 8, 3, 7, fluegel(-1), U=1 / 24)
+  # Weide: Zaun (3 Blöcke), Tor, Tränke, Heuraufe, Unterstand, Heu zum Tragen, Eimer, Bürste
+  H1, H2, H3 = '9a6b42', '80552f', 'b5844f'
+  def zaun(b, v): b(-25, 0, -2, -22, 19, 1, H2); b(-25, 19, -2, -22, 20, 1, H1); b(-1, 0, -2, 2, 18, 1, H2); b(-24, 13, 0, 24, 16, 2, H1); b(-24, 6, 0, 24, 9, 2, H3); b(-24, 15, 0, 24, 16, 2, H3)
+  PX('wz_zaun', -26, 0, -3, 25, 21, 3, zaun)
+  def tor(b, v):
+    for x in (-24, 21): b(x, 0, -2, x + 3, 40, 1, H2)
+    b(-26, 38, -2, 26, 42, 1, H1); b(-20, 5, -1, 20, 8, 1, 'c9ced4'); b(-20, 15, -1, 20, 18, 1, 'c9ced4'); [b(x, 5, -1, x + 2, 18, 1, 'aab2bc') for x in (-20, -7, 5, 18)]; [b(-19 + i * 3, 8 + i * 7 // 12, 0, -15 + i * 3, 9 + i * 7 // 12, 1, 'aab2bc') for i in range(12)]
+  PX('wz_tor', -27, 0, -3, 27, 43, 3, tor)
+  PX('wz_trog', -18, 0, -7, 18, 12, 7, lambda b, v: [b(-17, 2, -6, 17, 11, 6, '8d949c'), b(-16, 4, -5, 16, 11, 5, None), b(-16, 4, -5, 16, 9, 5, '6fc3ea'), b(-12, 9, -2, -6, 10, 0, 'c8ecfa'), b(4, 9, 1, 11, 10, 3, 'c8ecfa')] + [b(x, 0, z, x + 3, 2, z + 3, '6b727b') for x in (-15, 12) for z in (-5, 2)])
+  hr = random.Random(9)
+  def heu(b, x0, y0, z0, x1, y1, z1, n):
+    b(x0, y0, z0, x1, y1, z1, 'd9b64e')
+    for _ in range(n): x, z, y = hr.randrange(x0 - 1, x1), hr.randrange(z0 - 1, z1), hr.randrange(y0, y1 + 1); b(x, y, z, x + hr.choice((1, 3)), y + 1, z + 1, hr.choice(('f0d272', 'c49c36', 'e6c45c', 'a8b45a')))
+  PX('wz_raufe', -20, 0, -9, 20, 24, 9, lambda b, v: [b(-18, 0, -7, -16, 18, -5, H2), b(16, 0, -7, 18, 18, -5, H2), b(-18, 0, 5, -16, 18, 7, H2), b(16, 0, 5, 18, 18, 7, H2), b(-18, 8, -7, 18, 9, 7, H1), b(-18, 16, -7, 18, 18, -6, H3), b(-18, 16, 6, 18, 18, 7, H3)] + [b(x, 9, z, x + 1, 16, z + 1, H2) for x in range(-14, 16, 5) for z in (-7, 6)])
+  PX('wz_heu', -17, 0, -7, 17, 14, 7, lambda b, v: heu(b, -15, 0, -5, 15, 9, 5, 170) or heu(b, -9, 9, -3, 9, 12, 3, 50))
+  PX('p_heu', -8, 0, -6, 8, 9, 6, lambda b, v: heu(b, -5, 0, -4, 5, 6, 4, 60))
+  PX('p_eimer', -4, -12, -4, 4, 1, 4, lambda b, v: [b(-3, -11, -3, 3, -4, 3, 'aab2bc'), b(-2, -10, -2, 2, -4, 2, None), b(-2, -10, -2, 2, -5, 2, '6fc3ea'), b(-3, -4, 0, -2, 0, 1, '5b616a'), b(2, -4, 0, 3, 0, 1, '5b616a'), b(-3, -1, 0, 3, 0, 1, '5b616a')])
+  PX('p_buerste', -2, -11, -1, 3, -8, 5, lambda b, v: [b(-1, -10, -1, 2, -9, 4, H1), b(-1, -11, -1, 2, -10, 4, '3a302a')])
+  PX('p_strohhut', -8, 5, -8, 8, 13, 8, lambda b, v: [b(-8, 7, -8, 8, 8, 8, 'e6c86a'), rund(b, -5, 7, -5, 5, 12, 5, 'f0d47a'), b(-5, 8, -5, 5, 9, 5, 'b8412e'), b(-8, 7, -8, -7, 8, -7, None), b(7, 7, 7, 8, 8, 8, None), b(-8, 7, 7, -7, 8, 8, None), b(7, 7, -8, 8, 8, -7, None)])
+  U2 = .125; v = V(U2, -4, 0, -3, 4, 4.5, 3)   # Unterstand: hinten und an den Seiten zu, vorn (+z) offen
+  v.box(-3.75, 0, -2.25, 3.75, 3, -2, '9a6b42'); v.box(-3.75, 0, -2.25, -3.5, 3, 1, '8a5d38'); v.box(3.5, 0, -2.25, 3.75, 3, 1, '8a5d38')
+  for x in np.arange(-3.75, 3.75, .5): v.box(x, 0, -2.375, x + .125, 3, -2.25, '80552f')
+  for x in (-3.75, -.125, 3.5): v.box(x, 0, 1.5, x + .25, 3.25, 1.75, '6e4726')
+  for i in range(18): z = -2.625 + i * .25; h = 3 + i * .0625; v.box(-4, h, z, 4, h + .25, z + .25, '7b3b30' if i % 4 else '6a3028')
+  v.box(-3.5, 0, -2, 3.5, .125, 1, 'd9b64e'); put('wz_stall', v, bottom=True)
+tiere55()
+
 def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
   Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25
   x0, y1, z0 = P3[:, 0].min(), P3[:, 1].max(), P3[:, 2].min(); nx = int((P3[:, 0].max() - x0) / u) + 1; ny = int(y1 / u) + 1; nz = int(-z0 / u) + 1; F = np.full((nx, ny), -9.0); T_ = np.full((nx, nz), 0.0); r = lambda q, o: int(round((q - o) / u))

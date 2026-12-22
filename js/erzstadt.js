@@ -37,7 +37,7 @@ export function createLife(X) {
   let bubs = [], lastInc = -9, lastBoom = -9, lastSay = -9;
 
   // Sprechblasen: höchstens 3 gleichzeitig, folgen der Figur
-  const seen = (p) => { if (p.hid) return null; const e = X.eye(); if (Math.hypot(p.x - e[0], p.z - e[2]) > 105) return null; const q = X.project(p.x, CITY.G + 2.6, p.z), [w, h] = X.view(); return q && q[0] > 70 && q[0] < w - 70 && q[1] > 60 && q[1] < h - 40 ? q : null; };
+  const seen = (p) => { if (p.hid) return null; const e = X.eye(); if (Math.hypot(p.x - e[0], p.z - e[2]) > 105) return null; const q = X.project(p.x, CITY.G + (p.bh || 2.6), p.z), [w, h] = X.view(); return q && q[0] > 70 && q[0] < w - 70 && q[1] > 60 && q[1] < h - 40 ? q : null; };
   function say(p, t, prio = 0, dur = 2.6) {
     if (!X.talk() || !t || !seen(p) || bubs.some((b) => b.p === p)) return false;
     if (bubs.length >= (MOBILE ? 2 : 3)) { const i = bubs.findIndex((b) => b.prio < prio); if (i < 0) return false; bubs[i].el.remove(); bubs.splice(i, 1); }
