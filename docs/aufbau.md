@@ -7,3 +7,4 @@
 - **Neues Spiel**: Eintrag in GAMES und/oder SOLO, Zeile in LISTE, Datei in `sw.js`.
 - **Version**: `APP_VERSION` in `js/app.js` und `VERSION` in `sw.js` gleich hochzählen.
 - Alles nur auf Deutsch.
+- **Online**: `js/zentrale.js` (Lobby), `js/online.js` (Freunde, Räume, Suche), `js/ice.js` (TURN), `js/mirror.js` (Gast sieht das Spiel des Gastgebers). „Verbindung prüfen“ im Menü testet Vermittlung, Server und TURN wirklich. Auf localhost wird nie in die echte Weltrangliste geschrieben. Test mit eigenem Vermittler: localStorage `ppPeerHost` = `localhost:9000`.

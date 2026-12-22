@@ -38,3 +38,24 @@ export function loadIce(url) {
   })();
   return busy;
 }
+
+// Echter Test: bekommt dieses Gerät eine Weiterleitungs-Adresse vom TURN-Server? Nur dann klappt es sicher zwischen verschiedenen Netzen.
+function relay(servers, ms = 7000) {
+  return new Promise((res) => {
+    let pc, t = 0, fertig = false;
+    const ende = (ok) => { if (fertig) return; fertig = true; clearTimeout(t); try { pc.close(); } catch (e) { /* egal */ } res(ok); };
+    try {
+      pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: 'relay' });
+      t = setTimeout(() => ende(false), ms);
+      pc.onicecandidate = (e) => { if (e.candidate && / typ relay /.test(e.candidate.candidate)) ende(true); };
+      pc.createDataChannel('test');
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => ende(false));
+    } catch (e) { ende(false); }
+  });
+}
+// { eigene, notloesung }: eigene Verbindungshilfe bzw. die freien Server von PeerJS
+export async function testRelay() {
+  const c = cached();
+  const [eigene, notloesung] = await Promise.all([c ? relay(c) : false, relay([PEERJS_TURN])]);
+  return { eigene, notloesung };
+}

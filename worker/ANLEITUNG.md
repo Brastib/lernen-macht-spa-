@@ -80,7 +80,10 @@ Auch auf der Startseite bei „Jetzt / Als Nächstes“.
 - Das ist kein offizielles Angebot des Schulportals. Es nutzt denselben Weg wie die Open-Source-Apps „Lanis-Mobile“ und „pylanis“.
   Wenn das Schulportal seinen Login ändert, kann es aufhören zu klappen.
 
-# Spiele-Server: Weltrangliste und Verbindungshilfe (zweiter Worker „spiele“)
+# Spiele-Server: Weltrangliste und Verbindungshilfe (zweiter Worker)
+
+**Stand 23.12.2026:** Der Worker läuft schon und heißt `lernen` (https://lernen.bastian-buchmann39.workers.dev). Teil A ist fertig.
+Es fehlt nur noch **Teil B**, dort überall `lernen` statt `spiele` nehmen. Danach in der App: Spielezentrale → **•••** → **Verbindung prüfen**.
 
 Der Worker macht zwei Dinge:
 - **Weltrangliste** (Datenbank `spiele`, schon angelegt).
