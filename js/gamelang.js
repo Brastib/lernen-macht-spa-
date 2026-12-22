@@ -21,6 +21,7 @@ const MENU = {
   'Erzbomber': 'Ore Bomber',
   'Spiele': 'Games', 'Alle Spiele': 'All games', 'Bibliothek': 'Library', 'Pause': 'Break', 'Mehr': 'More',
   'Allein, zu zweit oder als Gruppe': 'Solo, for two or as a group',
+  'Spieleabend mit 17 Spielen: Brettspiel, Königsweg, Casino, Turnier': 'Party night with 17 games (in German): board game, roguelike chess, casino, tournament',
   'Allein, zu zweit, Party, Turnier, Quiz': 'Solo, for two, party, tournament, quiz',
   'Turnier läuft · {0} von {1} Duellen': 'Tournament running · {0} of {1} duels',
   'Spielezentrale online': 'Online game center', 'Profil, Freunde, Spielersuche, Rangliste': 'Profile, friends, player search, rankings',

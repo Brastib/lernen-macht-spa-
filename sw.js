@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v560';
+const VERSION = 'v570';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -34,7 +34,7 @@ const FILES = [
   './serial.css',
   './js/reader.js',
   './js/tools.js',
-  './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/deutschcourse.js', './js/stildeck.js', './js/fehler.js', './js/wortjagd.js', './js/groesse.js', './js/notenwurf.js', './js/erzbomber.js', './js/erzlang.js', './js/gamelang.js', './js/erzbomben.js', './js/erzicons.js', './js/erzstadt.js', './js/erzgespraech.js', './js/erztag.js', './js/erzbetrieb.js', './js/erzsturz.js', './js/erzgras.js', './js/erzalltag.js', './js/erzbasis.js', './js/erztiere.js', './js/erzbaustelle.js', './js/erzled.js', './js/geraet.js', './js/joel.js', './joel.html', './vendor/three-r128.min.js', './vendor/pixelify-sans-latin-500-normal.woff2', './vendor/pixelify-sans-latin-700-normal.woff2', './js/erzberge.js', './js/erzstrassen.js', './vendor/fonts/jersey-15-latin-400-normal.woff2', './js/keks.js', './js/ftool.js', './js/duo1.js', './js/duo2.js', './js/tinte.js', './js/koop.js', './js/duo4.js', './js/duo5.js', './js/duo6.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
+  './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/deutschcourse.js', './js/stildeck.js', './js/fehler.js', './js/wortjagd.js', './js/groesse.js', './js/notenwurf.js', './js/erzbomber.js', './js/erzlang.js', './js/gamelang.js', './js/erzbomben.js', './js/erzicons.js', './js/erzstadt.js', './js/erzgespraech.js', './js/erztag.js', './js/erzbetrieb.js', './js/erzsturz.js', './js/erzgras.js', './js/erzalltag.js', './js/erzbasis.js', './js/erztiere.js', './js/erzbaustelle.js', './js/erzled.js', './js/geraet.js', './js/joel.js', './js/grubenfest.js', './joel.html', './vendor/three-r128.min.js', './vendor/pixelify-sans-latin-500-normal.woff2', './vendor/pixelify-sans-latin-700-normal.woff2', './js/erzberge.js', './js/erzstrassen.js', './vendor/fonts/jersey-15-latin-400-normal.woff2', './js/keks.js', './js/ftool.js', './js/duo1.js', './js/duo2.js', './js/tinte.js', './js/koop.js', './js/duo4.js', './js/duo5.js', './js/duo6.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
   './js/homework.js',
   './js/pdfio.js',
   './js/mathfn.js',
@@ -71,7 +71,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict' && k !== 'lernapp-grubenfest').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -94,6 +94,22 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   // Wörterbücher verwaltet js/lang.js selbst im Speicher 'lernapp-dict' (bleibt über Updates erhalten)
   if (url.pathname.includes('/dict/')) return;
+  // Grubenfest (Ordner grubenfest/): eigener Speicher, bleibt über App-Updates erhalten.
+  // Startseite: erst das Netz, offline aus dem Speicher. Alles andere: einmal laden, dann aus dem Speicher (JS und CSS tragen ihre Version in der Adresse).
+  if (url.pathname.includes('/grubenfest/')) {
+    e.respondWith(caches.open('lernapp-grubenfest').then(async (c) => {
+      const seite = req.mode === 'navigate', key = seite ? new URL('./grubenfest/index.html', self.registration.scope).href : req.url;
+      if (!seite) { const hit = await c.match(key); if (hit) return hit; }
+      const res = await fetch(req, seite ? { cache: 'no-cache' } : {}).catch(() => null);
+      if (res && res.status === 200) {
+        if (!seite && url.search) for (const alt of await c.keys()) if (new URL(alt.url).pathname === url.pathname) await c.delete(alt);
+        try { await c.put(key, res.clone()); } catch (er) { /* Speicher voll: läuft trotzdem */ }
+        return res;
+      }
+      return (await c.match(key)) || res || new Response('Offline: Grubenfest einmal mit Internet öffnen.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }));
+    return;
+  }
   // Erinnerung für den iPad-Kalender: die App legt die .ics-Datei in die Adresse, wir liefern sie als echte Kalenderdatei aus
   if (url.pathname.includes('/kalender/') && url.searchParams.get('d')) {
     try {
