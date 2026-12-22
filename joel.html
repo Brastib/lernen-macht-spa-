@@ -439,10 +439,10 @@ function comet(x,z,top,gold){
   }
   sfx('comet');
 }
-const HITR={main:1.2,chunk:.55};   // Größe für die Kollision
+const HITR={main:.55,chunk:.2};   // Größe für die Kollision: kleiner als das Modell, damit er sichtbar im Block einschlägt
 function rockHit(p,R){   // berührt die Kugel einen Block oder einen Baum? Liefert den Mittelpunkt der Explosion
-  const t=trees.find(t=>{const q=t.g.position;return t.g.visible&&Math.hypot(p.x-q.x,p.z-q.z)<.6+R*.5&&p.y-R<q.y+2.8&&p.y>q.y});
-  if(t)return{p:new THREE.Vector3(t.g.position.x,t.g.position.y+2.8,t.g.position.z),lower:1.6};
+  const t=trees.find(t=>{const q=t.g.position;return t.g.visible&&Math.hypot(p.x-q.x,p.z-q.z)<.5+R*.3&&p.y-R<q.y+2.2&&p.y>q.y});
+  if(t)return{p:p.clone(),lower:p.y-t.g.position.y-1.2};   // Feuerball dort, wo er den Baum trifft; der Krater entsteht am Fuß des Baums
   const fx=p.x+half,fy=p.y+H/2,fz=p.z+half;let best=null,bd=1e9;
   for(let x=Math.round(fx-R);x<=Math.round(fx+R);x++)for(let y=Math.round(fy-R);y<=Math.round(fy+R);y++)for(let z=Math.round(fz-R);z<=Math.round(fz+R);z++){
     const b=blocks.get(key(x,y,z));if(!b)continue;
