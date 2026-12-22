@@ -23,6 +23,9 @@ def mul(c, f):
   if c[:2] in ('e:', 'l:') or c[0] == 't' or ':' in c: return c
   return ''.join('%02x' % max(0, min(255, round(int(c[i:i + 2], 16) * f))) for i in (0, 2, 4))
 
+def draht(v, x0, x1, y, r_=.14, gang=.25, c='aeb6be'):   # durchgehende Stacheldraht-Rolle entlang x
+  n = int((x1 - x0) / gang * 2 * math.pi * r_ / v.u * 3 + (x1 - x0) / v.u)
+  for i in range(n): t = i / n; a = t * (x1 - x0) / gang * 2 * math.pi; v.px(int(math.floor((x0 + t * (x1 - x0)) / v.u)), int(math.floor((y + math.sin(a) * r_) / v.u)), int(math.floor(math.cos(a) * r_ / v.u)), c if i % 9 else 'eef2f6')
 class V:   # ein Gitter; Angaben in Blöcken, werden auf Würfel gerundet
   def __init__(s, u, x0, y0, z0, x1, y1, z1):
     s.u = u; s.o = [round(q / u) for q in (x0, y0, z0)]; s.g = np.zeros([round(b / u) - round(a / u) + 2 for a, b in ((x0, x1), (y0, y1), (z0, z1))], np.uint16)
@@ -1378,7 +1381,7 @@ def ausruestung():
         for y in range(0, 8):
           q = math.hypot(x + .5, y - 3.5)
           if q < 4.1 and (q > 2.7 or z < 12): b(x, y, z, x + 1, y + 1, z + 1, FGO if z in (-14, 11, 19) else FK if z in (-13, 10) else FG if (z // 6) % 2 else FG2)
-    b(-2, 2, 12, 2, 6, 14, FW); b(-1, 3, 14, 1, 5, 15, 'c2382c'); b(-1, -5, 0, 1, 0, 3, FK); b(-1, -4, 9, 1, 0, 11, FK); b(-3, -1, -9, 3, 0, -3, '39414a'); b(4, 4, 0, 6, 8, 6, FK); b(4, 5, 6, 6, 7, 7, 'e:ffd25a'); b(4, 5, -1, 6, 7, 0, 'e:7ff0d8'); b(-4, 3, -2, -3, 4, 8, 'e:7ff0d8')
+    b(-2, 2, 12, 2, 6, 14, '39414a'); b(-1, 3, 14, 1, 5, 15, 'e:7ff0d8'); b(-1, -5, 0, 1, 0, 3, FK); b(-1, -4, 9, 1, 0, 11, FK); b(-3, -1, -9, 3, 0, -3, '39414a'); b(4, 4, 0, 6, 8, 6, FK); b(4, 5, 6, 6, 7, 7, 'e:ffd25a'); b(4, 5, -1, 6, 7, 0, 'e:7ff0d8'); b(-4, 3, -2, -3, 4, 8, 'e:7ff0d8')
   PX('w_werfer', -4, -5, -14, 6, 8, 20, werfer, U=1 / 20)
   PX('w_brief', -2, -1, -3, 2, 1, 3, lambda b, v: [b(-2, 0, -3, 2, 1, 3, 'e:fffbe8'), b(-1, 1, -1, 1, 2, 1, 'e:ff5a4a')], U=1 / 20)
 ausruestung()
@@ -1388,8 +1391,8 @@ def basis():
   v = V(U, -2.25, 0, -.375, 2.25, 3.5, .375); v.box(-2, 0, -.25, 2, .375, .25, '7e848a'); v.box(-2, .375, -.125, 2, 2.5, .125, 'b9bec2'); v.box(-2, 1.75, -.25, 2, 2, .25, FG); v.box(-2, 2, -.25, 2, 2.0625 + .0625, .25, FGO); v.box(-2, 2.5, -.25, 2, 2.625, .25, '8d949c')
   for x in (-2, 0): v.box(x, .375, -.25, x + .25, 2.5, .25, 'a4aaaf')
   for x in (-1.875, 0): v.box(x, 2.625, 0, x + .125, 3.25, .125, '5b616a')
-  for k in range(32): v.px(-16 + k, 24 + (k % 3 == 0) - (k % 3 == 1), 0, 'c3c9cf')
-  put('fb_mauer', v, bottom=False)
+  d = V(1 / 16, -2.25, 2.5, -.375, 2.25, 3.75, .375); draht(d, -2, 2, 3.0, .22, .5); d.box(-2, 2.9375, 0, 2, 3, .0625, '7e868e')
+  put('fb_mauer', v, d, bottom=False)
   # Wachturm: vier Beine mit Kreuzstreben, Leiter, Kanzel mit Rundumfenster und Dach
   v = V(U, -2.5, 0, -2.5, 2.5, 11, 2.5)
   for sx in (-1, 1):
@@ -1485,7 +1488,7 @@ def basis():
   for x in (-.875, .5): v.box(x, .875, 2.875, x + .375, 1.125, 3, 'l:fff6d8'); v.box(x, .875, -2.875, x + .375, 1.125, -2.75, 'l:c2382c')
   put('panzer', v, bottom=True)
   v = V(U, -1.5, 0, -1.75, 1.5, 2.25, 4.5); v.fn(-1.25, 0, -1.5, 1.25, 1, 1.25, lambda x, y, z: (FG2 if y < .9 else FG) if abs(x) < 1.25 - max(0, y - .4) * .5 and abs(z + .125) < 1.35 - max(0, y - .4) * .6 else None); v.box(-1, .3, -1.625, 1, .75, -1.375, FG3)
-  v.box(-.375, .25, 1.125, .375, .75, 1.625, FK); v.box(-.1875, .375, 1.5, .1875, .6875, 3.625, '4a5258'); v.box(-.25, .3125, 2.25, .25, .75, 2.5, FGO); v.box(-.5, .125, 3.625, .5, .9375, 3.875, FGO); v.box(-.5, .125, 3.875, .5, .9375, 4.0, 'c2382c'); v.box(-.75, 1, -.75, 0, 1.25, 0, FG3); v.box(.375, 1, -.25, .75, 1.375, .25, 'e:7ff0d8'); v.box(.75, 1, -1.25, .8125 + .0625, 2.125, -1.125, '8d949c')
+  v.box(-.375, .25, 1.125, .375, .75, 1.625, FK); v.box(-.1875, .375, 1.5, .1875, .6875, 3.625, '4a5258'); v.box(-.25, .3125, 2.25, .25, .75, 2.5, FGO); v.box(-.3125, .25, 3.5, .3125, .8125, 4.125, '2a2f34'); v.box(-.375, .375, 3.6875, .375, .6875, 3.9375, '39414a'); v.box(-.125, .4375, 4.0625, .125, .625, 4.1875, '0f1113'); v.box(-.75, 1, -.75, 0, 1.25, 0, FG3); v.box(.375, 1, -.25, .75, 1.375, .25, 'e:7ff0d8'); v.box(.75, 1, -1.25, .8125 + .0625, 2.125, -1.125, '8d949c')
   d = V(1 / 16, -1.375, 0, -1, 1.375, 1, 1)
   for sx in (-1, 1):
     for j, row in enumerate(DOLLAR):
@@ -1798,9 +1801,9 @@ def kleidung52():
     b(-1, -11, -5, 1, -2, -1, D1); b(-1, -10, -4, 1, -8, -2, D2_); b(-1, -5, -1, 1, -4, 4, D1); b(-1, -4, 2, 1, -2, 3, Y)
     b(-2, -11, 5, 2, -2, 9, G1); b(-2, -9, 5, 2, -4, 6, 'e:6dffcf'); b(-2, -11, 5, 2, -10, 9, Y); b(-1, -12, 6, 1, -11, 8, D1)
     b(-2, -1, 10, 2, 5, 24, D2_); b(-3, 0, 11, 3, 4, 22, W_); [b(-3, 1, z, 3, 3, z + 1, D1) for z in range(12, 22, 2)]; b(-1, -3, 12, 1, -1, 18, D1); b(-1, -7, 13, 1, -3, 16, D1)
-    b(-1, 1, 24, 1, 3, 31, '9aa2aa'); [b(-2, 0, z, 2, 4, z + 1, Y) for z in (24, 27)]; b(-3, -1, 31, 3, 5, 34, Y); b(-3, -1, 34, 3, 5, 35, 'c2382c'); b(-1, 1, 35, 1, 3, 36, 'e:ff8a6a')
+    b(-1, 1, 24, 1, 3, 31, '9aa2aa'); [b(-2, 0, z, 2, 4, z + 1, Y) for z in (24, 27)]; b(-2, 0, 30, 2, 4, 36, D1); [b(-2, 0, z, 2, 4, z + 1, D2_) for z in (31, 33)]; b(-3, 1, 32, 3, 3, 35, D2_); b(-1, 1, 35, 1, 3, 36, 'e:6dffcf')
     b(-1, 8, -4, 1, 9, -2, D2_); b(-1, 8, 4, 1, 9, 6, D2_); b(-2, 9, -6, 2, 13, 8, D1); b(-3, 8, 8, 3, 14, 11, D1); b(-2, 9, 11, 2, 13, 12, 'e:ffb52e'); b(-1, 10, -7, 1, 12, -6, 'e:6dffcf'); b(-1, 13, 0, 1, 15, 2, D2_)
-    b(3, 5, 10, 4, 6, 16, 'c2382c'); b(3, 5, 16, 4, 8, 17, D1); b(4, 4, 6, 6, 6, 11, D1); b(4, 4, 11, 6, 6, 12, 'e:ff3a2a')
+    b(3, 5, 10, 4, 6, 16, '39414a'); b(3, 5, 16, 4, 8, 17, D1); b(4, 4, 6, 6, 6, 11, D1); b(4, 4, 11, 6, 6, 12, 'e:ff3a2a')
     for i, z in enumerate(range(-9, 5)): b(-4, 5 + (1 if 3 < i < 10 else 0), z, -3, 6 + (1 if 3 < i < 10 else 0), z + 1, 'c2382c')
   PX('w_stempel', -4, -12, -22, 6, 15, 36, blaster, U=1 / 38)
   PX('w_blitz', -5, -5, 0, 5, 5, 6, lambda b, v: [b(-1, -1, 0, 1, 1, 6, 'e:ffffff'), b(-5, -1, 1, 5, 1, 2, 'e:8dffd8'), b(-1, -5, 1, 1, 5, 2, 'e:8dffd8'), b(-3, -3, 2, 3, 3, 3, 'e:d8fff0')], U=1 / 26)
@@ -1900,9 +1903,12 @@ def apotheke52():
 apotheke52()
 def basis52():
   U = .125
-  v = V(U, -2.25, 0, -.25, 2.25, 3.75, .25)   # Drahtzaun für den hinteren Teil
-  for x in (-2, 0): v.box(x, 0, -.0625, x + .125, 3.25, .0625, '5b616a')
-  v.box(-2, 0, -.125, 2, .5, .125, 'a4aaaf'); v.box(-2, 1.75, 0, 2, 1.875, .0625, '8d949c'); v.box(-2, 3.125, 0, 2, 3.25, .0625, '8d949c'); [v.px(-16 + k, 12 + (k % 4 if (k // 4) % 2 else 3 - k % 4) * 3, 0, 'aab2bc') for k in range(32)]; [v.px(-16 + k, 26 + k % 2, 0, 'c3c9cf') for k in range(32)]
+  v = V(1 / 16, -2.25, 0, -.375, 2.25, 3.875, .375)   # Drahtzaun für den hinteren Teil: Betonsockel, Pfosten, durchgehende Drähte, Stacheldraht-Rolle
+  v.box(-2, 0, -.125, 2, .4375, .125, 'a4aaaf'); v.box(-2, .4375, -.0625, 2, .5, .0625, '8d949c')
+  for x in (-2, 0): v.box(x, 0, -.125, x + .125, 3.125, .0625, '5b616a')
+  for x in np.arange(-1.75, 2, .25): v.box(x, .5, -.0625, x + .0625, 2.875, 0, '8d949c')
+  for y in (1.125, 1.75, 2.375, 2.8125): v.box(-2, y, -.0625, 2, y + .0625, 0, 'aab2bc')
+  draht(v, -2, 2, 3.25, .2, .5)
   put('fb_zaun', v)
   v = V(.25, -6, 0, -6, 6, 5.5, 1); v.box(-5.5, 0, -5.5, 5.5, 4, 0, 'b4bab2'); v.box(-5.5, 4, -5.75, 5.5, 4.5, .25, FG); v.box(-4.75, 0, -5, 4.75, 3.5, 0, None); v.box(-4.75, 0, -5.25, 4.75, .01, 0, '6b7078'); v.box(-5.5, 3.5, 0, 5.5, 3.75, .25, FGO); v.box(-.25, 0, -5, .25, 3.5, 0, '9aa19a'); [v.box(x, 3.25, -3.5, x + 1.5, 3.5, -3, 'e:fdfbe8') for x in (-3.25, 1.75)]; put('fb_garage', v, bottom=True)
   v = V(.25, -4.5, 0, -4.5, 4.5, 4, 4.5); v.fn(-4, 0, -4, 4, 2.5, 4, lambda x, y, z: ('6aa844' if y > 2 else '7a8a6a') if (x / 4) ** 2 + (z / 4) ** 2 + (y / 2.6) ** 2 < 1 else None); v.box(-1, 0, 2, 1, 2, 4.25, '9aa19a'); v.box(-.75, 0, 3, .75, 1.75, 4.5, None); v.box(-.75, 0, 2.75, .75, 1.75, 3, FG); v.box(-.125, .75, 3, .125, 1, 3.25, FGO); put('fb_bunker', v)
@@ -1925,6 +1931,133 @@ def basis52():
     v = V(UU, -1.75, 0, -.375, 1.75, 3.5, .375); [v.box(x, 0, -.125, x + .125, 3.25, 0, '5b616a') for x in (-1.25, 1.125)]; v.box(-1.5, 1, -.0625, 1.5, 3.25, .0625, '2b2f36'); v.box(-1.375, 1.125, .0625, 1.375, 3.125, .125, bg)
     put(n, v, *[text(t, 0, 2.6 - i * .55, .125, 'l:fff0b0', u=UU) for i, t in enumerate(rows) if t], bottom=True)
 basis52()
+
+# ---------- 5.3: Baustelle wächst, Kran in Teilen, Bauzaun, Kontrollposten, Schlagstock ----------
+def bauhaus(st):   # Rohbau-Stufen 0 (Fundament) bis 9 (fertig); gleiche Grundfläche wie früher
+  B1, B2, B3, C, CD, HO, HD = 'b0593a', '96482e', 'c46a48', 'bdb9b0', '9d9990', 'c99a5a', 'a87a42'; fertig = st >= 9; P1, P2 = 'e9dcc0', 'd8c8a4'
+  v = V(.25, -6, 0, -8.25, 6, 13.75, .5); v.box(-5.75, 0, -7.75, 5.75, .25, -.25, CD)
+  F = [((-4.5, -3), (-2.25, -.75), (.75, 2.25), (3, 4.5)) for _ in range(3)]; W = P1 if fertig else B1
+  for f in range(3):
+    y = .25 + 3 * f; h = 0 if st < 2 * f + 1 else 1.5 if st == 2 * f + 1 else 2.75
+    if not h:
+      if st == 2 * f:   # Bewehrung schaut aus der Decke
+        for x in (-5.25, -2.75, 0, 2.5, 5): [v.box(x, y, z, x + .25, y + .75, z + .25, 'a4552f') for z in (-7.25, -.75)]
+      break
+    for x0, z0, x1, z1 in ((-5.5, -7.5, 5.5, -7), (-5.5, -1, 5.5, -.5), (-5.5, -7.5, -5, -.5), (5, -7.5, 5.5, -.5)): v.box(x0, y, z0, x1, y + h, z1, W)
+    for x in (-2.75, 0, 2.5): v.box(x, y, -4.25, x + .5, y + h, -3.75, C)
+    for a, b in F[f]:
+      for z in (-7.5, -1): v.box(a, y + (.75 if h < 2 or f else .75), z, b, y + min(h, 2.25), z + .5, None); h > 2 and not fertig and v.box(a - .25, y + 2.25, z, b + .25, y + 2.5, z + .5, C)
+    for a, b in ((-6, -4.75), (-3.25, -2)):
+      for x in (-5.5, 5): v.box(x, y + .75, a, x + .5, y + min(h, 2.25), b, None)
+    if f == 0: v.box(-.5, y, -1, .5, y + min(h, 2.25), -.5, None); h > 2 and not fertig and v.box(-.75, y + 2.25, -1, .75, y + 2.5, -.5, C)
+    if h > 2: v.box(-5.5, y + 2.75, -7.5, 5.5, y + 3, -.5, C if not fertig else P2)
+    if h < 2:
+      for x in (-4.75, -1, 3.25): v.box(x, y, -3, x + 1, y + .75, -2, B3)   # Ziegelstapel
+    if st >= 8:   # Fenster und Türen
+      for a, b in F[f]:
+        for z, zi in ((-7.25, -7.5), (-1, -.75)): v.box(a, y + .75, z, b, y + 2.25, z + .25, '5f86a4'); v.box((a + b) / 2 - .125, y + .75, z, (a + b) / 2 + .125, y + 2.25, z + .25, 'f7f5ee'); v.box(a, y + 1.5, z, b, y + 1.75, z + .25, 'f7f5ee')
+      for a, b in ((-6, -4.75), (-3.25, -2)):
+        for x in (-5.25, 5): v.box(x, y + .75, a, x + .25, y + 2.25, b, '5f86a4')
+      if f == 0: v.box(-.5, y, -1, .5, y + 2.25, -.75, '2f6b52'); v.box(-.25, y + 1.25, -.75, .25, y + 2, -.75 + .25, None)
+      if fertig:
+        for a, b in F[f]: v.box(a - .25, y + .5, -.5, b + .25, y + .75, -.25, 'ffffff'); f and v.box(a, y + .75, -.5, b, y + 1, -.25, 'e0567a' if f == 1 else 'ffd84a')
+  if fertig: v.box(-5.5, .25, -7.5, 5.5, .75, -7.25, '8d8478'); v.box(-5.75, .25, -.5, -.75, .75, -.25, '8d8478'); v.box(.75, .25, -.5, 5.75, .75, -.25, '8d8478'); v.box(-1, 2.75, -.5, 1, 3, .25, '2f6b52')
+  if st >= 7:
+    for z in np.arange(-7.75, 0, .25):
+      h = 9.25 + (3.75 - abs(z + .125 + 4)) * .85; dachz = st >= 8
+      if dachz: v.box(-6, max(9.25, h - .5), z, 6, h + .25, z + .25, ('a8402f' if int((z + 8) * 4) % 3 else '8c3325'))
+      else: [v.box(x, max(9.25, h - .25), z, x + .25, h + .25, z + .25, HO) for x in np.arange(-5.5, 5.6, 1.25)]
+      if dachz or st > 7: v.box(-5.5, 9.25, z, -5.25, max(9.25, h - .25), z + .25, W); v.box(5.25, 9.25, z, 5.5, max(9.25, h - .25), z + .25, W)
+    if st == 7: v.box(-5.5, 12.25, -4.25, 5.75, 12.5, -3.75, HD); v.box(-5.5, 9.25, -7.5, 5.75, 9.5, -7.25, HD); v.box(-5.5, 9.25, -.75, 5.75, 9.5, -.5, HD); v.box(-.25, 12.5, -4.25, .25, 13.5, -3.75, '4f9a30')   # Richtkranz
+    else: v.box(3, 11, -6, 4, 13.25, -5.25, B2)
+  if not fertig: v.speck(B1, .15, B2, B3)
+  put('rohbau_%d' % st, v, bottom=False)
+for _s in range(10): bauhaus(_s)
+def geruest():   # eine Etage Gerüst: Rohre, Bohlen, Geländer, Leiter
+  v = V(.125, -6, 0, -.25, 6, 3.25, 1.25); R = '9aa3ac'
+  for x in np.arange(-5.75, 5.8, 2.875): [v.box(x, 0, z, x + .125, 3, z + .125, R) for z in (0, .875)]
+  v.box(-5.75, 2, 0, 5.875, 2.125, 1, 'c99a5a'); [v.box(x, 2, 0, x + .125, 2.125, 1, 'a87a42') for x in np.arange(-4.5, 5.5, 1.5)]
+  for y in (2.5, 3): v.box(-5.75, y, .875, 5.875, y + .125, 1, 'e8b030')
+  for k in range(8): v.box(-4.25 + k * .125, k * .25, .375, -3.875 + k * .125, k * .25 + .125, .625, R)
+  for i in range(14): v.box(1 + i * .125, i * .125 + .125, .9375, 1.125 + i * .125, i * .125 + .25, 1.0, R); 
+  put('geruest', v, bottom=True)
+geruest()
+def kran():
+  Y, Y2, G = 'f6c62e', 'd9a51e', '8d949c'; v = V(.25, -1.5, 0, -1.5, 1.5, 20.5, 1.5); v.box(-1.25, 0, -1.25, 1.25, .5, 1.25, '9d9990'); [v.box(x, .5, z, x + .5, 1, z + .5, '7e848a') for x in (-1.25, .75) for z in (-1.25, .75)]
+  for sx in (-.75, .5): [v.box(sx, .5, sz, sx + .25, 19.5, sz + .25, Y) for sz in (-.75, .5)]
+  for k in range(76):
+    t = k % 10; q = t if t < 5 else 9 - t; y = .5 + k * .25; p = -.5 + q * .25
+    for sz in (-.75, .5): v.box(p, y, sz, p + .25, y + .25, sz + .25, Y2)
+    for sx in (-.75, .5): v.box(sx, y, p, sx + .25, y + .25, p + .25, Y2)
+  v.box(-1, 19.25, -1, 1, 19.75, 1, G); put('kran_mast', v, bottom=False)
+  v = V(.25, -7, 0, -1.25, 12.75, 5, 1.25); v.box(-1, 0, -1, 1, .5, 1, Y); v.box(.5, 0, .75, 2, 1.75, 2, None)   # dreht sich um die Mastachse
+  for x, y, z, a, b, c, q in ((.75, .25, -1.25, 2.25, .5, .25, 'c9ced4'), (.75, .5, -1.25, 2.25, 1.75, .25, 'f4f1ea'), (.75, 1.75, -1.25, 2.25, 2, .25, Y)): v.box(x, y, z, a, b, c, q)
+  v.box(2, .75, -1, 2.25, 1.5, 0, GL); v.box(1, .75, -1.25, 1.75, 1.5, -1, GL)
+  for z in (-.5, .25): v.box(-6.5, 2, z, 12.25, 2.25, z + .25, Y)
+  v.box(-6, 3, -.25, 11, 3.25, .25, Y); v.box(-.25, .5, -.25, .25, 4.75, .25, Y); v.box(-.25, 4.75, -.25, .25, 5, .25, 'l:ff4a3a'); v.box(12, 2.25, -.25, 12.25, 2.5, .25, 'l:ff4a3a')
+  for k in range(70): x = -6.25 + k * .25; t = k % 6; v.box(x, 2.25 + (t if t < 3 else 5 - t) * .25, -.25, x + .25, 2.5 + (t if t < 3 else 5 - t) * .25, .25, Y2)
+  v.box(-6.5, .5, -.75, -4.75, 2, .75, G); v.box(-6.5, 1, -.75, -4.75, 1.25, .75, 'd8443a'); put('kran_arm', v, bottom=True)
+  v = V(.125, -.75, -.5, -.75, .75, .25, .75); v.box(-.5, -.25, -.5, .5, 0, .5, '39414a'); [v.box(x, -.125, z, x + .25, .125, z + .125, '1c1f24') for x in (-.5, .25) for z in (-.625, .5)]; put('kran_katze', v, bottom=True)
+  v = V(.0625, -.0625, 0, -.0625, .0625, 1, .0625); v.box(-.0625, 0, 0, 0, 1, .0625, '30343c'); put('kran_seil', v, ao=False, bottom=True)
+  v = V(.0625, -.375, -1, -.375, .375, .25, .375); v.box(-.25, -.375, -.125, .25, 0, .125, Y); v.box(-.0625, -.5, -.0625, .0625, -.375, .0625, G); v.box(-.0625, -.8125, -.0625, .0625, -.5, .0625, G); v.box(-.25, -.875, -.0625, .0625, -.75, .0625, G); v.box(-.25, -.75, -.0625, -.125, -.625, .0625, G); put('kran_haken', v, bottom=True)
+  def last(n, f, w, d):   # Last hängt an vier Ketten, Nullpunkt = Haken
+    v = V(.125, -w - .25, -3, -d - .25, w + .25, 0, d + .25); H = 1.25
+    for k in range(int(H * 8)):
+      t = (k + 1) / (H * 8)
+      for sx in (-1, 1): [v.box(sx * w * t - .0625, -(k + 1) * .125, sz * d * t - .0625, sx * w * t + .0625, -k * .125, sz * d * t + .0625, '4a5058') for sz in (-1, 1)]
+    f(v, -H); put(n, v, bottom=True)
+  last('last_ziegel', lambda v, y: [v.box(-.75, y - .125, -.5, .75, y, .5, 'a87a42'), v.fn(-.625, y, -.375, .625, y + .875, .375, lambda a, b, c: ('b0593a', 'c46a48', '96482e')[(int((a + 9) * 4) + int((b + 9) * 8) * 2 + int((c + 9) * 4)) % 3])], .75, .5)
+  last('last_platte', lambda v, y: [v.box(-1.5, y - .25, -1, 1.5, y, 1, 'c6c2b8'), v.box(-1.5, y - .125, .875, 1.5, y, 1.125, '9d9990')], 1.375, .875)
+  last('last_balken', lambda v, y: [v.box(-1.75, y - .5 + .25 * j, -.375 + .25 * i, 1.75, y - .25 + .25 * j, -.25 + .25 * i, 'c99a5a' if (i + j) % 2 else 'a87a42') for i in range(3) for j in range(2)], 1.25, .25)
+  last('last_dach', lambda v, y: [v.box(-.75, y - .125, -.5, .75, y, .5, 'a87a42'), v.fn(-.625, y, -.375, .625, y + .625, .375, lambda a, b, c: 'a8402f' if int((a + 9) * 8) % 2 else '8c3325')], .75, .5)
+kran()
+def bauplatz():
+  U = 1 / 16
+  v = V(U, -1.625, 0, -.375, 1.625, 2.5, .375); R, D = 'aeb6be', '7e868e'   # Bauzaun: Gitterfeld in Betonfüßen
+  for x in (-1.5625, 1.5): v.box(x, .125, -.0625, x + .0625, 2.25, 0, R)
+  for y in (.25, 2.1875): v.box(-1.5625, y, -.0625, 1.5625, y + .0625, 0, R)
+  for x in np.arange(-1.375, 1.5, .1875): v.box(x, .3125, -.0625, x + U, 2.1875, 0, D)
+  for y in (.75, 1.25, 1.75): v.box(-1.5, y, -.0625, 1.5, y + U, 0, D)
+  for x in (-1.5625, 1.3125): v.box(x, 0, -.3125, x + .25, .1875, .3125, '9d9990')
+  put('bauzaun', v, bottom=False)
+  v = V(U, -1.625, 0, -.375, 1.625, 2.75, .375)   # Zaunfeld mit Warnbrett, Lampe und Schild
+  for x in (-1.5625, 1.5): v.box(x, .125, -.0625, x + .0625, 2.25, 0, R)
+  for y in (.25, 2.1875): v.box(-1.5625, y, -.0625, 1.5625, y + .0625, 0, R)
+  for x in np.arange(-1.375, 1.5, .1875): v.box(x, .3125, -.0625, x + U, 2.1875, 0, D)
+  for x in (-1.5625, 1.3125): v.box(x, 0, -.3125, x + .25, .1875, .3125, '9d9990')
+  v.fn(-1.5, .5, 0, 1.5, .8125, .0625, lambda x, y, z: 'd8443a' if ((x + y + 9) % .5) < .25 else 'f7f7f2'); v.box(-1.5, 2.25, -.125, -1.25, 2.5, .0625, 'ffb52e'); v.box(-1.4375, 2.3125, .0625, -1.3125, 2.4375, .125, 'l:ffd98a')
+  put('bauzaun_s', v, text('BETRETEN', 0, 1.625, .0625, '1c1f24', 'ffd25a', u=1 / 26, pad=2), text('VERBOTEN', 0, 1.3125, .0625, '1c1f24', 'ffd25a', u=1 / 26, pad=2), bottom=False)
+  v = V(U, -.25, 0, -.25, .25, 1.25, .25); v.box(-.25, 0, -.25, .25, .0625, .25, '30343c')   # Leitkegel
+  for k in range(14): r = .1875 - k * .011; v.fn(-.25, .0625 + k * U, -.25, .25, .125 + k * U, .25, lambda x, y, z, r=r, k=k: ('ffffff' if k in (5, 6, 10, 11) else 'f2662e') if math.hypot(x, z) < r + .02 else None)
+  put('kegel', v, bottom=False)
+  v = V(U, -.5, 0, -.25, .5, 1.75, .25); v.box(-.375, 0, -.1875, .375, .125, .1875, '30343c'); v.fn(-.1875, .125, -.0625, .1875, 1.375, .0625, lambda x, y, z: 'd8443a' if ((x + y + 9) % .4375) < .22 else 'f7f7f2'); v.box(-.125, 1.375, -.125, .125, 1.625, .125, 'l:ffb52e'); put('bake', v, bottom=False)   # Warnbake
+  v = V(.125, -1.5, 0, -1.5, 1.5, 1.75, 1.5); v.box(-1.125, 0, -1.25, .875, .125, -.25, 'a87a42'); v.fn(-1, .125, -1.125, .75, 1.125, -.375, lambda a, b, c: ('b0593a', 'c46a48', '96482e')[(int((a + 9) * 4) + int((b + 9) * 8) * 2 + int((c + 9) * 4)) % 3])
+  for i in range(4): [v.box(-1.25, .25 * j, .125 + .25 * i, 1.25, .25 * j + .125 + .125, .25 + .25 * i, 'c99a5a' if (i + j) % 2 else 'b98a4c') for j in range(3)]
+  put('bau_lager', v, bottom=False)
+  v = V(U, -.75, 0, -.75, .75, 1.5, .75)   # Mischer: Gestell und Trommel (dreht sich)
+  for x in (-.5, .4375): v.box(x, 0, -.4375, x + .0625, .75, -.375, 'd9632e'); v.box(x, 0, .375, x + .0625, .75, .4375, 'd9632e'); v.box(x, .6875, -.4375, x + .0625, .75, .4375, 'd9632e')
+  v.box(-.5, .1875, -.4375, .5, .25, -.375, 'd9632e'); v.box(.4375, .5, -.1875, .6875, .9375, .1875, 'f2762e'); v.fn(-.625, 0, .25, -.5, .375, .6875, lambda x, y, z: '1c1f24' if math.hypot(y - .1875, z - .46875) < .19 else None); v.fn(.5, 0, .25, .625, .375, .6875, lambda x, y, z: '1c1f24' if math.hypot(y - .1875, z - .46875) < .19 else None); put('mischer', v, bottom=False)
+  v = V(U, -.5, -.5, -.5, .5, .5, .625); v.fn(-.5, -.5, -.4375, .5, .5, .5625, lambda x, y, z: (lambda q, R0: ('ffd25a' if int((math.atan2(y, x) + 3.2) * 3 / math.pi) % 3 == 0 else 'f2762e') if R0 - .13 < q < R0 or (z < -.375 and q < R0) else None)(math.hypot(x, y), .375 if z < 0 else .42 - z * .3)); put('mischer_t', v, bottom=True)
+  v = V(.125, -.75, 0, -.75, .75, 2.75, .75); v.box(-.5, 0, -.5, .5, 2.25, .5, '3f8fd0'); v.box(-.625, 2.25, -.625, .625, 2.5, .625, 'eef2f6'); v.box(-.375, .125, .5, .375, 2, .625, '5fa8e0'); v.box(.125, 1, .625, .25, 1.125, .75, '30343c'); v.box(-.125, 1.625, .625, .125, 1.875, .75, 'ffffff'); put('dixi', v, bottom=False)
+  # Kontrollposten: Betonblöcke, Schlagbaum, Stacheldraht, Blinklampen
+  v = V(U, -1.75, 0, -.5, 1.75, 2.0, .5)
+  for x0 in (-1.6875, .5625):
+    for y in np.arange(0, .8125, U): w = .4375 if y < .1875 else .4375 - (y - .1875) * .55 if y < .5 else .22; v.box(x0, y, -w, x0 + 1.125, y + U, w, 'c2c0b8' if y < .625 else 'b2b0a8')
+    v.fn(x0, .25, -.5, x0 + 1.125, .4375, .5, lambda x, y, z: None); v.box(x0 + .25, .8125, -.0625, x0 + .375, 1.0, .0625, '5b616a'); v.box(x0 + .75, .8125, -.0625, x0 + .875, 1.0, .0625, '5b616a')
+    draht(v, x0, x0 + 1.125, 1.1, .16, .375)
+  for k in range(9): v.box(-.5625 + k * .125, .6875, -.0625, -.4375 + k * .125, .8125, .0625, 'd8443a' if k % 2 else 'f7f7f2')
+  for x in (-1.6875, 1.5): v.box(x, .8125, -.125, x + .1875, 1.0625, .125, '30343c'); v.box(x, 1.0625, -.125, x + .1875, 1.25, .125, 'l:ffb52e')
+  v.box(-.0625, .8125, -.0625, .0625, 1.1875, 0, '5b616a'); v.fn(-.4375, 1.0625, -.0625, .4375, 1.9375, .0625, lambda x, y, z: (lambda q: 'c2382c' if q < .36 else 'f7f7f2' if q < .42 else None)(max(abs(x), abs(y - 1.5), (abs(x) + abs(y - 1.5)) * .72)))
+  put('sperre', v, text('HALT', 0, 1.42, .0625, 'ffffff', u=1 / 30, pad=0), bottom=False)
+  v = V(U, -.75, 0, -.75, .75, 1.375, .75)   # Panzerigel
+  for t in np.arange(-1, 1.01, .04):
+    for dx, dy, dz in ((1, 1, .1), (-1, 1, .35), (.1, 1, -1)): n = math.sqrt(dx * dx + dy * dy + dz * dz); x, y, z = dx * t / n * .85, .55 + dy * t / n * .75, dz * t / n * .85; v.box(x - .0625, max(0, y - .0625), z - .0625, x + .0625, max(.0625, y + .0625), z + .0625, '6a5148' if int((t + 2) * 9) % 5 else '8a6a58')
+  put('igel', v, bottom=False)
+  # Schlagstock und Helm mit Visier für die Greiftrupps
+  PX('p_knueppel', -2, -18, -2, 2, 4, 5, lambda b, v: [b(-1, -17, -1, 1, 3, 1, '1c2024'), b(-1, -4, -1, 1, 0, 1, '3b434c'), b(-1, -4, 1, 1, -3, 4, '1c2024'), b(-1, -17, -1, 1, -16, 1, 'ffd25a')], U=1 / 22)
+  def helm(b, v): b(-5, 3, -5, 5, 11, 5, '23282c'); b(-4, 11, -4, 4, 12, 4, '2e353b'); b(-5, 0, -5, 5, 3, -3, '1a1e22'); b(-6, 1, -3, -5, 6, 1, '1a1e22'); b(5, 1, -3, 6, 6, 1, '1a1e22'); b(-6, 7, -6, 6, 8, 6, FGO); b(-5, 2, 5, 5, 7, 6, '3f6f78'); b(-4, 5, 6, 0, 6, 7, 'a8dfe8'); b(-1, 9, 5, 1, 11, 6, FGO)
+  PX('p_helm_greif', -6, 0, -6, 6, 12, 7, helm)
+bauplatz()
 
 def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
   Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25

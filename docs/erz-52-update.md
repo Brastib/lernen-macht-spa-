@@ -28,3 +28,10 @@
 - Abstand: `alltag.trennen` verschiebt nur die gezeichnete Position (`p.ox/oz`), nie die echte.
 - Amtsübergriffe (`uebergriff`, `opferSim` in `erzsturz.js`): erst ab Diktatur-Stufe, nicht im Update-Fenster verraten.
 - Offen: auf einem echten Handy ist die Bildrate noch nicht gemessen (hier nur Zeichenmenge).
+
+## 5.3 (22.12.2026)
+- Handy-HUD etwa 13 % kleiner, Meldungen kleiner (überall), Update-Hinweis = Schildchen „Neu in …“ (`updTeaser`, geht nach 9 s weg, danach unter „Neuigkeiten“).
+- Nachtrag 11:37 (alles in PR 252): Hubschrauber verschwand ab 190 Blöcken Abstand zur Basis (erzbasis.js draw) – behoben; `box()` in cityDraw wurde nie gezeichnet, weil icount danach auf 0 ging – behoben.
+- `js/erzbaustelle.js`: Kran (kran_mast/arm/katze/seil/haken), Haus rohbau_0…9, Stand in `S.bau`; echter Schatten über shadowPass.
+- Greiftrupp `greif` in erzsturz.js (`pruegel`, `umstell`, Staubwolke G.wolke), nur in der Diktatur-Phase; nicht im Update-Text.
+- Gangbild in drawPerson: Standbein bleibt am Boden (dy aus Beinwinkeln), weiches Tempo p.vs, Oberkörperdrehung `dreh`. Prüfwerkzeug: test/pose.py (nicht im Repo).
