@@ -1,10 +1,11 @@
 // Hauptteil: Bibliothek mit Fächern, Büchern und Seiten.
 import { M, gameLang, switchLang } from './gamelang.js';
 import { frageGeraet, geraetSheet, geraetName } from './geraet.js';
+import { joelStart } from './joel.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '550';   // gleich wie VERSION in sw.js
+const APP_VERSION = '560';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -272,7 +273,7 @@ async function renderLibrary() {
       h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: M('Spielezentrale online') }), h('small', { text: M('Profil, Freunde, Spielersuche, Rangliste') })), icon('right')),
       h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: M('Alle Spiele') }), h('small', { text: M('Allein, zu zweit, Party, Turnier, Quiz') })), icon('right'))));
     view.append(...gameHome(go));
-    setTimeout(() => { if (!document.querySelector('.dlgscrim')) frageGeraet(); }, 350);   // einmal fragen: Handy, iPad oder PC?
+    setTimeout(() => { if (!document.querySelector('.dlgscrim, .joelfx')) frageGeraet(); }, 350);   // einmal fragen: Handy, iPad oder PC?
   }
 
   view.append(h('p.appversion', { text: 'Version ' + SHOW_VERSION }));
@@ -1121,6 +1122,7 @@ Promise.resolve(render()).then(() => resumeVplanSetup(render)).catch(() => {});
 // Erinnerungen prüfen, solange die App offen ist (Hinweis + Mitteilung, falls erlaubt)
 focusWatch();
 applyTheme();
+joelStart();
 initAutocorrect();
 prefetchDicts();
 // Ordnungs-Helfer: kurzer Überblick beim ersten Öffnen am Tag und abends (nur auf der Startseite)

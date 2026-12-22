@@ -1686,5 +1686,17 @@ const EN = {
   'Bunte Schmetterlinge flattern tagsüber von Blume zu Blume.': 'By day, colourful butterflies flutter from flower to flower.',
   'Alle reagieren aufeinander': 'Everyone reacts to each other',
   'Leute streicheln Katzen, erschrecken vor Ratten und locken Tiere an den Zaun. Hunde bellen Katzen an, und bei großen Explosionen oder dem Hubschrauber laufen die Tiere weg.': 'People pet cats, get scared by rats and lure animals to the fence. Dogs bark at cats, and the animals run off when there is a big explosion or the helicopter comes.',
+  'Joel-Modus': 'Joel mode',
+  'Joel-Modus starten': 'Start Joel mode',
+  'Joels eigenes Spiel „Blast Isle“ mit seiner Oberfläche und eigenem Spielstand.': 'Joel\'s own game “Blast Isle” with his interface and its own save.',
+  'JOEL-MODUS': 'JOEL MODE',
+  'Joels eigenes Spiel ist jetzt mit drin': 'Joel\'s own game is now included',
+  'Joels Spiel „Blast Isle“ mit seiner eigenen Oberfläche. Du startest es in der Hilfe oder im Menü unter „Joel-Modus“. Dein Erzbomber-Spielstand bleibt davon getrennt.': 'Joel\'s game “Blast Isle” with his own interface. Start it in the help or in the menu under “Joel mode”. Your Ore Bomber save stays separate.',
+  'Flummi-Bombe': 'Bouncing bomb',
+  'Springt bis zu viermal über die Insel, sprengt bei jedem Aufprall Blöcke und explodiert am Schluss.': 'Bounces across the island up to four times, breaks blocks on every impact and explodes at the end.',
+  'Stärkere Bomben': 'Stronger bombs',
+  'Streubombe und Weihnachtsbombe sind deutlich stärker, die Upgrades der ersten Bombe viel günstiger.': 'The cluster bomb and Christmas bomb are much stronger, and upgrades for the first bomb are far cheaper.',
+  'Kein Konto mehr': 'No more account',
+  'Der Fortschritt wird automatisch auf dem Gerät gespeichert.': 'Progress is saved on the device automatically.',
 };
 export const $t = translator(EN);

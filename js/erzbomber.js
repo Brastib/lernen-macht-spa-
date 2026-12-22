@@ -5,6 +5,7 @@
 // Spielstand pro Profil in localStorage (gErzSave_<Profil-ID>, Gäste gErzSave_gast; alter gemeinsamer Stand gErzSave
 // geht an das erste Profil, das öffnet). Verdientes Geld insgesamt als Rekord (gErzBest = bester aller Spieler).
 import { geraet, setGeraet, rateGeraet } from './geraet.js';
+import { openJoel } from './joel.js';
 import { h } from './ui.js';
 import { store } from './sketch.js';
 import { $t, DP, NL, gameLang, switchLang } from './erzlang.js';
@@ -177,6 +178,11 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'joel-560', ver: '5.6', title: $t('JOEL-MODUS'), sub: $t('Joels eigenes Spiel ist jetzt mit drin'), hero: { ic: 'gem', tag: $t('Neu'), d: $t('Joels Spiel „Blast Isle“ mit seiner eigenen Oberfläche. Du startest es in der Hilfe oder im Menü unter „Joel-Modus“. Dein Erzbomber-Spielstand bleibt davon getrennt.') },
+    items: [
+      { ic: 'plus', n: $t('Flummi-Bombe'), d: $t('Springt bis zu viermal über die Insel, sprengt bei jedem Aufprall Blöcke und explodiert am Schluss.') },
+      { ic: 'pick', n: $t('Stärkere Bomben'), d: $t('Streubombe und Weihnachtsbombe sind deutlich stärker, die Upgrades der ersten Bombe viel günstiger.') },
+      { ic: 'ok', n: $t('Kein Konto mehr'), d: $t('Der Fortschritt wird automatisch auf dem Gerät gespeichert.') }] },
   { id: 'tiere-550', ver: '5.5', title: $t('TIERE ÜBERALL'), sub: $t('Weiden, Rehe, Katzen und Schmetterlinge'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Vor der Stadt gibt es jetzt Weiden mit Kühen, Schafen und Pferden. Bauern bringen Heu und Wasser, streicheln und bürsten die Tiere. Am Waldrand leben Rehe.') },
     items: [
       { ic: 'find', n: $t('Katze gegen Ratte'), d: $t('Ratten huschen an den Häusern entlang, Katzen schleichen sich an und jagen sie. Manchmal erwischen sie eine, manchmal nicht.') },
@@ -3108,6 +3114,7 @@ precision mediump float; void main(){}`);
         item(S.mute ? 'mute' : 'snd', S.mute ? $t('Ton an') : $t('Ton aus'), () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; save(); }),
         document.fullscreenEnabled ? item('plus', document.fullscreenElement ? $t('Vollbild beenden') : $t('Vollbild'), () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); }) : null,
         item('news', $t('Neuigkeiten: ') + UPDATES[0].title, () => showUpdate()),
+        item('gem', $t('Joel-Modus'), joel),
         item('help', $t('Hilfe & Einstellungen'), () => showHelp()));
       root.append(m);
     } } }, ic('menu'));
@@ -3141,6 +3148,7 @@ precision mediump float; void main(){}`);
       h('button.eb-updx', { title: $t('Schließen'), 'aria-label': $t('Schließen'), on: { click: (e) => { e.stopPropagation(); weg(); } } }, ic('x')));
     root.append(el); setTimeout(weg, 9000);
   }
+  function joel() { save(); closeOv(); if (fx.close) fx.close(); openJoel(); }   // Erzbomber ganz schließen, damit nicht zwei 3D-Spiele laufen
   function showHelp(first) {
     overlay($t('So geht Erzbomber'), (body) => {
       const row = (icEl, ...t) => h('div.eb-hrow', null, h('span.ic', null, icEl), h('div', null, ...t));
@@ -3155,6 +3163,7 @@ precision mediump float; void main(){}`);
         row(ic('rush'), $t('Power-ups rechts unten: Bombenhagel antippen, dann aufs Ziel tippen. Radar und Erzrausch wirken sofort.')),
         row(ic('pick'), $t('Tasten: B Bombe wechseln, Q W E R T Power-ups, F Bohrrausch, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.')),
         h('div.eb-hset', null, h('b', { text: $t('Grafik') }), h('div.eb-seg2', null, ...[['ruhig', $t('Ruhig')], ['stadt', $t('Stadt')], ['voll', $t('Viele Details')]].map(([v, t]) => h('button' + (GFX === v ? '.on' : ''), { text: t, on: { click: (e) => { setGfx(v); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: $t('Ruhig: nur die Insel, wie ganz am Anfang.') })),
+        h('div.eb-hset', null, h('b', { text: $t('Joel-Modus') }), h('div.eb-seg2', null, h('button', { text: $t('Joel-Modus starten'), on: { click: joel } })), h('small', { text: $t('Joels eigenes Spiel „Blast Isle“ mit seiner Oberfläche und eigenem Spielstand.') })),
         h('div.eb-hset', null, h('b', { text: $t('Tag und Nacht') }), h('div.eb-seg2', null, ...[[true, $t('Wechselt')], [false, $t('Immer Tag')]].map(([v, t]) => h('button' + (TAG === v ? '.on' : ''), { text: t, on: { click: (e) => { TAG = v; store.set('gErzTag', v ? 'an' : 'aus'); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: (FPS.v ? $t`Bildrate zuletzt: ${Math.round(FPS.v)} Bilder pro Sekunde` + (FPS.k < 1 ? ' · ' + $t`Auflösung ${Math.round(FPS.k * 100)} %` : '') : $t('Bildrate wird noch gemessen.')) })),
         h('div.eb-hset', null, h('b', { text: $t('Sprechblasen in der Stadt') }), h('div.eb-seg2', null, ...[[true, $t('An')], [false, $t('Aus')]].map(([v, t]) => h('button' + (TALK === v ? '.on' : ''), { text: t, on: { click: (e) => { TALK = v; store.set('gErzTalk', v ? 'an' : 'aus'); if (!v) life.clear(); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } })))),
         h('div.eb-hset', null, h('b', { text: 'Language / Sprache' }), h('div.eb-seg2', null, ...[['en', 'English'], ['de', 'Deutsch']].map(([k, t]) => h('button' + (gameLang === k ? '.on' : ''), { text: t, on: { click: () => { if (k === gameLang) return; save(); switchLang(k); } } })))),
