@@ -158,3 +158,17 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Straßenmöbel**: `street()` in `tools/city_voxel.py`, Raster 1/16 Block; Mensch = 2 Blöcke hoch.
 - **Update-Hinweis** (`updTeaser`) bleibt stehen und kommt wieder, bis man ihn öffnet oder schließt (`updDone`). Parkwege: `parkWay` (reserviert den Platz als Eintrag `weg` in `CITY.foot`).
 - Weiterer Plan: `docs/erz-world-update.md`.
+
+## 4.0 – Stadtbetrieb, Häuser, Innenräume (World-Update, Etappe 2–6)
+- **`js/erzbetrieb.js`** (neu): alle Figuren mit festem Ablauf als Generator-Drehbuch (`actor(…, function* (p) {…})`, `yield` = ein Bild). Rollen: `gast` (Bus), `reisend` (Bahn), `esser`, `bedienung`, `kunde`/`schalter` (Post), `bote`, `reiniger`, `haendler`, `bewohner`, `fahrer`, Basketballspieler (`spiel`). Figur in Bus/Zug: `p.veh` (Koordinaten im Fahrzeug).
+- **Bus**: `addBus` in `erzstrassen.js` fährt nur `e.linie` (innere Runde); `busHook` hält an `CITY.stops`. Autos haben `c.hl` = halbe Länge, `c.hook(c, dt)` = freie Strecke (auch Postauto).
+- **Bahn**: `zugAt(R.time)` = Fahrplan, `CITY.bhf` = Bahnsteig und Unterführung.
+- **Innenräume** `ROOMK` (Modelle `x`, `x_d` Dach, `x_f` Vorderwand, `tuer_…`): Dach bleibt drauf. Tippen auf den Laden = Kamera vor die Scheibe (`R.look`), Tippen auf eine Person = Zuschauen (`R.fol`). Raumlicht: Alpha-Kanal der Lichtkarte (`CITY.innen`). Jedes dieser Häuser darf je Mine nur einmal stehen (`used`). `EINB` = Häuser mit eingerichtetem Schaufenster (Python `einblick`).
+- **Müll**: `S.muell[mine]` = Liste `[x, z, Modell, Drehung, Höhe]`, höchstens 46, bleibt über Neustart. `entsorgen` = Eimer (58 %) oder fallen lassen, `reiniger` hebt ihn frühestens nach 14 s auf.
+- **Haltungen**: `p.pose` = ganze Haltung, `p.sub` = Nebenbei (tel, tel2, lesen, trinken, talk, essen, lenk). Mund (`p_mund`) und Lider (`p_lid`) nur näher als 30 Blöcke.
+- **Häuser**: Python `haus(…)`, 16 Stück; Farbe `a:` (Alpha 252) wird je Standort aus `PUTZ` eingefärbt. `l:` = leuchtet nur nachts.
+- **Fahrzeuge**: Python `auto(…)`, Räder einzeln (`rad`, `rad_sport`, `rad_gross`). Postauto: `_t` Fahrertür, `_h` Hecktür.
+- **Gras** `js/erzgras.js`: ein Zeichenaufruf, Wind und Ausweichen im Shader (12 nächste Figuren).
+- **Update-Log**: Eintrag darf `stages` haben (aufklappbar, `.eb-stg`).
+- Syntax prüfen mit `node --check` auf einer `.mjs`-Kopie; bei `.js` meldet Node Fehler in Modulen nicht.
+- Noch nie auf echten Handys gemessen (Bildrate steht in der Hilfe).

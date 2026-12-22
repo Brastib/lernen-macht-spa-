@@ -70,7 +70,7 @@ function choose(c) {
    const o = Object.values(c.e.b.arms).filter((e) => e.b !== c.e.a); let s = o.reduce((a, e) => a + e.w, 0) * Math.random(); c.next = o[o.length - 1]; for (const e of o) if ((s -= e.w) <= 0) { c.next = e; break; } }
 export function stepRoads(N, cars, people, dt) {
   N.t += dt; for (const q of N.zebras) q.people = 0;
-  for (const p of people) if (!p.hid && !p.veh && !p.plat && N.road(p.x, p.z)) { const q = N.zebraAt(p.x, p.z); if (q) q.people++; }
+  for (const p of people) if (!p.hid && !p.veh && !p.plat && !p.lade && N.road(p.x, p.z)) { const q = N.zebraAt(p.x, p.z); if (q) q.people++; }
   for (const e of N.edges) e.cars.sort((a, b) => b.d - a.d);   // vorderstes Auto zuerst
   for (const c of cars) {
     let free = 99; const e = c.e;   // freie Strecke bis zum nächsten Hindernis (Stoßstange bis Haltepunkt)

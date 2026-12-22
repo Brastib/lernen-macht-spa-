@@ -2,7 +2,7 @@
 Wunsch vom 22.12.2026 (Dokument „GROẞES WORLD-QUALITY-UPDATE“, 16 Punkte) plus Zusatz: „Laternen und Bänke sind komisch, alles soll realistisch gebaut sein.“
 Leitlinie: Qualität vor Menge, echte Größenverhältnisse, bestehende Systeme weiterbenutzen, Spielmechanik und Story erhalten, flüssig auf dem Handy.
 
-## Etappe 1 (3.9) – fertig
+## Etappe 1 – fertig (alles zusammen in 4.0)
 - [x] 1 Tag-Nacht-Zyklus, Schatten, Laternen (manche bleiben aus), Fenster, Schaufenster, Übergänge
 - [x] 13 Himmel, Wolken verschwinden nicht mehr (Schrumpfen vor der Kamera statt Weglassen, keine Dreh-Sprünge)
 - [x] 6 Vögel: höchstens 3, jeder nur alle 1,5–2 Minuten (Vogelgeräusche gab es keine)
@@ -15,23 +15,18 @@ Leitlinie: Qualität vor Menge, echte Größenverhältnisse, bestehende Systeme 
 - [x] 2 (Teil) Schornsteine hohl · Zusatz: Laternen, Bänke, Mülleimer, Hydrant, Schild, Kübel, Ampel, Briefkasten neu
 - [x] 16 (Teil) Culling, Bildratenanzeige, automatische Auflösung
 
-## Etappe 2 – Gebäude und Erzladen
-- [ ] 2 Häuser größer (Stockwerk ≥ 3,2 Blöcke, Türen 2,4), einzigartige Fassaden, Dachrinnen, Balkone, Hausnummern, Alterung
-- [ ] 3 Erzladen innen neu (Theke, Regale, Lager, Licht), Türen öffnen sich, Figuren laufen innen weiter
-- [ ] 2 Innenräume für ausgewählte Häuser (offen: Wie schaut man hinein? Vorschlag: Haus antippen → Dach und Vorderwand blenden aus)
+## Etappe 2–6 – fertig in 4.0 (22.12.2026)
+- [x] 2 16 einzelne Häuser, eigene Farben, Balkone, Dachrinnen, Hausnummern, Gauben, Alterung am Sockel
+- [x] 3 Erzladen eingerichtet, Tür öffnet sich, Figuren gehen bis zur Theke; Dach bleibt, Blick durch die Scheibe
+- [x] Zusatz: Burger, Pommes, Café, Apotheke, Post, Wohnhaus begehbar (für die Bewohner); Bäckerei, Blumen, Kino, Klinik, Ämter mit eingerichtetem Schaufenster
+- [x] 4 Telefonieren, Zeitung, Trinken, Uhr, Umsehen, Gangarten · 14 Bank-Gespräche, Gespräche zu Nacht, Steuern, Bauamt
+- [x] 12 Basketball 2 gegen 2
+- [x] Zusatz: Essen gehen, Müll, Stadtreinigung, Mundbewegung, Blinzeln, Zuschauen
+- [x] 9 zwölf Fahrzeuge, Räder lenken · 10 Post mit Boten, Fahrer- und Hecktür
+- [x] 11 Buslinie und Bahn mit Fahrgästen
+- [x] 7 Dörfer, Hecken, Bahndamm · 8 Gras mit Wind und Ausweichen
 
-## Etappe 3 – Menschen und Gespräche
-- [ ] 4 Telefonieren, Zeitung, Trinken, Uhr, Umsehen, verschiedene Gangarten
-- [ ] 14 Bank-Gespräche, mehr Themen, eigene Sprüche bei offenen Steuern oder Genehmigungen, Pausen und Gesten
-- [ ] 12 Basketballspieler (dribbeln, passen, werfen, treffen)
-
-## Etappe 4 – Fahrzeuge und Post
-- [ ] 9 Neue Automodelle (Felgen, Spiegel, Wischer, Kennzeichen, Innenraum), Räder lenken ein
-- [ ] 10 Postfiliale am Stadtrand, gelbe Postautos, Lieferungen
-
-## Etappe 5 – Busse und Bahn
-- [ ] 11 Buslinien, Haltestellen, Türen, Ein- und Aussteigen, sitzende Fahrgäste; Bahnstrecke mit Bahnhof am Stadtrand
-
-## Etappe 6 – Landschaft und Abschluss
-- [ ] 7 Hintergrund, Übergang Stadt–Land · 8 Gras, das sich bei Berührung und Wind bewegt
-- [ ] 15/16 Gesamtprüfung, LOD, Bildrate auf echten Handys messen
+## Ideen und Grenzen
+- Der Spieler selbst läuft nicht durch die Häuser (es gibt keine eigene Spielfigur), nur die Kamera schaut hinein.
+- Bildrate auf echten Handys messen, danach Figurenzahl anpassen (`n(PC, Handy)` in `erzbetrieb.js`).
+- Verkäufer in Bäckerei, Blumenladen und Kino; Müllauto; Wetter.

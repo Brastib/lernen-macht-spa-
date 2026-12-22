@@ -86,7 +86,7 @@ uniform vec3 uEye; uniform vec2 uFogR; out vec4 o;
 void main(){ vec3 r=mix(uSC,uLC,mix(.5,.32,uSt))/mix(uSC,uLC,mix(.5,1.,uSt)); float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(vec3(1.),r,shadowAt(vW)*(1.-f*f)),1.); }`;
 
 // Lichtkarte von oben: Laternen und Schaufenster einmal eingerechnet, dann kostet Laternenlicht nur einen Texturzugriff je Pixel
-export function lightMap(size, x0, z0, span, spots) {
+export function lightMap(size, x0, z0, span, spots, innen = []) {   // innen = Rechtecke mit Raumlicht, stehen im Alpha-Wert
   const F = new Float32Array(size * size * 3), k = size / span;
   for (const s of spots) {
     const cx = (s.x - x0) * k, cz = (s.z - z0) * k, r = s.r * k;
@@ -95,6 +95,7 @@ export function lightMap(size, x0, z0, span, spots) {
       F[o] += s.c[0] * f; F[o + 1] += s.c[1] * f; F[o + 2] += s.c[2] * f;
     }
   }
-  const U = new Uint8Array(size * size * 4); for (let i = 0; i < size * size; i++) { for (let c = 0; c < 3; c++) U[i * 4 + c] = Math.min(255, F[i * 3 + c] * 127.5); U[i * 4 + 3] = 255; }
+  const U = new Uint8Array(size * size * 4); for (let i = 0; i < size * size; i++) { for (let c = 0; c < 3; c++) U[i * 4 + c] = Math.min(255, F[i * 3 + c] * 127.5); U[i * 4 + 3] = 0; }
+  for (const [a, b, c, d] of innen) for (let j = Math.max(0, Math.round((b - z0) * k)); j < Math.min(size, Math.round((d - z0) * k)); j++) for (let i = Math.max(0, Math.round((a - x0) * k)); i < Math.min(size, Math.round((c - x0) * k)); i++) U[(j * size + i) * 4 + 3] = 255;
   return U;
 }

@@ -170,7 +170,7 @@ const BOMBS = [
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
   { id: 'stadt-400', ver: '4.0', title: $t('DAS GROSSE STADT-UPDATE'), sub: $t('Tippe auf eine Etappe, um zu sehen, was drinsteckt'),
-    hero: { ic: 'sun', n: $t('Eine Stadt, die wirklich lebt'), tag: $t('Neu'), d: $t('Tag und Nacht, neue Häuser, Läden von innen, Busse, Bahn und Post. Tippe in der Stadt auf den Erzhandel, um hineinzuschauen!') },
+    hero: { ic: 'sun', n: $t('Eine Stadt, die wirklich lebt'), tag: $t('Neu'), d: $t('Tag und Nacht, neue Häuser, eingerichtete Läden, Busse, Bahn und Post. Tippe auf einen Laden, um hineinzuschauen, oder auf einen Menschen, um ihm zuzuschauen!') },
     items: [], stages: [
       { ic: 'sun', n: $t('Etappe 1: Tag und Nacht'), items: [
         { ic: 'sun', n: $t('Ein ganzer Tag in 10 Minuten'), d: $t('Morgen, Tag, Abend und Nacht wechseln sich ab. Licht, Himmel und alle Schatten wandern mit.') },
@@ -179,20 +179,23 @@ const UPDATES = [
         { ic: 'wrench', n: $t('Neue Straßenmöbel'), d: $t('Laternen, Bänke, Mülleimer, Ampeln, Briefkästen und Hydranten sind neu gebaut, in echten Größen.') }] },
       { ic: 'layers', n: $t('Etappe 2: Häuser und Läden'), items: [
         { ic: 'layers', n: $t('16 neue Häuser'), d: $t('Altbau, Fachwerk, Backstein und modern: jedes mit eigenem Dach, Balkonen, Hausnummer, Regenrinne und Farbe. Keine Kopien mehr nebeneinander.') },
-        { ic: 'bag', n: $t('Der Erzhandel von innen'), d: $t('Tippe auf den Erzhandel, dann verschwinden Dach und Vorderwand. Mit Theke, Erzregal, Schautisch, Lager und Verkäufer.') },
+        { ic: 'bag', n: $t('Der Erzhandel von innen'), d: $t('Tippe auf den Erzhandel und schau durch die große Scheibe: Theke, Erzregal, Schautisch, Lager und Verkäufer.') },
         { ic: 'user', n: $t('Echte Türen'), d: $t('Türen schwingen auf. Kunden stöbern im Laden, und Mister X, Joel und die Ämter laufen bis an die Theke. Reden geht erst, wenn sie da sind.') },
-        { ic: 'find', n: $t('Noch zwei Häuser zum Hineinschauen'), d: $t('Auch die Post und ein Wohnhaus mit Küche und Sofa lassen sich antippen.') }] },
+        { ic: 'find', n: $t('Alle Läden sind eingerichtet'), d: $t('Burger, Pommes, Café, Apotheke, Post und ein Wohnhaus lassen sich antippen. Auch Bäckerei, Blumenladen, Kino, Klinik und Ämter haben Leben hinter Glas.') }] },
       { ic: 'news', n: $t('Etappe 3: Menschen und Gespräche'), items: [
         { ic: 'news', n: $t('Neue Bewegungen'), d: $t('Telefonieren, Zeitung lesen, trinken, auf die Uhr schauen, umsehen. Jeder geht ein bisschen anders.') },
         { ic: 'ok', n: $t('Ruhigere Leute'), d: $t('Niemand springt mehr wegen jeder Bombe von der Bank. Bewegungen gehen weich ineinander über.') },
         { ic: 'bell', n: $t('Mehr Gespräche'), d: $t('Auf der Bank wird zu zweit geplaudert. Nachts, bei offenen Steuern oder Ärger mit dem Bauamt reden die Leute darüber.') },
+        { ic: 'bag', n: $t('Essen gehen'), d: $t('Leute bestellen an der Theke, essen am Tisch oder nehmen Pommes mit. Von Nahem siehst du, wie sie kauen, reden und blinzeln.') },
+        { ic: 'magnet', n: $t('Müll und Stadtreinigung'), d: $t('Die einen treffen den Eimer, andere lassen alles fallen. Der Müll bleibt liegen, bis die Stadtreinigung ihn mit der Zange aufhebt.') },
+        { ic: 'cam', n: $t('Zuschauen'), d: $t('Tippe jemanden an, und die Kamera folgt ihm ganz nah.') },
         { ic: 'trophy', n: $t('Basketball'), d: $t('Auf dem Platz wird zwei gegen zwei gespielt: dribbeln, passen, werfen, treffen.') },
         { ic: 'tag', n: $t('Hunde an der Leine'), d: $t('Fünf Größen, sichtbare Leine, und ab und zu wird geschnüffelt.') }] },
       { ic: 'cart', n: $t('Etappe 4: Autos und Post'), items: [
         { ic: 'cart', n: $t('12 neue Fahrzeuge'), d: $t('Vom Kleinwagen bis zum Laster, mit Spiegeln, Wischern, Kennzeichen, Sitzen und Fahrer. Räder rollen und lenken in Kurven ein.') },
-        { ic: 'box', n: $t('Die Post'), d: $t('Eine Filiale am Stadtrand mit Schaltern und Paketregal. Gelbe Postautos halten, und der Bote bringt Pakete an die Haustür.') }] },
+        { ic: 'box', n: $t('Die Post'), d: $t('Eine Filiale am Stadtrand und gelbe Postautos. Der Bote steigt aus, öffnet die Hecktüren, nimmt ein Paket aus dem Regal und bringt es zur Haustür.') }] },
       { ic: 'swap', n: $t('Etappe 5: Bus und Bahn'), items: [
-        { ic: 'swap', n: $t('Busse'), d: $t('Rote Busse fahren ihre Runde und halten an Haltestellen. Türen gehen auf, Leute steigen ein, sitzen und steigen woanders aus.') },
+        { ic: 'swap', n: $t('Busse'), d: $t('Rote Busse halten an Haltestellen. Die Leute steigen einzeln über die Stufe ein, gehen zum Sitzplatz, setzen sich und steigen woanders aus.') },
         { ic: 'depth', n: $t('Die Bahn'), d: $t('Hinter der Stadt kommt ein Zug aus dem Tunnel und hält am Bahnhof. Der Weg dorthin führt durch die Unterführung.') }] },
       { ic: 'clover', n: $t('Etappe 6: Landschaft'), items: [
         { ic: 'clover', n: $t('Gras, das sich bewegt'), d: $t('Grasbüschel wiegen sich im Wind und weichen Menschen und Hunden aus.') },
@@ -898,6 +901,7 @@ function css() {
   .eb.mobile .eb-hot { max-width:none; } @media (max-width:430px) { .eb.mobile .eb-selname { margin-left:14px; padding-left:8px; padding-right:8px; } } .eb.mobile .eb-tabs { flex-wrap:nowrap; } .eb.mobile .eb-tab { height:42px; font-size:15px; padding:0 10px 0 8px; } .eb.mobile .eb-panel { height:100%; padding:4px; } .eb.mobile .eb-pt h3 { font-size:24px; } .eb.mobile .eb-ban2 { box-shadow:0 0 0 2px var(--ol), 0 0 0 4px #ffd84a; } .eb.mobile .eb-ih .bi { width:54px; height:54px; padding:8px; } .eb.mobile .eb-achc .eb-ih .bi { width:42px; height:42px; }
   @media (max-width:430px) { .eb.mobile .eb-hot:has(.eb-drx) { left:131px; transform:none; align-items:flex-start; } .eb.mobile .eb-hot:has(.eb-drx) .eb-selname { display:none; } .eb.mobile .eb-hot:has(.eb-drx) :is(.eb-slot,.eb-drx) { width:49px; min-width:49px; height:49px; } .eb.mobile .eb-hot:has(.eb-drx) .eb-swap small { display:none; } }
   @media (orientation: landscape) { .eb.mobile .eb-pw .eb-pb { width:42px; height:42px; } .eb.mobile .eb-pw { bottom:6px; gap:3px; padding:5px; } .eb.mobile .eb-lvl { top:58px; } .eb.mobile .eb-ph { padding:6px 10px 0; } }
+  .eb-back { position:absolute; left:50%; top:74px; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:14px; padding:8px 8px 8px 18px; background:#232b40; clip-path:var(--pix); --u:3px; box-shadow:inset 0 0 0 var(--u) var(--ol); white-space:nowrap; } .eb-back b { font-size:20px; font-weight:700; } .eb-back .eb-btn { height:44px; padding:0 18px; }
   .eb-stg { grid-column:1/-1; background:#232b40; clip-path:var(--pix); --u:3px; box-shadow:inset 0 0 0 var(--u) var(--ol); } .eb-stg summary { list-style:none; display:flex; align-items:center; gap:12px; min-height:58px; padding:6px 16px; cursor:pointer; } .eb-stg summary::-webkit-details-marker { display:none; }
   .eb-stg summary > .eb-ui { width:34px; height:34px; flex:none; } .eb-stg summary b { flex:1; font-size:21px; font-weight:700; line-height:1.1; } .eb-stg summary span { min-width:26px; height:26px; padding:0 6px; box-sizing:border-box; display:grid; place-items:center; background:#6b45c4; font-size:16px; font-weight:700; } .eb-stg summary > .eb-ui:last-child { width:20px; height:20px; transition:transform .15s; } .eb-stg[open] summary > .eb-ui:last-child { transform:rotate(180deg); } .eb-stg summary:focus-visible { outline:3px solid #ffd84a; outline-offset:-6px; }
   .eb-stg > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; padding:2px 12px 14px; }
@@ -1318,7 +1322,7 @@ precision mediump float; void main(){}`);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 3);
     gl.useProgram(PSc.p); gl.uniformMatrix4fv(PSc.u.uL, false, SH.L);
     for (const c of chunks) if (c.n) { gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); }
-    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, R.look ? CITY.st.sh : 0, CITY.st.ns - (R.look ? CITY.st.sh : 0)); }
+    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.ns); }
     gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function shadowUniforms(P) {   // für jedes Programm, das Schatten empfängt
@@ -1483,7 +1487,7 @@ precision mediump float; void main(){}`);
   function makeLevels() { R.surf = Math.round(avgTop() + 10); R.levels = [H]; for (let y = Math.floor(avgTop() + 10) - 4; y >= 6; y -= 4) R.levels.push(y); }
   function setLevel(i, quiet) {
     i = Math.max(0, Math.min(R.levels.length - 1, i));
-    if (i === R.li && !quiet) return; if (R.look) lookEnd();
+    if (i === R.li && !quiet) return; if (R.look || R.fol) lookEnd();
     const old = CUT; R.li = i; CUT = R.levels[i];
     // Nur die Chunks, die zwischen alter und neuer Schnitthöhe liegen, ändern sich → sofort neu bauen (nicht über
     // mehrere Bilder verteilt), sonst fehlen kurz bzw. bei laufenden Explosionen dauerhaft Teile der oberen Ebenen.
@@ -1495,9 +1499,10 @@ precision mediump float; void main(){}`);
     if (ui.level) ui.level();
     if (!quiet) { sTone(i ? 420 - i * 12 : 620, 0.08, 'triangle', 0.07); toast(i ? $t`Ebene −${R.surf - CUT}: Bomben fallen direkt auf diese Ebene` : $t('Zurück an der Oberfläche'), 'layers'); }
   }
-  function camReset() { R.look = null; R.lookC = null; SH.dirty = true; CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
+  function camReset() { R.lookC = null; lookEnd(); CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
   function camStep(dt) {
     if (CT.vy) { CT.yaw += CT.vy * dt; CT.vy *= Math.exp(-dt * 4.5); if (Math.abs(CT.vy) < 0.02) CT.vy = 0; }
+    if (R.fol) { const p = R.fol; if (p.hid || p.dead) { if ((R.folT = (R.folT || 0) + dt) > 2.5) lookEnd(); } else { R.folT = 0; CT.t = [p.x, CITY.G + 1.35 + (p.veh || p.plat ? p.gy : 0), p.z]; CT.dist = Math.max(4, Math.min(14, CT.dist)); } }
     const k = 1 - Math.exp(-dt * 13);
     cam.yaw += (CT.yaw - cam.yaw) * k; cam.pitch += (CT.pitch - cam.pitch) * k; cam.dist += (CT.dist - cam.dist) * k;
     for (let a = 0; a < 3; a++) camT[a] += (CT.t[a] - camT[a]) * k;
@@ -1522,7 +1527,7 @@ precision mediump float; void main(){}`);
     const cp = Math.cos(cam.pitch);
     const sh = Math.min(1, R.shake) * 0.55, sx = Math.sin(R.time * 53) * sh, sy = Math.sin(R.time * 41 + 1) * sh * 0.6, sz = Math.sin(R.time * 47 + 2) * sh;
     // 3.9: Wer die Kamera flach zieht, schaut in den Himmel. Dafür rückt sie über die Straße heran, statt in den Häusern zu stecken
-    const low = CITY.ok ? Math.max(0, Math.min(1, (0.42 - cam.pitch) / 0.62)) : 0, sm = (a, x) => { const t = Math.min(1, x / a); return t * t * (3 - 2 * t); }, tg = cam.tg; let de = cam.dist;
+    const low = CITY.ok && !R.look && !R.fol ? Math.max(0, Math.min(1, (0.42 - cam.pitch) / 0.62)) : 0, sm = (a, x) => { const t = Math.min(1, x / a); return t * t * (3 - 2 * t); }, tg = cam.tg; let de = cam.dist;
     tg[0] = camT[0]; tg[1] = camT[1]; tg[2] = camT[2];
     if (low > 0) {
       tg[1] += (CITY.G + 14 - camT[1]) * sm(0.55, low); const dx = Math.sin(cam.yaw), dz = Math.cos(cam.yaw), B = 8;
@@ -2966,7 +2971,7 @@ precision mediump float; void main(){}`);
     ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
     toast($t('Spielstand zurückgesetzt – viel Spaß beim Neustart!'), 'reload');
   }
-  function switchMine(i) { mechClear(); R.look = null; R.lookC = null; saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast($t`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
+  function switchMine(i) { mechClear(); R.lookC = null; lookEnd(); saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast($t`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
   function refill() { mechClear(); S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast($t('Frische Insel – neue Erze warten!'), 'gem'); ui.prog(); save(); }
   function mobileMenu() {   // nur im Handy-Modus: ein Menü-Knopf statt Kamera/Hilfe/Ton
     const b = h('button.eb-ib.eb-g.eb-menub', { title: $t('Menü'), on: { click: () => {
@@ -3022,7 +3027,7 @@ precision mediump float; void main(){}`);
         row(ic('lock'), $t('Du hast immer '), h('b', { text: $t('eine Bombe') }), $t(' ausgerüstet. Neue Bomben schaltest du im Shop frei, mit „Wechseln“ rüstest du eine andere aus. Jede Bombe hat eigene Upgrades und lädt ihre Ladungen von selbst nach.')),
         row(ic('bag'), h('b', { text: $t('Verkaufen') }), $t(' bringt Münzen. Aufgaben der Stammkunden bringen Power-ups und Fortschritt zum goldenen Skin.')),
         row(ic('layers'), h('b', { text: $t('Ebenen') }), $t(' links: mit ▲/▼ schneidest du die Insel auf und siehst tiefere Schichten. Bomben fallen dann direkt auf diese Ebene. + und − zoomen.')),
-        row(ic('find'), $t('Tippe in der Stadt auf Erzhandel, Post oder das Wohnhaus, um hineinzuschauen. Zieh die Kamera ganz flach, um den Himmel zu sehen.')),
+        row(ic('find'), $t('Tippe in der Stadt auf einen Laden, um durch die Scheibe zu schauen, oder auf einen Menschen, um ihm zu folgen. Zieh die Kamera ganz flach, um den Himmel zu sehen.')),
         row(ic('rush'), $t('Power-ups rechts unten: Bombenhagel antippen, dann aufs Ziel tippen. Radar und Erzrausch wirken sofort.')),
         row(ic('pick'), $t('Tasten: B Bombe wechseln, Q W E R T Power-ups, F Bohrrausch, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.')),
         h('div.eb-hset', null, h('b', { text: $t('Grafik') }), h('div.eb-seg2', null, ...[['ruhig', $t('Ruhig')], ['stadt', $t('Stadt')], ['voll', $t('Viele Details')]].map(([v, t]) => h('button' + (GFX === v ? '.on' : ''), { text: t, on: { click: (e) => { setGfx(v); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: $t('Ruhig: nur die Insel, wie ganz am Anfang.') })),
@@ -3061,12 +3066,13 @@ precision mediump float; void main(){}`);
       if (tapStart.moved) {
         const dx = p[0] - old[0], dy = p[1] - old[1];
         if (tapStart.btn === 2 || e.shiftKey) pan(dx, dy);
-        else { CT.yaw -= dx * 0.0068; CT.pitch = Math.max(PMIN(), Math.min(PMAX, CT.pitch + dy * 0.0048)); const now = performance.now(), dtm = Math.max(8, now - (tapStart.lt || now - 16)); tapStart.lt = now; tapStart.vy = -dx * 0.0068 / (dtm / 1000); }
+        else if (R.look) { const y0 = CITY.rooms[R.look].yaw, d = Math.atan2(Math.sin(CT.yaw - dx * 0.004 - y0), Math.cos(CT.yaw - dx * 0.004 - y0)); CT.yaw = cam.yaw + Math.atan2(Math.sin(y0 + Math.max(-0.6, Math.min(0.6, d)) - cam.yaw), Math.cos(y0 + Math.max(-0.6, Math.min(0.6, d)) - cam.yaw)); CT.pitch = Math.max(0.04, Math.min(0.34, CT.pitch + dy * 0.003)); }
+        else { CT.yaw -= dx * 0.0068; CT.pitch = Math.max(R.fol ? 0.03 : PMIN(), Math.min(R.fol ? 1.1 : PMAX, CT.pitch + dy * 0.0048)); const now = performance.now(), dtm = Math.max(8, now - (tapStart.lt || now - 16)); tapStart.lt = now; tapStart.vy = -dx * 0.0068 / (dtm / 1000); }
       }
       if (e.pointerType === 'mouse') R.hover = null;
     } else if (ptr.size >= 2 && gest) {
       const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      CT.dist = Math.max(DMIN, Math.min(DMAX, gest.dist * gest.d / Math.max(20, d)));
+      CT.dist = Math.max(R.look || R.fol ? 4 : DMIN, Math.min(R.look || R.fol ? 16 : DMAX, gest.dist * gest.d / Math.max(20, d)));
       pan(m[0] - gest.m[0], m[1] - gest.m[1]); gest.m = m;
     }
   });
@@ -3075,31 +3081,37 @@ precision mediump float; void main(){}`);
     ptr.delete(e.pointerId);
     if (tapStart && !tapStart.moved && ptr.size === 0 && performance.now() - tapStart.t < 600 && tapStart.btn !== 2) {
       const hit = pick(tapStart.p[0], tapStart.p[1]);
-      if (R.look) lookTap(tapStart.p[0], tapStart.p[1]); else if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; } else lookTap(tapStart.p[0], tapStart.p[1]);
+      if (R.look || R.fol) lookTap(tapStart.p[0], tapStart.p[1]); else if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; } else lookTap(tapStart.p[0], tapStart.p[1]);
     }
     if (tapStart && tapStart.moved && tapStart.vy && performance.now() - (tapStart.lt || 0) < 80) CT.vy = Math.max(-4, Math.min(4, tapStart.vy * 0.6));   // Schwung
     if (ptr.size === 0) { tapStart = null; gest = null; } else if (ptr.size === 1) { gest = null; tapStart = null; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(DMIN, Math.min(DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
-  // Hineinschauen (4.0): Tippen auf Erzhandel, Post oder Wohnhaus blendet Dach und Vorderwand aus
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(R.look || R.fol ? 4 : DMIN, Math.min(R.look || R.fol ? 16 : DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  // Hineinschauen (4.0): Tippen auf ein Haus mit Innenraum fährt die Kamera vor die Scheibe; Dach und Wände bleiben
   function roomHit(px, py) {
     if (!CITY.ok || !CITY.st) return null; const [o, d] = rayAt(px, py); let best = null, bt = 1e9;
     for (const k in CITY.rooms) {
-      const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), L = (x, z) => [x * c - z * s, x * s + z * c], O = L(o[0] - r.x, o[2] - r.z), V = L(d[0], d[2]), b = r.b, mn = [b[0], 0, b[2]], mx = [b[3], R.look === k ? 3.5 : b[4], 1], oo = [O[0], o[1] - r.y, O[1]], dd = [V[0], d[1], V[1]]; let t0 = 0, t1 = 1e9;
+      const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), L = (x, z) => [x * c - z * s, x * s + z * c], O = L(o[0] - r.x, o[2] - r.z), V = L(d[0], d[2]), b = r.b, mn = [b[0], 0, b[2]], mx = [b[3], b[4], 1], oo = [O[0], o[1] - r.y, O[1]], dd = [V[0], d[1], V[1]]; let t0 = 0, t1 = 1e9;
       for (let a = 0; a < 3; a++) { const q = dd[a] || 1e-9; let ta = (mn[a] - oo[a]) / q, tb = (mx[a] - oo[a]) / q; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); } if (t0 < t1 && t0 < bt) { bt = t0; best = k; }
     } return best;
   }
   function lookTap(px, py) {
+    if (R.fol) { lookEnd(); return; }
+    if (!R.look && CITY.ok && CITY.st) {   // jemanden angetippt? Dann folgt die Kamera ihm ganz nah
+      let b = null, m = 26; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.room) continue; const q = project(p.x, CITY.G + 1.1 + (p.veh || p.plat ? 1 : 0), p.z); if (!q) continue; const d = Math.hypot(q[0] - px, q[1] - py); if (d < m) { m = d; b = p; } }
+      if (b) { R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.fol = b; CT.vy = 0; CT.pitch = 0.2; CT.dist = 6.5; sTone(620, 0.08, 'triangle', 0.07); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); return; }
+    }
     const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.some((q) => visiting(whoOf(q)))) storyOpen(); return; }
     if (R.look) { lookEnd(); if (!k) return; } if (!k) return;
-    const r = CITY.rooms[k]; R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = k; SH.dirty = true; const p = betrieb.world(r, 0, -3.6);
-    CT.t = [p[0], CITY.G + 1.2, p[1]]; CT.yaw = r.yaw; CT.yaw = cam.yaw + Math.atan2(Math.sin(r.yaw - cam.yaw), Math.cos(r.yaw - cam.yaw)); CT.vy = 0; CT.pitch = 0.92; CT.dist = cw < chh ? 27 : 20; sTone(520, 0.08, 'triangle', 0.07); toast($t`${$t(ROOMK[k].n)}: Tippe daneben, um wieder hinauszugehen.`, 'user');
+    const r = CITY.rooms[k], w = ROOMK[k].w; R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = k; const p = betrieb.world(r, (w[0] + w[1]) / 2, -2.6);
+    CT.t = [p[0], CITY.G + 1.45, p[1]]; CT.yaw = cam.yaw + Math.atan2(Math.sin(r.yaw - cam.yaw), Math.cos(r.yaw - cam.yaw)); CT.vy = 0; CT.pitch = 0.13; CT.dist = (cw < chh ? 13.5 : 9.2) * (k === 'b_cafe' ? 0.55 : 1); sTone(520, 0.08, 'triangle', 0.07);
+    root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t(ROOMK[k].n) }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } })));
   }
-  function lookEnd() { if (!R.look) return; R.look = null; SH.dirty = true; const q = R.lookC; if (q) { CT.t = q.t; CT.yaw = q.yaw; CT.pitch = q.pitch; CT.dist = q.dist; } R.lookC = null; }
+  function lookEnd() { root.querySelectorAll('.eb-back').forEach((e) => e.remove()); if (!R.look && !R.fol) return; R.look = null; R.fol = null; const q = R.lookC; if (q) { CT.t = q.t; CT.yaw = q.yaw; CT.pitch = q.pitch; CT.dist = q.dist; } R.lookC = null; }
   function pan(dx, dy) {
-    if (R.look) return;
+    if (R.look || R.fol) return;
     const k = CT.dist * 0.0016, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     CT.t[0] = Math.max(4, Math.min(W - 4, CT.t[0] - (c * dx - s * dy * 1.2) * k));
     CT.t[2] = Math.max(4, Math.min(D - 4, CT.t[2] - (-s * dx - c * dy * 1.2) * k));
@@ -3320,8 +3332,8 @@ uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uni
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
  vec3 c=mix(vC,vC*uTint,.35);
  if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+normalize(vN)*.08):0.;
- vec3 lp=uNi>0.?texture(uLm,(vW.xz-uLr.xy)*uLr.z).rgb*2.*uNi*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
- c=mix(grade(c,lightOf(nd,sh,.55))+c*lp,c,vE);
+ vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(.5,lm.a)*step(vW.y,uLr.w+3.4); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
+ c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
  if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh)*uLC.r, rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
@@ -3386,7 +3398,9 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   }
   const hsh = (n) => { const x = Math.sin(n * 127.1 + S.mine * 311.7) * 43758.5453; return x - Math.floor(x); };
   // Statische Stadt für die aktuelle Mine bauen (Boden, Straßen, Gebäude, Stadtmöbel)
-  const ROOMK = { shop: { n: 'Erzhandel', dx: -4, dw: 1.75, t: 'tuer_shop' }, b_post: { n: 'Post', dx: -3.5, dw: 1.75, t: 'tuer_post' }, b_wohn: { n: 'Wohnhaus', dx: -3, dw: 1.5, t: 'tuer_wohn' } };
+  const EINB = { f_h09: 1, f_h10: 1, f_h13: 1, b_hosp: 1, b_bau: 1, b_fin: 1 };   // Häuser mit eingerichtetem Schaufenster oder Büro hinter Glas
+  const ROOMK = { shop: { n: 'Erzhandel', dx: -4, dw: 1.75, t: 'tuer_shop', w: [-2, 5.5] }, b_post: { n: 'Post', dx: -3.5, dw: 1.75, t: 'tuer_post', w: [-1.5, 5.25] }, b_wohn: { n: 'Wohnhaus', dx: -3, dw: 1.5, t: 'tuer_wohn', w: [-0.75, 3.75] },
+    b_burger: { n: 'Burger-Laden', dx: -3.5, dw: 1.75, t: 'tuer_burger', w: [-1.5, 4.5] }, b_fries: { n: 'Pommes-Laden', dx: -3.5, dw: 1.75, t: 'tuer_fries', w: [-1.5, 4.5] }, b_drug: { n: 'Apotheke', dx: -3.5, dw: 1.75, t: 'tuer_drug', w: [-1.5, 4.5] }, b_cafe: { n: 'Café', dx: 3.75, dw: 1.5, t: 'tuer_cafe', w: [-4.75, 2.25] } };
   const SHOPL = { shop: [1, 0.8, 0.45], b_cafe: [1, 0.78, 0.45], b_burger: [1, 0.62, 0.34], b_fries: [1, 0.72, 0.3], b_drug: [0.45, 1, 0.66], b_hosp: [0.75, 0.9, 1] };
   function cityBuild() {
     if (!CITY.ok) return;
@@ -3397,7 +3411,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     // Zonen (Abstand zum Grundstücksrand): Mauer 0–0,45 · Gehweg innen bis 3 · Straße 3–11 · Gehweg außen 11–15,5 (Laufspur 11,35–13,65, Möbelstreifen dahinter)
     // · Vorgarten bis 18,5 · Häuserreihe ab 18,5 · Hinterhof · zweite Reihe ab 34,5 · Gehweg/Straße/Gehweg 47–56 · Wald ab 58
     const Z = { walk: 15.5, front: 18.5, row2: 34.5, w2: 47, r2a: 48.5, r2b: 54.5, w2b: 56 };
-    CITY.rooms = {}; CITY.stops = []; CITY.drops = []; CITY.bhf = null; CITY.post = null; CITY.corner = [];
+    CITY.rooms = {}; CITY.innen = []; CITY.einb = []; CITY.bins = []; CITY.gast = []; CITY.stops = []; CITY.drops = []; CITY.bhf = null; CITY.post = null; CITY.corner = [];
     const shade = []; let nsh = 0;   // Dächer und Vorderwände der Innenraum-Häuser: nur für die Schattenkarte, gezeichnet werden sie einzeln
     const footOf = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       const b = CITY.idx[k].b, c0 = Math.cos(yaw), s0 = Math.sin(yaw); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -3440,7 +3454,9 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         const al = dst[v * 16 + 15]; if (al > 9 && al < 250) dst[v * 16 + 15] = 10 + (al - 10 + winN) % 240; else if (al === 252) { const c = PUTZ[putzI]; for (let q = 0; q < 3; q++) dst[v * 16 + 12 + q] = Math.round(dst[v * 16 + 12 + q] * c[q]); dst[v * 16 + 15] = 255; } else if (al === 254 && lampA) dst[v * 16 + 15] = lampA;   // jedes Haus hat andere erleuchtete Fenster
       }
       if (ROOMK[k]) { const T = CITY.rooms[k] = { k, x, y, z, yaw, dx: ROOMK[k].dx, b: CITY.idx[k + '_d'].b }; void T; for (const e of ['_d', '_f']) if (CITY.idx[k + e]) place(k + e, x, y, z, yaw); CITY.spots.push({ x: x - 1 * Math.cos(yaw) - 4.5 * Math.sin(yaw), z: z + 1 * Math.sin(yaw) - 4.5 * Math.cos(yaw), r: 9, i: 0.7, c: [1, 0.82, 0.56] }); }
-      if (/^(shop|b_post|b_wohn)_/.test(k)) { shade.push([dst, ft]); nsh += n; CITY.foot.pop(); nv += n; return; }
+      if (/^(shop|b_post|b_wohn|b_burger|b_fries|b_drug|b_cafe)_[df]$/.test(k)) { shade.push([dst, ft]); nsh += n; if (k !== 'b_cafe_f') CITY.foot.pop(); nv += n; return; }
+      if (ROOMK[k] || EINB[k]) { const b = CITY.idx[k].b, T = ROOMK[k] ? -b[2] - 0.3 : 3.7, q = ROOMK[k] ? 0.45 : 0.7, c0 = Math.cos(yaw), s0 = Math.sin(yaw), p = [[b[0] + q, -T], [b[3] - q, -0.35]].map(([a, e]) => [a * c0 + e * s0 + x, -a * s0 + e * c0 + z]); CITY.innen.push([Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1])]); if (EINB[k]) CITY.einb.push({ x, z, yaw, k }); }
+      if (k === 'bin') CITY.bins.push({ x, z });
       if (ft.x1 > -56 && ft.x0 < W + 56 && ft.z1 > -56 && ft.z0 < D + 56) { cast.push([dst, ft]); ns += n; } else out.push([dst, ft]); nv += n;
     };
     const quad = (x0, y, z0, x1, z1, col, h = 0.02) => {   // flache Box (Boden, Linien)
@@ -3573,7 +3589,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         while (u < u1) {
           const LS = row ? BACK : BLD; let k = nextHouse(row);
           const nx = spec.filter((q) => !q.done).sort((a, b) => a.c - b.c)[0], lim = nx ? nx.c - nx.w / 2 - 0.8 : u1;   // nächster fester Platz
-          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last); q++) k = LS[(a + q * 5 + 1) % LS.length];
+          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last || (ROOMK[k] && used[k])); q++) k = LS[(a + q * 5 + 1) % LS.length];
           if (!nx && u + wOf(k) > lim) break; last = k; if (!(nx && u + wOf(k) > lim)) used[k] = (used[k] || 0) + 1;
           const w = wOf(k);
           const sp = nx && u + w > lim ? nx : null;
@@ -3605,6 +3621,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       }
     });
     CITY.homesOf = (si) => { const sd = sides[si]; return doorsU[si].filter(([, k]) => !/^(shop|site|b_bau|b_fin)/.test(k)).map(([u]) => { const [x, z] = sd.pos(u, 12.5); return { s: ringS(12.5, x, z), pts: [sd.pos(u, 14.2), sd.pos(u, Z.front - 0.1)] }; }); };
+    sides.forEach((sd, si) => { for (const [du, k] of doorsU[si]) if (k === 'b_burger' || k === 'b_fries' || k === 'b_cafe' || k === 'b_drug') { const [x, z] = sd.pos(du, 12.5); CITY.gast.push({ k, si, s: ringS(12.5, x, z), way: [sd.pos(du, 14.2), sd.pos(du, Z.front - 0.7)], homes: CITY.homesOf(si).filter((q) => Math.hypot(q.pts[1][0] - sd.pos(du, Z.front - 0.1)[0], q.pts[1][1] - sd.pos(du, Z.front - 0.1)[1]) > 1) }); } });
     if (CITY.rooms.b_post && CITY.postU) {   // Post: Kunden kommen aus den Häusern desselben Blocks
       const sd = sides[1], c = sd.len + 24.5, F = Z.front, o = 1002, du = CITY.postU, L = (x, z) => sd.pos(c + x, F - z), rs = (u) => { const [x, z] = sd.pos(u, 12.5); return ringS(o, x, z); };
       CITY.post = { o, s: rs(du), way: [sd.pos(du, 14.2), sd.pos(du, F - 0.6), sd.pos(du, F + 1)], homes: CITY.corner.map((u) => ({ s: rs(u), pts: [sd.pos(u, 14.2), sd.pos(u, F - 0.1)] })), spots: [[[-2.9, -3.4], [-2.0, -4.5]], [[-2.9, -3.4], [0.5, -3.4], [0.5, -4.5]], [[-2.9, -3.4], [3.3, -3.4], [3.3, -4.5]]].map((p) => ({ pts: p.map(([x, z]) => L(x, z)), by: null })) };
@@ -3615,6 +3632,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         for (const dx of [1.3, w - 1.3]) if (hsh(h + dx) < 0.7 && !doorsU[si].some(([q]) => Math.abs(q - u - dx) < 1.6)) { const [bx, bz] = sd.pos(u + dx, Z.front - 1.0); placeFree('bush', bx, gy, bz, hsh(h + dx * 3) * 6, 0.7, 0.8, 0.7); }
       }
       const door = CITY.door && si === 1 ? sd.len / 2 - 4 : -99, blk = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m + (k === 'b_bau' || k === 'b_fin' ? 3 : k === 'site' ? 1 : 0));   // Wege zu den Türen bleiben frei
+      for (const [du, k] of doorsU[si]) if (/^b_(burger|fries|cafe)$/.test(k)) for (const o of [3.4, -3.4, 5, -5, 7, -7, 9]) { const [bx, bz] = sd.pos(du + o, 14.7); if (!blk(du + o, 1) && placeFree('bin', bx, gy + 0.1, bz, sd.yaw)) break; }   // vor jedem Imbiss steht ein Mülleimer
       {   // Bushaltestelle: freie Stelle am Gehweg, nicht vor Türen und nicht am Zebrastreifen
         const e = CITY.net.edges.find((q) => q.linie && Math.sign(q.rx * 1.01 + q.rz) === Math.sign(sd.pos(0, 20)[0] - sd.pos(0, 0)[0] + sd.pos(0, 20)[1] - sd.pos(0, 0)[1]) && (Math.abs(q.rx) > 0.5) === (Math.abs(sd.yaw) > 1 && Math.abs(sd.yaw) < 2)), homes = CITY.homesOf(si);
         if (e && (si !== 0 || !MOBILE)) for (const f of [0.34, 0.4, 0.28, 0.62, 0.68, 0.74, 0.22]) {
@@ -3627,13 +3645,14 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         if (blk(u, 3)) continue; const [bx, bz] = sd.pos(u, 14.95); if (!placeFree('abgang', bx, gy + 0.1, bz, 0)) continue; place('schild_bahn', bx - 1.95, gy + 2.55, bz, Math.PI / 2);
         const zt = D + 65.5, h = 1.2, x0 = W / 2; CITY.bhf = { x: x0, zt, h: h + 0.02, z0: D + 61, z1: D + 64, far: W / 2 + 196, s: ringS(12.5, bx + 2.6, bz - 2.45), homes: CITY.homesOf(1), down: [[bx + 2.7, bz - 1.2], [bx + 2.4, bz], [bx - 1.1, bz]], up: [[x0 + 16.4, D + 62.3], [x0 + 19.6, D + 62.3], [x0 + 20, D + 63.3], [x0 + 15, D + 63.4]] }; break;
       }
+      const glas = (u) => doorsU[si].some(([q, k]) => ROOMK[k] && Math.abs(u - (q - ROOMK[k].dx + (ROOMK[k].w[0] + ROOMK[k].w[1]) / 2)) < 4.4);   // freie Sicht durch die Schaufenster
       for (let u = 4; u < sd.len; u += 11) {   // Möbelstreifen: Laternen, Bänke, Mülleimer, Hydranten, Straßenbäume
         if (Math.abs(u - door) < 3) continue;
         const free = !blk(u, 1.2), free5 = !blk(u + 5, 1.7), free8 = !blk(u + 8, 1.7);
-        const [lx, lz] = sd.pos(u, 14.0); if (free) placeFree('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
+        const [lx, lz] = sd.pos(u, 14.0); if (free) { const [mx, mz] = glas(u) ? sd.pos(u + (glas(u + 3.4) ? -3.4 : 3.4), 14.0) : [lx, lz]; placeFree('lamp', mx, gy + 0.1, mz, sd.yaw + Math.PI); }
         const r = hsh(u * 3 + si);
         if (Math.abs(u + 5 - door) > 2.5 && free5) { const [bx, bz] = sd.pos(u + 5, 14.8), bk = r < 0.45 ? 'bench' : r < 0.6 ? 'bin' : r < 0.7 ? 'hydrant' : 'planter'; if (placeFree(bk, bx, gy + 0.1, bz, sd.yaw) && bk === 'bench') { const A = [-0.48, 0.48].map((o) => ({ s: ringS(12.5, ...sd.pos(u + 5 + o, 14.8)), pts: [sd.pos(u + 5 + o, 14.75)], yaw: sd.yaw })); A[0].mate = A[1]; A[1].mate = A[0]; for (const [k, v] of [[0, 1], [1, 0]]) { const dx = A[v].pts[0][0] - A[k].pts[0][0], dz = A[v].pts[0][1] - A[k].pts[0][1]; A[k].side = Math.sign(dx * Math.cos(sd.yaw) - dz * Math.sin(sd.yaw)) || 1; } CITY.poi.bench.push(...A); } }   // Bänke schauen zur Mine
-        if (Math.abs(u + 8 - door) > 2.5 && free8) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
+        if (Math.abs(u + 8 - door) > 2.5 && free8 && !glas(u + 8)) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
       }
       const [gx, gz] = sd.pos(-6, 14.0); placeFree('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
       for (let u = -6; u < sd.len + 6; u += 4.5) {   // Hinterhöfe zwischen den Häuserreihen
@@ -3686,8 +3705,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
     gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
     CITY.st.n = nv; CITY.st.ns = ns + nsh; CITY.st.sh = nsh; CITY.st.cells = cells; SH.dirty = true;
-    { const m = 68, n = MOBILE ? 256 : 512; LM.x = LM.z = -m; LM.span = Math.max(W, D) + 2 * m; if (!LM.tex) LM.tex = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, lightMap(n, LM.x, LM.z, LM.span, CITY.spots));
+    { const m = 68, n = 512; LM.x = LM.z = -m; LM.span = Math.max(W, D) + 2 * m; if (!LM.tex) LM.tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, lightMap(n, LM.x, LM.z, LM.span, CITY.spots, CITY.innen));
       for (const [k, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v]); gl.activeTexture(gl.TEXTURE0); }
     if (!GRAS.p) GRAS.p = grasProg(gl, prog, GLSL_SH); grasBau(gl, GRAS, { n: MOBILE ? 900 : DETAIL ? 5200 : 3400, W, D, G: gy, surf, foot: CITY.foot, corn: CITY.corn, rnd: hsh });
     citySpawn();
@@ -3706,7 +3725,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     return { body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
   const life = createLife({ mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
-  const betrieb = createBetrieb({ CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
+  const betrieb = createBetrieb({ CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
   const carKind = (i) => { const q = i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
@@ -3806,6 +3825,9 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     else if (po === 'eat') { a2 = S1(t * 1.7) > 0.1 ? -2.25 : -1.1; hold = 'p_hotdog'; }
     else if (po === 'hammer') { a2 = -1.5 + S1(t * 8) * 0.75; hold = 'p_hammer'; lean = 0.1; }
     else if (po === 'talk') { a2 = -0.8 + S1(t * 3.1) * 0.45; a1 = -0.35 + S1(t * 2.3 + 1) * 0.3; }
+    else if (po === 'griff') { a2 = -1.45; lean = 0.1; }
+    else if (po === 'griff2') { a1 = a2 = -1.5; lean = 0.2; tilt = 0.2; }
+    else if (po === 'werf') { a2 = -0.9 + S1(t * 12) * 0.5; a1 = 0.2; }
     else if (po === 'uhr') { a1 = -1.35; tilt = 0.45; }
     else if (po === 'stare') tilt = Math.min(tilt, -0.3);
     else if (po === 'hammer0') { a1 = -1.1 + S1(t * 5) * 0.2; a2 = -1.1 - S1(t * 5) * 0.2; tilt = 0.35; }
@@ -3815,6 +3837,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     else if (po === 'wurf') { a1 = a2 = -2.95; dy = 0.32; }
     else if (po === 'pass') { a1 = a2 = -1.55; lean = 0.15; }
     else if (po === 'abwehr') { a1 = -2.5 + S1(t * 6) * 0.25; a2 = -2.5 - S1(t * 6) * 0.25; dy = -0.06; }
+    if (sb === 'essen') { const up = S1(t * 1.7); a2 = up > 0.25 ? -2.15 : -1.2; a1 = p.imbiss ? -1.15 : -0.7; tilt = up > 0.25 ? 0.05 : 0.18; hold = p.imbiss ? (up > 0.25 ? 'p_pommes_stk' : null) : p.speise || 'p_burger'; }
+    if (p.greif) { a2 = -0.75 - p.greif * 0.5; lean = 0.12 + p.greif * 0.22; tilt = 0.45; } else if (p.putz) a2 = -0.35;
     if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
     if (p.carry && !po) a1 = a2 = -1.2;
     {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
@@ -3833,9 +3857,16 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), m4.rx(a2)));
     cityPart(arm, m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1)))); cityPart(arm, A2);
     const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2)), m4.rx(tilt)));
-    cityPart('p_head', head); if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
+    cityPart('p_head', head);
+    if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
+      const chew = sb === 'essen' ? S1(t * 1.7) < 0.15 && S1(t * 11) > 0 : po === 'eat' ? S1(t * 1.7) < 0.1 && S1(t * 11) > 0 : po === 'talk' || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' || (sb === 'essen' && S1(t * 1.7) > 0.8);
+      if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' ? 1.5 : 1.15, 1, 1)))); if ((t * 0.27 + p.lat * 3 + p.ph * 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
+    }
+    if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
     for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : a === 'p_schuerze' ? m4.mul(top, m4.tr(0, 0.86, 0)) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
     if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
+    if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1))));   // Tüte in der linken Hand, wird leerer
+    if (p.putz) { cityPart('p_zange', A2); cityPart('p_sack', m4.mul(top, m4.mul(m4.tr(-sl - 0.05, 1.5, 0), m4.rx(sw * 0.4)))); }
     if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
     if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
@@ -3928,15 +3959,18 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     for (const c of CITY.cars) {
       const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
       if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const M = m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
+        const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
+      }
       if (c.k === 'bus') { const d = c.bus ? c.bus.door : 0; for (const z of [-2.75, 3.25]) for (const q of [0, 1]) cityPart('bus_tuer', m4.mul(M, m4.tr(-1.2 - d * 0.1, 0.5, z + q * 0.625 + (q ? 1 : -1) * d * 0.58))); }
-      else if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
+      else if (!(c.post && c.post.out) && Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
         if (!c.dr) c.dr = { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.95 : /van|post/.test(c.k) ? b[5] - 1.45 : c.k === 'car_sport' ? -0.1 : 0.1, D2 = m4.mul(M, m4.mul(m4.tr(0.4, (/van|post|truck|suv/.test(c.k) ? 1.22 : 0.98), zz), m4.sc(0.72, 0.72, 0.72))); cityPart('p_head', D2, c.dr.t); cityPart(c.dr.h, D2);
       }
     }
     gl.uniform3fv(PMg.u.uT, T0);
     for (const k in CITY.rooms) {   // Häuser mit Innenraum: Dach und Vorderwand verschwinden beim Hineinschauen, die Tür schwingt auf
       const r = CITY.rooms[k], M = m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), e = ROOMK[k]; if (!seen(r.x, CITY.G + 3, r.z, 14)) continue;
-      if (R.look !== k) { cityPart(k + '_d', M); cityPart(k + '_f', M); } cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
+      cityPart(k + '_d', M); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
     }
     if (CITY.bhf && betrieb.zug.on) {   // Zug: zwei Triebköpfe und ein Mittelwagen, Türen nur zum Bahnsteig hin
       const q = betrieb.zug, B = CITY.bhf; for (const w of [-1, 0, 1]) {
@@ -3945,6 +3979,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       }
     }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
+    for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
+    for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
     if (betrieb.ball && CITY.corn) { const b = betrieb.ball; b.r = (b.r || 0) + dt0 * 5; cityPart('ball', m4.mul(m4.tr(b.x, CITY.G + b.y, b.z), m4.rx(b.r))); }
     for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog) drawDog(p.dog); }
     for (const w of CITY.walk) { w.v = w.wait || w.stay ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }

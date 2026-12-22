@@ -18,6 +18,7 @@ export function zugAt(t, far) {
 
 export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say, size() }
   const { CITY, R, MOBILE, ringLen, ringPos, ringS } = X; let acts = [], buses = [], players = [], ball = null;
+  let muell = [], tabletts = [];
   const zug = { x: 1e4, on: false, door: 0 };
 
   // ---------- Grundbewegungen ----------
@@ -43,6 +44,10 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   }
   const calm = (p) => { p.sub = null; if (p.pose === 'uhr') p.pose = null; p.look = 0; };
   function* local(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, a = Math.atan2(lx - x0, lz - z0); let t = 0; v.ry = a; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 1.1; } p.v = 0; }
+  function* steig(p, lx, lz, y, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, y0 = v.y; let t = 0; v.ry = Math.atan2(lx - x0, lz - z0); while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; v.y = y0 + (y - y0) * cl(k * 1.8); p.v = 1.5; } p.v = 0; }
+  function* local2(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz; let t = 0; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 0.7; } p.v = 0; }   // seitlich in die Sitzreihe, ohne sich zu drehen
+  function* dreh(p, a, s) { const v = p.veh, a0 = v.ry; let t = 0; while (t < s) { t += yield; v.ry = a0 + angTo(a0, a) * Math.min(1, t / s); } }
+  function* sinkt(p, y, s) { const v = p.veh, y0 = v.y; let t = 0; while (t < s) { t += yield; const k = Math.min(1, t / s); v.y = y0 + (y - y0) * k * k * (3 - 2 * k); } }
   const world = (c, lx, lz) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + lx * k + lz * s, c.z - lx * s + lz * k]; };
   function* out(p, h) { const e = h.pts[h.pts.length - 1]; p.x = e[0]; p.z = e[1]; p.hid = false; for (let i = h.pts.length - 2; i >= 0; i--) yield* go(p, h.pts[i][0], h.pts[i][1]); }
   function* inn(p, h) { for (const q of h.pts) yield* go(p, q[0], q[1]); p.hid = true; }
@@ -65,11 +70,13 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       const n = st.wait.findIndex((q) => !q.by), w = st.wait[Math.max(0, n)]; w.by = p; yield* go(p, w.x, w.z); let bus;
       while (!(bus = busAt(st)) || bus.bus.free.length === 0) { const dt = yield; p.v = 0; turn(p, st.yaw + p.lat - 0.4, dt, 3); idle(p, dt); }
       calm(p); w.by = null; const B = bus.bus, seat = B.free.splice(Math.floor(Math.random() * B.free.length), 1)[0], dz = DOORZ[Math.abs(world(bus, 0, DOORZ[0])[0] - p.x) + Math.abs(world(bus, 0, DOORZ[0])[1] - p.z) < Math.abs(world(bus, 0, DOORZ[1])[0] - p.x) + Math.abs(world(bus, 0, DOORZ[1])[1] - p.z) ? 0 : 1]; B.pend++;
-      let e = world(bus, -1.95, dz + 0.3); yield* go(p, e[0], e[1], 1.7); p.veh = { v: bus, lx: -1.5, lz: dz + 0.3, y: 0.3, ry: Math.PI / 2 };
-      yield* local(p, -0.2, dz + 0.3, 0.7); p.veh.y = 0.62; B.pend--; yield* local(p, -0.2, SEATS[seat][1] + 0.45, 1); yield* local(p, SEATS[seat][0], SEATS[seat][1] + 0.1, 0.5); p.veh.ry = 0; p.pose = 'sit'; p.veh.y = 0.44; p.sub = pick([null, 'tel2', 'lesen', null]);
+      const di = DOORZ.indexOf(dz); let e = world(bus, -2.35, dz); yield* go(p, e[0], e[1], 1.6); while (B.lock[di] && B.lock[di] !== p) { const dt = yield; p.v = 0; turn(p, bus.yaw + Math.PI / 2, dt); } B.lock[di] = p;   // einer nach dem anderen
+      yield* wait(p, 0.25, bus.yaw + Math.PI / 2); p.veh = { v: bus, lx: -2.35, lz: dz, y: 0.1, ry: Math.PI / 2 }; yield* steig(p, -1.25, dz, 0.36, 0.55); yield* steig(p, -0.2, dz, 0.62, 0.6); B.lock[di] = null; B.pend--;   // Stufe hoch, dann in den Gang
+      yield* local(p, -0.2, SEATS[seat][1] + 0.5, Math.max(0.5, Math.abs(dz - SEATS[seat][1]) * 0.42)); yield* dreh(p, 0, 0.35); yield* local2(p, SEATS[seat][0], SEATS[seat][1] + 0.1, 0.55); p.pose = 'sit'; yield* sinkt(p, 0.44, 0.8); p.sub = pick([null, 'tel2', 'lesen', null]);
       const to = pick(CITY.stops.filter((q) => q !== st)); while (!(B.at === to && B.t < 12)) { const dt = yield; p.v = 0; p.look = Math.sin(p.t * 0.35 + p.lat * 7) * 0.7; void dt; }
-      B.pend++; p.sub = null; p.look = 0; p.pose = null; p.veh.y = 0.62; yield* wait(p, 0.5); yield* local(p, -0.2, SEATS[seat][1] + 0.4, 0.5); B.free.push(seat); yield* local(p, -0.2, DOORZ[0] + 0.3, 1); yield* local(p, -1.5, DOORZ[0] + 0.3, 0.6);
-      e = world(bus, -2.1, DOORZ[0] + 0.3); p.x = e[0]; p.z = e[1]; p.yaw = bus.yaw - Math.PI / 2; p.veh = null; B.pend--; st = to; h = pick(st.homes);
+      B.pend++; p.sub = null; p.look = 0; p.pose = null; yield* sinkt(p, 0.62, 0.8); yield* local2(p, -0.2, SEATS[seat][1] + 0.45, 0.6); B.free.push(seat); yield* local(p, -0.2, DOORZ[0], Math.max(0.5, Math.abs(DOORZ[0] - SEATS[seat][1]) * 0.42));
+      while (B.lock[0] && B.lock[0] !== p) { p.v = 0; yield; } B.lock[0] = p; yield* dreh(p, -Math.PI / 2, 0.25); yield* steig(p, -1.25, DOORZ[0], 0.36, 0.5); yield* steig(p, -2.3, DOORZ[0], 0.1, 0.55); B.lock[0] = null;
+      e = world(bus, -2.3, DOORZ[0]); p.x = e[0]; p.z = e[1]; p.yaw = bus.yaw - Math.PI / 2; p.veh = null; B.pend--; st = to; h = pick(st.homes);
       yield* ring(p, 12.5, h.s); yield* inn(p, h); yield* wait(p, rnd(6, 30));
     }
   }
@@ -124,14 +131,78 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     }
   }
 
+  // ---------- Restaurants: hinein, bestellen, am Tisch essen oder mitnehmen; der Müll landet im Eimer – oder auf der Straße ----------
+  const GK = {   // Plätze in Hauskoordinaten: Theke, Bedienung, Stühle (x, Blickrichtung), Tische, Eimer
+    b_burger: { th: [[-0.7, -4.35], [2.8, -4.35]], bed: [[-0.7, -6.5], [1.6, -6.6], [2.8, -6.5]], kochen: [0.4, -6.75], tisch: [0.25, 3.25], z: -2.25, eimer: [-4.1, -4.4], gang: -3.55, ware: 'p_burger' },
+    b_fries: { th: [[-0.7, -4.35], [2.8, -4.35]], bed: [[-0.7, -6.5], [1.6, -6.6], [2.8, -6.5]], kochen: [0.4, -6.75], tisch: [0.25, 3.25], z: -2.25, eimer: [-4.1, -4.4], gang: -3.55, ware: 'p_pommes' },
+    b_cafe: { th: [[-0.4, -4.35], [1.3, -4.35]], bed: [[-0.4, -6.6], [1.2, -6.6], [-2.6, -6.6]], kochen: [0.1, -6.6], tisch: [-3.25, 0.5], z: -2.25, eimer: [4.1, -5.2], gang: -3.55, ware: 'p_becher' },
+    b_drug: { th: [[1.3, -4.1]], bed: [[1.3, -6.2], [3, -6.4], [-0.8, -6.4]], kochen: [0.6, -6.9], tisch: [], z: 0, eimer: null, gang: -3.6, ware: 'p_paket' } };
+  const wurf = (p, k, spread = 0.35) => { if (muell.length > 45) muell.shift(); muell.push({ x: p.x + Math.sin(p.yaw + 1.2) * 0.5 + rnd(-spread, spread) * 0.4, z: p.z + Math.cos(p.yaw + 1.2) * 0.5 + rnd(-spread, spread) * 0.4, k, r: rnd(0, 6.28), t: 0, y: CITY.net.road(p.x, p.z) ? 0.02 : 0.11 }); X.saveMuell(muell.map((m) => [+m.x.toFixed(2), +m.z.toFixed(2), m.k, +m.r.toFixed(2), m.y])); };
+  function* entsorgen(p, k) {   // Eimer in der Nähe? Die meisten nehmen ihn. Manche lassen es einfach fallen.
+    const L = ringLen(12.5), s0 = ringS(12.5, p.x, p.z), b = CITY.bins.filter((q) => q.x < 1e3 && Math.hypot(q.x - p.x, q.z - p.z) < 30).map((q) => ({ q, s: ringS(12.5, q.x, q.z) })).filter((q) => { const d = Math.abs(q.s - s0) % L; return Math.min(d, L - d) < 30 && gleicheSeite(p, q.q); }).sort((a, c) => Math.hypot(a.q.x - p.x, a.q.z - p.z) - Math.hypot(c.q.x - p.x, c.q.z - p.z))[0];
+    if (b && Math.random() < 0.58) { yield* ring(p, 12.5, b.s); const dx = b.q.x - p.x, dz = b.q.z - p.z, d = Math.hypot(dx, dz); yield* go(p, b.q.x - dx / d * 0.75, b.q.z - dz / d * 0.75); yield* wait(p, 0.3, Math.atan2(dx, dz)); p.pose = 'griff2'; yield* wait(p, 0.6, Math.atan2(dx, dz)); p.imbiss = p.speise = null; p.sub = null; p.pose = null; stat.eimer++; }
+    else { p.sub = null; yield* wait(p, 0.4); p.pose = 'werf'; yield* wait(p, 0.35); p.imbiss = p.speise = null; wurf(p, k); stat.boden++; yield* wait(p, 0.3); p.pose = null; const z = [...CITY.peds, ...acts].find((q) => q !== p && !q.hid && !q.veh && Math.hypot(q.x - p.x, q.z - p.z) < 7); if (z && Math.random() < 0.5) X.say(z, pick(T.muell), 0, 2.2); }
+  }
+  const stat = { essen: 0, mit: 0, eimer: 0, boden: 0, auf: 0 };
+  const gleicheSeite = (a, b) => { const [W, D] = X.size(), q = (p) => (p.z < 0 ? 0 : p.z > D ? 1 : p.x < 0 ? 2 : 3); return q(a) === q(b); };
+  function* esser(p, g) {
+    const C = GK[g.k], r = CITY.rooms[g.k], L = (x, z) => world(r, x, z), dx = r.dx, wait0 = g.k === 'b_drug' ? 3 : 0; yield* wait(p, rnd(0, 40)); let h = pick(g.homes);
+    for (;;) {
+      yield* out(p, h); yield* ring(p, 12.5, g.s); yield* path(p, [...g.way, L(dx, -1.3), L(dx, C.gang)]);
+      const t = C.th.map((q, i) => i).sort(() => Math.random() - 0.5).find((i) => !g.th[i]), i = t === undefined ? 0 : t; while (g.th[i] && g.th[i] !== p) { p.v = 0; const dt = yield; idle(p, dt); } calm(p); g.th[i] = p; const T0 = C.th[i];
+      yield* path(p, [L(T0[0], C.gang), L(T0[0], T0[1])]); let q = rnd(3.5, 6) + wait0; p.v = 0; while (q > 0) { const dt = yield; q -= dt; turn(p, r.yaw + Math.PI, dt); p.pose = Math.sin(p.t * 1.7) > 0 ? 'talk' : null; } p.pose = null; g.order = { p, t: 0 };   // bestellen
+      q = rnd(2.5, 4); while (q > 0) { q -= yield; } g.order = null; const seats = C.tisch.flatMap((x, n) => [-1, 1].map((sg) => ({ id: n * 2 + (sg > 0 ? 1 : 0), x: x + sg, tx: x, sg }))).filter((s) => !g.seat[s.id]), hier = seats.length && Math.random() < 0.62;
+      if (hier) {
+        const s = pick(seats); g.seat[s.id] = p; p.carry = 'p_tablett'; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(s.x, C.gang), L(s.x, C.z)]); p.carry = null; const [tx, tz] = L(s.tx + s.sg * 0.22, C.z), tab = { x: tx, z: tz, y: 1.26, r: r.yaw + (s.sg > 0 ? Math.PI / 2 : -Math.PI / 2), leer: false }; if (g.k !== 'b_cafe') tabletts.push(tab);
+        yield* wait(p, 0.5, r.yaw - s.sg * Math.PI / 2); p.yaw = r.yaw - s.sg * Math.PI / 2; p.seatY = 0.06; p.pose = 'sit'; yield* wait(p, 1); stat.essen++; const D = rnd(16, 28); let e = D; p.speise = C.ware === 'p_becher' ? 'p_becher' : pick(['p_burger', C.ware === 'p_pommes' ? 'p_pommes_stk' : 'p_burger']);
+        while (e > 0) { const dt = yield; e -= dt; const m = Math.floor(e / 5) % 3; p.sub = m === 1 ? 'talk' : 'essen'; if (e < D * 0.4) tab.leer = true; const o = g.seat[s.id ^ 1]; p.look += ((o && o.pose === 'sit' ? 0 : Math.sin(p.t * 0.5) * 0.4) - p.look) * Math.min(1, dt * 3); }
+        p.sub = null; p.speise = null; p.look = 0; p.pose = null; yield* wait(p, 0.95); p.seatY = 0; tabletts = tabletts.filter((v) => v !== tab); if (g.k !== 'b_cafe') p.carry = 'p_tablett2'; yield* path(p, [L(s.x, C.gang)]); g.seat[s.id] = null;
+        if (C.eimer) { yield* path(p, [L(C.eimer[0], C.gang), L(C.eimer[0], C.eimer[1] + 0.5)]); p.pose = 'griff2'; yield* wait(p, 0.7); p.pose = null; p.carry = null; } p.carry = null; yield* path(p, [L(dx, C.gang)]);
+      } else if (g.k !== 'b_drug') { stat.mit++; if (C.ware === 'p_pommes') { p.imbiss = true; p.rest = 1; } else p.speise = C.ware; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(dx, C.gang)]); } else { p.carry = 'p_paket'; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(dx, C.gang)]); }
+      yield* path(p, [L(dx, -1.3), ...g.way.slice().reverse()]);
+      if (p.imbiss || p.speise) {   // im Gehen essen
+        const L0 = ringLen(12.5); let e = rnd(14, 24), D = e, s = ringS(12.5, p.x, p.z), dir = Math.random() < 0.5 ? -1 : 1; p.sub = 'essen'; let n = 0;
+        while (e > 0) { s = (s + dir * 1.2 + L0) % L0; const [x, z] = ringPos(12.5, s); if (CITY.net.road(x, z) || !gleicheSeite({ x, z }, { x: p.x, z: p.z }) || n++ > 40) { dir *= -1; s = (s + dir * 2.4 + L0) % L0; const t0 = p.t; yield* wait(p, 1.5); e -= p.t - t0; continue; } const t0 = p.t; yield* go(p, x, z, 0.95); e -= p.t - t0; p.rest = Math.max(0, e / D); }
+        yield* entsorgen(p, g.k === 'b_cafe' ? 'm_becher' : pick(g.k === 'b_fries' ? ['m_tuete', 'm_tuete', 'm_papier'] : ['m_schachtel', 'm_papier']));
+      }
+      h = pick(g.homes); yield* ring(p, 12.5, h.s); yield* inn(p, h); p.carry = null; yield* wait(p, rnd(12, 50));
+    }
+  }
+  function* bedienung(p, g) {   // nimmt Bestellungen an, bereitet zu, reicht über die Theke
+    const C = GK[g.k], r = CITY.rooms[g.k]; [p.x, p.z] = world(r, C.bed[0][0], C.bed[0][1]); p.hid = false; p.room = g.k;
+    for (;;) {
+      const i = g.th.findIndex((q) => q && Math.hypot(q.x - world(r, ...C.th[g.th.indexOf(q)])[0], q.z - world(r, ...C.th[g.th.indexOf(q)])[1]) < 0.6);
+      if (i >= 0) { const q = world(r, C.th[i][0], C.bed[0][1]); yield* go(p, q[0], q[1], 1.5); let t = 1.2; while (t > 0 && !g.order) { t -= yield; } p.pose = 'talk'; yield* wait(p, 1.4, r.yaw); p.pose = null; if (g.order) { const k = world(r, ...C.kochen); yield* go(p, k[0], k[1], 1.6); p.pose = 'hammer0'; yield* wait(p, 1.6, r.yaw + Math.PI); p.pose = null; yield* go(p, q[0], q[1], 1.6); p.pose = 'griff2'; yield* wait(p, 0.6, r.yaw); p.pose = null; } }
+      else { const b = pick(C.bed), q = world(r, b[0], b[1]); yield* go(p, q[0], q[1], 1); p.pose = Math.random() < 0.5 ? 'hammer0' : null; yield* wait(p, rnd(2, 4), r.yaw + (p.pose ? Math.PI : 0)); p.pose = null; }
+    }
+  }
+  function* reiniger(p, n) {   // Stadtreinigung: sucht Müll am Gehweg, hebt ihn mit der Zange auf, leert den Sack am Eimer
+    const L = ringLen(12.5); let s = L * n / 2, voll = 0; [p.x, p.z] = ringPos(12.5, s); p.hid = false;
+    const step = function* (d) { s = (s + d + L) % L; const [x, z] = ringPos(12.5, s); while (CITY.net.road(x, z) && !CITY.net.road(p.x, p.z) && !CITY.net.mayWalk(x, z)) { const dt = yield; p.v = 0; p.look = Math.sin(p.t) * 0.6; void dt; } p.look = 0; yield* go(p, x, z, CITY.net.road(x, z) ? 2.2 : 1.15); };
+    for (;;) {
+      const m = muell.filter((q) => q.t > 14 && (!q.by || q.by === p)).map((q) => { const e = ringS(12.5, q.x, q.z), d = ((e - s) % L + L) % L; return { q, e, d: d < L / 2 ? d : d - L }; }).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
+      if (!m) { for (let i = 0; i < 6; i++) yield* step(1.2); if (Math.random() < 0.2) { p.look = 0.7; yield* wait(p, 1.6); p.look = 0; } continue; }
+      m.q.by = p; if (Math.abs(m.d) > 1) { yield* step(Math.sign(m.d) * Math.min(1.2, Math.abs(m.d))); continue; }
+      const dx = m.q.x - p.x, dz = m.q.z - p.z, d = Math.hypot(dx, dz) || 1; yield* go(p, m.q.x - dx / d * 0.85, m.q.z - dz / d * 0.85); const a = Math.atan2(m.q.x - p.x, m.q.z - p.z); let t = 0; while (t < 0.6) { const dt = yield; t += dt; p.v = 0; turn(p, a, dt); p.greif = t / 0.6; } yield* wait(p, 0.25);
+      muell = muell.filter((q) => q !== m.q); X.saveMuell(muell.map((q) => [+q.x.toFixed(2), +q.z.toFixed(2), q.k, +q.r.toFixed(2), q.y])); stat.auf++; voll++; t = 0.5; while (t > 0) { t -= yield; p.greif = Math.max(0, t / 0.5); } p.greif = 0; if (Math.random() < 0.2) X.say(p, pick(T.putz), 0, 2.4);
+      if (voll >= 4) { const b = CITY.bins.filter((q) => q.x < 1e3 && gleicheSeite(p, q)).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0]; if (b) { yield* ring(p, 12.5, ringS(12.5, b.x, b.z)); s = ringS(12.5, p.x, p.z); p.pose = 'griff2'; yield* wait(p, 1.2, Math.atan2(b.x - p.x, b.z - p.z)); p.pose = null; } voll = 0; }
+    }
+  }
+
   // ---------- Postautos: halten, der Bote bringt ein Paket zur Haustür ----------
   function postHook(c, dt) {
     const v = c.post; v.cd -= dt; if (c.T) return 99;
     if (v.e !== c.e) { v.e = c.e; v.t = null; if (v.cd <= 0 && CITY.drops.length) { const l = CITY.drops.filter((q) => q.e === c.e && q.d > c.d + 9 && !CITY.stops.some((s) => s.e === c.e && Math.abs(s.d - q.d) < 11)); if (l.length) v.t = pick(l); } }
     if (!v.t) return 99; const d = v.t.d - c.d; if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
-    if (!v.busy) { v.busy = true; const t = v.t, look = post(); actor({ ...look, hat: 'p_muetze_post', hair: null, role: 'bote', sp: 1.9, carry: 'p_paket' }, function* (p) {
-      const e = world(c, -1.5, 0.9); p.x = e[0]; p.z = e[1]; p.yaw = c.yaw - Math.PI / 2; p.hid = false; yield* wait(p, 0.8); yield* go(p, e[0] + t.r[0] * 1.6, e[1] + t.r[1] * 1.6); yield* path(p, t.pts);
-      p.pose = 'point'; yield* wait(p, 1.4); p.pose = null; if (Math.random() < 0.4) X.say(p, pick(T.post), 0); yield* wait(p, 1.6); p.carry = null; yield* path(p, t.pts.slice(0, -1).reverse()); yield* go(p, e[0] + t.r[0] * 1.6, e[1] + t.r[1] * 1.6); yield* go(p, e[0], e[1]); p.dead = true; v.busy = false; v.t = null; v.cd = rnd(25, 50);
+    if (!v.busy) { v.busy = true; c.hl0 = c.hl0 || c.hl; c.hl = c.hl0 + 1.6; const t = v.t, look = post(), L = c.hl0, tz = L - 1.05, W2 = CITY.idx[c.k].b[3] + 0.55; actor({ ...look, hat: 'p_muetze_post', hair: null, role: 'bote', sp: 1.9, lade: true }, function* (p) {
+      const at = (x, z) => world(c, x, z), door = function* (k, z, s = 0.6) { const a = v[k] || 0; let q = 0; while (q < s) { q += yield; v[k] = a + (z - a) * Math.min(1, q / s); } };
+      p.hid = true; [p.x, p.z] = at(0.5, tz); yield* wait(p, 0.4); yield* door('tv', 1); v.out = true; p.hid = false; p.yaw = c.yaw + Math.PI / 2; p.gy = 0.5; yield* path(p, [at(W2 + 0.15, tz)], 1.2);   // aussteigen
+      yield* path(p, [at(W2 + 0.25, tz - 1.25)]); p.pose = 'griff'; yield* wait(p, 0.25, c.yaw); yield* door('tv', 0, 0.45); p.pose = null;
+      yield* path(p, [at(W2, -L - 0.6), at(0.15, -L - 1.25)]); yield* wait(p, 0.3, c.yaw); p.pose = 'griff'; yield* door('th', 1, 0.7); p.pose = 'griff2'; yield* wait(p, 1.1, c.yaw); p.carry = 'p_paket'; p.pose = null; yield* wait(p, 0.4, c.yaw); yield* door('th', 0, 0.7);   // Hecktüren auf, Paket nehmen, zu
+      yield* path(p, [at(-W2 - 0.2, -L - 1.0), at(-W2 - 1.1, -L + 0.6)]); p.lade = false; yield* path(p, t.pts);
+      p.pose = 'point'; yield* wait(p, 1.4); p.pose = null; if (Math.random() < 0.4) X.say(p, pick(T.post), 0); yield* wait(p, 1.6); p.carry = null; yield* path(p, t.pts.slice(0, -1).reverse());
+      yield* path(p, [at(-W2 - 1.1, -L + 0.6)]); p.lade = true; yield* path(p, [at(-W2 - 0.2, -L - 1.0), at(W2, -L - 0.8), at(W2 + 0.25, tz - 1.25)]); p.pose = 'griff'; yield* wait(p, 0.2, c.yaw); yield* door('tv', 1, 0.45); p.pose = null; yield* path(p, [at(W2 + 0.15, tz)]); yield* path(p, [at(0.75, tz)], 1.2); p.hid = true; v.out = false; yield* door('tv', 0, 0.5);
+      p.dead = true; c.hl = c.hl0; v.busy = false; v.t = null; v.cd = rnd(20, 40);
     }); }
     return 0;
   }
@@ -182,27 +253,34 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     acts = CITY.act = []; buses = []; ball = null; const n = (a, b) => (MOBILE ? b : a);
     for (const st of CITY.stops) st.wait.forEach((w) => { w.by = null; });
     if (CITY.stops.length > 1) {
-      for (const c of CITY.cars) if (c.k === 'bus') { c.bus = { door: 0, t: 0, pend: 0, free: SEATS.map((_, i) => i), at: null, done: null }; c.hook = busHook; buses.push(c); actor({ role: 'fahrer', hat: 'p_cap', hair: null, bag: false, acc: [], tint: [[0.25, 0.32, 0.5], [0.2, 0.22, 0.28], [0.86, 0.66, 0.5], [0.3, 0.3, 0.34]] }, function* (p) { p.hid = false; p.pose = 'sit'; p.sub = 'lenk'; p.veh = { v: c, lx: 0.625, lz: 3.7, y: 0.44, ry: 0 }; for (;;) yield; }); }
+      for (const c of CITY.cars) if (c.k === 'bus') { c.bus = { lock: [null, null], door: 0, t: 0, pend: 0, free: SEATS.map((_, i) => i), at: null, done: null }; c.hook = busHook; buses.push(c); actor({ role: 'fahrer', hat: 'p_cap', hair: null, bag: false, acc: [], tint: [[0.25, 0.32, 0.5], [0.2, 0.22, 0.28], [0.86, 0.66, 0.5], [0.3, 0.3, 0.34]] }, function* (p) { p.hid = false; p.pose = 'sit'; p.sub = 'lenk'; p.veh = { v: c, lx: 0.625, lz: 3.7, y: 0.44, ry: 0 }; for (;;) yield; }); }
       const l = CITY.stops.filter((q) => q.homes.length); if (l.length && buses.length) for (let i = 0; i < n(9, 5); i++) actor({ role: 'gast' }, (p) => rider(p, l[i % l.length]));
     }
     for (const c of CITY.cars) if (c.k === 'car_post' || c.k === 'car_post2') { c.post = { cd: rnd(2, 10), t: null, busy: false, e: null }; c.hook = postHook; }
     if (CITY.bhf && CITY.bhf.homes.length) for (let i = 0; i < n(6, 3); i++) actor({ role: 'reisend', bag: Math.random() < 0.6 }, (p) => reisend(p, CITY.bhf));
     if (CITY.rooms.shop) actor({ ...keep, role: 'haendler', sp: 1 }, (p) => keeper(p, 'shop', [[0.6, -6.6], [2.4, -6.7], [0.2, -7.6, Math.PI], [2.2, -7.6, Math.PI]], () => X.shopTalk()));
     if (CITY.rooms.b_post) { for (const x of n([-1.5, 3.2], [-1.5])) actor({ ...post(), role: 'schalter', sp: 1 }, (p) => keeper(p, 'b_post', [[x, -6.5], [x + 0.7, -6.5], [x, -7.3, Math.PI]], () => CITY.post && CITY.post.spots.some((q) => q.by && Math.hypot(q.by.x - p.x, q.by.z - p.z) < 3.2))); if (CITY.post && CITY.post.homes.length) for (let i = 0; i < Math.min(n(4, 2), CITY.post.homes.length * 2); i++) actor({ role: 'kunde', bag: false }, (p) => kunde(p, CITY.post)); }
+    muell = X.loadMuell().map(([x, z, k, r, y]) => ({ x, z, k, r, y, t: 20 })); tabletts = [];
+    for (const g of CITY.gast) { g.th = GK[g.k].th.map(() => null); g.seat = {}; g.order = null; const hut = g.k === 'b_drug' ? { hat: null, hair: 'p_hair_bun', tint: [[0.96, 0.97, 0.96], [0.3, 0.36, 0.42], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] } : { hat: 'p_cap', hair: null, acc: ['p_schuerze'], tint: [[0.95, 0.93, 0.88], [0.2, 0.22, 0.28], pick([[0.96, 0.82, 0.7], [0.66, 0.46, 0.32]]), g.k === 'b_fries' ? [0.85, 0.25, 0.18] : [0.6, 0.2, 0.16]] }; actor({ role: 'bedienung', bag: false, acc: [], ...hut }, (p) => bedienung(p, g)); if (g.homes.length) for (let i = 0; i < (g.k === 'b_drug' ? 1 : n(4, 2)); i++) actor({ role: 'esser', bag: false }, (p) => esser(p, g)); }
+    for (let i = 0; i < n(2, 1); i++) actor({ role: 'reiniger', putz: true, body: 'p_torso_broad', hat: 'p_cap', hair: null, acc: ['p_weste'], bag: false, tint: [[0.95, 0.5, 0.15], [0.2, 0.24, 0.3], pick([[0.86, 0.66, 0.5], [0.42, 0.28, 0.2]]), [0.9, 0.45, 0.12]] }, (p) => reiniger(p, i));
     if (CITY.rooms.b_wohn) actor({ role: 'bewohner', bag: false }, bewohner);
     spielBau(CITY.corn && CITY.corn[1]);
   }
   function sim(dt) {
-    if (CITY.bhf) Object.assign(zug, zugAt(R.time + 40, CITY.bhf.far)); 
+    if (CITY.bhf) Object.assign(zug, zugAt(R.time + 40, CITY.bhf.far));
+    for (const m of muell) m.t += dt;
     for (const p of acts) {
       p.t += dt; p.gen.next(dt); p.ph += p.v * 4.2 * dt; const v = p.veh;
       if (v) { if (v.zug) zugPos(p); else { const [x, z] = world(v.v, v.lx, v.lz); p.x = x; p.z = z; p.yaw = v.v.yaw + v.ry; p.gy = v.y; } }
+    }
+    for (const p of acts) if (!p.hid && !p.veh && !p.room && p.spieler === undefined && p.v > 0.3) for (const q of [...acts, ...CITY.peds]) {   // Platz machen: wer sich zu nahe kommt, weicht zur Seite
+      if (q === p || q.hid || q.veh) continue; const dx = p.x - q.x, dz = p.z - q.z, d = dx * dx + dz * dz; if (d > 0.4 || d < 1e-6) continue; const sx = Math.cos(p.yaw), sz = -Math.sin(p.yaw), k = (dx * sx + dz * sz >= 0 ? 1 : -1) * dt * 0.9; p.x += sx * k; p.z += sz * k;
     }
     spiel(dt); if (acts.some((p) => p.dead)) acts = CITY.act = acts.filter((p) => !p.dead);
     for (const k in CITY.rooms) {   // Türen: gehen auf, sobald jemand davor steht
       const r = CITY.rooms[k], [x, z] = world(r, r.dx, 0), near = (q) => !q.hid && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9 && Math.hypot(q.x - x, q.z - z) < 1.7; const on = acts.some(near) || CITY.peds.some(near) || CITY.walk.some(near); r.open = Math.max(0, Math.min(1, (r.open || 0) + (on ? dt : -dt * 0.8) * 2.4));
     }
   }
-  return { build, sim, zug, world, get ball() { return ball; }, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
+  return { build, sim, zug, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
 }
-const T = { post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'].map((t) => $t(t)), korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'].map((t) => $t(t)) };
+const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'].map((t) => $t(t)), putz: ['Schon wieder Pommes-Tüten.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'].map((t) => $t(t)), post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'].map((t) => $t(t)), korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'].map((t) => $t(t)) };
