@@ -1232,5 +1232,9 @@ const EN = {
   'BAUAMT! Alle Löcher sofort anmelden!': 'BUILDING AUTHORITY! Register all holes at once!',
   'Wer ohne Helm lacht, zahlt!': 'Laughing without a helmet costs money!',
   'Gehweg räumen! Oder beantragen!': 'Clear the pavement! Or apply for it!',
+  'Straßen und Häuser mit Spuren': 'Streets and houses with character',
+  'Gehwegplatten, einzelne Bordsteine, Kanaldeckel, Straßenabläufe, Risse, Flickstellen und Ölflecken. An den Häusern Regenspuren und Moos am Sockel.': 'Paving slabs, individual kerb stones, manhole covers, drains, cracks, patches and oil stains. Rain marks on the houses and moss at the base.',
+  'Mehr Rücksicht auf dem Gehweg': 'More care on the pavement',
+  'Leute weichen einander und den Ampelmasten aus, statt hindurchzulaufen.': 'People step around each other and the traffic light poles instead of walking through them.',
 };
 export const $t = translator(EN);

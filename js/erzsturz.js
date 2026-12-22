@@ -210,7 +210,7 @@ export function createSturz(X) {
   function trupp(art, n, o, i) {
     const W = W0(), G = { art, o, m: [], ziel: null, spur: [] }; trupps.push(G);
     const schritt = function* (p, d) {   // ein Stück auf dem Gehweg; an der Straße warten, bis frei ist
-      const L0 = ringLen(o); p.s = (p.s + d + L0) % L0; const [px, pz, tx, tz] = ringPos(o, p.s), k = Math.sign(d) * 0.35, gx = px + tz * k, gz = pz - tx * k;
+      const L0 = ringLen(o); p.s = (p.s + d + L0) % L0; const [px, pz, tx, tz] = ringPos(o, p.s), k = Math.sign(d) * 0.1, gx = px + tz * k, gz = pz - tx * k;
       while (CITY.net.road(gx, gz) && !CITY.net.road(p.x, p.z) && !CITY.net.mayWalk(gx, gz)) { yield; p.v = 0; p.look = Math.sin(p.t * 1.6) * 0.7; }
       yield* W.go(p, gx, gz, CITY.net.road(gx, gz) ? 2.1 : p.sp);
     };

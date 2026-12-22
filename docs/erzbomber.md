@@ -188,3 +188,6 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - Haltungen neu: mega, wache, schleich, wand, spaeh, klettern, liegt; Ausrüstung `p.fern`, `p.lampe`, `p.schild`, `p.megafon`.
 - Zuschauen-Kamera: `freiBis`/`freiWinkel` halten sie aus Häusern und Bäumen heraus.
 - Grenzen: keine eigene Spielfigur (der Spieler steuert Kamera und Bomben), Widerstandsteam bleibt bewusst geheim (nichts davon im Shop oder Update-Log zeigen), Modelle in Voxel statt Blender (Entscheidung ab 2.99).
+- **Straßendetails** (beim Bodenaufbau in `cityBuild`): `fl` = flache Fläche mit 2 Dreiecken, Zufall `zf` fest je Mine; Kanaldeckel = Modell `kanal`, Mister X' Verstecke = `deckel`. Höhen 0,004–0,027 über dem Asphalt, Markierungen liegen bei 0,03 darüber.
+- **Fassaden**: `patina()` in `tools/city_voxel.py` (Regenfahnen, Sockelschmutz, Moos, Putzflecken, Risse).
+- **Ausweichen**: `weich()` in `erzstadt.js`, seitlicher Versatz auf dem Gehweg, Ampelmasten zählen als Hindernis.

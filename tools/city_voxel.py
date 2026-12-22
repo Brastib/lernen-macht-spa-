@@ -679,6 +679,32 @@ office('b_bau', 'BAUAMT', 'e9dcc0', 'c98a3a', 'bau'); office('b_fin', 'FINANZAMT
 # Jedes Haus ist einzeln beschrieben (Baustil, Achsen, Dach, Anbauten). Putzwände sind 'a:' und bekommen im Spiel je Standort eine eigene Farbe.
 # Maße: Mensch 2 Blöcke, Tür 2,5, Stockwerk 3,25, Erdgeschoss 3,75.
 HN = [0]
+def patina(v, c, seed, x0, x1, D, H, klinker=False):   # Alterung auf allen vier Wänden: Regenfahnen unter Bänken, Schmutz und Moos am Sockel, Risse, Putzflecken
+  rs = random.Random(seed); w = ci(c); u = 4; k = lambda f: mul(c, f); X0, X1, Dz, Y1 = round(x0 * u), round(x1 * u), round(D * u), round(H * u)
+  def at(s_, a, y):   # Wandpunkt → Würfel (nur wo wirklich Wandfarbe frei liegt)
+    p = {'v': (a, y, -1), 'b': (a, y, -Dz), 'l': (X0, y, a), 'r': (X1 - 1, y, a)}[s_]; i = (p[0] - v.o[0] + 1, p[1] - v.o[1] + 1, p[2] - v.o[2] + 1); return p, i
+  def frei(s_, a, y): i = at(s_, a, y)[1]; return all(0 < q < g - 1 for q, g in zip(i, v.g.shape)) and v.g[i] == w
+  def mal(s_, a, y, f):
+    if frei(s_, a, y): v.px(*at(s_, a, y)[0], f)
+  for s_ in 'vblr':
+    A = range(X0 + 1, X1 - 1) if s_ in 'vb' else range(-Dz + 1, -1); aus = {}
+    for a in A:
+      for y in range(5, Y1 - 1):
+        if frei(s_, a, y) and not frei(s_, a, y + 1) and rs.random() < (.2 if s_ == 'v' else .13): aus[a, y] = rs.randrange(2, 8)   # Wasser läuft unter Fensterbänken und Simsen herunter
+    for (a, y), n in aus.items():
+      for q in range(n): mal(s_, a, y - q, k(.86 + .1 * q / n))
+    h = 2   # Spritzwasser und Moos am Sockel, unregelmäßig hoch
+    for a in A:
+      h = max(0, min(5, h + rs.choice((-1, -1, 0, 0, 1, 1)))); grn = rs.random() < .3
+      for q in range(h): mal(s_, a, 3 + q, k(.8 + .035 * q) if not grn or q > 1 else ('8f9a78' if not klinker else '5f6a4a'))
+    for _ in range(2 if s_ == 'v' else 3):   # ausgebesserte Stelle
+      a0, y0, w_, h_ = rs.choice(A), rs.randrange(8, max(9, Y1 - 8)), rs.randrange(2, 5), rs.randrange(2, 4); f = k(rs.choice((.94, 1.05, 1.07)))
+      for a in range(a0, a0 + w_):
+        for y in range(y0, y0 + h_):
+          if a in A and (rs.random() < .85): mal(s_, a, y, f)
+    if not klinker:   # feiner Riss
+      a, y = rs.choice(A), rs.randrange(10, max(11, Y1 - 6))
+      for _ in range(rs.randrange(4, 9)): mal(s_, a, y, k(.76)); y -= 1; a += rs.choice((-1, 0, 0, 1))
 def haus(name, W, D, fl, style, roof, rc, frame, axes, bal=(), wallc='a:f1ece2', trim='e9e3d6', dcol='6a3f28', shut=None, erker=None, laden=None, x=()):
   rc = rc or trim; E, F = 3.75, 3.25; H = E + (fl - 1) * F + .25; v = V(.25, -W / 2 - 1, 0, -D - 1, W / 2 + 1, H + 7, 2.5); q = lambda a: round(a * 4) / 4
   v.box(-W / 2, 0, -D, W / 2, H, 0, wallc); w2 = mul(wallc, .93)
@@ -782,7 +808,7 @@ def haus(name, W, D, fl, style, roof, rc, frame, axes, bal=(), wallc='a:f1ece2',
     antenna(v, q(-W / 4), -D + 1.5, H, 2.5); chim = None
   # Fallrohr mit Schellen, Hausnummer
   px = W / 2 - .25; v.box(px, .25, 0, px + .25, H, .25, '9aa1a8'); [v.box(px, y, 0, px + .25, y + .25, .25, '6d747c') for y in (2, 5, 8, 11, 14) if y < H]
-  vs = [v]; HN[0] += random.Random(HN[0]).choice([1, 2, 2, 3]); vs.append(text(str(HN[0]), dx + dw / 2 + .75, 1.6, 0, 'f7f5ee', '23478f', u=.0625, pad=2))
+  patina(v, wallc, name, -W / 2, W / 2, D, H, style == 'klinker'); vs = [v]; HN[0] += random.Random(HN[0]).choice([1, 2, 2, 3]); vs.append(text(str(HN[0]), dx + dw / 2 + .75, 1.6, 0, 'f7f5ee', '23478f', u=.0625, pad=2))
   if laden:
     vs.append(einblick(v, -W / 2 + .75, W / 2 - .75, .75, 2.75, 3.5, laden[0], dx, dw, laden[1]))
     awning(v, -W / 2 + .5, W / 2 - .5, 3.5, laden[2], 'f6f2ea'); vs.append(text(laden[0], 0, E + .1, .0 if style == 'modern' else .25, 'e:ffe9b0', laden[3], frame=laden[1]))
@@ -1245,6 +1271,7 @@ def steuersturz():
   for x in (-1.5, 1.375): v.box(x, 1, 0, x + .125, 1.1875, .125, 'l:ffb52e')
   put('sperre', v, bottom=True)
   v = V(U, -.625, 0, -.625, .625, .125, .625); v.fn(-.5625, 0, -.5625, .5625, .0625, .5625, lambda x, y, z: None if math.hypot(x, z) > .56 else '3a3e46' if math.hypot(x, z) > .47 or (round(x * 16) + round(z * 16)) % 4 < 1 else '5b616a'); put('deckel', v)
+  v = V(U, -.6, 0, -.6, .6, .0625, .6); v.fn(-.5, 0, -.5, .5, .0625, .5, lambda x, y, z: None if max(abs(x), abs(z)) * .72 + min(abs(x), abs(z)) * .36 > .4 else '33363c' if max(abs(x), abs(z)) * .72 + min(abs(x), abs(z)) * .36 > .33 or abs(x) < .07 or abs(z) < .07 or (abs(x) > .2 and abs(z) > .2 and False) else '6a6f77'); put('kanal', v)
   v = V(.125, -1, 0, -1, 1, 3.5, 1); v.box(-.75, 0, -.75, .75, 2.5, .75, GR); v.box(-.5, .125, -.5, .5, 2.375, .5, '2a2f36'); v.box(-.5, 1, .5, .5, 2, .75, None); v.box(.5, 1, -.375, .75, 2, .375, None); v.box(-.75, 1, -.375, -.5, 2, .375, None)
   v.box(-.875, 2.5, -.875, .875, 2.625, .875, GO); v.box(-.75, 2.625, -.75, .75, 2.75, .75, GR2); v.box(-.625, .875, .5, .625, 1, .875, '7a5638'); v.box(-.125, 2.75, -.125, .125, 3, .125, 'l:ffb52e'); put('wachhaus', v)
   v = V(.125, -.75, 0, -.75, .75, 6, .75); v.box(-.25, 0, -.25, .25, .25, .25, '5b616a'); v.box(-.125, .25, -.125, .125, 5.25, .125, '5b616a')

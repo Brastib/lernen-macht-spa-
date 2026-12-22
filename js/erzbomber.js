@@ -178,6 +178,8 @@ const UPDATES = [
       { ic: 'news', n: $t('Patrouillen und Ausgangssperre'), d: $t('Trupps brüllen ins Megafon und kontrollieren Leute. Die einen salutieren, andere ducken sich weg, filmen oder schimpfen zurück. Dazu Plakate an jeder Ecke.') },
       { ic: 'find', n: $t('Mister X in der Stadt'), d: $t('Er liegt mit Fernglas auf Dächern, schleicht an Wänden entlang, telefoniert in Gassen und flieht vor Patrouillen. Tipp ihn an, wenn du ihn entdeckst.') },
       { ic: 'ok', n: $t('Deine Entscheidung'), d: $t('Mister X wird dich etwas fragen. Beide Antworten sind erlaubt, und beide haben Folgen.') },
+      { ic: 'layers', n: $t('Straßen und Häuser mit Spuren'), d: $t('Gehwegplatten, einzelne Bordsteine, Kanaldeckel, Straßenabläufe, Risse, Flickstellen und Ölflecken. An den Häusern Regenspuren und Moos am Sockel.') },
+      { ic: 'wrench', n: $t('Mehr Rücksicht auf dem Gehweg'), d: $t('Leute weichen einander und den Ampelmasten aus, statt hindurchzulaufen.') },
       { ic: 'cam', n: $t('Bessere Zuschauen-Kamera'), d: $t('Sie steckt nicht mehr in Häusern und Bäumen, wenn du jemandem folgst.') }] },
   { id: 'block-402', ver: '4.2', title: $t('JOELS BLÖCKE'), sub: $t('Neues Aussehen für den Ruhig-Modus'), hero: { ic: 'gem', tag: $t('Neu'), d: $t('Der Ruhig-Modus hat eigene Blöcke mit feinen Pixeln: leuchtendes Gras, gemaserter Stein und Erze mit dunklem Rand. Du findest ihn in der Hilfe unter „Grafik“.') },
     items: [
@@ -3517,15 +3519,15 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (k === 'bin') CITY.bins.push({ x, z });
       if (ft.x1 > -56 && ft.x0 < W + 56 && ft.z1 > -56 && ft.z0 < D + 56) { cast.push([dst, ft]); ns += n; } else out.push([dst, ft]); nv += n;
     };
-    const quad = (x0, y, z0, x1, z1, col, h = 0.02) => {   // flache Box (Boden, Linien)
-      const a = new Uint8Array(36 * 16), i16 = new Int16Array(a.buffer), i8 = new Int8Array(a.buffer); let v = 0;
+    const quad = (x0, y, z0, x1, z1, col, h = 0.02, flach = false) => {   // flache Box (Boden, Linien); flach = nur die Oberseite (2 Dreiecke)
+      const N = flach ? 6 : 36, a = new Uint8Array(N * 16), i16 = new Int16Array(a.buffer), i8 = new Int8Array(a.buffer); let v = 0;
       const P = (x, yy, z, nx, ny, nz) => { const p = v * 8; i16[p] = Math.round(x * 64); i16[p + 1] = Math.round(yy * 64); i16[p + 2] = Math.round(z * 64); const b = v * 16; i8[b + 8] = nx; i8[b + 9] = ny; i8[b + 10] = nz; a[b + 12] = col[0]; a[b + 13] = col[1]; a[b + 14] = col[2]; a[b + 15] = 255; v++; };
       const y1 = y + h, F = (pts, n) => { for (const t of [0, 1, 2, 0, 2, 3]) P(...pts[t], ...n); };
-      F([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 127, 0]);
+      F([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 127, 0]); if (!flach) {
       F([[x0, y, z0], [x1, y, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -127]); F([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 127]);
       F([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-127, 0, 0]); F([[x1, y, z0], [x1, y, z1], [x1, y1, z1], [x1, y1, z0]], [127, 0, 0]);
-      F([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -127, 0]);
-      out.push([a, { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y, y1 }]); nv += 36;
+      F([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -127, 0]); }
+      out.push([a, { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y, y1 }]); nv += N;
     };
     const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
     const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
@@ -3536,15 +3538,31 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       const cuts = (N) => { const o = [0, RD.wi, RD.ri, RD.sw, RD.front, RD.o0, RD.o1, RD.o2, RD.o3, RD.end]; return [...o.map((v) => -v), ...o.map((v) => N + v)].sort((a, b) => a - b); };
       const X = cuts(W), Y = cuts(D), ty = (i, j) => (i < 0 || j < 0 || i >= X.length - 1 || j >= Y.length - 1 ? 'out' : surf(W, D, (X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2));
       const nz = (x, z, l) => CITY.net.zebras.some((q) => Math.hypot(q.x + q.dz * 4 - x, q.z + q.dx * 4 - z) < l || Math.hypot(q.x - q.dz * 4 - x, q.z - q.dx * 4 - z) < l);   // Bordstein am Zebrastreifen abgesenkt
-      CITY.net = buildRoads(W, D);
+      CITY.net = buildRoads(W, D); let sd0 = 77 + S.mine * 131; const zf = () => { sd0 = (sd0 * 16807) % 2147483647; return sd0 / 2147483647; }, zw = (a, b) => a + zf() * (b - a), ton = (c, k) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))), stein = () => ton(CURB, zw(0.88, 1.06));
+      const fl = (x0, z0, x1, z1, y, c) => quad(Math.min(x0, x1), y, Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), c, 0, true);
       for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length - 1; i++) {
         const t = ty(i, j); if (t === 'plot') continue; let e = i; while (e + 1 < X.length - 1 && ty(e + 1, j) === t) e++;
         const c = t === 'road' ? ASPH : t === 'walk' ? WALK : GRASS, top = t === 'road' ? 0 : t === 'walk' ? 0.1 : -0.02;
-        quad(X[i], gy - 0.3, Y[j], X[e + 1], Y[j + 1], c, 0.3 + top); i = e;
+        quad(X[i], gy - 0.3, Y[j], X[e + 1], Y[j + 1], c, 0.3 + top);
+        if (t === 'walk') {   // Gehwegplatten: Fugen, einzelne hellere oder dunklere Platten, Kaugummi
+          const x0 = X[i], x1 = X[e + 1], z0 = Y[j], z1 = Y[j + 1], y = gy + 0.112, g = 1.5, F0 = ton(WALK, 0.87); for (let a = Math.ceil(x0 / g) * g; a < x1; a += g) fl(a - 0.03, z0, a + 0.03, z1, y, F0); for (let a = Math.ceil(z0 / g) * g; a < z1; a += g) fl(x0, a - 0.03, x1, a + 0.03, y, F0);
+          for (let k = 0, m = (x1 - x0) * (z1 - z0) / (MOBILE ? 34 : 15); k < m; k++) { const a = Math.floor(zw(x0, x1) / g) * g, b = Math.floor(zw(z0, z1) / g) * g; if (a >= x0 && b >= z0 && a + g <= x1 && b + g <= z1) fl(a + 0.03, b + 0.03, a + g - 0.03, b + g - 0.03, gy + 0.106, ton(WALK, zw(0, 1) < 0.6 ? zw(0.9, 0.96) : 1.04)); if (!MOBILE || k % 2) { const q = zw(x0 + 0.2, x1 - 0.2), w = zw(z0 + 0.2, z1 - 0.2); fl(q, w, q + 0.13, w + 0.13, gy + 0.115, ton(WALK, 0.74)); } }
+        } i = e;
       }
-      const curb = (x0, z0, x1, z1) => { const L = Math.max(x1 - x0, z1 - z0), h = x1 - x0 > z1 - z0; for (let a = 0; a < L; a += 1) { const b = Math.min(L, a + 1), m = (a + b) / 2, cx = h ? x0 + m : x0, cz = h ? z0 : z0 + m; if (nz(cx, cz, 1.9)) continue; if (h) quad(x0 + a, gy + 0.1, z0 - 0.11, x0 + b, z0 + 0.11, CURB, 0.06); else quad(x0 - 0.11, gy + 0.1, z0 + a, x0 + 0.11, z0 + b, CURB, 0.06); } };
-      for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length; i++) { const a = ty(i - 1, j), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i], Y[j + 1]); }
-      for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length; j++) { const a = ty(i, j - 1), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i + 1], Y[j]); }
+      const curb = (x0, z0, x1, z1, sd) => {   // sd = Seite der Fahrbahn
+        { const h = x1 - x0 > z1 - z0, a = 0.11, b = 0.46, [p, q] = sd > 0 ? [a, b] : [-b, -a]; if (h) quad(x0, gy, z0 + p, x1, z0 + q, [74, 76, 81], 0.012, true); else quad(x0 + p, gy, z0, x0 + q, z1, [74, 76, 81], 0.012, true); }   // gepflasterte Rinne
+        const L = Math.max(x1 - x0, z1 - z0), h = x1 - x0 > z1 - z0; for (let a = 0; a < L; a += 1) { const b = Math.min(L, a + 1), m = (a + b) / 2, cx = h ? x0 + m : x0, cz = h ? z0 : z0 + m; if (nz(cx, cz, 1.9)) continue; if (h) quad(x0 + a + 0.02, gy, z0 - 0.13, x0 + b - 0.02, z0 + 0.13, stein(), 0.17); else quad(x0 - 0.13, gy, z0 + a + 0.02, x0 + 0.13, z0 + b - 0.02, stein(), 0.17); } };
+      for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length; i++) { const a = ty(i - 1, j), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i], Y[j + 1], b === 'road' ? 1 : -1); }
+      for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length; j++) { const a = ty(i, j - 1), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i + 1], Y[j], b === 'road' ? 1 : -1); }
+      // Fahrbahn: Kanaldeckel, Straßenabläufe am Bordstein, Flickstellen, Risse, Ölflecken und Bremsspuren
+      for (const e of CITY.net.edges) {
+        const hw = e.outer ? 3 : 4, P = (d, o) => [e.a.x + e.dx * d + e.rx * o, e.a.z + e.dz * d + e.rz * o], ok = (d, l) => d > e.s0 + l && d < e.s0 + e.L - l && !(e.zeb && Math.abs(d - e.s0 - e.zeb.d) < 2.2 + l), re = (d, o, l, w, y, c) => { const a = P(d - l / 2, o - w / 2), b = P(d + l / 2, o + w / 2); fl(a[0], a[1], b[0], b[1], y, c); };
+        for (let d = e.s0 + zw(4, 9); d < e.s0 + e.L; d += zw(15, 23)) if (ok(d, 1.2)) { const q = P(d, e.off + (zf() < 0.5 ? 0.55 : -0.5)); re(d, e.off + 0.02, 1.5, 1.7, gy + 0.004, ton(ASPH, 0.93)); place('kanal', q[0], gy - 0.02, q[1], 0); }
+        for (let d = e.s0 + zw(2, 6); d < e.s0 + e.L; d += zw(11, 15)) if (ok(d, 0.8)) { const o = hw - 0.36; re(d, o, 0.86, 0.46, gy + 0.018, [96, 99, 105]); re(d, o, 0.74, 0.34, gy + 0.022, [28, 30, 34]); for (let k = -2; k <= 2; k++) re(d + k * 0.15, o, 0.05, 0.34, gy + 0.027, [112, 115, 121]); }
+        for (let k = 0, m = e.L / (MOBILE ? 26 : 13); k < m; k++) { const d = zw(e.s0, e.s0 + e.L), l = zw(1.4, 3.6), w = zw(0.8, 1.8), o = zw(0.8 + w / 2, hw - 0.6 - w / 2); if (!ok(d, l / 2 + 0.3)) continue; re(d, o, l + 0.14, w + 0.14, gy + 0.005, ton(ASPH, 0.72)); re(d, o, l, w, gy + 0.009, ton(ASPH, zf() < 0.5 ? 0.88 : 1.12)); }   // Flickstelle mit Teerkante
+        for (let k = 0, m = e.L / (MOBILE ? 40 : 18); k < m; k++) { let d = zw(e.s0 + 2, e.s0 + e.L - 4), o = zw(0.6, hw - 0.8); for (let q = 0; q < 7; q++) { const l = zw(0.25, 0.6); if (ok(d, 0.5) && o > 0.3 && o < hw - 0.5) re(d + l / 2, o, l, 0.06, gy + 0.011, ton(ASPH, 0.66)); const n = o + zw(-0.22, 0.22); re(d + l, (o + n) / 2, 0.06, Math.abs(n - o) + 0.06, gy + 0.011, ton(ASPH, 0.66)); d += l; o = n; } }   // Riss
+        if (e.b.lit) { const d1 = e.s0 + e.L - 2.6; for (let k = 0; k < 3; k++) { const d = d1 - zw(0, 3), o = e.off + zw(-0.35, 0.35), g = zw(0.3, 0.6); if (ok(d, 0.7)) { re(d, o, g * 1.5, g, gy + 0.013, ton(ASPH, 0.7)); re(d + zw(-0.2, 0.2), o + 0.1, g * 0.8, g * 1.4, gy + 0.0145, ton(ASPH, 0.62)); } } if (zf() < 0.7) for (const w of [-0.62, 0.62]) re(d1 - 2.4, e.off + w, zw(3.4, 5), 0.2, gy + 0.012, ton(ASPH, 0.76)); }
+      }
       // Markierungen: Mittellinie, Haltelinien, Zebrastreifen
       const bar = (cx, cz, dx, dz, len, wid, col, h = 0.03) => quad(cx - Math.abs(dx) * len / 2 - Math.abs(dz) * wid / 2, gy, cz - Math.abs(dz) * len / 2 - Math.abs(dx) * wid / 2, cx + Math.abs(dx) * len / 2 + Math.abs(dz) * wid / 2, cz + Math.abs(dz) * len / 2 + Math.abs(dx) * wid / 2, col, h);
       for (const e of CITY.net.edges) {
@@ -4107,7 +4125,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { sturz, citySim, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { sturz, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
