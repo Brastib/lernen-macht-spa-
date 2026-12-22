@@ -238,7 +238,7 @@ export function createLife(X) {
     drawBubs(dt);
   }
   const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
-  return { heim, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
+  return { heim, react, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
 }
 
 // ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------

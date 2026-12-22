@@ -1223,9 +1223,22 @@ def steuersturz():
     for k in range(int(w / .25)): v.box(-w / 2 + k * .25, -h, .125, -w / 2 + k * .25 + .125, -h + .1875, .25, None)
     dollar(v, 0, -h * .42, .1875, 'l:ffd25a', U, 3 if h > 4 else 2); put(name, v, bottom=True)
   fahne('fahne_gross', 1.75, 5.0); fahne('fahne_klein', 1.25, 2.75)
-  for n, rows in (('plakat_a', ('STEUERN', 'SIND', 'LIEBE')), ('plakat_b', ('WIR', 'WISSEN', 'ALLES')), ('plakat_c', ('ZAHL', 'DICH', 'FREI'))):
+  for n, rows in (('plakat_a', ('STEUERN', 'SIND', 'LIEBE')), ('plakat_b', ('WIR', 'WISSEN', 'ALLES')), ('plakat_c', ('ZAHL', 'DICH', 'FREI')), ('plakat_d', ('PFENNIG', 'HILFT', 'DIR'))):
     v = V(U, -1.75, 0, -.375, 1.75, 3.5, .375); [v.box(x, 0, -.125, x + .125, 3.25, 0, '5b616a') for x in (-1.25, 1.125)]; v.box(-1.5, 1, -.0625, 1.5, 3.25, .0625, '2b2f36'); v.box(-1.375, 1.125, .0625, 1.375, 3.125, .125, GR if n != 'plakat_b' else 'b3261e')
-    parts = [text(t, 0, 2.6 - i * .55, .125, 'l:fff0b0', u=U) for i, t in enumerate(rows)]; dollar(v, -1.0, 1.4, .125, GO, U, 1); dollar(v, 1.0, 1.4, .125, GO, U, 1); put(n, v, *parts, bottom=True)
+    parts = [text(t, 0, 2.6 - i * .55, .125, 'l:fff0b0', u=U) for i, t in enumerate(rows)]; v.box(-1, 1.25, .125, 1, 1.3125, .1875, GO); put(n, v, *parts, bottom=True)
+  AUGE = ('00111111100', '01000000010', '10001110001', '10011011001', '10001110001', '01000000010', '00111111100')
+  for n in ('mast_a', 'mast_b'):   # Doppelschild am Laternenmast
+    v = V(U, -.75, 2.25, -.375, .75, 4.25, .375); bg = GR if n == 'mast_a' else 'b3261e'
+    for y in (2.5, 3.875): v.box(-.1875, y, -.1875, .1875, y + .0625, .1875, '5b616a')
+    for sg in (-1, 1):
+      z0, z1 = sorted((sg * .1875, sg * .25)); v.box(-.5625, 2.4375, z0, .5625, 4, z1, GO); v.box(-.5, 2.5, *sorted((sg * .1875, sg * .3125))[:1], .5, 3.9375, max(sg * .1875, sg * .3125), bg); z = sg * .3125 if sg > 0 else -.375
+      if n == 'mast_a': dollar(v, 0, 3.22, z, 'l:ffe9a0', U, 1)
+      else:
+        for j, row in enumerate(AUGE):
+          for i, q in enumerate(row):
+            if q == '1': v.px(i - 5, round(3.5 / U) - j, round(z / U), 'l:fff0d8')
+        for i in range(-5, 6): v.px(i, round(2.75 / U), round(z / U), 'fff0d8')
+    put(n, v, bottom=True)
   v = V(U, -1.75, 0, -.5, 1.75, 1.5, .5)
   for x in (-1.25, 1.125): v.box(x, 0, -.375, x + .125, .125, .375, '30343c'); v.box(x, .125, -.0625, x + .125, 1, .0625, '5b616a')
   for k in range(12): v.box(-1.5 + k * .25, .75, .0625, -1.25 + k * .25, 1, .125, 'd8443a' if k % 2 else 'f7f7f2')

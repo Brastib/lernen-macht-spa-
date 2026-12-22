@@ -1,12 +1,13 @@
 // Erzbomber – Operation Steuersturz (ab 5.0): Finanzamt-Diktatur, Verfolgungsjagd, Patrouillen und Mister X als Spion.
 // Ein Zustand (S.sturz.st) steuert alles. Zeiten sind Spielzeit (S.st.play), ein Ingame-Tag = 600 Sekunden.
+//   dikt = 1 ab der Forderung (Truppen, Banner, Kontrollpunkte überall), dikt = 2 nach der Jagd (mehr Truppen, Suchscheinwerfer, Ausgangssperre, düstere Nächte)
 //   warten → forderung → gemahnt → frage → plan → jagd (oder ruhig) → diktatur → weihe → widerstand
 //                                                                                 └→ bedenk → nochmal ┘ (beliebig oft)
 // Dialoge laufen über die vorhandene Warteschlange S.story.q (Kennung „st_…“), Figuren über erzbetrieb.js (Drehbücher).
 import { $t } from './erzlang.js';
 const TAG = 600, rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-export const STURZ0 = () => ({ st: 'warten', t: 0, box: null, wusste: null, nein: 0, dikt: false, team: 0, gesehen: 0, gabe: -9999 });
+export const STURZ0 = () => ({ st: 'warten', t: 0, box: null, wusste: null, nein: 0, dikt: 0, gesehen: 0, gabe: -9999 });
 const SUMME = '999.999.000 €';
 
 const L = (a) => a.map((t) => $t(t));
@@ -20,6 +21,9 @@ const T = {
   tel: L(['Ja. Nein. Um acht.', 'Der Pfennig ist gefallen. Ich wiederhole: gefallen.', 'Nicht am Telefon!', 'Bring die Akten mit. Alle.', 'Sie haben jetzt auch das Bauamt.']),
   xsieht: L(['…', 'Du hast mich nicht gesehen.', 'Psst.', 'Geh weiter.']), xfreund: L(['Psst! Ich bin gar nicht hier.', 'Gut, dass du da bist. Bleib unauffällig.', 'Drei Patrouillen, Westseite.', 'Das Team ist bereit. Bald.']),
   jagd: L(['Er biegt ab!', 'Schneller!', 'Funkspruch an alle!', 'Der hat nicht mal geblinkt!']), leute: L(['Was ist denn hier los?!', 'Zur Seite!', 'War das Mister X?', 'Die rasen ja wie verrückt!', 'Das kostet bestimmt Steuern.']),
+  hoert: [L(['Hast du das gehört?', 'Was wollen die denn jetzt?', 'Schon wieder diese Durchsagen.']), L(['Jawohl!', 'Das filme ich!', 'Endlich mal was los.']), L(['Oh nein, oh nein.', 'Ich hab nichts gemacht!', 'Bloß weg hier.']), L(['Ruhe da!', 'Ihr kriegt keinen Cent!', 'So ein Unsinn!'])],
+  psst: L(['Psst, da kommen sie!', 'Tu so, als wärst du arm.', 'Nicht hinsehen.', 'Kopf runter.']), plakat: L(['Steuern sind Liebe? Wer schreibt so was?', 'Das hing gestern noch nicht da.', 'Der guckt mich an.', 'Das Plakat war bestimmt teuer.', 'Zahl dich frei … wovon denn?']),
+  bauruf: L(['BAUAMT! Alle Löcher sofort anmelden!', 'Wer ohne Helm lacht, zahlt!', 'Gehweg räumen! Oder beantragen!']),
   aus: L(['Ich geh lieber rein.', 'Schnell nach Hause!', 'Ausgangssperre? Schon wieder?', 'Nicht auffallen …']),
 };
 // Aussehen der Einsatzkräfte (Tint: Oberteil, Hose, Haut, Haare)
@@ -58,9 +62,8 @@ export function createSturz(X) {
         x($t('Das Finanzamt plant einen Putsch gegen die Regierung. Sie haben mittlerweile sämtliche Behörden unter ihre Kontrolle gebracht.')), x($t('Die Polizei, das Bauamt und vermutlich noch einige andere Organisationen.')), x($t('Und weißt du, warum sie dich bisher in Ruhe lassen? Weil du deine Steuern brav bezahlst. Sie halten dich für einen von ihnen.')),
         x($t('Aber ich bin kein gewöhnlicher Geschäftsmann. Ich bin ein Spion.')), x($t('Ich arbeite mit einem Team daran, das Finanzamt auszuschalten und diesen Putsch zu verhindern.')), x($t('Und dafür brauche ich deine Hilfe.'), { ask: true, choices: HILF })];
       case 'st_nochmal': return [x(Q().nein > 1 ? $t('Ich bin es wieder. Ja, ich weiß. Aber draußen wird es jeden Tag schlimmer.') : $t('Ich wollte dich nicht drängen. Aber hast du gesehen, was da draußen los ist?')), x($t('Ich frage dich noch einmal: Hilfst du uns?'), { ask: true, choices: HILF })];
-      case 'st_ja': return [x($t('Ich wusste es. Willkommen im Widerstand.')), x($t('Regel eins: Kein Wort zu Pfennig. Regel zwei: Bezahl weiter brav deine Steuern. Du bist unsere beste Tarnung.')), x($t('Wenn du mich irgendwo in der Stadt entdeckst, tipp mich an. Ich habe manchmal etwas für dich.')), note('x', $t`Du gehörst jetzt zum Widerstand. Von Mister X bekommst du: ${Q().dank || ''}. Mehr dazu im Shop unter „Aufgaben“.`)];
+      case 'st_ja': return [x($t('Ich wusste es. Willkommen im Widerstand.')), x($t('Regel eins: Kein Wort zu Pfennig. Regel zwei: Bezahl weiter brav deine Steuern. Du bist unsere beste Tarnung.')), x($t('Wenn du mich irgendwo in der Stadt entdeckst, tipp mich an. Ich habe manchmal etwas für dich.')), note('x', $t`Du gehörst jetzt zum Widerstand. Von Mister X bekommst du: ${Q().dank || ''}. Behalte es für dich.`)];
       case 'st_nein': return [x($t('Verstehe. Das ist gefährlich, und du hast viel zu verlieren.')), x($t('Dann haben wir uns nie getroffen. Aber falls du es dir anders überlegst: Ich finde dich.')), note('x', $t('Mister X geht. In der Stadt wird er dir jetzt aus dem Weg gehen.'))];
-      case 'st_team': return [x($t('Kurz, bevor mich jemand sieht. Das Team ist größer, als du denkst.')), x($t('Jemand hört ihren Funk ab. Jemand zählt die Patrouillen. Und jemand hat einen sehr großen Schlüsselbund.')), x($t('Namen nenne ich dir noch nicht. Was du nicht weißt, kann dir keiner versteuern.')), note('x', $t('Fortsetzung folgt. Im Shop unter „Aufgaben“ siehst du, was über das Team bekannt ist.'))];
       default: return [];
     }
   }
@@ -86,6 +89,7 @@ export function createSturz(X) {
   }
   function tick() {
     const q = Q(), P = play(), da = P >= q.t; if (jagd && (X.isle() || !CITY.ok)) { jagd = null; CITY.jagd = []; if (CITY.net) { CITY.net.alarm = false; CITY.net.zu = null; } }   // mitten in der Jagd in den Ruhig-Modus: dort geht es als Gespräch weiter
+    if (!q.dikt && !['warten', 'forderung'].includes(q.st)) { if (frei()) aufmarsch(); return; }   // Pfennig ist gegangen: jetzt rücken die Truppen an
     if (WART[q.st] && !S.story.q.some((i) => WART[q.st].includes(i)) && frei()) { X.pend(WART[q.st][0]); X.save(); return; }   // Sicherung: Gespräch ging verloren → neu einreihen
     if (q.st === 'warten') { if (!fertig()) return; if (!q.t) { q.t = P + TAG * 0.5; X.save(); } else if (da && frei()) besuch('st_fin', 'forderung', $t('Das Finanzamt ist da!'), $t('Herr Pfennig will diesmal sehr viel Geld.')); return; }
     if (!da) return;
@@ -96,11 +100,14 @@ export function createSturz(X) {
       setz('jagd'); jagdStart();
     } else if (q.st === 'diktatur' && frei()) besuch('st_weihe', 'weihe', $t('Ein Besucher ist im Laden!'), $t('Mister X ist zurück. Er hat etwas zu erzählen.'));
     else if (q.st === 'bedenk' && frei()) besuch('st_nochmal', 'nochmal', $t('Ein Besucher ist im Laden!'), $t('Mister X fragt noch einmal.'));
-    else if (q.st === 'widerstand' && !q.team && frei()) { if (spion && !spion.hid) { spion.raus = true; return; } q.team = 1; besuch('st_team', 'widerstand', $t('Ein Besucher ist im Laden!'), $t('Mister X hat nicht viel Zeit.')); }
+  }
+  function aufmarsch() {
+    Q().dikt = 1; X.save(); if (X.isle() || !CITY.ok) return;
+    X.titel($t('DAS FINANZAMT GREIFT DURCH'), $t('Banner an den Häusern. Truppen an jeder Ecke. Nur wegen einer kleinen Nachzahlung.'), () => X.rebuild());
   }
   function machtwechsel(still) {   // ab jetzt dauerhaft: das Finanzamt kontrolliert die Stadt
-    Q().dikt = true; setz('diktatur', 2); jagd = null; if (CITY.net) CITY.net.alarm = false; CITY.jagd = []; if (still) return;
-    X.titel($t('DAS FINANZAMT ÜBERNIMMT DIE STADT'), $t('Ausgangssperre bei Nacht. Patrouillen am Tag. Und überall Dollarzeichen.'), () => X.rebuild());
+    Q().dikt = 2; setz('diktatur', 2); jagd = null; if (CITY.net) CITY.net.alarm = false; CITY.jagd = []; if (still) return;
+    X.titel($t('DAS FINANZAMT ÜBERNIMMT DIE STADT'), $t('Noch mehr Truppen. Suchscheinwerfer. Und nachts gilt Ausgangssperre.'), () => X.rebuild());
   }
 
   // ---------- Wege für Fahrzeuge ----------
@@ -157,7 +164,7 @@ export function createSturz(X) {
   const rauch = (c, n) => { for (let i = 0; i < n; i++) X.part({ k: 2, x: c.x + rnd(-2.2, 2.2), y: CITY.G + rnd(0.2, 2.2), z: c.z + rnd(-2.2, 2.2), vx: rnd(-0.8, 0.8), vy: rnd(0.3, 1.3), vz: rnd(-0.8, 0.8), s: rnd(0.3, 0.75), hell: true, c: pick([[0.9, 0.91, 0.94], [0.8, 0.81, 0.85], [0.7, 0.71, 0.76]]), e: 0, life: rnd(3, 5), t: 0, rot: rnd(0, 6), rs: 0.3 }); };
   function jagdSim(dt) {
     const J = jagd; if (!J) return; J.t += dt; const { B, x: c } = J, alle = [...CITY.peds, ...X.betrieb.acts, ...CITY.walk];
-    const imWeg = (v) => { for (const p of alle) { if (p.hid || p.veh || p.plat || p.role === 'mrx' || p.trupp) continue; const d = Math.hypot(p.x - v.x, p.z - v.z); if (d > 11 || !CITY.net.road(p.x, p.z)) continue; for (let k = 2; k < 11; k += 1.5) { const q = B.at(v.s + k); if (Math.hypot(q[0] - p.x, q[1] - p.z) < 1.7) return k; } } return 99; };   // niemand wird überfahren
+    const imWeg = (v) => { for (const p of alle) { if (p.hid || p.veh || p.plat || p.role === 'mrx' || p.role === 'swat') continue; const d = Math.hypot(p.x - v.x, p.z - v.z); if (d > 11 || !CITY.net.road(p.x, p.z)) continue; for (let k = 2; k < 11; k += 1.5) { const q = B.at(v.s + k); if (Math.hypot(q[0] - p.x, q[1] - p.z) < 1.7) return k; } } return 99; };   // niemand wird überfahren
     const eng = (v) => J.swat && J.swat.raus && v !== J.swat && Math.hypot(v.x - J.swat.x, v.z - J.swat.z) < 22;   // am geparkten Bauamt-Wagen links vorbei
     if ((J.ph === 'jagd' || J.ph === 'rauch') && !c.hid) {
       const k = imWeg(c), z = Math.min(B.v(c.s) * 0.92, k < 99 ? Math.max(1.5, (k - 3) * 1.6) : 99, J.ph === 'rauch' ? 7 : 99); c.v = z < c.v ? Math.max(z, c.v - 15 * dt) : Math.min(z, c.v + 7.5 * dt); c.s += c.v * dt;
@@ -182,7 +189,23 @@ export function createSturz(X) {
     });
   }
 
+  // ---------- Wie die Leute auf Durchsagen, Trupps und Plakate reagieren ----------
+  let echo = [], trT = 0; const ansprech = (p, laut) => !p.hid && !p.re && !p.pre && (p.st === 'ring' || laut && p.st === 'leg') && !p.dog && !CITY.net.road(p.x, p.z) && R.time > (laut ? p.lcd || 0 : p.tcd || 0);
+  function ruf(p, t, s) {   // Durchsage mit Megafon; wer in Hörweite ist, reagiert nach seinem Wesen
+    p.pose = 'mega'; p.ruft = s; if (say(p, t, 2, s)) for (let k = 0; k < 9; k++) X.sTone(rnd(170, 330), 0.12, 'sawtooth', 0.022 * nah(p), k * 0.17);
+    const l = CITY.peds.filter((q) => ansprech(q, true) && Math.hypot(q.x - p.x, q.z - p.z) < 16).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, MOBILE ? 4 : 8);
+    l.forEach((q, i) => echo.push({ q, at: p, t: 0.5 + i * 0.22 + Math.random() * 0.5, k: pick([['stare', 'salut', 'kopf'], ['salut', 'film'], ['run', 'haende'], ['fist', 'kopf']][q.temp || 0]), txt: i < 3 ? pick(T.hoert[q.temp || 0]) : null })); return true;
+  }
+  function volkSim(dt) {
+    for (const e of echo) if ((e.t -= dt) <= 0 && ansprech(e.q, true)) { e.q.lcd = R.time + rnd(10, 18); e.q.chat = null; X.life.react(e.q, e.k, e.k === 'run' ? 2.6 : rnd(2.6, 4), e.at); e.q.tcd = R.time + rnd(14, 26); stat[e.k] = (stat[e.k] || 0) + 1; if (e.txt) say(e.q, e.txt, 1, 2.4); } echo = echo.filter((e) => e.t > 0);
+    if ((trT += dt) < 0.6) return; trT = 0;
+    for (const G of trupps) { const c = G.m[0]; if (c.hid) continue; const q = CITY.peds.find((p) => ansprech(p) && Math.hypot(p.x - c.x, p.z - c.z) < 4.6); if (!q) continue; q.tcd = R.time + rnd(18, 34); if (Math.random() < 0.3) continue; q.chat = null; const k = pick([['kopf', 'salut'], ['salut', 'stare'], ['haende', 'kopf'], ['kopf', 'fist']][q.temp || 0]); X.life.react(q, k, rnd(2, 3.2), c); stat[k] = (stat[k] || 0) + 1; if (Math.random() < 0.35) say(q, pick(T.psst), 0, 2.2); }   // ein Trupp geht vorbei
+    if (Math.random() < 0.05) for (const b of CITY.plakate) { const q = CITY.peds.find((p) => ansprech(p) && !p.chat && Math.hypot(p.x - b[0], p.z - b[1]) < 4.8); if (q && Math.random() < 0.4) { q.tcd = R.time + rnd(25, 45); X.life.react(q, 'stare', rnd(2.6, 4), { x: b[0], z: b[1] }); stat.plakat = (stat.plakat || 0) + 1; if (Math.random() < 0.6) say(q, b[3] === 'a' && Math.random() < 0.5 ? T.plakat[0] : b[3] === 'c' && Math.random() < 0.5 ? T.plakat[4] : pick(T.plakat.slice(1, 4)), 0, 2.6); break; } }
+  }
+  const stat = {};
+
   // ---------- Patrouillen ----------
+  const spruch = (art) => (art === 'bau' ? pick(T.bauruf) : pick(Q().dikt > 1 ? T.mega : T.mega.slice(1)));
   const nacht = () => X.DS().night > 0.35;
   function trupp(art, n, o, i) {
     const W = W0(), G = { art, o, m: [], ziel: null, spur: [] }; trupps.push(G);
@@ -191,16 +214,16 @@ export function createSturz(X) {
       while (CITY.net.road(gx, gz) && !CITY.net.road(p.x, p.z) && !CITY.net.mayWalk(gx, gz)) { yield; p.v = 0; p.look = Math.sin(p.t * 1.6) * 0.7; }
       yield* W.go(p, gx, gz, CITY.net.road(gx, gz) ? 2.1 : p.sp);
     };
-    const chef = W.actor({ ...TRUPP[art](), role: 'trupp', trupp: G, sp: 1.25, megafon: art === 'fin', schild: art === 'bau' }, function* (p) {
+    const chef = W.actor({ ...TRUPP[art](), role: 'trupp', trupp: G, sp: 1.25, megafon: art !== 'pol', schild: art === 'bau' }, function* (p) {
       p.s = ringLen(o) * ((i * 0.37 + 0.15) % 1); [p.x, p.z] = ringPos(o, p.s); p.hid = false; let dir = i % 2 ? 1 : -1;
       for (;;) {
         for (let k = 0, m = 8 + Math.floor(Math.random() * 14); k < m; k++) {
           if (G.ziel) { const z = G.ziel; G.ziel = null; say(p, pick(T.halt), 2, 2.6); X.sTone(420, 0.25, 'square', 0.03); const s1 = ringS(o, z[0], z[1]), L0 = ringLen(o); let d = ((s1 - p.s) % L0 + L0) % L0; if (d > L0 / 2) d -= L0; const v0 = p.sp; p.sp = 4.2; while (Math.abs(d) > 1) { const q = Math.sign(d) * Math.min(1.2, Math.abs(d)); yield* schritt(p, q); d -= q; } p.sp = v0; p.pose = null; yield* W.wait(p, 1.6, Math.atan2(z[0] - p.x, z[1] - p.z)); say(p, pick(T.weg), 1, 2.6); yield* W.wait(p, 2.4); }
-          yield* schritt(p, dir * 1.2);
+          yield* schritt(p, dir * 1.2); if (p.megafon && p.t > (p.rT || 0) && !CITY.net.road(p.x, p.z)) { p.rT = p.t + rnd(13, 24); ruf(p, spruch(art), 3.6); }   // im Gehen brüllen
           const b = CITY.peds.find((q) => !q.hid && !q.re && !q.chat && q.st === 'ring' && !q.dog && Math.hypot(q.x - p.x, q.z - p.z) < 3.2 && !CITY.net.road(q.x, q.z)); if (b && !CITY.net.road(p.x, p.z) && p.t > (p.kT || 0)) { p.kT = p.t + rnd(14, 30); b.re = { k: 'stare', t: 0, dur: 6.5, at: p }; say(p, pick(T.kontrolle), 1, 2.8); p.pose = 'point'; yield* W.wait(p, 3, Math.atan2(b.x - p.x, b.z - p.z)); p.pose = null; say(b, pick(T.buerger), 1, 2.6); yield* W.wait(p, 2.8); }
         }
         if (CITY.net.road(p.x, p.z)) continue; p.v = 0;
-        if (art === 'fin') { p.pose = 'mega'; const t = pick(T.mega); if (say(p, t, 2, 4.2)) for (let k = 0; k < 9; k++) X.sTone(rnd(170, 330), 0.12, 'sawtooth', 0.022 * nah(p), k * 0.17); yield* W.wait(p, 4.2, Math.atan2(X.size()[0] / 2 - p.x, X.size()[1] / 2 - p.z)); p.pose = null; }
+        if (art === 'fin') { p.rT = p.t + rnd(12, 20); ruf(p, spruch(art), 4.2); yield* W.wait(p, 4.2, Math.atan2(X.size()[0] / 2 - p.x, X.size()[1] / 2 - p.z)); p.pose = null; }
         else { p.pose = 'wache'; if (Math.random() < 0.5) say(p, pick(art === 'bau' ? T.bau : T.kontrolle), 1, 2.6); for (let q = 0; q < 5; ) { q += yield; p.look = Math.sin(q * 1.4) * 0.9; } p.pose = null; p.look = 0; }
         if (Math.random() < 0.25) dir *= -1;
       }
@@ -210,7 +233,7 @@ export function createSturz(X) {
       for (;;) { const dt = yield, q = G.spur[Math.max(0, G.spur.length - 1 - k * 5)] || [chef.x, chef.z], a = (k % 2 ? 1 : -1) * 0.42, gx = q[0] + Math.cos(q[2] || 0) * a, gz = q[1] - Math.sin(q[2] || 0) * a, dx = gx - p.x, dz = gz - p.z, d = Math.hypot(dx, dz), v = d < 0.12 ? 0 : Math.min(4.6, d * 2.4); p.v = v; if (v) { p.x += dx / d * Math.min(d, v * dt); p.z += dz / d * Math.min(d, v * dt); } W.turn(p, v > 0.25 ? Math.atan2(dx, dz) : chef.yaw + (k % 2 ? 0.7 : -0.7), dt, 6); p.pose = v < 0.1 && chef.v < 0.1 ? 'wache' : null; p.look = v < 0.1 ? Math.sin(p.t * 0.9 + k) * 0.7 : 0; }
     }));
   }
-  const truppSim = () => { const n = nacht(); for (const G of trupps) { const c = G.m[0], l = G.spur[G.spur.length - 1]; if (!l || Math.hypot(l[0] - c.x, l[1] - c.z) > 0.3) { G.spur.push([c.x, c.z, c.yaw]); if (G.spur.length > 40) G.spur.shift(); } G.m.forEach((p, i) => { p.lampe = n && (!p.megafon || !p.pose) && !p.schild && (i > 0 || !p.megafon); }); } };
+  const truppSim = (dt) => { const n = nacht(); for (const G of trupps) { const c = G.m[0]; if (c.ruft > 0 && (c.ruft -= dt) <= 0 && c.pose === 'mega') c.pose = null; const l = G.spur[G.spur.length - 1]; if (!l || Math.hypot(l[0] - c.x, l[1] - c.z) > 0.3) { G.spur.push([c.x, c.z, c.yaw]); if (G.spur.length > 40) G.spur.shift(); } G.m.forEach((p, i) => { p.lampe = n && (!p.megafon || !p.pose) && !p.schild && (i > 0 || !p.megafon); }); } };
 
   // ---------- Mister X, der Spion ----------
   const amts = () => { const o = CITY.off && CITY.off.fin; return o ? o.pts[o.pts.length - 1] : [0, 0]; };
@@ -286,7 +309,7 @@ export function createSturz(X) {
   // ---------- Orte finden und Stadt schmücken (läuft beim Bauen der Stadt) ----------
   const VOR = /^(weg|cloud|flower)/;
   function bau(K) {   // K: { place, placeFree, sides, doorsU, gy, Z, at }
-    const { sides, gy, Z } = K, dikt = Q().dikt; orte = { gasse: [], dach: [], wand: [] }; CITY.loch = []; CITY.sucher = [];
+    const { sides, gy, Z } = K, dikt = Q().dikt; orte = { gasse: [], dach: [], wand: [] }; CITY.loch = []; CITY.sucher = []; CITY.plakate = [];
     const leer = (px, pz, m = 0.42) => !CITY.foot.some((g) => !VOR.test(g.k) && px > g.x0 - m && px < g.x1 + m && pz > g.z0 - m && pz < g.z1 + m && g.y0 < gy + 2) && !CITY.net.road(px, pz);
     const strecke = (a, b) => { for (let t = 0, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4); t <= n; t++) if (!leer(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n)) return false; return true; };
     if (Q().st !== 'warten') {
@@ -298,27 +321,28 @@ export function createSturz(X) {
       autoBau(); for (const [a, b] of CITY.loch) K.place('deckel', a, gy - 0.02, b, 0);
     } else auto = null;
     if (!dikt) return;
-    let i = 0; for (const b of CITY.bau) { const f0 = CITY.idx[b.k].ban; if (!f0) continue; if (i++ % 4 === 3) continue; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), z = f0[2]; K.place(f0[3] === 'g' ? 'fahne_gross' : 'fahne_klein', b.x + f0[0] * c + z * s, gy + f0[1], b.z - f0[0] * s + z * c, b.yaw); }
+    for (const b of CITY.bau) { const f0 = CITY.idx[b.k].ban; if (!f0) continue; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), z = f0[2]; K.place(f0[3] === 'g' ? 'fahne_gross' : 'fahne_klein', b.x + f0[0] * c + z * s, gy + f0[1], b.z - f0[0] * s + z * c, b.yaw); }
     const an = (k, si, f, d, turn = Math.PI) => { const sd = sides[si]; for (let q = 0; q < 26; q++) { const u = sd.len * f + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * 0.9; if (u < 1 || u > sd.len - 1 || K.doorsU[si].some(([v]) => Math.abs(v - u) < 2.2)) continue; const [px, pz] = sd.pos(u, d); if (K.placeFree(k, px, gy + (d < 15.5 ? 0.1 : 0), pz, sd.yaw + turn)) return [px, pz, sd.yaw + turn]; } return null; };
-    [[0, 0.3, 'a'], [1, 0.22, 'b'], [2, 0.5, 'c'], [3, 0.25, 'a'], [0, 0.72, 'b'], [2, 0.12, 'b'], [3, 0.8, 'c'], [1, 0.8, 'c']].slice(0, MOBILE ? 5 : 8).forEach(([si, f, k]) => an('plakat_' + k, si, f, 16.4, 0));
-    for (const [si, f] of [[0, 0.06], [1, 0.94], [2, 0.9], [3, 0.1]]) { an('wachhaus', si, f, 14.7, 0); an('sperre', si, f + (f < 0.5 ? 0.06 : -0.06), 14.6, 0); an('funkmast', si, f < 0.5 ? 0.42 : 0.58, 14.8, 0); const q = an('scheinwerfer', si, f + (f < 0.5 ? 0.12 : -0.12), 14.8, Math.PI); if (q) CITY.sucher.push({ x: q[0], z: q[1], yaw: sides[si].yaw, ph: si * 1.7 }); }
+    const nP = MOBILE ? 10 : 20; for (let k = 0; k < nP; k++) { const q = an('plakat_' + 'abcd'[k % 4], k % 4, ((Math.floor(k / 4) + 0.5) / Math.ceil(nP / 4) + (k % 4) * 0.05) % 1, 16.4, 0); if (q) CITY.plakate.push([q[0], q[1], q[2], 'abcd'[k % 4]]); }
+    CITY.foot.filter((f) => f.k === 'lamp').forEach((f, k) => { if (k % (MOBILE ? 3 : 2)) return; const lx = (f.x0 + f.x1) / 2, lz = (f.z0 + f.z1) / 2; K.place(k % 4 ? 'mast_b' : 'mast_a', lx, gy, lz, lz > 0 && lz < X.size()[1] ? 0 : Math.PI / 2); });   // Schilder an den Laternen
+    for (const [si, f] of [[0, 0.06], [1, 0.94], [2, 0.9], [3, 0.1]]) { an('wachhaus', si, f, 14.7, 0); an('sperre', si, f + (f < 0.5 ? 0.06 : -0.06), 14.6, 0); an('funkmast', si, f < 0.5 ? 0.42 : 0.58, 14.8, 0); const q = dikt > 1 && an('scheinwerfer', si, f + (f < 0.5 ? 0.12 : -0.12), 14.8, Math.PI); if (q) CITY.sucher.push({ x: q[0], z: q[1], yaw: sides[si].yaw, ph: si * 1.7 }); }
   }
   function start() {   // nach jedem Stadtbau: Figuren aufstellen
-    trupps = []; spion = null; if (jagd) { jagd = null; CITY.net.alarm = false; } CITY.jagd = auto ? [auto.c] : []; const q = Q();
+    trupps = []; echo = []; spion = null; if (jagd) { jagd = null; CITY.net.alarm = false; } CITY.jagd = auto ? [auto.c] : []; const q = Q();
     if (q.st !== 'warten') spion = W0().actor({ ...X.MRXK, role: 'spion', act: 'x', plat: true, sp: 1.2 }, leben);
-    if (q.dikt) { trupp('fin', 3, 12.5, 0); trupp('bau', MOBILE ? 2 : 3, 12.5, 1); if (!MOBILE) { trupp('fin', 3, 1000 + 5, 2); trupp('pol', 2, 12.5, 3); trupp('pol', 2, 1004, 4); } }
+    if (!q.dikt) return; const block = (i) => 1000 + i, T1 = MOBILE ? [['fin', 3, 12.5], ['bau', 2, 12.5], ['pol', 2, 12.5]] : [['fin', 3, 12.5], ['bau', 3, 12.5], ['pol', 2, 12.5], ['fin', 3, block(5)], ['bau', 2, block(1)], ['pol', 2, block(4)]], T2 = MOBILE ? [['fin', 2, 12.5]] : [['fin', 3, 12.5], ['bau', 3, block(7)], ['fin', 2, block(3)]];
+    [...T1, ...(q.dikt > 1 ? T2 : [])].forEach(([a, n, o], i) => { if (ringLen(o)) trupp(a, n, o, i); });
   }
   function sim(dt) {
-    truppSim(); spionSim(dt); jagdSim(dt); autoSim(dt); checkT += dt;
-    if (Q().dikt && checkT > 1.5) { checkT = 0; if (nacht()) { const l = CITY.peds.filter((p, i) => i % 3 && !p.nacht), p = l.length && pick(l); if (p && X.life.heim(p, (1.04 - X.DS().p) * TAG + rnd(0, 50))) { p.nacht = true; if (Math.random() < 0.3) say(p, pick(T.aus), 0, 2.4); } } else for (const p of CITY.peds) p.nacht = false; }
+    truppSim(dt); volkSim(dt); spionSim(dt); jagdSim(dt); autoSim(dt); checkT += dt;
+    if (Q().dikt > 1 && checkT > 1.5) { checkT = 0; if (nacht()) { const l = CITY.peds.filter((p, i) => i % 3 && !p.nacht), p = l.length && pick(l); if (p && X.life.heim(p, (1.04 - X.DS().p) * TAG + rnd(0, 50))) { p.nacht = true; if (Math.random() < 0.3) say(p, pick(T.aus), 0, 2.4); } } else for (const p of CITY.peds) p.nacht = false; }
   }
   // Karte im Shop unter „Aufgaben“
   function karte() {
     const q = Q(), P = play(); if (q.st === 'warten' || (q.st === 'forderung' && !q.box)) return null;
     const tage = Math.max(0, (q.t - P) / TAG), bald = tage > 0.05 ? $t`in etwa ${tage < 1 ? $t('einem Tag') : $t`${Math.ceil(tage)} Tagen`} (Spielzeit)` : $t('jeden Moment');
-    const txt = { gemahnt: $t('Das Finanzamt wollte 999.999.000 € von dir. Du hast abgelehnt.'), frage: $t('Mister X möchte mit dir reden.'), plan: $t`Mister X hat einen Plan. Er meldet sich ${bald}.`, jagd: $t('Etwas passiert vor deinem Laden.'), ruhig: $t('Etwas passiert vor deinem Laden.'), diktatur: $t`Das Finanzamt kontrolliert die Stadt. Mister X ist untergetaucht. Vielleicht siehst du ihn irgendwo.`, weihe: $t('Mister X ist zurück und will dich einweihen.'), bedenk: $t`Du hast abgelehnt. Mister X fragt noch einmal, ${bald}.`, nochmal: $t('Mister X fragt noch einmal, ob du hilfst.'), widerstand: $t('Du gehörst zum Widerstand. Entdeckst du Mister X in der Stadt, tipp ihn an: Einmal am Tag hat er etwas für dich.') }[q.st];
-    return { txt, dikt: q.dikt, gesehen: q.gesehen, team: q.st === 'widerstand' ? TEAM : null, knapp: q.team > 0 };
+    const txt = { gemahnt: $t('Das Finanzamt wollte 999.999.000 € von dir. Du hast abgelehnt. Seitdem stehen überall Truppen.'), frage: $t('Mister X möchte mit dir reden.'), plan: $t`Mister X hat einen Plan. Er meldet sich ${bald}.`, jagd: $t('Etwas passiert vor deinem Laden.'), ruhig: $t('Etwas passiert vor deinem Laden.'), diktatur: $t`Das Finanzamt kontrolliert die Stadt. Mister X ist untergetaucht. Vielleicht siehst du ihn irgendwo.`, weihe: $t('Mister X ist zurück und will dich einweihen.'), bedenk: $t`Du hast abgelehnt. Mister X fragt noch einmal, ${bald}.`, nochmal: $t('Mister X fragt noch einmal, ob du hilfst.'), widerstand: $t('Du gehörst zum Widerstand. Entdeckst du Mister X in der Stadt, tipp ihn an: Einmal am Tag hat er etwas für dich.') }[q.st];
+    return { txt, dikt: q.dikt, gesehen: q.gesehen, drin: q.st === 'widerstand' };
   }
-  const TEAM = [['Mister X', $t('Kopf des Teams, Spion')], ['???', $t('Hört den Funk der Patrouillen ab')], ['???', $t('Zählt Streifen und kennt ihre Wege')], ['???', $t('Kümmert sich um Treffpunkte und Schlüssel')], ['???', $t('Hat Fahrzeuge. Und fragt nicht, wofür.')]];
-  return { scenes, answer, last, tick, bau, start, sim, karte, antippen, jagdStart: () => { setz('jagd'); jagdStart(); }, machtwechsel, get jagd() { return jagd; }, get trupps() { return trupps; }, get spion() { return spion; }, get orte() { return orte; }, get auto() { return auto; }, whoOf: (id) => (id.startsWith('st_fin') ? 'fin' : 'x') };
+  return { stat, scenes, answer, last, tick, bau, start, sim, karte, antippen, jagdStart: () => { setz('jagd'); jagdStart(); }, machtwechsel, get jagd() { return jagd; }, get trupps() { return trupps; }, get spion() { return spion; }, get orte() { return orte; }, get auto() { return auto; }, whoOf: (id) => (id.startsWith('st_fin') ? 'fin' : 'x') };
 }

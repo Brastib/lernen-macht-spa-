@@ -173,11 +173,11 @@ const UPDATES = [
   { id: 'story-500', ver: '5.0', title: $t('OPERATION STEUERSTURZ'), sub: $t('Die große Story mit Mister X geht weiter'), hero: { ic: 'news', tag: $t('Story'), d: $t('Das Finanzamt dreht durch, und Mister X hat einen Plan. Die Geschichte startet von selbst, sobald du die mysteriöse Box und ihre Folgen erlebt hast. Deine Antworten zählen.') },
     items: [
       { ic: 'coin', n: $t('Eine kleine Nachzahlung'), d: $t('Herr Pfennig kommt persönlich in den Laden und will 999.999.000 €. Du darfst Nein sagen.') },
+      { ic: 'layers', n: $t('Die Stadt verändert sich'), d: $t('Gleich nach der Forderung hängen Banner an den Häusern, und Truppen stehen überall. Später wird es noch schlimmer. Das bleibt so.') },
       { ic: 'rush', n: $t('Verfolgungsjagd'), d: $t('Mister X flieht im schwarzen Sportwagen quer durch die Stadt. Finanzamt, Polizei und Bauamt hinterher. Du kannst mitfahren oder weitersprengen.') },
-      { ic: 'layers', n: $t('Die Stadt verändert sich'), d: $t('Banner und Dollarzeichen an den Häusern, Kontrollpunkte, Suchscheinwerfer, düstere Nächte. Das bleibt so.') },
-      { ic: 'news', n: $t('Patrouillen und Ausgangssperre'), d: $t('Trupps mit Megafon kontrollieren Leute, nachts mit Taschenlampe. Dann gehen die meisten Bewohner nach Hause.') },
-      { ic: 'find', n: $t('Mister X, der Spion'), d: $t('Er liegt mit Fernglas auf Dächern, schleicht an Wänden entlang, telefoniert in Gassen und flieht vor Patrouillen. Tipp ihn an, wenn du ihn entdeckst.') },
-      { ic: 'ok', n: $t('Deine Entscheidung'), d: $t('Hilfst du dem Widerstand? Nein ist auch erlaubt. Mister X fragt später noch einmal.') },
+      { ic: 'news', n: $t('Patrouillen und Ausgangssperre'), d: $t('Trupps brüllen ins Megafon und kontrollieren Leute. Die einen salutieren, andere ducken sich weg, filmen oder schimpfen zurück. Dazu Plakate an jeder Ecke.') },
+      { ic: 'find', n: $t('Mister X in der Stadt'), d: $t('Er liegt mit Fernglas auf Dächern, schleicht an Wänden entlang, telefoniert in Gassen und flieht vor Patrouillen. Tipp ihn an, wenn du ihn entdeckst.') },
+      { ic: 'ok', n: $t('Deine Entscheidung'), d: $t('Mister X wird dich etwas fragen. Beide Antworten sind erlaubt, und beide haben Folgen.') },
       { ic: 'cam', n: $t('Bessere Zuschauen-Kamera'), d: $t('Sie steckt nicht mehr in Häusern und Bäumen, wenn du jemandem folgst.') }] },
   { id: 'block-402', ver: '4.2', title: $t('JOELS BLÖCKE'), sub: $t('Neues Aussehen für den Ruhig-Modus'), hero: { ic: 'gem', tag: $t('Neu'), d: $t('Der Ruhig-Modus hat eigene Blöcke mit feinen Pixeln: leuchtendes Gras, gemaserter Stein und Erze mit dunklem Rand. Du findest ihn in der Hilfe unter „Grafik“.') },
     items: [
@@ -888,7 +888,6 @@ function css() {
   .eb-ov { background:rgba(5,8,16,.62); -webkit-backdrop-filter:none; backdrop-filter:none; } .eb-panel { --u:4px; clip-path:var(--pix); background:#1b2133; padding:8px; box-sizing:border-box; box-shadow:inset 0 0 0 4px var(--ol), inset 0 0 0 8px #3a4663; animation:ebin3 .16s steps(4); } @keyframes ebin3 { from { transform:translateY(16px); opacity:0; } }
   .eb-panel:not(.eb-upd):not(.eb-confp) { height:min(720px,100%); }
   .eb svg { position:static; } .eb-help > * { flex-shrink:0; } .eb .eb-g::before { pointer-events:none; }
-  .eb-team { display:grid; gap:6px; margin-top:8px; } .eb-team > div { display:flex; align-items:center; gap:10px; padding:6px 8px; background:rgba(0,0,0,.22); } .eb-team svg, .eb-team i { width:34px; height:34px; flex:none; } .eb-team i { display:grid; place-items:center; background:#14181f; color:#5b6472; font:400 22px var(--font); font-style:normal; } .eb-team b, .eb-team small { display:block; } .eb-team .zu { opacity:.75; }
   .eb-titel { position:absolute; inset:0; z-index:40; background:#05070a; display:grid; place-content:center; text-align:center; padding:24px; opacity:0; transition:opacity .7s; } .eb-titel.on { opacity:1; } .eb-titel h2 { margin:0; font:400 clamp(26px,5.4vw,58px)/1.05 var(--font); color:#ffd25a; } .eb-titel p { margin:14px 0 0; font:400 clamp(16px,2.2vw,22px)/1.3 var(--font); color:#cfe3d6; }
   .eb-bubs { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
   .eb-bub { position:absolute; left:0; top:0; will-change:transform; } .eb-bub span { position:absolute; bottom:7px; transform:translateX(-50%); white-space:nowrap; padding:5px 9px 4px; font:400 17px/1.1 var(--font); color:#14181f; background:#fff; box-shadow:0 0 0 2px #14181f, 0 4px 0 1px rgba(0,0,0,.35); }
@@ -1565,18 +1564,19 @@ precision mediump float; void main(){}`);
     const t = [o.x, CITY.G + 1.35 + (o.plat ? o.gy : 0), o.z]; let b = CT.yaw, m = -1e9; for (let i = 0; i < 16; i++) { const y = CT.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3927, q = freiBis(t, y, CT.pitch, CT.dist) - Math.abs(Math.ceil(i / 2)) * 0.35; if (q > m + 0.01) { m = q; b = y; } } CT.yaw = b;
   }
   function camUpdate() {
-    const cp = Math.cos(cam.pitch);
+    let cp = Math.cos(cam.pitch);
     const sh = Math.min(1, R.shake) * 0.55, sx = Math.sin(R.time * 53) * sh, sy = Math.sin(R.time * 41 + 1) * sh * 0.6, sz = Math.sin(R.time * 47 + 2) * sh;
     // 3.9: Wer die Kamera flach zieht, schaut in den Himmel. Dafür rückt sie über die Straße heran, statt in den Häusern zu stecken
     const low = CITY.ok && !R.look && !R.fol ? Math.max(0, Math.min(1, (0.42 - cam.pitch) / 0.62)) : 0, sm = (a, x) => { const t = Math.min(1, x / a); return t * t * (3 - 2 * t); }, tg = cam.tg; let de = cam.dist;
     tg[0] = camT[0]; tg[1] = camT[1]; tg[2] = camT[2];
-    if (R.fol && CITY.ok) { const q = freiBis(camT, cam.yaw, cam.pitch, de); R.fde = R.fde === undefined ? q : q < R.fde ? q : Math.min(q, R.fde + (R.dt || 0.016) * 5); de = R.fde; } else R.fde = undefined;
+    let cph = cam.pitch; if (R.fol && CITY.ok) { let q = freiBis(camT, cam.yaw, cph, de), zp = 0; for (const e of [0.25, 0.5, 0.75]) { if (q >= Math.min(de, 4.5)) break; const w = freiBis(camT, cam.yaw, Math.min(1.25, cam.pitch + e), de); if (w > q) { q = w; zp = Math.min(1.25, cam.pitch + e) - cam.pitch; } } R.fzp = (R.fzp || 0) + (zp - (R.fzp || 0)) * Math.min(1, (R.dt || 0.016) * 5); cph += R.fzp; q = Math.max(2.6, freiBis(camT, cam.yaw, cph, de));   // zu eng? Dann steiler von oben
+      R.fde = R.fde === undefined ? q : q < R.fde ? q : Math.min(q, R.fde + (R.dt || 0.016) * 5); de = R.fde; cp = Math.cos(cph); } else R.fde = undefined;
     if (low > 0) {
       tg[1] += (CITY.G + 14 - camT[1]) * sm(0.55, low); const dx = Math.sin(cam.yaw), dz = Math.cos(cam.yaw), B = 8;
       const ex = Math.min(dx > 1e-3 ? (W + B - tg[0]) / dx : dx < -1e-3 ? (-B - tg[0]) / dx : 1e9, dz > 1e-3 ? (D + B - tg[2]) / dz : dz < -1e-3 ? (-B - tg[2]) / dz : 1e9) / cp;
       de += (Math.max(12, Math.min(de, ex)) - de) * sm(0.2, low); if (cam.pitch < 0) de = Math.min(de, 9 / -Math.sin(Math.min(-1e-3, cam.pitch)));   // nie unter die Straße
     }
-    cam.eye = [tg[0] + Math.sin(cam.yaw) * cp * de + sx, tg[1] + Math.sin(cam.pitch) * de + sy, tg[2] + Math.cos(cam.yaw) * cp * de + sz];
+    cam.eye = [tg[0] + Math.sin(cam.yaw) * cp * de + sx, tg[1] + Math.sin(cph) * de + sy, tg[2] + Math.cos(cam.yaw) * cp * de + sz];
     const v = lookAt(cam.eye, [tg[0] + sx, tg[1] + sy, tg[2] + sz], [0, 1, 0]);
     cam.vp = mul(persp(cam.fov, cw / chh, 0.5, 600), v);
   }
@@ -2931,9 +2931,9 @@ precision mediump float; void main(){}`);
           h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? $t`${MRX_DEBT} Gold bezahlen` : $t`Es fehlen ${fmtN(MRX_DEBT - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; storyPay(); re(); } } }),
           h('small.eb-skinh', { text: $t('Wird nicht automatisch abgezogen. Du kannst jederzeit bezahlen.') })], '.eb-newc'));
       }
-      const op = sturz.karte(); if (op) extra.push(card('#ffd25a', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: $t('Operation Steuersturz') }), h('small', { text: op.team ? $t('Widerstand') : op.dikt ? $t('Finanzamt-Diktatur') : $t('Story') }))),
+      const op = sturz.karte(); if (op) extra.push(card('#ffd25a', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: $t('Operation Steuersturz') }), h('small', { text: op.dikt ? $t('Finanzamt-Diktatur') : $t('Story') }))),
         h('p', { text: op.txt }), op.gesehen ? h('small.eb-skinh', { text: $t`Mister X entdeckt: ${op.gesehen}×` }) : null,
-        op.team ? h('div.eb-team', null, ...op.team.map(([n, t], i) => h('div' + (i ? '.zu' : ''), null, i ? h('i', { text: '?' }) : storyAv('x'), h('span', null, h('b', { text: n }), h('small', { text: i && !op.knapp ? $t('Noch geheim') : t }))))) : null], op.team ? '.cur' : ''));
+        ], op.drin ? '.cur' : ''));
       for (const k of ['bau', 'fin']) {   // offene Rechnungen der Ämter
         const c = S.amt[k]; if (!c || sty.q.some((q) => q.startsWith(k + '_ask'))) continue;
         const v = k === 'bau' ? c.fee : c.tax, okp = S.money >= v;
@@ -3183,7 +3183,7 @@ precision mediump float; void main(){}`);
   // ---------- Schleife ----------
   let raf = 0, last = performance.now(), alive = true;
   const sky3 = (m) => [m.sky.map((q) => rgb(q).map((v) => v / 255)), rgb(m.fog).map((v) => v / 255)];
-  const dayNow = () => { const d = dayNow0(), n = S.sturz && S.sturz.dikt && !ISLE ? d.night : 0; if (n > 0.01) { const g = [0.8, 0.9, 0.76], f = (c, k) => c.map((v, i) => v * (1 - n * k * (1 - g[i] * 0.85))); d.S = f(d.S, 0.85); d.L = f(d.L, 0.8); d.fog = f(d.fog, 1); d.top = f(d.top, 1); d.bot = f(d.bot, 1); } return d; };   // Diktatur: Nächte düsterer und grünlich
+  const dayNow = () => { const d = dayNow0(), n = S.sturz && S.sturz.dikt > 1 && !ISLE ? d.night : 0; if (n > 0.01) { const g = [0.8, 0.9, 0.76], f = (c, k) => c.map((v, i) => v * (1 - n * k * (1 - g[i] * 0.85))); d.S = f(d.S, 0.85); d.L = f(d.L, 0.8); d.fog = f(d.fog, 1); d.top = f(d.top, 1); d.bot = f(d.bot, 1); } return d; };   // Diktatur: Nächte düsterer und grünlich
   const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
   const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
   let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos((MOBILE ? 0.5 : 0.3) * Math.PI / 180);
@@ -3396,7 +3396,7 @@ void main(){ vT=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec4 w=uM*vec4
 precision highp float; in vec2 vT; in vec3 vW; uniform sampler2D uT; uniform vec3 uEye; uniform vec3 uFog; uniform vec2 uFogR; out vec4 o;
 void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(texture(uT,vT).rgb*1.08,uFog,f*f*.6),1.); }`;
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
-  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], sucher: [] };
+  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], sucher: [], plakate: [] };
   let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
   const m4 = {
     id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
@@ -3905,6 +3905,9 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'pass') { a1 = a2 = -1.55; lean = 0.15; }
     else if (po === 'abwehr') { a1 = -2.5 + S1(t * 6) * 0.25; a2 = -2.5 - S1(t * 6) * 0.25; dy = -0.06; }
     else if (po === 'mega') { a2 = -1.85; lean = -0.05; tilt = -0.1; }
+    else if (po === 'salut') a2 = -2.45;
+    else if (po === 'haende') { a1 = a2 = -2.75; lean = -0.06; }
+    else if (po === 'kopf') { tilt = 0.55; lean = 0.12; a1 = a2 = -0.3; }
     else if (po === 'wache') { a1 = 0.1; a2 = -0.1; }
     else if (po === 'schleich') { lean = 0.62; l1 = 0.42 + sw * 0.7; l2 = 0.42 - sw * 0.7 - 0.5; a1 = -0.75 + sw * 0.4; a2 = -0.75 - sw * 0.4; tilt = -0.4; dy = -0.1; }
     else if (po === 'wand') { a1 = 0.32; a2 = 0.32; lean = -0.07; }
