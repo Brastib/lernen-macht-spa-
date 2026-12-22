@@ -225,6 +225,14 @@ async function soloScore(k, p0) {
   }
 }
 // Gegen den Computer (Tic-Tac-Toe, Strichkampf, Mauerlauf)
+// Chessforge: eigenständiges 3D-Spiel (Ordner chessforge/, eigener Spielstand). Technik: docs/chessforge.md
+function openForge() {
+  const fx = openFx('Chessforge', 'Speichert automatisch');
+  const f = h('iframe', { src: 'chessforge/index.html', title: 'Chessforge', allow: 'autoplay; fullscreen', style: 'flex:1;width:100%;height:100%;min-width:0;border:0;display:block;background:#0b0d10' });
+  f.addEventListener('load', () => f.focus());
+  fx.stage.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)'; fx.stage.style.background = '#0b0d10';
+  fx.stage.append(f);
+}
 function openTankHub() { import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' })); }
 export function openTankHubWith(auto) { return import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' }, auto)); }
 async function vsCpu(k, p0, cpu0) {
@@ -295,6 +303,7 @@ export async function starte(art) {
   if (typ === 'chess3') return (await import('./chess3.js')).chess3Start(openFx, pickPlayers);
   if (typ === 'quizsolo') return (await import('./quiz.js')).quizSolo();
   if (typ === 'tanks') return openTankHub();
+  if (typ === 'forge') return openForge();
   if (typ === 'fest') return openGrubenfest();
   if (typ === 'show') return (await import('./groesse.js')).groesseShow(openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'));
   if (typ === 'keks') return (await import('./keks.js')).keksGame(openFx('Krümelreich', 'Speichert automatisch · backt auch, wenn du weg bist'));

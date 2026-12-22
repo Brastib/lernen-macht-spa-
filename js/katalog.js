@@ -139,6 +139,7 @@ const PARTY = [
 export const GROSSE = [
   { id: 'ore', name: 'Erzbomber', icon: 'ore', bild: 'erzbomber', sub: 'Insel sprengen, Erze verkaufen, Stadt erleben', min: 1, max: 1, key: 'gErzBest', fmt: (x) => `${x.toLocaleString('de-DE')} Münzen verdient` },
   { id: 'tanks', name: 'Pixel Panzer', icon: 'tank', bild: 'panzer', sub: 'Modi, Karten, Liga, Garage und Kartenkrieg', min: 1, max: 8 },
+  { id: 'forge', name: 'Chessforge', icon: 'rook', bild: 'chessforge', sub: 'Schach als Abenteuer: Kämpfe, Laden, Bosse', min: 1, max: 1 },
   { id: 'fest', name: 'Grubenfest', icon: 'dice', bild: 'grubenfest', sub: 'Spieleabend mit 17 Spielen und Turnier', min: 1, max: 6 },
   { id: 'keks', name: 'Krümelreich', icon: 'cookie', bild: 'kruemelreich', sub: 'Keks-Clicker, backt weiter, wenn du weg bist', min: 1, max: 1 },
 ];

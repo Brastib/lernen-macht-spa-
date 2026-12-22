@@ -19,7 +19,7 @@ const FILES = [
   './ordnung.css',
   './app.css',
   './vendor/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2',
-  './img/spiele/erzbomber.webp', './img/spiele/panzer.webp', './img/spiele/grubenfest.webp', './img/spiele/kruemelreich.webp',
+  './img/spiele/erzbomber.webp', './img/spiele/panzer.webp', './img/spiele/grubenfest.webp', './img/spiele/kruemelreich.webp', './img/spiele/chessforge.webp',
   './js/katalog.js', './js/spiele.js', './js/spieler.js', './js/tankfx.js',
   './manifest.webmanifest',
   './js/app.js',
@@ -75,7 +75,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict' && k !== 'lernapp-grubenfest').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict' && k !== 'lernapp-grubenfest' && k !== 'lernapp-chessforge').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -111,6 +111,16 @@ self.addEventListener('fetch', (e) => {
         return res;
       }
       return (await c.match(key)) || res || new Response('Offline: Grubenfest einmal mit Internet öffnen.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }));
+    return;
+  }
+  // Chessforge (Ordner chessforge/, eine Datei): eigener Speicher, bleibt über App-Updates erhalten. Erst das Netz, offline aus dem Speicher.
+  if (url.pathname.includes('/chessforge/')) {
+    e.respondWith(caches.open('lernapp-chessforge').then(async (c) => {
+      const key = new URL('./chessforge/index.html', self.registration.scope).href;
+      const res = await fetch(req, { cache: 'no-cache' }).catch(() => null);
+      if (res && res.status === 200) { try { await c.put(key, res.clone()); } catch (er) { /* Speicher voll: läuft trotzdem */ } return res; }
+      return (await c.match(key)) || res || new Response('Offline: Chessforge einmal mit Internet öffnen.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }));
     return;
   }

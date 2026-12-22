@@ -69,24 +69,24 @@ button:disabled{opacity:.45}
 const $=s=>document.querySelector(s);
 // Bomben: r = Radius, cd = Ladezeit je Bombe, up = Grundpreis je Upgrade (steigt je Stufe um das 1,7-Fache). Reihenfolge = Reihenfolge im Shop.
 const BOMBS=[];
-BOMBS[0]={n:'Bombe',r:1.2,cd:1,cost:0,up:{pow:20,fast:14,hold:25}};
-BOMBS[4]={n:'Streubombe',cap:4,r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
-BOMBS[6]={n:'Flummi-Bombe',cap:3,r:2.65,step:.07,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
-BOMBS[7]={n:'Säurebombe',cap:3,r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
-BOMBS[8]={n:'Weihnachtsbombe',cap:2,r:3.27,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
-BOMBS[9]={n:'Komet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:12000,up:{pow:260,fast:180,rocks:1500}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
+BOMBS[0]={n:'Bombe',r:1.2,cd:1,cost:0,up:{pow:25,fast:18,hold:31}};
+BOMBS[4]={n:'Streubombe',cap:4,r:1.8,cd:1.2,cost:2500,up:{pow:225,mini:50,fast:38,hold:75}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
+BOMBS[6]={n:'Flummi-Bombe',cap:3,r:2.65,step:.07,cd:1.2,cost:4400,up:{pow:88,fast:63,hold:125,hops:500}};
+BOMBS[7]={n:'Säurebombe',cap:3,r:2.2,step:.06,cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[8]={n:'Weihnachtsbombe',cap:2,r:3.27,step:.03,cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
+BOMBS[9]={n:'Komet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
 const ISLES=[{n:'Weihnachten',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const GROW=1.7,POW=.12,MINI=1.25,MINIUP=.04;   // Teilbomben der Streubombe: 1,25 bis 1,45
 const UPS=[{k:'pow',n:'Explosionsgröße',max:5,not:4},{k:'pow',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:5,only:4},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'hops',n:'Mehr Sprünge',max:3,only:6},{k:'gifts',n:'Mehr Geschenke',max:3,only:8},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:3,only:7},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
-QUESTS[0]={n:'Alte Schule',d:'Sprenge # Blöcke mit der normalen Bombe',max:25000};
-QUESTS[4]={n:'Erzregen',d:'Hole # Erze mit der Streubombe',max:6000};
-QUESTS[6]={n:'Gummifieber',d:'Schaffe # Aufpraller mit der Flummi-Bombe',max:3750};
-QUESTS[7]={n:'Alchemist',d:'Löse # Blöcke mit Säure auf',max:75000};
-QUESTS[8]={n:'Weihnachtshelfer',d:'Liefere # Geschenke aus',max:1500};
-QUESTS[9]={n:'Sternschnuppe',d:'Triff die Insel mit # Kometen und Brocken',max:1000};
+QUESTS[0]={n:'Alte Schule',d:'Sprenge # Blöcke mit der normalen Bombe',max:21000};
+QUESTS[4]={n:'Erzregen',d:'Hole # Erze mit der Streubombe',max:5000};
+QUESTS[6]={n:'Gummifieber',d:'Schaffe # Aufpraller mit der Flummi-Bombe',max:3200};
+QUESTS[7]={n:'Alchemist',d:'Löse # Blöcke mit Säure auf',max:63000};
+QUESTS[8]={n:'Weihnachtshelfer',d:'Liefere # Geschenke aus',max:1100};
+QUESTS[9]={n:'Sternschnuppe',d:'Triff die Insel mit # Kometen und Brocken',max:850};
 const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
 const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
 
@@ -421,10 +421,10 @@ function comet(x,z,top,gold){
   part(mark,0,0,0,.35,.1,.35,gold?0xb36b00:0x7d0f0f,true);mark.position.set(x,top-H/2+.6,z);scene.add(mark);
   const to=new THREE.Vector3(x,top-H/2+.5+HITR.main,z),from=to.clone().addScaledVector(h,30);from.y=H/2+42;   // Zielhöhe: hier berührt die Unterseite den Block
   comets.push({o:rock(gold,5),mark,from,to,off:new THREE.Vector3(),t:0,dur:1.5,r,gold,main:true});
-  const n=U(9).rocks,turn=Math.random()*6.283,clampI=v=>Math.max(-half,Math.min(half,v));
-  for(let i=0;i<n;i++){   // Brocken fliegen dicht um den Kometen und schlagen am Rand seines Kraters ein
-    const a=turn+i/n*6.2832,q=new THREE.Vector3(clampI(x+Math.cos(a)*r*1.05),0,clampI(z+Math.sin(a)*r*1.05)),f=floorAt(q.x,q.z,99);q.y=(f<0?top:f)-H/2+.5+HITR.chunk;
-    comets.push({o:rock(gold,2),mark:new THREE.Group(),from:from.clone().add(new THREE.Vector3(Math.cos(a)*2.6,Math.sin(a*2)*1.2,Math.sin(a)*2.6)),to:q,off:new THREE.Vector3(),t:0,dur:1.56+i*.07,r:r*.63,gold,main:false});   // 0,63 = dritte Wurzel aus 1/4
+  const n=U(9).rocks,turn=Math.random()*6.283;
+  for(let i=0;i<n;i++){   // Brocken fliegen als Schweif auf derselben Bahn hinterher und fächern erst kurz vor dem Einschlag auf
+    const a=turn+i/n*6.2832,c=v=>Math.max(-half,Math.min(half,v)),off=new THREE.Vector3(c(x+Math.cos(a)*r*.9)-x,0,c(z+Math.sin(a)*r*.9)-z);   // nie neben die Insel
+    comets.push({o:rock(gold,2),mark:new THREE.Group(),from:from.clone(),to:new THREE.Vector3(x,top-H/2+.5+HITR.chunk,z),off,t:-.11*(i+1),dur:1.5,r:r*.63,gold,main:false});   // 0,63 = dritte Wurzel aus 1/4
   }
   sfx('comet');
 }
@@ -445,7 +445,7 @@ function cometStep(dt){
     // in kleinen Schritten fliegen, damit er keinen Block überspringt; nach dem Ziel geht es in derselben Richtung weiter, bis er etwas trifft
     const p=c.o.position,R=c.main?HITR.main:HITR.chunk,n=Math.max(1,Math.ceil(c.from.distanceTo(c.to)*1.45*dt/c.dur/.3));let hit=null;
     for(let i=0;i<n&&!hit;i++){
-      c.t+=dt/c.dur/n;p.lerpVectors(c.from,c.to,c.t*(.55+.45*c.t));
+      c.t+=dt/c.dur/n;p.lerpVectors(c.from,c.to,c.t*(.55+.45*c.t)).addScaledVector(c.off,Math.min(1,Math.max(0,c.t))**5);
       hit=rockHit(p,R);
       if(p.y<-H){scene.remove(c.o,c.mark);return false}   // nichts getroffen: fällt unter die Insel und ist weg, ohne Explosion
     }
