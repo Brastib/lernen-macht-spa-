@@ -8,7 +8,9 @@ import { h } from './ui.js';
 import { store } from './sketch.js';
 import { $t, DP, NL, gameLang, switchLang } from './erzlang.js';
 import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.js';
-import { surf, buildRoads, spawnCars, RD, roadGeo } from './erzstrassen.js';
+import { surf, buildRoads, spawnCars, addBus, RD, roadGeo } from './erzstrassen.js';
+import { createBetrieb, ZUG } from './erzbetrieb.js';
+import { grasProg, grasBau } from './erzgras.js';
 import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
 import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
@@ -167,15 +169,47 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
-  { id: 'tag-309', ver: '3.9', title: $t('TAG UND NACHT'), sub: $t('Die Sonne wandert, abends gehen die Lichter an'), foot: $t('Mehr kommt bald: größere Häuser, der Erzhandel von innen und neue Autos.'), hero: { ic: 'sun', n: $t('Ein ganzer Tag in 10 Minuten'), tag: $t('Neu'), d: $t('Morgen, Tag, Abend und Nacht wechseln sich ab. Licht, Himmel und alle Schatten wandern mit. In der Hilfe kannst du „Immer Tag“ einstellen.') },
-    items: [
-      { ic: 'moon', n: $t('Die Stadt bei Nacht'), d: $t('Laternen, Schaufenster und Autolichter leuchten. Fenster gehen einzeln an und aus, und manche Laterne bleibt dunkel.') },
-      { ic: 'cam', n: $t('Blick in den Himmel'), d: $t('Zieh die Kamera ganz flach: Dann siehst du Sonne, Mond, Sterne und die Skyline.') },
-      { ic: 'news', n: $t('Ruhigere Leute'), d: $t('Niemand springt mehr wegen jeder Bombe von der Bank. Bewegungen gehen weich ineinander über, und Hunde laufen an der Leine und schnüffeln.') },
-      { ic: 'bag', n: $t('Besuch im Laden'), d: $t('Mister X, Joel und die Ämter kommen einzeln. Reden kannst du erst, wenn sie wirklich durch die Tür sind.') },
-      { ic: 'wrench', n: $t('Neue Straßenmöbel'), d: $t('Laternen, Bänke, Mülleimer, Ampeln, Briefkästen und Hydranten sind neu gebaut, in echten Größen. Schornsteine sind innen hohl.') },
-      { ic: 'layers', n: $t('Parks und Wege'), d: $t('Die Wege führen jetzt bis zum Gehweg, die Bänke stehen am Rand mit Blick auf den Brunnen, und abends leuchten Parklaternen. Der gelbe Taster an der Ampel zeigt zum Zebrastreifen.') },
-      { ic: 'ok', n: $t('Aufgeräumt'), d: $t('Basketballplatz und Parks stecken nicht mehr in Häusern, jedes Windrad steht anders, Wolken verschwinden nicht mehr, und Vögel kommen nur noch selten.') }] },
+  { id: 'stadt-400', ver: '4.0', title: $t('DAS GROSSE STADT-UPDATE'), sub: $t('Tippe auf eine Etappe, um zu sehen, was drinsteckt'),
+    hero: { ic: 'sun', n: $t('Eine Stadt, die wirklich lebt'), tag: $t('Neu'), d: $t('Tag und Nacht, neue Häuser, Läden von innen, Busse, Bahn und Post. Tippe in der Stadt auf den Erzhandel, um hineinzuschauen!') },
+    items: [], stages: [
+      { ic: 'sun', n: $t('Etappe 1: Tag und Nacht'), items: [
+        { ic: 'sun', n: $t('Ein ganzer Tag in 10 Minuten'), d: $t('Morgen, Tag, Abend und Nacht wechseln sich ab. Licht, Himmel und alle Schatten wandern mit.') },
+        { ic: 'moon', n: $t('Die Stadt bei Nacht'), d: $t('Laternen, Schaufenster und Autolichter leuchten. Fenster gehen einzeln an und aus, und manche Laterne bleibt dunkel.') },
+        { ic: 'cam', n: $t('Blick in den Himmel'), d: $t('Zieh die Kamera ganz flach: Dann siehst du Sonne, Mond, Sterne und die Skyline.') },
+        { ic: 'wrench', n: $t('Neue Straßenmöbel'), d: $t('Laternen, Bänke, Mülleimer, Ampeln, Briefkästen und Hydranten sind neu gebaut, in echten Größen.') }] },
+      { ic: 'layers', n: $t('Etappe 2: Häuser und Läden'), items: [
+        { ic: 'layers', n: $t('16 neue Häuser'), d: $t('Altbau, Fachwerk, Backstein und modern: jedes mit eigenem Dach, Balkonen, Hausnummer, Regenrinne und Farbe. Keine Kopien mehr nebeneinander.') },
+        { ic: 'bag', n: $t('Der Erzhandel von innen'), d: $t('Tippe auf den Erzhandel, dann verschwinden Dach und Vorderwand. Mit Theke, Erzregal, Schautisch, Lager und Verkäufer.') },
+        { ic: 'user', n: $t('Echte Türen'), d: $t('Türen schwingen auf. Kunden stöbern im Laden, und Mister X, Joel und die Ämter laufen bis an die Theke. Reden geht erst, wenn sie da sind.') },
+        { ic: 'find', n: $t('Noch zwei Häuser zum Hineinschauen'), d: $t('Auch die Post und ein Wohnhaus mit Küche und Sofa lassen sich antippen.') }] },
+      { ic: 'news', n: $t('Etappe 3: Menschen und Gespräche'), items: [
+        { ic: 'news', n: $t('Neue Bewegungen'), d: $t('Telefonieren, Zeitung lesen, trinken, auf die Uhr schauen, umsehen. Jeder geht ein bisschen anders.') },
+        { ic: 'ok', n: $t('Ruhigere Leute'), d: $t('Niemand springt mehr wegen jeder Bombe von der Bank. Bewegungen gehen weich ineinander über.') },
+        { ic: 'bell', n: $t('Mehr Gespräche'), d: $t('Auf der Bank wird zu zweit geplaudert. Nachts, bei offenen Steuern oder Ärger mit dem Bauamt reden die Leute darüber.') },
+        { ic: 'trophy', n: $t('Basketball'), d: $t('Auf dem Platz wird zwei gegen zwei gespielt: dribbeln, passen, werfen, treffen.') },
+        { ic: 'tag', n: $t('Hunde an der Leine'), d: $t('Fünf Größen, sichtbare Leine, und ab und zu wird geschnüffelt.') }] },
+      { ic: 'cart', n: $t('Etappe 4: Autos und Post'), items: [
+        { ic: 'cart', n: $t('12 neue Fahrzeuge'), d: $t('Vom Kleinwagen bis zum Laster, mit Spiegeln, Wischern, Kennzeichen, Sitzen und Fahrer. Räder rollen und lenken in Kurven ein.') },
+        { ic: 'box', n: $t('Die Post'), d: $t('Eine Filiale am Stadtrand mit Schaltern und Paketregal. Gelbe Postautos halten, und der Bote bringt Pakete an die Haustür.') }] },
+      { ic: 'swap', n: $t('Etappe 5: Bus und Bahn'), items: [
+        { ic: 'swap', n: $t('Busse'), d: $t('Rote Busse fahren ihre Runde und halten an Haltestellen. Türen gehen auf, Leute steigen ein, sitzen und steigen woanders aus.') },
+        { ic: 'depth', n: $t('Die Bahn'), d: $t('Hinter der Stadt kommt ein Zug aus dem Tunnel und hält am Bahnhof. Der Weg dorthin führt durch die Unterführung.') }] },
+      { ic: 'clover', n: $t('Etappe 6: Landschaft'), items: [
+        { ic: 'clover', n: $t('Gras, das sich bewegt'), d: $t('Grasbüschel wiegen sich im Wind und weichen Menschen und Hunden aus.') },
+        { ic: 'layers', n: $t('Dörfer in der Ferne'), d: $t('Kleine Dörfer mit Kirche, Hecken an den Feldern und ein Bahndamm zwischen Stadt und Land.') },
+        { ic: 'reload', n: $t('Windräder'), d: $t('Zwei Bauarten, jedes mit eigener Richtung, Größe und Geschwindigkeit.') }] },
+      { ic: 'plus', n: $t('Kleinigkeiten'), items: [
+        { ic: 'ok', n: $t('An der Straße'), d: $t('Der gelbe Taster an der Ampel zeigt zum Zebrastreifen. Parkwege führen bis zum Gehweg, und Parks haben eigene Laternen.') },
+        { ic: 'news', n: $t('In der Luft'), d: $t('Vögel kommen nur noch selten, Schornsteine sind innen hohl, und Wolken haben mehr Formen.') },
+        { ic: 'help', n: $t('In der Hilfe'), d: $t('Neu: „Immer Tag“ als Schalter und eine Anzeige der Bildrate.') },
+        { ic: 'rush', n: $t('Flüssiger'), d: $t('Es wird nur gezeichnet, was im Bild ist. Wird es zu langsam, sinkt die Auflösung automatisch.') }] },
+      { ic: 'wrench', n: $t('Fehler behoben'), items: [
+        { ic: 'wrench', n: $t('Stadt fehlte manchmal'), d: $t('War die Stadt schneller geladen als das erste Bild, tauchte sie gar nicht auf.') },
+        { ic: 'wrench', n: $t('Gespräche ohne Besucher'), d: $t('Man konnte mit Leuten reden, die noch gar nicht da waren, und mehrere Besucher kamen gleichzeitig.') },
+        { ic: 'wrench', n: $t('Häuser im Basketballplatz'), d: $t('Häuser ragten in den Sportplatz, die Parks und den Parkplatz. Die Bänke im Park standen mitten auf dem Weg.') },
+        { ic: 'wrench', n: $t('Wolken'), d: $t('Wolken verschwanden plötzlich oder drehten sich ruckartig.') },
+        { ic: 'wrench', n: $t('Autos'), d: $t('Autos fuhren beim Rechtsabbiegen über die Gehwegecke. Springt die Ampel um, halten sie jetzt noch an.') },
+        { ic: 'wrench', n: $t('Update-Hinweis'), d: $t('Er verschwand nach 25 Sekunden für immer. Jetzt bleibt er, bis du ihn öffnest oder schließt.') }] }] },
   { id: 'stadt-302', ver: '3.2', title: $t('DIE STADT LEBT'), sub: $t('Bewohner mit Tagesablauf, zwei neue Ämter und Balance'), hero: { bomb: 'bh', tag: $t('Viel stärker'), d: $t('Das Schwarze Loch ist jetzt mit Abstand die mächtigste Bombe: viel größerer Radius, mehr Sog, dreimal so viele Blöcke. Es zieht Erze zuerst heraus, und jedes zweite zählt doppelt.') },
     items: [
       { ic: 'news', n: $t('Richtige Tagesabläufe'), d: $t('Die Leute gehen zur Arbeit, essen Pommes, sitzen auf Bänken, quatschen, joggen, führen Hunde aus und schauen dir beim Sprengen zu.') },
@@ -864,6 +898,9 @@ function css() {
   .eb.mobile .eb-hot { max-width:none; } @media (max-width:430px) { .eb.mobile .eb-selname { margin-left:14px; padding-left:8px; padding-right:8px; } } .eb.mobile .eb-tabs { flex-wrap:nowrap; } .eb.mobile .eb-tab { height:42px; font-size:15px; padding:0 10px 0 8px; } .eb.mobile .eb-panel { height:100%; padding:4px; } .eb.mobile .eb-pt h3 { font-size:24px; } .eb.mobile .eb-ban2 { box-shadow:0 0 0 2px var(--ol), 0 0 0 4px #ffd84a; } .eb.mobile .eb-ih .bi { width:54px; height:54px; padding:8px; } .eb.mobile .eb-achc .eb-ih .bi { width:42px; height:42px; }
   @media (max-width:430px) { .eb.mobile .eb-hot:has(.eb-drx) { left:131px; transform:none; align-items:flex-start; } .eb.mobile .eb-hot:has(.eb-drx) .eb-selname { display:none; } .eb.mobile .eb-hot:has(.eb-drx) :is(.eb-slot,.eb-drx) { width:49px; min-width:49px; height:49px; } .eb.mobile .eb-hot:has(.eb-drx) .eb-swap small { display:none; } }
   @media (orientation: landscape) { .eb.mobile .eb-pw .eb-pb { width:42px; height:42px; } .eb.mobile .eb-pw { bottom:6px; gap:3px; padding:5px; } .eb.mobile .eb-lvl { top:58px; } .eb.mobile .eb-ph { padding:6px 10px 0; } }
+  .eb-stg { grid-column:1/-1; background:#232b40; clip-path:var(--pix); --u:3px; box-shadow:inset 0 0 0 var(--u) var(--ol); } .eb-stg summary { list-style:none; display:flex; align-items:center; gap:12px; min-height:58px; padding:6px 16px; cursor:pointer; } .eb-stg summary::-webkit-details-marker { display:none; }
+  .eb-stg summary > .eb-ui { width:34px; height:34px; flex:none; } .eb-stg summary b { flex:1; font-size:21px; font-weight:700; line-height:1.1; } .eb-stg summary span { min-width:26px; height:26px; padding:0 6px; box-sizing:border-box; display:grid; place-items:center; background:#6b45c4; font-size:16px; font-weight:700; } .eb-stg summary > .eb-ui:last-child { width:20px; height:20px; transition:transform .15s; } .eb-stg[open] summary > .eb-ui:last-child { transform:rotate(180deg); } .eb-stg summary:focus-visible { outline:3px solid #ffd84a; outline-offset:-6px; }
+  .eb-stg > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; padding:2px 12px 14px; }
   .eb-row > .eb-btn { font-size:17px; padding:0 6px; gap:5px; } .eb-row > .eb-btn .eb-ui { width:18px; height:18px; }
   @media (prefers-reduced-motion: reduce) { .eb-drx.full, .eb-tele .eb-ui, .eb-bag.full::before, .eb-newc { animation:none !important; } }
   `;
@@ -1281,7 +1318,7 @@ precision mediump float; void main(){}`);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 3);
     gl.useProgram(PSc.p); gl.uniformMatrix4fv(PSc.u.uL, false, SH.L);
     for (const c of chunks) if (c.n) { gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); }
-    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.ns); }
+    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, R.look ? CITY.st.sh : 0, CITY.st.ns - (R.look ? CITY.st.sh : 0)); }
     gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function shadowUniforms(P) {   // für jedes Programm, das Schatten empfängt
@@ -1446,7 +1483,7 @@ precision mediump float; void main(){}`);
   function makeLevels() { R.surf = Math.round(avgTop() + 10); R.levels = [H]; for (let y = Math.floor(avgTop() + 10) - 4; y >= 6; y -= 4) R.levels.push(y); }
   function setLevel(i, quiet) {
     i = Math.max(0, Math.min(R.levels.length - 1, i));
-    if (i === R.li && !quiet) return;
+    if (i === R.li && !quiet) return; if (R.look) lookEnd();
     const old = CUT; R.li = i; CUT = R.levels[i];
     // Nur die Chunks, die zwischen alter und neuer Schnitthöhe liegen, ändern sich → sofort neu bauen (nicht über
     // mehrere Bilder verteilt), sonst fehlen kurz bzw. bei laufenden Explosionen dauerhaft Teile der oberen Ebenen.
@@ -1458,7 +1495,7 @@ precision mediump float; void main(){}`);
     if (ui.level) ui.level();
     if (!quiet) { sTone(i ? 420 - i * 12 : 620, 0.08, 'triangle', 0.07); toast(i ? $t`Ebene −${R.surf - CUT}: Bomben fallen direkt auf diese Ebene` : $t('Zurück an der Oberfläche'), 'layers'); }
   }
-  function camReset() { CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
+  function camReset() { R.look = null; R.lookC = null; SH.dirty = true; CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
   function camStep(dt) {
     if (CT.vy) { CT.yaw += CT.vy * dt; CT.vy *= Math.exp(-dt * 4.5); if (Math.abs(CT.vy) < 0.02) CT.vy = 0; }
     const k = 1 - Math.exp(-dt * 13);
@@ -2929,7 +2966,7 @@ precision mediump float; void main(){}`);
     ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
     toast($t('Spielstand zurückgesetzt – viel Spaß beim Neustart!'), 'reload');
   }
-  function switchMine(i) { mechClear(); saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast($t`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
+  function switchMine(i) { mechClear(); R.look = null; R.lookC = null; saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast($t`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
   function refill() { mechClear(); S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast($t('Frische Insel – neue Erze warten!'), 'gem'); ui.prog(); save(); }
   function mobileMenu() {   // nur im Handy-Modus: ein Menü-Knopf statt Kamera/Hilfe/Ton
     const b = h('button.eb-ib.eb-g.eb-menub', { title: $t('Menü'), on: { click: () => {
@@ -2960,7 +2997,7 @@ precision mediump float; void main(){}`);
     box2.append(h('div.eb-panel.eb-upd', null,
       h('div.eb-uph', null, h('small', { text: $t`NEU IN VERSION ${u.ver}` }), h('h2', { text: u.title }), h('p', { text: u.sub }), h('button.eb-ib.eb-g.eb-upx', { title: $t('Schließen'), on: { click: close } }, ic('x'))),
       u.hero ? updCard(u.hero, true) : null,
-      h('div.eb-upgrid', null, ...u.items.map((it) => updCard(it))),
+      h('div.eb-upgrid', null, ...u.items.map((it) => updCard(it)), ...(u.stages || []).map((q) => h('details.eb-stg', null, h('summary', null, ic(q.ic), h('b', { text: q.n }), h('span', { text: String(q.items.length) }), ic('down')), h('div', null, ...q.items.map((it) => updCard(it)))))),
       h('div.eb-upf', null, u.foot ? h('p', { text: u.foot }) : null, h('button.eb-btn.gold', { text: $t('Weiterspielen'), on: { click: close } }))));
     root.append(box2); sTone(520, 0.2, 'triangle', 0.08); sTone(780, 0.3, 'triangle', 0.08, 0.15);
   }
@@ -2985,6 +3022,7 @@ precision mediump float; void main(){}`);
         row(ic('lock'), $t('Du hast immer '), h('b', { text: $t('eine Bombe') }), $t(' ausgerüstet. Neue Bomben schaltest du im Shop frei, mit „Wechseln“ rüstest du eine andere aus. Jede Bombe hat eigene Upgrades und lädt ihre Ladungen von selbst nach.')),
         row(ic('bag'), h('b', { text: $t('Verkaufen') }), $t(' bringt Münzen. Aufgaben der Stammkunden bringen Power-ups und Fortschritt zum goldenen Skin.')),
         row(ic('layers'), h('b', { text: $t('Ebenen') }), $t(' links: mit ▲/▼ schneidest du die Insel auf und siehst tiefere Schichten. Bomben fallen dann direkt auf diese Ebene. + und − zoomen.')),
+        row(ic('find'), $t('Tippe in der Stadt auf Erzhandel, Post oder das Wohnhaus, um hineinzuschauen. Zieh die Kamera ganz flach, um den Himmel zu sehen.')),
         row(ic('rush'), $t('Power-ups rechts unten: Bombenhagel antippen, dann aufs Ziel tippen. Radar und Erzrausch wirken sofort.')),
         row(ic('pick'), $t('Tasten: B Bombe wechseln, Q W E R T Power-ups, F Bohrrausch, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.')),
         h('div.eb-hset', null, h('b', { text: $t('Grafik') }), h('div.eb-seg2', null, ...[['ruhig', $t('Ruhig')], ['stadt', $t('Stadt')], ['voll', $t('Viele Details')]].map(([v, t]) => h('button' + (GFX === v ? '.on' : ''), { text: t, on: { click: (e) => { setGfx(v); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: $t('Ruhig: nur die Insel, wie ganz am Anfang.') })),
@@ -3037,7 +3075,7 @@ precision mediump float; void main(){}`);
     ptr.delete(e.pointerId);
     if (tapStart && !tapStart.moved && ptr.size === 0 && performance.now() - tapStart.t < 600 && tapStart.btn !== 2) {
       const hit = pick(tapStart.p[0], tapStart.p[1]);
-      if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; }
+      if (R.look) lookTap(tapStart.p[0], tapStart.p[1]); else if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; } else lookTap(tapStart.p[0], tapStart.p[1]);
     }
     if (tapStart && tapStart.moved && tapStart.vy && performance.now() - (tapStart.lt || 0) < 80) CT.vy = Math.max(-4, Math.min(4, tapStart.vy * 0.6));   // Schwung
     if (ptr.size === 0) { tapStart = null; gest = null; } else if (ptr.size === 1) { gest = null; tapStart = null; }
@@ -3045,7 +3083,23 @@ precision mediump float; void main(){}`);
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(DMIN, Math.min(DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  // Hineinschauen (4.0): Tippen auf Erzhandel, Post oder Wohnhaus blendet Dach und Vorderwand aus
+  function roomHit(px, py) {
+    if (!CITY.ok || !CITY.st) return null; const [o, d] = rayAt(px, py); let best = null, bt = 1e9;
+    for (const k in CITY.rooms) {
+      const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), L = (x, z) => [x * c - z * s, x * s + z * c], O = L(o[0] - r.x, o[2] - r.z), V = L(d[0], d[2]), b = r.b, mn = [b[0], 0, b[2]], mx = [b[3], R.look === k ? 3.5 : b[4], 1], oo = [O[0], o[1] - r.y, O[1]], dd = [V[0], d[1], V[1]]; let t0 = 0, t1 = 1e9;
+      for (let a = 0; a < 3; a++) { const q = dd[a] || 1e-9; let ta = (mn[a] - oo[a]) / q, tb = (mx[a] - oo[a]) / q; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); } if (t0 < t1 && t0 < bt) { bt = t0; best = k; }
+    } return best;
+  }
+  function lookTap(px, py) {
+    const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.some((q) => visiting(whoOf(q)))) storyOpen(); return; }
+    if (R.look) { lookEnd(); if (!k) return; } if (!k) return;
+    const r = CITY.rooms[k]; R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = k; SH.dirty = true; const p = betrieb.world(r, 0, -3.6);
+    CT.t = [p[0], CITY.G + 1.2, p[1]]; CT.yaw = r.yaw; CT.yaw = cam.yaw + Math.atan2(Math.sin(r.yaw - cam.yaw), Math.cos(r.yaw - cam.yaw)); CT.vy = 0; CT.pitch = 0.92; CT.dist = cw < chh ? 27 : 20; sTone(520, 0.08, 'triangle', 0.07); toast($t`${$t(ROOMK[k].n)}: Tippe daneben, um wieder hinauszugehen.`, 'user');
+  }
+  function lookEnd() { if (!R.look) return; R.look = null; SH.dirty = true; const q = R.lookC; if (q) { CT.t = q.t; CT.yaw = q.yaw; CT.pitch = q.pitch; CT.dist = q.dist; } R.lookC = null; }
   function pan(dx, dy) {
+    if (R.look) return;
     const k = CT.dist * 0.0016, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     CT.t[0] = Math.max(4, Math.min(W - 4, CT.t[0] - (c * dx - s * dy * 1.2) * k));
     CT.t[2] = Math.max(4, Math.min(D - 4, CT.t[2] - (-s * dx - c * dy * 1.2) * k));
@@ -3162,10 +3216,9 @@ precision mediump float; void main(){}`);
     mechDraw();
     if (CITY.ok && CITY.st) for (const c of CITY.cars) {   // Bremslichter und Blaulicht
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, y, z, w, r, g, b) => box(c.x + x * k + z * s, CITY.G + y, c.z - x * s + z * k, w, w * 0.8, w, r, g, b, 1);
-      const l = CITY.idx[c.k].b[2]; c.roll = (c.roll || 0) + c.v * (R.dt || 0.016) / 0.42;   // Räder: Speichen drehen passend zum Tempo
-      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 110) for (const z of [l + 0.875, -l - 0.875]) for (const x of [-1.1, 1.1]) for (let q = 0; q < 3; q++) { const a = c.roll + q * 2.094; at(x, 0.4 + Math.cos(a) * 0.25, z + Math.sin(a) * 0.25, 0.13, 0.42, 0.44, 0.48); }
-      if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x, 0.62, l + 0.1, 0.3, 1, 0.12, 0.08); c.pv = c.v;
-      if (c.k === 'car_police') { const f = Math.floor(R.time * 5) % 2; at(f ? 0.27 : -0.27, 1.66, -0.12, 0.42, f ? 0.2 : 1, f ? 0.45 : 0.15, f ? 1 : 0.15); }
+      const l = CITY.idx[c.k].b[2]; 
+      if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x * (c.k === 'bus' ? 1.15 : 1), c.k === 'bus' ? 0.9 : 0.7, l + 0.02, 0.26, 1, 0.12, 0.08); c.pv = c.v;
+      if (c.k === 'car_police') { const f = Math.floor(R.time * 5) % 2; at(f ? 0.31 : -0.31, 1.66, 0.12, 0.44, 0.15, 0.42, 1); }
     }
     if (CITY.ok && CITY.st) for (const p of CITY.peds) if (p.dog && !p.hid && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 90) drawLeash(p);
     if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
@@ -3274,7 +3327,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
   const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null };
-  let PMg = null;
+  let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
   const m4 = {
     id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
     mul: (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
@@ -3333,6 +3386,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   }
   const hsh = (n) => { const x = Math.sin(n * 127.1 + S.mine * 311.7) * 43758.5453; return x - Math.floor(x); };
   // Statische Stadt für die aktuelle Mine bauen (Boden, Straßen, Gebäude, Stadtmöbel)
+  const ROOMK = { shop: { n: 'Erzhandel', dx: -4, dw: 1.75, t: 'tuer_shop' }, b_post: { n: 'Post', dx: -3.5, dw: 1.75, t: 'tuer_post' }, b_wohn: { n: 'Wohnhaus', dx: -3, dw: 1.5, t: 'tuer_wohn' } };
   const SHOPL = { shop: [1, 0.8, 0.45], b_cafe: [1, 0.78, 0.45], b_burger: [1, 0.62, 0.34], b_fries: [1, 0.72, 0.3], b_drug: [0.45, 1, 0.66], b_hosp: [0.75, 0.9, 1] };
   function cityBuild() {
     if (!CITY.ok) return;
@@ -3343,6 +3397,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     // Zonen (Abstand zum Grundstücksrand): Mauer 0–0,45 · Gehweg innen bis 3 · Straße 3–11 · Gehweg außen 11–15,5 (Laufspur 11,35–13,65, Möbelstreifen dahinter)
     // · Vorgarten bis 18,5 · Häuserreihe ab 18,5 · Hinterhof · zweite Reihe ab 34,5 · Gehweg/Straße/Gehweg 47–56 · Wald ab 58
     const Z = { walk: 15.5, front: 18.5, row2: 34.5, w2: 47, r2a: 48.5, r2b: 54.5, w2b: 56 };
+    CITY.rooms = {}; CITY.stops = []; CITY.drops = []; CITY.bhf = null; CITY.post = null; CITY.corner = [];
+    const shade = []; let nsh = 0;   // Dächer und Vorderwände der Innenraum-Häuser: nur für die Schattenkarte, gezeichnet werden sie einzeln
     const footOf = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       const b = CITY.idx[k].b, c0 = Math.cos(yaw), s0 = Math.sin(yaw); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const [px, pz] of [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]) { const wx = px * sx * c0 + pz * sz * s0 + x, wz = -px * sx * s0 + pz * sz * c0 + z; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
@@ -3367,11 +3423,12 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       for (const g of CITY.foot) if (hits(f, g) && !(plantsMayTouch && isPlant(g.k) && isPlant(k))) return false;
       place(k, x, y, z, yaw, sx, sy, sz); return true;
     };
+    const PUTZ = [[1, 0.93, 0.78], [0.97, 0.76, 0.66], [0.74, 0.85, 0.92], [0.8, 0.9, 0.76], [1, 0.84, 0.55], [0.93, 0.92, 0.9], [0.9, 0.72, 0.74], [0.72, 0.82, 0.78], [0.95, 0.68, 0.5], [0.82, 0.78, 0.92], [0.98, 0.88, 0.66], [0.66, 0.76, 0.88]]; let putzN = 0;   // Wandfarben, der Reihe nach vergeben
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;   // alles sitzt im Würfelraster
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
       const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft);
-      let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
+      const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
       if (k === 'lamp' || k === 'lamp2') { const o = k === 'lamp' ? 1.2 : 0, lx = x + Math.sin(yaw) * o, lz = z + Math.cos(yaw) * o, q = Math.sin(x * 12.99 + z * 78.23) * 43758.5, on = k === 'lamp2' || q - Math.floor(q) > 0.17; lampA = on ? 251 : 255;
         if (on) { CITY.lampH.push([lx, y + (k === 'lamp' ? 5.62 : 3.25), lz]); CITY.spots.push(k === 'lamp' ? { x: lx, z: lz, r: 9.5, i: 0.62, c: [1, 0.76, 0.46] } : { x, z, r: 6, i: 0.55, c: [1, 0.72, 0.4] }); } }
       else if (SHOPL[k]) for (const u of [-3, 3]) CITY.spots.push({ x: x + u * Math.cos(yaw) + 1.6 * Math.sin(yaw), z: z - u * Math.sin(yaw) + 1.6 * Math.cos(yaw), r: 5, i: 0.38, c: SHOPL[k] });   // Schaufenster leuchten auf den Gehweg { const ch = CHIM[k]; if (ch) CITY.chim.push([x + ch[0] * Math.cos(yaw) + ch[2] * Math.sin(yaw), y + ch[1], z - ch[0] * Math.sin(yaw) + ch[2] * Math.cos(yaw)]); }
@@ -3380,8 +3437,10 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         const p = v * 8, px = i16[p] / 64 * sx, py = i16[p + 1] / 64 * sy, pz = i16[p + 2] / 64 * sz;
         i16[p] = Math.round((px * c + pz * s + x) * 64); i16[p + 1] = Math.round((py + y) * 64); i16[p + 2] = Math.round((-px * s + pz * c + z) * 64);
         const b = v * 16 + 8, nx = i8[b], nz = i8[b + 2]; i8[b] = Math.round(nx * c + nz * s); i8[b + 2] = Math.round(-nx * s + nz * c);
-        const al = dst[v * 16 + 15]; if (al > 9 && al < 250) dst[v * 16 + 15] = 10 + (al - 10 + winN) % 240; else if (al === 254 && lampA) dst[v * 16 + 15] = lampA;   // jedes Haus hat andere erleuchtete Fenster
+        const al = dst[v * 16 + 15]; if (al > 9 && al < 250) dst[v * 16 + 15] = 10 + (al - 10 + winN) % 240; else if (al === 252) { const c = PUTZ[putzI]; for (let q = 0; q < 3; q++) dst[v * 16 + 12 + q] = Math.round(dst[v * 16 + 12 + q] * c[q]); dst[v * 16 + 15] = 255; } else if (al === 254 && lampA) dst[v * 16 + 15] = lampA;   // jedes Haus hat andere erleuchtete Fenster
       }
+      if (ROOMK[k]) { const T = CITY.rooms[k] = { k, x, y, z, yaw, dx: ROOMK[k].dx, b: CITY.idx[k + '_d'].b }; void T; for (const e of ['_d', '_f']) if (CITY.idx[k + e]) place(k + e, x, y, z, yaw); CITY.spots.push({ x: x - 1 * Math.cos(yaw) - 4.5 * Math.sin(yaw), z: z + 1 * Math.sin(yaw) - 4.5 * Math.cos(yaw), r: 9, i: 0.7, c: [1, 0.82, 0.56] }); }
+      if (/^(shop|b_post|b_wohn)_/.test(k)) { shade.push([dst, ft]); nsh += n; CITY.foot.pop(); nv += n; return; }
       if (ft.x1 > -56 && ft.x0 < W + 56 && ft.z1 > -56 && ft.z0 < D + 56) { cast.push([dst, ft]); ns += n; } else out.push([dst, ft]); nv += n;
     };
     const quad = (x0, y, z0, x1, z1, col, h = 0.02) => {   // flache Box (Boden, Linien)
@@ -3427,6 +3486,18 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     CITY.lamps = [];
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
+    {   // Bahnstrecke am Stadtrand: Damm, Schwellen, Gleise, Bahnsteig und zwei Tunnel (4.0)
+      const zt = D + 65.5, x0 = W / 2, X1 = W / 2 + 178, h = 1.2; CITY.foot.push({ k: 'weg', x0: -300, x1: W + 300, z0: D + 60, z1: D + 69, y0: gy - 1, y1: gy + 9 });
+      quad(x0 - X1, gy - 0.1, zt - 2.6, x0 + X1, zt + 2.6, [140, 132, 122], 0.16); quad(x0 - X1, gy - 0.1, zt - 1.7, x0 + X1, zt + 1.7, [122, 115, 106], 0.26);
+      const far = MOBILE ? 70 : 130; for (let x = x0 - far; x < x0 + far; x += 1.1) quad(x, gy, zt - 1.25, x + 0.42, zt + 1.25, [104, 82, 64], 0.24); for (const o of [-0.78, 0.66]) quad(x0 - X1, gy + 0.2, zt + o, x0 + X1, zt + o + 0.12, [168, 174, 182], 0.17);
+      const P0 = x0 - 23, P1 = x0 + 23, a = D + 61, b = D + 64; quad(P0, gy - 0.1, a, P1, b, [176, 172, 162], h + 0.1); quad(P0, gy + h - 0.02, a, P1, b, [198, 194, 184], 0.03); quad(P0, gy + h, b - 0.5, P1, b - 0.36, [240, 240, 236], 0.025); quad(P0, gy + h, b - 0.12, P1, b, [150, 146, 138], 0.03);   // Bahnsteig mit weißer Linie
+      quad(P0, gy + h, a - 0.05, P1, a + 0.05, [58, 65, 73], 1.0); for (let x = x0 - 9; x <= x0 + 9; x += 6) place('dach_stuetze', x, gy + h, a + 0.9, Math.PI / 2);
+      quad(x0 - 11, gy + h + 3.5, a - 0.1, x0 + 11, a + 2.4, [92, 104, 116], 0.18); quad(x0 - 11, gy + h + 3.45, a + 2.3, x0 + 11, a + 2.45, [47, 111, 176], 0.3);
+      place('abgang', x0 + 17.6, gy + h, a + 1.3, 0); for (const x of [-15, 15]) place('schild_bhf', x0 + x - (x > 0 ? 4 : 0), gy + h + 2.1, a + 0.35, 0); for (const x of [-15, 11]) { quad(x0 + x - 1.5, gy + h, a + 0.3, x0 + x - 1.4, a + 0.4, [58, 65, 73], 2.8); quad(x0 + x + 1.5, gy + h, a + 0.3, x0 + x + 1.6, a + 0.4, [58, 65, 73], 2.8); }
+      for (const x of [-6, 0, 6]) place('bench', x0 + x, gy + h, a + 0.75, 0); for (const x of [-20, -12.4, 13, 22]) place('lamp2', x0 + x, gy + h, a + 0.6, 0); place('bin', x0 - 4.3, gy + h, a + 0.7, 0);
+      for (const sg of [-1, 1]) { const m = x0 + sg * (X1 + 26); for (let k = 0; k < 6; k++) { const w = 30 - k * 4, y = gy - 0.6 + k * 4; if (k < 2) { quad(m - w, y, zt - 24 + k * 2, m + w, zt - 2.4, [92, 146, 74], 4.1); quad(m - w, y, zt + 2.4, m + w, zt + 24 - k * 2, [92, 146, 74], 4.1); } else quad(m - w, y, zt - 24 + k * 2.5, m + w, zt + 24 - k * 2.5, k > 4 ? [142, 146, 150] : [96, 142, 84], 4.1); }
+        const p = x0 + sg * (X1 - 4.4); quad(p - 0.6, gy, zt - 3.4, p + 0.6, zt - 2.2, [150, 146, 138], 6.4); quad(p - 0.6, gy, zt + 2.2, p + 0.6, zt + 3.4, [150, 146, 138], 6.4); quad(p - 0.7, gy + 5.2, zt - 3.4, p + 0.7, zt + 3.4, [166, 162, 152], 1.3); quad(p + sg * 3, gy, zt - 2.3, p + sg * 3.4, zt + 2.3, [18, 18, 22], 5.3); }   // Tunnelportale
+    }
     CITY.corn = [[-30, -38], [W + 30, -38], [-30, D + 38], [W + 30, D + 38]].map((c) => [...c, 8.4]);   // Mitte und halbe Tiefe
     const parkWay = (x0, z0, x1, z1, w = 1.1) => {   // Weg mit Kantensteinen; hält seinen Platz frei, damit später kein Baum darauf wächst
       const h = z0 === z1, a = Math.min(h ? x0 : z0, h ? x1 : z1), b = Math.max(h ? x0 : z0, h ? x1 : z1), m = h ? z0 : x0, q = (o0, o1, c, t) => (h ? quad(a, gy - 0.05, m + o0, b, m + o1, c, t) : quad(m + o0, gy - 0.05, a, m + o1, b, c, t));
@@ -3445,7 +3516,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         quad(cx - 9, gy - 0.05, cz - 8.4, cx + 9, cz + 8.4, [74, 77, 84], 0.06);
         for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.3, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.3, LINE, 0.03); }
         quad(cx + 9, gy - 0.05, cz - 2, -RD.ri, cz + 2, [74, 77, 84], 0.165); CITY.drive = { x: -RD.sw, z: cz };   // Ausfahrt zur Straße
-        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van', 'car_hatch', 'car_truck'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 5.85, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
+        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_sport'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 5.85, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
       } else {   // Park mit Brunnen: Wege führen ohne Lücke bis zu den Gehwegen (Seitenstraße und zwei Seiten der Ringstraße)
         const sx = cx < 0 ? 1 : -1, sz = cz < 0 ? 1 : -1, ex = cx < 0 ? 0 : W, ez = cz < 0 ? 0 : D, G2 = [214, 204, 178], ED = [172, 162, 140];   // sx/sz zeigen zur Stadtmitte; dort (sz) stehen Häuser
         parkWay(cx + sx * 5.2, cz, ex - sx * RD.sw, cz); parkWay(cx - sx * 5.2, cz, ex - sx * RD.o0, cz); parkWay(cx, cz - sz * 5.2, cx, ez - sz * RD.o0);
@@ -3462,10 +3533,15 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       const near = Math.max(-x1, x0 - W, -z1, z0 - D), id = gx * 31 + gz * 7.7 + 400, q = hsh(id);
       if (near < 93 || near > 205) continue;
       if (q < 0.2) { if (near < 170) for (let k = 0; k < (MOBILE ? 3 : 7); k++) far.push([x0 + 3 + hsh(id + k * 1.3) * (FX - 8), z0 + 3 + hsh(id + k * 2.9) * (FZ - 8), k]); continue; }   // Wäldchen
+      if (q > 0.93 && near < 175 && !CITY.foot.some((f) => f.k === 'weg' && x0 < f.x1 && x1 > f.x0 && z0 < f.z1 && z1 > f.z0)) {   // kleines Dorf: Häuser um eine Straße, manchmal mit Kirche
+        quad(x0, gy - 0.12, z0, x1, z1, [132, 188, 92], 0.12); quad(x0, gy, z0 + 9.5, x1, z0 + 12, [172, 164, 148], 0.05); const kir = hsh(id + 9) < 0.6;
+        for (let k = 0; k < 6; k++) { if (kir && k === 1) { place('fern_kirche', x0 + 14, gy - 0.1, z0 + 4.5, 0); continue; } const N = k < 3 ? 1 : -1; place(['fern_haus', 'fern_hof', 'fern_scheune'][Math.floor(hsh(id + k * 3.3) * 3)], x0 + 5 + (k % 3) * 9, gy - 0.1, z0 + (N > 0 ? 5 : 17), N > 0 ? 0 : Math.PI); }
+        continue; }
       const c = FC[Math.floor(hsh(id + 5) * FC.length)], c2 = c.map((v) => v * 0.9);
       quad(x0, gy - 0.12, z0, x1, z1, c, 0.12);
       if (near < 150 && q < 0.75) { if (q < 0.48) for (let z = z0 + 1.5; z < z1 - 1; z += 3) quad(x0 + 1, gy, z, x1 - 1, z + 1.25, c2, 0.06); else for (let x = x0 + 1.5; x < x1 - 1; x += 3) quad(x, gy, z0 + 1, x + 1.25, z1 - 1, c2, 0.06); }   // Ackerfurchen
-      else if (near < 150 && q < 0.86) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
+      if (near < 140 && q > 0.3 && q < 0.7) for (let z = z0 + 2; z < z1 - 2; z += 4) place('hecke', x0 - 0.9, gy - 0.1, z, 0);   // Hecke am Feldrand
+      if (near < 150 && q >= 0.75 && q < 0.86) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
     }
     CITY.far = far;
     for (let i = 0, n = MOBILE ? 22 : 34; i < n; i++) {   // Berge am Horizont: Stufen aus Würfeln, zwei Reihen hintereinander
@@ -3481,8 +3557,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 8], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
 
     // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
-    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_pink', 'b_town2', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
-    const BACK = ['f_blue', 'f_yel', 'f_pur', 'f_red', 'f_pink', 'b_tower', 'b_apart2', 'b_tower'];
+    const HS = Array.from({ length: 16 }, (_, i) => 'f_h' + String(i + 1).padStart(2, '0')), BLD = [...HS, 'b_cafe', 'b_wohn'], BACK = [...HS, 'b_tower'], used = {};
+    const nextHouse = (row) => { const L = row ? BACK : BLD, h0 = Math.floor(hsh(++hi) * 97); let b = null, m = 1e9; for (let q = 0; q < L.length; q++) { const k = L[(h0 + q * 7) % L.length], u = (used[k] || 0) * 10 + (k === 'b_cafe' || k === 'b_wohn' ? (used[k] ? 1e6 : k === 'b_wohn' ? -1 : 0) : k === 'b_tower' ? 3 + (used[k] ? 9 : 0) : 0); if (u < m) { m = u; b = k; } } return b; };   // immer das am seltensten benutzte Haus
     const sides = [{ yaw: 0, len: W, pos: (u, d) => [u, -d] }, { yaw: Math.PI, len: W, pos: (u, d) => [W - u, D + d] }, { yaw: Math.PI / 2, len: D, pos: (u, d) => [-d, D - u] }, { yaw: -Math.PI / 2, len: D, pos: (u, d) => [W + d, u] }];
     const wOf = (k) => { const b = CITY.idx[k].b; return b[3] - b[0]; };
     // Sondergebäude der vorderen Reihe: Seite 1 = Laden (Story) + Pommes, 0 = Klinik, 2 = Burger + Apotheke, 3 = Baustelle
@@ -3491,20 +3567,20 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     sides.forEach((sd, si) => {
       for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
         const d0 = row ? Z.row2 : Z.front;
-        for (const [u0, u1] of [[1.5, sd.len - 1.5], ...(si < 2 && !row && !MOBILE ? [[-45.5, -16], [sd.len + 16, sd.len + 45.5]] : [])]) {
+        for (const [u0, u1] of [[1.5, sd.len - 1.5], ...(si < 2 && !row && (!MOBILE || si === 1) ? [[-45.5, -16], [sd.len + 16, sd.len + 45.5]].slice(MOBILE ? 1 : 0) : [])]) {
         let u = u0; const corner = u0 !== 1.5;
-        const spec = row || corner ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
+        const spec = corner && si === 1 && u0 > 0 ? [{ k: 'b_post', c: sd.len + 24.5, w: wOf('b_post') }] : row || corner ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 19.6 : wOf(k) }));
         while (u < u1) {
-          const LS = row ? BACK : BLD; let k = LS[Math.floor(hsh(++hi) * LS.length)]; if (k === last) k = LS[(LS.indexOf(k) + 1) % LS.length];
+          const LS = row ? BACK : BLD; let k = nextHouse(row);
           const nx = spec.filter((q) => !q.done).sort((a, b) => a.c - b.c)[0], lim = nx ? nx.c - nx.w / 2 - 0.8 : u1;   // nächster fester Platz
-          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last); q++) k = LS[(a + q + 1) % LS.length];
-          if (!nx && u + wOf(k) > lim) break; last = k;
+          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last); q++) k = LS[(a + q * 5 + 1) % LS.length];
+          if (!nx && u + wOf(k) > lim) break; last = k; if (!(nx && u + wOf(k) > lim)) used[k] = (used[k] || 0) + 1;
           const w = wOf(k);
           const sp = nx && u + w > lim ? nx : null;
           if (sp) {
             sp.done = true; const [sx, sz] = sd.pos(sp.c, d0);
-            if (sp.k === 'shop') { place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sp.c - 3.9, 12.5); CITY.doorLat = Z.front - 12.5 + 0.45;   // bis durch die Tür
-              const [q0x, q0z] = sd.pos(sp.c - 4.8, Z.walk), [q1x, q1z] = sd.pos(sp.c - 3.0, Z.front); quad(Math.min(q0x, q1x), gy, Math.min(q0z, q1z), Math.max(q0x, q1x), Math.max(q0z, q1z), [214, 204, 178], 0.03); }
+            if (sp.k === 'shop') { place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sp.c - 4, 12.5); CITY.doorLat = Z.front - 12.5 + 0.45;   // bis durch die Tür
+              const [q0x, q0z] = sd.pos(sp.c - 4.9, Z.walk), [q1x, q1z] = sd.pos(sp.c - 3.1, Z.front); quad(Math.min(q0x, q1x), gy, Math.min(q0z, q1z), Math.max(q0x, q1x), Math.max(q0z, q1z), [214, 204, 178], 0.03); }
             else if (sp.k === 'site') { doorsU[si].push([sp.c, 'site']);   // Baustelle: Erdboden, Rohbau, Kran, Bauzaun
               const [ax, az] = sd.pos(sp.c - 8, Z.walk + 0.2), [bx, bz] = sd.pos(sp.c + 8, Z.front + 11);
               quad(Math.min(ax, bx), gy - 0.04, Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), [156, 118, 82], 0.08);
@@ -3514,13 +3590,13 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
             } else {
               place(sp.k, sx, gy, sz, sd.yaw);
               const du = sp.c + dOf(sp.k), [q0x, q0z] = sd.pos(du - 0.9, Z.walk), [q1x, q1z] = sd.pos(du + 0.9, Z.front); quad(Math.min(q0x, q1x), gy, Math.min(q0z, q1z), Math.max(q0x, q1x), Math.max(q0z, q1z), [214, 204, 178], 0.03);
-              doorsU[si].push([du, sp.k]);
+              if (!corner) doorsU[si].push([du, sp.k]); else CITY.postU = du;
             }
             u = sp.c + sp.w / 2 + 1.5; continue;
           }
           const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw);
           if (!row) {   // Vorgarten: Weg zur Tür und Büsche
-            const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); if (!corner) doorsU[si].push([du, k]);
+            const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); if (!corner) doorsU[si].push([du, k]); else if (si === 1 && u0 > 0) CITY.corner.push(du);
             quad(Math.min(p0x, p1x), gy, Math.min(p0z, p1z), Math.max(p0x, p1x), Math.max(p0z, p1z), [214, 204, 178], 0.03);
             CITY.yard.push([sd, si, u, w, hi]);
           }
@@ -3528,17 +3604,35 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         } }
       }
     });
+    CITY.homesOf = (si) => { const sd = sides[si]; return doorsU[si].filter(([, k]) => !/^(shop|site|b_bau|b_fin)/.test(k)).map(([u]) => { const [x, z] = sd.pos(u, 12.5); return { s: ringS(12.5, x, z), pts: [sd.pos(u, 14.2), sd.pos(u, Z.front - 0.1)] }; }); };
+    if (CITY.rooms.b_post && CITY.postU) {   // Post: Kunden kommen aus den Häusern desselben Blocks
+      const sd = sides[1], c = sd.len + 24.5, F = Z.front, o = 1002, du = CITY.postU, L = (x, z) => sd.pos(c + x, F - z), rs = (u) => { const [x, z] = sd.pos(u, 12.5); return ringS(o, x, z); };
+      CITY.post = { o, s: rs(du), way: [sd.pos(du, 14.2), sd.pos(du, F - 0.6), sd.pos(du, F + 1)], homes: CITY.corner.map((u) => ({ s: rs(u), pts: [sd.pos(u, 14.2), sd.pos(u, F - 0.1)] })), spots: [[[-2.9, -3.4], [-2.0, -4.5]], [[-2.9, -3.4], [0.5, -3.4], [0.5, -4.5]], [[-2.9, -3.4], [3.3, -3.4], [3.3, -4.5]]].map((p) => ({ pts: p.map(([x, z]) => L(x, z)), by: null })) };
+    }
+    for (const e of CITY.net.edges) if (e.linie) sides.forEach((sd, si) => { for (const h of CITY.homesOf(si)) { const p = h.pts[1], d = (p[0] - e.a.x) * e.dx + (p[1] - e.a.z) * e.dz - e.s0, lat = (p[0] - e.a.x) * e.rx + (p[1] - e.a.z) * e.rz; if (d < 9 || d > e.L - 9 || lat < 8 || lat > 13 || (e.zeb && Math.abs(d - e.zeb.d) < 10)) continue; CITY.drops.push({ e, d, r: [e.rx, e.rz], pts: h.pts }); } });   // Haustüren für die Post
     sides.forEach((sd, si) => {   // Deko erst, wenn alle Häuser stehen – dann kann nichts mehr hineinragen
       for (const [, , u, w, h] of CITY.yard.filter((q) => q[1] === si)) {   // Vorgarten-Büsche neben dem Weg
         for (const dx of [1.3, w - 1.3]) if (hsh(h + dx) < 0.7 && !doorsU[si].some(([q]) => Math.abs(q - u - dx) < 1.6)) { const [bx, bz] = sd.pos(u + dx, Z.front - 1.0); placeFree('bush', bx, gy, bz, hsh(h + dx * 3) * 6, 0.7, 0.8, 0.7); }
       }
-      const door = CITY.door && si === 1 ? sd.len / 2 - 3.9 : -99, blk = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m + (k === 'b_bau' || k === 'b_fin' ? 3 : k === 'site' ? 1 : 0));   // Wege zu den Türen bleiben frei
+      const door = CITY.door && si === 1 ? sd.len / 2 - 4 : -99, blk = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m + (k === 'b_bau' || k === 'b_fin' ? 3 : k === 'site' ? 1 : 0));   // Wege zu den Türen bleiben frei
+      {   // Bushaltestelle: freie Stelle am Gehweg, nicht vor Türen und nicht am Zebrastreifen
+        const e = CITY.net.edges.find((q) => q.linie && Math.sign(q.rx * 1.01 + q.rz) === Math.sign(sd.pos(0, 20)[0] - sd.pos(0, 0)[0] + sd.pos(0, 20)[1] - sd.pos(0, 0)[1]) && (Math.abs(q.rx) > 0.5) === (Math.abs(sd.yaw) > 1 && Math.abs(sd.yaw) < 2)), homes = CITY.homesOf(si);
+        if (e && (si !== 0 || !MOBILE)) for (const f of [0.34, 0.4, 0.28, 0.62, 0.68, 0.74, 0.22]) {
+          const d = e.L * f, [lx, lz] = e.pos(d), sx = lx + e.rx * 5.9, sz = lz + e.rz * 5.9, u = si === 0 ? sx : si === 1 ? W - sx : si === 2 ? D - sz : sz; if (blk(u, 3) || (e.zeb && Math.abs(d - e.zeb.d) < 9)) continue;
+          if (!placeFree('halte', sx, gy + 0.1, sz, Math.atan2(-e.rx, -e.rz))) continue; placeFree('halt_schild', lx + e.rx * 4.9 + e.dx * 3.6, gy + 0.1, lz + e.rz * 4.9 + e.dz * 3.6, Math.atan2(-e.dx, -e.dz));
+          CITY.stops.push({ e, d, s: ringS(12.5, sx, sz), yaw: Math.atan2(-e.rx, -e.rz), homes, wait: [-1.7, -0.6, 0.5, 1.6, -2.6].map((o) => ({ x: lx + e.rx * 4.1 + e.dx * o, z: lz + e.rz * 4.1 + e.dz * o, by: null })) }); break;
+        }
+      }
+      if (si === 1) for (const u of [9, 12, sd.len - 9, sd.len - 13, 16, sd.len - 17]) {   // Abgang zur Bahn (Unterführung bis zum Bahnsteig)
+        if (blk(u, 3)) continue; const [bx, bz] = sd.pos(u, 14.95); if (!placeFree('abgang', bx, gy + 0.1, bz, 0)) continue; place('schild_bahn', bx - 1.95, gy + 2.55, bz, Math.PI / 2);
+        const zt = D + 65.5, h = 1.2, x0 = W / 2; CITY.bhf = { x: x0, zt, h: h + 0.02, z0: D + 61, z1: D + 64, far: W / 2 + 196, s: ringS(12.5, bx + 2.6, bz - 2.45), homes: CITY.homesOf(1), down: [[bx + 2.7, bz - 1.2], [bx + 2.4, bz], [bx - 1.1, bz]], up: [[x0 + 16.4, D + 62.3], [x0 + 19.6, D + 62.3], [x0 + 20, D + 63.3], [x0 + 15, D + 63.4]] }; break;
+      }
       for (let u = 4; u < sd.len; u += 11) {   // Möbelstreifen: Laternen, Bänke, Mülleimer, Hydranten, Straßenbäume
         if (Math.abs(u - door) < 3) continue;
         const free = !blk(u, 1.2), free5 = !blk(u + 5, 1.7), free8 = !blk(u + 8, 1.7);
         const [lx, lz] = sd.pos(u, 14.0); if (free) placeFree('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
         const r = hsh(u * 3 + si);
-        if (Math.abs(u + 5 - door) > 2.5 && free5) { const [bx, bz] = sd.pos(u + 5, 14.8), bk = r < 0.45 ? 'bench' : r < 0.6 ? 'bin' : r < 0.7 ? 'hydrant' : 'planter'; if (placeFree(bk, bx, gy + 0.1, bz, sd.yaw) && bk === 'bench') CITY.poi.bench.push({ s: ringS(12.5, bx, bz), pts: [sd.pos(u + 5, 14.75)], yaw: sd.yaw }); }   // Bänke schauen zur Mine
+        if (Math.abs(u + 5 - door) > 2.5 && free5) { const [bx, bz] = sd.pos(u + 5, 14.8), bk = r < 0.45 ? 'bench' : r < 0.6 ? 'bin' : r < 0.7 ? 'hydrant' : 'planter'; if (placeFree(bk, bx, gy + 0.1, bz, sd.yaw) && bk === 'bench') { const A = [-0.48, 0.48].map((o) => ({ s: ringS(12.5, ...sd.pos(u + 5 + o, 14.8)), pts: [sd.pos(u + 5 + o, 14.75)], yaw: sd.yaw })); A[0].mate = A[1]; A[1].mate = A[0]; for (const [k, v] of [[0, 1], [1, 0]]) { const dx = A[v].pts[0][0] - A[k].pts[0][0], dz = A[v].pts[0][1] - A[k].pts[0][1]; A[k].side = Math.sign(dx * Math.cos(sd.yaw) - dz * Math.sin(sd.yaw)) || 1; } CITY.poi.bench.push(...A); } }   // Bänke schauen zur Mine
         if (Math.abs(u + 8 - door) > 2.5 && free8) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
       }
       const [gx, gz] = sd.pos(-6, 14.0); placeFree('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
@@ -3565,7 +3659,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         else if (k === 'b_burger' || k === 'b_fries' || k === 'b_cafe') { P.work.push(e); for (const o of k === 'b_cafe' ? [-1.7] : [-2.6, 2.4]) P.food.push({ s: at(u + o), pts: [way(u + o, 16.2)], yaw: sd.yaw + (o < 0 ? 0.5 : -0.5) }); }
         else if (k === 'b_hosp' || k === 'b_drug' || /brick|tower/.test(k)) P.work.push(e); else P.home.push(e);
       }
-      if (si === 1 && CITY.door) { const u = sd.len * 0.5 - 3.9; P.shop = { s: at(u), pts: [way(u, 14.2), way(u, Z.front - 0.1)], yaw: sd.yaw + Math.PI }; }
+      if (si === 1 && CITY.door) { const u = sd.len * 0.5 - 4; const c = sd.len / 2, F = Z.front, w0 = [way(u, 14.2), way(u, F - 0.6), way(u, F + 1.1)];
+        P.shop = [{ s: at(u), pts: [...w0, way(c + 0.2, F + 1.05)], yaw: sd.yaw + Math.PI }, { s: at(u), pts: [...w0, way(c + 2, F + 1.05)], yaw: sd.yaw + Math.PI }, { s: at(u), pts: [...w0, way(c - 4.6, F + 4.8)], yaw: sd.yaw - Math.PI / 2 }]; }   // Kunden stöbern sichtbar im Laden }
     });
     for (const k of ['food', 'site', 'work', 'home']) CITY.poi[k] = CITY.poi[k].filter((q) => { let a = ringPos(12.5, q.s); for (const e of q.pts.map((v) => (k === 'work' || k === 'home' ? [v[0], v[1]] : v))) { for (let t = 0; t <= 1; t += 0.1) { const x = a[0] + (e[0] - a[0]) * t, z = a[1] + (e[1] - a[1]) * t; if (CITY.foot.some((f) => !/^(b_|f_|shop|site|crane|cloud)/.test(f.k) && x > f.x0 - 0.2 && x < f.x1 + 0.2 && z > f.z0 - 0.2 && z < f.z1 + 0.2 && f.y0 < gy + 1.5)) return false; } a = e; } return true; });   // nur Wege, auf denen nichts steht
     for (const e of CITY.net.edges) {   // Ampeln: rechts an jeder Haltelinie, Blick zum Verkehr
@@ -3583,16 +3678,18 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const all = new Uint8Array(nv * 16); let off = 0;
     // Nach Feldern (40 × 40 Blöcke) sortiert ablegen: cityStatic zeichnet nur Felder, die im Bild sind. Schattenwerfer liegen vorn.
     const cellOf = (b) => (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60 ? 'groß' : Math.floor((b.x0 + b.x1) / 80) + ',' + Math.floor((b.z0 + b.z1) / 80)), cells = [];
+    for (const [a] of shade) { all.set(a, off); off += a.length; }
     for (const L of [cast, out]) {
       const M = new Map(); for (const q of L) { const k = cellOf(q[1]); if (!M.has(k)) M.set(k, []); M.get(k).push(q); }
       for (const l of M.values()) { const c = { o: off / 16, n: 0, b: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [a, b] of l) { all.set(a, off); off += a.length; c.b = [Math.min(c.b[0], b.x0), Math.min(c.b[1], b.y0), Math.min(c.b[2], b.z0), Math.max(c.b[3], b.x1), Math.max(c.b[4], b.y1), Math.max(c.b[5], b.z1)]; } c.n = off / 16 - c.o; cells.push(c); }
     }
     if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
     gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
-    CITY.st.n = nv; CITY.st.ns = ns; CITY.st.cells = cells; SH.dirty = true;
+    CITY.st.n = nv; CITY.st.ns = ns + nsh; CITY.st.sh = nsh; CITY.st.cells = cells; SH.dirty = true;
     { const m = 68, n = MOBILE ? 256 : 512; LM.x = LM.z = -m; LM.span = Math.max(W, D) + 2 * m; if (!LM.tex) LM.tex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, lightMap(n, LM.x, LM.z, LM.span, CITY.spots));
       for (const [k, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v]); gl.activeTexture(gl.TEXTURE0); }
+    if (!GRAS.p) GRAS.p = grasProg(gl, prog, GLSL_SH); grasBau(gl, GRAS, { n: MOBILE ? 900 : DETAIL ? 5200 : 3400, W, D, G: gy, surf, foot: CITY.foot, corn: CITY.corn, rnd: hsh });
     citySpawn();
   }
   // ---------- Autos und Passanten ----------
@@ -3608,26 +3705,29 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const acc = []; if (Math.random() < 0.2) acc.push('p_backpack'); if (Math.random() < 0.15) acc.push('p_glasses');
     return { body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
-  const life = createLife({ CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const life = createLife({ mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const betrieb = createBetrieb({ CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
-  const carKind = (i) => (i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : { k: i === 6 ? 'car_truck' : cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC) });
+  const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
+  const carKind = (i) => { const q = i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
-    CITY.cars = spawnCars(CITY.net, mob ? 7 : 14, carKind);
+    CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
+    if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn();
+    life.spawn(); betrieb.build();
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
-    GFX = v; DETAIL = v === 'voll'; ISLE = v === 'ruhig'; store.set('gErzDetail', v); SH.dirty = true;
+    GFX = v; DETAIL = v === 'voll'; ISLE = v === 'ruhig'; lookEnd(); store.set('gErzDetail', v); SH.dirty = true;
     if (ISLE) { life.clear(); CITY.ok = false; const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; } } else if (CITY.raw) { CITY.ok = true; cityBuild(); } else cityLoad();
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
-      if (w.done) continue; w.t += dt; if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
+      if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
       while (st > 0 && !w.done) {
         const tgt = w.path[w.i]; if (!tgt) { w.done = true; if (w.onEnd) w.onEnd(); break; }
@@ -3648,6 +3748,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const n = Math.ceil(Math.abs(sd - s0)), dir = Math.sign(sd - s0) || 1;
     for (let i = 0; i <= n; i++) { const [x, z, tx, tz] = ringPos(12.5, s0 + dir * Math.min(i, Math.abs(sd - s0))); path.push([x + tz * 0.45 * dir, z - tx * 0.45 * dir]); }
     const [ix, iz, itx, itz] = ringPos(12.5, sd), dl = CITY.doorLat || 1.6; for (let k = 1; k <= 4; k++) path.push([ix + itz * dl * k / 4, iz - itx * dl * k / 4]);   // über den Vorgartenweg bis zur Tür
+    { const r = CITY.rooms.shop; if (r) for (const [a, b] of [[-4, -1.2], [-3.9, -3.5], [0.4, -3.85]]) path.push(betrieb.world(r, a, b)); }   // hinein, am Tisch vorbei bis an die Theke
     return path;
   }
   // Besucher-System (3.9): Es ist immer höchstens EINE Story-Figur unterwegs oder im Laden, weitere warten in VIS.q.
@@ -3659,16 +3760,16 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   }
   function visPump() {
     if (VIS.cur || CITY.wait || !VIS.q.length) return; const v = VIS.cur = VIS.q.shift(), who = v.who;
-    const here = () => { if (VIS.cur !== v || v.st !== 'way') return; v.st = 'in'; const l = v.cbs; v.cbs = []; for (const f of l) f(); ui.custBadge(); };
+    const here = () => { if (VIS.cur !== v || v.st !== 'way') return; v.st = 'in'; if (v.w) { v.w.stay = true; v.w.done = false; } const l = v.cbs; v.cbs = []; for (const f of l) f(); ui.custBadge(); };
     if (!CITY.ok || !CITY.st || !CITY.door) { here(); return; }   // Ruhig-Modus: ohne Stadt sofort da
     const path = storyPath(true, who), [x, z] = path[0];
-    CITY.walk.push({ who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 4.2 : 1.6, box: who === 'x' && !S.story.choice, onEnd: here });
+    CITY.walk.push(v.w = { who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && !S.story.choice, onEnd: here });
   }
   function cityLeave(who) {
     const v = VIS.cur; if (!v || v.who !== who || v.st !== 'in') return; v.st = 'out';
     const gone = () => { if (VIS.cur === v) { VIS.cur = null; visPump(); } };
     if (!CITY.ok || !CITY.st || !CITY.door) { gone(); return; }
-    const p = storyPath(false, who).reverse(), [x, z] = p[0];
+    CITY.walk = CITY.walk.filter((w) => w !== v.w); const p = storyPath(false, who).reverse(), [x, z] = p[0];
     CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: gone });
   }
   const storyHail = (id) => { const w = whoOf(id); cityArrive(w, () => storyNotify(AMT_WHO[w] ? $t('Amt') : 'Story', $t`${whoN(w)} möchte mit dir reden`, w)); };
@@ -3686,10 +3787,13 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     gl.drawArrays(gl.TRIANGLES, a.o, a.n);
   }
   const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
-  function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
-    if (!FLAT) { const gt = CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
-    const po = p.re ? p.re.k : p.pose, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6), S1 = Math.sin;
-    let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null;   // Haltung: Beine, Arme (links/rechts), Kopf
+  const roomAt = (x, z) => { for (const k in CITY.rooms) { const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z, lx = dx * c - dz * s, lz = dx * s + dz * c, b = CITY.idx[k].b; if (lx > b[0] && lx < b[3] && lz > b[2] && lz < 0) return k; } return null; };
+  const seen = (x, y, z, r = 1.5) => { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < -r) return false; const X = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), Y = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]), q = Math.abs(w) + r * 3; return X < q && Y < q; };   // liegt der Punkt im Bild?
+  function drawPerson(p, k) {
+    if (!FLAT && !seen(p.x, CITY.G + 1, p.z)) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
+    const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6) * ga, S1 = Math.sin;
+    let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
     if (k.box) a1 = a2 = -1.2;
     if (po === 'run') { a1 = -2.7 + S1(p.ph) * 0.5; a2 = -2.7 - S1(p.ph) * 0.5; lean = 0.18; }
     else if (po === 'duck') { dy = -0.42; l1 = l2 = -1.25; a1 = a2 = -2.7; lean = 0.35; tilt = 0.4; }
@@ -3701,11 +3805,22 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     else if (po === 'sit') { dy = -0.27; l1 = -1.5; l2 = -1.42; a1 = a2 = -0.55; }
     else if (po === 'eat') { a2 = S1(t * 1.7) > 0.1 ? -2.25 : -1.1; hold = 'p_hotdog'; }
     else if (po === 'hammer') { a2 = -1.5 + S1(t * 8) * 0.75; hold = 'p_hammer'; lean = 0.1; }
-    else if (po === 'talk') a2 = -0.7 + S1(t * 5) * 0.4;
+    else if (po === 'talk') { a2 = -0.8 + S1(t * 3.1) * 0.45; a1 = -0.35 + S1(t * 2.3 + 1) * 0.3; }
+    else if (po === 'uhr') { a1 = -1.35; tilt = 0.45; }
+    else if (po === 'stare') tilt = Math.min(tilt, -0.3);
+    else if (po === 'hammer0') { a1 = -1.1 + S1(t * 5) * 0.2; a2 = -1.1 - S1(t * 5) * 0.2; tilt = 0.35; }
+    else if (po === 'eat0') { a1 = a2 = -1.7 + S1(t * 1.6) * 0.35; }
+    else if (po === 'dribbel') { a2 = -0.75 - (p.drib || 0) * 0.5; a1 = 0.35; lean = 0.22; }
+    else if (po === 'zielen') { a1 = a2 = -2.35; dy = -0.12; }
+    else if (po === 'wurf') { a1 = a2 = -2.95; dy = 0.32; }
+    else if (po === 'pass') { a1 = a2 = -1.55; lean = 0.15; }
+    else if (po === 'abwehr') { a1 = -2.5 + S1(t * 6) * 0.25; a2 = -2.5 - S1(t * 6) * 0.25; dy = -0.06; }
+    if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
+    if (p.carry && !po) a1 = a2 = -1.2;
     {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
-      const key = po || 'geh', V = [dy, l1, l2, a1, a2, tilt, lean]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
+      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
       if (!FLAT) {
-        if (A.k !== key) { A.d = key === 'sit' || A.k === 'sit' ? 0.9 : 0.32; A.k = key; A.t = 0; A.from = A.cur; }
+        if (A.k !== key) { A.d = key.startsWith('sit') !== A.k.startsWith('sit') ? 0.9 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
         A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (q < 0.6) hold = null; A.hold = hold;
       }
       [dy, l1, l2, a1, a2, tilt, lean] = A.cur; hold = A.hold;
@@ -3717,10 +3832,11 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.86, 0)));
     const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), m4.rx(a2)));
     cityPart(arm, m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1)))); cityPart(arm, A2);
-    const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry(p.look || 0)), m4.rx(tilt)));
+    const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2)), m4.rx(tilt)));
     cityPart('p_head', head); if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
-    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
-    if (hold) cityPart(hold, A2);
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : a === 'p_schuerze' ? m4.mul(top, m4.tr(0, 0.86, 0)) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
+    if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
+    if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
     if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
   }
@@ -3746,7 +3862,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
     for (const c of [...(CITY.parked || []), ...CITY.cars]) if (near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
     for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog) drawDog(p.dog); }
-    for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+    for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+    for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && !p.plat && near(p)) drawPerson(p, p);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
@@ -3758,10 +3875,11 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
     for (const c of CITY.cars) {
-      const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
+      if (!seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
       glow(fx0, CITY.G + 0.19, fz0, 2.5, 8.5, c.yaw, 1, [1, 0.9, 0.66], 0.55 * I);
       for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
     }
+    if (CITY.bhf && betrieb.zug.on && Math.abs(betrieb.zug.x) < CITY.bhf.far - 26) { const q = betrieb.zug, x = CITY.bhf.x + q.x + q.dir * (ZUG.len * 1.5 + 0.2); for (const o of [-0.9, 0.9]) glow(x, CITY.G + 1.7, CITY.bhf.zt + o, 1.1, 0, 0, 0, [1, 0.95, 0.8], I); glow(x, CITY.G + 0.45, CITY.bhf.zt, 2.6, 15, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 1, [1, 0.92, 0.7], 0.5 * I); }
     gl.useProgram(PGl.p); gl.uniformMatrix4fv(PGl.u.uVP, false, cam.vp); gl.uniform3fv(PGl.u.uCR, cam.r); gl.uniform3fv(PGl.u.uCU, cam.u); gl.uniform3fv(PGl.u.uEye, cam.eye); gl.uniform2fv(PGl.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, GLW.d.subarray(0, GLW.n * GSTRIDE));
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, GLW.n); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -3781,6 +3899,11 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
     gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic();
+    if (GRAS.n) {   // Grasbüschel: wiegen sich im Wind und weichen Menschen und Hunden aus
+      const u = GRAS.p.u, L = []; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.veh || p.room) continue; const d = Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]); if (d < 60) L.push([d, p.x, p.z]); if (p.dog && d < 60) L.push([d, p.dog.x, p.dog.z]); } L.sort((a, b) => a[0] - b[0]); const A = new Float32Array(24).fill(1e4); L.slice(0, 12).forEach((q, i) => { A[i * 2] = q[1]; A[i * 2 + 1] = q[2]; });
+      gl.useProgram(GRAS.p.p); shadowUniforms(GRAS.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform1f(u.uTime, R.time); gl.uniform2fv(u.uP, A); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
+      gl.bindVertexArray(GRAS.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 15, GRAS.n); gl.useProgram(PMg.p);
+    }
     gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0);
     const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
     for (const c of CITY.clouds || []) {
@@ -3794,13 +3917,39 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       cityPart(!glide && Math.sin(R.time * 11 + c.ph) > 0 ? 'vogel1' : 'vogel2', m4.mul(m4.mul(m4.tr(W / 2 + dx * l + dz * o, CITY.G + c.y + Math.sin(R.time * 0.6 + c.ph) * 1.8, D / 2 + dz * l - dx * o), m4.ry(a + tn)), m4.rz(-tn * 1.5)));
     }
     if (CITY.chim && CITY.chim.length && R.parts.length < 300 && Math.random() < (R.dt || 0.016) * 7) { const q = CITY.chim[(Math.random() * CITY.chim.length) | 0]; part({ k: 2, x: q[0], y: q[1] + 0.3, z: q[2], vx: 0.5, vy: 1.3, vz: 0.2, s: 0.55, c: [0.7, 0.7, 0.72], e: 0, life: 4.5, t: 0, rot: 0, rs: 0.3 }); }
-    for (const c of CITY.parked || []) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); }
+    const carBox = (c) => CITY.idx[c.k].b, under = (c) => { const b = carBox(c); cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(b[3] * 1.85, 1, b[5] * 1.95))); };
+    const wheels = (c, y0 = 0) => {   // vier Räder: rollen mit dem Tempo, vorn lenken sie ein
+      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' ? 1.08 : 1, k = bus ? 'rad_gross' : c.k === 'car_sport' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
+      for (const z of bus ? [2, -3.375] : [wz, -wz]) for (const x of [wx, -wx]) { let T = m4.mul(M, m4.tr(x, (bus ? 0.5 : 0.39) * (bus ? 1 : q), z)); if (z > 0) T = m4.mul(T, m4.ry(c.steer || 0)); T = m4.mul(T, ro); cityPart(k, q === 1 ? T : m4.mul(T, m4.sc(1, q, q))); }
+    };
+    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
-    for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
+    const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
+    for (const c of CITY.cars) {
+      const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
+      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const M = m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      if (c.k === 'bus') { const d = c.bus ? c.bus.door : 0; for (const z of [-2.75, 3.25]) for (const q of [0, 1]) cityPart('bus_tuer', m4.mul(M, m4.tr(-1.2 - d * 0.1, 0.5, z + q * 0.625 + (q ? 1 : -1) * d * 0.58))); }
+      else if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
+        if (!c.dr) c.dr = { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.95 : /van|post/.test(c.k) ? b[5] - 1.45 : c.k === 'car_sport' ? -0.1 : 0.1, D2 = m4.mul(M, m4.mul(m4.tr(0.4, (/van|post|truck|suv/.test(c.k) ? 1.22 : 0.98), zz), m4.sc(0.72, 0.72, 0.72))); cityPart('p_head', D2, c.dr.t); cityPart(c.dr.h, D2);
+      }
+    }
+    gl.uniform3fv(PMg.u.uT, T0);
+    for (const k in CITY.rooms) {   // Häuser mit Innenraum: Dach und Vorderwand verschwinden beim Hineinschauen, die Tür schwingt auf
+      const r = CITY.rooms[k], M = m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), e = ROOMK[k]; if (!seen(r.x, CITY.G + 3, r.z, 14)) continue;
+      if (R.look !== k) { cityPart(k + '_d', M); cityPart(k + '_f', M); } cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
+    }
+    if (CITY.bhf && betrieb.zug.on) {   // Zug: zwei Triebköpfe und ein Mittelwagen, Türen nur zum Bahnsteig hin
+      const q = betrieb.zug, B = CITY.bhf; for (const w of [-1, 0, 1]) {
+        const x = B.x + q.x + w * ZUG.len; if (Math.abs(x - B.x) > B.far - 4) continue; const yaw = w < 0 ? -Math.PI / 2 : Math.PI / 2, M = m4.mul(m4.tr(x, CITY.G + ZUG.y, B.zt), m4.ry(yaw)); cityPart(w ? 'zug_kopf' : 'zug_mitte', M);
+        for (const sx of [-1, 1]) for (const z of [-4.5, 3.25]) { const d = sx === (w < 0 ? -1 : 1) ? q.door : 0; for (const o of [0, 1]) cityPart('zug_tuer', m4.mul(M, m4.tr(sx * (1.33 + d * 0.1), 1, z + o * 0.625 + (o ? 1 : -1) * d * 0.6))); }
+      }
+    }
+    for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
+    if (betrieb.ball && CITY.corn) { const b = betrieb.ball; b.r = (b.r || 0) + dt0 * 5; cityPart('ball', m4.mul(m4.tr(b.x, CITY.G + b.y, b.z), m4.rx(b.r))); }
     for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog) drawDog(p.dog); }
-    for (const w of CITY.walk) { w.v = w.wait ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+    for (const w of CITY.walk) { w.v = w.wait || w.stay ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
-      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(4.25, 0.5, -1.25), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
+      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(3.0, 1.5, -5.1), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
     }
     gl.bindVertexArray(null);
   }
@@ -3809,7 +3958,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     gl.useProgram(PMg.p); gl.uniform1f(PMg.u.uX, 1); gl.uniform1f(PMg.u.uTime, R.time);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(CITY.vao);
     const cx = CT.t[0], cz = CT.t[2];
-    for (const p of [...CITY.peds, ...CITY.walk]) { if (p.hid || Math.hypot(p.x - cx, p.z - cz) > 45) continue; drawPerson(p, p.who ? LOOKS[p.who] : Object.assign({}, p, { w: p.w * 1.06, h: p.h * 1.04 })); }
+    for (const p of [...CITY.peds, ...CITY.walk, ...betrieb.acts]) { if (p.hid || Math.hypot(p.x - cx, p.z - cz) > 45) continue; drawPerson(p, p.who ? LOOKS[p.who] : Object.assign({}, p, { w: p.w * 1.06, h: p.h * 1.04 })); }
     gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform1f(PMg.u.uX, 0);
   }
 
@@ -3827,7 +3976,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { get DS() { return DS; }, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

@@ -29,7 +29,7 @@ export function buildRoads(W, D) {
     n.turns = {}; const list = [];
     for (const ei of edges) if (ei.b === n) for (const eo of Object.values(n.arms)) if (eo.b !== ei.a) {
       const p0 = ei.pos(ei.L), p2 = eo.pos(0), st = ei.dx === eo.dx && ei.dz === eo.dz, c = st ? [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2] : ei.dx ? [p2[0], p0[1]] : [p0[0], p2[1]], pts = [];
-      let L = 0; for (let k = 0; k <= 16; k++) { const t = k / 16, u = 1 - t, q = st ? [p0[0] + (p2[0] - p0[0]) * t, p0[1] + (p2[1] - p0[1]) * t] : [u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]]; if (k) L += Math.hypot(q[0] - pts[k - 1][0], q[1] - pts[k - 1][1]); pts.push(q); }
+      let L = 0; for (let k = 0; k <= 16; k++) { const t = k / 16, u = 1 - t, q = st ? [p0[0] + (p2[0] - p0[0]) * t, p0[1] + (p2[1] - p0[1]) * t] : (ei.rx === eo.dx && ei.rz === eo.dz ? [u * u * u * p0[0] + 3 * u * t * c[0] + t * t * t * p2[0], u * u * u * p0[1] + 3 * u * t * c[1] + t * t * t * p2[1]] : [u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]]); if (k) L += Math.hypot(q[0] - pts[k - 1][0], q[1] - pts[k - 1][1]); pts.push(q); }
       const T = { n, ei, eo, st, pts, L, no: new Set() }; T.id = list.length; list.push(T); n.turns[ei.id + '>' + eo.id] = T;
     }
     for (const a of list) for (const b of list) if (a !== b) { let hit = a.eo === b.eo || a.ei === b.ei; if (!hit) for (const p of a.pts) for (const q of b.pts) if (Math.abs(p[0] - q[0]) < 2.9 && Math.abs(p[1] - q[1]) < 2.9 && Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.9) { hit = true; break; } if (hit) a.no.add(b.id); }
@@ -39,6 +39,7 @@ export function buildRoads(W, D) {
   for (const n of nodes) if (n.lit) for (const k in n.arms) { const e = n.arms[k]; zebras.push({ n, x: n.x + e.dx * ZEB, z: n.z + e.dz * ZEB, dx: e.dx, dz: e.dz, ax: e.dx ? 'x' : 'z', people: 0 }); }
   const shop = { n: null, x: W / 2, z: D + 7, dx: 1, dz: 0, ax: 'x', people: 0 }; zebras.push(shop);
   for (const e of edges) if (e.a.lit && e.b.lit && e.dz === 0 && e.a.z > D) e.zeb = { z: shop, d: Math.abs(shop.x - e.a.x) - e.s0 };
+  for (const e of edges) { const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2; e.linie = e.a.lit && e.b.lit && Math.hypot(mx + e.rx * 6 - W / 2, mz + e.rz * 6 - D / 2) > Math.hypot(mx - W / 2, mz - D / 2); }   // Buslinie: innere Runde, rechte Seite zeigt zu den Häusern
   const R = { W, D, nodes, edges, zebras, t: 0 };
   R.surf = (x, z) => surf(W, D, x, z); R.road = (x, z) => surf(W, D, x, z) === 'road';
   R.phase = (n, ax) => { let t = (R.t + n.off) % CYC; if (ax === 'z') t = (t + GREEN + CLEAR) % CYC; return t < GREEN ? { c: 'g', left: GREEN - t } : t < GREEN + 1.8 ? { c: 'y', left: 0 } : { c: 'r', left: CYC - t }; };   // Ampel für Verkehr auf Achse ax
@@ -46,7 +47,7 @@ export function buildRoads(W, D) {
   R.mayWalk = (x, z) => {   // darf jemand hier jetzt auf den Zebrastreifen?
     const q = R.zebraAt(x, z); if (!q) return true;
     if (q.n) { const c = R.phase(q.n, q.ax === 'x' ? 'z' : 'x'), own = R.phase(q.n, q.ax); if (own.c !== 'r' || c.c !== 'g' || c.left < 5) return false; for (const T of q.n.res) if ((T.T.eo.dx === q.dx && T.T.eo.dz === q.dz) || (T.T.ei.dx === -q.dx && T.T.ei.dz === -q.dz)) return false; return true; }
-    for (const e of edges) if (e.zeb) for (const c of e.cars) { const d = e.zeb.d - c.d; if (d > -5 && d < 5.5) return false; if (d >= 5.5 && d < 13 && c.v > 3) return false; } return true;
+    for (const e of edges) if (e.zeb) for (const c of e.cars) { const d = e.zeb.d - c.d; const q = c.hl - 2.3; if (d > -5 - q && d < 5.5 + q) return false; if (d >= 5.5 + q && d < 13 + q && c.v > 3) return false; } return true;
   };
   return R;
 }
@@ -57,35 +58,41 @@ export function spawnCars(N, n, kind) {
   for (let i = 0; i < n; i++) {
     const inner = ok.filter((e) => e.a.lit && e.b.lit), e = i < n * 0.5 ? inner[i % inner.length] : ok[Math.floor(Math.random() * ok.length)], d = 4 + Math.random() * (e.L - 9);
     if (e.cars.some((c) => Math.abs(c.d - d) < 8)) continue;
-    const c = { e, d, T: null, td: 0, next: null, v: 4, vmax: 6 + Math.random() * 3, brk: 0, x: 0, z: 0, yaw: 0, ...kind(i) }; choose(c); e.cars.push(c); cars.push(c);
+    const c = { hl: 2.3, e, d, T: null, td: 0, next: null, v: 4, vmax: 6 + Math.random() * 3, brk: 0, x: 0, z: 0, yaw: 0, ...kind(i) }; choose(c); e.cars.push(c); cars.push(c);
   }
   return cars;
 }
-function choose(c) { const o = Object.values(c.e.b.arms).filter((e) => e.b !== c.e.a); let s = o.reduce((a, e) => a + e.w, 0) * Math.random(); c.next = o[o.length - 1]; for (const e of o) if ((s -= e.w) <= 0) { c.next = e; break; } }
+export function addBus(N, cars, i, props) {   // Bus auf der festen Runde, nur wo genug Platz ist
+  const l = N.edges.filter((e) => e.linie), e = l[i * 2 % l.length]; for (let d = 8; d < e.L - 9; d += 2) { if (e.cars.some((c) => Math.abs(c.d - d) < 13)) continue; const c = { hl: 4.9, linie: true, e, d, T: null, td: 0, next: null, v: 2, vmax: 6.2, brk: 0, x: 0, z: 0, yaw: 0, ...props }; choose(c); e.cars.push(c); cars.push(c); place(c); return c; } return null;
+}
+function choose(c) {
+  if (c.linie) { c.next = Object.values(c.e.b.arms).find((e) => e.linie && e.b !== c.e.a) || Object.values(c.e.b.arms)[0]; return; }
+   const o = Object.values(c.e.b.arms).filter((e) => e.b !== c.e.a); let s = o.reduce((a, e) => a + e.w, 0) * Math.random(); c.next = o[o.length - 1]; for (const e of o) if ((s -= e.w) <= 0) { c.next = e; break; } }
 export function stepRoads(N, cars, people, dt) {
   N.t += dt; for (const q of N.zebras) q.people = 0;
-  for (const p of people) if (!p.hid && N.road(p.x, p.z)) { const q = N.zebraAt(p.x, p.z); if (q) q.people++; }
+  for (const p of people) if (!p.hid && !p.veh && !p.plat && N.road(p.x, p.z)) { const q = N.zebraAt(p.x, p.z); if (q) q.people++; }
   for (const e of N.edges) e.cars.sort((a, b) => b.d - a.d);   // vorderstes Auto zuerst
   for (const c of cars) {
     let free = 99; const e = c.e;   // freie Strecke bis zum nächsten Hindernis (Stoßstange bis Haltepunkt)
     if (!c.T) {
-      const i = e.cars.indexOf(c), f = i > 0 ? e.cars[i - 1] : null; if (f) free = f.d - c.d - 6.2;
-      if (e.zeb) { const d = e.zeb.d - c.d; if (e.zeb.z.people && d > 4.4) free = Math.min(free, d - 4.7); }
-      const end = e.L - c.d - 2.6, n = e.b, T = n.turns[e.id + '>' + c.next.id];   // Haltelinie vor der Kreuzung
+      const i = e.cars.indexOf(c), f = i > 0 ? e.cars[i - 1] : null; if (f) free = f.d - c.d - f.hl - c.hl - 1.6;
+      if (e.zeb) { const d = e.zeb.d - c.d; if (e.zeb.z.people && d > c.hl + 2.1) free = Math.min(free, d - c.hl - 2.4); }
+      const end = e.L - c.d - c.hl - 0.3, n = e.b, T = n.turns[e.id + '>' + c.next.id];   // Haltelinie vor der Kreuzung
       if (!f && end < 9 && !c.ok) {
         const ph = n.lit ? N.phase(n, e.dx ? 'x' : 'z') : null, zb = n.lit ? N.zebras.filter((q) => q.n === n && ((q.dx === c.next.dx && q.dz === c.next.dz) || (q.dx === -e.dx && q.dz === -e.dz))) : [];
-        const room = !c.next.cars.length || c.next.cars[c.next.cars.length - 1].d > 7.5, inc = n.res.filter((r) => r.T.eo === c.next).length;
+        const room = !c.next.cars.length || c.next.cars[c.next.cars.length - 1].d > c.next.cars[c.next.cars.length - 1].hl + 2 * c.hl + 0.6, inc = n.res.filter((r) => r.T.eo === c.next).length;
         if ((!ph || (ph.c === 'g' && ph.left > 1.5)) && room && !inc && !zb.some((q) => q.people) && !n.res.some((r) => r.T.no.has(T.id))) { c.ok = true; n.res.push({ c, T }); }
       }
       if (c.ok && n.lit && N.phase(n, e.dx ? 'x' : 'z').c !== 'g' && end > c.v * c.v / 14 + 0.15) { c.ok = false; n.res = n.res.filter((r) => r.c !== c); }   // 3.9: Ampel springt um und der Bremsweg reicht noch → anhalten (vorher galt die alte Freigabe weiter)
       if (!c.ok) free = Math.min(free, end);
-    } else { const l = c.T.eo.cars[c.T.eo.cars.length - 1]; if (l) free = c.T.L - c.td + l.d - 6.2; }
+    } else { const l = c.T.eo.cars[c.T.eo.cars.length - 1]; if (l) free = c.T.L - c.td + l.d - l.hl - c.hl - 1.6; }
+    if (c.hook) free = Math.min(free, c.hook(c, dt));   // Haltestellen und Lieferungen
     if (c.brk > 0) { c.brk -= dt; free = 0; }
     const lim = c.T && !c.T.st ? 4.2 : c.ok && !n0(c) ? 5 : c.vmax, tgt = free <= 0.05 ? 0 : Math.min(lim, Math.sqrt(2 * 7 * free));
     c.v = tgt < c.v ? Math.max(tgt, c.v - dt * 16) : Math.min(tgt, c.v + dt * 4); let st = Math.min(c.v * dt, Math.max(0, free));
     if (!c.T) { c.d += st; if (c.d >= e.L) { c.T = e.b.turns[e.id + '>' + c.next.id]; c.td = c.d - e.L; e.cars.splice(e.cars.indexOf(c), 1); } }
     else { c.td += st; if (c.td >= c.T.L) { const T = c.T; c.e = T.eo; c.d = c.td - T.L; c.T = null; c.ok = false; c.lv = { n: T.n, r: 1 }; T.eo.cars.push(c); choose(c); } }
-    if (c.lv && !c.T && c.d > 2.4) { const k = c.lv.n; k.res = k.res.filter((r) => r.c !== c); c.lv = null; }
+    if (c.lv && !c.T && c.d > c.hl + 0.1) { const k = c.lv.n; k.res = k.res.filter((r) => r.c !== c); c.lv = null; }
     place(c);
   }
 }
@@ -96,5 +103,5 @@ function along(c, o) {   // Punkt auf der Fahrspur, o Blöcke vor/hinter der Wag
   if (c.d + o > c.e.L && c.next) { const T = c.e.b.turns[c.e.id + '>' + c.next.id]; return along({ T, td: c.d + o - c.e.L }, 0); }
   return c.e.pos(c.d + o);
 }
-function place(c) { if (c.T) c.from = c.T; const a = along(c, 1.4), b = along(c, -1.4); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); }
+function place(c) { if (c.T) c.from = c.T; const q = c.hl > 4 ? 3 : 1.4, a = along(c, q), b = along(c, -q); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); }
 export const roadGeo = { HALF, HALFO, BOX, BOXO, ZEB };
