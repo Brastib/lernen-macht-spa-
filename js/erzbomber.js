@@ -182,6 +182,7 @@ const UPDATES = [
     items: [
       { ic: 'plus', n: $t('Flummi-Bombe'), d: $t('Springt bis zu viermal über die Insel, sprengt bei jedem Aufprall Blöcke und explodiert am Schluss.') },
       { ic: 'pick', n: $t('Stärkere Bomben'), d: $t('Streubombe und Weihnachtsbombe sind deutlich stärker, die Upgrades der ersten Bombe viel günstiger.') },
+      { ic: 'layers', n: $t('Die Stadt ist echter'), d: $t('Ampelkreuzungen mit Fußgängerampeln und Rot-Gelb, Zebrastreifen mit Schild, Taxis in Elfenbein. Fenster leuchten nur noch, wenn es dunkel wird.') },
       { ic: 'ok', n: $t('Kein Konto mehr'), d: $t('Der Fortschritt wird automatisch auf dem Gerät gespeichert.') }] },
   { id: 'tiere-550', ver: '5.5', title: $t('TIERE ÜBERALL'), sub: $t('Weiden, Rehe, Katzen und Schmetterlinge'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Vor der Stadt gibt es jetzt Weiden mit Kühen, Schafen und Pferden. Bauern bringen Heu und Wasser, streicheln und bürsten die Tiere. Am Waldrand leben Rehe.') },
     items: [
@@ -3371,7 +3372,8 @@ precision mediump float; void main(){}`);
       if ((c.k === 'car_fin' || c.k === 'car_swat') && c.amt) { const f = Math.floor(R.time * 4) % 2, w = c.k === 'car_swat'; at((f ? 1 : -1) * (w ? 0.375 : 0.25), w ? 2.6 : 1.63, w ? c.hl - 1.5 : 0.16, 0.42, 1, 0.66, 0.12); }
     }
     if (CITY.ok && CITY.st) for (const p of CITY.peds) if (p.dog && !p.hid && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 90) drawLeash(p);
-    if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
+    if (CITY.ok && CITY.st && CITY.fgl) for (const l of CITY.fgl) { if (Math.hypot(l.x - cam.eye[0], l.z - cam.eye[2]) > sicht(MOBILE ? 45 : 110)) continue; const q = l.q, c = CITY.net.phase(q.n, q.ax === 'x' ? 'z' : 'x'), own = CITY.net.phase(q.n, q.ax), g = !CITY.net.alarm && own.c === 'r' && c.c === 'g' && c.left >= 5; box(l.x, CITY.G + 0.1 + (g ? 1.94 : 2.25), l.z, l.w, 0.22, l.d, g ? 0.2 : 1, g ? 1 : 0.2, g ? 0.4 : 0.15, 1); }
+    if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const ph = CITY.net.phase(l.n, l.ax), c = ph.c, y = CITY.G + 0.1; if (c === 'r' && ph.left < 1.2) box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1);   /* Rot-Gelb vor Grün */ if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
     for (const p of R.parts) {
       const a = p.t / p.life; let s = p.s, c = p.c, e = p.e;
       if (p.k === 0) { if (a > 0.75) s *= (1 - a) / 0.25; }
@@ -3662,11 +3664,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         if (e.b.lit || !e.outer) { const d = e.s0 + e.L - 0.2; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }   // Haltelinie nur auf der eigenen Fahrspur
         if (e.zeb) { const d = e.s0 + e.zeb.d - 2.6; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }
       }
-      for (const q of CITY.net.zebras) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.079); }
+      // 5.7: an Ampeln gibt es in Deutschland keine Zebrastreifen, sondern eine Furt aus zwei gestrichelten Linien; Zebra nur ohne Ampel (vor dem Laden)
+      for (const q of CITY.net.zebras) if (q.n) for (const s of [-1.55, 1.55]) for (let k = 0; k < 9; k++) { const o = -3.4 + k * 0.85; bar(q.x + q.dx * s + Math.abs(q.dz) * o, q.z + q.dz * s + Math.abs(q.dx) * o, q.dz, q.dx, 0.5, 0.16, LINE, 0.079); }
+      for (const q of CITY.net.zebras) if (!q.n) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.079); }
     }
     // Erdreich unter der Stadt: wer an den Rand oder tief sprengt, sieht Erde und Fels statt ins Leere
     ring(0, 300, -2, [104, 100, 96], Math.max(1, gy - 6 + 2)); ring(0, 300, gy - 6, [128, 92, 62], 5.4);
-    CITY.lamps = []; CITY.berg = []; CITY.brunnen = []; baustelle.weg(); basis.bau({ place, quad, gy }); tiere.bau({ place, quad, gy });
+    CITY.lamps = []; CITY.fgl = []; CITY.berg = []; CITY.brunnen = []; baustelle.weg(); basis.bau({ place, quad, gy }); tiere.bau({ place, quad, gy });
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
     {   // Bahnstrecke am Stadtrand: Damm, Schwellen, Gleise, Bahnsteig und zwei Tunnel (4.0)
@@ -3860,6 +3864,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (!e.b.lit) continue; const d = e.s0 + e.L + 0.2, x = e.a.x + e.dx * d + e.rx * 4.6, z = e.a.z + e.dz * d + e.rz * 4.6, yaw = Math.atan2(-e.dx, -e.dz);
       place('ampel', x, gy + 0.1, z, yaw); CITY.lamps.push({ n: e.b, ax: e.dx ? 'x' : 'z', x: Math.round(x * 4) / 4 - e.dx * 0.26, z: Math.round(z * 4) / 4 - e.dz * 0.26, w: e.dx ? 0.05 : 0.22, d: e.dx ? 0.22 : 0.05 });
     }
+    {   // 5.7: Fußgängerampeln an beiden Enden jeder Furt (rechts am Mast der Autoampel, links mit eigenem Mast), Blick über die Straße; Schilder am Zebrastreifen
+      const r4 = (v) => Math.round(v * 4) / 4;
+      for (const q of CITY.net.zebras) for (const sg of [-1, 1]) { const px = -q.dz * sg, pz = q.dx * sg;   // zur anderen Straßenseite zeigt (-px, -pz)
+        if (!q.n) { place('schild_fgu', q.x + px * 4.6 + q.dx * 2 * sg, gy + 0.1, q.z + pz * 4.6 + q.dz * 2 * sg, Math.atan2(q.dx, q.dz)); continue; }
+        const amp = CITY.net.edges.find((e) => e.b === q.n && e.dx === -q.dx && e.dz === -q.dz && e.rx * px + e.rz * pz > 0.5), al = amp ? 8 : 7.5, x = q.n.x + q.dx * al + px * 4.6, z = q.n.z + q.dz * al + pz * 4.6, X = r4(x), Z = r4(z);
+        place(amp ? 'fg_kopf' : 'fg_ampel', x, gy + 0.1, z, Math.atan2(-px, -pz)); CITY.fgl.push({ q, x: X - px * 0.31, z: Z - pz * 0.31, w: px ? 0.05 : 0.22, d: px ? 0.22 : 0.05 }); }
+    }
     for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
       const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
     }
@@ -3918,7 +3929,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
-  const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
+  const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [0.94, 0.88, 0.72] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];

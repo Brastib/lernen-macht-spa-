@@ -133,7 +133,7 @@ def win(v, x, y, w, h, side='f', X=0, frame='f4f1ea', lit=None, sill=None, depth
       else:
         P(i, j, -1, None)
         cr = cross and (i == n // 2 and n % 2 == 1 and n >= 5 or j == m - 3 and m >= 6)
-        P(i, j, -2, frame if cr else (LIT2 if (i + j) % 7 == 0 else LIT) if lit else g_ + (GL2 if (i + j) % (n + 2) in (1, 2) else GL))
+        P(i, j, -2, frame if cr else g_ + ('f1ecdf' if (i + 2 * j) % 5 == 0 else 'ddd6c6') if lit else g_ + (GL2 if (i + j) % (n + 2) in (1, 2) else GL))
   if sill:
     for i in range(-1, n + 1): P(i, -1, 0, sill)
   if shutter:
@@ -148,7 +148,7 @@ def door(v, x, w=1.5, h=2.5, c='7a4c2c', frame='f4f1ea', glass=False, z=0, step=
   if glass:
     v.box(x - .125, .25, z - .5, x + .125, h + .25, z - .25, frame) if w >= 2 else None
     v.box(x - w / 2, h - .25, z - .5, x + w / 2, h, z - .25, GL2)
-  else: v.box(x - w / 2 + .25, h - .75, z - .5, x + w / 2 - .25, h, z - .25, LIT); v.box(x - w / 2 + .25, .75, z - .5, x + w / 2 - .25, 1.25, z - .25, mul(c, .8))
+  else: v.box(x - w / 2 + .25, h - .75, z - .5, x + w / 2 - .25, h, z - .25, wn() + 'a9bcc6'); v.box(x - w / 2 + .25, .75, z - .5, x + w / 2 - .25, 1.25, z - .25, mul(c, .8))
   v.box(x + w / 2 - .5, 1.25, z - .25, x + w / 2 - .25, 1.5, z, 'ffd25a')
   if step: v.box(x - w / 2 - .25, 0, z, x + w / 2 + .25, .25, z + .75, 'b9b6ae')
 def einblick(v, x0, x1, y0, y1, T, art, dx=None, dw=0, frame='2f343c'):   # hinter dem Schaufenster aushöhlen und einrichten
@@ -315,7 +315,7 @@ def tower():
     x = -W / 2 + i; v.box(x + .75, 3, -.25, x + 1, H, 0, 'b7c1ca'); v.box(x + .75, 3, -D, x + 1, H, -D + .25, 'b7c1ca')
     v.box(-W / 2, 3, -D + i + .75, -W / 2 + .25, H, -D + i + 1, 'b7c1ca'); v.box(W / 2 - .25, 3, -D + i + .75, W / 2, H, -D + i + 1, 'b7c1ca')
   for _ in range(46):   # erleuchtete und spiegelnde Büros
-    y = 3 * R.randrange(1, 9) + .5; i = R.randrange(0, 5) * 2 + 1; c = LIT if R.random() < .55 else wn() + ('7fb4d8' if R.random() < .5 else g2); s = R.randrange(4)
+    y = 3 * R.randrange(1, 9) + .5; i = R.randrange(0, 5) * 2 + 1; c = wn() + 'ddd6c6' if R.random() < .3 else wn() + ('7fb4d8' if R.random() < .5 else g2); s = R.randrange(4)
     if s == 0: v.box(-W / 2 + i, y, -.25, -W / 2 + i + 1.75, y + 2.5, 0, c)
     if s == 1: v.box(-W / 2 + i, y, -D, -W / 2 + i + 1.75, y + 2.5, -D + .25, c)
     if s == 2: v.box(-W / 2, y, -D + i, -W / 2 + .25, y + 2.5, -D + i + 1.75, c)
@@ -534,6 +534,17 @@ def details():   # 3.0: mehr Stadtleben (Würfel 1/8 Block)
   for y, c in ((52, '4a1c19'), (46, '4d3f1c'), (40, '1c4128')):
     g(-2, y, 3, 2, y + 4, 4, c); g(-3, y + 4, 3, 3, y + 5, 7, '1d2026'); g(-3, y + 1, 3, -2, y + 4, 6, '1d2026'); g(2, y + 1, 3, 3, y + 4, 6, '1d2026')
   g(-2, 19, -4, 2, 26, -1, 'e8b820'); g(-1, 21, -5, 1, 23, -4, '30343c'); g(-1, 24, -5, 1, 25, -4, 'f7f5ee'); put('ampel', v, bottom=True)
+  # 5.7: Fußgängerampel (Kopf allein für den Mast der Autoampel, oder mit eigenem Mast) und Zebrastreifen-Schild
+  for n, mast in (('fg_kopf', 0), ('fg_ampel', 1)):
+    v = V(U, -.5, 0, -.5, .5, 3, .5)
+    if mast: g(-3, 0, -3, 3, 2, 3, K); g(-2, 2, -2, 2, 12, 2, '4a5058'); g(-1, 12, -1, 1, 40, 1, '4a5058'); g(-2, 19, -4, 2, 26, -1, 'e8b820'); g(-1, 21, -5, 1, 23, -4, '30343c')
+    g(-3, 28, 1, 3, 39, 4, '1d2026'); g(-2, 34, 4, 2, 38, 5, '4a1c19'); g(-2, 29, 4, 2, 33, 5, '1c4128'); g(-3, 38, 4, 3, 39, 6, '1d2026'); g(-3, 33, 4, 3, 34, 6, '1d2026'); put(n, v, bottom=True)
+  v = V(U, -.75, 0, -.25, .75, 4.25, .25); g(-1, 0, -1, 1, 64, 1, 'aeb4bc')
+  for z0, z1, d in ((1, 2, 1), (-2, -1, -1)):
+    g(-9, 46, z0, 9, 64, z1, '1f56b0'); g(-8, 63, z0, 8, 64, z1, 'f7f5ee'); g(-8, 46, z0, 8, 47, z1, 'f7f5ee')
+    for r in range(13): h = (13 - r) * .5; g(-round(h), 48 + r, z0, round(h) or 1, 49 + r, z1, 'f7f5ee')
+    for x0, y0, x1, y1 in ((0, 56, 1, 58), (-1, 53, 1, 56), (-2, 54, -1, 55), (1, 54, 2, 55), (-2, 50, -1, 53), (1, 50, 2, 53), (-4, 48, -2, 49), (0, 48, 2, 49), (4, 48, 5, 49)): g(x0, y0, z0, x1, y1, z1, '1d2026')
+  put('schild_fgu', v, bottom=True)
   # Briefkasten: gelber Kasten auf zwei Füßen, Einwurfschlitz, Leerungsschild
   v = V(U, -.5, 0, -.5, .5, 1.75, .5); g(-5, 0, -2, -3, 8, 0, '6b727b'); g(3, 0, -2, 5, 8, 0, '6b727b'); g(-6, 8, -4, 6, 23, 4, 'f5bf1e'); g(-5, 23, -3, 5, 24, 3, 'f5bf1e'); g(-6, 8, -4, 6, 9, 4, 'd9a312'); g(-4, 19, 4, 4, 20, 5, '1d2026'); g(-5, 20, 4, 5, 21, 5, 'd9a312'); g(-3, 11, 4, 3, 16, 5, 'f7f5ee'); g(-2, 14, 4, 2, 15, 5, '4a5058'); g(-2, 12, 4, 1, 13, 5, '4a5058'); put('briefkasten', v, bottom=True); U = .125
   v = V(U, -.375, 0, -.375, .375, 1, .375); v.box(-.25, 0, -.25, .25, .125, .25, 'f2762e'); v.box(-.125, .125, -.125, .125, .75, .125, 'f2762e'); v.box(-.125, .375, -.125, .125, .5, .125, 'ffffff'); put('huetchen', v)
@@ -1122,7 +1133,7 @@ def auto(name, L, kind, H=24, hw=15, col='t1'):
   return v, b, belt, l
 def autos():
   for n, L, kind, H, hw in (('car_hatch', 62, 'hatch', 24, 14), ('car_sedan', 74, 'limo', 23, 15), ('car_kombi', 74, 'kombi', 24, 15), ('car_suv', 72, 'suv', 28, 16), ('car_sport', 68, 'sport', 19, 15), ('car_van', 80, 'van', 34, 16), ('car_pickup', 80, 'pickup', 27, 16), ('car_truck', 88, 'lkw', 33, 16)): v, *_ = auto(n, L, kind, H, hw); put(n, v, bottom=False)
-  v, b, belt, l = auto('car_taxi', 74, 'limo', 23, 15); b(-5, 23, -3, 5, 26, 1, 'l:ffe27a'); b(-6, 22, -4, 6, 23, 2, '20242a'); [b(sx, belt - 3 - (i % 2), -l + 14 + i * 2, sx + 1, belt - 2 - (i % 2), -l + 16 + i * 2, '20242a') for sx in (-15, 14) for i in range(18)]; put('car_taxi', v)
+  v, b, belt, l = auto('car_taxi', 74, 'limo', 23, 15); b(-5, 23, -3, 5, 26, 1, 'l:ffe27a'); b(-6, 22, -4, 6, 23, 2, '20242a'); put('car_taxi', v)
   v, b, belt, l = auto('car_police', 74, 'kombi', 24, 15, 'dfe4ea'); [b(sx, belt - 6, -l + 3, sx + 1, belt - 1, l - 4, '1f5fc4') for sx in (-15, 14)]; b(-8, belt, l - 14, 8, belt + 1, l - 4, '1f5fc4'); b(-9, 24, 0, 9, 25, 4, '30343c'); b(-9, 25, 0, -1, 28, 4, '2f6fe0'); b(1, 25, 0, 9, 28, 4, '2f6fe0'); [b(sx, 6, -20, sx + 1, belt, 20, '1f5fc4') for sx in (-15, 14)]; [b(x0, 9, -19, x0 + 1, 13, 19, None) for x0 in (-16, 15)]; [schrift(b, 'POLIZEI', sx, 7, 0, 'ffffff', 15) for sx in (-1, 1)]; [b(sx, 5, z0, sx + 1, 6, z1, 'dfe4ea') for sx in (-15, 14) for z0, z1 in ((-16, 16),)]; b(-3, 25, 1, 3, 26, 3, 'c9ced4')
   put('car_police', v)
   for n, L, H, hw in (('car_post', 72, 32, 15), ('car_post2', 92, 38, 17)):
@@ -2099,20 +2110,24 @@ def tiere55():
     PX(name + '_f', -B, 0, -B, B, B * 2 + 6, B * 2, ganz, U=U)
   U = 1 / 16
   # Kuh: t1 Fell, t2 Flecken
-  def kuh_k(b):
+  def kuh_k(b, kalb=False):
     rund(b, -5, 11, -13, 5, 22, 12, 't1'); b(-4, 21, -11, 4, 23, 8, 't1'); rund(b, -5, 10, -6, 5, 13, 6, 't1:e8')
     for x0, x1 in ((-5, -4), (4, 5)): b(x0, 14, -10, x1, 20, -3, 't2'); b(x0, 12, -8, x1, 15, -5, 't2'); b(x0, 16, 3, x1, 21, 9, 't2'); b(x0, 14, 5, x1, 17, 8, 't2')
-    b(-4, 22, -8, 4, 23, -2, 't2'); b(-2, 22, 3, 4, 23, 7, 't2'); b(-4, 21, -10, 4, 22, -3, 't2'); b(-3, 9, -8, 3, 11, -3, 'f0a8a8'); [b(x, 8, z, x + 1, 9, z + 1, 'e08c8c') for x in (-2, 1) for z in (-7, -5)]
-  def kuh_h(b):
+    b(-4, 22, -8, 4, 23, -2, 't2'); b(-2, 22, 3, 4, 23, 7, 't2'); b(-4, 21, -10, 4, 22, -3, 't2')
+    if kalb: return   # Kälber haben noch kein Euter
+    b(-3, 9, -8, 3, 11, -3, 'f0a8a8'); [b(x, 8, z, x + 1, 9, z + 1, 'e08c8c') for x in (-2, 1) for z in (-7, -5)]
+  def kuh_h(b, kalb=False):
     b(-3, -5, -3, 3, 4, 3, 't1'); b(-2, -4, 2, 2, 3, 6, 't1'); rund(b, -3, -2, 5, 3, 5, 13, 't1'); b(-1, 0, 13, 1, 5, 14, 'ffffff') if False else None
     b(-3, 1, 5, -1, 5, 10, 't2'); b(1, 1, 5, 3, 5, 10, 't2'); b(-1, 4, 6, 1, 5, 12, 'f4efe6'); b(-3, -2, 12, 3, 2, 15, 'f0b4a8'); b(-2, 0, 15, -1, 1, 16, '7a4a44'); b(1, 0, 15, 2, 1, 16, '7a4a44'); b(-2, -2, 14, 2, -1, 15, 'c98a80')
     for sx in (-4, 3): b(sx, 2, 8, sx + 1, 4, 10, '1d1f26'); b(sx, 3, 9, sx + 1, 4, 10, 'ffffff')
     b(-7, 3, 5, -3, 5, 7, 't2'); b(3, 3, 5, 7, 5, 7, 't2'); b(-6, 3, 7, -4, 4, 8, 'f0b4a8'); b(4, 3, 7, 6, 4, 8, 'f0b4a8')
+    if kalb: return   # … und keine Hörner und keine Glocke
     for q in (-1, 1): x = -4 if q < 0 else 3; b(x, 5, 6, x + 1, 7, 7, 'efe6cc'); b(x + q, 7, 6, x + q + 1, 9, 7, 'd8caa4')
     b(-3, -6, 0, 3, -5, 3, '8a4a2a'); b(-1, -9, 1, 1, -6, 3, 'f2c23a'); b(-1, -10, 1, 1, -9, 3, 'c99a20')
   def kuh_b(b): b(-1, -9, -1, 2, 1, 2, 't1:e0'); b(-1, -11, -1, 2, -9, 2, '4a4038'); b(-1, -6, -2, 2, -4, 2, 't1:d0')
   def kuh_s(b): b(0, -9, -1, 1, 1, 0, 't1:e0'); b(-1, -12, -2, 2, -9, 1, 't2')
   tier('kuh', U, kuh_k, kuh_h, (20, 11), kuh_b, ((-4, 8), (2, 8), (-4, -11), (2, -11)), 11, kuh_s, (21, -13))
+  tier('kalb', U, lambda b: kuh_k(b, True), lambda b: kuh_h(b, True), (20, 11), kuh_b, ((-4, 8), (2, 8), (-4, -11), (2, -11)), 11, kuh_s, (21, -13))
   # Schaf: Wolle in Büscheln, dunkles Gesicht (t2)
   rs = random.Random(55); W1, W2, W3 = 'f6f2e8', 'e6dfd0', 'fffdf6'
   locken = [(rs.randrange(-5, 4), rs.randrange(7, 15), rs.randrange(-8, 7)) for _ in range(90)]
@@ -2143,7 +2158,8 @@ def tiere55():
   def pferd_s(b): b(-1, -3, -3, 1, 1, 0, 't2'); b(-1, -11, -4, 2, -2, -1, 't2'); b(0, -13, -4, 1, -11, -2, 't2:d0')
   tier('pferd', U, pferd_k, pferd_h, (22, 9), pferd_b, ((-3, 7), (2, 7), (-3, -10), (2, -10)), 14, pferd_s, (24, -12))
   # Reh: t1 Fell
-  def reh_k(b): rund(b, -3, 10, -8, 3, 17, 7, 't1'); b(-2, 9, -5, 2, 11, 5, 'e2c39a'); b(-2, 11, -9, 2, 16, -8, 'f7f0e2'); [b(x, 17, z, x + 1, 18, z + 1, None) for x in (0,) for z in (0,)]; [b(x, 15, z, x + 1, 16, z + 1, 'f0dcb8') for x in (-3, 2) for z in (-5, -2, 1, 4)]
+  def kitz_k(b): reh_k(b); [b(x, y, z, x + 1, y + 1, z + 1, 'f4e4c4') for x in (-3, 2) for y, o in ((15, 0), (13, 1)) for z in (-5 + o, -2 + o, 1 + o, 4)]; [b(x, 16, z, x + 1, 17, z + 1, 'f4e4c4') for x in (-2, 1) for z in (-4, -1, 2)]   # nur Kitze sind gepunktet
+  def reh_k(b): rund(b, -3, 10, -8, 3, 17, 7, 't1'); b(-2, 9, -5, 2, 11, 5, 'e2c39a'); b(-2, 11, -9, 2, 16, -8, 'f7f0e2')
   def reh_h(b, bock=False):
     b(-1, -4, -1, 2, 6, 3, 't1'); b(-1, 1, 0, 2, 7, 4, 't1'); b(-2, 5, 1, 3, 10, 6, 't1'); b(-1, 5, 6, 2, 8, 10, 't1:e8'); b(-1, 5, 9, 2, 7, 11, 'f0e4cc'); b(0, 6, 11, 1, 7, 12, '17130f')
     for sx in (-3, 3): b(sx, 7, 4, sx + 1, 9, 6, '17130f'); b(sx, 8, 5, sx + 1, 9, 6, 'ffffff')
@@ -2151,7 +2167,7 @@ def tiere55():
     if bock:
       for q, x in ((-1, -2), (1, 2)): b(x, 10, 3, x + 1, 17, 4, 'cdb68a'); b(x + q, 13, 3, x + q + 1, 15, 4, 'cdb68a'); b(x + q, 16, 3, x + q + 1, 19, 4, 'e2d2ac'); b(x, 14, 4, x + 1, 15, 6, 'e2d2ac')
   def reh_b(b): b(-1, -4, -1, 1, 1, 2, 't1'); b(-1, -9, 0, 1, -3, 1, 't1:d8'); b(-1, -10, -1, 1, -9, 1, '2a211b')
-  tier('reh', U, reh_k, reh_h, (14, 5), reh_b, ((-2, 4), (2, 4), (-2, -7), (2, -7)), 10, None, None); PX('reh_h2', -22, -22, -22, 22, 22, 22, lambda b, v: reh_h(b, True), U=U)
+  tier('reh', U, reh_k, reh_h, (14, 5), reh_b, ((-2, 4), (2, 4), (-2, -7), (2, -7)), 10, None, None); tier('kitz', U, kitz_k, reh_h, (14, 5), reh_b, ((-2, 4), (2, 4), (-2, -7), (2, -7)), 10, None, None); PX('reh_h2', -22, -22, -22, 22, 22, 22, lambda b, v: reh_h(b, True), U=U)
   # Katze: t1 Fell, t2 Streifen
   def katze_k(b): rund(b, -3, 4, -7, 3, 10, 6, 't1'); [b(-3, 7, z, 3, 10, z + 1, 't2') or b(-2, 9, z, 2, 10, z + 1, 't2') for z in (-5, -2, 1)]; b(-2, 4, -4, 2, 5, 4, 'f4ece0'); b(-1, 5, 6, 1, 8, 7, 'f4ece0')
   def katze_h(b):

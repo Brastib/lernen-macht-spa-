@@ -1698,5 +1698,7 @@ const EN = {
   'Streubombe und Weihnachtsbombe sind deutlich stärker, die Upgrades der ersten Bombe viel günstiger.': 'The cluster bomb and Christmas bomb are much stronger, and upgrades for the first bomb are far cheaper.',
   'Kein Konto mehr': 'No more account',
   'Der Fortschritt wird automatisch auf dem Gerät gespeichert.': 'Progress is saved on the device automatically.',
+  'Die Stadt ist echter': 'The city is more real',
+  'Ampelkreuzungen mit Fußgängerampeln und Rot-Gelb, Zebrastreifen mit Schild, Taxis in Elfenbein. Fenster leuchten nur noch, wenn es dunkel wird.': 'Junctions with pedestrian lights and red-amber, crossings with signs, ivory taxis. Windows only glow once it gets dark.',
 };
 export const $t = translator(EN);

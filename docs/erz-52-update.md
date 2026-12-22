@@ -54,3 +54,8 @@
 - `js/erztiere.js` (`createTiere`): Weiden (`feld`, k = kuh/schaf/pferd; Handy ohne Pferde), Rehe auf der Lichtung `rotte`, Bauern/Gäste als betrieb-Akteure (role bauer/besuch), Katzen/Ratten auf dem Rasenstreifen (`ort`, `stadtFrei`), Falter an `blumen`. `schreck(x,z,r)` kommt aus cityAlarm.
 - Modelle: `tiere55()` in city_voxel.py; je Tier _k/_h/_b/_s und _f (alles in einem, für die Ferne). Maße in `ART` müssen dazu passen.
 - Neue Haltungen: putzt, lockt, hockt, giesst; Gegenstände p.eimer, p.buerste. Sprechblasenhöhe `p.bh`.
+
+### Realitäts-Check (22.12., 17:33) – gehört zu 5.6
+- Geprüft gegen Deutschland (1 Block ≈ 0,85 m): Rechtsverkehr, Lenkrad links, Geschosshöhe, Laternen, Bänke, Zäune, Kennzeichen, H-Schild, Warnbaken passten.
+- Geändert: Furt statt Zebra an Ampeln, Fußgängerampeln (`CITY.fgl`, Modelle fg_kopf/fg_ampel), Rot-Gelb, Schild 350 (`schild_fgu`) am Zebrastreifen, Taxi elfenbein ohne Schachbrett, Gardinen statt dauernd leuchtender Fenster, Kalb ohne Hörner/Euter, nur Kitze gepunktet, Rehe weiter draußen, Ratten eher nachts.
+- Bewusst nicht echt: Mine mitten in der Stadt, Herbstbäume neben Blumen und Schmetterlingen, zu kleine Windräder, langsame Autos (18–27 km/h).

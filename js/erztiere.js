@@ -39,7 +39,7 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
       quad(rx - 2.6, gy - 0.05, rz - 2.6, rx + 2.6, rz + 2.6, [150, 134, 84], 0.085); P.raufe = [rx, rz]; P.trog = [tx, tz]; P.stall = [sx, sz]; P.dinge = [[sx, sz, q ? 3 : 4.3, q ? 4.3 : 3], [tx, tz, q ? 0.7 : 1.3, q ? 1.3 : 0.7], [rx, rz, q ? 0.8 : 1.5, q ? 1.5 : 0.8]];
     };
     feld('kuh', -85, Math.round(D / 2) - 15, 24, 30, 'x+'); feld('schaf', Math.round(W / 2) - 13, -83, 27, 21, 'z+'); if (!MOBILE) feld('pferd', W + 60, -34, 27, 27, 'x-');
-    CITY.foot.push({ k: 'weide', x0: -84, x1: -62, z0: -72, z1: -52, y0: gy - 1, y1: gy + 2 }); rotte = { x: -73, z: -62, rx: 10, rz: 9 };   // Lichtung für die Rehe
+    CITY.foot.push({ k: 'weide', x0: -95, x1: -75.5, z0: -74, z1: -53, y0: gy - 1, y1: gy + 2 }); rotte = { x: -85.5, z: -63, rx: 7.5, rz: 9 };   // Lichtung für die Rehe
   }
 
   // ---------- Loslegen ----------
@@ -52,7 +52,7 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
       if (P.herde.length) for (let i = 0; i < (P.k === 'schaf' && !MOBILE ? 2 : 1); i++) { const m = P.herde[i], g = neu(P.k, m.x + 1, m.z + 1, { P, s: 0.58, mama: m, tint: m.tint }); P.herde.push(g); tiere.push(g); }
       pfleger(P, werk); gaeste(P, werk);
     }
-    if (rotte) { rotte.herde = []; for (let i = 0; i < (MOBILE ? 2 : 5); i++) { const g = neu('reh', rotte.x + rnd(-6, 6), rotte.z + rnd(-6, 6), { P: rotte, s: i === 4 ? 0.66 : rnd(0.92, 1.04), bock: i === 0 }); rotte.herde.push(g); tiere.push(g); } }
+    if (rotte) { rotte.herde = []; for (let i = 0; i < (MOBILE ? 2 : 5); i++) { const g = neu('reh', rotte.x + rnd(-6, 6), rotte.z + rnd(-6, 6), { P: rotte, s: i === 4 ? 0.66 : rnd(0.92, 1.04), bock: i === 0, gy: -0.1 }); rotte.herde.push(g); tiere.push(g); } }
     hart = CITY.foot.filter((f) => f.y0 < CITY.G + 0.5 && f.y1 > CITY.G + 0.25 && !/^(flower|tree|weg|basis|weide|dorf|kanal|baumscheibe|gully|deckel|cloud|bush)/.test(f.k));
     blumen = CITY.foot.filter((f) => f.k === 'flower' || f.k === 'planter').map((f) => [(f.x0 + f.x1) / 2, f.k === 'planter' ? 0.95 : 0.5, (f.z0 + f.z1) / 2]); for (const P of weiden) for (let i = 0; i < 5; i++) blumen.push([rnd(P.x0 + 2, P.x1 - 2), 0.6, rnd(P.z0 + 2, P.z1 - 2)]);
     for (let i = 0; i < (MOBILE ? 1 : 3); i++) { const q = ort(); if (q) katzen.push(neu('katze', q[0], q[1], { s: rnd(0.95, 1.1), gy: 0, st: 'sitzt', d: rnd(3, 9) })); }
@@ -139,7 +139,8 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
   function simStadt(dt) {
     const n = nacht(), L = leute(); const okS = (x, z) => stadtFrei(x, z, 0.12);
     for (const r of ratten) {
-      r.t += dt; r.d -= dt; if (r.weg > 0) { if ((r.weg -= dt) <= 0) { const q = ort(); if (q && !X.seen(q[0], CITY.G, q[1], 1)) { r.x = q[0]; r.z = q[1]; r.st = 'schnuppert'; r.d = 3; } else r.weg = 1; } continue; } if (r.maul) continue;
+      r.t += dt; r.d -= dt; if (r.weg > 0) { if ((r.weg -= dt) <= 0) { if (!n && Math.random() < 0.55) { r.weg = rnd(8, 16); continue; } const q = ort();   // Ratten kommen vor allem nachts heraus
+        if (q && !X.seen(q[0], CITY.G, q[1], 1)) { r.x = q[0]; r.z = q[1]; r.st = 'schnuppert'; r.d = 3; } else r.weg = 1; } continue; } if (r.maul) continue;
       const jaeger = katzen.find((k) => k.beute === r && k.st === 'jagt'), nah = L.find((p) => Math.hypot(p.x - r.x, p.z - r.z) < 1.9);
       if (nah && !(r.cd > R.time)) { r.cd = R.time + 9; nah.cd = 14; X.life.react(nah, 'jump', 1.1, r); if (Math.random() < 0.8) say(nah, pick(T.iih), 1, 2.4); r.d = 0; r.st = 'schnuppert'; r.eilig = 1; }
       if (r.st === 'huscht') { if (lauf(r, r.zx, r.zz, jaeger ? (r.flink ? 5.2 : 3.6) : r.eilig ? 4.2 : 2.6, dt, okS) || r.d < -5) { r.st = 'schnuppert'; r.d = jaeger ? 0.05 : rnd(1.5, 6); r.eilig = 0; } }
@@ -183,10 +184,11 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
   function einTier(D, g, nah, flach) {
     const { cityPart, m4 } = D, a = ART[g.k], s = g.s, S = Math.sin, lie = g.lie || 0, si = g.si || 0, du = g.duck || 0, renn = cl((g.v - a.v * 1.8) / 1.5), v = cl(g.v * (g.k === 'katze' ? 1.4 : 1.8)), t = g.t;
     const sink = lie * (a.bh - 0.1) + du * a.bh * 0.35, hop = renn * Math.abs(S(g.ph)) * a.bh * 0.28, M = m4.mul(m4.mul(m4.tr(g.x, CITY.G + g.gy + (g.k === 'katze' ? 0.1 : 0) + (hop - sink) * s, g.z), m4.ry(g.yaw)), m4.sc(s, s, s));
-    if (!nah) { cityPart(g.k + '_f', M, g.tint); return; }
+    const N = g.k === 'kuh' && g.mama ? 'kalb' : g.k === 'reh' && g.s < 0.8 ? 'kitz' : g.k;   // Jungtiere: ohne Hörner und Euter, Kitze gepunktet
+    if (!nah) { cityPart(N + '_f', M, g.tint); return; }
     const hz = a.b[2][1], K = m4.mul(M, m4.mul(m4.mul(m4.tr(0, a.bh, hz), m4.rx(renn * S(g.ph + 0.7) * 0.1 - si * 0.62)), m4.tr(0, -a.bh - si * a.bh * 0.55, -hz)));   // beim Sitzen kippt der Rumpf um die Hinterbeine
-    cityPart(g.k + '_k', K, g.tint);
-    const kau = g.fr > 0.5 && g.k !== 'katze' ? S(t * 7) * 0.03 : 0, fr = g.k === 'katze' ? g.fr * 0.5 : g.fr, ny = g.fr > 0.6 ? S(t * 0.9) * 0.22 : 0; cityPart(g.k + (g.bock ? '_h2' : '_h'), m4.mul(K, m4.mul(m4.mul(m4.tr(0, a.h[0], a.h[1]), m4.ry(g.kopf + ny)), m4.rx(fr * a.fr + kau + si * 0.6 + S(g.ph * 2) * 0.05 * v - renn * 0.12 + lie * 0.08 + (g.fr < 0.2 ? S(t * 1.1) * 0.03 : 0)))));
+    cityPart(N + '_k', K, g.tint);
+    const kau = g.fr > 0.5 && g.k !== 'katze' ? S(t * 7) * 0.03 : 0, fr = g.k === 'katze' ? g.fr * 0.5 : g.fr, ny = g.fr > 0.6 ? S(t * 0.9) * 0.22 : 0; cityPart(N + (g.bock ? '_h2' : '_h'), m4.mul(K, m4.mul(m4.mul(m4.tr(0, a.h[0], a.h[1]), m4.ry(g.kopf + ny)), m4.rx(fr * a.fr + kau + si * 0.6 + S(g.ph * 2) * 0.05 * v - renn * 0.12 + lie * 0.08 + (g.fr < 0.2 ? S(t * 1.1) * 0.03 : 0)))));
     if (a.s) cityPart(g.k + '_s', m4.mul(K, m4.mul(m4.mul(m4.tr(0, a.s[0], a.s[1]), m4.ry(g.k === 'katze' ? S(t * 1.6) * (0.35 + du * 0.5) : 0)), m4.mul(m4.rz(g.k === 'katze' ? 0 : S(t * 1.7 * g.dreh) * (0.12 + 0.4 * cl(S(t * 0.37) * 3))), m4.rx(renn * (g.k === 'katze' ? -0.2 : 0.8) + (g.k === 'katze' ? si * 0.9 : 0))))));
     for (let i = 0; i < 4; i++) { const [x, z] = a.b[i], vorn = i < 2, d = i === 0 || i === 3 ? 1 : -1, w = renn > 0.3 ? S(g.ph + (vorn ? 0 : 2.4) + (i % 2) * 0.5) * 0.85 : S(g.ph) * d * 0.5 * v, q = -lie * (vorn ? 1.45 : -1.45) + (si ? (vorn ? si * 0.62 : -si * 1.35) : 0) + (g.k === 'katze' && g.fr > 0.5 && i === 0 ? -1.5 * g.fr : 0) + (g.k === 'pferd' && g.st === 'steht' && i === 0 && S(t * 0.4) > 0.8 ? -0.35 + S(t * 9) * 0.2 : 0);
       cityPart(g.k + '_b', m4.mul(vorn || !si ? K : M, m4.mul(m4.mul(m4.tr(x, a.bh + lie * (0.1 - 0.02), z + (si && !vorn ? si * 0.05 : 0)), m4.rx(w + q)), du ? m4.sc(1, 1 - du * 0.35, 1) : m4.sc(1, 1, 1)))); }
