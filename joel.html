@@ -72,7 +72,7 @@ const $=s=>document.querySelector(s);
 const DE={'Play':'Spielen','Settings':'Einstellungen','Credits':'Mitwirkende','Back to the app':'Zurück zur App','Back':'Zurück','Menu':'Menü','Shop':'Shop','Regrow island':'Insel erneuern','All made by Claude':'Alles von Claude gemacht','Ideas by the game owner':'Ideen von Joel','Tap the island to drop a bomb. Drag to spin.':'Tippe auf die Insel, um eine Bombe abzuwerfen. Ziehen dreht.',
 'Reset all progress':'Fortschritt löschen','Tap again to erase':'Nochmal tippen zum Löschen','Progress erased':'Fortschritt gelöscht',
 'Screen shake':'Wackeln','Sound':'Ton','on':'an','off':'aus','Upgrades':'Upgrades','Bombs':'Bomben','Islands':'Inseln','upgrades':'– Upgrades','Maxed':'Voll','coins':'Münzen','In use':'Aktiv','Use':'Nehmen','ore':'Erz','Fresh island!':'Frische Insel!','Island cleared! Tap Regrow island.':'Insel leer! Tippe auf „Insel erneuern“.',
-'Bomb':'Bombe','Cluster bomb':'Streubombe','Acid bomb':'Säurebombe','Bouncing bomb':'Flummi-Bombe','Christmas bomb':'Weihnachtsbombe','Christmas':'Weihnachten',
+'Bomb':'Bombe','Cluster bomb':'Streubombe','Acid bomb':'Säurebombe','Comet':'Komet','Comet chunks':'Brocken um den Kometen','Shooting star':'Sternschnuppe','Hit the island with # comets and chunks':'Triff die Insel mit # Kometen und Brocken','Bouncing bomb':'Flummi-Bombe','Christmas bomb':'Weihnachtsbombe','Christmas':'Weihnachten',
 'Blast size':'Explosionsgröße','Shorter cooldown':'Schneller nachladen','Bombs held':'Bomben im Vorrat','More clusters':'Mehr Teilbomben','Additional bounces':'Mehr Sprünge','Additional presents':'Mehr Geschenke','Stronger clusters':'Stärkere Teilbomben','More acid':'Mehr Säure','Deeper acid':'Säure ätzt tiefer','Quests':'Quests','Finish a quest to unlock its golden skin.':'Schaffe eine Quest und du bekommst ihren goldenen Skin.','Buy the bomb first':'Erst die Bombe kaufen',
 'Done! Golden skin unlocked.':'Geschafft! Goldener Skin freigeschaltet.','Old school':'Alte Schule','Blast # blocks with the normal bomb':'Sprenge # Blöcke mit der normalen Bombe','Ore rain':'Erzregen','Dig up # ores with the cluster bomb':'Hole # Erze mit der Streubombe','Rubber fever':'Gummifieber','Make # bounces with the bouncing bomb':'Schaffe # Aufpraller mit der Flummi-Bombe','Alchemist':'Alchemist','Dissolve # blocks with acid':'Löse # Blöcke mit Säure auf','Santa\'s helper':'Weihnachtshelfer','Deliver # presents':'Liefere # Geschenke aus','Update: you got coins back:':'Update: Du bekommst Münzen zurück:',
 'Golden':'Goldene','skin unlocked!':'freigeschaltet!','Golden skin on':'Goldener Skin an','Golden skin off':'Goldener Skin aus','Cannot save here. Private mode?':'Speichern geht hier nicht. Privater Modus?'};
@@ -86,17 +86,19 @@ BOMBS[4]={n:'Cluster bomb',cap:4,r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast
 BOMBS[6]={n:'Bouncing bomb',cap:3,r:2.4,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
 BOMBS[7]={n:'Acid bomb',cap:3,r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
 BOMBS[8]={n:'Christmas bomb',cap:2,r:3.27,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
+BOMBS[9]={n:'Comet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:12000,up:{pow:260,fast:180,rocks:1500}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
 const ISLES=[{n:'Christmas',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const GROW=1.7,POW=.12,MINI=1.1,MINIUP=.07;   // Teilbomben der Streubombe: 1,1 bis 1,45
-const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7}];
+const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7},{k:'rocks',n:'Comet chunks',max:4,only:9}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
-QUESTS[0]={n:'Old school',d:'Blast # blocks with the normal bomb',max:50000};
-QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:12000};
-QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:7500};
-QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:150000};
-QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:3000};
+QUESTS[0]={n:'Old school',d:'Blast # blocks with the normal bomb',max:25000};
+QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:6000};
+QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:3750};
+QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:75000};
+QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:1500};
+QUESTS[9]={n:'Shooting star',d:'Hit the island with # comets and chunks',max:1000};
 const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
 const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
 
@@ -144,7 +146,7 @@ let S,real=null;
   }catch(e){}
   S=clean(d);
 }
-const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep'])u[k]=u[k]||0;return u};
+const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks'])u[k]=u[k]||0;return u};
 let saveOk=true;
 const save=()=>{try{S.t=Date.now();localStorage.setItem('blast',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note(T('Cannot save here. Private mode?'),6)}return false}};
 const radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW)),clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
@@ -204,7 +206,7 @@ let sleds=[],blocks=new Map(),list=[],bits=[],live=[],A={},lastDrop=0,dirty=fals
 const key=(x,y,z)=>x+','+y+','+z,half=(W-1)/2;
 
 function generate(){
-  blocks.clear();acidClear();sleds.forEach(q=>scene.remove(q.g,q.mark));sleds=[];if(trees)trees.forEach(t=>t.dead=false);live.forEach(b=>scene.remove(b.o));live=[];
+  blocks.clear();acidClear();cometClear();sleds.forEach(q=>scene.remove(q.g,q.mark));sleds=[];if(trees)trees.forEach(t=>t.dead=false);live.forEach(b=>scene.remove(b.o));live=[];
   for(let x=0;x<W;x++)for(let z=0;z<W;z++){
     
     
@@ -299,6 +301,7 @@ function drop(x,z){
   
   stock(S.bomb).n--;sfx(S.bomb==8?'bells':'drop');
   const i=S.bomb,gold=S.skin.includes(i);
+  if(i==9)return comet(x-half,z-half,top,gold);
   if(i==8)return santa(x-half,top-H/2+.5,z-half,gold);
   spawn(i,i==4?'cluster':i==6?'bounce':i==7?'acid':'bomb',radius(i),x-half,H/2+8,z-half,0,0,0,gold);
 }
@@ -398,6 +401,80 @@ function acidStep(dt){
   count(7,n);S.coins+=earned;if(earned)sfx('coin');
   if(!blocks.size||earned)note(!blocks.size?T('Island cleared! Tap Regrow island.'):'+'+earned+' '+T('coins'));
 }
+// ---------- Komet: kommt von hoch oben aus der Blickrichtung der Kamera und schlägt an der Markierung ein ----------
+let comets=[],stars=[];
+const rocks={};
+function cometClear(){for(const c of comets)scene.remove(c.o,c.mark);for(const q of stars)scene.remove(q.o);comets=[];stars=[]}
+function rock(gold,R){   // unrunder Brocken mit Rissen; beim goldenen Skin glüht in den Rissen Lava (nur Optik). Einmal gebaut, danach als Instanzen gezeichnet
+  const k=R+(gold?'g':'');
+  if(!rocks[k]){
+    const solid=[],hot=[],inside=(x,y,z)=>Math.sqrt(x*x+y*y+z*z)<=R+.15+(Math.sin(x*1.7)+Math.sin(y*2.1+1)+Math.sin(z*1.9+2))*.28;
+    for(let x=-R-1;x<=R+1;x++)for(let y=-R-1;y<=R+1;y++)for(let z=-R-1;z<=R+1;z++){
+      if(!inside(x,y,z)||[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].every(q=>inside(x+q[0],y+q[1],z+q[2])))continue;
+      const crack=R>2?Math.abs(x*.8+z*.55+Math.sin(y*1.3)*1.3)<.5||(Math.abs(y+.6*x-Math.sin(z*1.1)*1.4)<.45&&z*x>-4):!gold&&Math.abs(x+Math.sin(y*2))<.4;
+      const n=((x*7+y*13+z*5)%4+4)%4;
+      if(crack)(gold?hot:solid).push([x,y,z,gold?(n%2?0xff3d00:0xff8a1a):0x120d0b]);
+      else solid.push([x,y,z,gold?[0xffc61a,0xffd84a,0xffb300,0xe09a00][n]:[0x93816f,0xa08d7c,0x877562,0x7b6a5a][n]]);
+    }
+    rocks[k]=[[solid,THREE.MeshLambertMaterial],[hot,THREE.MeshBasicMaterial]].filter(q=>q[0].length).map(([at,Mat])=>{
+      const o=new THREE.InstancedMesh(box,new Mat({color:0xffffff}),at.length);at.forEach(([x,y,z,c],i)=>{o.setMatrixAt(i,m.makeTranslation(x,y,z));o.setColorAt(i,new THREE.Color(c))});return o;
+    });
+  }
+  const g=new THREE.Group();
+  for(const q of rocks[k]){const o=new THREE.InstancedMesh(box,q.material,q.count);o.instanceMatrix=q.instanceMatrix;o.instanceColor=q.instanceColor;o.frustumCulled=false;g.add(o)}
+  g.scale.setScalar(.3);scene.add(g);return g;
+}
+function comet(x,z,top,gold){
+  const h=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),r=radius(9),y=top-H/2+.85;   // h zeigt zur Kamera: von dort kommt er
+  const mark=new THREE.Group(),c=gold?0xffc61a:0xff3b1f;
+  for(let i=0;i<16;i++){const a=i/16*6.2832;part(mark,Math.cos(a)*1.9,0,Math.sin(a)*1.9,.55,.1,.55,i%2?(gold?0xb36b00:0x7d0f0f):c,true)}
+  for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])part(mark,i*.85,0,j*.85,i?.9:.25,.1,j?.9:.25,c,true);
+  part(mark,0,0,0,.35,.1,.35,gold?0xb36b00:0x7d0f0f,true);mark.position.set(x,top-H/2+.6,z);scene.add(mark);
+  const to=new THREE.Vector3(x,y,z),from=to.clone().addScaledVector(h,30);from.y=H/2+42;
+  comets.push({o:rock(gold,5),mark,from,to,off:new THREE.Vector3(),t:0,dur:1.5,r,gold,main:true});
+  const n=U(9).rocks,turn=Math.random()*6.283,clampI=v=>Math.max(-half,Math.min(half,v));
+  for(let i=0;i<n;i++){   // Brocken fliegen dicht um den Kometen und schlagen am Rand seines Kraters ein
+    const a=turn+i/n*6.2832,q=new THREE.Vector3(clampI(x+Math.cos(a)*r*1.05),y,clampI(z+Math.sin(a)*r*1.05));
+    comets.push({o:rock(gold,2),mark:new THREE.Group(),from:from.clone().add(new THREE.Vector3(Math.cos(a)*2.6,Math.sin(a*2)*1.2,Math.sin(a)*2.6)),to:q,off:new THREE.Vector3(),t:0,dur:1.56+i*.07,r:r*.63,gold,main:false});   // 0,63 = dritte Wurzel aus 1/4
+  }
+  sfx('comet');
+}
+function cometStep(dt){
+  comets=comets.filter(c=>{
+    c.t+=dt/c.dur;const p=c.o.position;
+    if(c.t<1){
+      p.lerpVectors(c.from,c.to,c.t*(.55+.45*c.t));c.o.rotation.x+=dt*2.2;c.o.rotation.y+=dt*3;
+      if(c.main){const q=1+Math.sin(c.t*30)*.09;c.mark.scale.set(q,1,q);c.mark.rotation.y+=dt*1.5}
+      const back=c.from.clone().sub(c.to).normalize(),pal=c.gold?[0xffffff,0xffe566,0xffc61a,0xe09a00]:[0xfff2b0,0xffd21f,0xff7a00,0xd93b3b];
+      for(let i=0,n=c.main?3:Math.random()<.5?1:0;i<n;i++){
+        const w=c.main?1.3:.5,b=spark(p.x+back.x*w+(Math.random()-.5)*w*1.4,p.y+back.y*w+(Math.random()-.5)*w*1.4,p.z+back.z*w+(Math.random()-.5)*w*1.4,pal[rnd(4)],c.main?.95:.4,0,c.main?.55:.35,true);
+        if(b){b.still=true;b.v.copy(back).multiplyScalar(5)}
+      }
+      return true;
+    }
+    scene.remove(c.o,c.mark);
+    const y=floorAt(c.to.x,c.to.z,99);p.copy(c.to);p.y=y<0?-H/2+.35:y-H/2+.85;
+    explode(p,c.r,c.gold,9);count(9,1);
+    if(c.main){
+      sfx('impact');if(!S.calm)shake=1;
+      for(let i=0;i<40;i++){const a=i/40*6.2832,b=spark(p.x+Math.cos(a)*1.5,p.y+.5,p.z+Math.sin(a)*1.5,c.gold?(i%2?0xffe566:0xffc61a):(i%2?0xffb14a:0xe8e0d8),.8,0,.6,true);if(b){b.still=true;b.v.set(Math.cos(a)*15,.6,Math.sin(a)*15)}}   // Druckwelle
+      if(c.gold)for(let i=0;i<3;i++)star(p.x+[-3.4,3.2,.2][i],p.y+[4.2,5,7.6][i],p.z+[1.2,-1,.4][i],i*.16,[2.6,3,3.6][i]);
+    }
+    return false;
+  });
+  stars=stars.filter(q=>{
+    q.t+=dt;const a=(q.t-q.wait)/.75;if(a>=1){scene.remove(q.o);return false}
+    q.o.visible=a>0;if(a>0){q.o.scale.setScalar(q.size*Math.sin(Math.min(1,a)*3.1416)**.8+.001);q.o.quaternion.copy(cam.quaternion);q.o.rotateZ(a*.5)}
+    return true;
+  });
+}
+function star(x,y,z,wait,size){   // großer Glitzerstern: wächst kurz, leuchtet auf, verschwindet
+  const o=new THREE.Group();
+  for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])for(let n=1;n<5;n++){const w=.3-n*.055;part(o,i*n*.22,j*n*.22,0,i?.22:w,j?.22:w,.06,n<3?0xffffff:0xffe566,true)}
+  for(const [i,j] of [[1,1],[-1,1],[1,-1],[-1,-1]])part(o,i*.2,j*.2,0,.16,.16,.06,0xffe566,true);
+  part(o,0,0,.01,.34,.34,.08,0xffffff,true);
+  o.position.set(x,y,z);o.visible=false;scene.add(o);stars.push({o,t:0,wait,size});
+}
 function part(g,x,y,z,w,h,d,c,glow){const o=cube(1,c,glow,g);o.position.set(x,y,z);o.scale.set(w,h,d)}
 const GIFTR=2.6;   // Abstand der äußeren drei Geschenke vom mittleren
 function santa(x,y,z,gold){
@@ -484,6 +561,8 @@ function sfx(k){
     if(k=='drop')tone(700,.18,'square',.05,0,220);
     if(k=='boing'){if(ac.currentTime-lastBoom<.05)return;lastBoom=ac.currentTime;tone(170,.24,'sine',.28,0,560);noise(.16,.2,700)}
     if(k=='acid'&&ac.currentTime-lastHiss>.2){lastHiss=ac.currentTime;noise(.9,.13,5200)}
+    if(k=='comet'){noise(1.5,.16,1500);tone(900,1.4,'sawtooth',.025,0,120)}
+    if(k=='impact'){noise(1.1,.6,420);tone(70,.9,'sine',.4,0,22)}
     if(k=='click')tone(520,.05,'square',.04);
     if(k=='coin'){tone(988,.08,'square',.05,.08);tone(1319,.18,'square',.05,.16)}
     if(k=='bells'&&ac.currentTime>=bellEnd){bellEnd=ac.currentTime+1.45;for(let i=0;i<10;i++){tone(2100,.09,'triangle',.06,i*.15);tone(2650,.09,'triangle',.04,i*.15)}}
@@ -504,6 +583,12 @@ function pic(i,gold){
   return icon(i+(gold?'g':''),R=>{
     const c=gold?(i==7?'#f0a000':'#ffc61a'):'#17171b',f=gold?'#e02a2a':'#c9a26b';
     if(i==8){const k=gold?'#ffc61a':'#d92b2b',t=gold?'#d7dde3':'#2aa84a';R(2,6,9,7,k);R(6,6,1,7,t);R(2,9,9,1,t);R(4,4,2,2,t);R(7,4,2,2,t);return}
+    if(i==9){   // Komet: rissiger Brocken unten links, Schweif nach oben rechts
+      const a=gold?'#ffc61a':'#7a6a5e',d=gold?'#d99500':'#4e423a',l=gold?'#ffe57a':'#a39184',k=gold?'#ff4a12':'#1d1714',h=gold?'#fff0a8':'#ffd21f',o=gold?'#ffc61a':'#ff7a00';
+      for(let n=0;n<6;n++){R(6+n,6-n,2,2,o);R(7+n,6-n,1,1,h)}for(let n=0;n<4;n++){R(4+n,4-n,1,1,o);R(9+n,9-n,1,1,o)}
+      R(2,7,7,5,a);R(3,6,5,7,a);R(2,10,1,2,d);R(3,12,5,1,d);R(8,8,1,4,d);R(3,7,2,1,l);R(3,8,1,1,l);
+      R(5,6,1,2,k);R(6,8,1,1,k);R(5,9,1,2,k);R(4,10,1,1,k);R(7,9,1,1,k);R(6,11,1,1,k);return;
+    }
     if(i==6){const q=gold?['#ffc61a','#ffe57a','#ffb300','#fff0a8']:['#ff3f8e','#ffd21f','#2fd0ff','#6be04a'];R(6,3,1,1,'#999');R(7,2,1,1,f);R(8,1,1,1,'#ff8a00');for(let y=0;y<9;y++)for(let x=0;x<9;x++)if((x-4)**2+(y-4)**2<=18)R(x+2,y+4,1,1,q[Math.floor((x+y*1.6+(y>4?2:0))/3)%4]);R(4,6,2,1,'#fff');R(4,7,1,1,'#fff');return}
     R(3,5,7,5,c);R(4,4,5,7,c);R(4,5,1,1,'#fff');R(6,3,1,1,'#999');R(7,2,1,1,f);R(8,1,1,1,'#ff8a00');
     if(i==4){R(1,9,2,2,c);R(10,9,2,2,c);R(10,3,2,2,c);}
@@ -552,7 +637,7 @@ function shop(){
     const b=document.createElement('button');b.textContent=T(n);b.className=i==tab?'on':'';
     b.onclick=()=>{tab=i;shop()};$('nav').appendChild(b);
   });
-  if(tab==0)$('.list').insertAdjacentHTML('beforeend',`<div class="head"><i class="ic">${pic(S.bomb)}</i>${T(BOMBS[S.bomb].n)} ${T('upgrades')}</div>`),UPS.filter(u=>(u.only==null||u.only==S.bomb)&&u.not!=S.bomb).forEach(u=>{
+  if(tab==0)$('.list').insertAdjacentHTML('beforeend',`<div class="head"><i class="ic">${pic(S.bomb)}</i>${T(BOMBS[S.bomb].n)} ${T('upgrades')}</div>`),UPS.filter(u=>(u.only==null||u.only==S.bomb)&&u.not!=S.bomb&&maxOf(u,S.bomb)>0).forEach(u=>{
     const L=U(S.bomb),l=L[u.k]||0,top=maxOf(u,S.bomb),max=l>=top,c=price(S.bomb,u.k,l);
     row(T(u.n)+' '+l+'/'+top,max?T('Maxed'):c.toLocaleString(german?'de':'en')+' '+T('coins'),false,max||S.coins<c,()=>{if(buy(c)){const v=stock(S.bomb);L[u.k]=l+1;if(u.k=='hold')v.n=Math.min(v.n+1,1+L.hold)}});
   });
@@ -627,7 +712,7 @@ function step(dt){
     scene.remove(b.o);return false;
   });
   live=kept.concat(live);
-  acidStep(dt);
+  acidStep(dt);cometStep(dt);
   if(dirty){dirty=false;draw();save();if(!held)shop()}
   for(const i of S.bombs){const s=stock(i);if(s.n<1+U(i).hold){s.c+=dt;if(s.c>=wait(i)){s.n++;s.c=0}}else s.c=0}
   const L=U(S.bomb),ammo=stock(S.bomb).n,charge=stock(S.bomb).c,cd=wait(S.bomb),cap=1+L.hold;
