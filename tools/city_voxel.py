@@ -943,7 +943,8 @@ def imbiss(name, kind):   # Burger, Pommes, Apotheke: ein Raum, große Scheibe, 
   if kind != 'drug':
     cc = '8c2f28' if kind == 'burger' else 'd9402f'; v.box(-1.75, .25, -5.75, 4.5, 1.375, -5, cc); v.box(-1.875, 1.375, -5.875, 4.625, 1.5, -4.875, 'f4f1ea'); [v.box(-1.625 + k * .75, .5, -5, -1.125 + k * .75, 1.125, -4.9375 + .0625, 'ffd84a' if kind == 'fries' else 'f4c04a') for k in range(8)]
     person_kasse(v, -1, -5.7); person_kasse(v, 2.5, -5.7)
-    for i in range(3): x = -1.5 + i * 2; v.box(x, 2.125, -8.125, x + 1.75, 3.25, -8.0, '23262c'); v.box(x + .125, 2.25, -8.0, x + 1.625, 3.125, -7.9375 + .0625, 'e:' + ('ffe6a0', 'ffd0b0', 'fff0c0')[i]); v.box(x + .25, 2.75, -7.875, x + .75, 3, -7.8125 + .0625, 'd9402f'); v.box(x + 1, 2.375, -7.875, x + 1.5, 2.5, -7.8125 + .0625, '6a3a24')   # Leuchttafeln
+    for i in range(3): x = -1.5 + i * 2; v.box(x, 2.125, -8.125, x + 1.75, 3.25, -8.0, '23262c');
+    for i in range(3 if kind != 'burger' else 0): x = -1.5 + i * 2; v.box(x + .125, 2.25, -8.0, x + 1.625, 3.125, -7.9375 + .0625, 'e:' + ('ffe6a0', 'ffd0b0', 'fff0c0')[i]); v.box(x + .25, 2.75, -7.875, x + .75, 3, -7.8125 + .0625, 'd9402f'); v.box(x + 1, 2.375, -7.875, x + 1.5, 2.5, -7.8125 + .0625, '6a3a24')   # Leuchttafeln (Burger: Bild img/erz/burgertafel.webp, tafelDraw)
     v.box(-1.5, .25, -8.125, 4.5, 1.25, -7.25, 'c4c9ce'); v.box(-1.5, 1.25, -8.125, 4.5, 1.375, -7.25, 'e4e7ea')
     if kind == 'fries':   # Fritteusen mit Körben
       for i in range(3): x = -1.25 + i * 1.5; v.box(x, 1.25, -8, x + 1, 1.4375 + .0625, -7.375, '8d949c'); v.box(x + .125, 1.375, -7.875, x + .875, 1.5625 + .0625, -7.5, 'f0b429'); v.box(x + .375, 1.625, -7.375, x + .5, 1.75, -7.0, '3a4049')
@@ -981,7 +982,7 @@ def imbiss(name, kind):   # Burger, Pommes, Apotheke: ein Raum, große Scheibe, 
       for j in range(3): hh = rs.choice([2.75, 3.25, 3.5, 3.75, 4]); d.box(cx - 1.5 + i * .5, H + .5, cz - .75 + j * .5, cx - 1.25 + i * .5, H + hh, cz - .5 + j * .5, 'ffd95a' if (i + j) % 2 else 'f5c23c')
     for k in range(9): w = 1.25 + k * .05; d.box(cx - w, H + k * .25, cz - 1, cx + w, H + .25 + k * .25, cz + 1, None if k > 7 else 'e03a2c')
   else: d.box(cx - .5, H, cz - .25, cx + .5, H + 3.5, cz + .25, 'e:4fe06a'); d.box(cx - 1.75, H + 1.25, cz - .25, cx + 1.75, H + 2.25, cz + .25, 'e:4fe06a')
-  DOORX[0] = -3.5; put(name + '_d', d, dachlampen((-3.5, .25, 3.25), (-2.25, -6), h), text(sg, 1.5, h + .15, .25, 'e:fff6d8', mul(c1, .55)), bottom=True); DOORS[name] = -3.5; tuer('tuer_' + kind, 1.75, c1 if kind != 'fries' else 'd9402f')
+  DOORX[0] = -3.5; put(name + '_d', d, dachlampen((-3.5, .25, 3.25), (-2.25,) if kind == 'burger' else (-2.25, -6), h), text(sg, 1.5, h + .15, .25, 'e:fff6d8', mul(c1, .55)), bottom=True); DOORS[name] = -3.5; tuer('tuer_' + kind, 1.75, c1 if kind != 'fries' else 'd9402f')
 def cafe_neu():
   W, D, h = 11, 8.5, 3.5; wall, inn, fl = 'e0a860', 'f0dfc0', '8a5a38'; v, f = raum('b_cafe', W, D, h, wall, inn, fl, 3.75, -4.75, 2.25, 'f2e4c4', dw=1.5); glanz(f, -4.75, 2.25); f.box(-W / 2, .25, 0, W / 2, .75, .0625 + .0625, '6a4630')
   v.box(-4.5, .25, -5.75, 1.75, 1.25, -5, '6a4630'); v.box(-4.625, 1.25, -5.875, 1.875, 1.375, -4.875, 'd9c08a'); v.box(-4.25, 1.375, -5.625, -1.5, 2, -5.0, 'dfeaf0'); v.box(-4.125, 1.5, -5.5, -1.625, 1.9375 + .0625, -4.99, None)

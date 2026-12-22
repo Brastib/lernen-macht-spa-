@@ -3288,7 +3288,7 @@ precision mediump float; void main(){}`);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
     meshQDraw(fc, fogR);
-    skyDraw(); glowDraw(fogR);
+    tafelDraw(fc, fogR); skyDraw(); glowDraw(fogR);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -3337,6 +3337,12 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
  if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh)*uLC.r, rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
+  const VS_TAF = `#version 300 es
+uniform mat4 uVP; uniform mat4 uM; out vec2 vT; out vec3 vW;
+void main(){ vT=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec4 w=uM*vec4(-1.4375+float(gl_InstanceID)*2.+vT.x*1.625,2.1875+vT.y*1.,-7.97,1.); vW=w.xyz; gl_Position=uVP*w; }`;
+  const FS_TAF = `#version 300 es
+precision highp float; in vec2 vT; in vec3 vW; uniform sampler2D uT; uniform vec3 uEye; uniform vec3 uFog; uniform vec2 uFogR; out vec4 o;
+void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(texture(uT,vT).rgb*1.08,uFog,f*f*.6),1.); }`;
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
   const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null };
   let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
@@ -3902,6 +3908,20 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferData(gl.ARRAY_BUFFER, GLW.d.byteLength, gl.DYNAMIC_DRAW);
   [[0, 3, 0], [1, 4, 3], [2, 4, 7]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, GSTRIDE * 4, o * 4); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null);
   const glow = (x, y, z, sx, sz, yaw, kind, c, i) => { if (GLW.n < GLW.max) GLW.d.set([x, y, z, sx, sz, yaw, kind, c[0], c[1], c[2], i], GLW.n++ * GSTRIDE); };
+  // Leuchttafeln im Burger-Laden: echtes Bild auf drei Flächen über der Theke
+  const TAF = { p: null, tex: null, ok: false, vao: gl.createVertexArray() };
+  function tafelLoad() {
+    TAF.tex = gl.createTexture(); const im = new Image(); im.onload = () => {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TAF.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [['MIN_FILTER', 'LINEAR_MIPMAP_LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v]); gl.bindTexture(gl.TEXTURE_2D, null); TAF.ok = true;
+    }; im.src = 'img/erz/burgertafel.webp';
+  }
+  function tafelDraw(fc, fogR) {
+    const r = CITY.ok && CITY.st && !ISLE && CITY.rooms.b_burger; if (!r || !seen(r.x, CITY.G + 3, r.z, 14)) return;
+    if (!TAF.tex) { TAF.p = prog(gl, VS_TAF, FS_TAF); tafelLoad(); } if (!TAF.ok) return;
+    const u = TAF.p.u; gl.useProgram(TAF.p.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniformMatrix4fv(u.uM, false, m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw))); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TAF.tex); gl.uniform1i(u.uT, 0); gl.bindVertexArray(TAF.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
+  }
   function glowDraw(fogR) {
     if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
