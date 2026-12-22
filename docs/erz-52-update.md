@@ -35,3 +35,10 @@
 - `js/erzbaustelle.js`: Kran (kran_mast/arm/katze/seil/haken), Haus rohbau_0…9, Stand in `S.bau`; echter Schatten über shadowPass.
 - Greiftrupp `greif` in erzsturz.js (`pruegel`, `umstell`, Staubwolke G.wolke), nur in der Diktatur-Phase; nicht im Update-Text.
 - Gangbild in drawPerson: Standbein bleibt am Boden (dy aus Beinwinkeln), weiches Tempo p.vs, Oberkörperdrehung `dreh`. Prüfwerkzeug: test/pose.py (nicht im Repo).
+
+## 5.4 (22.12.2026, 12:02)
+- Bug aus 5.3: `p.lat` fehlte bei Passanten → NaN in der Kopfdrehung → kein Kopf. Neue Felder in drawPerson immer auch bei `makePed`, `newLook`-Figuren und CITY.walk prüfen (test/nan.py).
+- `alltag.bewegung(dt)`: p.vm/p.phv/p.yv aus der sichtbaren Bewegung; drawPerson benutzt nur diese. `trennen` schiebt Gehende nur seitlich.
+- Trupps: `aufSpur` (fester Abstand auf der Spur des Anführers).
+- Gespräche: js/erzgespraech.js (Texte), `rede`/`redeSim`/`thema` in erzstadt.js, Haltungen talkfrag/talkruf/hoert/lacht/winkt, p.rd = Rolle im Gespräch.
+- Aufstehen/Hinsetzen: A.sitz und p.sz in drawPerson. Besucher: `visHol` holt jemanden sofort an die Theke.

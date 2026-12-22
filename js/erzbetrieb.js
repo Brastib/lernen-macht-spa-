@@ -195,7 +195,8 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function postHook(c, dt) {
     const v = c.post; v.cd -= dt; if (c.T) return 99;
     if (v.e !== c.e) { v.e = c.e; v.t = null; if (v.cd <= 0 && CITY.drops.length) { const l = CITY.drops.filter((q) => q.e === c.e && q.d > c.d + 9 && !CITY.stops.some((s) => s.e === c.e && Math.abs(s.d - q.d) < 11)); if (l.length) v.t = pick(l); } }
-    if (!v.t) { c.geparkt = false; return 99; } const d = v.t.d - c.d; if (d < 9) c.geparkt = true; c.sperr = !!(v.p && v.p.lade && !v.p.dead); if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
+    if (!v.t) { c.geparkt = false; return 99; } const d = v.t.d - c.d; if (!c.geparkt && d < 14 && d > 0.5) { const q = c.e.cars.find((q) => q !== c && q.geparkt && q.d > c.d && q.d < v.t.d + q.hl + c.hl + 1); if (q) return Math.max(0, q.d - q.hl - c.hl - 1.4 - c.d); }   // Platz besetzt: dahinter warten, nicht hineinfahren
+    if (d < 9) c.geparkt = true; c.sperr = !!(v.p && v.p.lade && !v.p.dead); if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
     if (!v.busy) { v.busy = true; c.hl0 = c.hl0 || c.hl; c.hl = c.hl0 + 1.6; const t = v.t, look = post(), L = c.hl0, tz = L - 1.05, W2 = CITY.idx[c.k].b[3] + 0.55; v.p = actor({ ...look, hat: 'p_muetze_post', hair: null, role: 'bote', sp: 1.9, lade: true }, function* (p) {
       const at = (x, z) => world(c, x, z), door = function* (k, z, s = 0.6) { const a = v[k] || 0; let q = 0; while (q < s) { q += yield; v[k] = a + (z - a) * Math.min(1, q / s); } };
       p.hid = true; [p.x, p.z] = at(0.5, tz); yield* wait(p, 0.4); yield* door('tv', 1); v.out = true; p.hid = false; p.yaw = c.yaw + Math.PI / 2; p.gy = 0.5; yield* path(p, [at(W2 + 0.15, tz)], 1.2);   // aussteigen

@@ -1778,13 +1778,13 @@ def kleidung52():
   # Megafon: Trichter rund, Griff, Riemen; Mundstück bei z = 0, zeigt nach +z
   def mega(b, v):
     for z in range(0, 30):
-      r_ = 1.6 if z < 3 else 2.4 if z < 12 else 2.4 + (z - 12) * .42 if z < 24 else 7.6
+      zq = z // 3 * 3; r_ = 1.6 if z < 3 else 2.4 if z < 12 else 2.8 + (zq - 12) * .42 if z < 24 else 7.6   # Trichter in ruhigen Stufen statt vieler kleiner Zacken
       for x in range(-9, 9):
         for y in range(-9, 9):
-          q = math.hypot(x + .5, y + .5)
-          if q < r_ and (z < 20 or q > r_ - 1.5): b(x, y, z, x + 1, y + 1, z + 1, '1c1f24' if z < 3 else 'c2382c' if z >= 27 or z in (12, 13) else 'f2efe8' if q > r_ - 1.2 else '15171a')
+          q = math.hypot(x // 2 * 2 + 1, y // 2 * 2 + 1) if z >= 12 else math.hypot(x + .5, y + .5)
+          if q < r_ and (z < 20 or q > r_ - 2.2): b(x, y, z, x + 1, y + 1, z + 1, '1c1f24' if z < 3 else 'c2382c' if z >= 27 or z in (12, 13) else 'f2efe8' if q > r_ - 2.2 else '15171a')
     b(-3, -4, 4, 3, 3, 11, '2c3138'); b(-1, -11, 6, 1, -3, 9, '1c1f24'); b(-1, -7, 9, 1, -5, 10, 'c2382c'); b(-2, 3, 5, 2, 4, 9, '39414a'); b(-1, 4, 6, 0, 5, 7, 'e:ff5a4a'); b(1, 4, 6, 2, 5, 7, 'e:7dff9a')
-    for i in range(6): b(-2 + (i % 2) * 3, -12 + i, 3 - i // 3, -1 + (i % 2) * 3, -11 + i, 4 - i // 3, '1c1f24')
+    b(-2, -12, 6, 2, -11, 7, '1c1f24'); b(-2, -12, 6, -1, -4, 7, '1c1f24'); b(1, -12, 6, 2, -4, 7, '1c1f24')   # Trageriemen aus einem Stück
   PX('p_megafon', -9, -12, 0, 9, 9, 30, mega, U=1 / 34)
   def schall(b, v):
     for x in range(-12, 12):

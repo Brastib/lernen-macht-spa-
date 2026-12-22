@@ -2,6 +2,7 @@
 // und die Ämter (Bauamt, Finanzamt). Zeichnen passiert in erzbomber.js (drawPerson liest p.pose / p.tilt / p.look).
 import { $t } from './erzlang.js';
 import { stepRoads } from './erzstrassen.js';
+import { GESPRAECH } from './erzgespraech.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -27,7 +28,7 @@ const TX = {
 };
 
 const trAll = (o) => (typeof o === 'string' ? $t(o) : Array.isArray(o) ? o.map(trAll) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, trAll(v)])));
-const T = trAll(TX);
+const T = trAll(TX), GT = trAll(GESPRAECH);
 
 // ---------- Stadtleben ----------
 // X: { CITY, R, MOBILE, size(), ringLen, ringPos, ringS, newLook, project, eye(), layer, h, talk() }
@@ -51,10 +52,35 @@ export function createLife(X) {
   }
 
   const topic = (base = T.chat) => { const m = X.mood ? X.mood().filter((k) => T.mood[k]) : []; return m.length && Math.random() < 0.55 ? pick(T.mood[pick(m)]) : pick(base); };
+  // ---- Gespräche (5.4): Begrüßen, abwechselnd reden, zuhören, nicken, lachen, weitergehen ----
+  let reden = [], folgeN = GT.folge.map(() => 0);
+  const zuletzt = [], frisch = (l) => { const f = l.filter((e) => !zuletzt.includes(e[0])), e = pick(f.length ? f : l); zuletzt.push(e[0]); if (zuletzt.length > 26) zuletzt.shift(); return e; };
+  function thema(p, q, ort) {
+    const m = X.mood ? X.mood() : [], b = CITY.bau && CITY.poi.site && CITY.poi.site[0], naheBau = b && Math.hypot(p.x - b.pts[0][0], p.z - b.pts[0][1]) < 26, r = Math.random();
+    if (X.trupps && X.trupps().some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 16) && r < 0.8) return frisch(GT.leise);
+    if (ort === 'bank') return r < 0.5 ? frisch(GT.bank) : r < 0.75 ? topic(T.bank) : frisch(GT.alltag);
+    if ((p.dog || q.dog) && r < 0.5) return p.dog ? frisch(GT.hund) && [null, ...frisch(GT.hund)] : frisch(GT.hund);
+    if (p.role === 'old' && r < 0.6) return frisch(GT.alt); if (naheBau && r < 0.5) return frisch(GT.baustelle); if (m.includes('nacht') && r < 0.5) return frisch(GT.nacht);
+    if (r < 0.28) { const k = Math.floor(Math.random() * GT.folge.length), e = GT.folge[k][folgeN[k] % GT.folge[k].length]; folgeN[k]++; return e; }   // Geschichte in Teilen
+    return r < 0.72 ? frisch(GT.alltag) : topic();
+  }
+  function rede(a, b, l, o = {}) { if (reden.length >= (MOBILE ? 2 : 4) || !l) return false; if (l[0] === null) { l = l.slice(1); [a, b] = [b, a]; } const g = { a, b, l, i: -1, t: 0, d: o.gruss ? 0.9 : 0.4, o, wer: null }; a.rd = { k: o.gruss ? 'winkt' : 'hoert', g }; b.rd = { k: 'hoert', g }; reden.push(g); return true; }
+  function redeEnde(g) { for (const p of [g.a, g.b]) if (p.rd && p.rd.g === g) p.rd = null; g.aus = true; }
+  function redeSim(dt) {
+    for (const g of reden) {
+      const { a, b, o } = g; g.t += dt; if ([a, b].some((p) => p.hid || p.re || p.pre || p.fest) || Math.hypot(a.x - b.x, a.z - b.z) > 4.5 || (o.gut && !o.gut())) { redeEnde(g); continue; }
+      if (g.t < g.d) continue; g.t = 0; g.i++; const letzte = g.i === g.l.length - 1;
+      if (g.i > g.l.length) { redeEnde(g); continue; }
+      if (g.i === g.l.length) { const w = Math.random(), k = w < 0.5 ? 'lacht' : o.gruss ? 'winkt' : 'hoert'; a.rd.k = b.rd.k = k; g.d = k === 'lacht' ? 1.5 : 0.9; continue; }   // zum Schluss lachen oder winken
+      const s = g.i % 2 ? b : a, h = g.i % 2 ? a : b, t = g.l[g.i], dur = 1.25 + t.length * 0.047; s.rd.k = /\?$/.test(t) ? 'frag' : /!$/.test(t) ? 'ruf' : 'sagt'; h.rd.k = 'hoert'; say(s, t, o.prio || 0, dur); g.d = dur + (letzte ? 0.2 : 0.3 + Math.random() * 0.45);
+    }
+    reden = reden.filter((g) => !g.aus);
+  }
+  const RPOSE = { winkt: 'winkt', sagt: 'talk', frag: 'talkfrag', ruf: 'talkruf', hoert: 'hoert', lacht: 'lacht' };
   // ---- Figuren ----
   const WORKER = { body: 'p_torso_broad', hair: null, hat: 'p_helm', acc: ['p_weste'], bag: false, w: 1.06 };
   function makePed(role, i) {
-    const p = X.newLook(); Object.assign(p, { role, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
+    const p = X.newLook(); Object.assign(p, { role, lat: 0.2 + Math.random() * 0.5, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
     p.gait = role === 'old' ? 0.6 : role === 'jog' ? 1.05 : 0.75 + Math.random() * 0.5; p.subT = 4 + Math.random() * 25; if (role === 'std') p.sp = 0.95 + Math.random() * 0.95;   // jeder geht anders
     if (role === 'work') { Object.assign(p, WORKER); p.temp = 2; p.tint[0] = [0.35, 0.42, 0.55]; const s = CITY.poi.site; if (s.length) p.s = s[0].s + (i % 3 - 1) * 3; }
     if (role === 'jog') { p.sp = 3.1; if (i % 2) p.o = 1004 + i % 4; p.bag = false; p.acc = []; p.temp = 2; }
@@ -169,17 +195,13 @@ export function createLife(X) {
       else if (p.st === 'ring' && !p.dog && (p.role === 'std' || p.role === 'block' || p.role === 'gaff')) { p.sub = pick(['tel', 'tel2', 'trinken']); p.subT = 7 + Math.random() * 10; } else p.subT = 10;
     }
     if (p.act === 'sit' && p.poi && p.poi.mate) {   // Bankgespräch: reden, antworten, schweigen
-      const q = p.poi.mate.by, on = q && q.act === 'sit' && !q.up && !p.up && p.t > 1.5 && q.t > 1.5, c = p.poi.cv;
-      if (on && !c && p.poi === p.poi.mate.mate && p.s < q.s) p.poi.cv = { t: -1 - Math.random() * 3, l: topic(T.bank), n: 0 };
-      else if (c && !on) p.poi.cv = null;
-      else if (c) { c.t += dt; if (c.n === 0 && c.t > 0) { c.n = 1; p.sub = 'talk'; p.subT = 2.6; say(p, c.l[0], 0, 2.6); } else if (c.n === 1 && c.t > 2.9) { c.n = 2; q.sub = 'talk'; q.subT = 2.4; say(q, c.l[1], 0, 2.4); } else if (c.t > 6) { p.poi.cv = { t: -7 - Math.random() * 12, l: topic(T.bank), n: 0 }; } p.look += ((c.t > 0 ? 0.75 : 0) * p.poi.side - p.look) * Math.min(1, dt * 4); q.look += ((c.t > 0 ? -0.75 : 0) * p.poi.side - q.look) * Math.min(1, dt * 4); }
+      const q = p.poi.mate.by; if (q && q.act === 'sit' && !q.up && !p.up && p.t > 1.5 && q.t > 1.5 && !p.rd && !q.rd && p.poi === p.poi.mate.mate && p.s < q.s && (p.poi.cvT = (p.poi.cvT || 2) - dt) <= 0) { p.poi.cvT = 7 + Math.random() * 14; rede(p, q, thema(p, q, 'bank'), { sitz: p.poi.side, gut: () => p.act === 'sit' && q.act === 'sit' && !p.up && !q.up }); }
     }
     const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (onR) p.chat = null; const re = p.re;   // auf der Straße bleibt niemand stehen
     if (p.st === 'ring') {
       if (p.chat) {
-        const q = p.chat.q; p.chat.t += dt; face = Math.atan2(q.x - p.x, q.z - p.z); p.pose = 'talk';
-        if (!p.chat.said && p.chat.t > (p.chat.a ? 0.3 : 2.4)) { p.chat.said = true; say(p, p.chat.line, 0, 2.2); }
-        if (p.chat.t > 5.4 || re || p.pre || q.re) { p.chat = null; p.pose = null; p.chatCd = 35 + Math.random() * 40; }
+        const q = p.chat.q; face = Math.atan2(q.x - p.x, q.z - p.z); p.v *= Math.exp(-dt * 9); if (p.rd) p.pose = RPOSE[p.rd.k];
+        if (!p.rd || re || p.pre || q.re) { p.chat = null; p.pose = null; p.chatCd = 35 + Math.random() * 40; }
       } else if (!re || re.k === 'run') {
         const L = ringLen(p.o); tv = re ? 3.6 : p.sp;
         if (p.o === OUT) {   // Gehweg quert an den Ecken die Seitenstraßen: nur bei Grün
@@ -190,7 +212,7 @@ export function createLife(X) {
           if (q === p || q.o !== p.o || q.st !== 'ring' || q.hid) continue;
           const d = ((q.s - p.s) * p.dir % L + L) % L;
           if (d < 1.5 && q.dir === p.dir && q.sp < p.sp && p.role !== 'jog') tv = Math.min(tv, q.v * 0.95);
-          if (d < 1.7 && d > 0.7 && q.dir !== p.dir && !q.chat && !q.re && !CITY.net.road(q.x, q.z) && !(q.hold > 0) && p.chatCd <= 0 && q.chatCd <= 0 && p.role !== 'jog' && q.role !== 'jog' && !CITY.peds.some((r) => r.chat && r !== p)) { const l = topic(); p.chat = { q, t: 0, a: 1, line: l[0] }; q.chat = { q: p, t: 0, a: 0, line: l[1] }; tv = 0; }
+          if (d < 1.7 && d > 0.7 && q.dir !== p.dir && !q.chat && !q.re && !CITY.net.road(q.x, q.z) && !(q.hold > 0) && p.chatCd <= 0 && q.chatCd <= 0 && p.role !== 'jog' && q.role !== 'jog' && !CITY.peds.some((r) => r.chat && r !== p && Math.hypot(r.x - p.x, r.z - p.z) < 14) && rede(p, q, thema(p, q), { gruss: true })) { p.chat = { q }; q.chat = { q: p }; tv = 0; }
         }
         if (p.sn > 0) { tv = 0; p.sn -= dt; } else if (p.dog && !re && !onR && tv && Math.random() < dt * 0.09) p.sn = 1.8 + Math.random() * 2.6;   // Hund schnüffelt, der Mensch wartet
         p.v += (tv - p.v) * Math.min(1, dt * 4); const st = p.v * dt; let end = false;
@@ -230,8 +252,9 @@ export function createLife(X) {
     }
     p.v = p.st === 'ring' ? (tv ? p.v : p.v * 0.7) : tv;
     if (face !== null && face !== undefined) p.yaw += angTo(p.yaw, face) * Math.min(1, dt * 9);
+    if (p.rd && p.act === 'sit') p.sub = p.rd.k === 'hoert' ? null : 'talk';
     // Kopf: Bombe verfolgen, sonst geradeaus
-    let ly = p.act === 'sit' ? p.look : 0, lt = 0; const b = p.eye;
+    let ly = p.rd && p.act === 'sit' && p.poi ? 0.75 * p.poi.side : 0, lt = 0; const b = p.eye;
     if (b) { if (!R.bombs.includes(b) || p.hid) p.eye = null; else { const dx = b.x - p.x, dz = b.z - p.z; ly = Math.max(-1.3, Math.min(1.3, angTo(p.yaw, Math.atan2(dx, dz)))); lt = -Math.min(0.9, Math.atan2(b.y - CITY.G - 1.7, Math.hypot(dx, dz))); } }
     const free = !b && ((p.act === 'watch' && !re) || (road && !p.go)), hk = Math.min(1, dt * 8); if (!free) p.look += (ly - p.look) * hk; p.tilt += (lt - p.tilt) * hk;
     p.ph += p.v * 4.2 * dt;
@@ -252,7 +275,7 @@ export function createLife(X) {
   }
   let nachtT = 0;
   const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
-  return { heim, react, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
+  return { rede, redeSim, texte: () => GT, heim, react, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; for (const g of reden) redeEnde(g); reden = []; } };
 }
 
 // ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------

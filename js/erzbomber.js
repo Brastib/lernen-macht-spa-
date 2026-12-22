@@ -176,6 +176,12 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'reden-540', ver: '5.4', title: $t('LEUTE, DIE REDEN'), sub: $t('Gespräche, Bewegungen und viele Fehler'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Die Leute begrüßen sich, reden abwechselnd, hören zu, nicken und lachen. Es gibt viele neue Gespräche und kleine Geschichten, die beim nächsten Mal weitergehen.') },
+    items: [
+      { ic: 'user', n: $t('Gespräche starten immer'), d: $t('Will jemand mit dir reden, kannst du ihn jetzt im Shop unter „Aufgaben“ sofort hereinrufen. Vorher blieb der Knopf manchmal gesperrt.') },
+      { ic: 'find', n: $t('Niemand läuft auf der Stelle'), d: $t('Die Schritte passen jetzt genau zur Bewegung, und niemand dreht sich mehr im Kreis. Trupps gehen ordentlich in zwei Reihen.') },
+      { ic: 'rush', n: $t('Rennen, Aufstehen, Hinsetzen'), d: $t('Beim Rennen gehen die Knie hoch. Im Bus und auf der Bank beugen sich die Leute vor, bevor sie aufstehen.') },
+      { ic: 'wrench', n: $t('Köpfe wieder dran'), d: $t('Einige Passanten hatten seit dem letzten Update keinen Kopf mehr. Er ist wieder da.') }] },
   { id: 'kran-530', ver: '5.3', title: $t('HIER WIRD GEBAUT'), sub: $t('Kran, Baustelle und kleinere Anzeigen'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Der Kran bewegt sich jetzt wirklich: Er holt Steine, Decken und Balken und setzt sie aufs Haus. Das Haus wächst Stockwerk für Stockwerk, bis das Dach drauf ist.') },
     items: [
       { ic: 'rush', n: $t('Kleineres Handy-HUD'), d: $t('Knöpfe und Meldungen sind kleiner, und der Hinweis auf Updates ist nur noch ein kleines Schildchen.') },
@@ -2545,7 +2551,9 @@ precision mediump float; void main(){}`);
     return null;
   }
   function storyOpen() {
-    if (!S.story.q.length || root.querySelector('.eb-conf')) return; const id = S.story.q.find((q) => visiting(whoOf(q)));
+    if (!S.story.q.length) return; if (root.querySelector('.eb-story')) return; root.querySelectorAll('.eb-conf').forEach((e) => e.remove());   // 5.4: ein vergessenes Fenster blockiert kein Gespräch mehr
+    if (!S.story.q.some((q) => visiting(whoOf(q)))) visHol(whoOf(S.story.q[0]));   // noch unterwegs? Dann hereinholen
+    const id = S.story.q.find((q) => visiting(whoOf(q)));
     if (!id) { visCheck(); toast($t`${whoN(whoOf(S.story.q[0]))} ist noch auf dem Weg zum Laden.`, 'user'); return; }   // kein Gespräch, bevor jemand wirklich da ist
     let steps = storyScenes(id), i = 0;
     const box2 = h('div.eb-conf.eb-story');
@@ -2982,7 +2990,7 @@ precision mediump float; void main(){}`);
       });
       const sty = S.story, extra = [];
       if (sty.q.length) extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(whoOf(sty.q[0]))), h('div', null, h('h4', { text: S.story.q.some((q) => visiting(whoOf(q))) ? $t`${whoN(VIS.cur.who)} wartet` : $t`${whoN(whoOf(sty.q[0]))} ist unterwegs` }), h('small', { text: $t('Gespräch') }))),
-        h('button.eb-btn.gold', { disabled: !sty.q.some((q) => visiting(whoOf(q))), text: $t('Gespräch öffnen'), on: { click: () => storyOpen() } })], '.cur'));
+        h('button.eb-btn.gold', { text: sty.q.some((q) => visiting(whoOf(q))) ? $t('Gespräch öffnen') : $t('Hereinrufen und reden'), on: { click: () => storyOpen() } })], '.cur'));
       if (sty.debtActive && !sty.debtPaid) {
         const okp = S.money >= MRX_DEBT;
         extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: $t('Eine offene Rechnung') }), h('small', { text: $t`Mister X · Frist noch ${fmtLeft(sty.debtDue - Date.now())}` }))),
@@ -3208,9 +3216,11 @@ precision mediump float; void main(){}`);
     if (R.fol) { lookEnd(); return; }
     if (!R.look && CITY.ok && CITY.st) {   // jemanden angetippt? Dann folgt die Kamera ihm ganz nah
       let b = null, m = 26; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.room) continue; const q = project(p.x, CITY.G + 1.1 + (p.plat ? p.gy : p.veh ? 1 : 0), p.z); if (!q) continue; const d = Math.hypot(q[0] - px, q[1] - py); if (d < m) { m = d; b = p; } }
+      if (b && b.who && b.stay && S.story.q.some((q) => whoOf(q) === b.who)) { storyOpen(); return; }
       if (b) { sturz.antippen(b); R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.fol = b; CT.vy = 0; CT.pitch = 0.2; CT.dist = 6.5; freiWinkel(b); sTone(620, 0.08, 'triangle', 0.07); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); return; }
     }
-    const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.some((q) => visiting(whoOf(q)))) storyOpen(); return; }
+    const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.length) storyOpen(); return; }
+    if (k === 'shop' && !R.look && S.story.q.some((q) => visiting(whoOf(q)))) { storyOpen(); return; }   // Besuch wartet im Laden: ein Tipp genügt
     if (R.look) { lookEnd(); if (!k) return; } if (!k) return;
     const r = CITY.rooms[k], w = ROOMK[k].w; R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = k; const p = betrieb.world(r, (w[0] + w[1]) / 2, -2.6);
     CT.t = [p[0], CITY.G + 1.45, p[1]]; CT.yaw = cam.yaw + Math.atan2(Math.sin(r.yaw - cam.yaw), Math.cos(r.yaw - cam.yaw)); CT.vy = 0; CT.pitch = 0.13; CT.dist = (cw < chh ? 13.5 : 9.2) * (k === 'b_cafe' ? 0.55 : 1); sTone(520, 0.08, 'triangle', 0.07);
@@ -3871,7 +3881,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     return { body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
   const tag = { spaet: () => 0, bisMorgen: () => 60, essenZu: () => false, zu: () => false };   // wird unten vom Alltag gefüllt
-  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), trupps: () => sturz.trupps.map((g) => g.m[0]).filter((c) => !c.hid), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
   const betrieb = createBetrieb({ zu: (k) => tag.zu(k), spaet: () => tag.spaet(), CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
   function titel(t, sub, cb) {   // kurze Einblendung: schwarz, Text, wieder auf
@@ -3903,7 +3913,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); alltag.trennen(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3915,7 +3925,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         if (d <= st) { w.x = tgt[0]; w.z = tgt[1]; w.i++; st -= d; } else { w.x += dx / d * st; w.z += dz / d * st; st = 0; }
       }
     }
-    CITY.walk = CITY.walk.filter((w) => !w.done);
+    CITY.walk = CITY.walk.filter((w) => !w.done); alltag.bewegung(dt);
   }
   function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) life.alarm(cx, cz, r, src); }
   // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
@@ -3950,6 +3960,12 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     CITY.walk = CITY.walk.filter((w) => w !== v.w); const p = storyPath(false, who).reverse(), [x, z] = p[0];
     CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: gone });
   }
+  function visHol(who) {   // 5.4: Wer reden will, steht sofort an der Theke – egal, ob er noch läuft, gerade geht oder hinter jemandem wartet
+    let v = VIS.cur; if (v && v.who !== who) { CITY.walk = CITY.walk.filter((w) => !['x', 'joel', 'bau', 'fin'].includes(w.who)); if (v.st !== 'out' && S.story.q.some((id) => whoOf(id) === v.who)) { v.st = 'way'; v.w = null; VIS.q.push(v); } VIS.cur = v = null; }
+    if (!v || v.st === 'out') { CITY.walk = CITY.walk.filter((w) => w.who !== who); const i = VIS.q.findIndex((e) => e.who === who); v = i >= 0 ? VIS.q.splice(i, 1)[0] : { who, cbs: [] }; v.st = 'way'; VIS.cur = v; }
+    if (v.st === 'way') { v.st = 'in'; v.cbs = []; if (CITY.ok && CITY.st && CITY.door) { const p = storyPath(true, who), e = p[p.length - 1]; if (!v.w || !CITY.walk.includes(v.w)) CITY.walk.push(v.w = { who, t: 0, sp: 1.6, yaw: 0, onEnd: () => {} }); Object.assign(v.w, { x: e[0], z: e[1], path: p, i: p.length, stay: true, done: false, wait: false, mx: undefined }); } }
+    ui.custBadge();
+  }
   const storyHail = (id) => { const w = whoOf(id); cityArrive(w, () => storyNotify(AMT_WHO[w] ? $t('Amt') : 'Story', $t`${whoN(w)} möchte mit dir reden`, w)); };
   function visCheck() {   // jede Sekunde: Gespräch und Figur gehören immer zusammen
     const v = VIS.cur, open = root.querySelector('.eb-story');
@@ -3970,11 +3986,11 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   function drawPerson(p, k) {
     if (!FLAT && (!seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z) || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) > sicht(PRO.akt))) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
     if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
-    if (!FLAT) p.vs = p.vs === undefined ? p.v : p.vs + (p.v - p.vs) * Math.min(1, (R.dt || 0.016) * 9); const vv = p.vs === undefined ? p.v : p.vs < 0.04 ? 0 : p.vs;   // 5.3: Tempo läuft weich an und aus
-    const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, lauf = Math.max(0, Math.min(1, (vv - 1.7) / 1.4)), sw = Math.sin(p.ph) * Math.min(1, vv * 1.1) * (0.43 + lauf * 0.27) * ga, S1 = Math.sin;
-    let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, vv) * (vv > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
+    const vv = Math.abs(p.vm === undefined ? p.v || 0 : p.vm), ph = p.phv === undefined ? p.ph || 0 : p.phv, gier = p.yv === undefined ? p.yaw : p.yv;   // 5.4: aus der wirklich sichtbaren Bewegung (alltag.bewegung)
+    const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, lauf = Math.max(0, Math.min(1, (vv - 1.7) / 1.4)), sw = Math.sin(ph) * Math.min(1, vv * 1.1) * (0.43 + lauf * 0.27) * ga, S1 = Math.sin;
+    let dy = Math.abs(Math.cos(ph)) * Math.min(1, vv) * (vv > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
     if (k.box) a1 = a2 = -1.2;
-    if (po === 'run') { a1 = -2.7 + S1(p.ph) * 0.5; a2 = -2.7 - S1(p.ph) * 0.5; lean = 0.18; }
+    if (po === 'run') { if (p.lat > 0.45) { a1 = -2.7 + S1(ph * 2) * 0.35; a2 = -2.7 - S1(ph * 2) * 0.35; } lean = 0.1; }
     else if (po === 'duck') { dy = -0.42; l1 = l2 = -1.25; a1 = a2 = -2.7; lean = 0.35; tilt = 0.4; }
     else if (po === 'cheer') { dy = Math.abs(S1(t * 9)) * 0.22; a1 = -2.75 + S1(t * 18) * 0.25; a2 = -2.75 - S1(t * 18) * 0.25; }
     else if (po === 'jump') { dy = S1(Math.min(1, t / 0.45) * Math.PI) * 0.4; a1 = a2 = -0.9; }
@@ -4000,6 +4016,11 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'salut') a2 = -2.45;
     else if (po === 'knueppel') { const q = (t * 1.25) % 1, u = Math.min(1, q / 0.5), e = u * u * (3 - 2 * u), h = q < 0.5 ? 0 : Math.min(1, (q - 0.5) / 0.14); a2 = q < 0.5 ? -0.5 - e * 2.35 : -2.85 + h * h * 2.35; a1 = -0.6 - h * 0.3; lean = 0.24 - (q < 0.5 ? e * 0.3 : (1 - h) * 0.3); tilt = 0.25; l1 = -0.4; l2 = 0.3; }
     else if (po === 'humpelt') { l1 *= 0.4; lean = 0.22; a1 = -0.5; a2 = -0.75; tilt = 0.25; }
+    else if (po === 'talkfrag') { a1 = -0.72 + S1(t * 2.1) * 0.12; a2 = -0.78 + S1(t * 2.6 + 1) * 0.14; tilt = -0.06; }
+    else if (po === 'talkruf') { a2 = -1.75 + S1(t * 7.5) * 0.28; a1 = -0.5 + S1(t * 3.2) * 0.25; lean = 0.09; tilt = -0.08; }
+    else if (po === 'hoert') { tilt = 0.05 + Math.pow(Math.max(0, S1(t * 1.9 + p.lat * 7)), 6) * 0.3; if (p.lat > 0.42) a1 = a2 = -0.8; else { a1 = 0.06; a2 = -0.05; } }
+    else if (po === 'lacht') { const q = S1(t * 17); a1 = -0.95; a2 = -0.85; lean = 0.16 + q * 0.035; tilt = -0.3 + q * 0.07; }
+    else if (po === 'winkt') { a2 = -2.55; a1 = 0.05; tilt = -0.05; }
     else if (po === 'haende') { a1 = -2.85 + S1(t * 5.3) * 0.07; a2 = -2.85 + S1(t * 6.1) * 0.07; lean = -0.06; }
     else if (po === 'kopf') { tilt = 0.55; lean = 0.12; a1 = a2 = -0.3; }
     else if (po === 'wache') { a1 = 0.1; a2 = -0.1; }
@@ -4009,7 +4030,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'klettern') { const q = S1(t * 7); a1 = -2.7 + q * 0.45; a2 = -2.7 - q * 0.45; l1 = -0.4 - q * 0.35; l2 = -0.4 + q * 0.35; tilt = -0.4; }
     else if (po === 'liegt') { l1 = 0.12; l2 = -0.05; tilt = -1.25; a1 = a2 = -2.5; }
     else if (po === 'waffe') { a1 = -1.08; a2 = -0.78; }
-    else if (po === 'marsch') { l1 = S1(p.ph) * 0.62; l2 = -l1; a1 = -0.95; a2 = -0.72; dy = Math.abs(S1(p.ph)) * 0.03; }
+    else if (po === 'marsch') { l1 = S1(ph) * 0.62; l2 = -l1; a1 = -0.95; a2 = -0.72; dy = Math.abs(S1(ph)) * 0.03; }
     else if (po === 'anlegen') { a1 = -1.5; a2 = -1.32; tilt = 0.1; lean = 0.07 - (p.rueck || 0) * 0.12; l1 = -0.2; l2 = 0.24; }
     else if (po === 'praesent') { a1 = -1.12; a2 = -1.02; }
     else if (po === 'spaehen') { a1 = 0.1; a2 = -0.1; }
@@ -4033,38 +4054,42 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'droht') { a2 = -2.0 + S1(t * 9) * 0.16; a1 = 0.25; lean = 0.2; tilt = 0.15; }
     else if (po === 'kauert') { l1 = -1.75; l2 = -1.55; a1 = -2.5 + S1(t * 17) * 0.05; a2 = -2.6 - S1(t * 19) * 0.05; lean = 0.62; tilt = 0.35; }
     // 5.2: Knie und Ellbogen. Beim Gehen beugt sich das Bein, das nach vorn schwingt; im Sitzen hängen die Unterschenkel bei allen gleich nach unten.
-    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(p.ph), geht = (l1 === sw || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    if (geht && lauf) { const v = lauf * 0.2; l1 -= v; l2 -= v; if (!vollA && a1 === -sw) { a1 = -sw * (1 + lauf * 0.5) - lauf * 0.15; a2 = sw * (1 + lauf * 0.5) - lauf * 0.15; } }
     if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (vv > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (0.03 + lauf * 0.13); tilt -= amp * 0.02 * S1(p.ph * 2); } }
-    let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.55) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.55) + 0.05 : l2 < -0.5 ? -l2 : 0;
+    let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l2 < -0.5 ? -l2 : 0;
     if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel') { k1 = 0.45; k2 = 0.15; }
     if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
     const dreh = geht && !p.veh ? -sw * 0.32 : !po && !p.veh && !p.carry ? S1(t * 0.55 + p.lat * 9) * 0.07 : 0;   // Oberkörper dreht gegen die Beine, im Stehen verlagert sich das Gewicht
-    let e1 = vollA ? 0 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : po === 'run' || vv > 2.4 ? -1.1 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(p.ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : po === 'run' || vv > 2.4 ? -1.1 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(p.ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
+    let e1 = vollA ? 0 : po === 'talkfrag' ? -0.95 : po === 'talkruf' ? -0.5 : po === 'hoert' ? (p.lat > 0.42 ? -1.35 : -0.1) : po === 'lacht' ? -1.1 : po === 'winkt' ? -0.1 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'talkfrag' ? -1.0 : po === 'talkruf' ? -0.55 : po === 'hoert' ? (p.lat > 0.42 ? -1.25 : -0.1) : po === 'lacht' ? -1.0 : po === 'winkt' ? -0.35 + S1(t * 11) * 0.45 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
     if (!po && !sb && vv < 0.1) dy += S1(t * 1.7 + p.lat * 5) * 0.006;   // atmen
     let dr = 0; {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
       const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dreh]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
       if (!FLAT) {
-        if (A.k !== key) { A.d = key.startsWith('sit') !== A.k.startsWith('sit') ? 0.9 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
-        A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (q < 0.6) hold = null; A.hold = hold;
+        if (A.k !== key) { A.sitz = key.startsWith('sit') && !A.k.startsWith('sit') ? 1 : !key.startsWith('sit') && A.k.startsWith('sit') ? -1 : 0; A.d = A.sitz ? 1.15 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
+        A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (A.sitz && q < 1) {   // erst vorbeugen, dann das Gewicht über die Füße, dann strecken (hinsetzen genau umgekehrt)
+          const auf = A.sitz < 0, w = auf ? Math.max(0, Math.min(1, (q - 0.28) / 0.72)) : Math.min(1, q / 0.78), ww = w * w * (3 - 2 * w); for (const i of [0, 1, 2, 7, 8]) A.cur[i] = A.from[i] + (V[i] - A.from[i]) * ww;
+          const beug = Math.sin(Math.PI * Math.min(1, auf ? q * 1.18 : q)) * 0.62; A.cur[6] += beug; A.cur[5] -= beug * 0.45; A.cur[3] -= beug * 0.8; A.cur[4] -= beug * 0.8;
+          const c = A.cur, fz = 0.4375 * (Math.sin(-c[1]) - Math.sin(c[1] + c[7])); p.sz = (0.436 - Math.max(0, fz)) * (auf ? 1 : Math.min(1, q * 5)); } else if (p.sz) { p.sz *= Math.exp(-(R.dt || 0.016) * (vv > 0.2 || key.startsWith('sit') ? 7 : 1.2)); if (p.sz < 0.01) p.sz = 0; } if (q < 0.6) hold = null; A.hold = hold;
       }
       [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr] = A.cur; hold = A.hold;
     }
     const lg = po === 'liegt' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
-    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(p.yaw), m4.rx(lg * 1.5708)) : m4.ry(p.yaw)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
+    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(gier), m4.rx(lg * 1.5708)) : p.sz ? m4.mul(m4.ry(gier), m4.tr(0, 0, p.sz)) : m4.ry(gier)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
     const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
-    { const zi = essen && /doener|burger/.test(essen) ? 0.62 : p.maeh ? 0.12 : po === 'anlegen' ? 0.5 : po === 'waffe' || po === 'marsch' ? 0.62 : po === 'praesent' ? 0.4 : po === 'rechen' ? 0.35 : p.veh ? 0.16 : 0; p.inn = (p.inn || 0) + (zi - (p.inn || 0)) * Math.min(1, FLAT ? 0 : (R.dt || 0.016) * 7); } const inn = p.inn || 0;   // Arme nach innen, wenn beide Hände etwas halten
+    { const zi = po === 'talkfrag' ? -0.55 : po === 'hoert' && p.lat > 0.42 ? 0.95 : po === 'lacht' ? 0.6 : essen && /doener|burger/.test(essen) ? 0.62 : p.maeh ? 0.12 : po === 'anlegen' ? 0.5 : po === 'waffe' || po === 'marsch' ? 0.62 : po === 'praesent' ? 0.4 : po === 'rechen' ? 0.35 : p.veh ? 0.16 : 0; p.inn = (p.inn || 0) + (zi - (p.inn || 0)) * Math.min(1, FLAT ? 0 : (R.dt || 0.016) * 7); } const inn = p.inn || 0;   // Arme nach innen, wenn beide Hände etwas halten
     const kleid = k.body === 'p_torso_dress' && !k.suit, bein = kleid ? 'p_leg_haut' : leg, sitzt = k1 > 1.1 && k2 > 1.1, gel = sitzt || (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < sicht(PRO.gel));   // weit weg genügt ein Bein aus einem Stück
     for (const [sx, l, kn] of [[-0.125, l1, k1], [0.125, l2, k2]]) { const B = m4.mul(root, m4.mul(m4.mul(m4.tr(sx, 0.872, 0), m4.rx(l)), m4.sc(0.96, 1, 0.95))); if (!gel) cityPart(kleid ? 'p_leg' : leg, B, T4); else { cityPart(bein + '_o', B, T4); cityPart(bein + '_u', m4.mul(B, m4.mul(m4.mul(m4.tr(0, -0.4375, 0), m4.rx(kn)), m4.sc(0.98, sitzt ? 1.2 : 1, 0.98)))); } }   // etwas schmaler als der Oberkörper: nichts flackert mehr an der Hüfte
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.875, 0)));
     if (kleid) { const m = (l1 + l2) / 2, w = Math.abs(l1 - l2); cityPart('p_rock', m4.mul(top, m4.mul(m4.mul(m4.tr(0, 0.9, sitzt ? 0.05 : 0), m4.rx(sitzt ? -1.25 : m * 0.6)), m4.sc(1 - w * 0.05, sitzt ? 0.95 : 1, sitzt ? 0.85 : 1 + w * 0.75)))); }   // Rock schwingt mit und legt sich beim Sitzen über die Knie
-    const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(-inn), m4.rx(a2)) : m4.rx(a2)));
-    { const A1 = m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(inn), m4.rx(a1)) : m4.rx(a1))); for (const [A, e] of [[A1, e1], [A2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(A, m4.mul(m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)), m4.sc(0.97, 1, 0.97)))); } else cityPart(arm, A); }
+    const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), Math.abs(inn) > 0.01 ? m4.mul(m4.ry(-inn), m4.rx(a2)) : m4.rx(a2)));
+    { const A1 = m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), Math.abs(inn) > 0.01 ? m4.mul(m4.ry(inn), m4.rx(a1)) : m4.rx(a1))); for (const [A, e] of [[A1, e1], [A2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(A, m4.mul(m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)), m4.sc(0.97, 1, 0.97)))); } else cityPart(arm, A); }
     const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2 - dr)), m4.rx(tilt)));
     cityPart('p_head', head);
     if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
-      const chew = isst ? mundauf || (kau && S1(t * 12) > 0.1) : po === 'talk' || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' ;
-      if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' || mundauf ? 1.6 : 1.15, isst && !mundauf ? 0.6 : 1, 1)))); if ((t * 0.27 + p.lat * 3 + p.ph * 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
+      const chew = isst ? mundauf || (kau && S1(t * 12) > 0.1) : (po && po.startsWith('talk')) || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' || po === 'lacht';
+      if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' || mundauf ? 1.6 : 1.15, isst && !mundauf ? 0.6 : 1, 1)))); if ((t * 0.27 + p.lat * 3 + 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
     }
     if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
     for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1, 1.07))) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1.004, 1.07))));   // Westen und Gürtel sitzen über dem Stoff, nicht darin
