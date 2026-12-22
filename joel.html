@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Blast Isle</title>
 <link rel="icon" href="icons/icon-192.png">
-<meta name="claude:search" content="A 3D voxel mining game. Tap a floating island to drop bombs, break ores for coins, then buy upgrades, stronger bombs and new islands.">
+<meta name="claude:search" content="A 3D voxel mining game. Tap a floating island to drop bombs, break ores for coins, then buy upgrades and stronger bombs, and finish quests for golden skins.">
 <style>
 @font-face{font-family:'Pixelify Sans';font-weight:500;font-display:swap;src:url(vendor/pixelify-sans-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Pixelify Sans';font-weight:700;font-display:swap;src:url(vendor/pixelify-sans-latin-700-normal.woff2) format('woff2')}
@@ -26,9 +26,6 @@ canvas{position:absolute;inset:0}
 #menu{position:fixed;inset:0;z-index:20;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:20px}
 #menu h1{font-size:52px;margin:0 0 24px}
 #menu>div{display:flex;flex-direction:column;gap:12px;width:230px}
-#menu input,#menu textarea{font:inherit;padding:10px;text-align:center;border:3px solid var(--ink);background:var(--panel);color:var(--ink);min-width:0}
-#menu textarea{font-size:12px;resize:none}
-#menu textarea[hidden],#menu input[hidden]{display:none}
 @media(max-width:430px){header button{padding:7px 7px;font-size:15px}#coins{font-size:19px}}
 #menu button{background:var(--panel);opacity:.78}
 #menu h1,#menu p{background:var(--panel);opacity:.85;padding:4px 14px}
@@ -40,19 +37,25 @@ body.menu header,body.menu #hud,body.menu #msg,body.menu #gold,body.menu #shop{d
 .list button.on{background:var(--go)}
 .list button>span:first-child{display:flex;align-items:center;gap:8px}
 .list button>span:last-child{flex:none;border:2px solid var(--ink);border-radius:20px;padding:2px 10px;font-size:14px}
-.ic{width:38px;height:38px;flex:none;border-radius:8px;background:#cfe9f5;border:2px solid var(--ink);box-sizing:border-box;display:block;overflow:hidden}
+.ic{width:46px;height:46px;flex:none;border-radius:8px;background:#cfe9f5;border:2px solid #26333f;box-sizing:border-box;display:block;overflow:hidden}
 .ic svg{width:100%;height:100%;display:block}
 .head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
 #hud{z-index:1;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;pointer-events:none}
-#icon{width:68px;height:68px;margin:auto;position:relative;background:var(--panel);border:3px solid var(--ink)}
-#art svg{width:68px;height:68px}
+#icon{width:70px;height:70px;margin:auto;position:relative;background:#cfe9f5;border:3px solid #26333f}
+#art svg{width:70px;height:70px;display:block}
 #sweep{position:absolute;inset:0}
-#gold{z-index:1;position:absolute;left:8px;top:45%;width:54px;height:54px;padding:3px;border-radius:12px;background:#3a3f4b}
+#gold{z-index:1;position:absolute;left:8px;top:45%;width:56px;height:56px;box-sizing:content-box;padding:3px;border-radius:12px;background:#3a3f4b}
 #gold svg{width:100%;height:100%;display:block;filter:grayscale(1);opacity:.55}
 #gold.on{background:#5a3d00;border-color:#ffc61a;box-shadow:0 0 14px 3px #ffc61a}
 #gold.on svg{filter:none;opacity:1}
 nav,.list{display:grid;gap:6px}
-nav{grid-template-columns:repeat(3,1fr);margin-bottom:6px}
+nav{grid-template-columns:repeat(4,auto);margin-bottom:6px}
+#shop nav button{padding:7px 2px;font-size:15px}
+.q{display:flex;align-items:center;gap:8px;border:3px solid var(--ink);border-radius:10px;padding:6px 8px;background:rgba(127,127,127,.12)}
+.q>span{flex:1;min-width:0}.q small{display:block;font-size:14px;line-height:1.25}
+.q .bar{display:block;height:10px;margin:4px 0 2px;border:2px solid var(--ink);background:var(--panel)}.q .bar i{display:block;height:100%;background:#ffc61a}
+.q button{flex:none;padding:4px 10px;font-size:14px}
+.q.lock .ic svg{filter:grayscale(1) brightness(.6);opacity:.6}
 button{font:inherit;color:var(--ink);background:transparent;border:3px solid var(--ink);padding:7px 10px;cursor:pointer}
 button.on{background:var(--go)}
 button:disabled{opacity:.45}
@@ -61,7 +64,7 @@ button:disabled{opacity:.45}
 </style></head><body>
 <div id="menu"><h1>Blast Isle</h1>
 <div id="home"><button id="play" class="on">Play</button><button data-go="settings">Settings</button><button data-go="credits">Credits</button><button id="exit" hidden>Back to the app</button></div>
-<div id="settings" hidden><button id="calm"></button><button id="mute"></button><button id="getCode">Copy save code</button><textarea id="codeOut" rows="3" readonly hidden></textarea><button id="useCode">Load save code</button><textarea id="codeIn" rows="3" placeholder="Paste save code here" hidden></textarea><button id="wipe">Reset all progress</button><button data-go="home">Back</button></div>
+<div id="settings" hidden><button id="calm"></button><button id="mute"></button><button id="wipe">Reset all progress</button><button data-go="home">Back</button></div>
 <div id="credits" hidden><p>All made by Claude</p><p>Ideas by the game owner</p><button data-go="home">Back</button></div></div>
 <header><span id="coins"></span><span><button id="tomenu">Menu</button> <button id="reset">Regrow island</button> <button id="open">Shop</button></span></header>
 <div id="view"><div id="msg">Tap the island to drop a bomb. Drag to spin.</div><button id="gold" hidden></button><div id="hud"><div id="icon"><div id="art"></div><div id="sweep"></div></div><div id="ammo"></div></div></div>
@@ -71,43 +74,62 @@ button:disabled{opacity:.45}
 const $=s=>document.querySelector(s);
 // Texte: Englisch ist die Grundsprache, Deutsch kommt aus der Tabelle (Einstellung der Lern-App: gLang)
 const DE={'Play':'Spielen','Settings':'Einstellungen','Credits':'Mitwirkende','Back to the app':'Zurück zur App','Back':'Zurück','Menu':'Menü','Shop':'Shop','Regrow island':'Insel erneuern','All made by Claude':'Alles von Claude gemacht','Ideas by the game owner':'Ideen von Joel','Tap the island to drop a bomb. Drag to spin.':'Tippe auf die Insel, um eine Bombe abzuwerfen. Ziehen dreht.',
-'Copy save code':'Speichercode kopieren','Load save code':'Speichercode laden','Paste save code here':'Speichercode hier einfügen','Load code':'Code laden','Loaded!':'Geladen!','That code does not work':'Der Code geht nicht','Copied!':'Kopiert!','Select and copy the code':'Code markieren und kopieren','Reset all progress':'Fortschritt löschen','Tap again to erase':'Nochmal tippen zum Löschen','Progress erased':'Fortschritt gelöscht',
+'Reset all progress':'Fortschritt löschen','Tap again to erase':'Nochmal tippen zum Löschen','Progress erased':'Fortschritt gelöscht',
 'Screen shake':'Wackeln','Sound':'Ton','on':'an','off':'aus','Upgrades':'Upgrades','Bombs':'Bomben','Islands':'Inseln','upgrades':'– Upgrades','Maxed':'Voll','coins':'Münzen','In use':'Aktiv','Use':'Nehmen','ore':'Erz','Fresh island!':'Frische Insel!','Island cleared! Tap Regrow island.':'Insel leer! Tippe auf „Insel erneuern“.',
-'Bomb':'Bombe','Cluster bomb':'Streubombe','Bouncing bomb':'Flummi-Bombe','Christmas bomb':'Weihnachtsbombe','Meadow':'Wiese','Wastelands':'Ödland','Christmas':'Weihnachten',
-'Blast size':'Explosionsgröße','Shorter cooldown':'Schneller nachladen','Bombs held':'Bomben im Vorrat','More clusters':'Mehr Teilbomben','Additional bounces':'Mehr Sprünge','Additional presents':'Mehr Geschenke',
-'Golden':'Goldene','skin unlocked!':'freigeschaltet!','Lucky golden drop!':'Glückstreffer: goldener Wurf!','Golden skin on':'Goldener Skin an','Golden skin off':'Goldener Skin aus','Cannot save here. Private mode?':'Speichern geht hier nicht. Privater Modus?'};
+'Bomb':'Bombe','Cluster bomb':'Streubombe','Acid bomb':'Säurebombe','Bouncing bomb':'Flummi-Bombe','Christmas bomb':'Weihnachtsbombe','Christmas':'Weihnachten',
+'Blast size':'Explosionsgröße','Shorter cooldown':'Schneller nachladen','Bombs held':'Bomben im Vorrat','More clusters':'Mehr Teilbomben','Additional bounces':'Mehr Sprünge','Additional presents':'Mehr Geschenke','Stronger clusters':'Stärkere Teilbomben','More acid':'Mehr Säure','Deeper acid':'Säure ätzt tiefer','Quests':'Quests','Finish a quest to unlock its golden skin.':'Schaffe eine Quest und du bekommst ihren goldenen Skin.','Buy the bomb first':'Erst die Bombe kaufen',
+'Old school':'Alte Schule','Blast # blocks with the normal bomb':'Sprenge # Blöcke mit der normalen Bombe','Ore rain':'Erzregen','Dig up # ores with the cluster bomb':'Hole # Erze mit der Streubombe','Rubber fever':'Gummifieber','Make # bounces with the bouncing bomb':'Schaffe # Aufpraller mit der Flummi-Bombe','Alchemist':'Alchemist','Dissolve # blocks with acid':'Löse # Blöcke mit Säure auf','Santa\'s helper':'Weihnachtshelfer','Deliver # presents':'Liefere # Geschenke aus','Update: you got coins back:':'Update: Du bekommst Münzen zurück:',
+'Golden':'Goldene','skin unlocked!':'freigeschaltet!','Golden skin on':'Goldener Skin an','Golden skin off':'Goldener Skin aus','Cannot save here. Private mode?':'Speichern geht hier nicht. Privater Modus?'};
 let german=false;try{german=JSON.parse(localStorage.getItem('gLang'))==='de'}catch(e){}
 const T=t=>german&&DE[t]||t;
-if(german){document.documentElement.lang='de';document.querySelectorAll('button,p,#msg').forEach(e=>{if(!e.children.length)e.textContent=T(e.textContent)});$('#codeIn').placeholder=T('Paste save code here')}
+if(german){document.documentElement.lang='de';document.querySelectorAll('button,p,#msg').forEach(e=>{if(!e.children.length)e.textContent=T(e.textContent)})}
 // Bomben: r = Radius, cd = Ladezeit je Bombe, up = Grundpreis je Upgrade (steigt je Stufe um das 1,7-Fache). Reihenfolge = Reihenfolge im Shop.
 const BOMBS=[];
 BOMBS[0]={n:'Bomb',r:1.2,cd:1,cost:0,up:{pow:20,fast:14,hold:25}};
-BOMBS[4]={n:'Cluster bomb',r:1.8,cd:1.2,cost:2000,up:{pow:45,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
+BOMBS[4]={n:'Cluster bomb',r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
 BOMBS[6]={n:'Bouncing bomb',r:2.4,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
-BOMBS[8]={n:'Christmas bomb',r:2.3,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1200}};
-const ISLES=[{n:'Meadow',cost:0,top:0x5cbf3a,mid:0x8a5a35,stone:0x8d939a,mult:1},{n:'Wastelands',cost:2500,top:0xe8cf7a,mid:0xc99a52,stone:0xa8785a,mult:3},{n:'Christmas',cost:8000,top:0xf6fbff,mid:0x6e4a3a,stone:0x35546e,mult:8,xmas:true}];
-const ORES=[{c:0x20242a,v:3,p:.10},{c:0xf0a878,v:6,p:.06},{c:0xffd21f,v:15,p:.035},{c:0x35f0e0,v:40,p:.015}];
-const GROW=1.7,POW=.12,MINI=1.45;
-const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:4,only:8}];
+BOMBS[7]={n:'Acid bomb',r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[8]={n:'Christmas bomb',r:3.45,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
+const ISLES=[{n:'Christmas',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
+const ORES=[{c:0x20242a,v:3,p:.10},{c:0xf0a878,v:6,p:.06},{c:0xffd21f,v:10,p:.035},{c:0x35f0e0,v:25,p:.015}];
+const GROW=1.7,POW=.12,MINI=1.1,MINIUP=.07;   // Teilbomben der Streubombe: 1,1 bis 1,45
+const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7}];
+// Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
+const QUESTS=[];
+QUESTS[0]={n:'Old school',d:'Blast # blocks with the normal bomb',max:4000};
+QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:2500};
+QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:1000};
+QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:15000};
+QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:750};
 const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
 
 // ---------- Spielstand: gehört zu diesem Gerät (localStorage), kein Konto, unabhängig vom Link ----------
-const VER=2,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{}});
+const VER=3,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
+let back=0;   // was die letzte Umrechnung an Münzen erstattet hat
 const sum=(base,l)=>{let c=0;for(let i=0;i<l;i++)c+=Math.round(base*Math.pow(1.7,i));return c};
 function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
   if(!d||typeof d!='object')d={};
   const S={...fresh(),...d},ids=a=>Array.isArray(a)?[...new Set(a)]:[];S.coins=Number.isFinite(+S.coins)?Math.max(0,Math.floor(+S.coins)):0;S.bombs=ids(S.bombs);
-  if(!(d.v>=VER)){
+  S.gold=ids(S.gold);
+  if(!(d.v>=2)){
+    S.gold=S.gold.filter(i=>i==0||i==4||i==8);   // 6 und 7 waren damals andere Bomben
     S.bombs.forEach(i=>S.coins+=[0,150,900,4000,0,1200,800,800][i]||0);S.bombs=S.bombs.filter(i=>i==0||i==4||i==8);S.coins+=sum(500,d.hop||0);   // früher abgeschaffte Bomben erstatten
     if(!d.up){S.up={};for(const i of S.bombs)S.up[i]={pow:d.pow||0,fast:d.fast||0,hold:d.hold||0,mini:i==4?d.mini||0:0,val:d.val||0}}
     for(const u of Object.values(S.up)){S.coins+=sum(100,u.val||0)+sum(300,Math.min(2,u.mini||0));delete u.val;delete u.mini}   // „Extra mini bombs“ steckt jetzt in „More clusters“
+  }
+  if(!(d.v>=3)){   // 5.8: Inseln weg, Upgrades gekürzt: alles, was entfällt, wird zum alten Preis erstattet
+    const o=S.up&&typeof S.up=='object'?S.up:{},lv=(i,k,m)=>o[i]?Math.max(0,Math.min(m,o[i][k]|0)):0;
+    back=0;for(const i of ids(S.isles))back+=[0,2500,8000][i]||0;
+    back+=sum(45,lv(4,'pow',5))-sum(45,Math.min(2,lv(4,'pow',5)))+sum(1200,lv(8,'gifts',4))-sum(1200,Math.min(3,lv(8,'gifts',4)));
+    S.coins+=back;S.isles=[0];S.isle=0;
   }
   for(const k of['pow','fast','val','hold','mini','hop','name','pw'])delete S[k];
   const has=i=>Object.keys(BOMBS).includes(String(i));
   S.bombs=S.bombs.filter(has);if(!S.bombs.includes(0))S.bombs.unshift(0);if(!S.bombs.includes(S.bomb))S.bomb=0;
   S.isles=ids(S.isles).filter(i=>ISLES[i]);if(!S.isles.includes(0))S.isles.unshift(0);if(!S.isles.includes(S.isle))S.isle=0;
   S.gold=ids(S.gold).filter(has);S.skin=ids(S.skin).filter(i=>S.gold.includes(i));if(!S.up||typeof S.up!='object'||Array.isArray(S.up))S.up={};
-  for(const i of Object.keys(S.up)){if(!has(i)){delete S.up[i];continue}for(const u of UPS)if((u.only==null||u.only==i)&&u.not!=i)S.up[i][u.k]=Math.max(0,Math.min(u.max,S.up[i][u.k]|0))}
+  for(const i of Object.keys(S.up)){if(!has(i)||!S.up[i]||typeof S.up[i]!='object'){delete S.up[i];continue}for(const u of UPS)if((u.only==null||u.only==i)&&u.not!=i)S.up[i][u.k]=Math.max(0,Math.min(u.max,S.up[i][u.k]|0))}
+  const q=S.q&&typeof S.q=='object'?S.q:{};S.q={};for(const i of Object.keys(QUESTS))S.q[i]=S.gold.includes(+i)?QUESTS[i].max:Math.max(0,Math.min(QUESTS[i].max-1,q[i]|0));
   S.v=VER;return S;
 }
 const read=()=>{try{return JSON.parse(localStorage.getItem('blast'))}catch(e){return null}};
@@ -120,10 +142,10 @@ let S,real=null;
   }catch(e){}
   S=clean(d);
 }
-const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts'])u[k]=u[k]||0;return u};
+const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep'])u[k]=u[k]||0;return u};
 let saveOk=true;
 const save=()=>{try{S.t=Date.now();localStorage.setItem('blast',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note(T('Cannot save here. Private mode?'),6)}return false}};
-const radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*POW),clusters=()=>4+U(4).pow,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
+const radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW)),clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
 let noteT=0;
 function note(t,sec=0){if(!sec&&performance.now()<noteT)return;noteT=performance.now()+sec*1000;$('#msg').textContent=t}   // wichtige Meldungen bleiben kurz stehen
 
@@ -135,9 +157,9 @@ const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(6,12,4);scen
 const cv=document.createElement('canvas');cv.width=cv.height=8;
 const g=cv.getContext('2d');
 const rnd=n=>Math.random()*n|0;
-function tile(base,paint){
+function tile(base,paint){   // Helligkeit über 1 wird gekappt, sonst kippt z. B. Schneeweiß in Rot und Schwarz
   const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');
-  const px=(i,j,color,f=1,w=1,h=1)=>{x.fillStyle='#'+new THREE.Color(color).multiplyScalar(f).getHexString();x.fillRect(i,j,w,h)};
+  const px=(i,j,color,f=1,w=1,h=1)=>{const k=new THREE.Color(color).multiplyScalar(f);k.r=Math.min(1,k.r);k.g=Math.min(1,k.g);k.b=Math.min(1,k.b);x.fillStyle='#'+k.getHexString();x.fillRect(i,j,w,h)};
   for(let i=0;i<16;i++)for(let j=0;j<16;j++)px(i,j,base,.86+rnd(5)*.06);
   if(paint)paint(px);
   const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;
@@ -145,28 +167,17 @@ function tile(base,paint){
 }
 let trees;
 function decorate(){
-  if(!trees)trees=[0,1,2].flatMap(k=>[[3,3],[18,4],[5,17],[17,18],[11,9],[10,20],[20,11],[3,10],[11,2]].map(([x,z])=>{
+  if(!trees)trees=[[3,3],[18,4],[5,17],[17,18],[11,9],[10,20],[20,11],[3,10],[11,2]].map(([x,z])=>{
     const g=new THREE.Group();scene.add(g);g.position.set(x-half,H/2-.5,z-half);
     const add=(y,w,h,c,glow)=>{const o=cube(1,c,glow,g);o.position.y=y;o.scale.set(w,h,w)};
     const part=(px,py,w,h,c)=>{const o=cube(1,c,false,g);o.position.set(px,py,0);o.scale.set(w,h,w)};
-    if(k==0){
-      add(.6,.4,1.2,0x7a4f2b);add(1.5,1.7,.7,0x3f9b35);add(2.1,1.3,.6,0x4fb541);add(2.55,.8,.4,0x66c94f);
-      return{g,x,z,k};
-    }
-    if(k==1){
-      add(1.1,.5,2.2,0x3d8b48);add(2.25,.35,.15,0x55a85a);
-      part(.45,1,.45,.3,0x3d8b48);part(.6,1.4,.3,.8,0x3d8b48);
-      part(-.45,1.4,.45,.3,0x3d8b48);part(-.6,1.75,.3,.7,0x3d8b48);
-      add(2.42,.2,.2,0xff6fa0);
-      return{g,x,z,k};
-    }
     add(.35,.35,.7,0x6b4226);
     [1.7,1.25,.8].forEach((w,i)=>{add(.9+i*.6,w,.45,0x1f7a3d);add(1.17+i*.6,w*.8,.1,0xffffff)});
     add(2.55,.3,.3,0xffd21f,true);
     for(const [a,y,c] of [[.85,.9,0xe02a2a],[-.65,1.5,0x35a0f0],[.4,2.1,0xffd21f]]){const o=cube(.22,c,true,g);o.position.set(a,y,Math.abs(a))}
-    return{g,x,z,k};
-  }));
-  trees.forEach(t=>t.g.visible=!t.dead&&S.isle==t.k&&blocks.has(key(t.x,H-1,t.z)));
+    return{g,x,z};
+  });
+  trees.forEach(t=>t.g.visible=!t.dead&&blocks.has(key(t.x,H-1,t.z)));
 }
 const flakes=new THREE.BufferGeometry();
 flakes.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:900},(_,i)=>i%3==1?Math.random()*30-12:Math.random()*30-15),3));
@@ -174,7 +185,7 @@ const snow=new THREE.Points(flakes,new THREE.PointsMaterial({color:0xffffff,size
 function materials(){
   const I=ISLES[S.isle];
   const pebbles=c=>px=>{for(let n=0;n<9;n++){const i=rnd(14),j=rnd(14);px(i,j,c,.68,3,2);px(i,j,c,1.18,2,1)}};
-  const top=tile(I.top,px=>{for(let n=0;n<22;n++)px(rnd(16),rnd(15),I.top,n%2?1.25:.7,1,2)});
+  const top=tile(I.top,px=>{for(let n=0;n<22;n++)px(rnd(16),rnd(15),I.top,n%2?1.25:.84,1,2)});
   const side=tile(I.mid,px=>{pebbles(I.mid)(px);for(let i=0;i<16;i++)px(i,0,I.top,i%2?1:.85,1,3+rnd(4))});
   const dirt=tile(I.mid,pebbles(I.mid));
   const stone=tile(I.stone,px=>{pebbles(I.stone)(px);for(let n=0;n<4;n++)px(rnd(10),rnd(16),I.stone,.55,6,1)});
@@ -191,7 +202,7 @@ let sleds=[],blocks=new Map(),list=[],bits=[],live=[],A={},lastDrop=0,dirty=fals
 const key=(x,y,z)=>x+','+y+','+z,half=(W-1)/2;
 
 function generate(){
-  blocks.clear();sleds.forEach(q=>scene.remove(q.g,q.mark));sleds=[];if(trees)trees.forEach(t=>t.dead=false);live.forEach(b=>scene.remove(b.o));live=[];
+  blocks.clear();acidClear();sleds.forEach(q=>scene.remove(q.g,q.mark));sleds=[];if(trees)trees.forEach(t=>t.dead=false);live.forEach(b=>scene.remove(b.o));live=[];
   for(let x=0;x<W;x++)for(let z=0;z<W;z++){
     
     
@@ -210,6 +221,7 @@ function draw(){
   }
   meshes.forEach(o=>o.list=[]);
   for(const b of blocks.values()){
+    if(b.melt)continue;   // wird gerade von Säure zersetzt und einzeln gezeichnet
     const o=meshes[b.ore?3+ORES.indexOf(b.ore):['top','mid','stone'].indexOf(b.t)];
     m.makeTranslation(b.x-half,b.y-H/2,b.z-half);o.setMatrixAt(o.list.length,m);o.list.push(b);
   }
@@ -241,6 +253,19 @@ function ball(gold){   // Flummi: runder Gummiball mit bunten Schlieren und Zün
   at(0,R+1,0,0x999999);at(0,R+2.3,0,gold?0xe02a2a:0xc9a26b);at(1,R+3.6,0,gold?0xe02a2a:0xc9a26b);at(1.6,R+4.9,0,0xffd21f,true);
   scene.add(g);return g;
 }
+const ACID=0x7dff2a,ACID2=0x4fd314,GACID=0xfff27a,GACID2=0xf2dc3c;   // Säure grün, beim goldenen Skin helles Zitronengold
+function acidModel(gold){   // normale Bombe, über die von oben Säure gelaufen ist (eine Schicht über der Kugel, unterschiedlich lange Nasen)
+  const g=new THREE.Group(),s=.12,R=3,at=(x,y,z,c,glow)=>cube(s,c,glow,g).position.set(x*s,y*s,z*s),a=gold?GACID:ACID,b=gold?GACID2:ACID2,runs=[-3,1,0,-1,2,-2,1,0];
+  for(let x=-4;x<=4;x++)for(let y=-4;y<=4;y++)for(let z=-4;z<=4;z++){
+    const q=x*x+y*y+z*z;if(q<5||q>19)continue;
+    if(q<=11){at(x,y,z,x==-1&&z==3&&y==0?0xffffff:gold?(y<-1?0xd08a00:0xf5a800):0x17171b);continue}
+    const n=Math.floor((Math.atan2(z,x)/6.2832+1)*8+.5)%8,end=runs[n];
+    if(y>=2||y>=end&&n%2==0||y>=end+1&&y>0)at(x,y,z,y==end||(x+y+z)%3==0?b:a,true);
+  }
+  const m2=gold?0xd99500:0x999999,f=gold?0xffc61a:0xc9a26b;
+  at(0,5,0,m2);at(1,5,0,m2);at(-1,5,0,m2);at(0,5,1,m2);at(0,5,-1,m2);at(0,6,0,f);at(1,6,0,f);at(1,7,0,f);at(2,8,0,0xffd21f,true);
+  scene.add(g);return g;
+}
 function model(gold){
   const g=new THREE.Group(),s=gold?.12:.17,color=gold?0xffc61a:0x17171b,R=gold?3:2,T=R+1;
   const at=(x,y,z,c,glow)=>cube(s,c,glow,g).position.set(x*s,y*s,z*s);
@@ -256,7 +281,7 @@ function model(gold){
   scene.add(g);return g;
 }
 function spawn(idx,type,r,x,y,z,vx,vy,vz,gold){
-  const o=type=='bounce'?ball(gold):model(gold);o.position.set(x,y,z);
+  const o=type=='bounce'?ball(gold):type=='acid'?acidModel(gold):model(gold);o.position.set(x,y,z);
   if(type=='mini')o.scale.setScalar(.55);
   if(type=='cluster')for(let i=0,n=clusters();i<n;i++){const c=model(gold),a=i/n*Math.PI*2;c.scale.setScalar(.4);c.position.set(Math.cos(a)*.7,-.15,Math.sin(a)*.7);o.add(c)}
   live.push({o,type,r,idx,gold,v:new THREE.Vector3(vx,vy,vz),left:type=='bounce'?bounces():0,sq:0});
@@ -271,44 +296,108 @@ function drop(x,z){
   const top=floorAt(x-half,z-half,99);if(top<0)return;
   
   stock(S.bomb).n--;sfx(S.bomb==8?'bells':'drop');
-  const i=S.bomb,lucky=Math.random()<.001,gold=lucky||S.skin.includes(i);   // genau ein Los je Wurf (1 zu 1000), nicht je Explosion
-  if(lucky){
-    sfx('win');if(S.gold.includes(i))note(T('Lucky golden drop!'),4);
-    else{S.gold.push(i);note(T('Golden')+' '+T(BOMBS[i].n)+' '+T('skin unlocked!'),6);save();look()}
-  }
+  const i=S.bomb,gold=S.skin.includes(i);
   if(i==8)return santa(x-half,top-H/2+.5,z-half,gold);
-  spawn(i,i==4?'cluster':i==6?'bounce':'bomb',radius(i),x-half,H/2+8,z-half,0,0,0,gold);
+  spawn(i,i==4?'cluster':i==6?'bounce':i==7?'acid':'bomb',radius(i),x-half,H/2+8,z-half,0,0,0,gold);
+}
+function count(i,n){   // Quest-Fortschritt; geschafft = goldener Skin
+  const q=QUESTS[i];if(!q||!n||S.gold.includes(i))return;
+  S.q[i]=Math.min(q.max,(S.q[i]||0)+n);if(S.q[i]<q.max)return;
+  S.gold.push(i);sfx('win');note(T('Golden')+' '+T(BOMBS[i].n)+' '+T('skin unlocked!'),6);save();dirty=true;
 }
 function spark(x,y,z,color,size,speed,life,glow){
   if(bits.length>420)return;
   const o=cube(size,color,glow);o.position.set(x,y,z);
-  bits.push({o,size,life,max:life,v:new THREE.Vector3(Math.random()-.5,Math.random()*.8,Math.random()-.5).multiplyScalar(speed)});
+  const b={o,size,life,max:life,v:new THREE.Vector3(Math.random()-.5,Math.random()*.8,Math.random()-.5).multiplyScalar(speed)};bits.push(b);return b;
 }
 function explode(p,r,gold,idx,lower=0,hop=false){   // hop: Aufprall beim Springen, sprengt Blöcke, aber ohne Feuerball
-  const fx=p.x+half,fy=p.y+H/2-.85-lower,fz=p.z+half;let earned=0,n=0;
+  const fx=p.x+half,fy=p.y+H/2-.85-lower,fz=p.z+half;let earned=0,n=0,ore=0;
   for(const [k,b] of blocks){
     if(Math.hypot(b.x-fx,b.y-fy,b.z-fz)>r)continue;
-    if(b.ore)earned+=Math.round(b.ore.v*ISLES[S.isle].mult);
+    if(b.ore){ore++;earned+=Math.round(b.ore.v*ISLES[S.isle].mult)}
     blocks.delete(k);
     if(n++<25)spark(b.x-half,b.y-H/2,b.z-half,b.ore?b.ore.c:ISLES[S.isle][b.t],.3,10,1);
   }
+  if(idx==0)count(0,n);if(idx==4)count(4,ore);
   if(hop){for(let i=0;i<5;i++)spark(p.x,p.y-.4,p.z,0x999999,.35,5,.5);if(gold)for(let i=0;i<14;i++)spark(p.x,p.y-.3,p.z,i%2?0xffe566:0xffc61a,.17,6,.65,true)}
   else{
   spark(p.x,p.y+.3,p.z,gold?0xffe566:0xfff2b0,r*1.5,0,.22,true);
-  for(let i=0;i<(gold?80:60);i++)spark(p.x,p.y,p.z,(gold?[0xffffff,0xffe566,0xffc61a,0xe09a00]:[0xffffff,0xffd21f,0xff7a00,0xd93b3b])[i%4],.6,r*(gold?8.6:7),.45+Math.random()*(gold?.6:.3),true);
+  for(let i=0;i<(gold?80:60);i++)spark(p.x,p.y,p.z,(gold?[0xffffff,0xffe566,0xffc61a,0xe09a00]:idx==7?[0xffffff,0xd8ff5a,ACID,ACID2]:[0xffffff,0xffd21f,0xff7a00,0xd93b3b])[i%4],.6,r*(gold?8.6:7),.45+Math.random()*(gold?.6:.3),true);
   if(gold)for(let i=0;i<20;i++)spark(p.x+Math.random()*4-2,p.y+Math.random()*3,p.z+Math.random()*4-2,0xffe566,.2,2,1.4,true);
   for(let i=0;i<10;i++)spark(p.x,p.y,p.z,0x777777,.6,4,.9);
   }
   for(const t of trees){
     const q=t.g.position;
     if(!t.g.visible||Math.hypot(p.x-q.x,p.z-q.z)>r+.6||p.y<q.y-r||p.y>q.y+3+r)continue;
-    t.dead=true;t.g.visible=false;
-    for(const c of t.g.children)spark(q.x+c.position.x,q.y+c.position.y,q.z+c.position.z,c.material.color.getHex(),.4,11,1.2);
+    fell(t);
   }
   sfx(hop?'boing':gold?'gold':'boom');if(earned)sfx('coin');shake=S.calm?0:Math.max(shake,Math.min(.6,r*(hop?.04:.12)));dirty=true;S.coins+=earned;
   note(!blocks.size?T('Island cleared! Tap Regrow island.'):earned?'+'+earned+' '+T('coins'):'');
 }
+function fell(t){const q=t.g.position;t.dead=true;t.g.visible=false;for(const c of t.g.children)spark(q.x+c.position.x,q.y+c.position.y,q.z+c.position.z,c.material.color.getHex(),.4,11,1.2)}
+// ---------- Säure: jedes Säurefeld ist ein Kreuz aus 5 Säulen; jede Säule ätzt Block für Block nach unten ----------
+const MELT=.9,CROSS=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+let acid=new Map(),blobs=[],acidMats=null;
+const acidBusy=()=>acid.size+blobs.length>0;
+function acidClear(){for(const c of acid.values())scene.remove(c.slab,c.o);for(const b of blobs)scene.remove(b.o);acid.clear();blobs=[]}
+function splash(p,gold){   // verteilt 4 bis 8 Felder um den Einschlag, möglichst ohne Überlappung
+  const n=4+U(7).acid,depth=1+U(7).deep,cx=p.x+half,cz=p.z+half,spots=[];
+  for(let i=0;i<500&&spots.length<n;i++){
+    const a=Math.random()*6.283,d=Math.sqrt(Math.random())*(2.6+n*.18+i*.012),x=Math.round(cx+Math.cos(a)*d),z=Math.round(cz+Math.sin(a)*d);
+    if(x<0||z<0||x>=W||z>=W||floorAt(x-half,z-half,99)<0||spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.2))continue;
+    spots.push([x,z]);
+  }
+  for(const [x,z] of spots){
+    const o=cube(.5,gold?GACID:ACID,true);o.position.copy(p);
+    blobs.push({o,x,z,depth,gold,t:0,from:p.clone(),to:new THREE.Vector3(x-half,floorAt(x-half,z-half,99)-H/2+.6,z-half)});
+  }
+}
+function puddle(x,z,depth,gold){
+  const k=x+','+z,old=acid.get(k);if(floorAt(x-half,z-half,99)<0)return;
+  if(!acidMats){const mk=(a,b)=>{const t=tile(a,px=>{for(let n=0;n<7;n++){const i=rnd(13),j=rnd(13);px(i,j,b,1,3,2);px(i,j,0xffffff,.95)}});return new THREE.MeshBasicMaterial({map:t.map,transparent:true,opacity:.92})};acidMats=[mk(ACID,ACID2),mk(GACID,GACID2)]}
+  const mat=acidMats[gold?1:0];
+  if(old){old.left=Math.max(old.left,depth);old.gold=gold;old.fade=null;old.slab.material=mat;return}   // zwei Bomben auf einem Fleck: nicht tiefer als erlaubt
+  const slab=new THREE.Mesh(box,mat),c={x,z,left:depth,gold,slab,o:null,b:null,t:0,fade:null};slab.col=c;scene.add(slab);acid.set(k,c);eat(c);
+}
+function eat(c){   // nächsten Block anfangen; false = Säure ist weg
+  const y=floorAt(c.x-half,c.z-half,99);c.b=null;if(c.o){scene.remove(c.o);c.o=null}
+  if(y<0){scene.remove(c.slab);acid.delete(c.x+','+c.z);return false}
+  c.y=y;c.slab.position.set(c.x-half,y-H/2+.56,c.z-half);c.slab.scale.set(1.02,.14,1.02);
+  if(c.left<=0){c.fade=1.6;return true}
+  const b=c.b=blocks.get(key(c.x,y,c.z));b.melt=true;c.t=0;dirty=true;
+  c.o=new THREE.Mesh(box,meshes[b.ore?3+ORES.indexOf(b.ore):['top','mid','stone'].indexOf(b.t)].material);c.o.col=c;scene.add(c.o);
+  if(y==H-1)for(const t of trees)if(!t.dead&&t.x==c.x&&t.z==c.z)fell(t);
+  return true;
+}
+function acidStep(dt){
+  blobs=blobs.filter(b=>{
+    b.t+=dt/.45;if(b.t<1){b.o.position.lerpVectors(b.from,b.to,b.t);b.o.position.y+=Math.sin(b.t*3.1416)*2.2;return true}
+    scene.remove(b.o);for(const [i,j] of CROSS){const x=b.x+i,z=b.z+j;if(x>=0&&z>=0&&x<W&&z<W)puddle(x,z,b.depth,b.gold)}
+    sfx('acid');return false;
+  });
+  let earned=0,n=0;
+  for(const c of [...acid.values()]){
+    if(c.fade!=null){
+      if(!blocks.has(key(c.x,c.y,c.z)))c.fade=0;   // der Boden darunter wurde weggesprengt
+      c.fade-=dt;c.slab.scale.setScalar(Math.max(.01,Math.min(1,c.fade/.6)));c.slab.scale.y=.12;
+      if(c.fade<=0){scene.remove(c.slab);acid.delete(c.x+','+c.z)}
+    }else if(blocks.get(key(c.x,c.y,c.z))!==c.b)eat(c);   // Block wurde weggesprengt: Säure fällt tiefer
+    else{
+      c.t+=dt/MELT;const h=Math.max(.02,1-c.t),y=c.y-H/2-.5;
+      c.o.position.set(c.x-half,y+h/2,c.z-half);c.o.scale.set(1,h,1);c.slab.position.y=y+h+.06;
+      if(c.t>=1){const b=c.b;blocks.delete(key(c.x,c.y,c.z));n++;if(b.ore){earned+=Math.round(b.ore.v*ISLES[S.isle].mult);spark(c.x-half,c.y-H/2,c.z-half,b.ore.c,.3,8,.8)}c.left--;dirty=true;eat(c)}
+    }
+    if(Math.random()<dt*(c.gold?.8:1.1)){   // Gold: feiner Glitzer steigt auf, grün: Bläschen
+      const p=c.slab.position,s=spark(p.x+Math.random()*.8-.4,p.y+.1,p.z+Math.random()*.8-.4,c.gold?(Math.random()<.4?0xffffff:0xffe566):0xb6ff6a,c.gold?.13:.16,0,c.gold?1.5:.6,true);
+      if(s){s.still=true;s.v.set((Math.random()-.5)*.35,c.gold?1.1+Math.random()*.5:.8,(Math.random()-.5)*.35)}
+    }
+  }
+  if(!n)return;
+  count(7,n);S.coins+=earned;if(earned)sfx('coin');
+  if(!blocks.size||earned)note(!blocks.size?T('Island cleared! Tap Regrow island.'):'+'+earned+' '+T('coins'));
+}
 function part(g,x,y,z,w,h,d,c,glow){const o=cube(1,c,glow,g);o.position.set(x,y,z);o.scale.set(w,h,d)}
+const GIFTR=2.6;   // Abstand der äußeren drei Geschenke vom mittleren
 function santa(x,y,z,gold){
   const g=new THREE.Group(),mark=new THREE.Group();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)part(mark,i*.3,0,j*.3,.28,.08,.28,(i+j)%2?0xffffff:0xe02a2a,true);
@@ -325,7 +414,7 @@ function santa(x,y,z,gold){
   part(g,1.9,.35,0,1.4,.05,.05,0x3a2a1a);
   g.scale.setScalar(1.7);mark.scale.setScalar(1.5);g.position.set(-19,H/2+8.5,z);scene.add(g,mark);
   const looks=[[0x2aa84a,0xd92b2b],[0xd92b2b,0x2aa84a],[0x2b6fd6,0xffffff],[0x2aa84a,0xffd21f],[0xd92b2b,0xffffff]];
-  const todo=[[0,0],[-2.5,0],[2.5,0],[0,-2.5],[0,2.5],...[[-2.5,-2.5],[2.5,2.5],[2.5,-2.5],[-2.5,2.5]].slice(0,U(8).gifts)].map(([i,j],n)=>({x:Math.max(-half,Math.min(half,x+i)),z:Math.max(-half,Math.min(half,z+j)),look:gold?[0xffc61a,0xd7dde3]:looks[n%5]}));
+  const todo=[[0,0],...[0,1,2].map(k=>[Math.cos(k*2.0944)*GIFTR,Math.sin(k*2.0944)*GIFTR])].slice(0,1+U(8).gifts).map(([i,j],n)=>({x:Math.max(-half,Math.min(half,x+i)),z:Math.max(-half,Math.min(half,z+j)),look:gold?[0xffc61a,0xd7dde3]:looks[n%5]}));
   sleds.push({g,mark,todo,gold});
 }
 function present(q,y,sled){
@@ -357,18 +446,19 @@ function bounce(b){   // Flummi: springt zu einem Platz, auf dem noch Blöcke si
 function land(b){
   if(b.sled)scene.remove(b.sled.mark);
   if(b.type=='bounce'&&b.left>0){
-    b.left--;explode(b.o.position,b.r*.72,b.gold,b.idx,b.lower,true);b.lower=0;
+    b.left--;count(6,1);explode(b.o.position,b.r*.72,b.gold,b.idx,b.lower,true);b.lower=0;
     if(bounce(b))return true;
   }
   const p=b.o.position;explode(p,b.r,b.gold,b.idx,b.lower);
+  if(b.type=='gift')count(8,1);if(b.type=='bounce')count(6,1);if(b.type=='acid')splash(p,b.gold);
   if(b.type=='cluster'){
-    const n=clusters();for(let i=0;i<n;i++){const a=i/n*6.28+Math.random()*.5,s=2+Math.random()*2;spawn(b.idx,'mini',MINI,p.x,p.y+.3,p.z,Math.cos(a)*s,9+Math.random()*3,Math.sin(a)*s,b.gold)}
+    const n=clusters();for(let i=0;i<n;i++){const a=i/n*6.28+Math.random()*.5,s=2+Math.random()*2;spawn(b.idx,'mini',mini(),p.x,p.y+.3,p.z,Math.cos(a)*s,9+Math.random()*3,Math.sin(a)*s,b.gold)}
   }
   scene.remove(b.o);return false;
 }
 
 const stock=i=>A[i]||(A[i]={n:1+U(i).hold,c:0});
-let tab=0,ac,lastBoom=0,bellEnd=0;
+let tab=0,ac,lastBoom=0,bellEnd=0,lastHiss=0;
 function tone(f,dur,type='square',vol=.08,delay=0,to){
   const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
@@ -391,6 +481,7 @@ function sfx(k){
     }
     if(k=='drop')tone(700,.18,'square',.05,0,220);
     if(k=='boing'){if(ac.currentTime-lastBoom<.05)return;lastBoom=ac.currentTime;tone(170,.24,'sine',.28,0,560);noise(.16,.2,700)}
+    if(k=='acid'&&ac.currentTime-lastHiss>.2){lastHiss=ac.currentTime;noise(.9,.13,5200)}
     if(k=='click')tone(520,.05,'square',.04);
     if(k=='coin'){tone(988,.08,'square',.05,.08);tone(1319,.18,'square',.05,.16)}
     if(k=='bells'&&ac.currentTime>=bellEnd){bellEnd=ac.currentTime+1.45;for(let i=0;i<10;i++){tone(2100,.09,'triangle',.06,i*.15);tone(2650,.09,'triangle',.04,i*.15)}}
@@ -406,7 +497,12 @@ function pic(i,gold){
   if(i==4)a+=R(1,9,2,2,c)+R(10,9,2,2,c)+R(10,3,2,2,c);
   if(i==8){const k=gold?'#ffc61a':'#d92b2b',t=gold?'#d7dde3':'#2aa84a';a=R(2,6,9,7,k)+R(6,6,1,7,t)+R(2,9,9,1,t)+R(4,4,2,2,t)+R(7,4,2,2,t)}
   if(i==6){const q=gold?['#ffc61a','#ffe57a','#ffb300','#fff0a8']:['#ff3f8e','#ffd21f','#2fd0ff','#6be04a'];a=R(6,3,1,1,'#999')+R(7,2,1,1,f)+R(8,1,1,1,'#ff8a00');for(let y=0;y<9;y++)for(let x=0;x<9;x++)if((x-4)**2+(y-4)**2<=18)a+=R(x+2,y+4,1,1,q[Math.floor((x+y*1.6+(y>4?2:0))/3)%4]);a+=R(4,6,2,1,'#fff')+R(4,7,1,1,'#fff')}
-  return `<svg viewBox="0 0 13 14" shape-rendering="crispEdges">${a}</svg>`;
+  if(i==7){const c=gold?'#f0a000':'#17171b',q=gold?'#fff07a':'#7dff2a',w=gold?'#f2dc3c':'#4fd314';a=R(3,5,7,5,c)+R(4,4,5,7,c)+R(6,3,1,1,'#999')+R(7,2,1,1,f)+R(8,1,1,1,'#ff8a00')+R(4,4,5,2,q)+R(3,5,1,4,q)+R(5,6,1,2,q)+R(7,6,1,4,q)+R(9,5,1,2,q)+R(3,8,1,1,w)+R(7,9,1,1,w)+R(5,7,1,1,w)+R(5,4,1,1,'#fff')+(gold?R(4,10,5,1,'#d99500'):'')}
+  return `<svg viewBox="0 0 14 14" shape-rendering="crispEdges">${a}</svg>`;
+}
+function islePic(it){   // kleine Insel im selben Pixelstil wie die Bomben
+  const h=c=>'#'+c.toString(16).padStart(6,'0'),R=(x,y,w,q,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${q}" fill="${k}"/>`;
+  return `<svg viewBox="0 0 14 14" shape-rendering="crispEdges">${R(1,6,12,2,h(it.top))+R(1,8,12,2,h(it.mid))+R(2,8,1,1,h(it.top))+R(5,8,2,1,h(it.top))+R(10,8,1,1,h(it.top))+R(2,10,10,2,h(it.stone))+R(4,12,6,1,h(it.stone))+R(4,10,1,1,'#ffd21f')+R(8,11,1,1,'#35f0e0')+R(6,5,1,1,'#6b4226')+R(4,4,5,1,'#1f7a3d')+R(5,3,3,1,'#2c9a4f')+R(6,2,1,1,'#1f7a3d')+R(6,1,1,1,'#ffd21f')+R(5,4,1,1,'#e02a2a')+R(8,4,1,1,'#35a0f0')}</svg>`;
 }
 function look(){
   const gold=S.skin.includes(S.bomb),R=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k}"/>`;
@@ -416,7 +512,7 @@ function look(){
 }
 $('#gold').onclick=()=>{S.skin=S.skin.includes(S.bomb)?S.skin.filter(i=>i!=S.bomb):S.skin.concat(S.bomb);save();look()};
 $('#open').onclick=()=>{$('#shop').hidden=!$('#shop').hidden};
-$('#play').onclick=()=>{$('#menu').hidden=true;document.body.classList.remove('menu');if(real!=null){S.isle=real;real=null;generate()}shop()};
+$('#play').onclick=()=>{$('#menu').hidden=true;document.body.classList.remove('menu');if(real!=null){S.isle=real;real=null;generate()}shop();if(back){note(T('Update: you got coins back:')+' '+back.toLocaleString(german?'de':'en'),8);back=0}};
 $('#tomenu').onclick=()=>{save();$('#shop').hidden=true;$('#menu').hidden=false;document.body.classList.add('menu')};   // die Insel bleibt, wie sie ist
 if(parent!=window){$('#exit').hidden=false;$('#exit').onclick=()=>{save();parent.postMessage({joel:'exit'},location.origin)}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>['home','settings','credits'].forEach(id=>$('#'+id).hidden=id!=b.dataset.go));
@@ -424,22 +520,9 @@ const calm=()=>$('#calm').textContent=T('Screen shake')+': '+T(S.calm?'off':'on'
 $('#calm').onclick=()=>{S.calm=!S.calm;save();calm()};calm();
 const snd=()=>$('#mute').textContent=T('Sound')+': '+T(S.mute?'off':'on');
 $('#mute').onclick=()=>{S.mute=!S.mute;save();snd()};snd();
-function use(d){S=clean(d);A={};const menu=document.body.classList.contains('menu');if(menu){real=S.isle;S.isle=2}save();generate();shop();calm();snd()}
-$('#useCode').onclick=()=>{   // Spielstand von einem anderen Gerät oder Link übernehmen
-  const box=$('#codeIn');
-  if(box.hidden){box.hidden=false;$('#useCode').textContent=T('Load code');return}
-  try{
-    const d=JSON.parse(decodeURIComponent(escape(atob(box.value.trim()))));if(!Array.isArray(d.bombs)||!Number.isFinite(d.coins))throw 0;
-    use(d);box.value='';box.hidden=true;$('#useCode').textContent=T('Loaded!');
-  }catch(e){$('#useCode').textContent=T('That code does not work')}
-};
-$('#getCode').onclick=()=>{
-  const box=$('#codeOut');box.value=btoa(unescape(encodeURIComponent(JSON.stringify({...S,isle:real==null?S.isle:real}))));box.hidden=false;box.select();
-  let ok=false;try{ok=document.execCommand('copy')}catch(e){}
-  $('#getCode').textContent=T(ok?'Copied!':'Select and copy the code');
-};
+function use(d){S=clean(d);A={};const menu=document.body.classList.contains('menu');if(menu){real=S.isle;S.isle=0}save();generate();shop();calm();snd()}
 // Zweiter Tab oder anderer Link auf demselben Gerät: der neuere Stand gilt
-function sync(){const d=read();if(!d||!(d.t>(S.t||0)))return;const q=clean(d);if(real!=null){real=q.isle;q.isle=2}else q.isle=S.isle;S=q;A={};shop();calm();snd()}
+function sync(){const d=read();if(!d||!(d.t>(S.t||0)))return;const q=clean(d);if(real!=null){real=q.isle;q.isle=0}else q.isle=S.isle;S=q;A={};shop();calm();snd()}
 addEventListener('storage',e=>{if(e.key=='blast')sync()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else sync()});
 addEventListener('pagehide',()=>save());
@@ -456,7 +539,7 @@ function row(label,right,on,off,fn){
 function shop(){
   $('#coins').textContent=(S.coins<1000?S.coins:new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(S.coins))+' '+T('coins');look();
   $('nav').innerHTML='';$('.list').innerHTML='';
-  ['Upgrades','Bombs','Islands'].forEach((n,i)=>{
+  ['Upgrades','Bombs','Islands','Quests'].forEach((n,i)=>{
     const b=document.createElement('button');b.textContent=T(n);b.className=i==tab?'on':'';
     b.onclick=()=>{tab=i;shop()};$('nav').appendChild(b);
   });
@@ -464,17 +547,29 @@ function shop(){
     const L=U(S.bomb),l=L[u.k]||0,max=l>=u.max,c=price(S.bomb,u.k,l);
     row(T(u.n)+' '+l+'/'+u.max,max?T('Maxed'):c.toLocaleString(german?'de':'en')+' '+T('coins'),false,max||S.coins<c,()=>{if(buy(c)){L[u.k]=l+1;if(u.k=='hold')stock(S.bomb).n++}});
   });
+  else if(tab==3){
+    $('.list').insertAdjacentHTML('beforeend',`<div>${T('Finish a quest to unlock its golden skin.')}</div>`);const fmt=x=>x.toLocaleString(german?'de':'en');
+    QUESTS.forEach((q,i)=>{
+      const done=S.gold.includes(i),on=S.skin.includes(i),n=S.q[i]||0,d=document.createElement('div');d.className='q'+(done?'':' lock');
+      d.innerHTML=`<i class="ic">${pic(i,true)}</i><span><b>${T(q.n)}</b><small>${T(q.d).replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):T('Buy the bomb first')}</small></span>`;
+      if(done){const b=document.createElement('button');b.textContent=T(on?'on':'off');b.className=on?'on':'';b.setAttribute('aria-label',T(on?'Golden skin on':'Golden skin off'));b.onclick=()=>{S.skin=on?S.skin.filter(k=>k!=i):S.skin.concat(i);save();shop()};d.appendChild(b)}
+      $('.list').appendChild(d);
+    });
+  }
   else{
     const items=tab==1?BOMBS:ISLES,own=tab==1?S.bombs:S.isles,sel=tab==1?'bomb':'isle';
     items.forEach((it,i)=>{
       const has=own.includes(i),used=S[sel]==i;
-      row((tab==1?`<i class="ic">${pic(i)}</i>`:`<i class="ic isle" style="background:linear-gradient(#${it.top.toString(16).padStart(6,'0')} 35%,#${it.mid.toString(16).padStart(6,'0')} 35% 55%,#${it.stone.toString(16).padStart(6,'0')} 55%)"></i>`)+T(it.n)+(tab==1?'':` (${T('ore')} x${it.mult})`),used?T('In use'):has?T('Use'):it.cost.toLocaleString(german?'de':'en')+' '+T('coins'),used,!has&&S.coins<it.cost,()=>{
+      row((tab==1?`<i class="ic">${pic(i)}</i>`:`<i class="ic">${islePic(it)}</i>`)+T(it.n)+(tab==1?'':` (${T('ore')} x${it.mult})`),used?T('In use'):has?T('Use'):it.cost.toLocaleString(german?'de':'en')+' '+T('coins'),used,!has&&S.coins<it.cost,()=>{
         if(!has){if(!buy(it.cost))return;own.push(i)}
         if(!used){S[sel]=i;if(tab==2)generate()}
       });
     });
   }
 }
+// Solange jemand im Shop drückt, wird die Liste nicht neu gebaut (die Säure bringt laufend Münzen, sonst gingen Klicks verloren)
+let held=false;$('#shop').addEventListener('pointerdown',()=>held=true);
+for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{if(held)setTimeout(()=>{held=false;shop()},0)});
 $('#reset').onclick=()=>{generate();sfx('grow');note(T('Fresh island!'))};
 
 let yaw=.8,pitch=.65,down=null;
@@ -492,8 +587,8 @@ el.onpointerup=e=>{
     const r=el.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);
     scene.updateMatrixWorld();
-    const hit=ray.intersectObjects(meshes.concat(trees.filter(t=>t.g.visible).map(t=>t.g)),true)[0];
-    if(hit){const b=hit.object.list?hit.object.list[hit.instanceId]:trees.find(t=>t.g==hit.object.parent);drop(b.x,b.z)}
+    const hit=ray.intersectObjects(meshes.concat(trees.filter(t=>t.g.visible).map(t=>t.g),[...acid.values()].flatMap(c=>c.o?[c.slab,c.o]:[c.slab])),true)[0];
+    if(hit){const b=hit.object.col||(hit.object.list?hit.object.list[hit.instanceId]:trees.find(t=>t.g==hit.object.parent));drop(b.x,b.z)}
   }
   down=null;
 };
@@ -524,7 +619,8 @@ function step(dt){
     scene.remove(b.o);return false;
   });
   live=kept.concat(live);
-  if(dirty){dirty=false;draw();save();shop()}
+  acidStep(dt);
+  if(dirty){dirty=false;draw();save();if(!held)shop()}
   for(const i of S.bombs){const s=stock(i);if(s.n<1+U(i).hold){s.c+=dt;if(s.c>=wait(i)){s.n++;s.c=0}}else s.c=0}
   const L=U(S.bomb),ammo=stock(S.bomb).n,charge=stock(S.bomb).c,cd=wait(S.bomb),cap=1+L.hold;
   $('#ammo').textContent=T(BOMBS[S.bomb].n)+' '+ammo+'/'+cap;
@@ -540,12 +636,12 @@ function loop(now){
   const dt=Math.min((now-last)/1000,.05);last=now;step(dt);
   const d=Math.max(70,64/cam.aspect);shake*=.88;
   if(real!=null)yaw+=dt*.15;
-  snow.visible=S.isle==2;
+  snow.visible=!!ISLES[S.isle].xmas;
   if(snow.visible){const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){const y=a.getY(i)-dt*3;a.setY(i,y<-12?18:y)}a.needsUpdate=true}
   cam.position.set(Math.sin(yaw)*Math.cos(pitch)*d,Math.sin(pitch)*d,Math.cos(yaw)*Math.cos(pitch)*d);
   cam.lookAt(0,-1,0);
   cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake;
   gl.render(scene,cam);requestAnimationFrame(loop);
 }
-real=S.isle;S.isle=2;document.body.classList.add('menu');generate();shop();size();requestAnimationFrame(loop);
+real=S.isle;S.isle=0;document.body.classList.add('menu');generate();shop();size();requestAnimationFrame(loop);
 </script></body></html>
