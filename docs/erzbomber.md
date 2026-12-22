@@ -156,4 +156,5 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Besucher** (`VIS`, `cityArrive`, `cityLeave`, `visCheck`): immer nur eine Story-Figur; Gespräche erst, wenn `visiting(wer)`.
 - **Haltungen**: `drawPerson` blendet jede Haltung über (`p.an`). Reaktionen nach Nähe und Stärke, Sitzende bleiben sitzen.
 - **Straßenmöbel**: `street()` in `tools/city_voxel.py`, Raster 1/16 Block; Mensch = 2 Blöcke hoch.
+- **Update-Hinweis** (`updTeaser`) bleibt stehen und kommt wieder, bis man ihn öffnet oder schließt (`updDone`). Parkwege: `parkWay` (reserviert den Platz als Eintrag `weg` in `CITY.foot`).
 - Weiterer Plan: `docs/erz-world-update.md`.

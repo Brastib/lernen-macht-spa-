@@ -167,13 +167,14 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
-  { id: 'tag-309', ver: '3.9', title: $t('TAG UND NACHT'), sub: $t('Die Sonne wandert, abends gehen die Lichter an'), hero: { ic: 'sun', n: $t('Ein ganzer Tag in 10 Minuten'), tag: $t('Neu'), d: $t('Morgen, Tag, Abend und Nacht wechseln sich ab. Licht, Himmel und alle Schatten wandern mit. In der Hilfe kannst du „Immer Tag“ einstellen.') },
+  { id: 'tag-309', ver: '3.9', title: $t('TAG UND NACHT'), sub: $t('Die Sonne wandert, abends gehen die Lichter an'), foot: $t('Mehr kommt bald: größere Häuser, der Erzhandel von innen und neue Autos.'), hero: { ic: 'sun', n: $t('Ein ganzer Tag in 10 Minuten'), tag: $t('Neu'), d: $t('Morgen, Tag, Abend und Nacht wechseln sich ab. Licht, Himmel und alle Schatten wandern mit. In der Hilfe kannst du „Immer Tag“ einstellen.') },
     items: [
       { ic: 'moon', n: $t('Die Stadt bei Nacht'), d: $t('Laternen, Schaufenster und Autolichter leuchten. Fenster gehen einzeln an und aus, und manche Laterne bleibt dunkel.') },
       { ic: 'cam', n: $t('Blick in den Himmel'), d: $t('Zieh die Kamera ganz flach: Dann siehst du Sonne, Mond, Sterne und die Skyline.') },
       { ic: 'news', n: $t('Ruhigere Leute'), d: $t('Niemand springt mehr wegen jeder Bombe von der Bank. Bewegungen gehen weich ineinander über, und Hunde laufen an der Leine und schnüffeln.') },
       { ic: 'bag', n: $t('Besuch im Laden'), d: $t('Mister X, Joel und die Ämter kommen einzeln. Reden kannst du erst, wenn sie wirklich durch die Tür sind.') },
       { ic: 'wrench', n: $t('Neue Straßenmöbel'), d: $t('Laternen, Bänke, Mülleimer, Ampeln, Briefkästen und Hydranten sind neu gebaut, in echten Größen. Schornsteine sind innen hohl.') },
+      { ic: 'layers', n: $t('Parks und Wege'), d: $t('Die Wege führen jetzt bis zum Gehweg, die Bänke stehen am Rand mit Blick auf den Brunnen, und abends leuchten Parklaternen. Der gelbe Taster an der Ampel zeigt zum Zebrastreifen.') },
       { ic: 'ok', n: $t('Aufgeräumt'), d: $t('Basketballplatz und Parks stecken nicht mehr in Häusern, jedes Windrad steht anders, Wolken verschwinden nicht mehr, und Vögel kommen nur noch selten.') }] },
   { id: 'stadt-302', ver: '3.2', title: $t('DIE STADT LEBT'), sub: $t('Bewohner mit Tagesablauf, zwei neue Ämter und Balance'), hero: { bomb: 'bh', tag: $t('Viel stärker'), d: $t('Das Schwarze Loch ist jetzt mit Abstand die mächtigste Bombe: viel größerer Radius, mehr Sog, dreimal so viele Blöcke. Es zieht Erze zuerst heraus, und jedes zweite zählt doppelt.') },
     items: [
@@ -2963,14 +2964,15 @@ precision mediump float; void main(){}`);
       h('div.eb-upf', null, u.foot ? h('p', { text: u.foot }) : null, h('button.eb-btn.gold', { text: $t('Weiterspielen'), on: { click: close } }))));
     root.append(box2); sTone(520, 0.2, 'triangle', 0.08); sTone(780, 0.3, 'triangle', 0.08, 0.15);
   }
-  function updTeaser(u = UPDATES[0]) {   // auffällig, aber nicht störend: kleine Karte oben, verschwindet von selbst
+  const updDone = (u) => { S.updSeen = u.id; save(); };   // erst nach Öffnen oder Schließen gilt es als gesehen
+  function updTeaser(u = UPDATES[0]) {   // auffällig, aber nicht störend: kleine Karte oben
     root.querySelectorAll('.eb-updt').forEach((e) => e.remove());
     const el = h('div.eb-updt.eb-g', null,
       h('div.ic', null, u.hero && u.hero.ic ? ic(u.hero.ic) : svgEl(bombSvg(u.hero && u.hero.bomb ? u.hero.bomb : 'std'))),
       h('div', null, h('small', { text: $t`NEU · VERSION ${u.ver}` }), h('b', { text: u.title })),
-      h('button.eb-btn.gold', { text: $t('Update ansehen'), on: { click: () => { el.remove(); showUpdate(u); } } }),
-      h('button.eb-updx', { title: $t('Schließen'), on: { click: () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); } } }, ic('x')));
-    root.append(el); setTimeout(() => { if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 350); } }, 25000);
+      h('button.eb-btn.gold', { text: $t('Update ansehen'), on: { click: () => { el.remove(); updDone(u); showUpdate(u); } } }),
+      h('button.eb-updx', { title: $t('Schließen'), on: { click: () => { updDone(u); el.classList.add('out'); setTimeout(() => el.remove(), 350); } } }, ic('x')));
+    root.append(el);   // bleibt stehen, bis man es öffnet oder schließt – so verpasst es niemand
     if (AC && !S.mute) { sTone(660, 0.2, 'triangle', 0.08); sTone(990, 0.3, 'triangle', 0.08, 0.15); }
   }
   function showHelp(first) {
@@ -3426,10 +3428,16 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
     CITY.corn = [[-30, -38], [W + 30, -38], [-30, D + 38], [W + 30, D + 38]].map((c) => [...c, 8.4]);   // Mitte und halbe Tiefe
+    const parkWay = (x0, z0, x1, z1, w = 1.1) => {   // Weg mit Kantensteinen; hält seinen Platz frei, damit später kein Baum darauf wächst
+      const h = z0 === z1, a = Math.min(h ? x0 : z0, h ? x1 : z1), b = Math.max(h ? x0 : z0, h ? x1 : z1), m = h ? z0 : x0, q = (o0, o1, c, t) => (h ? quad(a, gy - 0.05, m + o0, b, m + o1, c, t) : quad(m + o0, gy - 0.05, a, m + o1, b, c, t));
+      q(-w - 0.18, -w, [172, 162, 140], 0.13); q(-w, w, [214, 204, 178], 0.1); q(w, w + 0.18, [172, 162, 140], 0.13);
+      CITY.foot.push(h ? { k: 'weg', x0: a, x1: b, z0: m - w, z1: m + w, y0: gy, y1: gy + 1 } : { k: 'weg', x0: m - w, x1: m + w, z0: a, z1: b, y0: gy, y1: gy + 1 });
+    };
     CITY.corn.forEach(([cx, cz], ci) => {   // Ecken: Parks, Sportplatz, Parkplatz
       if (ci === 1) {   // Basketballplatz
         quad(cx - 9, gy - 0.05, cz - 8.4, cx + 9, cz + 8.4, [190, 190, 186], 0.06); quad(cx - 7, gy, cz - 4.5, cx + 7, cz + 4.5, [210, 122, 60], 0.04);
-        for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5], [-6.8, -1.6, -3.4, -1.4], [-6.8, 1.4, -3.4, 1.6], [-3.4, -1.6, -3.2, 1.6], [3.4, -1.6, 6.8, -1.4], [3.4, 1.4, 6.8, 1.6], [3.2, -1.6, 3.4, 1.6]]) quad(cx + a, gy + 0.01, cz + b, cx + c, cz + d, LINE, 0.04);
+        for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5], [-6.8, -1.6, -3.4, -1.4], [-6.8, 1.4, -3.4, 1.6], [-3.4, -1.6, -3.2, 1.6], [3.4, -1.6, 6.8, -1.4], [3.4, 1.4, 6.8, 1.6], [3.2, -1.6, 3.4, 1.6]]) quad(cx + a, gy + 0.03, cz + b, cx + c, cz + d, LINE, 0.05);
+        parkWay(cx - 9, cz, W + RD.sw, cz); parkWay(cx + 9, cz, W + RD.o0, cz);   // Zugang von beiden Gehwegen
         place('hoop', cx - 7.6, gy, cz, Math.PI / 2); place('hoop', cx + 7.6, gy, cz, -Math.PI / 2);
         for (let k = 0; k < 4; k++) place('bench', cx - 4.5 + k * 3, gy, cz + 6.5, Math.PI);
         for (let k = 0; k < 5; k++) placeFree(k % 2 ? 'tree_s' : 'tree_s2', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
@@ -3438,10 +3446,12 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.3, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.3, LINE, 0.03); }
         quad(cx + 9, gy - 0.05, cz - 2, -RD.ri, cz + 2, [74, 77, 84], 0.165); CITY.drive = { x: -RD.sw, z: cz };   // Ausfahrt zur Straße
         for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van', 'car_hatch', 'car_truck'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 5.85, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
-      } else {   // Park mit Brunnen
-        quad(cx - 1, gy, cz - 8.4, cx + 1, cz + 8.4, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
-        quad(cx - 4, gy + 0.005, cz - 4, cx + 4, cz + 4, [214, 204, 178], 0.04); place('fountain', cx, gy + 0.04, cz, 0);
-        place('bench', cx + 4.6, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 4.6, gy + 0.01, cz, Math.PI / 2); for (const [a, b] of [[4.4, 4.4], [-4.4, -4.4], [4.4, -4.4], [-4.4, 4.4]]) place('lamp2', cx + a, gy, cz + b, 0);
+      } else {   // Park mit Brunnen: Wege führen ohne Lücke bis zu den Gehwegen (Seitenstraße und zwei Seiten der Ringstraße)
+        const sx = cx < 0 ? 1 : -1, sz = cz < 0 ? 1 : -1, ex = cx < 0 ? 0 : W, ez = cz < 0 ? 0 : D, G2 = [214, 204, 178], ED = [172, 162, 140];   // sx/sz zeigen zur Stadtmitte; dort (sz) stehen Häuser
+        parkWay(cx + sx * 5.2, cz, ex - sx * RD.sw, cz); parkWay(cx - sx * 5.2, cz, ex - sx * RD.o0, cz); parkWay(cx, cz - sz * 5.2, cx, ez - sz * RD.o0);
+        quad(cx - 5.2, gy - 0.05, cz - 5.2, cx + 5.2, cz + 5.2, ED, 0.1); quad(cx - 5, gy - 0.05, cz - 5, cx + 5, cz + 5, G2, 0.115); place('fountain', cx, gy + 0.05, cz, 0);
+        for (const o of [-2, 2]) place('bench', cx + o, gy + 0.06, cz + sz * 4.4, sz > 0 ? Math.PI : 0);   // Bänke am Rand, Blick zum Brunnen – vorher standen sie mitten auf dem Weg
+        for (const [a, b] of [[4.5, 4.5], [-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5]]) place('lamp2', cx + a, gy + 0.05, cz + b, 0);
         for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
       }
     });
@@ -3813,7 +3823,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
   storyTick();   // fällige Story-Ereignisse sofort nach dem Laden nachholen
-  { const u = UPDATES[0]; if (fresh0) S.updSeen = u.id; else if (S.updSeen !== u.id) { S.updSeen = u.id; save(); setTimeout(() => updTeaser(u), 2400); } }
+  { const u = UPDATES[0]; if (fresh0) S.updSeen = u.id; else if (S.updSeen !== u.id) { setTimeout(() => updTeaser(u), 2400); } }
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff

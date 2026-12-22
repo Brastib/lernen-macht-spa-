@@ -858,6 +858,9 @@ const EN = {
   'Joel, den Zwerg': 'Joel the dwarf',
   'Zwerge kann man nicht absetzen. Er war beleidigt, als ich fragte.': 'You can’t deduct dwarfs. He was offended when I asked.',
   // 3.9
+  'Mehr kommt bald: größere Häuser, der Erzhandel von innen und neue Autos.': 'More coming soon: bigger houses, the inside of the ore shop and new cars.',
+  'Parks und Wege': 'Parks and paths',
+  'Die Wege führen jetzt bis zum Gehweg, die Bänke stehen am Rand mit Blick auf den Brunnen, und abends leuchten Parklaternen. Der gelbe Taster an der Ampel zeigt zum Zebrastreifen.': 'Paths now lead all the way to the sidewalk, benches stand at the edge facing the fountain, and park lanterns glow in the evening. The yellow button on the traffic light faces the crosswalk.',
   'TAG UND NACHT': 'DAY AND NIGHT',
   'Die Sonne wandert, abends gehen die Lichter an': 'The sun moves, and the lights come on in the evening',
   'Ein ganzer Tag in 10 Minuten': 'A whole day in 10 minutes',
