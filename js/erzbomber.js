@@ -3989,7 +3989,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const roomAt = (x, z) => { for (const k in CITY.rooms) { const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z, lx = dx * c - dz * s, lz = dx * s + dz * c, b = CITY.idx[k].b; if (lx > b[0] && lx < b[3] && lz > b[2] && lz < 0) return k; } return null; };
   const seen = (x, y, z, r = 1.5) => { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < -r) return false; const X = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), Y = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]), q = Math.abs(w) + r * 3; return X < q && Y < q; };   // liegt der Punkt im Bild?
   function drawPerson(p, k) {
-    if (!FLAT && (!seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z) || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) > sicht(PRO.akt))) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!FLAT && (!seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z, p.dog ? 3 : undefined) || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) > sicht(PRO.akt))) { p.an = null; p.hand = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
     if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
     const vv = Math.abs(p.vm === undefined ? p.v || 0 : p.vm), ph = p.phv === undefined ? p.ph || 0 : p.phv, gier = p.yv === undefined ? p.yaw : p.yv;   // 5.4: aus der wirklich sichtbaren Bewegung (alltag.bewegung)
     const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, lauf = Math.max(0, Math.min(1, (vv - 1.7) / 1.4)), sw = Math.sin(ph) * Math.min(1, vv * 1.1) * (0.43 + lauf * 0.27) * ga, S1 = Math.sin;
@@ -4179,7 +4179,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     gl.useProgram(PFl.p); shadowUniforms(PFl); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform3f(u.uSd, sun[0] / sun[1], CITY.G + 0.125, sun[2] / sun[1]); gl.uniform3fv(u.uEye, cam.eye); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
     for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
-    for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog) drawDog(p.dog); }
+    for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
     for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && (!p.plat || p.role === 'spion' && p.gy > -0.05 && p.gy < 0.05) && near(p)) drawPerson(p, p);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
@@ -4312,7 +4312,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
     if (betrieb.ball && !betrieb.ball.weg && CITY.corn) { const b = betrieb.ball; b.r = (b.r || 0) + dt0 * 5; cityPart('ball', m4.mul(m4.tr(b.x, CITY.G + b.y, b.z), m4.rx(b.r))); }
-    for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog) drawDog(p.dog); }
+    for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
     for (const w of CITY.walk) { w.v = w.wait || w.stay ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
       const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(3.0, 1.5, -5.1), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
