@@ -8,8 +8,11 @@ import { h } from './ui.js';
 import { store } from './sketch.js';
 import { $t, DP, NL, gameLang, switchLang } from './erzlang.js';
 import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.js';
-import { surf, buildRoads, spawnCars, RD, roadGeo } from './erzstrassen.js';
+import { surf, buildRoads, spawnCars, addBus, RD, roadGeo } from './erzstrassen.js';
+import { createBetrieb, ZUG } from './erzbetrieb.js';
+import { grasProg, grasBau } from './erzgras.js';
 import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
+import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
 
 // ---------------- Welt ----------------
@@ -166,6 +169,50 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'stadt-400', ver: '4.0', title: $t('DAS GROSSE STADT-UPDATE'), sub: $t('Tippe auf eine Etappe, um zu sehen, was drinsteckt'),
+    hero: { ic: 'sun', n: $t('Eine Stadt, die wirklich lebt'), tag: $t('Neu'), d: $t('Tag und Nacht, neue Häuser, eingerichtete Läden, Busse, Bahn und Post. Tippe auf einen Laden, um hineinzuschauen, oder auf einen Menschen, um ihm zuzuschauen!') },
+    items: [], stages: [
+      { ic: 'sun', n: $t('Etappe 1: Tag und Nacht'), items: [
+        { ic: 'sun', n: $t('Ein ganzer Tag in 10 Minuten'), d: $t('Morgen, Tag, Abend und Nacht wechseln sich ab. Licht, Himmel und alle Schatten wandern mit.') },
+        { ic: 'moon', n: $t('Die Stadt bei Nacht'), d: $t('Laternen, Schaufenster und Autolichter leuchten. Fenster gehen einzeln an und aus, und manche Laterne bleibt dunkel.') },
+        { ic: 'cam', n: $t('Blick in den Himmel'), d: $t('Zieh die Kamera ganz flach: Dann siehst du Sonne, Mond, Sterne und die Skyline.') },
+        { ic: 'wrench', n: $t('Neue Straßenmöbel'), d: $t('Laternen, Bänke, Mülleimer, Ampeln, Briefkästen und Hydranten sind neu gebaut, in echten Größen.') }] },
+      { ic: 'layers', n: $t('Etappe 2: Häuser und Läden'), items: [
+        { ic: 'layers', n: $t('16 neue Häuser'), d: $t('Altbau, Fachwerk, Backstein und modern: jedes mit eigenem Dach, Balkonen, Hausnummer, Regenrinne und Farbe. Keine Kopien mehr nebeneinander.') },
+        { ic: 'bag', n: $t('Der Erzhandel von innen'), d: $t('Tippe auf den Erzhandel und schau durch die große Scheibe: Theke, Erzregal, Schautisch, Lager und Verkäufer.') },
+        { ic: 'user', n: $t('Echte Türen'), d: $t('Türen schwingen auf. Kunden stöbern im Laden, und Mister X, Joel und die Ämter laufen bis an die Theke. Reden geht erst, wenn sie da sind.') },
+        { ic: 'find', n: $t('Alle Läden sind eingerichtet'), d: $t('Burger, Pommes, Café, Apotheke, Post und ein Wohnhaus lassen sich antippen. Auch Bäckerei, Blumenladen, Kino, Klinik und Ämter haben Leben hinter Glas.') }] },
+      { ic: 'news', n: $t('Etappe 3: Menschen und Gespräche'), items: [
+        { ic: 'news', n: $t('Neue Bewegungen'), d: $t('Telefonieren, Zeitung lesen, trinken, auf die Uhr schauen, umsehen. Jeder geht ein bisschen anders.') },
+        { ic: 'ok', n: $t('Ruhigere Leute'), d: $t('Niemand springt mehr wegen jeder Bombe von der Bank. Bewegungen gehen weich ineinander über.') },
+        { ic: 'bell', n: $t('Mehr Gespräche'), d: $t('Auf der Bank wird zu zweit geplaudert. Nachts, bei offenen Steuern oder Ärger mit dem Bauamt reden die Leute darüber.') },
+        { ic: 'bag', n: $t('Essen gehen'), d: $t('Leute bestellen an der Theke, essen am Tisch oder nehmen Pommes mit. Von Nahem siehst du, wie sie kauen, reden und blinzeln.') },
+        { ic: 'magnet', n: $t('Müll und Stadtreinigung'), d: $t('Die einen treffen den Eimer, andere lassen alles fallen. Der Müll bleibt liegen, bis die Stadtreinigung ihn mit der Zange aufhebt.') },
+        { ic: 'cam', n: $t('Zuschauen'), d: $t('Tippe jemanden an, und die Kamera folgt ihm ganz nah.') },
+        { ic: 'trophy', n: $t('Basketball'), d: $t('Auf dem Platz wird zwei gegen zwei gespielt: dribbeln, passen, werfen, treffen.') },
+        { ic: 'tag', n: $t('Hunde an der Leine'), d: $t('Fünf Größen, sichtbare Leine, und ab und zu wird geschnüffelt.') }] },
+      { ic: 'cart', n: $t('Etappe 4: Autos und Post'), items: [
+        { ic: 'cart', n: $t('12 neue Fahrzeuge'), d: $t('Vom Kleinwagen bis zum Laster, mit Spiegeln, Wischern, Kennzeichen, Sitzen und Fahrer. Räder rollen und lenken in Kurven ein.') },
+        { ic: 'box', n: $t('Die Post'), d: $t('Eine Filiale am Stadtrand und gelbe Postautos. Der Bote steigt aus, öffnet die Hecktüren, nimmt ein Paket aus dem Regal und bringt es zur Haustür.') }] },
+      { ic: 'swap', n: $t('Etappe 5: Bus und Bahn'), items: [
+        { ic: 'swap', n: $t('Busse'), d: $t('Rote Busse halten an Haltestellen. Die Leute steigen einzeln über die Stufe ein, gehen zum Sitzplatz, setzen sich und steigen woanders aus.') },
+        { ic: 'depth', n: $t('Die Bahn'), d: $t('Hinter der Stadt kommt ein Zug aus dem Tunnel und hält am Bahnhof. Der Weg dorthin führt durch die Unterführung.') }] },
+      { ic: 'clover', n: $t('Etappe 6: Landschaft'), items: [
+        { ic: 'clover', n: $t('Gras, das sich bewegt'), d: $t('Grasbüschel wiegen sich im Wind und weichen Menschen und Hunden aus.') },
+        { ic: 'layers', n: $t('Dörfer in der Ferne'), d: $t('Kleine Dörfer mit Kirche, Hecken an den Feldern und ein Bahndamm zwischen Stadt und Land.') },
+        { ic: 'reload', n: $t('Windräder'), d: $t('Zwei Bauarten, jedes mit eigener Richtung, Größe und Geschwindigkeit.') }] },
+      { ic: 'plus', n: $t('Kleinigkeiten'), items: [
+        { ic: 'ok', n: $t('An der Straße'), d: $t('Der gelbe Taster an der Ampel zeigt zum Zebrastreifen. Parkwege führen bis zum Gehweg, und Parks haben eigene Laternen.') },
+        { ic: 'news', n: $t('In der Luft'), d: $t('Vögel kommen nur noch selten, Schornsteine sind innen hohl, und Wolken haben mehr Formen.') },
+        { ic: 'help', n: $t('In der Hilfe'), d: $t('Neu: „Immer Tag“ als Schalter und eine Anzeige der Bildrate.') },
+        { ic: 'rush', n: $t('Flüssiger'), d: $t('Es wird nur gezeichnet, was im Bild ist. Wird es zu langsam, sinkt die Auflösung automatisch.') }] },
+      { ic: 'wrench', n: $t('Fehler behoben'), items: [
+        { ic: 'wrench', n: $t('Stadt fehlte manchmal'), d: $t('War die Stadt schneller geladen als das erste Bild, tauchte sie gar nicht auf.') },
+        { ic: 'wrench', n: $t('Gespräche ohne Besucher'), d: $t('Man konnte mit Leuten reden, die noch gar nicht da waren, und mehrere Besucher kamen gleichzeitig.') },
+        { ic: 'wrench', n: $t('Häuser im Basketballplatz'), d: $t('Häuser ragten in den Sportplatz, die Parks und den Parkplatz. Die Bänke im Park standen mitten auf dem Weg.') },
+        { ic: 'wrench', n: $t('Wolken'), d: $t('Wolken verschwanden plötzlich oder drehten sich ruckartig.') },
+        { ic: 'wrench', n: $t('Autos'), d: $t('Autos fuhren beim Rechtsabbiegen über die Gehwegecke. Springt die Ampel um, halten sie jetzt noch an.') },
+        { ic: 'wrench', n: $t('Update-Hinweis'), d: $t('Er verschwand nach 25 Sekunden für immer. Jetzt bleibt er, bis du ihn öffnest oder schließt.') }] }] },
   { id: 'stadt-302', ver: '3.2', title: $t('DIE STADT LEBT'), sub: $t('Bewohner mit Tagesablauf, zwei neue Ämter und Balance'), hero: { bomb: 'bh', tag: $t('Viel stärker'), d: $t('Das Schwarze Loch ist jetzt mit Abstand die mächtigste Bombe: viel größerer Radius, mehr Sog, dreimal so viele Blöcke. Es zieht Erze zuerst heraus, und jedes zweite zählt doppelt.') },
     items: [
       { ic: 'news', n: $t('Richtige Tagesabläufe'), d: $t('Die Leute gehen zur Arbeit, essen Pommes, sitzen auf Bänken, quatschen, joggen, führen Hunde aus und schauen dir beim Sprengen zu.') },
@@ -335,8 +382,7 @@ float shadowAt(vec3 w){ if(uShOn<.5) return 1.; vec4 p=uL*vec4(w,1.); vec3 q=p.x
  if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.; float t=1./uShS, s=0.;
  s+=texture(uShM,vec3(q.xy+vec2(-.7,-.7)*t,q.z-.0012)); s+=texture(uShM,vec3(q.xy+vec2(.7,-.7)*t,q.z-.0012));
  s+=texture(uShM,vec3(q.xy+vec2(-.7,.7)*t,q.z-.0012)); s+=texture(uShM,vec3(q.xy+vec2(.7,.7)*t,q.z-.0012)); return s*.25; }
-vec3 grade(vec3 c,float sh){ c*=mix(vec3(.56,.6,.74),vec3(1.05,1.02,.96),sh);   // kühle Schatten, warmes Sonnenlicht
- float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.06); return c; }`;
+${GLSL_DAY}`;
 const VS_C = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aE;
 uniform mat4 uVP; out vec3 vC; out float vL; out float vG; out vec3 vW; flat out vec3 vX;
@@ -372,7 +418,7 @@ void main(){
    if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
  al*=mix(1.,f,det*uDet); vec3 c=al*vL*uTint; if(top) c*=1.03;
  float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
- float nd=dot(nn,uSun), sh=nd>.02?shadowAt(vW+nn*.06):.0; c=grade(c*.98,nd>.02?mix(.32,1.,sh):.62);
+ float nd=dot(nn,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+nn*.06):.0; c=grade(c*.98,lightOf(nd,sh,.62));
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
  g*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,al*1.3,g);
  float ff=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,ff*ff*.9); o=vec4(c,1.); }`;
@@ -382,11 +428,11 @@ const c565 = (c) => ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
 
 const VS_I = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 iP; layout(location=3) in vec3 iS; layout(location=4) in vec4 iC; layout(location=5) in float iR;
-uniform mat4 uVP; uniform vec3 uSun; out vec3 vC; out vec3 vR; out float vE; out vec3 vW; out vec3 vP;
+uniform mat4 uVP; uniform vec3 uSun; uniform float uSt; out vec3 vC; out vec3 vR; out float vE; out vec3 vW; out vec3 vP;
 mat3 rot(vec3 a,float t){ a=normalize(a); float s=sin(t),c=cos(t),q=1.-c;
  return mat3(q*a.x*a.x+c,q*a.x*a.y+a.z*s,q*a.z*a.x-a.y*s, q*a.x*a.y-a.z*s,q*a.y*a.y+c,q*a.y*a.z+a.x*s, q*a.z*a.x+a.y*s,q*a.y*a.z-a.x*s,q*a.z*a.z+c); }
 void main(){ float id=float(gl_InstanceID); mat3 R=mat3(1.); if(iR>0.) R=rot(vec3(sin(id*12.99),cos(id*78.23),.6+sin(id*3.7)),iR); else if(iR<0.){ float q=-iR, c=cos(q), s=sin(q); R=mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
- vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vP=aP*iS*6.-aN*.02+20.; vR=iC.rgb; vC=iC.rgb*(.58+.42*max(dot(n,uSun),0.)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
+ vec3 p=R*(aP*iS)+iP; vec3 n=R*aN; vW=p; vP=aP*iS*6.-aN*.02+20.; vR=iC.rgb; vC=iC.rgb*(.58+.42*mix(.45,max(dot(n,uSun),0.),uSt)+(n.y>.5?.06:0.)); vE=iC.a; gl_Position=uVP*vec4(p,1.); }`;
 const FS_I = `#version 300 es
 precision highp float; in vec3 vC; in vec3 vR; in float vE; in vec3 vW; in vec3 vP;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -395,7 +441,7 @@ uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; un
 void main(){ vec3 c=mix(vC*uTint,vR*1.25,vE); if(uX<.5) c*=.9+.2*floor(H(floor(vP))*4.)/3.;
  if(uX>1.5){ o=vec4(vR*(1.05+.2*sin(uTime*7.)),.93); return; }
  if(uX>0.){ o=vec4(mix(vR,vec3(1.),.3)*(.85+.25*sin(uTime*6.)),.82); return; }
- c=mix(grade(c,shadowAt(vW+vec3(0.,.08,0.))),c,vE);
+ c=mix(grade(c,mix(.5,shadowAt(vW+vec3(0.,.08,0.)),uSt)),c,vE);
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.9*(1.-vE)); o=vec4(c,1.); }`;
 
 function prog(gl, vs, fs) {
@@ -855,6 +901,10 @@ function css() {
   .eb.mobile .eb-hot { max-width:none; } @media (max-width:430px) { .eb.mobile .eb-selname { margin-left:14px; padding-left:8px; padding-right:8px; } } .eb.mobile .eb-tabs { flex-wrap:nowrap; } .eb.mobile .eb-tab { height:42px; font-size:15px; padding:0 10px 0 8px; } .eb.mobile .eb-panel { height:100%; padding:4px; } .eb.mobile .eb-pt h3 { font-size:24px; } .eb.mobile .eb-ban2 { box-shadow:0 0 0 2px var(--ol), 0 0 0 4px #ffd84a; } .eb.mobile .eb-ih .bi { width:54px; height:54px; padding:8px; } .eb.mobile .eb-achc .eb-ih .bi { width:42px; height:42px; }
   @media (max-width:430px) { .eb.mobile .eb-hot:has(.eb-drx) { left:131px; transform:none; align-items:flex-start; } .eb.mobile .eb-hot:has(.eb-drx) .eb-selname { display:none; } .eb.mobile .eb-hot:has(.eb-drx) :is(.eb-slot,.eb-drx) { width:49px; min-width:49px; height:49px; } .eb.mobile .eb-hot:has(.eb-drx) .eb-swap small { display:none; } }
   @media (orientation: landscape) { .eb.mobile .eb-pw .eb-pb { width:42px; height:42px; } .eb.mobile .eb-pw { bottom:6px; gap:3px; padding:5px; } .eb.mobile .eb-lvl { top:58px; } .eb.mobile .eb-ph { padding:6px 10px 0; } }
+  .eb-back { position:absolute; left:50%; top:74px; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:14px; padding:8px 8px 8px 18px; background:#232b40; clip-path:var(--pix); --u:3px; box-shadow:inset 0 0 0 var(--u) var(--ol); white-space:nowrap; } .eb-back b { font-size:20px; font-weight:700; } .eb-back .eb-btn { height:44px; padding:0 18px; }
+  .eb-stg { grid-column:1/-1; background:#232b40; clip-path:var(--pix); --u:3px; box-shadow:inset 0 0 0 var(--u) var(--ol); } .eb-stg summary { list-style:none; display:flex; align-items:center; gap:12px; min-height:58px; padding:6px 16px; cursor:pointer; } .eb-stg summary::-webkit-details-marker { display:none; }
+  .eb-stg summary > .eb-ui { width:34px; height:34px; flex:none; } .eb-stg summary b { flex:1; font-size:21px; font-weight:700; line-height:1.1; } .eb-stg summary span { min-width:26px; height:26px; padding:0 6px; box-sizing:border-box; display:grid; place-items:center; background:#6b45c4; font-size:16px; font-weight:700; } .eb-stg summary > .eb-ui:last-child { width:20px; height:20px; transition:transform .15s; } .eb-stg[open] summary > .eb-ui:last-child { transform:rotate(180deg); } .eb-stg summary:focus-visible { outline:3px solid #ffd84a; outline-offset:-6px; }
+  .eb-stg > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; padding:2px 12px 14px; }
   .eb-row > .eb-btn { font-size:17px; padding:0 6px; gap:5px; } .eb-row > .eb-btn .eb-ui { width:18px; height:18px; }
   @media (prefers-reduced-motion: reduce) { .eb-drx.full, .eb-tele .eb-ui, .eb-bag.full::before, .eb-newc { animation:none !important; } }
   `;
@@ -880,8 +930,9 @@ export function erzbomber(fx, player) {
   const cv = h('canvas');
   root.append(cv);
   const bubLayer = h('div.eb-bubs'); root.append(bubLayer);
+  let TAG = store.get('gErzTag', 'an') !== 'aus';   // Tag-Nacht-Wechsel (3.9); aus = immer Tag
   let TALK = store.get('gErzTalk', 'an') !== 'aus';   // Sprechblasen der Stadtbewohner
-  const gl = cv.getContext('webgl2', { antialias: !MOBILE, alpha: true, premultipliedAlpha: false, powerPreference: 'high-performance' });
+  const gl = cv.getContext('webgl2', { antialias: !MOBILE, stencil: true, alpha: true, premultipliedAlpha: false, powerPreference: 'high-performance' });
   if (!gl) { root.append(h('div.eb-err', { text: $t('Dein Browser kann leider kein WebGL2 – Erzbomber braucht 3D-Grafik.') })); return Promise.resolve(null); }
 
   // ---------- Spielstand ----------
@@ -1235,7 +1286,7 @@ export function erzbomber(fx, player) {
   // ---------- GL ----------
   const PC = prog(gl, VS_C, FS_C), PI = prog(gl, VS_I, FS_I);
   // Schattenkarte der Sonne: nur neu, wenn sich Blöcke oder die Stadt ändern (iPad-schonend)
-  const SH = { size: MOBILE ? 1024 : 2048, tex: null, fb: null, L: null, ok: false, dirty: true, last: 0 };
+  const SH = { size: MOBILE ? 1024 : 2048, tex: null, fb: null, L: null, ok: false, dirty: true, last: 0, sun: [0, 0, 0] };
   const PSc = prog(gl, `#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uL; void main(){ gl_Position=uL*vec4(aP,1.); }`, `#version 300 es
 precision mediump float; void main(){}`);
@@ -1264,17 +1315,21 @@ precision mediump float; void main(){}`);
     const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let rr = 0; rr < 4; rr++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + rr] * V[c * 4 + k]; o[c * 4 + rr] = s; } return o;
   }
   function shadowPass() {
+    if (!ISLE && SH.sun[0] * sun[0] + SH.sun[1] * sun[1] + SH.sun[2] * sun[2] < SH.cos && DS.st > 0.005) SH.dirty = true;   // Sonne ist ein Stück weitergewandert
     if (ISLE || !SH.ok || !SH.dirty || (R.time - SH.last < 0.15 && SH.L)) return;
-    SH.dirty = false; SH.last = R.time; SH.L = shadowMatrix();
+    SH.dirty = false; SH.last = R.time; SH.L = shadowMatrix(); SH.sun = sun.slice(); SH.n = (SH.n || 0) + 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, SH.fb); gl.viewport(0, 0, SH.size, SH.size); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 3);
     gl.useProgram(PSc.p); gl.uniformMatrix4fv(PSc.u.uL, false, SH.L);
     for (const c of chunks) if (c.n) { gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); }
-    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n); }
+    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.ns); }
     gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function shadowUniforms(P) {   // für jedes Programm, das Schatten empfängt
     gl.uniform1i(P.u.uShM, 3); gl.uniform1f(P.u.uShOn, SH.ok && SH.L && !ISLE ? 1 : 0); gl.uniform1f(P.u.uShS, SH.size); if (SH.L) gl.uniformMatrix4fv(P.u.uL, false, SH.L); if (P.u.uSun) gl.uniform3fv(P.u.uSun, sun);
+    gl.uniform1f(P.u.uSt, DS.st); gl.uniform3fv(P.u.uSC, DS.S); gl.uniform3fv(P.u.uLC, DS.L);
+    if (P.u.uWin) { gl.uniform3fv(P.u.uWin, DS.win); gl.uniform1f(P.u.uLamp, DS.lamp); }
+    if (P.u.uLm) { gl.uniform1i(P.u.uLm, 2); gl.uniform1f(P.u.uNi, CITY.ok && LM.tex ? DS.lamp : 0); gl.uniform4f(P.u.uLr, LM.x, LM.z, 1 / LM.span, CITY.G); }
   }
   let chunks = [];
   function buildChunks() {
@@ -1423,16 +1478,16 @@ precision mediump float; void main(){}`);
 
   // ---------- Kamera ----------
   const camT = [W / 2, 40, D / 2];
-  const cam = { yaw: 0.8, pitch: 0.82, dist: 80, eye: [0, 0, 0], vp: null, fov: 0.78 };
+  const cam = { tg: [0, 0, 0], yaw: 0.8, pitch: 0.82, dist: 80, eye: [0, 0, 0], vp: null, fov: 0.78 };
   const CT = { yaw: 0.8, pitch: 0.82, dist: 80, t: [W / 2, 40, D / 2], vy: 0, home: null };   // Ziele, zu denen die Kamera weich gleitet
-  const PMIN = 0.42, PMAX = 1.36, DMIN = 18; let DMAX = 140;
+  const PMIN = () => (CITY.ok ? -0.2 : 0.42), PMAX = 1.36, DMIN = 18; let DMAX = 140;
   const defDist = () => { DMAX = W * 2.7; return 22 + W * 1.25; };
   // Ebenen: 0 = Oberfläche, dann alle 4 Blöcke tiefer
   R.levels = [H]; R.li = 0;
   function makeLevels() { R.surf = Math.round(avgTop() + 10); R.levels = [H]; for (let y = Math.floor(avgTop() + 10) - 4; y >= 6; y -= 4) R.levels.push(y); }
   function setLevel(i, quiet) {
     i = Math.max(0, Math.min(R.levels.length - 1, i));
-    if (i === R.li && !quiet) return;
+    if (i === R.li && !quiet) return; if (R.look || R.fol) lookEnd();
     const old = CUT; R.li = i; CUT = R.levels[i];
     // Nur die Chunks, die zwischen alter und neuer Schnitthöhe liegen, ändern sich → sofort neu bauen (nicht über
     // mehrere Bilder verteilt), sonst fehlen kurz bzw. bei laufenden Explosionen dauerhaft Teile der oberen Ebenen.
@@ -1444,16 +1499,26 @@ precision mediump float; void main(){}`);
     if (ui.level) ui.level();
     if (!quiet) { sTone(i ? 420 - i * 12 : 620, 0.08, 'triangle', 0.07); toast(i ? $t`Ebene −${R.surf - CUT}: Bomben fallen direkt auf diese Ebene` : $t('Zurück an der Oberfläche'), 'layers'); }
   }
-  function camReset() { CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
+  function camReset() { R.lookC = null; lookEnd(); CT.yaw = 0.8; CT.pitch = 0.82; CT.dist = defDist(); CT.vy = 0; if (CT.home) CT.t = CT.home.slice(); }
   function camStep(dt) {
     if (CT.vy) { CT.yaw += CT.vy * dt; CT.vy *= Math.exp(-dt * 4.5); if (Math.abs(CT.vy) < 0.02) CT.vy = 0; }
+    if (R.fol) { const p = R.fol; if (p.hid || p.dead) { if ((R.folT = (R.folT || 0) + dt) > 2.5) lookEnd(); } else { R.folT = 0; CT.t = [p.x, CITY.G + 1.35 + (p.veh || p.plat ? p.gy : 0), p.z]; CT.dist = Math.max(4, Math.min(14, CT.dist)); } }
     const k = 1 - Math.exp(-dt * 13);
     cam.yaw += (CT.yaw - cam.yaw) * k; cam.pitch += (CT.pitch - cam.pitch) * k; cam.dist += (CT.dist - cam.dist) * k;
     for (let a = 0; a < 3; a++) camT[a] += (CT.t[a] - camT[a]) * k;
   }
+  // Bildrate messen; bleibt sie unter 40 Bildern/s, wird schrittweise etwas gröber gezeichnet (höchstens drei Stufen)
+  const FPS = { k: 1, v: 0, n: 0, t: 0, warm: 3 };
+  function fpsStep(ms) {
+    if (ms > 250 || document.hidden) { FPS.n = FPS.t = 0; return; }   // Pause oder anderer Tab
+    FPS.n++; FPS.t += ms; if (FPS.t < 2500) return;
+    const v = FPS.n * 1000 / FPS.t; FPS.v = v; FPS.n = FPS.t = 0;
+    if (FPS.warm > 0) { FPS.warm--; return; }   // Laden und Aufbau nicht mitzählen
+    if (v >= 40) FPS.low = 0; else if ((FPS.low = (FPS.low || 0) + 1) >= 2 && FPS.k > 0.65) { FPS.k *= 0.86; FPS.low = 0; resize(); }
+  }
   let cw = 1, chh = 1, dpr = 1;
   function resize() {
-    const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2);
+    const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2) * FPS.k;
     cw = Math.max(1, r.width); chh = Math.max(1, r.height);
     cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
   }
@@ -1461,12 +1526,20 @@ precision mediump float; void main(){}`);
   function camUpdate() {
     const cp = Math.cos(cam.pitch);
     const sh = Math.min(1, R.shake) * 0.55, sx = Math.sin(R.time * 53) * sh, sy = Math.sin(R.time * 41 + 1) * sh * 0.6, sz = Math.sin(R.time * 47 + 2) * sh;
-    cam.eye = [camT[0] + Math.sin(cam.yaw) * cp * cam.dist + sx, camT[1] + Math.sin(cam.pitch) * cam.dist + sy, camT[2] + Math.cos(cam.yaw) * cp * cam.dist + sz];
-    const v = lookAt(cam.eye, [camT[0] + sx, camT[1] + sy, camT[2] + sz], [0, 1, 0]);
+    // 3.9: Wer die Kamera flach zieht, schaut in den Himmel. Dafür rückt sie über die Straße heran, statt in den Häusern zu stecken
+    const low = CITY.ok && !R.look && !R.fol ? Math.max(0, Math.min(1, (0.42 - cam.pitch) / 0.62)) : 0, sm = (a, x) => { const t = Math.min(1, x / a); return t * t * (3 - 2 * t); }, tg = cam.tg; let de = cam.dist;
+    tg[0] = camT[0]; tg[1] = camT[1]; tg[2] = camT[2];
+    if (low > 0) {
+      tg[1] += (CITY.G + 14 - camT[1]) * sm(0.55, low); const dx = Math.sin(cam.yaw), dz = Math.cos(cam.yaw), B = 8;
+      const ex = Math.min(dx > 1e-3 ? (W + B - tg[0]) / dx : dx < -1e-3 ? (-B - tg[0]) / dx : 1e9, dz > 1e-3 ? (D + B - tg[2]) / dz : dz < -1e-3 ? (-B - tg[2]) / dz : 1e9) / cp;
+      de += (Math.max(12, Math.min(de, ex)) - de) * sm(0.2, low); if (cam.pitch < 0) de = Math.min(de, 9 / -Math.sin(Math.min(-1e-3, cam.pitch)));   // nie unter die Straße
+    }
+    cam.eye = [tg[0] + Math.sin(cam.yaw) * cp * de + sx, tg[1] + Math.sin(cam.pitch) * de + sy, tg[2] + Math.cos(cam.yaw) * cp * de + sz];
+    const v = lookAt(cam.eye, [tg[0] + sx, tg[1] + sy, tg[2] + sz], [0, 1, 0]);
     cam.vp = mul(persp(cam.fov, cw / chh, 0.5, 600), v);
   }
   function rayAt(px, py) {
-    const e = cam.eye, f = [camT[0] - e[0], camT[1] - e[1], camT[2] - e[2]]; let l = Math.hypot(...f); f[0] /= l; f[1] /= l; f[2] /= l;
+    const e = cam.eye, f = [cam.tg[0] - e[0], cam.tg[1] - e[1], cam.tg[2] - e[2]]; let l = Math.hypot(...f); f[0] /= l; f[1] /= l; f[2] /= l;
     let r = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0]; l = Math.hypot(...r); r = r.map((q) => q / l);
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
     const th = Math.tan(cam.fov / 2), nx = (px / cw) * 2 - 1, ny = 1 - (py / chh) * 2, a = cw / chh;
@@ -1496,7 +1569,7 @@ precision mediump float; void main(){}`);
     return null;
   }
   function project(x, y, z) {
-    const m = cam.vp; const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    const m = cam.vp; if (!m) return null; const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], w = m[3] * x + m[7] * y + m[11] * z + m[15];
     if (w <= 0) return null; return [(cx / w * 0.5 + 0.5) * cw, (1 - (cy / w * 0.5 + 0.5)) * chh];
   }
 
@@ -2330,6 +2403,8 @@ precision mediump float; void main(){}`);
   const whoOf = (id) => (/^(bau|fin)_/.test(id) ? id.slice(0, 3) : id.startsWith('joel') ? 'joel' : 'x');
   const whoN = (w) => (AMT_WHO[w] ? AMT_WHO[w].n : w === 'x' ? 'Mister X' : 'Joel'), whoS = (w) => (AMT_WHO[w] ? AMT_WHO[w].sub : w === 'x' ? $t('Ein Mann im schwarzen Anzug') : $t('Stammkunde · Zwerg'));
   const storyPend = (id) => { if (!S.story.q.includes(id)) S.story.q.push(id); };
+  const VIS = { cur: null, q: [] };   // Besucher im Laden, siehe cityArrive
+  const visiting = (w) => !!VIS.cur && VIS.cur.who === w && VIS.cur.st === 'in';
   const storyBusy = () => !!(ov || root.querySelector('.eb-conf') || R.achBusy);
   // Dialoge: Schritte nacheinander, je ein Satz; letzter Schritt kann Auswahlknöpfe haben
   function storyScenes(id) {
@@ -2366,10 +2441,11 @@ precision mediump float; void main(){}`);
     return null;
   }
   function storyOpen() {
-    const id = S.story.q[0]; if (!id || root.querySelector('.eb-conf')) return;
+    if (!S.story.q.length || root.querySelector('.eb-conf')) return; const id = S.story.q.find((q) => visiting(whoOf(q)));
+    if (!id) { visCheck(); toast($t`${whoN(whoOf(S.story.q[0]))} ist noch auf dem Weg zum Laden.`, 'user'); return; }   // kein Gespräch, bevor jemand wirklich da ist
     let steps = storyScenes(id), i = 0;
     const box2 = h('div.eb-conf.eb-story');
-    const finish = () => { if (['yes', 'no', 'return', 'paid', 'angry'].includes(id)) cityLeave('x'); if (id.startsWith('joel_')) cityLeave('joel'); if (AMT_WHO[whoOf(id)] && amt.last(id)) cityLeave(whoOf(id)); S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.length) setTimeout(storyOpen, 350); };
+    const finish = () => { if (['yes', 'no', 'return', 'paid', 'angry'].includes(id)) cityLeave('x'); if (id.startsWith('joel_')) cityLeave('joel'); if (AMT_WHO[whoOf(id)] && amt.last(id)) cityLeave(whoOf(id)); S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.some((q) => visiting(whoOf(q)))) setTimeout(storyOpen, 350); };
     const draw = () => {
       const s2 = steps[i], last = i === steps.length - 1;
       const btns = s2.choices
@@ -2424,7 +2500,7 @@ precision mediump float; void main(){}`);
     R.busy = true;
     S.money -= MRX_DEBT; st.debtPaid = true; st.debtActive = false; st.paidAt = Date.now(); st.st = 'paid'; storyPend('paid');
     ui.money(); save(); toast($t('Forderung beglichen'), 'ok'); R.busy = false;
-    setTimeout(storyOpen, 300); return true;
+    if (visiting('x')) setTimeout(storyOpen, 300); else storyHail('paid'); return true;
   }
   const fmtLeft = (ms) => { const m = Math.max(0, Math.ceil(ms / 60e3)); return m >= 60 ? $t`${Math.floor(m / 60)} Std ${m % 60} Min` : $t`${m} Min`; };
   const SKINS = ['#f2d0b1', '#e0ac85', '#b9805a', '#7d5236'], HAIRS = ['#2b1d14', '#6b4426', '#d9a441', '#b0472e', '#9aa0a8'];
@@ -2800,8 +2876,8 @@ precision mediump float; void main(){}`);
           rew, btns], c.acc ? '.cur' : '.eb-newc');
       });
       const sty = S.story, extra = [];
-      if (sty.q.length) extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(whoOf(sty.q[0]))), h('div', null, h('h4', { text: $t`${whoN(whoOf(sty.q[0]))} wartet` }), h('small', { text: $t('Gespräch') }))),
-        h('button.eb-btn.gold', { text: $t('Gespräch öffnen'), on: { click: () => storyOpen() } })], '.cur'));
+      if (sty.q.length) extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(whoOf(sty.q[0]))), h('div', null, h('h4', { text: S.story.q.some((q) => visiting(whoOf(q))) ? $t`${whoN(VIS.cur.who)} wartet` : $t`${whoN(whoOf(sty.q[0]))} ist unterwegs` }), h('small', { text: $t('Gespräch') }))),
+        h('button.eb-btn.gold', { disabled: !sty.q.some((q) => visiting(whoOf(q))), text: $t('Gespräch öffnen'), on: { click: () => storyOpen() } })], '.cur'));
       if (sty.debtActive && !sty.debtPaid) {
         const okp = S.money >= MRX_DEBT;
         extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: $t('Eine offene Rechnung') }), h('small', { text: $t`Mister X · Frist noch ${fmtLeft(sty.debtDue - Date.now())}` }))),
@@ -2816,7 +2892,7 @@ precision mediump float; void main(){}`);
         extra.push(card(k === 'bau' ? '#ffb02e' : '#6f8fc8', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(k)), h('div', null, h('h4', { text: k === 'bau' ? $t('Baugenehmigung') : $t('Steuern') }), h('small', { text: $t`${whoN(k)} · noch ${amt.left(c)} Min Spielzeit` }))),
           h('p', { text: k === 'bau' ? $t`Für „${MINES[c.m].n}“. Gilt für immer und bringt dort 5 % mehr beim Verkaufen.` : $t('Wer pünktlich zahlt, bekommt ein Power-up als Dank.') }),
           h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(v) }), h('small', { text: $t('Danach mit Zuschlag') })),
-          h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? $t('Jetzt bezahlen') : $t`Es fehlen ${fmtN(v - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; const nx = amt.pay(k); if (nx) { storyPend(nx); closeOv(); setTimeout(storyOpen, 250); } } } })], '.cur'));
+          h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? $t('Jetzt bezahlen') : $t`Es fehlen ${fmtN(v - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; const nx = amt.pay(k); if (nx) { storyPend(nx); closeOv(); if (visiting(whoOf(nx))) setTimeout(storyOpen, 250); else storyHail(nx); } } } })], '.cur'));
       }
       out.unshift(...extra);
       const left = S.custNext - Date.now();
@@ -2895,7 +2971,7 @@ precision mediump float; void main(){}`);
     ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
     toast($t('Spielstand zurückgesetzt – viel Spaß beim Neustart!'), 'reload');
   }
-  function switchMine(i) { mechClear(); saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast($t`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
+  function switchMine(i) { mechClear(); R.lookC = null; lookEnd(); saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast($t`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
   function refill() { mechClear(); S.mines[S.mine] = { seed: (Math.random() * 1e9) | 0, w: mine.size, holes: '' }; R.bombs = []; R.burns = []; R.xq = []; R.radar = 0; loadMine(true); toast($t('Frische Insel – neue Erze warten!'), 'gem'); ui.prog(); save(); }
   function mobileMenu() {   // nur im Handy-Modus: ein Menü-Knopf statt Kamera/Hilfe/Ton
     const b = h('button.eb-ib.eb-g.eb-menub', { title: $t('Menü'), on: { click: () => {
@@ -2926,18 +3002,19 @@ precision mediump float; void main(){}`);
     box2.append(h('div.eb-panel.eb-upd', null,
       h('div.eb-uph', null, h('small', { text: $t`NEU IN VERSION ${u.ver}` }), h('h2', { text: u.title }), h('p', { text: u.sub }), h('button.eb-ib.eb-g.eb-upx', { title: $t('Schließen'), on: { click: close } }, ic('x'))),
       u.hero ? updCard(u.hero, true) : null,
-      h('div.eb-upgrid', null, ...u.items.map((it) => updCard(it))),
+      h('div.eb-upgrid', null, ...u.items.map((it) => updCard(it)), ...(u.stages || []).map((q) => h('details.eb-stg', null, h('summary', null, ic(q.ic), h('b', { text: q.n }), h('span', { text: String(q.items.length) }), ic('down')), h('div', null, ...q.items.map((it) => updCard(it)))))),
       h('div.eb-upf', null, u.foot ? h('p', { text: u.foot }) : null, h('button.eb-btn.gold', { text: $t('Weiterspielen'), on: { click: close } }))));
     root.append(box2); sTone(520, 0.2, 'triangle', 0.08); sTone(780, 0.3, 'triangle', 0.08, 0.15);
   }
-  function updTeaser(u = UPDATES[0]) {   // auffällig, aber nicht störend: kleine Karte oben, verschwindet von selbst
+  const updDone = (u) => { S.updSeen = u.id; save(); };   // erst nach Öffnen oder Schließen gilt es als gesehen
+  function updTeaser(u = UPDATES[0]) {   // auffällig, aber nicht störend: kleine Karte oben
     root.querySelectorAll('.eb-updt').forEach((e) => e.remove());
     const el = h('div.eb-updt.eb-g', null,
-      h('div.ic', null, svgEl(bombSvg(u.hero && u.hero.bomb ? u.hero.bomb : 'std'))),
+      h('div.ic', null, u.hero && u.hero.ic ? ic(u.hero.ic) : svgEl(bombSvg(u.hero && u.hero.bomb ? u.hero.bomb : 'std'))),
       h('div', null, h('small', { text: $t`NEU · VERSION ${u.ver}` }), h('b', { text: u.title })),
-      h('button.eb-btn.gold', { text: $t('Update ansehen'), on: { click: () => { el.remove(); showUpdate(u); } } }),
-      h('button.eb-updx', { title: $t('Schließen'), on: { click: () => { el.classList.add('out'); setTimeout(() => el.remove(), 350); } } }, ic('x')));
-    root.append(el); setTimeout(() => { if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 350); } }, 25000);
+      h('button.eb-btn.gold', { text: $t('Update ansehen'), on: { click: () => { el.remove(); updDone(u); showUpdate(u); } } }),
+      h('button.eb-updx', { title: $t('Schließen'), on: { click: () => { updDone(u); el.classList.add('out'); setTimeout(() => el.remove(), 350); } } }, ic('x')));
+    root.append(el);   // bleibt stehen, bis man es öffnet oder schließt – so verpasst es niemand
     if (AC && !S.mute) { sTone(660, 0.2, 'triangle', 0.08); sTone(990, 0.3, 'triangle', 0.08, 0.15); }
   }
   function showHelp(first) {
@@ -2950,9 +3027,11 @@ precision mediump float; void main(){}`);
         row(ic('lock'), $t('Du hast immer '), h('b', { text: $t('eine Bombe') }), $t(' ausgerüstet. Neue Bomben schaltest du im Shop frei, mit „Wechseln“ rüstest du eine andere aus. Jede Bombe hat eigene Upgrades und lädt ihre Ladungen von selbst nach.')),
         row(ic('bag'), h('b', { text: $t('Verkaufen') }), $t(' bringt Münzen. Aufgaben der Stammkunden bringen Power-ups und Fortschritt zum goldenen Skin.')),
         row(ic('layers'), h('b', { text: $t('Ebenen') }), $t(' links: mit ▲/▼ schneidest du die Insel auf und siehst tiefere Schichten. Bomben fallen dann direkt auf diese Ebene. + und − zoomen.')),
+        row(ic('find'), $t('Tippe in der Stadt auf einen Laden, um durch die Scheibe zu schauen, oder auf einen Menschen, um ihm zu folgen. Zieh die Kamera ganz flach, um den Himmel zu sehen.')),
         row(ic('rush'), $t('Power-ups rechts unten: Bombenhagel antippen, dann aufs Ziel tippen. Radar und Erzrausch wirken sofort.')),
         row(ic('pick'), $t('Tasten: B Bombe wechseln, Q W E R T Power-ups, F Bohrrausch, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.')),
         h('div.eb-hset', null, h('b', { text: $t('Grafik') }), h('div.eb-seg2', null, ...[['ruhig', $t('Ruhig')], ['stadt', $t('Stadt')], ['voll', $t('Viele Details')]].map(([v, t]) => h('button' + (GFX === v ? '.on' : ''), { text: t, on: { click: (e) => { setGfx(v); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: $t('Ruhig: nur die Insel, wie ganz am Anfang.') })),
+        h('div.eb-hset', null, h('b', { text: $t('Tag und Nacht') }), h('div.eb-seg2', null, ...[[true, $t('Wechselt')], [false, $t('Immer Tag')]].map(([v, t]) => h('button' + (TAG === v ? '.on' : ''), { text: t, on: { click: (e) => { TAG = v; store.set('gErzTag', v ? 'an' : 'aus'); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: (FPS.v ? $t`Bildrate zuletzt: ${Math.round(FPS.v)} Bilder pro Sekunde` + (FPS.k < 1 ? ' · ' + $t`Auflösung ${Math.round(FPS.k * 100)} %` : '') : $t('Bildrate wird noch gemessen.')) })),
         h('div.eb-hset', null, h('b', { text: $t('Sprechblasen in der Stadt') }), h('div.eb-seg2', null, ...[[true, $t('An')], [false, $t('Aus')]].map(([v, t]) => h('button' + (TALK === v ? '.on' : ''), { text: t, on: { click: (e) => { TALK = v; store.set('gErzTalk', v ? 'an' : 'aus'); if (!v) life.clear(); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } })))),
         h('div.eb-hset', null, h('b', { text: 'Language / Sprache' }), h('div.eb-seg2', null, ...[['en', 'English'], ['de', 'Deutsch']].map(([k, t]) => h('button' + (gameLang === k ? '.on' : ''), { text: t, on: { click: () => { if (k === gameLang) return; save(); switchLang(k); } } })))),
         h('div.eb-hset', null, h('b', { text: $t('Handy-Modus (Android)') }), h('div.eb-seg2', null, ...[['auto', $t('Automatisch')], ['on', $t('An')], ['off', $t('Aus')]].map(([k, t]) => h('button' + (HANDY === k ? '.on' : ''), { text: t, on: { click: () => { store.set('gErzHandy', k); save(); toast($t('Wird beim nächsten Start von Erzbomber übernommen.'), 'help'); closeOv(); } } })))),
@@ -2987,12 +3066,13 @@ precision mediump float; void main(){}`);
       if (tapStart.moved) {
         const dx = p[0] - old[0], dy = p[1] - old[1];
         if (tapStart.btn === 2 || e.shiftKey) pan(dx, dy);
-        else { CT.yaw -= dx * 0.0068; CT.pitch = Math.max(PMIN, Math.min(PMAX, CT.pitch + dy * 0.0048)); const now = performance.now(), dtm = Math.max(8, now - (tapStart.lt || now - 16)); tapStart.lt = now; tapStart.vy = -dx * 0.0068 / (dtm / 1000); }
+        else if (R.look) { const y0 = CITY.rooms[R.look].yaw, d = Math.atan2(Math.sin(CT.yaw - dx * 0.004 - y0), Math.cos(CT.yaw - dx * 0.004 - y0)); CT.yaw = cam.yaw + Math.atan2(Math.sin(y0 + Math.max(-0.6, Math.min(0.6, d)) - cam.yaw), Math.cos(y0 + Math.max(-0.6, Math.min(0.6, d)) - cam.yaw)); CT.pitch = Math.max(0.04, Math.min(0.34, CT.pitch + dy * 0.003)); }
+        else { CT.yaw -= dx * 0.0068; CT.pitch = Math.max(R.fol ? 0.03 : PMIN(), Math.min(R.fol ? 1.1 : PMAX, CT.pitch + dy * 0.0048)); const now = performance.now(), dtm = Math.max(8, now - (tapStart.lt || now - 16)); tapStart.lt = now; tapStart.vy = -dx * 0.0068 / (dtm / 1000); }
       }
       if (e.pointerType === 'mouse') R.hover = null;
     } else if (ptr.size >= 2 && gest) {
       const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      CT.dist = Math.max(DMIN, Math.min(DMAX, gest.dist * gest.d / Math.max(20, d)));
+      CT.dist = Math.max(R.look || R.fol ? 4 : DMIN, Math.min(R.look || R.fol ? 16 : DMAX, gest.dist * gest.d / Math.max(20, d)));
       pan(m[0] - gest.m[0], m[1] - gest.m[1]); gest.m = m;
     }
   });
@@ -3001,15 +3081,37 @@ precision mediump float; void main(){}`);
     ptr.delete(e.pointerId);
     if (tapStart && !tapStart.moved && ptr.size === 0 && performance.now() - tapStart.t < 600 && tapStart.btn !== 2) {
       const hit = pick(tapStart.p[0], tapStart.p[1]);
-      if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; }
+      if (R.look || R.fol) lookTap(tapStart.p[0], tapStart.p[1]); else if (hit) { fire(hit); R.hover = hit; R.tapMark = 1.2; } else lookTap(tapStart.p[0], tapStart.p[1]);
     }
     if (tapStart && tapStart.moved && tapStart.vy && performance.now() - (tapStart.lt || 0) < 80) CT.vy = Math.max(-4, Math.min(4, tapStart.vy * 0.6));   // Schwung
     if (ptr.size === 0) { tapStart = null; gest = null; } else if (ptr.size === 1) { gest = null; tapStart = null; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(DMIN, Math.min(DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(R.look || R.fol ? 4 : DMIN, Math.min(R.look || R.fol ? 16 : DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  // Hineinschauen (4.0): Tippen auf ein Haus mit Innenraum fährt die Kamera vor die Scheibe; Dach und Wände bleiben
+  function roomHit(px, py) {
+    if (!CITY.ok || !CITY.st) return null; const [o, d] = rayAt(px, py); let best = null, bt = 1e9;
+    for (const k in CITY.rooms) {
+      const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), L = (x, z) => [x * c - z * s, x * s + z * c], O = L(o[0] - r.x, o[2] - r.z), V = L(d[0], d[2]), b = r.b, mn = [b[0], 0, b[2]], mx = [b[3], b[4], 1], oo = [O[0], o[1] - r.y, O[1]], dd = [V[0], d[1], V[1]]; let t0 = 0, t1 = 1e9;
+      for (let a = 0; a < 3; a++) { const q = dd[a] || 1e-9; let ta = (mn[a] - oo[a]) / q, tb = (mx[a] - oo[a]) / q; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); } if (t0 < t1 && t0 < bt) { bt = t0; best = k; }
+    } return best;
+  }
+  function lookTap(px, py) {
+    if (R.fol) { lookEnd(); return; }
+    if (!R.look && CITY.ok && CITY.st) {   // jemanden angetippt? Dann folgt die Kamera ihm ganz nah
+      let b = null, m = 26; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.room) continue; const q = project(p.x, CITY.G + 1.1 + (p.veh || p.plat ? 1 : 0), p.z); if (!q) continue; const d = Math.hypot(q[0] - px, q[1] - py); if (d < m) { m = d; b = p; } }
+      if (b) { R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.fol = b; CT.vy = 0; CT.pitch = 0.2; CT.dist = 6.5; sTone(620, 0.08, 'triangle', 0.07); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); return; }
+    }
+    const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.some((q) => visiting(whoOf(q)))) storyOpen(); return; }
+    if (R.look) { lookEnd(); if (!k) return; } if (!k) return;
+    const r = CITY.rooms[k], w = ROOMK[k].w; R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = k; const p = betrieb.world(r, (w[0] + w[1]) / 2, -2.6);
+    CT.t = [p[0], CITY.G + 1.45, p[1]]; CT.yaw = cam.yaw + Math.atan2(Math.sin(r.yaw - cam.yaw), Math.cos(r.yaw - cam.yaw)); CT.vy = 0; CT.pitch = 0.13; CT.dist = (cw < chh ? 13.5 : 9.2) * (k === 'b_cafe' ? 0.55 : 1); sTone(520, 0.08, 'triangle', 0.07);
+    root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t(ROOMK[k].n) }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } })));
+  }
+  function lookEnd() { root.querySelectorAll('.eb-back').forEach((e) => e.remove()); if (!R.look && !R.fol) return; R.look = null; R.fol = null; const q = R.lookC; if (q) { CT.t = q.t; CT.yaw = q.yaw; CT.pitch = q.pitch; CT.dist = q.dist; } R.lookC = null; }
   function pan(dx, dy) {
+    if (R.look || R.fol) return;
     const k = CT.dist * 0.0016, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     CT.t[0] = Math.max(4, Math.min(W - 4, CT.t[0] - (c * dx - s * dy * 1.2) * k));
     CT.t[2] = Math.max(4, Math.min(D - 4, CT.t[2] - (-s * dx - c * dy * 1.2) * k));
@@ -3032,12 +3134,22 @@ precision mediump float; void main(){}`);
 
   // ---------- Schleife ----------
   let raf = 0, last = performance.now(), alive = true;
-  const sun = [0.45, 0.8, 0.35]; { const l = Math.hypot(...sun); sun[0] /= l; sun[1] /= l; sun[2] /= l; }
-  const fogC = (m) => rgb(m.fog).map((q) => q / 255);
+  const sky3 = (m) => [m.sky.map((q) => rgb(q).map((v) => v / 255)), rgb(m.fog).map((v) => v / 255)];
+  const dayNow = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
+  const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
+  let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos((MOBILE ? 0.5 : 0.3) * Math.PI / 180);
+  const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), PFl = prog(gl, vsFlat, fsFlat(GLSL_SH)), VAO0 = gl.createVertexArray();
+  function skyDraw() {   // zuletzt nach der undurchsichtigen Welt: kostet nur dort etwas, wo man Himmel sieht
+    if (ISLE) return; const e = cam.eye, th = Math.tan(cam.fov / 2), a = cw / chh, f = [0, 1, 2].map((i) => cam.tg[i] - e[i]), l = Math.hypot(...f); for (let i = 0; i < 3; i++) f[i] /= l;
+    const rl = Math.hypot(f[0], f[2]) || 1, r = [-f[2] / rl, 0, f[0] / rl], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; cam.r = r; cam.u = u;
+    gl.useProgram(PSky.p); gl.uniform3fv(PSky.u.uF, f); gl.uniform3fv(PSky.u.uR, r.map((v) => v * th * a)); gl.uniform3fv(PSky.u.uU, u.map((v) => v * th));
+    gl.uniform3fv(PSky.u.uTop, DS.top); gl.uniform3fv(PSky.u.uBot, DS.bot); gl.uniform3fv(PSky.u.uFogC, DS.fog); gl.uniform3fv(PSky.u.uDisc, DS.disc); gl.uniform3fv(PSky.u.uMoon, DS.moon); gl.uniform1f(PSky.u.uNight, DS.night); gl.uniform1f(PSky.u.uWarm, DS.warm); gl.uniform1f(PSky.u.uTime, R.time);
+    gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.bindVertexArray(VAO0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.depthFunc(gl.LESS);
+  }
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    fpsStep(now - last); const dt = Math.min(0.05, (now - last) / 1000); last = now;
     tick(dt);
     // Chunks neu bauen: reihum (Start wandert weiter), damit keine Chunks „verhungern“, wenn Explosionen ständig
     // andere Chunks neu markieren (Bug bis 2.89: obere Ebenen blieben nach Ebenenwechsel teilweise unsichtbar)
@@ -3087,21 +3199,23 @@ precision mediump float; void main(){}`);
     R.shake *= Math.pow(0.002, dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
     S.st.play = (S.st.play || 0) + dt;
-    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); storyTick(); amt.tick(); mineCheck(); masteryCheck(); achCheck(); }
+    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); storyTick(); amt.tick(); visCheck(); mineCheck(); masteryCheck(); achCheck(); }
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
     if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast($t('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.'), 'gem'); }
   }
   function render() {
     camStep(R.dt || 0.016); camUpdate();
-    shadowPass(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE0);
+    DS = dayNow(); for (let i = 0; i < 3; i++) sun[i] = DS.sun[i];
+    shadowPass(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.activeTexture(gl.TEXTURE0);
     gl.viewport(0, 0, cv.width, cv.height);
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
-    const fc = fogC(mine), fogR = [cam.dist + 15, cam.dist + 150];
+    const fc = DS.fog, fogR = [cam.dist + 15, cam.dist + 150];
     // Welt
     gl.useProgram(PC.p);
     gl.uniformMatrix4fv(PC.u.uVP, false, cam.vp); gl.uniform3fv(PC.u.uFog, fc); gl.uniform2fv(PC.u.uFogR, fogR); gl.uniform3fv(PC.u.uEye, cam.eye);
     gl.uniform3fv(PC.u.uTint, mine.tint); gl.uniform1f(PC.u.uTime, R.time); gl.uniform1f(PC.u.uDet, DETAIL ? 1 : 0.38); gl.uniform1f(PC.u.uOld, ISLE ? 1 : 0); shadowUniforms(PC);
+    if (DS.night > 0.01 && NIGHTB[S.mine]) { const [b, g] = NIGHTB[S.mine], q = 1 + b * DS.night, k = g * DS.night, f = (c) => { const l = (c[0] + c[1] + c[2]) / 3; return c.map((v) => (v + (l - v) * k) * q); }; gl.uniform3fv(PC.u.uSC, f(DS.S)); gl.uniform3fv(PC.u.uLC, f(DS.L)); }   // dunkles Gestein bleibt nachts erkennbar, blaues wird nicht knallblau
     const fl = new Float32Array(16), fi = new Float32Array(4);
     R.fl.forEach((f, i) => { fl[i * 4] = f.x; fl[i * 4 + 1] = f.y; fl[i * 4 + 2] = f.z; fl[i * 4 + 3] = f.r; fi[i] = f.i; });
     for (let i = R.fl.length; i < 4; i++) fl[i * 4 + 3] = 1;
@@ -3114,11 +3228,11 @@ precision mediump float; void main(){}`);
     mechDraw();
     if (CITY.ok && CITY.st) for (const c of CITY.cars) {   // Bremslichter und Blaulicht
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, y, z, w, r, g, b) => box(c.x + x * k + z * s, CITY.G + y, c.z - x * s + z * k, w, w * 0.8, w, r, g, b, 1);
-      const l = CITY.idx[c.k].b[2]; c.roll = (c.roll || 0) + c.v * (R.dt || 0.016) / 0.42;   // Räder: Speichen drehen passend zum Tempo
-      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 110) for (const z of [l + 0.875, -l - 0.875]) for (const x of [-1.1, 1.1]) for (let q = 0; q < 3; q++) { const a = c.roll + q * 2.094; at(x, 0.4 + Math.cos(a) * 0.25, z + Math.sin(a) * 0.25, 0.13, 0.42, 0.44, 0.48); }
-      if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x, 0.62, l + 0.1, 0.3, 1, 0.12, 0.08); c.pv = c.v;
-      if (c.k === 'car_police') { const f = Math.floor(R.time * 5) % 2; at(f ? 0.27 : -0.27, 1.66, -0.12, 0.42, f ? 0.2 : 1, f ? 0.45 : 0.15, f ? 1 : 0.15); }
+      const l = CITY.idx[c.k].b[2]; 
+      if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x * (c.k === 'bus' ? 1.15 : 1), c.k === 'bus' ? 0.9 : 0.7, l + 0.02, 0.26, 1, 0.12, 0.08); c.pv = c.v;
+      if (c.k === 'car_police') { const f = Math.floor(R.time * 5) % 2; at(f ? 0.31 : -0.31, 1.66, 0.12, 0.44, 0.15, 0.42, 1); }
     }
+    if (CITY.ok && CITY.st) for (const p of CITY.peds) if (p.dog && !p.hid && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 90) drawLeash(p);
     if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
     for (const p of R.parts) {
       const a = p.t / p.life; let s = p.s, c = p.c, e = p.e;
@@ -3174,6 +3288,7 @@ precision mediump float; void main(){}`);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
     meshQDraw(fc, fogR);
+    skyDraw(); glowDraw(fogR);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -3203,26 +3318,28 @@ precision mediump float; void main(){}`);
   // Gameplay bleibt unverändert: Würfe treffen nur das Grundstück, nichts in der Stadt ist abbaubar.
   const VS_M = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
-uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl;
-out vec3 vC; out vec3 vW; out float vE; out vec3 vN; out vec3 vP;
+uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl; uniform float uSt;
+out vec3 vC; out vec3 vW; out float vE; out vec3 vN; out vec3 vP;${GLSL_WIN}
 void main(){ vec4 w=uM*vec4(aP/64.,1.); vP=aP/64.-aN*.03; vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
- if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; }
- float ao=mix(clamp(.62+.38*(w.y-uG)/2.2,.62,1.),1.,clamp(n.y,0.,1.)); float l=.74+.34*max(dot(n,uSun),0.)+.06*max(n.y,0.)-.08*max(-n.y,0.);
+ if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; } else if(abs(a-251.)<.5) vE=uLamp; else if(a<250.){ float id=floor(a-9.5); vE=winOn(id); if(vE>0.) b=mix(b,winCol(id,b.g)/1.15,vE); }
+ float ao=mix(clamp(.62+.38*(w.y-uG)/2.2,.62,1.),1.,clamp(n.y,0.,1.)); float l=.74+.34*mix(.45,max(dot(n,uSun),0.),uSt)+.06*max(n.y,0.)-.08*max(-n.y,0.);
  vC=mix(b*l*ao,b*1.15,vE); vW=w.xyz; gl_Position=uVP*w; }`;
   const FS_M = `#version 300 es
 precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN; in vec3 vP; uniform float uPx; uniform float uDet;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
-uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform vec3 uRimC; out vec4 o;
+uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
  vec3 c=mix(vC,vC*uTint,.35);
- if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02?shadowAt(vW+normalize(vN)*.08):0.;
- c=mix(grade(c,nd>.02?mix(.32,1.,sh):.55),c,vE);
- if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh), rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
+ if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+normalize(vN)*.08):0.;
+ vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(.5,lm.a)*step(vW.y,uLr.w+3.4); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
+ c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
+ if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh)*uLC.r, rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
+  const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
   const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null };
-  let PMg = null;
+  let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
   const m4 = {
     id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
     mul: (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
@@ -3233,6 +3350,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     sc: (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]),
   };
   async function cityLoad() {
+    CITY.wait = true;   // solange die Stadt lädt, startet kein Besucher
     try {
       if (typeof DecompressionStream === 'undefined') return;
       const res = await fetch('img/erz/stadt.bin.gz'); if (!res.ok) return;
@@ -3245,6 +3363,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       gl.bufferData(gl.ARRAY_BUFFER, CITY.raw, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
       CITY.ok = !ISLE; if (CITY.ok) cityBuild();
     } catch (e) { CITY.ok = false; console.warn($t('Stadt nicht geladen'), e); }
+    CITY.wait = false; visPump();
   }
   function cityAttribs() {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 16, 0);
@@ -3279,15 +3398,21 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   }
   const hsh = (n) => { const x = Math.sin(n * 127.1 + S.mine * 311.7) * 43758.5453; return x - Math.floor(x); };
   // Statische Stadt für die aktuelle Mine bauen (Boden, Straßen, Gebäude, Stadtmöbel)
+  const EINB = { f_h09: 1, f_h10: 1, f_h13: 1, b_hosp: 1, b_bau: 1, b_fin: 1 };   // Häuser mit eingerichtetem Schaufenster oder Büro hinter Glas
+  const ROOMK = { shop: { n: 'Erzhandel', dx: -4, dw: 1.75, t: 'tuer_shop', w: [-2, 5.5] }, b_post: { n: 'Post', dx: -3.5, dw: 1.75, t: 'tuer_post', w: [-1.5, 5.25] }, b_wohn: { n: 'Wohnhaus', dx: -3, dw: 1.5, t: 'tuer_wohn', w: [-0.75, 3.75] },
+    b_burger: { n: 'Burger-Laden', dx: -3.5, dw: 1.75, t: 'tuer_burger', w: [-1.5, 4.5] }, b_fries: { n: 'Pommes-Laden', dx: -3.5, dw: 1.75, t: 'tuer_fries', w: [-1.5, 4.5] }, b_drug: { n: 'Apotheke', dx: -3.5, dw: 1.75, t: 'tuer_drug', w: [-1.5, 4.5] }, b_cafe: { n: 'Café', dx: 3.75, dw: 1.5, t: 'tuer_cafe', w: [-4.75, 2.25] } };
+  const SHOPL = { shop: [1, 0.8, 0.45], b_cafe: [1, 0.78, 0.45], b_burger: [1, 0.62, 0.34], b_fries: [1, 0.72, 0.3], b_drug: [0.45, 1, 0.66], b_hosp: [0.75, 0.9, 1] };
   function cityBuild() {
     if (!CITY.ok) return;
-    const out = []; let nv = 0;
+    const out = [], cast = []; let nv = 0, ns = 0; CITY.spots = []; CITY.lampH = [];   // cast = alles, was nah genug steht, um Schatten in die Schattenkarte zu werfen
     let G = 0; { const hs = []; for (let i = 0; i < W; i += 2) { hs.push(topAt(i, 0), topAt(i, D - 1)); } for (let i = 0; i < D; i += 2) { hs.push(topAt(0, i), topAt(W - 1, i)); } hs.sort((a, b) => a - b); G = hs[Math.floor(hs.length * 0.2)] + 1; }
     CITY.G = G;
     const bytesFor = (k) => { const a = CITY.idx[k]; return a ? CITY.raw.subarray(a.o * 16, (a.o + a.n) * 16) : null; };
     // Zonen (Abstand zum Grundstücksrand): Mauer 0–0,45 · Gehweg innen bis 3 · Straße 3–11 · Gehweg außen 11–15,5 (Laufspur 11,35–13,65, Möbelstreifen dahinter)
     // · Vorgarten bis 18,5 · Häuserreihe ab 18,5 · Hinterhof · zweite Reihe ab 34,5 · Gehweg/Straße/Gehweg 47–56 · Wald ab 58
     const Z = { walk: 15.5, front: 18.5, row2: 34.5, w2: 47, r2a: 48.5, r2b: 54.5, w2b: 56 };
+    CITY.rooms = {}; CITY.innen = []; CITY.einb = []; CITY.bins = []; CITY.gast = []; CITY.stops = []; CITY.drops = []; CITY.bhf = null; CITY.post = null; CITY.corner = [];
+    const shade = []; let nsh = 0;   // Dächer und Vorderwände der Innenraum-Häuser: nur für die Schattenkarte, gezeichnet werden sie einzeln
     const footOf = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       const b = CITY.idx[k].b, c0 = Math.cos(yaw), s0 = Math.sin(yaw); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const [px, pz] of [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]) { const wx = px * sx * c0 + pz * sz * s0 + x, wz = -px * sx * s0 + pz * sz * c0 + z; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
@@ -3303,25 +3428,36 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       }
       return true;
     };
+    const postOf = (x, y, z) => ({ k: 'lamp', x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3, y0: y, y1: y + 6 });
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
       if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
       if (isPlant(k)) { yaw = Math.round(yaw / 1.5708) * 1.5708; sx = sy = sz = 1; }   // Pflanzen: nur Vierteldrehungen, Größe über eigene Modelle
       const f = footOf(k, x, y, z, yaw, sx, sy, sz);
-      if (!zoneOk(f)) return false;
+      if (!zoneOk(k === 'lamp' ? postOf(x, y, z) : f)) return false;   // Laterne: nur der Mast steht im Weg, der Ausleger hängt hoch über dem Gehweg
       for (const g of CITY.foot) if (hits(f, g) && !(plantsMayTouch && isPlant(g.k) && isPlant(k))) return false;
       place(k, x, y, z, yaw, sx, sy, sz); return true;
     };
+    const PUTZ = [[1, 0.93, 0.78], [0.97, 0.76, 0.66], [0.74, 0.85, 0.92], [0.8, 0.9, 0.76], [1, 0.84, 0.55], [0.93, 0.92, 0.9], [0.9, 0.72, 0.74], [0.72, 0.82, 0.78], [0.95, 0.68, 0.5], [0.82, 0.78, 0.92], [0.98, 0.88, 0.66], [0.66, 0.76, 0.88]]; let putzN = 0;   // Wandfarben, der Reihe nach vergeben
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;   // alles sitzt im Würfelraster
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
-      CITY.foot.push(footOf(k, x, y, z, yaw, sx, sy, sz)); { const ch = CHIM[k]; if (ch) CITY.chim.push([x + ch[0] * Math.cos(yaw) + ch[2] * Math.sin(yaw), y + ch[1], z - ch[0] * Math.sin(yaw) + ch[2] * Math.cos(yaw)]); }
+      const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft);
+      const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
+      if (k === 'lamp' || k === 'lamp2') { const o = k === 'lamp' ? 1.2 : 0, lx = x + Math.sin(yaw) * o, lz = z + Math.cos(yaw) * o, q = Math.sin(x * 12.99 + z * 78.23) * 43758.5, on = k === 'lamp2' || q - Math.floor(q) > 0.17; lampA = on ? 251 : 255;
+        if (on) { CITY.lampH.push([lx, y + (k === 'lamp' ? 5.62 : 3.25), lz]); CITY.spots.push(k === 'lamp' ? { x: lx, z: lz, r: 9.5, i: 0.62, c: [1, 0.76, 0.46] } : { x, z, r: 6, i: 0.55, c: [1, 0.72, 0.4] }); } }
+      else if (SHOPL[k]) for (const u of [-3, 3]) CITY.spots.push({ x: x + u * Math.cos(yaw) + 1.6 * Math.sin(yaw), z: z - u * Math.sin(yaw) + 1.6 * Math.cos(yaw), r: 5, i: 0.38, c: SHOPL[k] });   // Schaufenster leuchten auf den Gehweg { const ch = CHIM[k]; if (ch) CITY.chim.push([x + ch[0] * Math.cos(yaw) + ch[2] * Math.sin(yaw), y + ch[1], z - ch[0] * Math.sin(yaw) + ch[2] * Math.cos(yaw)]); }
       const i16 = new Int16Array(dst.buffer), i8 = new Int8Array(dst.buffer), c = Math.cos(yaw), s = Math.sin(yaw);
       for (let v = 0; v < n; v++) {
         const p = v * 8, px = i16[p] / 64 * sx, py = i16[p + 1] / 64 * sy, pz = i16[p + 2] / 64 * sz;
         i16[p] = Math.round((px * c + pz * s + x) * 64); i16[p + 1] = Math.round((py + y) * 64); i16[p + 2] = Math.round((-px * s + pz * c + z) * 64);
         const b = v * 16 + 8, nx = i8[b], nz = i8[b + 2]; i8[b] = Math.round(nx * c + nz * s); i8[b + 2] = Math.round(-nx * s + nz * c);
+        const al = dst[v * 16 + 15]; if (al > 9 && al < 250) dst[v * 16 + 15] = 10 + (al - 10 + winN) % 240; else if (al === 252) { const c = PUTZ[putzI]; for (let q = 0; q < 3; q++) dst[v * 16 + 12 + q] = Math.round(dst[v * 16 + 12 + q] * c[q]); dst[v * 16 + 15] = 255; } else if (al === 254 && lampA) dst[v * 16 + 15] = lampA;   // jedes Haus hat andere erleuchtete Fenster
       }
-      out.push(dst); nv += n;
+      if (ROOMK[k]) { const T = CITY.rooms[k] = { k, x, y, z, yaw, dx: ROOMK[k].dx, b: CITY.idx[k + '_d'].b }; void T; for (const e of ['_d', '_f']) if (CITY.idx[k + e]) place(k + e, x, y, z, yaw); CITY.spots.push({ x: x - 1 * Math.cos(yaw) - 4.5 * Math.sin(yaw), z: z + 1 * Math.sin(yaw) - 4.5 * Math.cos(yaw), r: 9, i: 0.7, c: [1, 0.82, 0.56] }); }
+      if (/^(shop|b_post|b_wohn|b_burger|b_fries|b_drug|b_cafe)_[df]$/.test(k)) { shade.push([dst, ft]); nsh += n; if (k !== 'b_cafe_f') CITY.foot.pop(); nv += n; return; }
+      if (ROOMK[k] || EINB[k]) { const b = CITY.idx[k].b, T = ROOMK[k] ? -b[2] - 0.3 : 3.7, q = ROOMK[k] ? 0.45 : 0.7, c0 = Math.cos(yaw), s0 = Math.sin(yaw), p = [[b[0] + q, -T], [b[3] - q, -0.35]].map(([a, e]) => [a * c0 + e * s0 + x, -a * s0 + e * c0 + z]); CITY.innen.push([Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1])]); if (EINB[k]) CITY.einb.push({ x, z, yaw, k }); }
+      if (k === 'bin') CITY.bins.push({ x, z });
+      if (ft.x1 > -56 && ft.x0 < W + 56 && ft.z1 > -56 && ft.z0 < D + 56) { cast.push([dst, ft]); ns += n; } else out.push([dst, ft]); nv += n;
     };
     const quad = (x0, y, z0, x1, z1, col, h = 0.02) => {   // flache Box (Boden, Linien)
       const a = new Uint8Array(36 * 16), i16 = new Int16Array(a.buffer), i8 = new Int8Array(a.buffer); let v = 0;
@@ -3331,7 +3467,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       F([[x0, y, z0], [x1, y, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -127]); F([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 127]);
       F([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-127, 0, 0]); F([[x1, y, z0], [x1, y, z1], [x1, y1, z1], [x1, y1, z0]], [127, 0, 0]);
       F([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -127, 0]);
-      out.push(a); nv += 36;
+      out.push([a, { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y, y1 }]); nv += 36;
     };
     const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
     const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
@@ -3366,22 +3502,43 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     CITY.lamps = [];
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
-    [[-30, -36], [W + 30, -36], [-30, D + 36], [W + 30, D + 36]].forEach(([cx, cz], ci) => {   // Ecken: Parks, Sportplatz, Parkplatz
+    {   // Bahnstrecke am Stadtrand: Damm, Schwellen, Gleise, Bahnsteig und zwei Tunnel (4.0)
+      const zt = D + 65.5, x0 = W / 2, X1 = W / 2 + 178, h = 1.2; CITY.foot.push({ k: 'weg', x0: -300, x1: W + 300, z0: D + 60, z1: D + 69, y0: gy - 1, y1: gy + 9 });
+      quad(x0 - X1, gy - 0.1, zt - 2.6, x0 + X1, zt + 2.6, [140, 132, 122], 0.16); quad(x0 - X1, gy - 0.1, zt - 1.7, x0 + X1, zt + 1.7, [122, 115, 106], 0.26);
+      const far = MOBILE ? 70 : 130; for (let x = x0 - far; x < x0 + far; x += 1.1) quad(x, gy, zt - 1.25, x + 0.42, zt + 1.25, [104, 82, 64], 0.24); for (const o of [-0.78, 0.66]) quad(x0 - X1, gy + 0.2, zt + o, x0 + X1, zt + o + 0.12, [168, 174, 182], 0.17);
+      const P0 = x0 - 23, P1 = x0 + 23, a = D + 61, b = D + 64; quad(P0, gy - 0.1, a, P1, b, [176, 172, 162], h + 0.1); quad(P0, gy + h - 0.02, a, P1, b, [198, 194, 184], 0.03); quad(P0, gy + h, b - 0.5, P1, b - 0.36, [240, 240, 236], 0.025); quad(P0, gy + h, b - 0.12, P1, b, [150, 146, 138], 0.03);   // Bahnsteig mit weißer Linie
+      quad(P0, gy + h, a - 0.05, P1, a + 0.05, [58, 65, 73], 1.0); for (let x = x0 - 9; x <= x0 + 9; x += 6) place('dach_stuetze', x, gy + h, a + 0.9, Math.PI / 2);
+      quad(x0 - 11, gy + h + 3.5, a - 0.1, x0 + 11, a + 2.4, [92, 104, 116], 0.18); quad(x0 - 11, gy + h + 3.45, a + 2.3, x0 + 11, a + 2.45, [47, 111, 176], 0.3);
+      place('abgang', x0 + 17.6, gy + h, a + 1.3, 0); for (const x of [-15, 15]) place('schild_bhf', x0 + x - (x > 0 ? 4 : 0), gy + h + 2.1, a + 0.35, 0); for (const x of [-15, 11]) { quad(x0 + x - 1.5, gy + h, a + 0.3, x0 + x - 1.4, a + 0.4, [58, 65, 73], 2.8); quad(x0 + x + 1.5, gy + h, a + 0.3, x0 + x + 1.6, a + 0.4, [58, 65, 73], 2.8); }
+      for (const x of [-6, 0, 6]) place('bench', x0 + x, gy + h, a + 0.75, 0); for (const x of [-20, -12.4, 13, 22]) place('lamp2', x0 + x, gy + h, a + 0.6, 0); place('bin', x0 - 4.3, gy + h, a + 0.7, 0);
+      for (const sg of [-1, 1]) { const m = x0 + sg * (X1 + 26); for (let k = 0; k < 6; k++) { const w = 30 - k * 4, y = gy - 0.6 + k * 4; if (k < 2) { quad(m - w, y, zt - 24 + k * 2, m + w, zt - 2.4, [92, 146, 74], 4.1); quad(m - w, y, zt + 2.4, m + w, zt + 24 - k * 2, [92, 146, 74], 4.1); } else quad(m - w, y, zt - 24 + k * 2.5, m + w, zt + 24 - k * 2.5, k > 4 ? [142, 146, 150] : [96, 142, 84], 4.1); }
+        const p = x0 + sg * (X1 - 4.4); quad(p - 0.6, gy, zt - 3.4, p + 0.6, zt - 2.2, [150, 146, 138], 6.4); quad(p - 0.6, gy, zt + 2.2, p + 0.6, zt + 3.4, [150, 146, 138], 6.4); quad(p - 0.7, gy + 5.2, zt - 3.4, p + 0.7, zt + 3.4, [166, 162, 152], 1.3); quad(p + sg * 3, gy, zt - 2.3, p + sg * 3.4, zt + 2.3, [18, 18, 22], 5.3); }   // Tunnelportale
+    }
+    CITY.corn = [[-30, -38], [W + 30, -38], [-30, D + 38], [W + 30, D + 38]].map((c) => [...c, 8.4]);   // Mitte und halbe Tiefe
+    const parkWay = (x0, z0, x1, z1, w = 1.1) => {   // Weg mit Kantensteinen; hält seinen Platz frei, damit später kein Baum darauf wächst
+      const h = z0 === z1, a = Math.min(h ? x0 : z0, h ? x1 : z1), b = Math.max(h ? x0 : z0, h ? x1 : z1), m = h ? z0 : x0, q = (o0, o1, c, t) => (h ? quad(a, gy - 0.05, m + o0, b, m + o1, c, t) : quad(m + o0, gy - 0.05, a, m + o1, b, c, t));
+      q(-w - 0.18, -w, [172, 162, 140], 0.13); q(-w, w, [214, 204, 178], 0.1); q(w, w + 0.18, [172, 162, 140], 0.13);
+      CITY.foot.push(h ? { k: 'weg', x0: a, x1: b, z0: m - w, z1: m + w, y0: gy, y1: gy + 1 } : { k: 'weg', x0: m - w, x1: m + w, z0: a, z1: b, y0: gy, y1: gy + 1 });
+    };
+    CITY.corn.forEach(([cx, cz], ci) => {   // Ecken: Parks, Sportplatz, Parkplatz
       if (ci === 1) {   // Basketballplatz
-        quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [190, 190, 186], 0.06); quad(cx - 7, gy, cz - 4.5, cx + 7, cz + 4.5, [210, 122, 60], 0.04);
-        for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5]]) quad(cx + a, gy + 0.01, cz + b, cx + c, cz + d, LINE, 0.04);
+        quad(cx - 9, gy - 0.05, cz - 8.4, cx + 9, cz + 8.4, [190, 190, 186], 0.06); quad(cx - 7, gy, cz - 4.5, cx + 7, cz + 4.5, [210, 122, 60], 0.04);
+        for (const [a, b, c, d] of [[-7, -4.5, 7, -4.3], [-7, 4.3, 7, 4.5], [-7, -4.5, -6.8, 4.5], [6.8, -4.5, 7, 4.5], [-0.1, -4.5, 0.1, 4.5], [-6.8, -1.6, -3.4, -1.4], [-6.8, 1.4, -3.4, 1.6], [-3.4, -1.6, -3.2, 1.6], [3.4, -1.6, 6.8, -1.4], [3.4, 1.4, 6.8, 1.6], [3.2, -1.6, 3.4, 1.6]]) quad(cx + a, gy + 0.03, cz + b, cx + c, cz + d, LINE, 0.05);
+        parkWay(cx - 9, cz, W + RD.sw, cz); parkWay(cx + 9, cz, W + RD.o0, cz);   // Zugang von beiden Gehwegen
         place('hoop', cx - 7.6, gy, cz, Math.PI / 2); place('hoop', cx + 7.6, gy, cz, -Math.PI / 2);
         for (let k = 0; k < 4; k++) place('bench', cx - 4.5 + k * 3, gy, cz + 6.5, Math.PI);
         for (let k = 0; k < 5; k++) placeFree(k % 2 ? 'tree_s' : 'tree_s2', cx - 8 + k * 4, gy, cz - 7.8, k, 0.8, 0.8, 0.8);
       } else if (ci === 2) {   // Parkplatz mit geparkten Autos
-        quad(cx - 9, gy - 0.05, cz - 9, cx + 9, cz + 9, [74, 77, 84], 0.06);
-        for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.5, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.5, LINE, 0.03); }
+        quad(cx - 9, gy - 0.05, cz - 8.4, cx + 9, cz + 8.4, [74, 77, 84], 0.06);
+        for (let k = 0; k < 7; k++) { quad(cx - 8 + k * 2.6, gy + 0.01, cz - 8.3, cx - 7.85 + k * 2.6, cz - 3.5, LINE, 0.03); quad(cx - 8 + k * 2.6, gy + 0.01, cz + 3.5, cx - 7.85 + k * 2.6, cz + 8.3, LINE, 0.03); }
         quad(cx + 9, gy - 0.05, cz - 2, -RD.ri, cz + 2, [74, 77, 84], 0.165); CITY.drive = { x: -RD.sw, z: cz };   // Ausfahrt zur Straße
-        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_van', 'car_hatch', 'car_truck'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 6, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
-      } else {   // Park mit Brunnen
-        quad(cx - 1, gy, cz - 9, cx + 1, cz + 9, [214, 204, 178], 0.04); quad(cx - 9, gy, cz - 1, cx + 9, cz + 1, [214, 204, 178], 0.04);
-        quad(cx - 4, gy + 0.005, cz - 4, cx + 4, cz + 4, [214, 204, 178], 0.04); place('fountain', cx, gy + 0.04, cz, 0);
-        place('bench', cx + 4.6, gy + 0.01, cz, -Math.PI / 2); place('bench', cx - 4.6, gy + 0.01, cz, Math.PI / 2); place('lamp', cx + 4.4, gy, cz + 4.4, 0); place('lamp', cx - 4.4, gy, cz - 4.4, Math.PI);
+        for (let k = 0; k < 6; k++) for (const sgn of [-1, 1]) if (hsh(k * 3.3 + sgn) < 0.7) CITY.parked.push({ k: ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_sport'][Math.floor(hsh(k + sgn * 7) * 5)], x: cx - 6.7 + k * 2.6, z: cz + sgn * 5.85, yaw: sgn > 0 ? 0 : Math.PI, col: PAINT[Math.floor(hsh(k * 5 + sgn) * PAINT.length)] });
+      } else {   // Park mit Brunnen: Wege führen ohne Lücke bis zu den Gehwegen (Seitenstraße und zwei Seiten der Ringstraße)
+        const sx = cx < 0 ? 1 : -1, sz = cz < 0 ? 1 : -1, ex = cx < 0 ? 0 : W, ez = cz < 0 ? 0 : D, G2 = [214, 204, 178], ED = [172, 162, 140];   // sx/sz zeigen zur Stadtmitte; dort (sz) stehen Häuser
+        parkWay(cx + sx * 5.2, cz, ex - sx * RD.sw, cz); parkWay(cx - sx * 5.2, cz, ex - sx * RD.o0, cz); parkWay(cx, cz - sz * 5.2, cx, ez - sz * RD.o0);
+        quad(cx - 5.2, gy - 0.05, cz - 5.2, cx + 5.2, cz + 5.2, ED, 0.1); quad(cx - 5, gy - 0.05, cz - 5, cx + 5, cz + 5, G2, 0.115); place('fountain', cx, gy + 0.05, cz, 0);
+        for (const o of [-2, 2]) place('bench', cx + o, gy + 0.06, cz + sz * 4.4, sz > 0 ? Math.PI : 0);   // Bänke am Rand, Blick zum Brunnen – vorher standen sie mitten auf dem Weg
+        for (const [a, b] of [[4.5, 4.5], [-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5]]) place('lamp2', cx + a, gy + 0.05, cz + b, 0);
         for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
       }
     });
@@ -3392,10 +3549,15 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       const near = Math.max(-x1, x0 - W, -z1, z0 - D), id = gx * 31 + gz * 7.7 + 400, q = hsh(id);
       if (near < 93 || near > 205) continue;
       if (q < 0.2) { if (near < 170) for (let k = 0; k < (MOBILE ? 3 : 7); k++) far.push([x0 + 3 + hsh(id + k * 1.3) * (FX - 8), z0 + 3 + hsh(id + k * 2.9) * (FZ - 8), k]); continue; }   // Wäldchen
+      if (q > 0.93 && near < 175 && !CITY.foot.some((f) => f.k === 'weg' && x0 < f.x1 && x1 > f.x0 && z0 < f.z1 && z1 > f.z0)) {   // kleines Dorf: Häuser um eine Straße, manchmal mit Kirche
+        quad(x0, gy - 0.12, z0, x1, z1, [132, 188, 92], 0.12); quad(x0, gy, z0 + 9.5, x1, z0 + 12, [172, 164, 148], 0.05); const kir = hsh(id + 9) < 0.6;
+        for (let k = 0; k < 6; k++) { if (kir && k === 1) { place('fern_kirche', x0 + 14, gy - 0.1, z0 + 4.5, 0); continue; } const N = k < 3 ? 1 : -1; place(['fern_haus', 'fern_hof', 'fern_scheune'][Math.floor(hsh(id + k * 3.3) * 3)], x0 + 5 + (k % 3) * 9, gy - 0.1, z0 + (N > 0 ? 5 : 17), N > 0 ? 0 : Math.PI); }
+        continue; }
       const c = FC[Math.floor(hsh(id + 5) * FC.length)], c2 = c.map((v) => v * 0.9);
       quad(x0, gy - 0.12, z0, x1, z1, c, 0.12);
       if (near < 150 && q < 0.75) { if (q < 0.48) for (let z = z0 + 1.5; z < z1 - 1; z += 3) quad(x0 + 1, gy, z, x1 - 1, z + 1.25, c2, 0.06); else for (let x = x0 + 1.5; x < x1 - 1; x += 3) quad(x, gy, z0 + 1, x + 1.25, z1 - 1, c2, 0.06); }   // Ackerfurchen
-      else if (near < 150 && q < 0.86) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
+      if (near < 140 && q > 0.3 && q < 0.7) for (let z = z0 + 2; z < z1 - 2; z += 4) place('hecke', x0 - 0.9, gy - 0.1, z, 0);   // Hecke am Feldrand
+      if (near < 150 && q >= 0.75 && q < 0.86) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
     }
     CITY.far = far;
     for (let i = 0, n = MOBILE ? 22 : 34; i < n; i++) {   // Berge am Horizont: Stufen aus Würfeln, zwei Reihen hintereinander
@@ -3403,16 +3565,16 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
       for (let k = 0; k < st; k++) { const f = 1 - k / st, w = Math.round(bw * f * (0.9 + hsh(i + k * 1.9) * 0.2)), ox = (hsh(i * 2.1 + k) - 0.5) * 5, y = gy - 0.6 + Math.round(hh * k / st), top = k / st, col = hh > 40 && top > 0.75 ? [238, 242, 248] : top > 0.45 ? [142, 146, 150] : top > 0.2 ? [98, 142, 88] : [92, 152, 76]; quad(cx - w + ox, y, cz - w * 0.8, cx + w + ox, cz + w * 0.8, col, Math.round(hh / st) + 0.5); }
     }
     for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
-      const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z);
-      place('turbine', x, gy - 0.1, z, yaw); CITY.rotors.push({ x: x + Math.sin(yaw) * 1.7, y: gy - 0.1 + 28.25, z: z + Math.cos(yaw) * 1.7, yaw, ph: i * 1.3 });
+      const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z) + [-0.75, 0.5, 0.95, -0.35][i], q = [1, 0.82, 1.14, 0.92][i];   // jedes steht anders und ist anders gebaut
+      place(i % 2 ? 'turbine2' : 'turbine', x, gy - 0.1, z, yaw, q, q, q); CITY.rotors.push({ x: Math.round(x * 4) / 4 + Math.sin(yaw) * 1.7 * q, y: gy - 0.1 + 28.25 * q, z: Math.round(z * 4) / 4 + Math.cos(yaw) * 1.7 * q, yaw, q, sp: [0.9, 1.25, 0.7, 1.05][i], ph: i * 1.3 });
     }
     for (const [x, z, k] of CITY.far) placeFree(['tree_g', 'tree_r', 'tree_p'][k % 3], x, gy - 0.1, z, k, 1, 1, 1, true);
     const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_g', 'tree_p', 'tree_r', 'tree_a', 'bush'];   // Waldgürtel rund um die Stadt
     for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 8], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
 
     // Gebäude: eine Reihe an jeder Seite (Front zum Grundstück), dahinter eine zweite Reihe für die Silhouette
-    const BLD = ['f_blue', 'f_yel', 'f_ora', 'f_red', 'f_mint', 'f_pink', 'b_town2', 'b_apart1', 'b_cafe', 'b_brick1', 'b_small1', 'b_town1', 'b_small2', 'b_brick2'];
-    const BACK = ['f_blue', 'f_yel', 'f_pur', 'f_red', 'f_pink', 'b_tower', 'b_apart2', 'b_tower'];
+    const HS = Array.from({ length: 16 }, (_, i) => 'f_h' + String(i + 1).padStart(2, '0')), BLD = [...HS, 'b_cafe', 'b_wohn'], BACK = [...HS, 'b_tower'], used = {};
+    const nextHouse = (row) => { const L = row ? BACK : BLD, h0 = Math.floor(hsh(++hi) * 97); let b = null, m = 1e9; for (let q = 0; q < L.length; q++) { const k = L[(h0 + q * 7) % L.length], u = (used[k] || 0) * 10 + (k === 'b_cafe' || k === 'b_wohn' ? (used[k] ? 1e6 : k === 'b_wohn' ? -1 : 0) : k === 'b_tower' ? 3 + (used[k] ? 9 : 0) : 0); if (u < m) { m = u; b = k; } } return b; };   // immer das am seltensten benutzte Haus
     const sides = [{ yaw: 0, len: W, pos: (u, d) => [u, -d] }, { yaw: Math.PI, len: W, pos: (u, d) => [W - u, D + d] }, { yaw: Math.PI / 2, len: D, pos: (u, d) => [-d, D - u] }, { yaw: -Math.PI / 2, len: D, pos: (u, d) => [W + d, u] }];
     const wOf = (k) => { const b = CITY.idx[k].b; return b[3] - b[0]; };
     // Sondergebäude der vorderen Reihe: Seite 1 = Laden (Story) + Pommes, 0 = Klinik, 2 = Burger + Apotheke, 3 = Baustelle
@@ -3421,20 +3583,20 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     sides.forEach((sd, si) => {
       for (const row of MOBILE ? [0] : [0, 1]) {   // Handy: nur die vordere Häuserreihe (Leistung)
         const d0 = row ? Z.row2 : Z.front;
-        for (const [u0, u1] of [[1.5, sd.len - 1.5], ...(si < 2 && !row && !MOBILE ? [[-45.5, -16], [sd.len + 16, sd.len + 45.5]] : [])]) {
+        for (const [u0, u1] of [[1.5, sd.len - 1.5], ...(si < 2 && !row && (!MOBILE || si === 1) ? [[-45.5, -16], [sd.len + 16, sd.len + 45.5]].slice(MOBILE ? 1 : 0) : [])]) {
         let u = u0; const corner = u0 !== 1.5;
-        const spec = row || corner ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 16 : wOf(k) }));
+        const spec = corner && si === 1 && u0 > 0 ? [{ k: 'b_post', c: sd.len + 24.5, w: wOf('b_post') }] : row || corner ? [] : SPEC[si].map(([k, f]) => ({ k, c: sd.len * f, w: k === 'site' ? 19.6 : wOf(k) }));
         while (u < u1) {
-          const LS = row ? BACK : BLD; let k = LS[Math.floor(hsh(++hi) * LS.length)]; if (k === last) k = LS[(LS.indexOf(k) + 1) % LS.length];
+          const LS = row ? BACK : BLD; let k = nextHouse(row);
           const nx = spec.filter((q) => !q.done).sort((a, b) => a.c - b.c)[0], lim = nx ? nx.c - nx.w / 2 - 0.8 : u1;   // nächster fester Platz
-          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last); q++) k = LS[(a + q + 1) % LS.length];
-          if (!nx && u + wOf(k) > lim) break; last = k;
+          for (let q = 0, a = LS.indexOf(k); q < LS.length && (u + wOf(k) > lim || k === last || (ROOMK[k] && used[k])); q++) k = LS[(a + q * 5 + 1) % LS.length];
+          if (!nx && u + wOf(k) > lim) break; last = k; if (!(nx && u + wOf(k) > lim)) used[k] = (used[k] || 0) + 1;
           const w = wOf(k);
           const sp = nx && u + w > lim ? nx : null;
           if (sp) {
             sp.done = true; const [sx, sz] = sd.pos(sp.c, d0);
-            if (sp.k === 'shop') { place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sp.c - 3.9, 12.5); CITY.doorLat = Z.front - 12.5 - 0.6;
-              const [q0x, q0z] = sd.pos(sp.c - 4.8, Z.walk), [q1x, q1z] = sd.pos(sp.c - 3.0, Z.front); quad(Math.min(q0x, q1x), gy, Math.min(q0z, q1z), Math.max(q0x, q1x), Math.max(q0z, q1z), [214, 204, 178], 0.03); }
+            if (sp.k === 'shop') { place('shop', sx, gy, sz, sd.yaw); CITY.shopT = { x: sx, z: sz, yaw: sd.yaw }; CITY.door = sd.pos(sp.c - 4, 12.5); CITY.doorLat = Z.front - 12.5 + 0.45;   // bis durch die Tür
+              const [q0x, q0z] = sd.pos(sp.c - 4.9, Z.walk), [q1x, q1z] = sd.pos(sp.c - 3.1, Z.front); quad(Math.min(q0x, q1x), gy, Math.min(q0z, q1z), Math.max(q0x, q1x), Math.max(q0z, q1z), [214, 204, 178], 0.03); }
             else if (sp.k === 'site') { doorsU[si].push([sp.c, 'site']);   // Baustelle: Erdboden, Rohbau, Kran, Bauzaun
               const [ax, az] = sd.pos(sp.c - 8, Z.walk + 0.2), [bx, bz] = sd.pos(sp.c + 8, Z.front + 11);
               quad(Math.min(ax, bx), gy - 0.04, Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), [156, 118, 82], 0.08);
@@ -3444,13 +3606,13 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
             } else {
               place(sp.k, sx, gy, sz, sd.yaw);
               const du = sp.c + dOf(sp.k), [q0x, q0z] = sd.pos(du - 0.9, Z.walk), [q1x, q1z] = sd.pos(du + 0.9, Z.front); quad(Math.min(q0x, q1x), gy, Math.min(q0z, q1z), Math.max(q0x, q1x), Math.max(q0z, q1z), [214, 204, 178], 0.03);
-              doorsU[si].push([du, sp.k]);
+              if (!corner) doorsU[si].push([du, sp.k]); else CITY.postU = du;
             }
             u = sp.c + sp.w / 2 + 1.5; continue;
           }
           const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw);
           if (!row) {   // Vorgarten: Weg zur Tür und Büsche
-            const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); if (!corner) doorsU[si].push([du, k]);
+            const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); if (!corner) doorsU[si].push([du, k]); else if (si === 1 && u0 > 0) CITY.corner.push(du);
             quad(Math.min(p0x, p1x), gy, Math.min(p0z, p1z), Math.max(p0x, p1x), Math.max(p0z, p1z), [214, 204, 178], 0.03);
             CITY.yard.push([sd, si, u, w, hi]);
           }
@@ -3458,18 +3620,39 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         } }
       }
     });
+    CITY.homesOf = (si) => { const sd = sides[si]; return doorsU[si].filter(([, k]) => !/^(shop|site|b_bau|b_fin)/.test(k)).map(([u]) => { const [x, z] = sd.pos(u, 12.5); return { s: ringS(12.5, x, z), pts: [sd.pos(u, 14.2), sd.pos(u, Z.front - 0.1)] }; }); };
+    sides.forEach((sd, si) => { for (const [du, k] of doorsU[si]) if (k === 'b_burger' || k === 'b_fries' || k === 'b_cafe' || k === 'b_drug') { const [x, z] = sd.pos(du, 12.5); CITY.gast.push({ k, si, s: ringS(12.5, x, z), way: [sd.pos(du, 14.2), sd.pos(du, Z.front - 0.7)], homes: CITY.homesOf(si).filter((q) => Math.hypot(q.pts[1][0] - sd.pos(du, Z.front - 0.1)[0], q.pts[1][1] - sd.pos(du, Z.front - 0.1)[1]) > 1) }); } });
+    if (CITY.rooms.b_post && CITY.postU) {   // Post: Kunden kommen aus den Häusern desselben Blocks
+      const sd = sides[1], c = sd.len + 24.5, F = Z.front, o = 1002, du = CITY.postU, L = (x, z) => sd.pos(c + x, F - z), rs = (u) => { const [x, z] = sd.pos(u, 12.5); return ringS(o, x, z); };
+      CITY.post = { o, s: rs(du), way: [sd.pos(du, 14.2), sd.pos(du, F - 0.6), sd.pos(du, F + 1)], homes: CITY.corner.map((u) => ({ s: rs(u), pts: [sd.pos(u, 14.2), sd.pos(u, F - 0.1)] })), spots: [[[-2.9, -3.4], [-2.0, -4.5]], [[-2.9, -3.4], [0.5, -3.4], [0.5, -4.5]], [[-2.9, -3.4], [3.3, -3.4], [3.3, -4.5]]].map((p) => ({ pts: p.map(([x, z]) => L(x, z)), by: null })) };
+    }
+    for (const e of CITY.net.edges) if (e.linie) sides.forEach((sd, si) => { for (const h of CITY.homesOf(si)) { const p = h.pts[1], d = (p[0] - e.a.x) * e.dx + (p[1] - e.a.z) * e.dz - e.s0, lat = (p[0] - e.a.x) * e.rx + (p[1] - e.a.z) * e.rz; if (d < 9 || d > e.L - 9 || lat < 8 || lat > 13 || (e.zeb && Math.abs(d - e.zeb.d) < 10)) continue; CITY.drops.push({ e, d, r: [e.rx, e.rz], pts: h.pts }); } });   // Haustüren für die Post
     sides.forEach((sd, si) => {   // Deko erst, wenn alle Häuser stehen – dann kann nichts mehr hineinragen
       for (const [, , u, w, h] of CITY.yard.filter((q) => q[1] === si)) {   // Vorgarten-Büsche neben dem Weg
         for (const dx of [1.3, w - 1.3]) if (hsh(h + dx) < 0.7 && !doorsU[si].some(([q]) => Math.abs(q - u - dx) < 1.6)) { const [bx, bz] = sd.pos(u + dx, Z.front - 1.0); placeFree('bush', bx, gy, bz, hsh(h + dx * 3) * 6, 0.7, 0.8, 0.7); }
       }
-      const door = CITY.door && si === 1 ? sd.len / 2 - 3.9 : -99, blk = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m + (k === 'b_bau' || k === 'b_fin' ? 3 : k === 'site' ? 1 : 0));   // Wege zu den Türen bleiben frei
+      const door = CITY.door && si === 1 ? sd.len / 2 - 4 : -99, blk = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m + (k === 'b_bau' || k === 'b_fin' ? 3 : k === 'site' ? 1 : 0));   // Wege zu den Türen bleiben frei
+      for (const [du, k] of doorsU[si]) if (/^b_(burger|fries|cafe)$/.test(k)) for (const o of [3.4, -3.4, 5, -5, 7, -7, 9]) { const [bx, bz] = sd.pos(du + o, 14.7); if (!blk(du + o, 1) && placeFree('bin', bx, gy + 0.1, bz, sd.yaw)) break; }   // vor jedem Imbiss steht ein Mülleimer
+      {   // Bushaltestelle: freie Stelle am Gehweg, nicht vor Türen und nicht am Zebrastreifen
+        const e = CITY.net.edges.find((q) => q.linie && Math.sign(q.rx * 1.01 + q.rz) === Math.sign(sd.pos(0, 20)[0] - sd.pos(0, 0)[0] + sd.pos(0, 20)[1] - sd.pos(0, 0)[1]) && (Math.abs(q.rx) > 0.5) === (Math.abs(sd.yaw) > 1 && Math.abs(sd.yaw) < 2)), homes = CITY.homesOf(si);
+        if (e && (si !== 0 || !MOBILE)) for (const f of [0.34, 0.4, 0.28, 0.62, 0.68, 0.74, 0.22]) {
+          const d = e.L * f, [lx, lz] = e.pos(d), sx = lx + e.rx * 5.9, sz = lz + e.rz * 5.9, u = si === 0 ? sx : si === 1 ? W - sx : si === 2 ? D - sz : sz; if (blk(u, 3) || (e.zeb && Math.abs(d - e.zeb.d) < 9)) continue;
+          if (!placeFree('halte', sx, gy + 0.1, sz, Math.atan2(-e.rx, -e.rz))) continue; placeFree('halt_schild', lx + e.rx * 4.9 + e.dx * 3.6, gy + 0.1, lz + e.rz * 4.9 + e.dz * 3.6, Math.atan2(-e.dx, -e.dz));
+          CITY.stops.push({ e, d, s: ringS(12.5, sx, sz), yaw: Math.atan2(-e.rx, -e.rz), homes, wait: [-1.7, -0.6, 0.5, 1.6, -2.6].map((o) => ({ x: lx + e.rx * 4.1 + e.dx * o, z: lz + e.rz * 4.1 + e.dz * o, by: null })) }); break;
+        }
+      }
+      if (si === 1) for (const u of [9, 12, sd.len - 9, sd.len - 13, 16, sd.len - 17]) {   // Abgang zur Bahn (Unterführung bis zum Bahnsteig)
+        if (blk(u, 3)) continue; const [bx, bz] = sd.pos(u, 14.95); if (!placeFree('abgang', bx, gy + 0.1, bz, 0)) continue; place('schild_bahn', bx - 1.95, gy + 2.55, bz, Math.PI / 2);
+        const zt = D + 65.5, h = 1.2, x0 = W / 2; CITY.bhf = { x: x0, zt, h: h + 0.02, z0: D + 61, z1: D + 64, far: W / 2 + 196, s: ringS(12.5, bx + 2.6, bz - 2.45), homes: CITY.homesOf(1), down: [[bx + 2.7, bz - 1.2], [bx + 2.4, bz], [bx - 1.1, bz]], up: [[x0 + 16.4, D + 62.3], [x0 + 19.6, D + 62.3], [x0 + 20, D + 63.3], [x0 + 15, D + 63.4]] }; break;
+      }
+      const glas = (u) => doorsU[si].some(([q, k]) => ROOMK[k] && Math.abs(u - (q - ROOMK[k].dx + (ROOMK[k].w[0] + ROOMK[k].w[1]) / 2)) < 4.4);   // freie Sicht durch die Schaufenster
       for (let u = 4; u < sd.len; u += 11) {   // Möbelstreifen: Laternen, Bänke, Mülleimer, Hydranten, Straßenbäume
         if (Math.abs(u - door) < 3) continue;
         const free = !blk(u, 1.2), free5 = !blk(u + 5, 1.7), free8 = !blk(u + 8, 1.7);
-        const [lx, lz] = sd.pos(u, 14.0); if (free) placeFree('lamp', lx, gy + 0.1, lz, sd.yaw + Math.PI);
+        const [lx, lz] = sd.pos(u, 14.0); if (free) { const [mx, mz] = glas(u) ? sd.pos(u + (glas(u + 3.4) ? -3.4 : 3.4), 14.0) : [lx, lz]; placeFree('lamp', mx, gy + 0.1, mz, sd.yaw + Math.PI); }
         const r = hsh(u * 3 + si);
-        if (Math.abs(u + 5 - door) > 2.5 && free5) { const [bx, bz] = sd.pos(u + 5, 14.8), bk = r < 0.45 ? 'bench' : r < 0.6 ? 'bin' : r < 0.7 ? 'hydrant' : 'planter'; if (placeFree(bk, bx, gy + 0.1, bz, sd.yaw) && bk === 'bench') CITY.poi.bench.push({ s: ringS(12.5, bx, bz), pts: [sd.pos(u + 5, 14.75)], yaw: sd.yaw }); }   // Bänke schauen zur Mine
-        if (Math.abs(u + 8 - door) > 2.5 && free8) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
+        if (Math.abs(u + 5 - door) > 2.5 && free5) { const [bx, bz] = sd.pos(u + 5, 14.8), bk = r < 0.45 ? 'bench' : r < 0.6 ? 'bin' : r < 0.7 ? 'hydrant' : 'planter'; if (placeFree(bk, bx, gy + 0.1, bz, sd.yaw) && bk === 'bench') { const A = [-0.48, 0.48].map((o) => ({ s: ringS(12.5, ...sd.pos(u + 5 + o, 14.8)), pts: [sd.pos(u + 5 + o, 14.75)], yaw: sd.yaw })); A[0].mate = A[1]; A[1].mate = A[0]; for (const [k, v] of [[0, 1], [1, 0]]) { const dx = A[v].pts[0][0] - A[k].pts[0][0], dz = A[v].pts[0][1] - A[k].pts[0][1]; A[k].side = Math.sign(dx * Math.cos(sd.yaw) - dz * Math.sin(sd.yaw)) || 1; } CITY.poi.bench.push(...A); } }   // Bänke schauen zur Mine
+        if (Math.abs(u + 8 - door) > 2.5 && free8 && !glas(u + 8)) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
       }
       const [gx, gz] = sd.pos(-6, 14.0); placeFree('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
       for (let u = -6; u < sd.len + 6; u += 4.5) {   // Hinterhöfe zwischen den Häuserreihen
@@ -3495,7 +3678,8 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
         else if (k === 'b_burger' || k === 'b_fries' || k === 'b_cafe') { P.work.push(e); for (const o of k === 'b_cafe' ? [-1.7] : [-2.6, 2.4]) P.food.push({ s: at(u + o), pts: [way(u + o, 16.2)], yaw: sd.yaw + (o < 0 ? 0.5 : -0.5) }); }
         else if (k === 'b_hosp' || k === 'b_drug' || /brick|tower/.test(k)) P.work.push(e); else P.home.push(e);
       }
-      if (si === 1 && CITY.door) { const u = sd.len * 0.5 - 3.9; P.shop = { s: at(u), pts: [way(u, 14.2), way(u, Z.front - 0.1)], yaw: sd.yaw + Math.PI }; }
+      if (si === 1 && CITY.door) { const u = sd.len * 0.5 - 4; const c = sd.len / 2, F = Z.front, w0 = [way(u, 14.2), way(u, F - 0.6), way(u, F + 1.1)];
+        P.shop = [{ s: at(u), pts: [...w0, way(c + 0.2, F + 1.05)], yaw: sd.yaw + Math.PI }, { s: at(u), pts: [...w0, way(c + 2, F + 1.05)], yaw: sd.yaw + Math.PI }, { s: at(u), pts: [...w0, way(c - 4.6, F + 4.8)], yaw: sd.yaw - Math.PI / 2 }]; }   // Kunden stöbern sichtbar im Laden }
     });
     for (const k of ['food', 'site', 'work', 'home']) CITY.poi[k] = CITY.poi[k].filter((q) => { let a = ringPos(12.5, q.s); for (const e of q.pts.map((v) => (k === 'work' || k === 'home' ? [v[0], v[1]] : v))) { for (let t = 0; t <= 1; t += 0.1) { const x = a[0] + (e[0] - a[0]) * t, z = a[1] + (e[1] - a[1]) * t; if (CITY.foot.some((f) => !/^(b_|f_|shop|site|crane|cloud)/.test(f.k) && x > f.x0 - 0.2 && x < f.x1 + 0.2 && z > f.z0 - 0.2 && z < f.z1 + 0.2 && f.y0 < gy + 1.5)) return false; } a = e; } return true; });   // nur Wege, auf denen nichts steht
     for (const e of CITY.net.edges) {   // Ampeln: rechts an jeder Haltelinie, Blick zum Verkehr
@@ -3505,15 +3689,27 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
       const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
     }
-    CITY.birds = Array.from({ length: MOBILE ? 4 : 11 }, (_, i) => ({ a: hsh(i * 3.7) * 6.283, r: W * 0.35 + hsh(i * 1.9) * 34, y: 21 + hsh(i * 7.7) * 13, sp: 0.09 + hsh(i * 2.3) * 0.08, ph: i * 1.7 }));
+    CITY.birds = Array.from({ length: MOBILE ? 1 : 3 }, (_, i) => ({ a: hsh(i * 3.7) * 6.283, off: (hsh(i * 1.9) - 0.5) * 70, y: 24 + hsh(i * 7.7) * 10, sp: 11 + hsh(i * 2.3) * 4, per: 85 + i * 23, t0: 20 + i * 31, ph: i * 1.7 }));   // jeder kommt alle 1,5–2 Minuten einmal vorbei
     for (let i = 0, n = !DETAIL ? 26 : MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
       const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
     }
-    CITY.clouds = []; for (let i = 0; i < 14; i++) CITY.clouds.push({ k: 'cloud' + (1 + i % 3), a: i / 14 * 6.283 + hsh(i) * 0.3, r: Math.max(W, D) / 2 + 95 + hsh(i * 2.2) * 70, y: 26 + hsh(i * 5.1) * 26, s: 1 + hsh(i * 3.9) * 0.9 });
-    const all = new Uint8Array(nv * 16); let off = 0; for (const a of out) { all.set(a, off); off += a.length; }
+    CITY.clouds = []; for (let i = 0; i < 14; i++) CITY.clouds.push({ yaw: (i % 4) * 1.5708, sy: 0.8 + hsh(i * 9.1) * 0.7, sz: 0.8 + hsh(i * 6.3) * 0.6, v: 0.0028 + hsh(i * 4.7) * 0.0016, k: 'cloud' + (1 + i % 3), a: i / 14 * 6.283 + hsh(i) * 0.3, r: Math.max(W, D) / 2 + 95 + hsh(i * 2.2) * 70, y: 26 + hsh(i * 5.1) * 26, s: 1 + hsh(i * 3.9) * 0.9 });
+    const all = new Uint8Array(nv * 16); let off = 0;
+    // Nach Feldern (40 × 40 Blöcke) sortiert ablegen: cityStatic zeichnet nur Felder, die im Bild sind. Schattenwerfer liegen vorn.
+    const cellOf = (b) => (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60 ? 'groß' : Math.floor((b.x0 + b.x1) / 80) + ',' + Math.floor((b.z0 + b.z1) / 80)), cells = [];
+    for (const [a] of shade) { all.set(a, off); off += a.length; }
+    for (const L of [cast, out]) {
+      const M = new Map(); for (const q of L) { const k = cellOf(q[1]); if (!M.has(k)) M.set(k, []); M.get(k).push(q); }
+      for (const l of M.values()) { const c = { o: off / 16, n: 0, b: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [a, b] of l) { all.set(a, off); off += a.length; c.b = [Math.min(c.b[0], b.x0), Math.min(c.b[1], b.y0), Math.min(c.b[2], b.z0), Math.max(c.b[3], b.x1), Math.max(c.b[4], b.y1), Math.max(c.b[5], b.z1)]; } c.n = off / 16 - c.o; cells.push(c); }
+    }
     if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
     gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
-    CITY.st.n = nv; SH.dirty = true; citySpawn();
+    CITY.st.n = nv; CITY.st.ns = ns + nsh; CITY.st.sh = nsh; CITY.st.cells = cells; SH.dirty = true;
+    { const m = 68, n = 512; LM.x = LM.z = -m; LM.span = Math.max(W, D) + 2 * m; if (!LM.tex) LM.tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, lightMap(n, LM.x, LM.z, LM.span, CITY.spots, CITY.innen));
+      for (const [k, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v]); gl.activeTexture(gl.TEXTURE0); }
+    if (!GRAS.p) GRAS.p = grasProg(gl, prog, GLSL_SH); grasBau(gl, GRAS, { n: MOBILE ? 900 : DETAIL ? 5200 : 3400, W, D, G: gy, surf, foot: CITY.foot, corn: CITY.corn, rnd: hsh });
+    citySpawn();
   }
   // ---------- Autos und Passanten ----------
   const CARC = [[0.78, 0.12, 0.14], [0.13, 0.32, 0.62], [0.92, 0.92, 0.9], [0.12, 0.12, 0.14], [0.95, 0.7, 0.15], [0.2, 0.52, 0.3], [0.55, 0.58, 0.62]];
@@ -3528,27 +3724,29 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const acc = []; if (Math.random() < 0.2) acc.push('p_backpack'); if (Math.random() < 0.15) acc.push('p_glasses');
     return { body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
-  const life = createLife({ CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const life = createLife({ mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const betrieb = createBetrieb({ CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
-  const carKind = (i) => (i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : { k: i === 6 ? 'car_truck' : cpick(['car_hatch', 'car_sedan', 'car_van']), col: cpick(CARC) });
+  const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
+  const carKind = (i) => { const q = i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
-    CITY.cars = spawnCars(CITY.net, mob ? 7 : 14, carKind);
+    CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
+    if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn();
-    for (const w of CITY.walk) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
-    CITY.walk = [];
+    life.spawn(); betrieb.build();
+    const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
-    GFX = v; DETAIL = v === 'voll'; ISLE = v === 'ruhig'; store.set('gErzDetail', v); SH.dirty = true;
-    if (ISLE) { life.clear(); for (const w of CITY.walk || []) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; } CITY.walk = []; CITY.ok = false; } else if (CITY.raw) { CITY.ok = true; cityBuild(); } else cityLoad();
+    GFX = v; DETAIL = v === 'voll'; ISLE = v === 'ruhig'; lookEnd(); store.set('gErzDetail', v); SH.dirty = true;
+    if (ISLE) { life.clear(); CITY.ok = false; const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; } } else if (CITY.raw) { CITY.ok = true; cityBuild(); } else cityLoad();
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
-      if (w.done) continue; w.t += dt;
+      if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
       while (st > 0 && !w.done) {
         const tgt = w.path[w.i]; if (!tgt) { w.done = true; if (w.onEnd) w.onEnd(); break; }
@@ -3569,34 +3767,52 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     const n = Math.ceil(Math.abs(sd - s0)), dir = Math.sign(sd - s0) || 1;
     for (let i = 0; i <= n; i++) { const [x, z, tx, tz] = ringPos(12.5, s0 + dir * Math.min(i, Math.abs(sd - s0))); path.push([x + tz * 0.45 * dir, z - tx * 0.45 * dir]); }
     const [ix, iz, itx, itz] = ringPos(12.5, sd), dl = CITY.doorLat || 1.6; for (let k = 1; k <= 4; k++) path.push([ix + itz * dl * k / 4, iz - itx * dl * k / 4]);   // über den Vorgartenweg bis zur Tür
+    { const r = CITY.rooms.shop; if (r) for (const [a, b] of [[-4, -1.2], [-3.9, -3.5], [0.4, -3.85]]) path.push(betrieb.world(r, a, b)); }   // hinein, am Tisch vorbei bis an die Theke
     return path;
   }
+  // Besucher-System (3.9): Es ist immer höchstens EINE Story-Figur unterwegs oder im Laden, weitere warten in VIS.q.
+  // way = kommt gerade · in = steht im Laden (nur dann gibt es ein Gespräch) · out = geht. cbs laufen genau einmal, bei der Ankunft.
   function cityArrive(who, cb) {
-    if (!CITY.ok || !CITY.door) { cb(); return; }
+    const c = VIS.cur; if (c && c.who === who && c.st !== 'out') { if (c.st === 'in') cb(); else c.cbs.push(cb); return; }
+    const w = VIS.q.find((e) => e.who === who); if (w) w.cbs.push(cb); else VIS.q.push({ who, st: 'way', cbs: [cb] });
+    visPump();
+  }
+  function visPump() {
+    if (VIS.cur || CITY.wait || !VIS.q.length) return; const v = VIS.cur = VIS.q.shift(), who = v.who;
+    const here = () => { if (VIS.cur !== v || v.st !== 'way') return; v.st = 'in'; if (v.w) { v.w.stay = true; v.w.done = false; } const l = v.cbs; v.cbs = []; for (const f of l) f(); ui.custBadge(); };
+    if (!CITY.ok || !CITY.st || !CITY.door) { here(); return; }   // Ruhig-Modus: ohne Stadt sofort da
     const path = storyPath(true, who), [x, z] = path[0];
-    CITY.walk = CITY.walk.filter((w) => w.who !== who);
-    CITY.walk.push({ who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 4.2 : 1.6, box: who === 'x' && !S.story.choice, onEnd: cb });
+    CITY.walk.push(v.w = { who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && !S.story.choice, onEnd: here });
   }
   function cityLeave(who) {
-    if (!CITY.ok || !CITY.door) return;
-    const p = storyPath(false, who).reverse(), [x, z] = p[0];
-    CITY.walk = CITY.walk.filter((w) => w.who !== who);
-    CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: null });
+    const v = VIS.cur; if (!v || v.who !== who || v.st !== 'in') return; v.st = 'out';
+    const gone = () => { if (VIS.cur === v) { VIS.cur = null; visPump(); } };
+    if (!CITY.ok || !CITY.st || !CITY.door) { gone(); return; }
+    CITY.walk = CITY.walk.filter((w) => w !== v.w); const p = storyPath(false, who).reverse(), [x, z] = p[0];
+    CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: gone });
+  }
+  const storyHail = (id) => { const w = whoOf(id); cityArrive(w, () => storyNotify(AMT_WHO[w] ? $t('Amt') : 'Story', $t`${whoN(w)} möchte mit dir reden`, w)); };
+  function visCheck() {   // jede Sekunde: Gespräch und Figur gehören immer zusammen
+    const v = VIS.cur, open = root.querySelector('.eb-story');
+    if (v && v.st === 'in' && !open && !S.story.q.some((id) => whoOf(id) === v.who)) cityLeave(v.who);   // nichts mehr zu sagen → geht
+    for (const id of S.story.q) { const w = whoOf(id); if (!(v && v.who === w && v.st !== 'out') && !VIS.q.some((e) => e.who === w)) storyHail(id); }   // offenes Gespräch ohne Figur → kommt
   }
   // ---------- Zeichnen ----------
+  let FLAT = false;   // true: Modelle als flachen Schatten zeichnen (flatDraw)
   function cityPart(k, M, tint) {
     const a = CITY.idx[k]; if (!a) return;
+    if (FLAT) { gl.uniformMatrix4fv(PFl.u.uM, false, M); gl.drawArrays(gl.TRIANGLES, a.o, a.n); return; }
     gl.uniformMatrix4fv(PMg.u.uM, false, M); if (tint) gl.uniform3fv(PMg.u.uT, tint);
     gl.drawArrays(gl.TRIANGLES, a.o, a.n);
   }
   const TINT0 = new Float32Array([1, 1, 1, 1, 1, 1, 0.9, 0.75, 0.65, 0.2, 0.15, 0.1]);
-  function drawPerson(p, k) {   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
-    // Schatten der Menschen: raus bis zum Tag-Nacht-Zyklus (Code dafür in PR 243)
-    {
-      const gt = CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12);
-    }
-    const po = p.re ? p.re.k : p.pose, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6), S1 = Math.sin;
-    let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null;   // Haltung: Beine, Arme (links/rechts), Kopf
+  const roomAt = (x, z) => { for (const k in CITY.rooms) { const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z, lx = dx * c - dz * s, lz = dx * s + dz * c, b = CITY.idx[k].b; if (lx > b[0] && lx < b[3] && lz > b[2] && lz < 0) return k; } return null; };
+  const seen = (x, y, z, r = 1.5) => { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < -r) return false; const X = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), Y = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]), q = Math.abs(w) + r * 3; return X < q && Y < q; };   // liegt der Punkt im Bild?
+  function drawPerson(p, k) {
+    if (!FLAT && !seen(p.x, CITY.G + 1, p.z)) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
+    const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6) * ga, S1 = Math.sin;
+    let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
     if (k.box) a1 = a2 = -1.2;
     if (po === 'run') { a1 = -2.7 + S1(p.ph) * 0.5; a2 = -2.7 - S1(p.ph) * 0.5; lean = 0.18; }
     else if (po === 'duck') { dy = -0.42; l1 = l2 = -1.25; a1 = a2 = -2.7; lean = 0.35; tilt = 0.4; }
@@ -3605,10 +3821,34 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     else if (po === 'point') a2 = -2.15 + S1(t * 7) * 0.06;
     else if (po === 'film') { a1 = a2 = -1.95; hold = 'p_handy'; }
     else if (po === 'fist') a2 = -2.5 + S1(t * 16) * 0.45;
-    else if (po === 'sit') { dy = -0.32; l1 = -1.5; l2 = -1.42; a1 = a2 = -0.55; }
+    else if (po === 'sit') { dy = -0.27; l1 = -1.5; l2 = -1.42; a1 = a2 = -0.55; }
     else if (po === 'eat') { a2 = S1(t * 1.7) > 0.1 ? -2.25 : -1.1; hold = 'p_hotdog'; }
     else if (po === 'hammer') { a2 = -1.5 + S1(t * 8) * 0.75; hold = 'p_hammer'; lean = 0.1; }
-    else if (po === 'talk') a2 = -0.7 + S1(t * 5) * 0.4;
+    else if (po === 'talk') { a2 = -0.8 + S1(t * 3.1) * 0.45; a1 = -0.35 + S1(t * 2.3 + 1) * 0.3; }
+    else if (po === 'griff') { a2 = -1.45; lean = 0.1; }
+    else if (po === 'griff2') { a1 = a2 = -1.5; lean = 0.2; tilt = 0.2; }
+    else if (po === 'werf') { a2 = -0.9 + S1(t * 12) * 0.5; a1 = 0.2; }
+    else if (po === 'uhr') { a1 = -1.35; tilt = 0.45; }
+    else if (po === 'stare') tilt = Math.min(tilt, -0.3);
+    else if (po === 'hammer0') { a1 = -1.1 + S1(t * 5) * 0.2; a2 = -1.1 - S1(t * 5) * 0.2; tilt = 0.35; }
+    else if (po === 'eat0') { a1 = a2 = -1.7 + S1(t * 1.6) * 0.35; }
+    else if (po === 'dribbel') { a2 = -0.75 - (p.drib || 0) * 0.5; a1 = 0.35; lean = 0.22; }
+    else if (po === 'zielen') { a1 = a2 = -2.35; dy = -0.12; }
+    else if (po === 'wurf') { a1 = a2 = -2.95; dy = 0.32; }
+    else if (po === 'pass') { a1 = a2 = -1.55; lean = 0.15; }
+    else if (po === 'abwehr') { a1 = -2.5 + S1(t * 6) * 0.25; a2 = -2.5 - S1(t * 6) * 0.25; dy = -0.06; }
+    if (sb === 'essen') { const up = S1(t * 1.7); a2 = up > 0.25 ? -2.15 : -1.2; a1 = p.imbiss ? -1.15 : -0.7; tilt = up > 0.25 ? 0.05 : 0.18; hold = p.imbiss ? (up > 0.25 ? 'p_pommes_stk' : null) : p.speise || 'p_burger'; }
+    if (p.greif) { a2 = -0.75 - p.greif * 0.5; lean = 0.12 + p.greif * 0.22; tilt = 0.45; } else if (p.putz) a2 = -0.35;
+    if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
+    if (p.carry && !po) a1 = a2 = -1.2;
+    {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
+      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
+      if (!FLAT) {
+        if (A.k !== key) { A.d = key.startsWith('sit') !== A.k.startsWith('sit') ? 0.9 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
+        A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (q < 0.6) hold = null; A.hold = hold;
+      }
+      [dy, l1, l2, a1, a2, tilt, lean] = A.cur; hold = A.hold;
+    }
     const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h)), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
     const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : 'p_leg', arm = k.suit ? 'p_arm_suit' : 'p_arm';
@@ -3616,10 +3856,18 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.86, 0)));
     const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), m4.rx(a2)));
     cityPart(arm, m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1)))); cityPart(arm, A2);
-    const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry(p.look || 0)), m4.rx(tilt)));
-    cityPart('p_head', head); if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
-    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
-    if (hold) cityPart(hold, A2);
+    const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2)), m4.rx(tilt)));
+    cityPart('p_head', head);
+    if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
+      const chew = sb === 'essen' ? S1(t * 1.7) < 0.15 && S1(t * 11) > 0 : po === 'eat' ? S1(t * 1.7) < 0.1 && S1(t * 11) > 0 : po === 'talk' || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' || (sb === 'essen' && S1(t * 1.7) > 0.8);
+      if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' ? 1.5 : 1.15, 1, 1)))); if ((t * 0.27 + p.lat * 3 + p.ph * 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
+    }
+    if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : a === 'p_schuerze' ? m4.mul(top, m4.tr(0, 0.86, 0)) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
+    if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
+    if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1))));   // Tüte in der linken Hand, wird leerer
+    if (p.putz) { cityPart('p_zange', A2); cityPart('p_sack', m4.mul(top, m4.mul(m4.tr(-sl - 0.05, 1.5, 0), m4.rx(sw * 0.4)))); }
+    if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
     if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
   }
@@ -3629,27 +3877,115 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     bau: { body: 'p_torso_broad', hair: 'p_hair_bun', hat: 'p_helm', acc: ['p_weste', 'p_klemm'], h: 0.98, w: 1.04, tint: [[0.9, 0.88, 0.8], [0.22, 0.26, 0.36], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] },
     fin: { body: 'p_torso_slim', hair: 'p_hair_short', acc: ['p_glasses', 'p_koffer'], h: 1.06, w: 0.92, tint: [[0.3, 0.36, 0.48], [0.22, 0.26, 0.36], [0.95, 0.82, 0.7], [0.62, 0.64, 0.68]] } };
   function drawDog(g) {
-    cityPart(Math.sin(g.ph) > 0 && g.v > 0.4 ? 'hund2' : 'hund1', m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + Math.abs(Math.sin(g.hop * 9)) * 0.3 * g.hop, g.z), m4.ry(g.yaw)), m4.sc(0.95, 0.95, 0.95)), new Float32Array(g.tint.flat()));
+    const q = g.sc || 0.95, sn = g.sn || 0;
+    cityPart(Math.sin(g.ph) > 0 && g.v > 0.4 ? 'hund2' : 'hund1', m4.mul(m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + Math.abs(Math.sin(g.hop * 9)) * 0.3 * g.hop, g.z), m4.ry(g.yaw)), m4.rx(sn * 0.2)), m4.sc(q * (g.w || 1), q, q * (g.l || 1))), new Float32Array(g.tint.flat()));
+  }
+  function drawLeash(p) {   // Leine von der Hand zum Halsband, hängt umso mehr durch, je näher der Hund ist
+    const g = p.dog, q = g.sc || 0.95, s = Math.sin(p.yaw), c = Math.cos(p.yaw), hx = p.x + c * 0.4 * p.w + s * 0.1, hz = p.z - s * 0.4 * p.w + c * 0.1, hy = CITY.G + (p.gy || 0) + 0.86 * p.h, n = 9;
+    const f = 0.27 * q * (g.l || 1), kx = g.x + Math.sin(g.yaw) * f, kz = g.z + Math.cos(g.yaw) * f, ky = CITY.G + 0.1 + (0.5 - 0.16 * (g.sn || 0)) * q, L = Math.hypot(kx - hx, ky - hy, kz - hz), sag = Math.max(0.03, Math.min(0.4, (1.7 - L) * 0.38));
+    for (let i = 0; i <= n; i++) { const t = i / n; box(hx + (kx - hx) * t, Math.max(CITY.G + 0.14, hy + (ky - hy) * t - sag * 4 * t * (1 - t)), hz + (kz - hz) * t, 0.045, 0.045, 0.045, 0.62, 0.12, 0.12, 0); if (i < n) { const u = t + 0.5 / n; box(hx + (kx - hx) * u, Math.max(CITY.G + 0.14, hy + (ky - hy) * u - sag * 4 * u * (1 - u)), hz + (kz - hz) * u, 0.035 + Math.abs(kx - hx) / n, 0.035, 0.035 + Math.abs(kz - hz) / n, 0.62, 0.12, 0.12, 0); } }
+  }
+  // Schatten von Menschen, Hunden und Autos (3.9): gleiche Haltung wie die Figur, Richtung und Länge von Sonne oder Mond.
+  // Stencil: überlappende Körperteile dunkeln nur einmal ab.
+  function flatDraw(fogR) {
+    if (DS.st < 0.02) return; const far = MOBILE ? 95 : 150, near = (q) => Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < far, u = PFl.u;
+    gl.useProgram(PFl.p); shadowUniforms(PFl); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform3f(u.uSd, sun[0] / sun[1], CITY.G + 0.125, sun[2] / sun[1]); gl.uniform3fv(u.uEye, cam.eye); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
+    gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
+    for (const c of [...(CITY.parked || []), ...CITY.cars]) if (near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+    for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog) drawDog(p.dog); }
+    for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+    for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && !p.plat && near(p)) drawPerson(p, p);
+    FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
+  }
+  // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
+  const GLW = { n: 0, max: 400, d: new Float32Array(400 * GSTRIDE), vao: gl.createVertexArray(), vb: gl.createBuffer() };
+  gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferData(gl.ARRAY_BUFFER, GLW.d.byteLength, gl.DYNAMIC_DRAW);
+  [[0, 3, 0], [1, 4, 3], [2, 4, 7]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, GSTRIDE * 4, o * 4); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null);
+  const glow = (x, y, z, sx, sz, yaw, kind, c, i) => { if (GLW.n < GLW.max) GLW.d.set([x, y, z, sx, sz, yaw, kind, c[0], c[1], c[2], i], GLW.n++ * GSTRIDE); };
+  function glowDraw(fogR) {
+    if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
+    for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
+    for (const c of CITY.cars) {
+      if (!seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
+      glow(fx0, CITY.G + 0.19, fz0, 2.5, 8.5, c.yaw, 1, [1, 0.9, 0.66], 0.55 * I);
+      for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
+    }
+    if (CITY.bhf && betrieb.zug.on && Math.abs(betrieb.zug.x) < CITY.bhf.far - 26) { const q = betrieb.zug, x = CITY.bhf.x + q.x + q.dir * (ZUG.len * 1.5 + 0.2); for (const o of [-0.9, 0.9]) glow(x, CITY.G + 1.7, CITY.bhf.zt + o, 1.1, 0, 0, 0, [1, 0.95, 0.8], I); glow(x, CITY.G + 0.45, CITY.bhf.zt, 2.6, 15, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 1, [1, 0.92, 0.7], 0.5 * I); }
+    gl.useProgram(PGl.p); gl.uniformMatrix4fv(PGl.u.uVP, false, cam.vp); gl.uniform3fv(PGl.u.uCR, cam.r); gl.uniform3fv(PGl.u.uCU, cam.u); gl.uniform3fv(PGl.u.uEye, cam.eye); gl.uniform2fv(PGl.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, GLW.d.subarray(0, GLW.n * GSTRIDE));
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, GLW.n); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  function inView(b) {   // liegt der Kasten ganz außerhalb einer Bildkante?
+    const m = cam.vp; let l = 0, r = 0, u = 0, d = 0, n = 0;
+    for (let i = 0; i < 8; i++) { const x = b[i & 1 ? 3 : 0], y = b[i & 2 ? 4 : 1], z = b[i & 4 ? 5 : 2], X = m[0] * x + m[4] * y + m[8] * z + m[12], Y = m[1] * x + m[5] * y + m[9] * z + m[13], w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (X < -w) l++; if (X > w) r++; if (Y < -w) d++; if (Y > w) u++; if (w < 0) n++; }
+    return l < 8 && r < 8 && u < 8 && d < 8 && n < 8;
+  }
+  function cityStatic() {   // sichtbare Felder; nebeneinander liegende in einem Aufruf
+    let o = -1, e = 0, t = 0; const go = () => { if (o >= 0) { gl.drawArrays(gl.TRIANGLES, o, e - o); t += e - o; } };
+    for (const c of CITY.st.cells) { if (!inView(c.b)) continue; if (c.o !== e || o < 0) { go(); o = c.o; } e = c.o + c.n; } go(); CITY.drawn = t / 3;
   }
   function cityDraw(fc, fogR) {
     if (!CITY.ok || !CITY.st || !CITY.st.n) return;
     gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
-    gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.n);
-    gl.bindVertexArray(CITY.vao); gl.uniform1f(PMg.u.uPx, 0);
+    gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic();
+    if (GRAS.n) {   // Grasbüschel: wiegen sich im Wind und weichen Menschen und Hunden aus
+      const u = GRAS.p.u, L = []; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.veh || p.room) continue; const d = Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]); if (d < 60) L.push([d, p.x, p.z]); if (p.dog && d < 60) L.push([d, p.dog.x, p.dog.z]); } L.sort((a, b) => a[0] - b[0]); const A = new Float32Array(24).fill(1e4); L.slice(0, 12).forEach((q, i) => { A[i * 2] = q[1]; A[i * 2 + 1] = q[2]; });
+      gl.useProgram(GRAS.p.p); shadowUniforms(GRAS.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform1f(u.uTime, R.time); gl.uniform2fv(u.uP, A); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
+      gl.bindVertexArray(GRAS.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 15, GRAS.n); gl.useProgram(PMg.p);
+    }
+    gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0);
     const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
-    if (!MOBILE || cam.pitch < 0.5) for (const c of CITY.clouds || []) { const a = c.a + R.time * 0.0035; if (Math.hypot(W / 2 + Math.cos(a) * c.r - cam.eye[0], CITY.G + c.y - cam.eye[1], D / 2 + Math.sin(a) * c.r - cam.eye[2]) < 48) continue; cityPart(c.k, m4.mul(m4.mul(m4.tr(W / 2 + Math.cos(a) * c.r, CITY.G + c.y, D / 2 + Math.sin(a) * c.r), m4.ry(Math.round(a / 1.5708) * 1.5708)), m4.sc(c.s, c.s, c.s)), cloudT); }   // Voxel-Wolken ziehen langsam um die Stadt
+    for (const c of CITY.clouds || []) {
+      const a = c.a + R.time * c.v, x = W / 2 + Math.cos(a) * c.r, y = CITY.G + c.y, z = D / 2 + Math.sin(a) * c.r, d = Math.hypot(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]), q = Math.max(0, Math.min(1, (d - 34) / 34)), k = c.s * q * q * (3 - 2 * q); if (k < 0.02) continue;
+      cityPart(c.k, m4.mul(m4.mul(m4.tr(x, y, z), m4.ry(c.yaw)), m4.sc(k, k * c.sy, k * c.sz)), cloudT);
+    }
     gl.uniform1f(PMg.u.uPx, 8);
-    if (DETAIL) for (const c of CITY.birds || []) { const a = c.a + R.time * c.sp, x = W / 2 + Math.cos(a) * c.r, z = D / 2 + Math.sin(a) * c.r; cityPart(Math.sin(R.time * 9 + c.ph) > 0 && Math.sin(R.time * 0.7 + c.ph) > -0.4 ? 'vogel1' : 'vogel2', m4.mul(m4.mul(m4.tr(x, CITY.G + c.y + Math.sin(R.time * 0.8 + c.ph) * 1.5, z), m4.ry(-a)), m4.sc(1.1, 1.1, 1.1))); }
+    if (DETAIL) for (const c of CITY.birds || []) {
+      const t = R.time + c.t0, n = Math.floor(t / c.per), l = (t % c.per) * c.sp - 170; if (l > 170) continue;
+      const a = c.a + n * 2.4, bow = Math.sin(l * 0.02 + c.ph) * 9, dx = Math.sin(a), dz = Math.cos(a), o = c.off + bow, tn = Math.cos(l * 0.02 + c.ph) * 0.18, glide = Math.sin(R.time * 0.8 + c.ph) > 0.1;
+      cityPart(!glide && Math.sin(R.time * 11 + c.ph) > 0 ? 'vogel1' : 'vogel2', m4.mul(m4.mul(m4.tr(W / 2 + dx * l + dz * o, CITY.G + c.y + Math.sin(R.time * 0.6 + c.ph) * 1.8, D / 2 + dz * l - dx * o), m4.ry(a + tn)), m4.rz(-tn * 1.5)));
+    }
     if (CITY.chim && CITY.chim.length && R.parts.length < 300 && Math.random() < (R.dt || 0.016) * 7) { const q = CITY.chim[(Math.random() * CITY.chim.length) | 0]; part({ k: 2, x: q[0], y: q[1] + 0.3, z: q[2], vx: 0.5, vy: 1.3, vz: 0.2, s: 0.55, c: [0.7, 0.7, 0.72], e: 0, life: 4.5, t: 0, rot: 0, rs: 0.3 }); }
-    for (const c of CITY.parked || []) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); }
-    for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.rz(performance.now() / 1000 * 0.9 + r.ph)));
-    for (const c of CITY.cars) { cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(2.1, 1, 4.6))); const t = new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1]); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), t); }
+    const carBox = (c) => CITY.idx[c.k].b, under = (c) => { const b = carBox(c); cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(b[3] * 1.85, 1, b[5] * 1.95))); };
+    const wheels = (c, y0 = 0) => {   // vier Räder: rollen mit dem Tempo, vorn lenken sie ein
+      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' ? 1.08 : 1, k = bus ? 'rad_gross' : c.k === 'car_sport' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
+      for (const z of bus ? [2, -3.375] : [wz, -wz]) for (const x of [wx, -wx]) { let T = m4.mul(M, m4.tr(x, (bus ? 0.5 : 0.39) * (bus ? 1 : q), z)); if (z > 0) T = m4.mul(T, m4.ry(c.steer || 0)); T = m4.mul(T, ro); cityPart(k, q === 1 ? T : m4.mul(T, m4.sc(1, q, q))); }
+    };
+    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c); }
+    for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
+    const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
+    for (const c of CITY.cars) {
+      const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
+      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const M = m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
+        const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
+      }
+      if (c.k === 'bus') { const d = c.bus ? c.bus.door : 0; for (const z of [-2.75, 3.25]) for (const q of [0, 1]) cityPart('bus_tuer', m4.mul(M, m4.tr(-1.2 - d * 0.1, 0.5, z + q * 0.625 + (q ? 1 : -1) * d * 0.58))); }
+      else if (!(c.post && c.post.out) && Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
+        if (!c.dr) c.dr = { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.95 : /van|post/.test(c.k) ? b[5] - 1.45 : c.k === 'car_sport' ? -0.1 : 0.1, D2 = m4.mul(M, m4.mul(m4.tr(0.4, (/van|post|truck|suv/.test(c.k) ? 1.22 : 0.98), zz), m4.sc(0.72, 0.72, 0.72))); cityPart('p_head', D2, c.dr.t); cityPart(c.dr.h, D2);
+      }
+    }
+    gl.uniform3fv(PMg.u.uT, T0);
+    for (const k in CITY.rooms) {   // Häuser mit Innenraum: Dach und Vorderwand verschwinden beim Hineinschauen, die Tür schwingt auf
+      const r = CITY.rooms[k], M = m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), e = ROOMK[k]; if (!seen(r.x, CITY.G + 3, r.z, 14)) continue;
+      cityPart(k + '_d', M); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
+    }
+    if (CITY.bhf && betrieb.zug.on) {   // Zug: zwei Triebköpfe und ein Mittelwagen, Türen nur zum Bahnsteig hin
+      const q = betrieb.zug, B = CITY.bhf; for (const w of [-1, 0, 1]) {
+        const x = B.x + q.x + w * ZUG.len; if (Math.abs(x - B.x) > B.far - 4) continue; const yaw = w < 0 ? -Math.PI / 2 : Math.PI / 2, M = m4.mul(m4.tr(x, CITY.G + ZUG.y, B.zt), m4.ry(yaw)); cityPart(w ? 'zug_kopf' : 'zug_mitte', M);
+        for (const sx of [-1, 1]) for (const z of [-4.5, 3.25]) { const d = sx === (w < 0 ? -1 : 1) ? q.door : 0; for (const o of [0, 1]) cityPart('zug_tuer', m4.mul(M, m4.tr(sx * (1.33 + d * 0.1), 1, z + o * 0.625 + (o ? 1 : -1) * d * 0.6))); }
+      }
+    }
+    for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
+    for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
+    for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
+    if (betrieb.ball && CITY.corn) { const b = betrieb.ball; b.r = (b.r || 0) + dt0 * 5; cityPart('ball', m4.mul(m4.tr(b.x, CITY.G + b.y, b.z), m4.rx(b.r))); }
     for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog) drawDog(p.dog); }
-    for (const w of CITY.walk) { w.v = w.wait ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+    for (const w of CITY.walk) { w.v = w.wait || w.stay ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
-      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(4.25, 0.5, -1.25), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
+      const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(3.0, 1.5, -5.1), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
     }
     gl.bindVertexArray(null);
   }
@@ -3658,7 +3994,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
     gl.useProgram(PMg.p); gl.uniform1f(PMg.u.uX, 1); gl.uniform1f(PMg.u.uTime, R.time);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(CITY.vao);
     const cx = CT.t[0], cz = CT.t[2];
-    for (const p of [...CITY.peds, ...CITY.walk]) { if (p.hid || Math.hypot(p.x - cx, p.z - cz) > 45) continue; drawPerson(p, p.who ? LOOKS[p.who] : Object.assign({}, p, { w: p.w * 1.06, h: p.h * 1.04 })); }
+    for (const p of [...CITY.peds, ...CITY.walk, ...betrieb.acts]) { if (p.hid || Math.hypot(p.x - cx, p.z - cz) > 45) continue; drawPerson(p, p.who ? LOOKS[p.who] : Object.assign({}, p, { w: p.w * 1.06, h: p.h * 1.04 })); }
     gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform1f(PMg.u.uX, 0);
   }
 
@@ -3672,11 +4008,11 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
   storyTick();   // fällige Story-Ereignisse sofort nach dem Laden nachholen
-  { const u = UPDATES[0]; if (fresh0) S.updSeen = u.id; else if (S.updSeen !== u.id) { S.updSeen = u.id; save(); setTimeout(() => updTeaser(u), 2400); } }
-  if (S.story.q.length) setTimeout(() => { if (S.story.q.length) { const w = whoOf(S.story.q[0]); storyNotify(AMT_WHO[w] ? $t('Amt') : 'Story', $t`${whoN(w)} möchte mit dir reden`, w); } }, 1500);   // offene Gespräche nach dem Laden
+  { const u = UPDATES[0]; if (fresh0) S.updSeen = u.id; else if (S.updSeen !== u.id) { setTimeout(() => updTeaser(u), 2400); } }
+  // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

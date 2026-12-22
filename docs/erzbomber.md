@@ -145,3 +145,30 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Straßennetz** `js/erzstrassen.js`: Raster in Form „#“ (4 Straßen ums Grundstück laufen bis zur äußeren Ringstraße). `surf(W, D, x, z)` sagt für jeden Punkt, was dort liegt (Straße, Gehweg, Wiese); der Boden wird daraus zellenweise gebaut, deshalb liegt nichts doppelt. `buildRoads` = Knoten, Fahrspuren, Kurven, Zebrastreifen, Ampelphasen; `stepRoads` = Verkehr (Rechtsverkehr, Kurven werden an der Kreuzung reserviert, abbiegende Autos warten auf Fußgänger). 4 Ampelkreuzungen mit je 4 Zebrastreifen, dazu einer vor dem Laden.
 - Gehwege: `ringBox(o)` – 12,5 außen, 1,5 innen, ab 1000 rund um einen Häuserblock. `zoneOk` prüft jede Deko gegen `surf`.
 - Prüfskripte (nicht im Repo): town.py (7 Min Stadtleben: niemand neben dem Zebrastreifen, keine Unfälle, keine Überschneidungen), walk.py (Beamte, Mr. X, Joel), city4.py (Ämter).
+
+## 3.9 – Tag und Nacht (World-Update, Etappe 1)
+- **`js/erztag.js`** (neu): `clockP(S.st.play)` = Uhr 0…1 (ein Tag = `DAY_LEN` 600 s Spielzeit, kein neues Speicherfeld), `dayState` = Sonne, Mond, Lichtfarben, Himmel, Laternen, Fenster. In `erzbomber.js` heißt der aktuelle Zustand `DS`. Schalter `gErzTag` (`an`/`aus`); aus und Ruhig-Modus = genau das Licht bis 3.8. Test: `__eb.R.tod = 0…1` hält die Uhr an.
+- **Licht**: `GLSL_DAY` (`grade`, `lightOf`) steckt über `GLSL_SH` in allen Shadern, Werte setzt `shadowUniforms`. Schattenkarte wird neu gerechnet, sobald die Sonne 0,3° (Handy 0,5°) weiter ist. `NIGHTB` = Nachtlicht je Mine.
+- **Schatten von Menschen, Hunden, Autos**: `flatDraw` drückt das echte Modell entlang der Sonne flach auf den Boden (Stencil, keine doppelte Abdunklung, im Hausschatten kein zweiter Schatten).
+- **Lichter**: Fenster haben eine Nummer im Alpha-Wert (10–249), 251 = Laternenglas an, 254 = immer leuchtend. Laternenlicht kommt aus einer vorberechneten Lichtkarte (`LM`, Texturplatz 2), Scheinwerfer und Lichthöfe aus `glowDraw` (ein Aufruf).
+- **Kamera** darf in der Stadt flach bis −0,2 (`PMIN()`), `cam.tg` = tatsächlicher Blickpunkt (nicht `camT` benutzen).
+- **Leistung**: `cityStatic` zeichnet nur Felder (40 × 40) im Bild; `cast` = Schattenwerfer liegen vorn im Puffer (`st.ns`). `fpsStep` misst die Bildrate (Anzeige in der Hilfe) und senkt unter 40 Bildern/s die Auflösung stufenweise.
+- **Besucher** (`VIS`, `cityArrive`, `cityLeave`, `visCheck`): immer nur eine Story-Figur; Gespräche erst, wenn `visiting(wer)`.
+- **Haltungen**: `drawPerson` blendet jede Haltung über (`p.an`). Reaktionen nach Nähe und Stärke, Sitzende bleiben sitzen.
+- **Straßenmöbel**: `street()` in `tools/city_voxel.py`, Raster 1/16 Block; Mensch = 2 Blöcke hoch.
+- **Update-Hinweis** (`updTeaser`) bleibt stehen und kommt wieder, bis man ihn öffnet oder schließt (`updDone`). Parkwege: `parkWay` (reserviert den Platz als Eintrag `weg` in `CITY.foot`).
+- Weiterer Plan: `docs/erz-world-update.md`.
+
+## 4.0 – Stadtbetrieb, Häuser, Innenräume (World-Update, Etappe 2–6)
+- **`js/erzbetrieb.js`** (neu): alle Figuren mit festem Ablauf als Generator-Drehbuch (`actor(…, function* (p) {…})`, `yield` = ein Bild). Rollen: `gast` (Bus), `reisend` (Bahn), `esser`, `bedienung`, `kunde`/`schalter` (Post), `bote`, `reiniger`, `haendler`, `bewohner`, `fahrer`, Basketballspieler (`spiel`). Figur in Bus/Zug: `p.veh` (Koordinaten im Fahrzeug).
+- **Bus**: `addBus` in `erzstrassen.js` fährt nur `e.linie` (innere Runde); `busHook` hält an `CITY.stops`. Autos haben `c.hl` = halbe Länge, `c.hook(c, dt)` = freie Strecke (auch Postauto).
+- **Bahn**: `zugAt(R.time)` = Fahrplan, `CITY.bhf` = Bahnsteig und Unterführung.
+- **Innenräume** `ROOMK` (Modelle `x`, `x_d` Dach, `x_f` Vorderwand, `tuer_…`): Dach bleibt drauf. Tippen auf den Laden = Kamera vor die Scheibe (`R.look`), Tippen auf eine Person = Zuschauen (`R.fol`). Raumlicht: Alpha-Kanal der Lichtkarte (`CITY.innen`). Jedes dieser Häuser darf je Mine nur einmal stehen (`used`). `EINB` = Häuser mit eingerichtetem Schaufenster (Python `einblick`).
+- **Müll**: `S.muell[mine]` = Liste `[x, z, Modell, Drehung, Höhe]`, höchstens 46, bleibt über Neustart. `entsorgen` = Eimer (58 %) oder fallen lassen, `reiniger` hebt ihn frühestens nach 14 s auf.
+- **Haltungen**: `p.pose` = ganze Haltung, `p.sub` = Nebenbei (tel, tel2, lesen, trinken, talk, essen, lenk). Mund (`p_mund`) und Lider (`p_lid`) nur näher als 30 Blöcke.
+- **Häuser**: Python `haus(…)`, 16 Stück; Farbe `a:` (Alpha 252) wird je Standort aus `PUTZ` eingefärbt. `l:` = leuchtet nur nachts.
+- **Fahrzeuge**: Python `auto(…)`, Räder einzeln (`rad`, `rad_sport`, `rad_gross`). Postauto: `_t` Fahrertür, `_h` Hecktür.
+- **Gras** `js/erzgras.js`: ein Zeichenaufruf, Wind und Ausweichen im Shader (12 nächste Figuren).
+- **Update-Log**: Eintrag darf `stages` haben (aufklappbar, `.eb-stg`).
+- Syntax prüfen mit `node --check` auf einer `.mjs`-Kopie; bei `.js` meldet Node Fehler in Modulen nicht.
+- Noch nie auf echten Handys gemessen (Bildrate steht in der Hilfe).
