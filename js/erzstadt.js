@@ -181,6 +181,9 @@ export function createLife(X) {
     for (const m of CITY.lamps || []) { const dx = m.x - p.x, dz = m.z - p.z; if (Math.hypot(dx, dz) < 1.6) { const s = dz * fx - dx * fz; if (Math.abs(s) < 0.65) z += (s > 0 ? -1 : 1) * (0.75 - Math.abs(s)) * 1.7; } }
     p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
   }
+  function geste(p, dt) {   // kleine Gesten beim Stehen: strecken, kratzen, Schuh binden, gähnen, auf die Uhr schauen
+    p.gT = (p.gT === undefined ? 1 + Math.random() * 6 : p.gT) - dt; if (p.gT <= 0) { if (p.ges) { p.ges = null; p.gT = 5 + Math.random() * 12; } else { p.ges = p.sub ? null : pick(X.spaet && X.spaet() ? ['gaehn', 'gaehn', 'streck', 'uhr'] : ['streck', 'kratz', 'schuh', 'uhr', 'wippt', 'wippt']); p.gT = { streck: 2.2, kratz: 1.9, schuh: 3.4, gaehn: 2.1, uhr: 1.8, wippt: 4 }[p.ges] || 2; } } return p.ges;
+  }
   function simPed(p, dt) {
     if (p.weg || p.fest) return;
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
@@ -225,7 +228,7 @@ export function createLife(X) {
       }
     } else if (p.st === 'leg') {
       const g = p.goal, pts = g.pts;
-      if (road && p.i === 1 && !p.go) { p.pose = null; face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.net.mayWalk((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)) p.go = true; }   // am Zebrastreifen gucken und warten
+      if (road && p.i === 1 && !p.go) { p.pose = geste(p, dt); face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.net.mayWalk((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)) p.go = true; }   // am Zebrastreifen gucken und warten
       else if (!re || re.k === 'run' || road) {
         tv = re ? 2.8 : road ? 2.1 : p.sp;
         const q = p.back ? (p.i >= 0 ? pts[p.i] : null) : pts[p.i];
@@ -236,7 +239,7 @@ export function createLife(X) {
     } else if (p.st === 'act') {
       const g = p.goal;
       if (g.yaw !== undefined) face = g.yaw;
-      if (p.act === 'watch') { face = Math.atan2(W / 2 - p.x, D / 2 - p.z); p.pose = null; if (!re) p.look = Math.sin(p.t * 0.9) * 0.6; }
+      if (p.act === 'watch') { face = Math.atan2(W / 2 - p.x, D / 2 - p.z); p.pose = geste(p, dt); if (!re) p.look = Math.sin(p.t * 0.9) * 0.6; }
       if (p.act === 'browse') { p.pose = Math.sin(p.t * 0.8) > 0.75 ? 'point' : null; if (!re) p.look = Math.sin(p.t * 0.6) * 0.5; }
       if (p.act === 'hammer' && Math.random() < dt * 0.015) say(p, pick(T.work));
       if (p.leave) { p.leave = false; g.dur = 0; }
@@ -258,7 +261,7 @@ export function createLife(X) {
     if (b) { if (!R.bombs.includes(b) || p.hid) p.eye = null; else { const dx = b.x - p.x, dz = b.z - p.z; ly = Math.max(-1.3, Math.min(1.3, angTo(p.yaw, Math.atan2(dx, dz)))); lt = -Math.min(0.9, Math.atan2(b.y - CITY.G - 1.7, Math.hypot(dx, dz))); } }
     const free = !b && ((p.act === 'watch' && !re) || (road && !p.go)), hk = Math.min(1, dt * 8); if (!free) p.look += (ly - p.look) * hk; p.tilt += (lt - p.tilt) * hk;
     p.ph += p.v * 4.2 * dt;
-    if (p.dog) { const g = p.dog; g.sn += ((p.sn > 0 ? 1 : 0) - g.sn) * Math.min(1, dt * 5); const bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 5; g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
+    if (p.dog) { const g = p.dog; g.sn += ((p.sn > 0 ? 1 : 0) - g.sn) * Math.min(1, dt * 5); const bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 7.5; g.ruh = g.v < 0.15 && !(p.sn > 0) && !g.hop ? (g.ruh || 0) + dt : 0; g.si = (g.si || 0) + ((g.ruh > 1.6 ? 1 : 0) - (g.si || 0)) * Math.min(1, dt * 4); g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
   }
 
   function heim(p, dur) {   // Ausgangssperre: nach Hause gehen und dort bleiben

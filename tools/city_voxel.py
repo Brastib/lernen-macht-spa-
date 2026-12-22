@@ -1137,7 +1137,7 @@ def autos():
         z = -l + 3
         while z < 1: w = rs.choice([4, 5, 7]); hh = rs.choice([3, 4, 5]); b(a0 + rs.choice([0, 1]), y, z, a1 - (1 if sx < 0 else 0), y + hh, min(4, z + w), rs.choice(['c79a62', 'b98a52', 'd2a870', 'e8e2d2'])); z += w + 1
     zs = l - 20; b(hw - 1, 6, zs - 3, hw, H - 3, zs + 10, None); b(hw - 2, 6, zs - 3, hw - 1, belt - 3, zs + 10, None); put(n, v)
-    U = 1 / 16; t = V(U, -.125, 0, -1, .125, 3, .125); t.box(-U, 6 * U, -13 * U, 0, (belt + 1) * U, 0, 'f5c31e'); t.box(-U, (belt + 1) * U, -13 * U, 0, (H - 3) * U, 0, 'f5c31e'); t.box(-U, (belt + 2) * U, -11 * U, 0, (H - 5) * U, -2 * U, None); t.box(-U, (belt - 2) * U, -12 * U, U, (belt - 1) * U, -9 * U, '20242a'); put(n + '_t', t, bottom=True)
+    U = 1 / 16; t = V(U, -.125, 0, -1, .125, 3, .125); t.box(-U, 6 * U, -13 * U, 0, (belt + 1) * U, 0, 'f5c31e'); t.box(-U, (belt + 1) * U, -13 * U, 0, (H - 3) * U, 0, 'f5c31e'); t.box(-U, (belt + 2) * U, -11 * U, 0, (H - 5) * U, -2 * U, None); t.box(-U, (belt - 2) * U, -12 * U, U, (belt - 1) * U, -9 * U, '20242a'); [t.box(-U, y * U, z * U, 0, (y + 1) * U, (z + 1) * U, None) for y in range(6, 14) for z in range(-13, 0) if (y - 4.5) ** 2 + (z + 3.5) ** 2 < 62]; put(n + '_t', t, bottom=True)
     t = V(U, 0, 0, -.125, 1.25, 3, .125); t.box(0, (belt - 6) * U, -U, hw * U, (H + 2) * U, 0, 'f5c31e'); t.box(2 * U, (belt + 6) * U, -U, (hw - 2) * U, (H - 2) * U, 0, '2a3f52'); t.box((hw - 3) * U, belt * U, -U, (hw - 2) * U, (belt + 4) * U, U, '20242a'); t.box(0, (belt - 5) * U, -U, 3 * U, (belt - 2) * U, U, 'b3261e'); put(n + '_h', t, bottom=True)
   for n, r_, c in (('rad', 6, 'c9ced4'), ('rad_sport', 6, 'e8b83a'), ('rad_gross', 7, 'aab2bc')):   # Rad: Achse = x, Mitte = Nullpunkt, Speichen sichtbar
     U = 1 / 16; v = V(U, -3 * U, -8 * U, -8 * U, 3 * U, 8 * U, 8 * U)
@@ -1664,7 +1664,7 @@ def natur():
   for sx in (-.5625, .5):
     for z in (-.375, .5): v.fn(sx, 0, z - .1875, sx + .0625, .375, z + .1875, lambda x, y, zz, z=z: 'c9ced4' if math.hypot(y - .19, zz - z) < .08 else '1b1d21' if math.hypot(y - .19, zz - z) < .19 else None)
   for k in range(14):
-    for sx in (-.375, .3125): A(sx, .4375 + k * .0625, -.5 - k * .0625, sx + .0625, .5 + k * .0625, -.4375 - k * .0625, 'aab2bc')
+    for sx in (-.375, .3125): A(sx, .4375 + k * .0625, -.5 - k * .0625, sx + .0625, .5625 + k * .0625, -.4375 - k * .0625, 'aab2bc')
   A(-.375, 1.25, -1.4375, .375, 1.3125, -1.3125, '20242a'); A(-.3125, .3125, -1.0, .3125, .75, -.5, '3f7a4a'); A(-.25, .75, -.9375, .25, .8125, -.5625, '6fc03c'); put('maeher', v, bottom=True)
   # Bäume neu: Wurzelansatz, Äste, mehrere Laubballen mit Licht oben und Schatten unten
   LF = {'linde': ('a6dc5a', '84c843', '62ac34', '478c28'), 'birke': ('c4e66a', 'a3d450', '7fbb3e', '5f9a30'), 'kirsche': ('ffdcea', 'ffbdd6', 'f294bc', 'd8709c'), 'eiche': ('86c84a', '66ae3a', '4c9230', '387626'), 'ahorn': ('ffd05a', 'fca53c', 'ea7a30', 'c4552a'), 'buche': ('8ed052', '6cb840', '509c34', '3a7e2a')}
@@ -2058,6 +2058,15 @@ def bauplatz():
   def helm(b, v): b(-5, 3, -5, 5, 11, 5, '23282c'); b(-4, 11, -4, 4, 12, 4, '2e353b'); b(-5, 0, -5, 5, 3, -3, '1a1e22'); b(-6, 1, -3, -5, 6, 1, '1a1e22'); b(5, 1, -3, 6, 6, 1, '1a1e22'); b(-6, 7, -6, 6, 8, 6, FGO); b(-5, 2, 5, 5, 7, 6, '3f6f78'); b(-4, 5, 6, 0, 6, 7, 'a8dfe8'); b(-1, 9, 5, 1, 11, 6, FGO)
   PX('p_helm_greif', -6, 0, -6, 6, 12, 7, helm)
 bauplatz()
+
+# ---------- 5.4: Hund in Teilen (Rumpf, Kopf, Bein, Rute), Schaufel ----------
+def hund54():
+  PX('hund_k', -3, 3, -6, 4, 9, 6, lambda b, v: [b(-2, 4, -5, 3, 8, 5, 't1'), b(-2, 4, -5, 3, 5, 5, 't1:d8'), b(-1, 8, -4, 2, 9, 4, 't1:e8'), b(-2, 5, 4, 3, 9, 5, 'd8443a'), b(0, 4, 5, 1, 5, 6, 'ffd25a')])
+  PX('hund_kopf', -4, -2, -1, 4, 7, 8, lambda b, v: [b(-3, -1, -1, 2, 4, 4, 't1'), b(-2, -1, 4, 1, 1, 6, 'f2e2c8'), b(-1, 1, 5, 0, 2, 6, '1d1f26'), b(-2, 2, 3, -1, 3, 5, '1d1f26'), b(0, 2, 3, 1, 3, 5, '1d1f26'), b(-4, 1, 0, -3, 5, 2, 't1:b0'), b(2, 1, 0, 3, 5, 2, 't1:b0'), b(-1, -2, 4, 0, -1, 6, 'e8707a')])
+  PX('hund_bein', -1, -4, -1, 1, 1, 2, lambda b, v: [b(-1, -4, -1, 1, 1, 1, 't1:d8'), b(-1, -4, -1, 1, -3, 2, 'f2e2c8')])
+  PX('hund_rute', -1, 0, -4, 1, 5, 1, lambda b, v: [b(-1, 0, -2, 0, 2, 0, 't1:c8'), b(-1, 1, -3, 0, 4, -2, 't1:c8'), b(-1, 4, -3, 0, 5, -2, 'f2e2c8')])
+  PX('p_schaufel', -3, -26, -2, 3, 4, 2, lambda b, v: [b(-1, -18, 0, 0, 3, 1, '8a5a36'), b(-2, 2, 0, 1, 3, 1, '6a4326'), b(-3, -25, 0, 2, -18, 1, '8d949c'), b(-2, -26, 0, 1, -25, 1, 'aab2bc')], U=1 / 18)
+hund54()
 
 def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
   Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25

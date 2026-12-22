@@ -181,6 +181,9 @@ const UPDATES = [
       { ic: 'user', n: $t('Gespräche starten immer'), d: $t('Will jemand mit dir reden, kannst du ihn jetzt im Shop unter „Aufgaben“ sofort hereinrufen. Vorher blieb der Knopf manchmal gesperrt.') },
       { ic: 'find', n: $t('Niemand läuft auf der Stelle'), d: $t('Die Schritte passen jetzt genau zur Bewegung, und niemand dreht sich mehr im Kreis. Trupps gehen ordentlich in zwei Reihen.') },
       { ic: 'rush', n: $t('Rennen, Aufstehen, Hinsetzen'), d: $t('Beim Rennen gehen die Knie hoch. Im Bus und auf der Bank beugen sich die Leute vor, bevor sie aufstehen.') },
+      { ic: 'layers', n: $t('Dinge richtig in der Hand'), d: $t('Burger, Döner, Becher, Handy, Zeitung, Koffer, Pakete und Werkzeug liegen jetzt wirklich in den Händen. Die Arme beugen sich dabei am Ellbogen.') },
+      { ic: 'gem', n: $t('Mehr Leben in der Stadt'), d: $t('Leute strecken sich, gähnen oder binden sich die Schuhe. Hunde wedeln und machen Sitz, Brunnen sprudeln, Autos federn beim Bremsen, und in der Kaserne gibt es Frühsport.') },
+      { ic: 'layers', n: $t('Weniger, was ineinander steckt'), d: $t('Bäume, Zäune, Ampeln und Leute stehen sich nicht mehr so oft im Weg, und die Tür des Postautos ragt nicht mehr ins Rad.') },
       { ic: 'wrench', n: $t('Köpfe wieder dran'), d: $t('Einige Passanten hatten seit dem letzten Update keinen Kopf mehr. Er ist wieder da.') }] },
   { id: 'kran-530', ver: '5.3', title: $t('HIER WIRD GEBAUT'), sub: $t('Kran, Baustelle und kleinere Anzeigen'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Der Kran bewegt sich jetzt wirklich: Er holt Steine, Decken und Balken und setzt sie aufs Haus. Das Haus wächst Stockwerk für Stockwerk, bis das Dach drauf ist.') },
     items: [
@@ -3555,6 +3558,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       return true;
     };
     const postOf = (x, y, z) => ({ k: 'lamp', x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3, y0: y, y1: y + 6 });
+    // 5.4: Bäume im Umland stehen nie in Häusern, Windrädern, im Tunnelberg oder ineinander
+    const wald = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => { const f = footOf(k, x, y, z, yaw, sx, sy, sz), e = Math.min(f.x1 - f.x0, f.z1 - f.z0) * 0.16; if (CITY.foot.some((g) => /^(tree|bush|fern_|turbine|tunnel|site|b_|f_|huegel)/.test(g.k) && f.x0 + e < g.x1 && f.x1 - e > g.x0 && f.z0 + e < g.z1 && f.z1 - e > g.z0)) return false; place(k, x, y, z, yaw, sx, sy, sz); return true; };
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
       if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
       if (isPlant(k)) { yaw = Math.round(yaw / 1.5708) * 1.5708; sx = sy = sz = 1; }   // Pflanzen: nur Vierteldrehungen, Größe über eigene Modelle
@@ -3646,7 +3651,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     }
     // Erdreich unter der Stadt: wer an den Rand oder tief sprengt, sieht Erde und Fels statt ins Leere
     ring(0, 300, -2, [104, 100, 96], Math.max(1, gy - 6 + 2)); ring(0, 300, gy - 6, [128, 92, 62], 5.4);
-    CITY.lamps = []; CITY.berg = []; baustelle.weg(); basis.bau({ place, quad, gy });
+    CITY.lamps = []; CITY.berg = []; CITY.brunnen = []; baustelle.weg(); basis.bau({ place, quad, gy });
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
     {   // Bahnstrecke am Stadtrand: Damm, Schwellen, Gleise, Bahnsteig und zwei Tunnel (4.0)
@@ -3682,7 +3687,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       } else {   // Park mit Brunnen: Wege führen ohne Lücke bis zu den Gehwegen (Seitenstraße und zwei Seiten der Ringstraße)
         const sx = cx < 0 ? 1 : -1, sz = cz < 0 ? 1 : -1, ex = cx < 0 ? 0 : W, ez = cz < 0 ? 0 : D, G2 = [214, 204, 178], ED = [172, 162, 140];   // sx/sz zeigen zur Stadtmitte; dort (sz) stehen Häuser
         parkWay(cx + sx * 5.2, cz, ex - sx * RD.sw, cz); parkWay(cx - sx * 5.2, cz, ex - sx * RD.o0, cz); parkWay(cx, cz - sz * 5.2, cx, ez - sz * RD.o0);
-        quad(cx - 5.2, gy - 0.05, cz - 5.2, cx + 5.2, cz + 5.2, ED, 0.1); quad(cx - 5, gy - 0.05, cz - 5, cx + 5, cz + 5, G2, 0.115); place('fountain', cx, gy + 0.05, cz, 0);
+        quad(cx - 5.2, gy - 0.05, cz - 5.2, cx + 5.2, cz + 5.2, ED, 0.1); quad(cx - 5, gy - 0.05, cz - 5, cx + 5, cz + 5, G2, 0.115); place('fountain', cx, gy + 0.05, cz, 0); CITY.brunnen.push([Math.round(cx * 4) / 4, Math.round(cz * 4) / 4]);
         for (const o of [-2, 2]) place('bench', cx + o, gy + 0.06, cz + sz * 4.4, sz > 0 ? Math.PI : 0);   // Bänke am Rand, Blick zum Brunnen – vorher standen sie mitten auf dem Weg
         for (const [a, b] of [[4.5, 4.5], [-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5]]) place('lamp2', cx + a, gy + 0.05, cz + b, 0);
         for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
@@ -3693,7 +3698,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       { b: [128, 190, 88], w: [[-13, -1, 13, 1], [-1, -1, 1, 10]], h: [['fern_kirche', -3, -7], ['fern_fachwerk', 8, -6], ['fern_fachwerk', -9.5, 6.5, 2], ['fern_haus', 8, 6.5, 2]], t: [['tree_r', -11, -7], ['tree_a', 3.5, 8]] },
       { b: [150, 200, 96], w: [[-13, 2, 13, 3.8]], h: [['fern_muehle', 8.5, -4], ['fern_hof', -7, -4], ['fern_scheune', -7, 8.5, 2], ['fern_glas', 5, 8]], t: [['tree_g', 0, -8], ['tree_o', 12, 8]] },
       { b: [138, 184, 92], w: [[-1, -11, 1, 11], [1, 3, 13, 4.6]], h: [['fern_silo', 9.5, -7], ['fern_scheune', 8, -1], ['fern_hof', -7, -6, 1], ['fern_haus', -7, 6, 1], ['fern_laden', 8, 8.4, 2]], t: [['tree_a', -12, 0]] },
-      { b: [120, 180, 92], w: [[-12, -8, -3, 0, 1], [-13, 3, 13, 4.8]], h: [['fern_wasser', 10, -7], ['fern_laden', 3, -4], ['fern_fachwerk', -8, 8.8, 2], ['fern_fachwerk', 1, 8.8, 2], ['fern_hof', 10, 8.8, 2]], t: [['tree_r', -13, -9], ['tree_r', -2, -9]] },
+      { b: [120, 180, 92], w: [[-12, -8, -3, 0, 1], [-13, 3, 13, 4.8]], h: [['fern_wasser', 11.4, -8], ['fern_laden', 3, -4], ['fern_fachwerk', -8, 8.8, 2], ['fern_fachwerk', -0.6, 8.8, 2], ['fern_hof', 10.4, 8.8, 2]], t: [['tree_r', -13, -9], ['tree_r', -2, -9]] },
       { b: [134, 178, 104], w: [[-1.2, 6, 1.2, 11]], h: [['fern_burg', 0, -1]], t: [['tree_p', -11, -6], ['tree_p', -10, 6], ['tree_p', 11, -5], ['tree_p', 10, 7], ['tree_g', -12, 0]] },
       { b: [144, 192, 100], w: [[-9, -9, 9, 7]], h: [['fern_haus', -10.5, -5, 1], ['fern_fachwerk', -10.5, 5, 1], ['fern_haus', 10.5, -5, 3], ['fern_laden', 10.5, 5, 3], ['fern_kirche', 0, -8]], t: [['tree_g', 0, 2]] }];
     const FX = 30, FZ = 24, FC = [[142, 196, 86], [214, 192, 104], [160, 206, 98], [184, 148, 96], [122, 182, 80], [226, 206, 128]], far = [];
@@ -3705,7 +3710,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (q < 0.2) { if (near < 170) for (let k = 0; k < (MOBILE ? 3 : 7); k++) far.push([x0 + 3 + hsh(id + k * 1.3) * (FX - 8), z0 + 3 + hsh(id + k * 2.9) * (FZ - 8), k]); continue; }   // Wäldchen
       if (doerfer < (MOBILE ? 3 : 6) && q > 0.8 && near < 150 && rund < 128 && !imBerg(4) && !gleis && !CITY.foot.some((f) => f.k === 'dorf' && Math.hypot((f.x0 + f.x1) / 2 - mx, (f.z0 + f.z1) / 2 - mz) < 70)) {   // Dörfer: jedes hat einen eigenen Plan, eigene Häuser und ein Wahrzeichen; keins steht im Berg
         const V = DORF[(doerfer++ + S.mine) % DORF.length], cx = Math.round(mx), cz = Math.round(mz), qu = hsh(id + 3) < 0.5, L = (a, b) => (qu ? [cx + a, cz + b] : [cx + b * 0.92, cz + a * 0.78]), st = (a, b, c, d, col, h) => { const [p0, r0] = L(a, b), [p1, r1] = L(c, d); quad(Math.min(p0, p1), gy - 0.05, Math.min(r0, r1), Math.max(p0, p1), Math.max(r0, r1), col, h); };
-        quad(x0, gy - 0.12, z0, x1, z1, V.b, 0.12); CITY.foot.push({ k: 'dorf', x0, x1, z0, z1, y0: gy, y1: gy + 1 }); for (const w of V.w) st(...w, w[4] ? [96, 158, 196] : [176, 166, 148], w[4] ? 0.07 : 0.09); for (const [k, a, b, t = 0] of V.h) { const [px, pz] = L(a, b); place(k, px, gy - 0.1, pz, (qu ? 0 : Math.PI / 2) + t * Math.PI / 2); } if (near < 140) for (const [k, a, b] of V.t) { const [px, pz] = L(a, b); place(k, px, gy - 0.1, pz, a, 1, 1.1, 1); }
+        quad(x0, gy - 0.12, z0, x1, z1, V.b, 0.12); CITY.foot.push({ k: 'dorf', x0, x1, z0, z1, y0: gy, y1: gy + 1 }); for (const w of V.w) st(...w, w[4] ? [96, 158, 196] : [176, 166, 148], w[4] ? 0.07 : 0.09); for (const [k, a, b, t = 0] of V.h) { const [px, pz] = L(a, b); place(k, px, gy - 0.1, pz, (qu ? 0 : Math.PI / 2) + t * Math.PI / 2); } if (near < 140) for (const [k, a, b] of V.t) { const [px, pz] = L(a, b); wald(k, px, gy - 0.1, pz, a, 1, 1.1, 1); }
         continue; }
       const c = FC[Math.floor(hsh(id + 5) * FC.length)], c2 = c.map((v) => v * 0.9);
       quad(x0, gy - 0.12, z0, x1, z1, c, 0.12);
@@ -3714,9 +3719,9 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (near < 150 && q >= 0.75 && q < 0.86 && !gleis) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
     }
     CITY.far = far;
-    { const g = gebirge({ W, D, G: gy, cell: MOBILE ? 10 : 6, hsh, hell: 1 }); out.push([g.a, g.b]); nv += g.n; for (const [x, y, z, q] of g.baum) if (!MOBILE || q > 0.5) place('tree_p', x, y, z, 0, 1.5 + q, 1.6 + q, 1.5 + q); }   // 5.2: Gebirge aus Stufen mit Graten, Fels und Schnee
+    { const g = gebirge({ W, D, G: gy, cell: MOBILE ? 10 : 6, hsh, hell: 1 }); out.push([g.a, g.b]); nv += g.n; for (const [x, y, z, q] of g.baum) if (!MOBILE || q > 0.5) wald('tree_p', x, y, z, 0, 1.5 + q, 1.6 + q, 1.5 + q); }   // 5.2: Gebirge aus Stufen mit Graten, Fels und Schnee
     for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
-      const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z) + [-0.75, 0.5, 0.95, -0.35][i], q = [1, 0.82, 1.14, 0.92][i];   // jedes steht anders und ist anders gebaut
+      const o = 105 + i * 9, L = ringLen(o); let x = 0, z = 0; for (let v = 0; v < 8; v++) { [x, z] = ringPos(o, L * (0.12 + i * 0.25 + v * 0.03)); if (!CITY.foot.some((f) => /^(dorf|fern_|tunnel)/.test(f.k) && x > f.x0 - 5 && x < f.x1 + 5 && z > f.z0 - 5 && z < f.z1 + 5)) break; } const yaw = Math.atan2(W / 2 - x, D / 2 - z) + [-0.75, 0.5, 0.95, -0.35][i], q = [1, 0.82, 1.14, 0.92][i];   // jedes steht anders und ist anders gebaut
       if (CITY.foot.some((f) => f.k === 'basis' && x > f.x0 - 12 && x < f.x1 + 12 && z > f.z0 - 12 && z < f.z1 + 12)) continue;
       place(i % 2 ? 'turbine2' : 'turbine', x, gy - 0.1, z, yaw, q, q, q); CITY.rotors.push({ x: Math.round(x * 4) / 4 + Math.sin(yaw) * 1.7 * q, y: gy - 0.1 + 28.25 * q, z: Math.round(z * 4) / 4 + Math.cos(yaw) * 1.7 * q, yaw, q, sp: [0.9, 1.25, 0.7, 1.05][i], ph: i * 1.3 });
     }
@@ -3892,7 +3897,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const sturz = createSturz({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, whoOf, MRXK: { ...MRXK, bag: false, acc: [] }, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, busy: () => storyBusy() || !!R.busy,
     pend: storyPend, save: () => save(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, besuch: () => (VIS.cur ? VIS.cur.who : VIS.q.length ? VIS.q[0].who : null), gift, toast: (...a) => toast(...a), setGfx: (v) => setGfx(v), titel, rebuild: () => { if (CITY.ok) cityBuild(); }, follow, folgt: (o) => R.fol === o, lookEnd: () => lookEnd(), sTone, part });
   const baustelle = createBaustelle({ CITY, R, S, MOBILE, betrieb, $t, say: (...a) => life.say(...a), DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a) });
-  const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part });
+  const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, ton: (...a) => sTone(...a) });
   const alltag = createAlltag({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
@@ -4016,6 +4021,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'salut') a2 = -2.45;
     else if (po === 'knueppel') { const q = (t * 1.25) % 1, u = Math.min(1, q / 0.5), e = u * u * (3 - 2 * u), h = q < 0.5 ? 0 : Math.min(1, (q - 0.5) / 0.14); a2 = q < 0.5 ? -0.5 - e * 2.35 : -2.85 + h * h * 2.35; a1 = -0.6 - h * 0.3; lean = 0.24 - (q < 0.5 ? e * 0.3 : (1 - h) * 0.3); tilt = 0.25; l1 = -0.4; l2 = 0.3; }
     else if (po === 'humpelt') { l1 *= 0.4; lean = 0.22; a1 = -0.5; a2 = -0.75; tilt = 0.25; }
+    else if (po === 'streck') { const q = 0.5 + 0.5 * S1(t * 2.2); a1 = -2.75 - q * 0.3; a2 = -2.85 - q * 0.25; lean = -0.07 - q * 0.08; tilt = -0.2 - q * 0.15; }
+    else if (po === 'kratz') { a2 = -2.45; tilt = 0.14; look2 = -0.12; }
+    else if (po === 'schuh') { l1 = -1.4; l2 = 0.42; lean = 0.82; a1 = -0.75 + S1(t * 9) * 0.07; a2 = -0.8 - S1(t * 8) * 0.07; tilt = 0.4; }
+    else if (po === 'gaehn') { a2 = -2.05; lean = -0.06; tilt = -0.26; }
+    else if (po === 'wippt') { tilt = 0.05 + S1(t * 7) * 0.05; a1 = 0.1; a2 = 0.12; lean = S1(t * 3.5) * 0.03; }
+    else if (po === 'liegestuetz') { const u = 0.5 + 0.5 * S1(t * 3.6); dy = 0.1 + u * 0.2; a1 = a2 = -1.42 - (1 - u) * 0.25; tilt = -0.55; }
+    else if (po === 'kniebeuge') { const u = 0.5 - 0.5 * Math.cos(t * 3.2); l1 = l2 = -1.35 * u; a1 = a2 = -0.3 - 1.25 * u; lean = 0.42 * u; tilt = -0.2 * u; }
+    else if (po === 'schaufel') { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); lean = 0.28 + e * 0.38; a1 = -0.95 - e * 0.15; a2 = -0.6 + e * 0.1; tilt = 0.25; l1 = -0.35; l2 = 0.28; look2 = q > 0.55 && q < 0.85 ? 0.25 : 0; }
     else if (po === 'talkfrag') { a1 = -0.72 + S1(t * 2.1) * 0.12; a2 = -0.78 + S1(t * 2.6 + 1) * 0.14; tilt = -0.06; }
     else if (po === 'talkruf') { a2 = -1.75 + S1(t * 7.5) * 0.28; a1 = -0.5 + S1(t * 3.2) * 0.25; lean = 0.09; tilt = -0.08; }
     else if (po === 'hoert') { tilt = 0.05 + Math.pow(Math.max(0, S1(t * 1.9 + p.lat * 7)), 6) * 0.3; if (p.lat > 0.42) a1 = a2 = -0.8; else { a1 = 0.06; a2 = -0.05; } }
@@ -4037,15 +4050,15 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'rechen') { const q = S1(t * 3.4); a1 = -1.05 + q * 0.22; a2 = -0.8 + q * 0.3; lean = 0.22 + q * 0.06; tilt = 0.3; l1 = -0.22; l2 = 0.2; }
     else if (po === 'haltzeig') { a2 = -1.55; }
     if (p.maeh) { a1 = a2 = -1.12; lean = 0.1; tilt = 0.18; } if (p.rechen && po !== 'rechen') a2 = -0.5;
-    const isst = !p.hid && (sb === 'essen' || po === 'eat'); let biss = 0, mundauf = 0, kau = 0, essen = null;   // 5.1: Bissen für Bissen – heben, abbeißen, kauen, absetzen
+    const isst = !p.hid && (sb === 'essen' || po === 'eat'); let biss = 0, mundauf = 0, kau = 0, essen = null, essen0 = null, hub = 0; const su = Math.max(0, Math.min(1, (S1(t * 1.3) - 0.1) / 0.45)), schluck = su * su * (3 - 2 * su);   // 5.1: Bissen für Bissen – heben, abbeißen, kauen, absetzen
     if (isst) {
       const c = (t + p.lat * 3) % 3.6, hebt = c < 0.6 ? c / 0.6 : c < 1.15 ? 1 : c < 1.7 ? 1 - (c - 1.15) / 0.55 : 0, r = hebt * hebt * (3 - 2 * hebt), rest = p.rest !== undefined ? p.rest : po === 'eat' ? Math.max(0, 1 - t / 13) : 0.8, f = p.imbiss ? 'p_pommes_stk' : p.speise || (po === 'eat' ? (p.lat < 0.45 ? 'p_doener' : 'p_burger') : 'p_burger'), zwei = /doener|burger/.test(f);
       biss = c > 0.6 && c < 1.15 ? Math.sin((c - 0.6) / 0.55 * Math.PI) : 0; mundauf = c > 0.45 && c < 0.85 ? 1 : 0; kau = c > 1.0 && c < 3.2 ? 1 : 0; a2 = -1.02 - 0.98 * r; a1 = zwei ? a2 : p.imbiss ? -1.05 : po === 'eat' ? -0.15 : -0.65; tilt = 0.2 - 0.22 * r + biss * 0.16 + kau * S1(t * 9) * 0.02; lean = 0.05 + biss * 0.06;
-      if (f === 'p_becher') { tilt = 0.12 - 0.5 * r * (c > 0.6 ? 1 : 0.4); mundauf = 0; kau = 0; } essen = zwei ? f + (rest > 0.66 ? '' : rest > 0.33 ? '_b' : '_c') : f === 'p_pommes_stk' && c > 0.95 && c < 2.9 ? null : f; hold = null;
+      if (f === 'p_becher') { tilt = 0.12 - 0.5 * r * (c > 0.6 ? 1 : 0.4); mundauf = 0; kau = 0; } essen = zwei ? f + (rest > 0.66 ? '' : rest > 0.33 ? '_b' : '_c') : f === 'p_pommes_stk' && c > 0.95 && c < 2.9 ? null : f; hold = null; hub = r; essen0 = f === 'p_pommes_stk' ? null : essen;
     }
     if (p.fern) { a1 = a2 = po === 'liegt' ? -2.75 : -2.15; } if (p.lampe && po !== 'mega') a2 = -1.1; if (p.schild) a1 = -1.15;
     if (p.greif) { a2 = -0.75 - p.greif * 0.5; lean = 0.12 + p.greif * 0.22; tilt = 0.45; } else if (p.putz) a2 = -0.35;
-    if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
+    if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { tilt = 0.08 - 0.42 * schluck; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
     if (p.carry && !po) a1 = a2 = -1.2;
     else if (po === 'taumel') { a1 = -1.6 + S1(t * 13) * 0.7; a2 = -1.2 - S1(t * 11) * 0.7; lean = -0.32; tilt = -0.3; l1 = 0.35; l2 = -0.45; }
     else if (po === 'gepackt') { a1 = a2 = 0.62; lean = 0.42; tilt = 0.4; }
@@ -4054,58 +4067,86 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'droht') { a2 = -2.0 + S1(t * 9) * 0.16; a1 = 0.25; lean = 0.2; tilt = 0.15; }
     else if (po === 'kauert') { l1 = -1.75; l2 = -1.55; a1 = -2.5 + S1(t * 17) * 0.05; a2 = -2.6 - S1(t * 19) * 0.05; lean = 0.62; tilt = 0.35; }
     // 5.2: Knie und Ellbogen. Beim Gehen beugt sich das Bein, das nach vorn schwingt; im Sitzen hängen die Unterschenkel bei allen gleich nach unten.
-    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.schaufel || p.carry || p.waffe || p.imbiss || k.box || k.bag);
     if (geht && lauf) { const v = lauf * 0.2; l1 -= v; l2 -= v; if (!vollA && a1 === -sw) { a1 = -sw * (1 + lauf * 0.5) - lauf * 0.15; a2 = sw * (1 + lauf * 0.5) - lauf * 0.15; } }
     if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (vv > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (0.03 + lauf * 0.13); tilt -= amp * 0.02 * S1(p.ph * 2); } }
     let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l2 < -0.5 ? -l2 : 0;
-    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel') { k1 = 0.45; k2 = 0.15; }
-    if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
+    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel' || po === 'schaufel') { k1 = 0.45; k2 = 0.15; } else if (po === 'schuh') { k1 = 1.5; k2 = 1.35; } else if (po === 'kniebeuge') { k1 = k2 = -l1 * 1.72; } else if (po === 'liegestuetz') k1 = k2 = 0.05;
+    if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt', 'schuh', 'kniebeuge', 'schaufel'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
     const dreh = geht && !p.veh ? -sw * 0.32 : !po && !p.veh && !p.carry ? S1(t * 0.55 + p.lat * 9) * 0.07 : 0;   // Oberkörper dreht gegen die Beine, im Stehen verlagert sich das Gewicht
-    let e1 = vollA ? 0 : po === 'talkfrag' ? -0.95 : po === 'talkruf' ? -0.5 : po === 'hoert' ? (p.lat > 0.42 ? -1.35 : -0.1) : po === 'lacht' ? -1.1 : po === 'winkt' ? -0.1 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'talkfrag' ? -1.0 : po === 'talkruf' ? -0.55 : po === 'hoert' ? (p.lat > 0.42 ? -1.25 : -0.1) : po === 'lacht' ? -1.0 : po === 'winkt' ? -0.35 + S1(t * 11) * 0.45 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
+    let e1 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.5 : po === 'talkfrag' ? -0.95 : po === 'talkruf' ? -0.5 : po === 'hoert' ? (p.lat > 0.42 ? -1.35 : -0.1) : po === 'lacht' ? -1.1 : po === 'winkt' ? -0.1 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.45 : po === 'kratz' ? -1.45 + S1(t * 15) * 0.16 : po === 'gaehn' ? -1.75 : po === 'talkfrag' ? -1.0 : po === 'talkruf' ? -0.55 : po === 'hoert' ? (p.lat > 0.42 ? -1.25 : -0.1) : po === 'lacht' ? -1.0 : po === 'winkt' ? -0.35 + S1(t * 11) * 0.45 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
     if (!po && !sb && vv < 0.1) dy += S1(t * 1.7 + p.lat * 5) * 0.006;   // atmen
+    // 5.4: Hände greifen wirklich zu. g1/g2 = Griffpunkt im Oberkörper; daraus folgen Schulter, Ellbogen und Drehung des Arms.
+    const hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625, an = (M, x, y, z) => { const q = m4.mul(M, m4.tr(x, y, z)); return [q[12], q[13], q[14]]; };
+    let g1 = null, g2 = null, ding = null, waffeM = null; const speise = isst && essen0, hd = !po || po.startsWith('talk') || po === 'hoert' || po === 'uhr';
+    if (speise && /doener|burger/.test(speise)) { const w = speise.endsWith('_c') ? 0.09 : speise.endsWith('_b') ? 0.13 : 0.17, y = 1.2 + (speise[2] === 'd' ? 0.36 : 0.46) * hub, z = 0.37 + 0.05 * hub; g1 = [-w - 0.03, y, z]; g2 = [w + 0.03, y, z]; ding = [0, y, z]; }
+    else if (speise === 'p_becher' || hold === 'p_becher') { const u = speise ? hub : schluck; g2 = [0.22 - 0.2 * u, 1.18 + 0.44 * u, 0.32 - 0.02 * u]; }
+    else if (isst && p.imbiss) g2 = [0.06 - 0.03 * hub, 1.3 + 0.36 * hub, 0.34];
+    if (p.imbiss) g1 = [-0.14, 1.14, 0.34];
+    if (hold === 'p_handy') { if (po === 'film') { g1 = [-0.16, 1.6, 0.4]; g2 = [0.16, 1.6, 0.4]; } else if (sb === 'tel') g2 = [0.42, 1.72, 0.07]; else if (sb === 'tel2') g2 = [0.12, 1.24, 0.36]; }
+    else if (hold === 'p_zeitung') { g1 = [-0.4, 1.2, 0.36]; g2 = [0.4, 1.2, 0.36]; }
+    if (p.schild) g1 = [-0.24, 1.08, 0.42];
+    if ((p.carry || k.box) && !po) { const b = p.carry && p.carry.startsWith('p_tablett') ? 0.33 : 0.29; g1 = [-b, 1.13, 0.34]; g2 = [b, 1.13, 0.34]; }
+    if (p.megafon && po === 'mega') g2 = [0.03, 1.55, 0.47];
+    if (p.fern && po !== 'liegt') { g1 = [-0.2, 1.8, 0.42]; g2 = [0.2, 1.8, 0.42]; }
+    if (p.maeh) { g1 = [-0.26, 1.24, 0.38]; g2 = [0.26, 1.24, 0.38]; }
+    if (p.schaufel) { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); ding = m4.mul(m4.mul(m4.tr(0.06, 1.33 + e * 0.13, 0.2 + e * 0.05), m4.ry(q > 0.55 && q < 0.9 ? 0.5 * Math.sin((q - 0.55) / 0.35 * Math.PI) : 0)), m4.rx(-0.55 - (1 - e) * 0.65)); g2 = an(ding, -0.03, 0.06, 0.03); g1 = an(ding, -0.03, -0.36, 0.03); }
+    else if (p.rechen) { if (po === 'rechen') { ding = m4.mul(m4.tr(0.02, 1.66, 0.08 + S1(t * 3.4) * 0.12), m4.rx(-0.62)); g2 = an(ding, 0.03, -0.3, 0.03); g1 = an(ding, 0.03, -0.62, 0.03); } else { ding = m4.mul(m4.tr(sr + 0.02, 1.92, 0.16), m4.rx(0.06)); g2 = an(ding, 0.03, -0.8, 0.03); } }
+    if (p.waffe && p.waffe !== 'w_ruecken' && ['anlegen', 'praesent', 'waffe', 'marsch'].includes(po)) {
+      const gross = p.waffe === 'w_werfer', rk = p.rueck || 0; waffeM = gross ? (po === 'anlegen' ? m4.mul(m4.tr(0.5, 1.46, 0.12 - rk * 0.09), m4.rx(-rk * 0.08)) : m4.mul(m4.tr(0.5, 1.46, 0), m4.rx(-0.35))) : po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - rk * 0.07), m4.rx(-rk * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.36), m4.ry(-1.15)), m4.rx(-0.55));
+      g2 = gross ? an(waffeM, 0, -0.1, 0.2) : an(waffeM, 0, -0.15, -0.07); g1 = gross ? (po === 'anlegen' ? an(waffeM, -0.1, 0, 0.5) : [-0.36, 1.06, 0.06]) : an(waffeM, 0, -0.1, 0.34);
+    }
+    const klemm = (k.acc || []).includes('p_klemm'), koffer = (k.acc || []).includes('p_koffer'); if (klemm && hd && !g1) g1 = [-0.22, 1.13, 0.36];
+    if ((koffer || k.bag) && !g1 && (hd || po === 'uhr') && vv < 2.4) { a1 = a1 * 0.35; e1 = -0.06; }   // schwere Tasche: der Arm hängt ruhig
+    let n1 = 0, n2 = 0, r1 = 0, r2 = 0; { const zi = po === 'talkfrag' ? -0.55 : po === 'hoert' && p.lat > 0.42 ? 0.95 : po === 'lacht' ? 0.6 : p.veh ? 0.16 : 0; n1 = zi; n2 = -zi;
+      const greif = (g, sx) => { const dx = g[0] - sx, dy2 = g[1] - 1.5, h = Math.hypot(dx, g[2] + 0.02), d = Math.hypot(h, dy2), L = Math.max(0.12, Math.min(0.468, d)), f = Math.PI - Math.acos(Math.max(-1, Math.min(1, (0.25 * 0.25 + 0.22 * 0.22 - L * L) / (2 * 0.25 * 0.22)))), th = Math.atan2(h, -dy2), v = Math.atan2(0.22 * Math.sin(f), 0.25 + 0.22 * Math.cos(f)); return [-(th - v), -f, Math.atan2(dx, g[2] + 0.02), Math.min(0.13, Math.max(0, d - 0.468))]; };   // zwei gleich lange Glieder: Kosinussatz
+      if (g1) [a1, e1, n1, r1] = greif(g1, -sl + 0.031); if (g2) [a2, e2, n2, r2] = greif(g2, sr + 0.031); }
     let dr = 0; {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
-      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dreh]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
+      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dreh, n1, n2, r1, r2]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
       if (!FLAT) {
         if (A.k !== key) { A.sitz = key.startsWith('sit') && !A.k.startsWith('sit') ? 1 : !key.startsWith('sit') && A.k.startsWith('sit') ? -1 : 0; A.d = A.sitz ? 1.15 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
         A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (A.sitz && q < 1) {   // erst vorbeugen, dann das Gewicht über die Füße, dann strecken (hinsetzen genau umgekehrt)
           const auf = A.sitz < 0, w = auf ? Math.max(0, Math.min(1, (q - 0.28) / 0.72)) : Math.min(1, q / 0.78), ww = w * w * (3 - 2 * w); for (const i of [0, 1, 2, 7, 8]) A.cur[i] = A.from[i] + (V[i] - A.from[i]) * ww;
           const beug = Math.sin(Math.PI * Math.min(1, auf ? q * 1.18 : q)) * 0.62; A.cur[6] += beug; A.cur[5] -= beug * 0.45; A.cur[3] -= beug * 0.8; A.cur[4] -= beug * 0.8;
-          const c = A.cur, fz = 0.4375 * (Math.sin(-c[1]) - Math.sin(c[1] + c[7])); p.sz = (0.436 - Math.max(0, fz)) * (auf ? 1 : Math.min(1, q * 5)); } else if (p.sz) { p.sz *= Math.exp(-(R.dt || 0.016) * (vv > 0.2 || key.startsWith('sit') ? 7 : 1.2)); if (p.sz < 0.01) p.sz = 0; } if (q < 0.6) hold = null; A.hold = hold;
+          const c = A.cur, fz = 0.4375 * (Math.sin(-c[1]) - Math.sin(c[1] + c[7])); p.sz = (0.436 - Math.max(0, fz)) * (auf ? 1 : Math.min(1, q * 5)); } else if (p.sz) { p.sz *= Math.exp(-(R.dt || 0.016) * (vv > 0.2 || key.startsWith('sit') ? 7 : 1.2)); if (p.sz < 0.01) p.sz = 0; } if (q < 0.6) hold = essen = null; A.hold = hold;
       }
-      [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr] = A.cur; hold = A.hold;
+      [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr, n1, n2, r1, r2] = A.cur; hold = A.hold;
     }
-    const lg = po === 'liegt' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
+    const lg = po === 'liegt' || po === 'liegestuetz' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' || po === 'liegestuetz' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
     const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(gier), m4.rx(lg * 1.5708)) : p.sz ? m4.mul(m4.ry(gier), m4.tr(0, 0, p.sz)) : m4.ry(gier)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
-    const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
+    const T4 = new Float32Array(k.tint.flat());
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
-    { const zi = po === 'talkfrag' ? -0.55 : po === 'hoert' && p.lat > 0.42 ? 0.95 : po === 'lacht' ? 0.6 : essen && /doener|burger/.test(essen) ? 0.62 : p.maeh ? 0.12 : po === 'anlegen' ? 0.5 : po === 'waffe' || po === 'marsch' ? 0.62 : po === 'praesent' ? 0.4 : po === 'rechen' ? 0.35 : p.veh ? 0.16 : 0; p.inn = (p.inn || 0) + (zi - (p.inn || 0)) * Math.min(1, FLAT ? 0 : (R.dt || 0.016) * 7); } const inn = p.inn || 0;   // Arme nach innen, wenn beide Hände etwas halten
     const kleid = k.body === 'p_torso_dress' && !k.suit, bein = kleid ? 'p_leg_haut' : leg, sitzt = k1 > 1.1 && k2 > 1.1, gel = sitzt || (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < sicht(PRO.gel));   // weit weg genügt ein Bein aus einem Stück
     for (const [sx, l, kn] of [[-0.125, l1, k1], [0.125, l2, k2]]) { const B = m4.mul(root, m4.mul(m4.mul(m4.tr(sx, 0.872, 0), m4.rx(l)), m4.sc(0.96, 1, 0.95))); if (!gel) cityPart(kleid ? 'p_leg' : leg, B, T4); else { cityPart(bein + '_o', B, T4); cityPart(bein + '_u', m4.mul(B, m4.mul(m4.mul(m4.tr(0, -0.4375, 0), m4.rx(kn)), m4.sc(0.98, sitzt ? 1.2 : 1, 0.98)))); } }   // etwas schmaler als der Oberkörper: nichts flackert mehr an der Hüfte
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.875, 0)));
     if (kleid) { const m = (l1 + l2) / 2, w = Math.abs(l1 - l2); cityPart('p_rock', m4.mul(top, m4.mul(m4.mul(m4.tr(0, 0.9, sitzt ? 0.05 : 0), m4.rx(sitzt ? -1.25 : m * 0.6)), m4.sc(1 - w * 0.05, sitzt ? 0.95 : 1, sitzt ? 0.85 : 1 + w * 0.75)))); }   // Rock schwingt mit und legt sich beim Sitzen über die Knie
-    const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), Math.abs(inn) > 0.01 ? m4.mul(m4.ry(-inn), m4.rx(a2)) : m4.rx(a2)));
-    { const A1 = m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), Math.abs(inn) > 0.01 ? m4.mul(m4.ry(inn), m4.rx(a1)) : m4.rx(a1))); for (const [A, e] of [[A1, e1], [A2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(A, m4.mul(m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)), m4.sc(0.97, 1, 0.97)))); } else cityPart(arm, A); }
+    const armM = (x, a, e, n, r) => { const th = -(a + e * 0.47); return m4.mul(top, m4.mul(Math.abs(n) > 0.01 ? m4.mul(m4.tr(x, 1.5, 0), m4.ry(n)) : m4.tr(x, 1.5, 0), r > 0.002 ? m4.mul(m4.tr(0, -Math.cos(th) * r, Math.sin(th) * r), m4.rx(a)) : m4.rx(a))); }, unten = (A, e) => m4.mul(A, m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)));
+    const A1 = armM(-sl, a1, e1, n1, r1), A2 = armM(sr, a2, e2, n2, r2), U1 = unten(A1, e1), U2 = unten(A2, e2), H1 = m4.mul(U1, m4.tr(0.031, -0.22, -0.031)), H2 = m4.mul(U2, m4.tr(0.031, -0.22, -0.031)), HA2 = m4.mul(U2, m4.tr(0, 0.25, 0));   // H = Mitte der Faust, HA2 = Armkoordinaten ab der Hand
+    const auf = (s, nick = 0) => { const a = s === 1 ? a1 + e1 : a2 + e2, n = s === 1 ? n1 : n2; return m4.mul(s === 1 ? H1 : H2, m4.mul(m4.mul(m4.rx(-a), m4.ry(-n)), m4.rx(nick))); };   // aufrecht in der Hand, egal wie der Arm steht
+    for (const [A, U, e] of [[A1, U1, e1], [A2, U2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(U, m4.sc(0.97, 1, 0.97))); } else cityPart(arm, A);
     const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2 - dr)), m4.rx(tilt)));
     cityPart('p_head', head);
     if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
-      const chew = isst ? mundauf || (kau && S1(t * 12) > 0.1) : (po && po.startsWith('talk')) || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' || po === 'lacht';
+      const chew = isst ? mundauf || (kau && S1(t * 12) > 0.1) : (po && po.startsWith('talk')) || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' || po === 'lacht' || po === 'gaehn';
       if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' || mundauf ? 1.6 : 1.15, isst && !mundauf ? 0.6 : 1, 1)))); if ((t * 0.27 + p.lat * 3 + 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
     }
     if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
-    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1, 1.07))) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1.004, 1.07))));   // Westen und Gürtel sitzen über dem Stoff, nicht darin
-    if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
-    if (essen) { if (/doener|burger/.test(essen)) { const e = Math.abs(a2), y = 1.5 - Math.cos(e) * 0.5, z = Math.sin(e) * 0.5 + 0.03; cityPart(essen, m4.mul(top, m4.mul(m4.tr(0, y + (essen[2] === 'd' ? 0.2 : 0.36), z - 0.05), m4.rx(essen[2] === 'd' ? -0.25 : 0)))); } else cityPart(essen, A2); }
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1, 1.07))) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(auf(1, a1 * 0.3 - lean), m4.tr(0, 0.55, 0)) : m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1.004, 1.07))));   // Westen und Gürtel sitzen über dem Stoff, nicht darin
+    if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.08, 0.5), m4.rx(-0.3)))); else if (hold === 'p_handy') cityPart(hold, po === 'film' ? m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.64, 0.46), m4.mul(m4.ry(Math.PI), m4.rz(1.5708))), m4.tr(-0.03, 0.66, 0))) : sb === 'tel' ? m4.mul(auf(2), m4.mul(m4.mul(m4.tr(-0.08, 0.03, 0.03), m4.ry(-1.5708)), m4.tr(-0.03, 0.66, 0))) : m4.mul(auf(2, 0.5), m4.mul(m4.mul(m4.tr(0, 0.1, 0.02), m4.ry(Math.PI)), m4.tr(-0.03, 0.66, 0)))); else if (hold && hold !== 'p_becher') cityPart(hold, HA2);
+    if (hold === 'p_becher' || essen === 'p_becher') cityPart('p_becher', m4.mul(auf(2, -(essen ? hub : schluck) * 0.95), m4.tr(-0.03, 0.69, 0.02)));
+    else if (essen && /doener|burger/.test(essen)) { const b = essen[2] === 'b', w = essen.endsWith('_c') ? 3 : essen.endsWith('_b') ? 5 : 7; if (ding) cityPart(essen, m4.mul(top, m4.mul(m4.mul(m4.tr(0, ding[1], ding[2] + 0.02), m4.rx(b ? -0.12 : -0.22)), m4.tr(b ? (3 - w / 2) / 22 : 0, b ? 0.36 : essen.endsWith('_c') ? 0.5 : 0.34, b ? -0.09 : -0.06)))); } else if (essen) cityPart(essen, HA2);
     if (p.waffe && !(k.megafon && po === 'mega')) {   // Stempel-Blaster: quer vor der Brust, angelegt, präsentiert oder auf dem Rücken
-      const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - (p.rueck || 0) * 0.07), m4.rx(-(p.rueck || 0) * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : (po === 'waffe' || po === 'marsch') && p.waffe !== 'w_ruecken' ? (wf === 'w_werfer' ? m4.mul(m4.tr(0.34, 1.42, -0.05), m4.rx(-0.35)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.33), m4.ry(-1.15)), m4.rx(-0.55))) : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2)); if (!FLAT && (p.rueck || 0) > 0.45 && po === 'anlegen') cityPart('w_blitz', m4.mul(top, m4.mul(w2, m4.mul(m4.tr(0, 0.06, 0.98), m4.rz(t * 20)))));
+      const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = waffeM ? waffeM : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2)); if (!FLAT && (p.rueck || 0) > 0.45 && po === 'anlegen') cityPart('w_blitz', m4.mul(top, m4.mul(w2, m4.mul(m4.tr(0, 0.06, 0.98), m4.rz(t * 20)))));
     }
-    if (p.rechen) cityPart('p_rechen', po === 'rechen' ? m4.mul(top, m4.mul(m4.tr(0.02, 1.62, 0.08 + S1(t * 3.4) * 0.12), m4.rx(-0.62))) : m4.mul(top, m4.mul(m4.tr(sr, 1.75, 0.12), m4.rx(0.12))));
-    if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1))));   // Tüte in der linken Hand, wird leerer
-    if (p.putz) { cityPart('p_zange', A2); cityPart('p_sack', m4.mul(top, m4.mul(m4.tr(-sl - 0.05, 1.5, 0), m4.rx(sw * 0.4)))); }
-    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) { if (po === 'mega') { const M = m4.mul(head, m4.tr(0, 0.12, 0.36)); cityPart('p_megafon', M); if (!FLAT) for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; cityPart('p_schall', m4.mul(M, m4.mul(m4.tr(0, 0, 0.95 + u * 1.5), m4.sc(0.35 + u * 0.75, 0.35 + u * 0.75, Math.max(0.05, 1 - u))))); } } else cityPart('p_megafon', m4.mul(A2, m4.mul(m4.tr(0.03, -0.62, 0.1), m4.rx(1.35)))); } if (p.lampe && !p.megafon) cityPart('p_lampe', A2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
+    if (p.schaufel) cityPart('p_schaufel', m4.mul(top, ding)); if (p.rechen && !p.schaufel) cityPart('p_rechen', m4.mul(top, ding));
+    if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(auf(1, 0.12), m4.tr(-0.03, 0.7, 0)));   // Tüte in der linken Hand, wird leerer
+    if (p.putz) { cityPart('p_zange', HA2); cityPart('p_sack', m4.mul(auf(1, a1 * 0.3 - lean), m4.tr(-0.03, 0.56, 0))); }
+    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) { if (po === 'mega') { const M = m4.mul(head, m4.mul(m4.tr(0, 0.1, 0.29), m4.sc(0.8, 0.8, 0.8))); cityPart('p_megafon', M); if (!FLAT) for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; cityPart('p_schall', m4.mul(M, m4.mul(m4.tr(0, 0, 0.95 + u * 1.5), m4.sc(0.35 + u * 0.75, 0.35 + u * 0.75, Math.max(0.05, 1 - u))))); } } else cityPart('p_megafon', m4.mul(auf(2, a2 * 0.3 - lean), m4.mul(m4.mul(m4.rx(1.15), m4.sc(0.68, 0.68, 0.68)), m4.tr(0, 0.2, -0.22)))); } if (p.lampe && !p.megafon) cityPart('p_lampe', HA2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
     if (p.knueppel) cityPart('p_knueppel', m4.mul(gel && Math.abs(e2) > 0.04 ? m4.mul(A2, m4.mul(m4.tr(0, -0.25, 0), m4.rx(e2))) : A2, m4.mul(m4.tr(0.03, gel && Math.abs(e2) > 0.04 ? -0.27 : -0.52, 0.02), m4.rx(po === 'knueppel' ? -1.0 : -0.5))));
-    if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
-    if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
-    if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
+    if (p.carry) cityPart(p.carry, m4.mul(top, m4.tr(0, p.carry.startsWith('p_tablett') ? 1.13 : 1.04, 0.46)));
+    if (p.dog) p.hand = [H2[12], H2[13] - 0.04, H2[14]];
+    if (k.bag) { const hoch = Math.min(1, Math.max(0, (Math.abs(a1 + e1) - 0.75) * 2.5)); cityPart('p_bag', m4.mul(hoch > 0.5 ? m4.mul(U1, m4.mul(m4.tr(0.031, -0.06, -0.031), m4.mul(m4.rx(-(a1 + e1)), m4.ry(-n1)))) : auf(1, a1 * 0.3 - lean), m4.tr(0, 0.6, 0))); }   // hängt in der Hand; braucht man die Hand, rutscht die Tasche in die Armbeuge
+    if (k.box) cityPart('p_box', m4.mul(top, m4.tr(0, 1.04, 0.47)));
   }
   const JOELK = { body: 'p_torso_broad', hat: 'p_hood', beard: true, h: 0.74, w: 1.22, tint: [[0.18, 0.5, 0.24], [0.35, 0.25, 0.15], [0.86, 0.66, 0.5], [0.55, 0.3, 0.12]] };
   const CARH = { car_hatch: 24, car_sedan: 23, car_kombi: 24, car_suv: 28, car_sport: 19, car_van: 34, car_pickup: 27, car_truck: 33, car_taxi: 23, car_police: 24, car_post: 32, car_post2: 38, car_x: 19, car_fin: 24, car_swat: 36 };   // Dachhöhe in Pixeln (siehe autos())
@@ -4113,11 +4154,16 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     bau: { body: 'p_torso_broad', hair: 'p_hair_bun', hat: 'p_helm', acc: ['p_weste', 'p_klemm'], h: 0.98, w: 1.04, tint: [[0.9, 0.88, 0.8], [0.22, 0.26, 0.36], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] },
     fin: { body: 'p_torso_slim', hair: 'p_hair_short', acc: ['p_glasses', 'p_koffer'], h: 1.06, w: 0.92, tint: [[0.3, 0.36, 0.48], [0.22, 0.26, 0.36], [0.95, 0.82, 0.7], [0.62, 0.64, 0.68]] } };
   function drawDog(g) {
-    const q = g.sc || 0.95, sn = g.sn || 0;
-    cityPart(Math.sin(g.ph) > 0 && g.v > 0.4 ? 'hund2' : 'hund1', m4.mul(m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + Math.abs(Math.sin(g.hop * 9)) * 0.3 * g.hop, g.z), m4.ry(g.yaw)), m4.rx(sn * 0.2)), m4.sc(q * (g.w || 1), q, q * (g.l || 1))), new Float32Array(g.tint.flat()));
+    // 5.4: Beine laufen über Kreuz, die Rute wedelt, der Kopf schaut sich um und schnüffelt; wartet der Mensch, setzt sich der Hund
+    const q = g.sc || 0.95, sn = g.sn || 0, si = g.si || 0, v = Math.min(1, (g.v || 0) * 0.8), S1 = Math.sin, t = R.time + q * 7, T = new Float32Array(g.tint.flat()), hop = Math.abs(S1(g.hop * 9)) * 0.3 * g.hop, renn = Math.max(0, Math.min(1, ((g.v || 0) - 1.6) / 1.6));
+    const M = m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + hop + Math.abs(S1(g.ph)) * v * 0.025 - si * 0.045 * q, g.z), m4.ry(g.yaw)), m4.sc(q * (g.w || 1), q, q * (g.l || 1))), K = m4.mul(M, m4.mul(m4.mul(m4.tr(0, 0.32, -0.2), m4.rx(-si * 0.62 + sn * 0.12 + S1(g.ph * 2) * renn * 0.08)), m4.tr(0, -0.32, 0.2)));
+    cityPart('hund_k', K, T);
+    cityPart('hund_kopf', m4.mul(K, m4.mul(m4.mul(m4.tr(0.03, 0.47, 0.27), m4.ry(sn > 0.3 ? S1(t * 3.1) * 0.35 : v < 0.1 ? S1(t * 0.7) * 0.5 : 0)), m4.rx(si * 0.62 + sn * 0.95 + (sn > 0.3 ? S1(t * 9) * 0.06 : 0) - g.hop * 0.25))));
+    cityPart('hund_rute', m4.mul(K, m4.mul(m4.mul(m4.tr(0.03, 0.42, -0.3), m4.ry(S1(t * (g.hop > 0 || v < 0.1 ? 13 : 8)) * (0.45 + si * 0.25))), m4.rx(-0.15 + renn * 0.5))));
+    for (const [x, z, a] of [[-0.06, 0.22, 1], [0.125, 0.22, -1], [-0.06, -0.24, -1], [0.125, -0.24, 1]]) { const hi = z < 0; cityPart('hund_bein', m4.mul(hi ? M : K, m4.mul(m4.tr(x, hi ? 0.25 - si * 0.09 : 0.25, z + (hi ? si * 0.16 : 0)), m4.rx(hi ? S1(g.ph) * a * (0.55 + renn * 0.35) * v - si * 1.35 : S1(g.ph) * a * (0.55 + renn * 0.35) * v + si * 0.6))), T); }
   }
   function drawLeash(p) {   // Leine von der Hand zum Halsband, hängt umso mehr durch, je näher der Hund ist
-    const g = p.dog, q = g.sc || 0.95, s = Math.sin(p.yaw), c = Math.cos(p.yaw), hx = p.x + c * 0.4 * p.w + s * 0.1, hz = p.z - s * 0.4 * p.w + c * 0.1, hy = CITY.G + (p.gy || 0) + 0.86 * p.h, n = 9;
+    const g = p.dog, q = g.sc || 0.95; if (!p.hand) return; const [hx, hy, hz] = p.hand, n = 9;
     const f = 0.27 * q * (g.l || 1), kx = g.x + Math.sin(g.yaw) * f, kz = g.z + Math.cos(g.yaw) * f, ky = CITY.G + 0.1 + (0.5 - 0.16 * (g.sn || 0)) * q, L = Math.hypot(kx - hx, ky - hy, kz - hz), sag = Math.max(0.03, Math.min(0.4, (1.7 - L) * 0.38));
     for (let i = 0; i <= n; i++) { const t = i / n; box(hx + (kx - hx) * t, Math.max(CITY.G + 0.14, hy + (ky - hy) * t - sag * 4 * t * (1 - t)), hz + (kz - hz) * t, 0.045, 0.045, 0.045, 0.62, 0.12, 0.12, 0); if (i < n) { const u = t + 0.5 / n; box(hx + (kx - hx) * u, Math.max(CITY.G + 0.14, hy + (ky - hy) * u - sag * 4 * u * (1 - u)), hz + (kz - hz) * u, 0.035 + Math.abs(kx - hx) / n, 0.035, 0.035 + Math.abs(kz - hz) / n, 0.62, 0.12, 0.12, 0); } }
   }
@@ -4167,7 +4213,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   function glasDraw() {   // echte Scheiben: nach dem Himmel, durchsichtig, spiegeln am Rand stärker
     if (!CITY.ok || !CITY.st || ISLE) return; const u = PMg.u, wT = new Float32Array(12).fill(1), d = (o, n) => Math.hypot(o.x - cam.eye[0], o.z - cam.eye[2]) < n;
     gl.useProgram(PMg.p); gl.bindVertexArray(CITY.vao); gl.uniform1f(u.uGla, 1); gl.uniform1f(u.uSpec, 0.8); gl.uniform1f(u.uPx, 0); gl.uniform1f(u.uX, 0); gl.uniform3fv(u.uRimC, [0.75, 0.88, 1]); gl.uniform3fv(u.uT, wT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
-    for (const c of [...CITY.cars, ...CITY.jagd, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+    for (const c of [...CITY.cars, ...CITY.jagd, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
     const sch = (o, y, a, b, z) => cityPart('glas', m4.mul(m4.mul(m4.tr(o.x, y, o.z), m4.ry(o.yaw)), m4.mul(m4.tr((a + b) / 2, 0.75, z), m4.sc(b - a, 2.1, 0.4))));
     for (const k in CITY.rooms) { const o = CITY.rooms[k]; if (d(o, 60) && seen(o.x, CITY.G + 2, o.z, 7)) sch(o, o.y, ROOMK[k].w[0], ROOMK[k].w[1], -0.16); } for (const b of CITY.einb) if (FENSTER[b.k] && d(b, 60) && seen(b.x, CITY.G + 2, b.z, 7)) sch(b, CITY.G, ...FENSTER[b.k], -0.2);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
@@ -4231,7 +4277,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
-      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const M = m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
+      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
       }
@@ -4254,7 +4301,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         for (const sx of [-1, 1]) for (const z of [-4.5, 3.25]) { const d = sx === (w < 0 ? -1 : 1) ? q.door : 0; for (const o of [0, 1]) cityPart('zug_tuer', m4.mul(M, m4.tr(sx * (1.33 + d * 0.1), 1, z + o * 0.625 + (o ? 1 : -1) * d * 0.6))); }
       }
     }
-    { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; alltag.draw(Q); basis.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
+    { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
+      alltag.draw(Q); basis.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));

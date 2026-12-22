@@ -1615,5 +1615,14 @@ const EN = {
   'Beim Rennen gehen die Knie hoch. Im Bus und auf der Bank beugen sich die Leute vor, bevor sie aufstehen.': 'Knees go up when running. On the bus and on benches people lean forward before they stand up.',
   'Köpfe wieder dran': 'Heads back on',
   'Einige Passanten hatten seit dem letzten Update keinen Kopf mehr. Er ist wieder da.': 'Since the last update some passers-by had no head. It is back.',
+  'Neunundneunzig … hundert!': 'Ninety-nine … one hundred!',
+  'Ich spüre meine Steuererklärung nicht mehr.': 'I can no longer feel my tax return.',
+  'Runter! Rauf! Formular!': 'Down! Up! Form!',
+  'Dinge richtig in der Hand': 'Things held properly',
+  'Burger, Döner, Becher, Handy, Zeitung, Koffer, Pakete und Werkzeug liegen jetzt wirklich in den Händen. Die Arme beugen sich dabei am Ellbogen.': 'Burgers, kebabs, cups, phones, newspapers, suitcases, parcels and tools now really sit in people\'s hands. Their arms bend at the elbow.',
+  'Mehr Leben in der Stadt': 'More life in the city',
+  'Leute strecken sich, gähnen oder binden sich die Schuhe. Hunde wedeln und machen Sitz, Brunnen sprudeln, Autos federn beim Bremsen, und in der Kaserne gibt es Frühsport.': 'People stretch, yawn or tie their shoes. Dogs wag their tails and sit down, fountains splash, cars dip when braking, and the barracks have morning exercise.',
+  'Weniger, was ineinander steckt': 'Fewer things stuck in each other',
+  'Bäume, Zäune, Ampeln und Leute stehen sich nicht mehr so oft im Weg, und die Tür des Postautos ragt nicht mehr ins Rad.': 'Trees, fences, traffic lights and people get in each other\'s way less often, and the post van door no longer sticks into the wheel.',
 };
 export const $t = translator(EN);

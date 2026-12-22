@@ -42,3 +42,9 @@
 - Trupps: `aufSpur` (fester Abstand auf der Spur des Anführers).
 - Gespräche: js/erzgespraech.js (Texte), `rede`/`redeSim`/`thema` in erzstadt.js, Haltungen talkfrag/talkruf/hoert/lacht/winkt, p.rd = Rolle im Gespräch.
 - Aufstehen/Hinsetzen: A.sitz und p.sz in drawPerson. Besucher: `visHol` holt jemanden sofort an die Theke.
+
+### 5.4, zweite Runde (12:24–12:45)
+- Hände: drawPerson rechnet Griffpunkte `g1/g2` (Oberkörper-Koordinaten) per Kosinussatz in Schulter, Ellbogen und Armdrehung um (`greif`). Gegenstände hängen an `HA2` (Arm-Koordinaten der Hand) oder `auf(seite, nick)` (aufrecht in der Hand). Neue Gegenstände immer so anbinden, nie an `A2` direkt.
+- Neue Haltungen: streck, kratz, schuh, gaehn, wippt (`geste` in erzstadt.js, `idle` in erzbetrieb.js), liegestuetz, kniebeuge, schaufel.
+- Hund in Teilen (hund_k/kopf/bein/rute, `g.si` = sitzt), Leine endet an `p.hand`. Autofederung `c.KM` (Glas nutzt dieselbe Matrix). Brunnen `CITY.brunnen`. Panzer-Übung `granaten` in erzbasis.js.
+- Überschneidungen: `wald()` prüft Bäume, `dinge` in `trennen` lässt Leute um Laternen/Ampeln ausweichen.
