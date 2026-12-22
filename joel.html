@@ -85,9 +85,9 @@ BOMBS[0]={n:'Bomb',r:1.2,cd:1,cost:0,up:{pow:20,fast:14,hold:25}};
 BOMBS[4]={n:'Cluster bomb',r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
 BOMBS[6]={n:'Bouncing bomb',r:2.4,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
 BOMBS[7]={n:'Acid bomb',r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
-BOMBS[8]={n:'Christmas bomb',r:3.45,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
+BOMBS[8]={n:'Christmas bomb',r:3.27,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
 const ISLES=[{n:'Christmas',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
-const ORES=[{c:0x20242a,v:3,p:.10},{c:0xf0a878,v:6,p:.06},{c:0xffd21f,v:10,p:.035},{c:0x35f0e0,v:25,p:.015}];
+const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const GROW=1.7,POW=.12,MINI=1.1,MINIUP=.07;   // Teilbomben der Streubombe: 1,1 bis 1,45
 const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
