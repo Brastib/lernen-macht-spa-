@@ -48,7 +48,7 @@ export function createLife(X) {
     const p = X.newLook(); Object.assign(p, { role, temp: role === 'gaff' ? 1 : pick([0, 0, 1, 1, 2, 3]), o: OUT, s: ringLen(OUT) * Math.random(), dir: Math.random() < 0.5 ? 1 : -1, sp: 1.1 + Math.random() * 0.6, v: 0, st: 'ring', t: 0, ph: Math.random() * 6, look: 0, tilt: 0, pose: null, re: null, cd: 0, hab: 0, chatCd: 10 + Math.random() * 30, step: Math.floor(Math.random() * 5) });
     if (role === 'work') { Object.assign(p, WORKER); p.temp = 2; p.tint[0] = [0.35, 0.42, 0.55]; const s = CITY.poi.site; if (s.length) p.s = s[0].s + (i % 3 - 1) * 3; }
     if (role === 'jog') { p.sp = 3.1; if (i % 2) p.o = 1004 + i % 4; p.bag = false; p.acc = []; p.temp = 2; }
-    if (role === 'dog') { const c = pick([[0.72, 0.48, 0.28], [0.25, 0.22, 0.2], [0.93, 0.88, 0.78], [0.55, 0.56, 0.6]]); p.dog = { x: 0, z: 0, yaw: 0, ph: 0, hop: 0, tint: [c, [1, 1, 1], [1, 1, 1], [1, 1, 1]] }; p.sp = 1.1; }
+    if (role === 'dog') { const c = pick([[0.72, 0.48, 0.28], [0.25, 0.22, 0.2], [0.93, 0.88, 0.78], [0.55, 0.56, 0.6]]); const [sc, w, l] = pick([[0.7, 0.95, 0.9], [0.62, 1.05, 1.35], [0.95, 1, 1], [1.2, 0.95, 1.08], [1.32, 1.12, 1]]); p.dog = { sc, w, l, sn: 0, x: 0, z: 0, yaw: 0, ph: 0, hop: 0, tint: [c, [1, 1, 1], [1, 1, 1], [1, 1, 1]] }; p.sp = 1.1; }
     if (role === 'old') { p.sp = 0.7; p.tint[3] = [0.86, 0.86, 0.88]; p.hair = pick(['p_hair_bun', 'p_hair_short']); if (!p.acc.includes('p_glasses')) p.acc.push('p_glasses'); p.temp = 3; }
     p.home = CITY.poi.home.length ? CITY.poi.home[(i * 5 + 3) % CITY.poi.home.length] : null;
     if (role === 'gaff' || (role === 'std' && i % 4 === 0)) { p.o = INN; p.s = ringLen(INN) * Math.random(); }
@@ -104,32 +104,34 @@ export function createLife(X) {
 
   // ---- Bombe fällt vom Himmel ----
   function incoming(b) {
-    const quick = R.time - lastInc < 1.4; lastInc = R.time; let spoke = R.time - lastSay < 2.2;
+    // 3.9: Alle in der Nähe schauen nur hoch. Wer etwas tut, tut es weiter – richtig reagiert nur, wem es zu nah kommt.
+    lastInc = R.time; let spoke = R.time - lastSay < 6; const big = b.type === 'mega' || b.type === 'bh';
     for (const p of CITY.peds) {
       if (p.hid || p.re || p.pre) continue;
-      const d = Math.hypot(p.x - b.x, p.z - b.z); if (d > 70) continue;
+      const d = Math.hypot(p.x - b.x, p.z - b.z); if (d > 48) continue;
       p.eye = b;   // Kopf folgt der Bombe
-      if (quick || p.cd > 0 || Math.random() < p.hab) continue;
-      const close = d < 17, big = b.type === 'mega' || b.type === 'bh';
-      const k = big && d < 45 ? 'run' : close ? (p.temp === 1 ? 'film' : p.temp === 2 ? 'stare' : Math.random() < 0.6 ? 'run' : 'duck') : p.role === 'work' ? 'duck' : p.temp === 0 ? pick(['run', 'duck', 'point']) : p.temp === 1 ? pick(['point', 'film', 'point']) : 'stare';
-      p.pre = { k, t: 0.08 + Math.random() * 0.45, at: { x: b.x, z: b.z } }; p.hab = Math.min(0.55, p.hab + 0.05);
-      if (!spoke && Math.random() < 0.5) spoke = say(p, Math.random() < 0.6 && T.type[b.type] ? pick(T.type[b.type]) : pick(T.fall[p.temp]), 1, 2);
+      if (!spoke && Math.random() < 0.16) spoke = say(p, Math.random() < 0.6 && T.type[b.type] ? pick(T.type[b.type]) : pick(T.fall[p.temp]), 1, 2);
+      if (d > (big ? 22 : 9) || p.cd > 0 || Math.random() < p.hab) continue;
+      if (p.act === 'sit') { if (big && d < 18) p.leave = true; continue; }   // steht in Ruhe auf und geht
+      const k = big ? 'run' : p.temp === 1 ? 'film' : p.temp === 2 ? 'stare' : p.temp === 0 && !p.act ? 'run' : 'duck';
+      p.pre = { k, t: 0.08 + Math.random() * 0.45, at: { x: b.x, z: b.z } }; p.hab = Math.min(0.8, p.hab + 0.2); p.cd = 14 + Math.random() * 14;
     }
   }
   // ---- Explosion ----
   function alarm(cx, cz, r, src) {
-    if (R.time - lastBoom < 0.35) return; lastBoom = R.time;
+    if (R.time - lastBoom < 0.8) return; lastBoom = R.time;
     const big = r > 8 || src === 'mega', at = { x: cx, z: cz }; let spoke = 0;
     for (const p of CITY.peds) {
       const d = Math.hypot(p.x - cx, p.z - cz);
       if (p.hid) { if (big && p.act === 'inside' && p.t > 2 && d < 60 && Math.random() < 0.3) { p.goal.dur = 0; p.peek = true; } continue; }
-      if (p.dog) { p.dog.hop = 1; if (Math.random() < 0.35) say(p, pick(T.dog), 0, 1.4); }
-      if (d > 26 + r * 4 || (p.cd > 0 && !big)) continue;
+      if (p.dog) { if (d < 10 + r * 2) p.dog.hop = 1; if (d < 10 + r * 2 && Math.random() < 0.2) say(p, pick(T.dog), 0, 1.4); }
+      if (d > (big ? 8 + r * 2.4 : 5 + r * 1.7) || p.cd > 0) continue;   // Reichweite nach Stärke
+      if (p.act === 'sit') { if (big && d < 20) p.leave = true; continue; } if (p.act && !big) continue;   // Tätigkeiten laufen weiter
       const calm = Math.random() < p.hab * (big ? 0.4 : 1);
       if (calm && d > 14) continue;
       const k = big && d < 34 ? (p.temp === 1 && Math.random() < 0.5 ? 'cheer' : 'run') : p.temp === 1 ? 'cheer' : p.temp === 3 ? 'fist' : p.temp === 2 ? (d < 14 ? 'duck' : null) : d < 20 ? pick(['duck', 'run']) : 'jump';
-      if (k) { p.pre = null; react(p, k, k === 'run' ? 2.4 + Math.random() * 2 : k === 'jump' ? 0.6 : 1.7 + Math.random(), at); p.cd = 5 + Math.random() * 6; }
-      if (spoke < (big ? 2 : 1) && Math.random() < 0.45 && say(p, big && Math.random() < 0.6 ? pick(T.big) : pick(T.boom[p.temp]), big ? 2 : 1)) spoke++;
+      if (k) { p.pre = null; react(p, k, k === 'run' ? 2.4 + Math.random() * 2 : k === 'jump' ? 0.6 : 1.7 + Math.random(), at); p.cd = 16 + Math.random() * 18; p.hab = Math.min(0.8, p.hab + 0.15); }
+      if (spoke < (big ? 2 : 1) && Math.random() < 0.3 && say(p, big && Math.random() < 0.6 ? pick(T.big) : pick(T.boom[p.temp]), big ? 2 : 1)) spoke++;
     }
     let h = 0; for (const c of CITY.cars) if (Math.hypot(c.x - cx, c.z - cz) < 14 + r * 2 && !(c.brk > 0)) { c.brk = 0.8 + Math.random(); if (!h && Math.random() < 0.4) { h = 1; say(c, pick(T.honk), 0, 1.2); } }
   }
@@ -157,6 +159,7 @@ export function createLife(X) {
           if (d < 1.5 && q.dir === p.dir && q.sp < p.sp && p.role !== 'jog') tv = Math.min(tv, q.v * 0.95);
           if (d < 1.7 && d > 0.7 && q.dir !== p.dir && !q.chat && !q.re && !CITY.net.road(q.x, q.z) && !(q.hold > 0) && p.chatCd <= 0 && q.chatCd <= 0 && p.role !== 'jog' && q.role !== 'jog' && !CITY.peds.some((r) => r.chat && r !== p)) { const l = pick(T.chat); p.chat = { q, t: 0, a: 1, line: l[0] }; q.chat = { q: p, t: 0, a: 0, line: l[1] }; tv = 0; }
         }
+        if (p.sn > 0) { tv = 0; p.sn -= dt; } else if (p.dog && !re && !onR && tv && Math.random() < dt * 0.09) p.sn = 1.8 + Math.random() * 2.6;   // Hund schnüffelt, der Mensch wartet
         p.v += (tv - p.v) * Math.min(1, dt * 4); const st = p.v * dt; let end = false;
         if (p.goal && p.goal.s !== undefined && !re) { const d = ((p.goal.s - p.s) * p.dir % L + L) % L; if (d <= st + 0.02 || d > L - 0.3) end = true; }
         p.s += st * p.dir;
@@ -180,7 +183,9 @@ export function createLife(X) {
       if (g.yaw !== undefined) face = g.yaw;
       if (p.act === 'watch') { face = Math.atan2(W / 2 - p.x, D / 2 - p.z); p.pose = null; if (!re) p.look = Math.sin(p.t * 0.9) * 0.6; }
       if (p.act === 'hammer' && Math.random() < dt * 0.015) say(p, pick(T.work));
-      if (p.t > (g.dur || 6) && !re) {
+      if (p.leave) { p.leave = false; g.dur = 0; }
+      if (p.t > (g.dur || 6) && !re && p.act === 'sit' && !(p.up <= 0)) { if (p.up === undefined) p.up = 1.1; p.pose = null; p.up -= dt; }   // erst aufstehen, dann losgehen
+      else if (p.t > (g.dur || 6) && !re) { p.up = undefined;
         if (p.peek) { p.peek = false; p.hid = false; p.act = 'watch'; p.t = 0; g.dur = 4; say(p, pick(T.out), 1); return; }
         p.hid = false; p.pose = null; p.act = null;
         if (g.pts) { p.st = 'leg'; p.back = true; p.i = g.pts.length - 2; p.rp = null; } else next(p);
@@ -196,7 +201,7 @@ export function createLife(X) {
     if (b) { if (!R.bombs.includes(b) || p.hid) p.eye = null; else { const dx = b.x - p.x, dz = b.z - p.z; ly = Math.max(-1.3, Math.min(1.3, angTo(p.yaw, Math.atan2(dx, dz)))); lt = -Math.min(0.9, Math.atan2(b.y - CITY.G - 1.7, Math.hypot(dx, dz))); } }
     const free = !b && ((p.act === 'watch' && !re) || (road && !p.go)), hk = Math.min(1, dt * 8); if (!free) p.look += (ly - p.look) * hk; p.tilt += (lt - p.tilt) * hk;
     p.ph += p.v * 4.2 * dt;
-    if (p.dog) { const g = p.dog, bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 5; g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
+    if (p.dog) { const g = p.dog; g.sn += ((p.sn > 0 ? 1 : 0) - g.sn) * Math.min(1, dt * 5); const bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 5; g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
   }
 
   function sim(dt) {
@@ -205,7 +210,7 @@ export function createLife(X) {
     for (const p of CITY.peds) simPed(p, dt);
     drawBubs(dt);
   }
-  const cheer = () => { for (const p of CITY.peds) if (!p.hid && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
+  const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
   return { cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
 }
 

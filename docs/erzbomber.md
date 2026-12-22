@@ -145,3 +145,15 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Straßennetz** `js/erzstrassen.js`: Raster in Form „#“ (4 Straßen ums Grundstück laufen bis zur äußeren Ringstraße). `surf(W, D, x, z)` sagt für jeden Punkt, was dort liegt (Straße, Gehweg, Wiese); der Boden wird daraus zellenweise gebaut, deshalb liegt nichts doppelt. `buildRoads` = Knoten, Fahrspuren, Kurven, Zebrastreifen, Ampelphasen; `stepRoads` = Verkehr (Rechtsverkehr, Kurven werden an der Kreuzung reserviert, abbiegende Autos warten auf Fußgänger). 4 Ampelkreuzungen mit je 4 Zebrastreifen, dazu einer vor dem Laden.
 - Gehwege: `ringBox(o)` – 12,5 außen, 1,5 innen, ab 1000 rund um einen Häuserblock. `zoneOk` prüft jede Deko gegen `surf`.
 - Prüfskripte (nicht im Repo): town.py (7 Min Stadtleben: niemand neben dem Zebrastreifen, keine Unfälle, keine Überschneidungen), walk.py (Beamte, Mr. X, Joel), city4.py (Ämter).
+
+## 3.9 – Tag und Nacht (World-Update, Etappe 1)
+- **`js/erztag.js`** (neu): `clockP(S.st.play)` = Uhr 0…1 (ein Tag = `DAY_LEN` 600 s Spielzeit, kein neues Speicherfeld), `dayState` = Sonne, Mond, Lichtfarben, Himmel, Laternen, Fenster. In `erzbomber.js` heißt der aktuelle Zustand `DS`. Schalter `gErzTag` (`an`/`aus`); aus und Ruhig-Modus = genau das Licht bis 3.8. Test: `__eb.R.tod = 0…1` hält die Uhr an.
+- **Licht**: `GLSL_DAY` (`grade`, `lightOf`) steckt über `GLSL_SH` in allen Shadern, Werte setzt `shadowUniforms`. Schattenkarte wird neu gerechnet, sobald die Sonne 0,3° (Handy 0,5°) weiter ist. `NIGHTB` = Nachtlicht je Mine.
+- **Schatten von Menschen, Hunden, Autos**: `flatDraw` drückt das echte Modell entlang der Sonne flach auf den Boden (Stencil, keine doppelte Abdunklung, im Hausschatten kein zweiter Schatten).
+- **Lichter**: Fenster haben eine Nummer im Alpha-Wert (10–249), 251 = Laternenglas an, 254 = immer leuchtend. Laternenlicht kommt aus einer vorberechneten Lichtkarte (`LM`, Texturplatz 2), Scheinwerfer und Lichthöfe aus `glowDraw` (ein Aufruf).
+- **Kamera** darf in der Stadt flach bis −0,2 (`PMIN()`), `cam.tg` = tatsächlicher Blickpunkt (nicht `camT` benutzen).
+- **Leistung**: `cityStatic` zeichnet nur Felder (40 × 40) im Bild; `cast` = Schattenwerfer liegen vorn im Puffer (`st.ns`). `fpsStep` misst die Bildrate (Anzeige in der Hilfe) und senkt unter 40 Bildern/s die Auflösung stufenweise.
+- **Besucher** (`VIS`, `cityArrive`, `cityLeave`, `visCheck`): immer nur eine Story-Figur; Gespräche erst, wenn `visiting(wer)`.
+- **Haltungen**: `drawPerson` blendet jede Haltung über (`p.an`). Reaktionen nach Nähe und Stärke, Sitzende bleiben sitzen.
+- **Straßenmöbel**: `street()` in `tools/city_voxel.py`, Raster 1/16 Block; Mensch = 2 Blöcke hoch.
+- Weiterer Plan: `docs/erz-world-update.md`.

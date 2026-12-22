@@ -2,6 +2,7 @@
 #   python3 tools/city_voxel.py /tmp/stadt.bin && gzip -9 -n -c /tmp/stadt.bin > img/erz/stadt.bin.gz
 # Jedes Modell besteht aus Würfel-Gittern (Kantenlänge u: Häuser 0,25 · Autos/Möbel 0,125 · Menschen 0,0625 Blöcke).
 # Gleiche Farben werden zu großen Flächen verbunden (greedy meshing), Ecken-Schatten (AO) sind eingerechnet.
+# Fenster 'wN:rrggbb' (N 0–239) stehen als 10+N im Alpha-Wert: das Spiel schaltet sie nachts einzeln an (js/erztag.js).
 # Koordinaten = Spiel: x rechts, y oben, z nach vorn (Front bei z = 0, Haus nach -z). Format ERZM wie bisher.
 import numpy as np, struct, json, math, random, sys
 R = random.Random(11)
@@ -12,10 +13,11 @@ def ci(c):   # 'rrggbb' normal · 'e:rrggbb' leuchtend · 't1'…'t4' Färbung i
 def dec(c):
   if c[0] == 't' and c[1].isdigit(): g = int(c[3:], 16) if len(c) > 2 else 255; return (g, g, g, int(c[1]))
   a = 255
+  if c[0] == 'w': n, c = c[1:].split(':'); a = 10 + int(n)
   if c.startswith('e:'): c = c[2:]; a = 254
   return (int(c[:2], 16), int(c[2:4], 16), int(c[4:6], 16), a)
 def mul(c, f):
-  if c.startswith('e:') or c[0] == 't': return c
+  if c.startswith('e:') or c[0] in 'tw': return c
   return ''.join('%02x' % max(0, min(255, round(int(c[i:i + 2], 16) * f))) for i in (0, 2, 4))
 
 class V:   # ein Gitter; Angaben in Blöcken, werden auf Würfel gerundet
@@ -106,9 +108,11 @@ def text(s, cx, y, z, c, bg=None, u=.125, pad=2, frame=None):   # Schild: eigene
 
 # ---------- Häuser ----------
 GL, GL2, LIT, LIT2 = '3b5f80', '6f9cc0', 'e:ffdf96', 'e:fff0c4'
+WN = [0]
+def wn(): WN[0] = (WN[0] + 1) % 240; return 'w%d:' % WN[0]   # jedes Fenster bekommt eine eigene Nummer
 def win(v, x, y, w, h, side='f', X=0, frame='f4f1ea', lit=None, sill=None, depth=1, cross=True, box=None, shutter=None):
   # Fenster: Scheibe eine Würfeltiefe eingelassen, Rahmen, Glanz-Diagonale, Fensterbank, evtl. Läden/Blumenkasten. side f = Front, b = hinten, l/r = Seiten; X = Wandlage
-  u = v.u; n, m = round(w / u), round(h / u); lit = R.random() < .2 if lit is None else lit
+  u = v.u; n, m = round(w / u), round(h / u); lit = R.random() < .2 if lit is None else lit; g_ = wn()
   x0, y0 = round((x - w / 2) / u), round(y / u); W0 = round(X / u)
   def P(i, j, d, c):   # d = Würfel vor (+) / in (-) der Wand
     a = x0 + i
@@ -122,7 +126,7 @@ def win(v, x, y, w, h, side='f', X=0, frame='f4f1ea', lit=None, sill=None, depth
       else:
         P(i, j, -1, None)
         cr = cross and (i == n // 2 and n % 2 == 1 and n >= 5 or j == m - 3 and m >= 6)
-        P(i, j, -2, frame if cr else (LIT2 if (i + j) % 7 == 0 else LIT) if lit else (GL2 if (i + j) % (n + 2) in (1, 2) else GL))
+        P(i, j, -2, frame if cr else (LIT2 if (i + j) % 7 == 0 else LIT) if lit else g_ + (GL2 if (i + j) % (n + 2) in (1, 2) else GL))
   if sill:
     for i in range(-1, n + 1): P(i, -1, 0, sill)
   if shutter:
@@ -156,6 +160,11 @@ def tank(v, x, z, y):
 def garden(v, x0, x1, z0, z1, y):
   v.box(x0, y, z0, x1, y + .5, z1, '8a5a36'); v.box(x0 + .25, y + .25, z0 + .25, x1 - .25, y + .75, z1 - .25, '5cab3e')
   for _ in range(int((x1 - x0) * (z1 - z0) * 1.6)): a, b = R.uniform(x0 + .3, x1 - .5), R.uniform(z0 + .3, z1 - .5); v.box(a, y + .75, b, a + .25, y + (1 if R.random() < .7 else 1.25), b + .25, R.choice(['ff6b7d', 'ffd84a', '76c94e', '4b9434', 'c78bff']))
+def flue(v, x, z, y0, y1):   # Schornstein: gemauert, mit Kranz, oben offen (innen hohl und rußig)
+  v.box(x, y0, z, x + 1, y1, z + 1, '8f4a38')
+  for k in range(round((y1 - y0) / .25)):   # Mauerfugen
+    if k % 2: v.px(round(x / .25) + k // 2 % 4, round(y0 / .25) + k, round(z / .25) + 3, '7a3d2e'); v.px(round(x / .25) + 3, round(y0 / .25) + k, round(z / .25) + k // 2 % 4, '7a3d2e')
+  v.box(x - .25, y1 - .25, z - .25, x + 1.25, y1, z + 1.25, 'a9a39a'); v.box(x + .25, y1 - 1.25, z + .25, x + .75, y1, z + .75, None); v.box(x + .25, y1 - 1.5, z + .25, x + .75, y1 - 1.25, z + .75, '17161a')
 def antenna(v, x, z, y, h=2.5):
   v.box(x, y, z, x + .25, y + h, z + .25, 'c9ced4')
   for k in (.5, 1): v.box(x - .5, y + h - k, z, x + .75, y + h - k + .25, z + .25, 'c9ced4')
@@ -217,7 +226,7 @@ def town(name, wall, beam, roof):   # Fachwerk-/Stadthaus mit Stufendach
       win(v, x, f * fh + .75 + (.25 if f == 0 else 0), 1.25, 1.5, shutter=None if f == 0 else beam, box=f > 0, sill='e6e2d8')
   door(v, 0, 1.5, 2.25, '5a3a24'); v.box(-1.25, 2.75, 0, 1.25, 3, 1, roof)
   sides(v, W, D, fl, fh, 1); t = gable(v, -W / 2, W / 2, -D, 0, H, roof, mul(roof, .86), wall)
-  v.box(2, H + 1, -D * .7, 3, t + 1, -D * .7 + 1, '8f4a38'); v.box(1.75, t + .75, -D * .7 - .25, 3.25, t + 1, -D * .7 + 1.25, '4a4a50')
+  flue(v, 2, round(-D * .7 * 4) / 4, H + 1, t + 1.25)
   v.box(-1.25, H + .5, -2.5, 1.25, H + 2.25, -.0, wall); win(v, .125, H + .75, 1.25, 1, X=0, lit=True)
   for k in range(6): v.box(-1.75 + k * .25, H + 2.25 + k * .25, -3.5, 1.75 - k * .25, H + 2.5 + k * .25, .25, roof if k % 2 else mul(roof, .86))
   for sx in (-1, 1):   # Giebelfenster
@@ -268,7 +277,7 @@ def tower():
     x = -W / 2 + i; v.box(x + .75, 3, -.25, x + 1, H, 0, 'b7c1ca'); v.box(x + .75, 3, -D, x + 1, H, -D + .25, 'b7c1ca')
     v.box(-W / 2, 3, -D + i + .75, -W / 2 + .25, H, -D + i + 1, 'b7c1ca'); v.box(W / 2 - .25, 3, -D + i + .75, W / 2, H, -D + i + 1, 'b7c1ca')
   for _ in range(46):   # erleuchtete und spiegelnde Büros
-    y = 3 * R.randrange(1, 9) + .5; i = R.randrange(0, 5) * 2 + 1; c = LIT if R.random() < .55 else '7fb4d8' if R.random() < .5 else g2; s = R.randrange(4)
+    y = 3 * R.randrange(1, 9) + .5; i = R.randrange(0, 5) * 2 + 1; c = LIT if R.random() < .55 else wn() + ('7fb4d8' if R.random() < .5 else g2); s = R.randrange(4)
     if s == 0: v.box(-W / 2 + i, y, -.25, -W / 2 + i + 1.75, y + 2.5, 0, c)
     if s == 1: v.box(-W / 2 + i, y, -D, -W / 2 + i + 1.75, y + 2.5, -D + .25, c)
     if s == 2: v.box(-W / 2, y, -D + i, -W / 2 + .25, y + 2.5, -D + i + 1.75, c)
@@ -282,7 +291,7 @@ def small(name, wall, roof):
   for x in (-2.5, 2.75): win(v, x, 1, 1.25, 1.25, box=True, shutter=roof, sill='f4f1ea')
   door(v, 0, 1.5, 2, 'b0452f'); sides(v, W, D, 1, 3, 1); gable(v, -W / 2, W / 2, -D, 0, 3, roof, mul(roof, .85), wall)
   for x in (-1.5, 1.25): v.box(x, 0, 1.25, x + .25, 2.75, 1.5, 'f4f1ea')
-  v.box(-1.75, 2.75, 0, 1.75, 3, 1.75, roof); v.box(-1.5, 3, 0, 1.5, 3.25, 1.5, mul(roof, .85)); v.box(-1.75, 0, 0, 1.75, .25, 1.75, 'b9b6ae'); v.box(2, 4, -5, 3, 7, -4, '8f4a38'); v.box(1.75, 6.75, -5.25, 3.25, 7, -3.75, '4a4a50')
+  v.box(-1.75, 2.75, 0, 1.75, 3, 1.75, roof); v.box(-1.5, 3, 0, 1.5, 3.25, 1.5, mul(roof, .85)); v.box(-1.75, 0, 0, 1.75, .25, 1.75, 'b9b6ae'); flue(v, 2, -5, 4, 7.25)
   for i in range(33):   # Gartenzaun
     x = -4 + i * .25
     if abs(x) < 1.25: continue
@@ -361,20 +370,61 @@ def tree(name, u, th, crown, lc, seed, tw=None):
   if u < .5: v.speck('7a5232', .2, '684427')
   for i, (x, y, z, a, b) in enumerate(crown): blob(v, x, y, z, a, b, a, LEAF[lc], seed=seed + i)
   put(name, v)
+def street():   # 3.9: Straßenmöbel im feinen Raster (1/16 Block) und in echten Maßen – ein Mensch ist 2 Blöcke groß
+  U = 1 / 16; ST, SD, SL = '3b4149', '2b3037', '596069'
+  def G(x0, y0, z0, x1, y1, z1): return V(U, x0 * U, y0 * U, z0 * U, x1 * U, y1 * U, z1 * U)
+  def b(v, x0, y0, z0, x1, y1, z1, c): v.box(x0 * U, y0 * U, z0 * U, x1 * U, y1 * U, z1 * U, c)
+  def tube(v, cx, cz, y0, y1, r, c, r1=None):   # rund, Angaben in Pixeln; r1 = Radius oben
+    for y in range(y0, y1):
+      q = r + ((r if r1 is None else r1) - r) * (y - y0) / max(1, y1 - y0 - 1)
+      for x in range(int(cx - r - 2), int(cx + r + 3)):
+        for z in range(int(cz - r - 2), int(cz + r + 3)):
+          if (x + .5 - cx) ** 2 + (z + .5 - cz) ** 2 <= q * q: v.px(x, y, z, c(x, y, z) if callable(c) else c)
+  # Straßenlaterne: Sockel mit Klappe, schlanker Mast, gebogener Ausleger, flacher Leuchtenkopf
+  v = G(-6, 0, -6, 6, 98, 28); tube(v, 0, 0, 0, 2, 4.2, SD); tube(v, 0, 0, 2, 18, 3.2, ST); tube(v, 0, 0, 18, 20, 3.7, SL); tube(v, 0, 0, 20, 50, 2.1, ST); tube(v, 0, 0, 50, 88, 1.5, ST); b(v, -1, 6, 3, 1, 14, 4, SL)
+  for k in range(15): t = k / 14; y = 87 + round(7 * math.sin(t * 1.57)); z = round(t * 15); b(v, -1, y - 1, z - 1, 1, y + 1, z + 1, ST)
+  b(v, -3, 92, 13, 3, 95, 26, SL); b(v, -2, 95, 14, 2, 96, 25, ST); b(v, -2, 91, 15, 2, 92, 25, 'e:fff1c4'); put('lamp', v, bottom=True)
+  # Parklaterne: Gusseisen mit Glaskopf und Haube
+  v = G(-7, 0, -7, 7, 66, 7); tube(v, 0, 0, 0, 3, 5.2, SD); tube(v, 0, 0, 3, 6, 3.7, ST); tube(v, 0, 0, 6, 9, 2.6, ST); tube(v, 0, 0, 9, 46, 1.6, ST); tube(v, 0, 0, 14, 16, 2.6, SL); tube(v, 0, 0, 38, 40, 2.6, SL); tube(v, 0, 0, 46, 48, 4.2, SD); b(v, -3, 48, -3, 3, 56, 3, 'e:fff1c4')
+  for x in (-4, 3):
+    for z in (-4, 3): b(v, x, 48, z, x + 1, 56, z + 1, SD)
+  tube(v, 0, 0, 56, 58, 6.2, SD); tube(v, 0, 0, 58, 60, 4.2, ST); tube(v, 0, 0, 60, 62, 2.2, ST); tube(v, 0, 0, 62, 65, .9, SL); put('lamp2', v, bottom=True)
+  # Bank: fünf Sitzlatten, geneigte Lehne aus drei Latten, Gussfüße mit Armlehnen
+  v = G(-18, 0, -9, 18, 20, 8); W1, W2 = 'a8703f', '946035'
+  for i, z in enumerate((-5, -3, -1, 1, 3)): b(v, -16, 9 + (z == -5), z, 16, 10 + (z == -5), z + 1, W1 if i % 2 else W2); b(v, -16, 9, z, 16, 10, z + 1, W1 if i % 2 else W2)
+  for i, (y, z) in enumerate(((12, -6), (15, -7), (18, -8))): b(v, -16, y, z, 16, y + 2, z + 1, W2 if i % 2 else W1)
+  for x in (-14, 12):
+    b(v, x, 0, 3, x + 2, 9, 4, SD); b(v, x, 0, -6, x + 2, 9, -5, SD); b(v, x, 7, -6, x + 2, 9, 5, SD); b(v, x, 0, -7, x + 2, 1, -4, SD); b(v, x, 0, 2, x + 2, 1, 5, SD)
+    for y in range(9, 20): b(v, x, y, -7 - (y - 9) // 4, x + 2, y + 1, -6 - (y - 9) // 4, SD)
+    b(v, x, 14, -7, x + 2, 15, 4, SD); b(v, x, 9, 3, x + 2, 14, 4, SD)
+  put('bench', v, bottom=True)
+  # Mülleimer: runder Stahlbehälter am Pfosten, Einwurf unter der Haube
+  v = G(-6, 0, -7, 6, 22, 6); tube(v, 0, -5, 0, 20, 1.1, SL); tube(v, 0, 0, 5, 15, 4.4, lambda x, y, z: '3d4a45' if y in (5, 14) else '587068' if (x + z) % 3 else '4c625b'); tube(v, 0, 0, 14, 15, 3.4, '15181b')
+  for x, z in ((-4, -1), (3, -1), (-1, -4)): b(v, x, 15, z, x + 1, 18, z + 1, SD)
+  tube(v, 0, 0, 18, 19, 4.8, '3d4a45'); tube(v, 0, 0, 19, 20, 3.2, '4c625b'); put('bin', v, bottom=True)
+  # Verkehrsschild: dünner Mast, runde Tafel mit rotem Rand
+  v = G(-7, 0, -2, 8, 52, 3); tube(v, 0, 0, 0, 50, 1.1, 'aeb4bc')
+  for x in range(-6, 7):
+    for y in range(38, 51):
+      q = math.hypot(x + .0, y - 44)
+      if q < 6.4: v.px(x, y, 1, 'd8332b' if q > 4.4 else 'f7f7f4'); v.px(x, y, 0, '9aa0a8') if abs(x) > 1 else None
+  put('sign', v, bottom=True)
+  # Hydrant: Säule mit Flansch, Haube und zwei Abgängen
+  v = G(-6, 0, -5, 6, 19, 5); tube(v, 0, 0, 0, 1, 4, '7a1f1a'); tube(v, 0, 0, 1, 12, 2.4, 'c92f27'); tube(v, 0, 0, 7, 8, 3, 'a3251f'); tube(v, 0, 0, 12, 13, 3.2, 'a3251f'); tube(v, 0, 0, 13, 16, 2.6, 'c92f27', 1.4); tube(v, 0, 0, 16, 17, 1, 'aeb4bc')
+  for x0, x1 in ((-5, -2), (2, 5)): b(v, x0, 9, -1, x1, 11, 1, 'aeb4bc')
+  put('hydrant', v, bottom=True)
+  # Pflanzkübel: Betontrog mit Rand und Sockelfuge, Erde, niedrige Büsche und kleine Blüten
+  v = G(-17, 0, -7, 17, 20, 7); b(v, -14, 0, -4, 14, 1, 4, '8e8a80'); b(v, -15, 1, -5, 15, 8, 5, 'bdb8ac'); b(v, -16, 7, -6, 16, 9, 6, 'cbc6ba'); b(v, -14, 8, -4, 14, 9, 4, '4f3a2a')
+  for cx, rr in ((-9, 4.2), (0, 4.8), (9, 4.2)):
+    for x in range(-15, 15):
+      for z in range(-5, 5):
+        for y in range(8, 15):
+          q = ((x + .5 - cx) / rr) ** 2 + ((z + .5) / 4.4) ** 2 + ((y - 8) / 5.2) ** 2
+          if q < 1 and R.random() < .93: v.px(x, y, z, R.choice(['3f8a34', '4b9a3c', '58a846']) if q < .72 or R.random() < .86 else R.choice(['f07a8c', 'f5cf55', 'f4f1ea', 'b98ae0']))
+  put('planter', v, bottom=True)
 def props():
   U = .125
-  v = V(U, -.5, 0, -.5, .5, 4.75, 1.5); v.box(-.25, 0, -.25, .25, .375, .25, '2b2f38'); v.box(-.125, .375, -.125, .125, 4.25, .125, '3a404b'); v.box(-.125, 4.25, -.125, .125, 4.5, 1, '3a404b'); v.box(-.25, 4.125, .625, .25, 4.375, 1.25, '2b2f38'); v.box(-.125, 4, .75, .125, 4.125, 1.125, 'e:fff1c4'); v.box(-.25, 2.75, -.25, .25, 2.875, .25, '2b2f38'); put('lamp', v, bottom=True)
-  v = V(U, -1, 0, -.5, 1, 1.25, .5)
-  for i in range(3): v.box(-.875, .5, -.25 + i * .1875, .875, .625, -.125 + i * .1875, 'b57a48' if i % 2 else 'a06a3c')
-  for i in range(2): v.box(-.875, .75 + i * .25, -.375, .875, .875 + i * .25, -.25, 'b57a48')
-  for x in (-.75, .625): v.box(x, 0, -.375, x + .125, 1.125, -.25, '30343c'); v.box(x, 0, .125, x + .125, .5, .25, '30343c')
-  put('bench', v, bottom=True)
-  v = V(U, -.5, 0, -.5, .5, 1.25, .5); v.box(-.25, 0, -.25, .25, .875, .25, '2f8f5b'); v.box(-.375, .125, -.125, .375, .75, .125, '2a7f50'); v.box(-.125, .125, -.375, .125, .75, .375, '2a7f50'); v.box(-.25, .875, -.25, .25, 1, .25, '23303a'); v.box(-.125, .5, .25, .125, .625, .375, 'f4f1ea'); put('bin', v)
-  v = V(U, -.75, 0, -.25, .75, 3.25, .25); v.box(0, 0, 0, U, 3, U, 'b8bec6'); v.fn(-.5, 2.125, .125, .625, 3.25, .25, lambda x, y, z: (lambda r: 'e0342c' if .34 < r < .54 else 'ffffff' if r <= .34 else None)(math.hypot(x - .0625, y - 2.6875))); put('sign', v)
-  v = V(U, -.375, 0, -.375, .375, 1, .375); v.box(-.25, 0, -.25, .25, .125, .25, 'a82a22'); v.box(-.125, .125, -.125, .125, .75, .125, 'e0342c'); v.box(-.25, .375, -.125, .25, .5, .125, 'ffd25a'); v.box(-.125, .375, -.25, .125, .5, .25, 'ffd25a'); v.box(-.125, .75, -.125, .125, .875, .125, 'a82a22'); put('hydrant', v)
-  v = V(U, -1, 0, -.5, 1, 1.25, .5); v.box(-.75, 0, -.25, .75, .5, .25, 'c9c4b8'); v.box(-.75, .375, -.25, .75, .5, .25, 'e2ddd0'); v.box(-.625, .375, -.125, .625, .625, .125, '55a53c')
-  for i in range(26): x, z = R.randrange(-6, 6) * U, R.randrange(-2, 2) * U; v.box(x, .5, z, x + U, .625 + R.randrange(0, 3) * U, z + U, R.choice(['ff6b7d', 'ffd84a', '6fc03c', '4f9a30', 'c78bff', 'ffffff']))
-  put('planter', v)
+  street()
   for nm, u, th, cr, lc, sd, tw in [('tree_s', .25, 2, [(0, 3, 0, 1.15, 1.25)], 'l', 3, .5), ('tree_s2', .25, 2, [(0, 3.2, 0, 1.0, 1.5)], 'm', 9, .5), ('tree_k', .25, 2, [(0, 3, 0, 1.25, 1.1), (.4, 3.7, .2, .7, .6)], 'k', 5, .5),
       ('tree_b', .25, 2.75, [(0, 4, 0, 1.8, 1.4), (-.7, 4.9, .4, 1.1, .9), (.9, 3.6, -.5, 1.0, .8)], 'l', 21, .5), ('tree_o2', .25, 2.75, [(0, 4, 0, 1.6, 1.6), (.5, 5.2, 0, .9, .8)], 'o', 31, .5),
       ('tree_r', .5, 2.5, [(0, 4, 0, 1.9, 1.7)], 'l', 41, 1), ('tree_o', .5, 2.5, [(0, 4.5, 0, 1.6, 2.2)], 'm', 47, 1), ('tree_g', .5, 3, [(0, 5, 0, 2.4, 2.1), (1, 6, .5, 1.4, 1.2)], 'm', 53, 1), ('tree_a', .5, 2.5, [(0, 4.2, 0, 1.8, 1.8)], 'o', 59, 1)]: tree(nm, u, th, cr, lc, sd, tw)
@@ -426,6 +476,9 @@ def props():
   v = V(.25, -1.25, 0, -2, 1.25, 29.5, 1.5)
   for y in range(0, 28): r = .9 - y * .02; v.fn(-1, y, -1, 1, y + 1, 1, cyl(0, r, 'f2f5f7' if y % 7 else 'dfe5ea'))
   v.box(-.75, 27.5, -1.75, .75, 29, 1, 'f2f5f7'); v.box(-.5, 27.75, 1, .5, 28.75, 1.5, 'e0463c'); put('turbine', v)
+  v = V(.25, -1.5, 0, -2.5, 1.5, 29.5, 1.5)   # zweite Bauart: Gittermast unten, runde Gondel, blaue Streifen
+  for y in range(0, 28): r = 1.1 - y * .025; v.fn(-1.25, y, -1.25, 1.25, y + 1, 1.25, cyl(0, r, '3f7fb8' if y in (4, 5) else 'eceff2' if y % 5 else 'd5dade'))
+  v.fn(-1, 27.25, -2.25, 1, 29.25, 1, lambda x, y, z: 'e6eaee' if math.hypot(x, y - 28.25) < 1 - max(0, -z - 1.2) * .5 else None); v.box(-.25, 29, -1.5, .25, 29.5, -1, 'e0463c'); v.box(-.5, 27.75, 1, .5, 28.75, 1.5, 'c3ccd4'); put('turbine2', v)
   v = V(.25, -10.5, -10.5, -.5, 10.5, 10.5, .5); v.box(-.5, -.5, -.5, .5, .5, .5, 'e0463c')
   for k in range(3):
     a = k * 2 * math.pi / 3
@@ -438,10 +491,14 @@ def props():
 
 def details():   # 3.0: mehr Stadtleben (Würfel 1/8 Block)
   U = .125; K = '2b2f38'
-  v = V(U, -.5, 0, -.5, .5, 4, .5); v.box(-.25, 0, -.25, .25, .25, .25, K); v.box(-U, .25, -U, U, 2.375, U, '3a404b'); v.box(-.25, 2.25, -.25, .25, 3.75, .125, '1d2028'); v.box(-.375, 3.625, -.25, .375, 3.75, .25, '1d2028')
-  for y, c in ((3.25, '5e1f1a'), (2.875, '6b5420'), (2.5, '1f5a34')): v.box(-.125, y, .125, .125, y + .25, .25, c)
-  put('ampel', v, bottom=True)
-  v = V(U, -.5, 0, -.5, .5, 1.75, .5); v.box(-U, 0, -U, U, .75, U, '8d949c'); v.box(-.375, .625, -.25, .375, 1.375, .25, 'ffc62e'); v.box(-.25, 1.375, -.25, .25, 1.5, .25, 'ffd95a'); v.box(-.25, 1.125, .25, .25, 1.25, .375, '1d2028'); v.box(-.125, .75, .25, .125, 1, .375, '1d2028'); put('briefkasten', v, bottom=True)
+  U = 1 / 16; K = '2b3037'
+  v = V(U, -.5, 0, -.5, .5, 4.5, .625); g = lambda x0, y0, z0, x1, y1, z1, c: v.box(x0 * U, y0 * U, z0 * U, x1 * U, y1 * U, z1 * U, c)
+  g(-4, 0, -4, 4, 2, 4, K); g(-2, 2, -2, 2, 14, 2, '4a5058'); g(-1, 14, -1, 1, 64, 1, '4a5058'); g(-2, 38, -1, 2, 40, 2, '4a5058'); g(-3, 38, 0, 3, 60, 3, '1d2026'); g(-4, 37, -1, 4, 61, 0, '1d2026')
+  for y, c in ((52, '4a1c19'), (46, '4d3f1c'), (40, '1c4128')):
+    g(-2, y, 3, 2, y + 4, 4, c); g(-3, y + 4, 3, 3, y + 5, 7, '1d2026'); g(-3, y + 1, 3, -2, y + 4, 6, '1d2026'); g(2, y + 1, 3, 3, y + 4, 6, '1d2026')
+  g(-1, 22, 1, 1, 26, 3, 'e8b820'); put('ampel', v, bottom=True)
+  # Briefkasten: gelber Kasten auf zwei Füßen, Einwurfschlitz, Leerungsschild
+  v = V(U, -.5, 0, -.5, .5, 1.75, .5); g(-5, 0, -2, -3, 8, 0, '6b727b'); g(3, 0, -2, 5, 8, 0, '6b727b'); g(-6, 8, -4, 6, 23, 4, 'f5bf1e'); g(-5, 23, -3, 5, 24, 3, 'f5bf1e'); g(-6, 8, -4, 6, 9, 4, 'd9a312'); g(-4, 19, 4, 4, 20, 5, '1d2026'); g(-5, 20, 4, 5, 21, 5, 'd9a312'); g(-3, 11, 4, 3, 16, 5, 'f7f5ee'); g(-2, 14, 4, 2, 15, 5, '4a5058'); g(-2, 12, 4, 1, 13, 5, '4a5058'); put('briefkasten', v, bottom=True); U = .125
   v = V(U, -.375, 0, -.375, .375, 1, .375); v.box(-.25, 0, -.25, .25, .125, .25, 'f2762e'); v.box(-.125, .125, -.125, .125, .75, .125, 'f2762e'); v.box(-.125, .375, -.125, .125, .5, .125, 'ffffff'); put('huetchen', v)
   v = V(U, -.75, 0, -.75, .75, 1.125, .75); v.box(-.5, 0, -.5, .5, 1, .5, 'b0703e'); [v.box(a, 0, b, a + U, 1, b + U, '7a4a28') for a in (-.5, .375) for b in (-.5, .375)]; [v.box(-.5, y, z, .5, y + U, z + U, '7a4a28') for y in (0, .875) for z in (-.5, .375)]; [v.box(x, y, -.5, x + U, y + U, .5, '7a4a28') for y in (0, .875) for x in (-.5, .375)]; put('kiste', v)
   v = V(U, -1, 0, -1.25, 1, 1.75, 1.25)   # Lore mit Erzen

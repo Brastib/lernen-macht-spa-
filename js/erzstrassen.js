@@ -77,6 +77,7 @@ export function stepRoads(N, cars, people, dt) {
         const room = !c.next.cars.length || c.next.cars[c.next.cars.length - 1].d > 7.5, inc = n.res.filter((r) => r.T.eo === c.next).length;
         if ((!ph || (ph.c === 'g' && ph.left > 1.5)) && room && !inc && !zb.some((q) => q.people) && !n.res.some((r) => r.T.no.has(T.id))) { c.ok = true; n.res.push({ c, T }); }
       }
+      if (c.ok && n.lit && N.phase(n, e.dx ? 'x' : 'z').c !== 'g' && end > c.v * c.v / 14 + 0.15) { c.ok = false; n.res = n.res.filter((r) => r.c !== c); }   // 3.9: Ampel springt um und der Bremsweg reicht noch → anhalten (vorher galt die alte Freigabe weiter)
       if (!c.ok) free = Math.min(free, end);
     } else { const l = c.T.eo.cars[c.T.eo.cars.length - 1]; if (l) free = c.T.L - c.td + l.d - 6.2; }
     if (c.brk > 0) { c.brk -= dt; free = 0; }
