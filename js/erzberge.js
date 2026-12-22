@@ -1,0 +1,17 @@
+// Erzbomber – Gebirge am Horizont (ab 5.2): ein zusammenhängender Kamm aus Würfelstufen statt einzelner Klötze.
+export function gebirge({ W, D, G, cell, hsh }) {
+  const M = Math.max(W, D) / 2, R0 = M + 176, R1 = M + 318, n = Math.ceil(R1 / cell), cx = W / 2, cz = D / 2, H = new Map(), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const r2 = (i, j, k) => hsh(i * 1.713 + j * 27.31 + k * 7.77 + 411), rausch = (x, z, k) => { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (r2(i, j, k) * (1 - u) + r2(i + 1, j, k) * u) * (1 - v) + (r2(i, j + 1, k) * (1 - u) + r2(i + 1, j + 1, k) * u) * v; };
+  const hoehe = (i, j) => { const x = (i + 0.5) * cell, z = (j + 0.5) * cell, r = Math.hypot(x, z); if (r < R0 || r > R1) return 0; const e = ss(0, 74, r - R0) * (1 - ss(118, 142, r - R0) * 0.55), g = 1 - Math.abs(2 * rausch(x / 58, z / 58, 1) - 1), g2 = 1 - Math.abs(2 * rausch(x / 27, z / 27, 2) - 1), f = rausch(x / 11, z / 11, 3); const h = e * (10 + 46 * Math.pow(g, 1.5) + 17 * g * g2 + 7 * f); return Math.round(h / 1.5) * 1.5; };
+  for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) { const h = hoehe(i, j); if (h > 0) H.set(i * 4096 + j, h); }
+  const at = (i, j) => H.get(i * 4096 + j) || 0, F = [], baum = [], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const farbe = (h, q, steil) => { const wiese = [104, 162, 78], wald = [74, 122, 66], fels = [134, 136, 142], fels2 = [112, 112, 120], schnee = [238, 242, 248]; let c = h < 7 ? mix(wiese, wald, h / 7) : h < 24 ? mix(wald, [104, 128, 92], (h - 7) / 17) : h < 40 ? mix(fels, fels2, q) : schnee; if (steil && h < 40 && h > 12) c = mix(c, fels2, 0.55); return c.map((v) => v * (0.93 + q * 0.13)); };
+  for (const [k, h] of H) {
+    const j = ((k + 2048) % 4096 + 4096) % 4096 - 2048, i = (k - j) / 4096, x0 = cx + i * cell, z0 = cz + j * cell, x1 = x0 + cell, z1 = z0 + cell, q = r2(i, j, 5), nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => at(i + a, j + b)), steil = Math.max(...nb.map((v) => h - v)) > 6, c = farbe(h + (q - 0.5) * 5, q, steil), y = G - 0.35 + h; F.push([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, 127, 0], c]);
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b], m) => { const u = nb[m]; if (u >= h || a * (i + 0.5) + b * (j + 0.5) > cell * 0.1 * 0 + 0.35 * Math.hypot(i, j)) return; const yu = G - 0.35 + u, X = a > 0 ? x1 : x0, Z = b > 0 ? z1 : z0, s = farbe(h - 3, q, true).map((v) => v * 0.94); F.push(a ? [[X, yu, z0], [X, yu, z1], [X, y, z1], [X, y, z0], [a * 127, 0, 0], s] : [[x0, yu, Z], [x1, yu, Z], [x1, y, Z], [x0, y, Z], [0, 0, b * 127], s]); });
+    if (h > 3 && h < 22 && q > 0.72 && Math.hypot(i, j) * cell < R0 + 74) baum.push([x0 + cell / 2, y, z0 + cell / 2, (q - 0.72) / 0.28]);
+  }
+  const N = F.length * 6, a = new Uint8Array(N * 16), i16 = new Int16Array(a.buffer), i8 = new Int8Array(a.buffer); let v = 0;
+  for (const f of F) for (const t of [0, 1, 2, 0, 2, 3]) { const p = f[t], m = v * 8, b = v * 16; i16[m] = Math.round(p[0] * 64); i16[m + 1] = Math.round(p[1] * 64); i16[m + 2] = Math.round(p[2] * 64); i8[b + 8] = f[4][0]; i8[b + 9] = f[4][1]; i8[b + 10] = f[4][2]; a[b + 12] = f[5][0]; a[b + 13] = f[5][1]; a[b + 14] = f[5][2]; a[b + 15] = 255; v++; }
+  return { a, n: N, b: { x0: cx - R1, x1: cx + R1, z0: cz - R1, z1: cz + R1, y0: G, y1: G + 82 }, baum };
+}

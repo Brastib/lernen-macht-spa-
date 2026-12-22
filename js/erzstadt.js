@@ -156,7 +156,7 @@ export function createLife(X) {
     p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
   }
   function simPed(p, dt) {
-    if (p.weg) return;
+    if (p.weg || p.fest) return;
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
     const [W, D] = X.size(); let face = null, tv = 0;
     if (p.pre && (p.pre.t -= dt) <= 0) { react(p, p.pre.k, p.pre.k === 'run' ? 2.2 + Math.random() : 1.9 + Math.random() * 0.6, p.pre.at); p.pre = null; }

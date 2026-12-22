@@ -678,7 +678,7 @@ office('b_bau', 'BAUAMT', 'e9dcc0', 'c98a3a', 'bau'); office('b_fin', 'FINANZAMT
 # ---------- 4.0: Häuser mit eigenem Gesicht ----------
 # Jedes Haus ist einzeln beschrieben (Baustil, Achsen, Dach, Anbauten). Putzwände sind 'a:' und bekommen im Spiel je Standort eine eigene Farbe.
 # Maße: Mensch 2 Blöcke, Tür 2,5, Stockwerk 3,25, Erdgeschoss 3,75.
-HN = [0]
+HN = [0]; TUERC = {}
 def patina(v, c, seed, x0, x1, D, H, klinker=False):   # Alterung auf allen vier Wänden: Regenfahnen unter Bänken, Schmutz und Moos am Sockel, Risse, Putzflecken
   rs = random.Random(seed); w = ci(c); u = 4; k = lambda f: mul(c, f); X0, X1, Dz, Y1 = round(x0 * u), round(x1 * u), round(D * u), round(H * u)
   def at(s_, a, y):   # Wandpunkt → Würfel (nur wo wirklich Wandfarbe frei liegt)
@@ -808,7 +808,7 @@ def haus(name, W, D, fl, style, roof, rc, frame, axes, bal=(), wallc='a:f1ece2',
     antenna(v, q(-W / 4), -D + 1.5, H, 2.5); chim = None
   # Fallrohr mit Schellen, Hausnummer
   px = W / 2 - .25; v.box(px, .25, 0, px + .25, H, .25, '9aa1a8'); [v.box(px, y, 0, px + .25, y + .25, .25, '6d747c') for y in (2, 5, 8, 11, 14) if y < H]
-  patina(v, wallc, name, -W / 2, W / 2, D, H, style == 'klinker'); vs = [v]; HN[0] += random.Random(HN[0]).choice([1, 2, 2, 3]); vs.append(text(str(HN[0]), dx + dw / 2 + .75, 1.6, 0, 'f7f5ee', '23478f', u=.0625, pad=2))
+  patina(v, wallc, name, -W / 2, W / 2, D, H, style == 'klinker'); vs = [v]; TUERC[name] = [dcol, dw, bool(laden)]
   if laden:
     vs.append(einblick(v, -W / 2 + .75, W / 2 - .75, .75, 2.75, 3.5, laden[0], dx, dw, laden[1]))
     awning(v, -W / 2 + .5, W / 2 - .5, 3.5, laden[2], 'f6f2ea'); vs.append(text(laden[0], -1.25 if erker else 0, E + .1, .0 if style == 'modern' else .25, 'e:ffe9b0', laden[3], frame=laden[1]))
@@ -1086,11 +1086,12 @@ def auto(name, L, kind, H=24, hw=15, col='t1'):
   zr, zf, sr, sf = {'hatch': (-l + 2, 13, 3, 9), 'limo': (-l + 12, 13, 7, 9), 'kombi': (-l + 1, 13, 2, 9), 'suv': (-l + 1, 15, 2, 6), 'sport': (-l + 10, 9, 10, 11), 'van': (-l + 1, l - 8, 1, 7), 'post': (4, l - 7, 0, 6), 'lkw': (8, l - 2, 0, 3), 'pickup': (-3, 15, 1, 7)}[kind]
   if kind in ('post', 'van'): b(-hw + 1, belt, zf, hw - 1, belt + 1, l - 1, T)
   hc = H - belt; ci = hw - 2; b(-ci, belt - 3, zr + 2, ci, belt, zf - 1, '1a1d22')
+  gv = V(U, -(hw + 3) * U, 0, -(l + 2) * U, (hw + 3) * U, (H + 5) * U, (l + 2) * U); gb = lambda x0, y0, z0, x1, y1, z1: gv.box(x0 * U, y0 * U, z0 * U, x1 * U, y1 * U, z1 * U, '9fc4d4')
   for y in range(hc):
     t = y / max(1, hc - 1); a, e = round(zr + sr * t), round(zf - sf * t); w = ci - (1 if t > .55 else 0); Y = belt + y
     if y >= hc - 2: b(-w, Y, a, w, Y + 1, e, T if y == hc - 1 else TD); continue
-    b(-w, Y, a, w, Y + 1, a + 1, GS if kind not in ('post', 'lkw') else T); b(-w, Y, e - 1, w, Y + 1, e, GS)
-    if y % 5 in (1, 2): b(-w + 3 + y // 2, Y, e - 1, -w + 6 + y // 2, Y + 1, e, G2)
+    b(-w, Y, a, w, Y + 1, a + 1, T) if kind in ('post', 'lkw') else gb(-w + 1, Y, a, w - 1, Y + 1, a + 1); gb(-w + 1, Y, e - 1, w - 1, Y + 1, e)
+    if not (kind == 'post' and y > hc): [gb(sx, Y, a + 2, sx + 1, Y + 1, e - 2) for sx in ((-w, w - 1) if kind != 'post' else (-w,))]
     for sx in (-w, w - 1): b(sx, Y, a, sx + 1, Y + 1, a + 2, T); b(sx, Y, e - 2, sx + 1, Y + 1, e, T); m = -5 if kind not in ('van', 'post', 'lkw', 'pickup') else (a + e) // 2 - 2; b(sx, Y, m, sx + 1, Y + 1, m + 2, K) if kind != 'sport' else None
   if kind in ('van', 'post'):   # Kastenaufbau
     back = {'van': (-l + 1, 2), 'post': (-l, 6)}[kind]; b(-hw, belt, back[0], hw, H + (3 if kind == 'post' else 0), back[1], T); b(-hw, belt + 4, back[0] + 1, -hw + 1, belt + 5, back[1] - 1, TD); b(hw - 1, belt + 4, back[0] + 1, hw, belt + 5, back[1] - 1, TD)
@@ -1113,6 +1114,7 @@ def auto(name, L, kind, H=24, hw=15, col='t1'):
   for z in (l + 1, -l - 2): b(-5, 4, z, 5, 6, z + 1, 'f7f7f2'); b(-5, 4, z, -4, 6, z + 1, '2f5fc0'); [b(x, 5, z, x + 1, 6, z + 1, '30343c') for x in (-3, -2, 0, 2, 3)]
   for x in (-8, 1): b(x, belt, zf - 1, x + 6, belt + 1, zf + 1, K)
   b(-hw + 3, 3, -l - 1, -hw + 5, 4, -l + 2, '8d949c')
+  ASSETS[name + '_g'] = mesh(gv, ao=False, bottom=True); DOORS[name + '_g'] = 0
   details51(v, b, kind, l, hw, belt, H, zr, zf, sz, ci, T, TD, K)
   return v, b, belt, l
 def autos():
@@ -1168,7 +1170,7 @@ def bus():   # Stadtbus: Türen rechts (lokal -x), Sitze, Haltestangen; Fensterf
   v.box(-w, .375, -l, w, H, l, C2); v.box(-w, .375, -l, w, 1.25, l, C); v.box(-w, .25, -l, w, .375, l, '20242a'); v.box(-w + .125, .5, -l + .125, w - .125, H - .125, l - .125, None); v.box(-w + .125, .5, -l + .125, w - .125, .625, l - .125, '5b616a')
   v.box(-w, 1.375, -l + .5, w, 2.625, l - .25, None)
   for z in (-4.25, -2.875, -1.5, .125, 1.5, 3.125, 4.5): [v.box(sx, 1.25, z, sx + .125, H, z + .125, '30343c') for sx in (-w, w - .125)]
-  v.box(-w + .125, 1.25, l - .125, w - .125, 2.625, l, '2a3f52'); v.box(-.75, 1.75, l - .125, -.25, 2.375, l, '5f86a4'); v.box(-w + .25, 1.5, -l, w - .25, 2.5, -l + .125, '2a3f52'); v.box(-w, 2.625, -l, w, H, l, C); v.box(-w + .125, H - .125, -l + .125, w - .125, H, l - .125, 'e9e6dd'); v.box(-w + .125, 2.625, -l + .125, w - .125, H - .25, l - .125, None)
+  v.box(-w + .125, 1.25, l - .125, w - .125, 2.625, l, None); v.box(-w + .25, 1.5, -l, w - .25, 2.5, -l + .125, None); g = V(U, -w - .25, 0, -l - .25, w + .25, H, l + .25); g.box(-w + .125, 1.25, l - .125, w - .125, 2.625, l, '9fc4d4'); g.box(-w + .25, 1.5, -l, w - .25, 2.5, -l + .125, '9fc4d4'); [g.box(sx, 1.375, -l + .5, sx + .125, 2.625, l - .25, '9fc4d4') for sx in (-w, w - .125)]; [g.box(-w, 1, z, -w + .125, 2.75, z + 1.25, None) for z in (-2.75, 3.25)]; put('bus_g', g, ao=False); v.box(-w, 2.625, -l, w, H, l, C); v.box(-w + .125, H - .125, -l + .125, w - .125, H, l - .125, 'e9e6dd'); v.box(-w + .125, 2.625, -l + .125, w - .125, H - .25, l - .125, None)
   for z in (-2.75, 3.25): v.box(-w, .375, z, -w + .125, 2.625, z + 1.25, None); v.box(-w, .375, z, -w + .5, .5, z + 1.25, '8d949c')   # Türöffnungen
   for z in (-3.375, 2.0):   # Radkästen: außen offen, innen verkleidet
     for sx in (-1, 1):
@@ -1748,6 +1750,182 @@ def ferne():
   put('tunnel', p); ASSETS['tunnel'] += hill
 ferne()
 
+# ---------- 5.2: Gelenke, Rock, Megafon, Blaster, Glas, Schilder, Apotheke, Baumscheibe, Hecken, Hügel, Basis-Ausbau ----------
+for ch_, g_ in (('X', '10001 01010 00100 01010 10001'), ('Y', '10001 01010 00100 00100 00100'), ('W', '10001 10001 10101 11011 10001'), ('J', '00111 00001 00001 10001 01110')): FONT.setdefault(ch_, g_)
+def halb(name, f, oben, sch=1.0):   # Bein oder Arm am Gelenk teilen; Drehpunkt des unteren Teils liegt bei y = 0
+  U = 1 / 16; v = V(U, -6 * U, -16 * U, -5 * U, 6 * U, 3 * U, 6 * U); f(lambda a, b, c, d, e, g, col: v.box(a * U, b * U, c * U, d * U, e * U, g * U, col)); G, K_ = v.g, 16 + 1
+  k = K_ - oben
+  a = V(U, -6 * U, -16 * U, -5 * U, 6 * U, 3 * U, 6 * U); a.g = G.copy(); a.g[:, :k - 1] = 0; put(name + '_o', a, bottom=True)
+  b = V(U, -6 * U, -16 * U, -5 * U, 6 * U, 3 * U, 6 * U); b.g = G.copy(); b.g[:, k:] = 0; b.o = [b.o[0], b.o[1] + oben, b.o[2]]; put(name + '_u', b, bottom=True)
+def bein52(c, sh, s2, knie=None):
+  def f(b):
+    b(-2, -12, -2, 2, 0, 2, c); b(-2, -14, -2, 2, -11, 2, sh); b(-2, -14, 2, 2, -12, 4, sh); b(-2, -14, -2, 2, -13, 4, s2)
+    b(-2, -11, -2, 2, -10, 2, mul(c, .8) if c[0] != 't' else 't2:c8')
+    if knie: b(-2, -8, 2, 2, -5, 3, knie); b(-2, -14, -2, 2, -9, 2, sh)
+  return f
+halb('p_leg', bein52('t2', '3a3f48', 'e8e4da'), 7); halb('p_leg_suit', bein52('20232c', '101115', '08090b'), 7); halb('p_leg_trupp', bein52('t2', '1a1d20', '0f1113', '39414a'), 7); halb('p_leg_haut', bein52('t3', 'c2485a', 'e8e4da'), 7)
+halb('p_arm', lambda b: [b(-1, -5, -2, 2, 1, 1, 't1'), b(-1, -9, -2, 2, -5, 1, 't3'), b(-1, -5, -2, 2, -4, 1, 't1:c8')], 4)
+halb('p_arm_suit', lambda b: [b(-1, -8, -2, 2, 1, 1, '20232c'), b(-1, -9, -2, 2, -8, 1, 'f4f4f2'), b(-1, -11, -2, 2, -9, 1, '14151a')], 4)
+halb('p_arm_trupp', lambda b: [b(-1, -6, -2, 2, 1, 1, 't1'), b(-1, -9, -2, 2, -6, 1, '1a1d20'), b(-1, -7, -2, 2, -6, 1, '39414a'), b(-1, -3, -2, 2, -2, 1, 'ffd25a'), b(-1, -5, 1, 2, -3, 2, '39414a')], 4)
+def kleidung52():
+  # Kleid: Oberteil und Rock getrennt, der Rock schwingt mit den Beinen
+  PX('p_torso_dress', -4, 0, -2, 4, 11, 3, lambda b, v: [b(-4, 0, -2, 4, 11, 2, 't1'), b(-2, 10, -2, 2, 11, 2, 't3'), b(-4, 1, -2, 4, 2, 2, 'ffffff'), b(-1, 3, 2, 1, 9, 3, 't1:d0'), b(-1, 8, 2, 1, 9, 3, 'ffffff')])
+  def rock(b, v): b(-4, -1, -3, 4, 1, 3, 't1'); b(-5, -3, -3, 5, -1, 3, 't1'); b(-5, -5, -4, 5, -3, 4, 't1:e8'); b(-6, -7, -4, 6, -5, 4, 't1:d8'); b(-6, -7, -4, 6, -6, 4, 'ffffff'); [b(x, -6, 3, x + 1, -1, 4, 't1:c8') for x in (-4, 0, 3)]
+  PX('p_rock', -6, -7, -4, 6, 1, 4, rock)
+  # Megafon: Trichter rund, Griff, Riemen; Mundstück bei z = 0, zeigt nach +z
+  def mega(b, v):
+    for z in range(0, 30):
+      r_ = 1.6 if z < 3 else 2.4 if z < 12 else 2.4 + (z - 12) * .42 if z < 24 else 7.6
+      for x in range(-9, 9):
+        for y in range(-9, 9):
+          q = math.hypot(x + .5, y + .5)
+          if q < r_ and (z < 20 or q > r_ - 1.5): b(x, y, z, x + 1, y + 1, z + 1, '1c1f24' if z < 3 else 'c2382c' if z >= 27 or z in (12, 13) else 'f2efe8' if q > r_ - 1.2 else '15171a')
+    b(-3, -4, 4, 3, 3, 11, '2c3138'); b(-1, -11, 6, 1, -3, 9, '1c1f24'); b(-1, -7, 9, 1, -5, 10, 'c2382c'); b(-2, 3, 5, 2, 4, 9, '39414a'); b(-1, 4, 6, 0, 5, 7, 'e:ff5a4a'); b(1, 4, 6, 2, 5, 7, 'e:7dff9a')
+    for i in range(6): b(-2 + (i % 2) * 3, -12 + i, 3 - i // 3, -1 + (i % 2) * 3, -11 + i, 4 - i // 3, '1c1f24')
+  PX('p_megafon', -9, -12, 0, 9, 9, 30, mega, U=1 / 34)
+  def schall(b, v):
+    for x in range(-12, 12):
+      for y in range(-12, 12):
+        if 10.6 < math.hypot(x + .5, y + .5) < 12 and abs(math.atan2(y + .5, abs(x + .5))) < .95: b(x, y, 0, x + 1, y + 1, 1, 'e:fff0c0')
+  PX('p_schall', -12, -12, 0, 12, 12, 1, schall, U=1 / 16)
+  # Stempel-Blaster 2: Schulterstütze mit Dämpfer, Lüftungsschlitze, Kabel, Tintentank, Zielfernrohr, Schienen, Stempelkopf
+  def blaster(b, v):
+    W_, G1, G2_, D1, D2_, Y = 'e9edf0', '1f5a3c', '2f8a5c', '1b1f24', '3b434c', 'ffd25a'
+    b(-2, -4, -22, 2, 5, -19, D1); b(-2, -3, -19, 2, 0, -17, D2_); b(-1, 0, -19, 1, 3, -8, '8d949c'); b(-2, 1, -15, 2, 2, -11, D1); b(-1, -4, -17, 1, -2, -9, D2_)
+    b(-3, -2, -8, 3, 6, 10, W_); b(-3, 4, -8, 3, 6, 10, 'f8fafb'); b(-4, 0, -6, 4, 3, 8, G1); b(-4, 1, -5, 4, 2, 7, G2_); b(-3, -2, -8, 3, -1, 10, D2_)
+    for z in (-6, -4, -2): b(-3, 4, z, 3, 5, z + 1, D1)
+    b(-4, 1, 1, 4, 2, 6, 'e:6dffcf'); b(-3, 6, -7, 3, 7, 14, D1); [b(-2, 7, z, 2, 8, z + 1, D2_) for z in range(-7, 14, 2)]
+    b(-1, -11, -5, 1, -2, -1, D1); b(-1, -10, -4, 1, -8, -2, D2_); b(-1, -5, -1, 1, -4, 4, D1); b(-1, -4, 2, 1, -2, 3, Y)
+    b(-2, -11, 5, 2, -2, 9, G1); b(-2, -9, 5, 2, -4, 6, 'e:6dffcf'); b(-2, -11, 5, 2, -10, 9, Y); b(-1, -12, 6, 1, -11, 8, D1)
+    b(-2, -1, 10, 2, 5, 24, D2_); b(-3, 0, 11, 3, 4, 22, W_); [b(-3, 1, z, 3, 3, z + 1, D1) for z in range(12, 22, 2)]; b(-1, -3, 12, 1, -1, 18, D1); b(-1, -7, 13, 1, -3, 16, D1)
+    b(-1, 1, 24, 1, 3, 31, '9aa2aa'); [b(-2, 0, z, 2, 4, z + 1, Y) for z in (24, 27)]; b(-3, -1, 31, 3, 5, 34, Y); b(-3, -1, 34, 3, 5, 35, 'c2382c'); b(-1, 1, 35, 1, 3, 36, 'e:ff8a6a')
+    b(-1, 8, -4, 1, 9, -2, D2_); b(-1, 8, 4, 1, 9, 6, D2_); b(-2, 9, -6, 2, 13, 8, D1); b(-3, 8, 8, 3, 14, 11, D1); b(-2, 9, 11, 2, 13, 12, 'e:ffb52e'); b(-1, 10, -7, 1, 12, -6, 'e:6dffcf'); b(-1, 13, 0, 1, 15, 2, D2_)
+    b(3, 5, 10, 4, 6, 16, 'c2382c'); b(3, 5, 16, 4, 8, 17, D1); b(4, 4, 6, 6, 6, 11, D1); b(4, 4, 11, 6, 6, 12, 'e:ff3a2a')
+    for i, z in enumerate(range(-9, 5)): b(-4, 5 + (1 if 3 < i < 10 else 0), z, -3, 6 + (1 if 3 < i < 10 else 0), z + 1, 'c2382c')
+  PX('w_stempel', -4, -12, -22, 6, 15, 36, blaster, U=1 / 38)
+  PX('w_blitz', -5, -5, 0, 5, 5, 6, lambda b, v: [b(-1, -1, 0, 1, 1, 6, 'e:ffffff'), b(-5, -1, 1, 5, 1, 2, 'e:8dffd8'), b(-1, -5, 1, 1, 5, 2, 'e:8dffd8'), b(-3, -3, 2, 3, 3, 3, 'e:d8fff0')], U=1 / 26)
+  # Visier im Dunkeln rot: Helm neu (kantiger, Atemmaske)
+  def helm(b, v):
+    b(-5, 5, -5, 5, 11, 5, FG3); b(-4, 11, -4, 4, 13, 4, FG); b(-5, 0, -5, 5, 5, -3, FG3); b(-6, 1, -3, -5, 8, 3, FK); b(5, 1, -3, 6, 8, 3, FK); b(-1, 6, -6, 1, 13, 5, FK); b(-6, 8, -6, 6, 9, 6, FK); b(-1, 9, 5, 1, 12, 6, FGO)
+    b(-5, 3, 5, 5, 7, 6, '14181b'); b(-4, 4, 6, 4, 6, 7, 'e:ff4a2e'); b(-3, 5, 6, -1, 6, 7, 'e:ffc0a0'); b(-3, -1, 4, 3, 3, 6, '1d2226'); b(-2, 0, 6, 2, 2, 7, '39414a'); b(-1, 0, 7, 0, 2, 8, FK); b(1, 0, 7, 2, 2, 8, FK); b(5, 8, -4, 6, 15, -3, FK); b(5, 15, -4, 6, 16, -3, 'l:ff5a4a')
+  PX('p_helm_fin', -6, -1, -6, 6, 16, 8, helm)
+kleidung52()
+def schilder52():
+  def mast(b, h): [b(x, 0, z, x + 1, h, z + 1, 'aeb4bc') for x in (-1, 0) for z in (-1, 0)]
+  def rund(b, f, cy=44, r_=6.6):
+    for x in range(-7, 8):
+      for y in range(-7, 8):
+        q = math.hypot(x, y)
+        if q < r_: b(x, cy + y, 1, x + 1, cy + y + 1, 2, f(x, y, q)); b(x, cy + y, 0, x + 1, cy + y + 1, 1, '9aa0a8') if abs(x) > 1 else None
+  def eck(b, f, w=6, h=6, cy=44):
+    for x in range(-w, w + 1):
+      for y in range(-h, h + 1): b(x, cy + y, 1, x + 1, cy + y + 1, 2, f(x, y)); b(x, cy + y, 0, x + 1, cy + y + 1, 1, '9aa0a8') if abs(x) > 1 else None
+  D3 = {'3': ('111', '001', '011', '001', '111'), '0': ('111', '101', '101', '101', '111')}
+  def tempo(x, y, q):
+    if q > 4.8: return 'd8332b'
+    for k, c in enumerate('30'):
+      i, j = x + 3 - k * 4, 2 - y
+      if 0 <= i < 3 and 0 <= j < 5 and D3[c][j][i] == '1': return '15171a'
+    return 'f7f7f4'
+  S = {'sign_30': lambda b, v: (mast(b, 50), rund(b, tempo)), 'sign_halt': lambda b, v: (mast(b, 50), rund(b, lambda x, y, q: 'd8332b' if q > 5 or abs(x + y) < 2 or abs(x - y) < 2 else '2b5fc0')),
+    'sign_ein': lambda b, v: (mast(b, 50), rund(b, lambda x, y, q: 'f7f7f4' if abs(y) < 2 and abs(x) < 5 else 'd8332b')),
+    'sign_p': lambda b, v: (mast(b, 50), eck(b, lambda x, y: 'f7f7f4' if max(abs(x), abs(y)) == 6 or (x in (-3, -2) and abs(y) < 5) or (y in (4, 3, 0, -1) and -3 <= x < 3) or (x in (2, 3) and 0 <= y < 4) else '2b5fc0')),
+    'sign_vor': lambda b, v: (mast(b, 50), [b(x, 44 + y, 1, x + 1, 45 + y, 2, 'f5c53a' if abs(x) + abs(y) < 5 else 'f7f7f4') for x in range(-8, 9) for y in range(-8, 9) if abs(x) + abs(y) < 8]),
+    'sign_acht': lambda b, v: (mast(b, 46), [b(x, 38 + y, 1, x + 1, 39 + y, 2, 'd8332b' if y < 2 or abs(x) > (12 - y) * .62 - 1.6 else '15171a' if x == 0 and y not in (4,) and y < 9 else 'f7f7f4') for y in range(0, 13) for x in range(-8, 9) if abs(x) <= (12 - y) * .62]),
+    'sign_fuss': lambda b, v: (mast(b, 50), eck(b, lambda x, y: '2b5fc0' if abs(x) > (7 - y) * .55 else '15171a' if (x == 0 and -1 < y < 3) or (y == 3 and x == 0) or (y in (-2, -3) and abs(x) in (1, 2)) or (y == 1 and abs(x) == 1) else 'f7f7f4')),
+    'sign_weg': lambda b, v: (mast(b, 56), [(b(x0, y, 1, x1, y + 5, 2, c), b(x0 + 2, y + 2, 2, x1 - 2, y + 3, 3, 'f7f7f4')) for x0, x1, y, c in ((-1, 15, 49, 'e0a020'), (-15, 1, 42, '2f8f4a'), (-1, 13, 35, '2b5fc0'))])}
+  for k, f in S.items(): PX(k, -16, 0, -2, 16, 57, 3, f)
+  # Hausnummern: Emailschild und Ziffern einzeln
+  v = V(1 / 32, -.4, -.25, 0, .4, .3, .1); v.box(-11 / 32, -7 / 32, 0, 11 / 32, 7 / 32, 1 / 32, '1b3a78'); v.box(-10 / 32, -6 / 32, 1 / 32, 10 / 32, 6 / 32, 2 / 32, 'f7f5ee'); v.box(-9 / 32, -5 / 32, 1 / 32, 9 / 32, 5 / 32, 2 / 32, '23478f'); [v.box(sx / 32, 0, 2 / 32, (sx + 1) / 32, 1 / 32, 3 / 32, 'ffd25a') for sx in (-10, 9)]; put('nr_platte', v)
+  for d in '0123456789':
+    v = V(1 / 32, -.125, -.125, 0, .125, .125, .1); G = FONT[d].split()
+    for j, row in enumerate(G):
+      for i, c in enumerate(row):
+        if c == '1': [v.px(i * 2 - len(row) + a, 3 - j * 2 + (1 if j < 0 else 0) + b_, 2, 'fffdf2') for a in (0, 1) for b_ in (0, 1)]
+    put('nr_' + d, v)
+  # Dynamische Haustür (Angel links, t1 = Farbe) und dunkler Flur dahinter
+  v = V(1 / 16, 0, 0, -.125, 1.75, 2.625, .1875); A = lambda *a: v.box(*a); A(0, 0, 0, 1.5, 2.5, .0625, 't1'); A(.125, .125, .0625, 1.375, 1.0, .125, 't1:d0'); A(.25, .25, .0625, 1.25, .875, .125, 't1'); A(.25, 1.375, 0, 1.25, 2.25, .0625, '3b5f80'); A(.25, 1.375, .0625, .3125, 2.25, .125, 't1:c0'); A(.6875, 1.375, .0625, .8125, 2.25, .125, 't1:c0'); A(1.25, 1.125, .0625, 1.375, 1.25, .1875, 'ffd25a'); put('tuer_haus', v, bottom=True)
+  v = V(1 / 16, -.875, 0, 0, .875, 2.625, .125); v.box(-.75, 0, 0, .75, 2.5, .0625, '8a7358'); v.box(-.75, 0, 0, .75, .375, .0625, '5b4332'); v.box(-.5, .125, 0, .5, .375, .0625, '6d5140'); v.box(-.4375, .375, 0, .4375, 2.125, .0625, 'c9b18c'); v.box(-.4375, .375, 0, .4375, 1.0, .0625, '7c9a86'); v.box(-.1875, .375, 0, .25, 1.625, .0625, '6e4a30'); v.box(.125, .9375, .0625, .1875, 1.0, .125, 'ffd25a'); v.box(-.75, 2.125, 0, .75, 2.5, .0625, 'b9a98f'); v.box(-.1875, 2.1875, .0625, .1875, 2.3125, .125, 'l:ffe2ae'); put('flur', v)
+  v = V(1 / 8, -.5, 0, -.125, .5, 1, .125); v.box(-.5, 0, 0, .5, 1, .125, 'bfe0ee'); put('glas', v, ao=False, bottom=True)
+  # Baumscheibe: Gusseisen-Gitter im Rahmen, Schutzbügel
+  def scheibe(b, v):
+    b(-14, 0, -14, 14, 1, 14, '3a2c20')
+    for k in range(-13, 13, 2): b(k, 1, -13, k + 1, 2, 13, '3b4149')
+    for z in (-13, -7, 6, 12): b(-13, 1, z, 13, 2, z + 1, '4a525b')
+    for x0, z0, x1, z1 in ((-14, -14, 14, -13), (-14, 13, 14, 14), (-14, -14, -13, 14), (13, -14, 14, 14)): b(x0, 0, z0, x1, 2, z1, '8d949c')
+    b(-6, 1, -6, 6, 2, 6, None); b(-6, 0, -6, 6, 1, 6, '4a3626')
+    for x in (-9, 8):
+      for z in (-9, 8): b(x, 1, z, x + 1, 16, z + 1, '2f353c')
+    for y in (8, 15): b(-9, y, -9, 9, y + 1, -8, '2f353c'); b(-9, y, 8, 9, y + 1, 9, '2f353c'); b(-9, y, -9, -8, y + 1, 9, '2f353c'); b(8, y, -9, 9, y + 1, 9, '2f353c')
+  PX('baumscheibe', -14, 0, -14, 14, 17, 14, scheibe)
+  # Hecke für Vorgärten, blühender Strauch, Hügel
+  v = V(.125, -1.5, 0, -.5, 1.5, 1.25, .5); v.box(-1.375, 0, -.375, 1.375, 1, .375, '3f8a34'); v.speck('3f8a34', .35, '4f9a3c', '347a2c', '5aa844'); rs = random.Random(6); [v.px(rs.randrange(-11, 11), 8, rs.randrange(-3, 3), rs.choice(('4f9a3c', '5aa844'))) for _ in range(40)]; put('hecke52', v)
+  for n, c in (('strauch_a', 'f07ab0'), ('strauch_b', 'f5d04a'), ('strauch_c', 'eef2f8')):
+    v = V(.125, -1, 0, -1, 1, 1.5, 1); rs = random.Random(n); blob(v, 0, .55, 0, .8, .7, .75, ('6fb848', '4f9a38', '3a7a2c'), seed=len(n) + ord(n[-1]))
+    for x, y, z in np.argwhere(v.g > 0): 
+      if rs.random() < .1 and (v.g[x, min(y + 1, v.g.shape[1] - 1), z] == 0): v.g[x, y, z] = ci(c)
+    put(n, v)
+  for n, w, d, h, sd in (('huegel_a', 9, 7, 2.5, 3), ('huegel_b', 13, 9, 3.5, 5), ('huegel_c', 6, 5, 1.5, 8)):
+    v = V(.5, -w - 1, 0, -d - 1, w + 1, h + 1, d + 1); rs = np.random.RandomState(sd); nn = rs.rand(12, 12)
+    for x in np.arange(-w, w, .5):
+      for z in np.arange(-d, d, .5):
+        a = nn[int((x + w) / 3) % 12, int((z + d) / 3) % 12]; q = (x / w) ** 2 + (z / d) ** 2; y = h * max(0, 1 - q) ** 1.4 * (.85 + a * .3)
+        for k in range(int(round(y / .5))): v.px(round(x * 2), k, round(z * 2), ('78c24e', '6ab444', '84cc58')[(int(x * .7 + 40) + int(z * .6 + 40)) % 3] if k == int(round(y / .5)) - 1 else '6aa844')
+    put(n, v, ao=False)
+schilder52()
+def apotheke52():
+  q = V(1 / 16, -5.25, .25, -8.5, 5.25, 3.5, -.25); rs = random.Random(12); A = lambda *a: q.box(*a); G, W_ = '2f9a58', 'f7faf8'
+  for i in range(20):
+    for k in range(16): A(-5 + i * .5, .25, -8.25 + k * .5, -4.5 + i * .5, .3125, -7.75 + k * .5, 'eef3f0' if (i + k) % 2 else 'd3e2da')
+  A(-4.9375, .3125, -4.0, -4.875, 3.25, -1.0, W_); A(-4.875, 2.75, -3.9375, -4.8125, 3.0, -1.0625, G)
+  for y in (.5, 1.125, 1.75, 2.375):   # Wandregal links: Tiegel, Tuben, Flaschen
+    A(-4.875, y - .0625, -4.0, -4.375, y, -1.0, 'dfe8e4'); z = -3.9375
+    while z < -1.2: w = rs.choice((.125, .1875, .25)); h = rs.choice((.1875, .25, .3125, .4375)); c = rs.choice(('ffffff', '7fc8e8', 'f2a0b8', 'ffd95a', G, 'c78bff', 'f0982a')); A(-4.8125, y, z, -4.5, y + h, z + w, c); A(-4.5, y + .0625, z, -4.4375, y + h - .0625, z + w, 'ffffff') if h > .2 else None; z += w + .0625
+  for i in range(9):   # Schubladenschrank hinter der Theke mit Etiketten
+    for k in range(3): A(-1.4 + i * .625, .375 + k * .3125, -8.0, -.85 + i * .625, .625 + k * .3125, -7.4375, 'a8703f'); A(-1.2 + i * .625, .4375 + k * .3125, -7.4375, -1.05 + i * .625, .5625 + k * .3125, -7.375, 'fff8e0')
+  A(-1.5, .3125, -5.55, 4.25, .375, -4.7, G); A(-1.625, 1.5, -5.0, 4.375, 1.5625, -4.625, G)
+  A(-1.25, 1.5, -5.4375, -.5, 2.0, -5.0, 'c9e4ee'); [A(-1.1875 + i * .1875, 1.5625, -5.375, -1.0625 + i * .1875, 1.8125, -5.0625, c) for i, c in enumerate(('f2a0b8', 'ffd95a', '7fc8e8'))]
+  A(2.5, 1.5, -5.375, 3.0, 1.625, -5.0, '8d949c'); A(2.6875, 1.625, -5.25, 2.8125, 2.125, -5.125, 'c9a24a'); A(2.375, 2.0625, -5.25, 3.125, 2.125, -5.125, 'c9a24a'); [A(x, 1.875, -5.3125, x + .1875, 1.9375, -5.0625, 'c9a24a') for x in (2.3125, 3.0)]   # Waage
+  A(3.375, 1.5, -5.375, 3.75, 1.8125, -5.0, 'f4f1ea'); A(3.5, 1.8125, -5.25, 3.625, 2.0625, -5.125, 'e8e2d2')   # Mörser
+  for sx in (-3.3125, 0): pass
+  A(-1.5, 3.0625, -5.25, 4.25, 3.3125, -5.125, G); [A(x, 3.125, -5.125, x + .0625, 3.25, -5.0625, 'e:ffffff') for x in (.5, 1.5)]
+  # leuchtendes Kreuz an der Rückwand, Beratungsecke mit Stühlen, Blutdruck-Automat, Pflanze
+  A(1.25, 2.9375, -7.625, 1.5, 3.4375, -7.5625, 'e:4fe06a'); A(1.125, 3.0625, -7.625, 1.625, 3.3125, -7.5625, 'e:4fe06a')
+  A(-4.75, .3125, -7.75, -3.875, 1.8125, -7.0, 'dfe8e4'); A(-4.625, 1.125, -7.0, -4.0, 1.625, -6.9375, 'e:8fe0ff'); A(-4.5, 1.3125, -6.9375, -4.125, 1.375, -6.875, 'e:ff5a5a'); A(-4.6875, .75, -7.0, -3.9375, .8125, -6.5, '8d949c')
+  for z in (-6.0, -5.25): A(-4.8125, .3125, z, -4.25, .75, z + .5, G); A(-4.8125, .75, z, -4.6875, 1.375, z + .5, '3fb06a')
+  A(4.25, .3125, -1.25, 4.75, .8125, -.75, 'f4f1ea'); [A(4.5 - w, .8125 + y, -1 - w, 4.5 + w, 1.0625 + y, -1 + w, c) for w, y, c in ((.4375, 0, '3f8a34'), (.375, .25, '4f9a30'), (.25, .5, '6fc03c'), (.125, .75, '8fd84e'))]
+  for i, c in enumerate(('ff8aa0', '7fc8e8', 'ffd95a')): A(-3.875 + i * .0, 0, 0, -3.875, 0, 0, c)
+  A(.375, 1.625, -2.625, .4375, 2.5, -2.5625, '8d949c'); A(-.1875, 2.125, -2.625, 1.0, 2.5625, -2.5625, W_); A(-.125, 2.1875, -2.5625, .9375, 2.5, -2.5, 'c2382c'); [A(0 + i * .25, 2.3125, -2.5, .125 + i * .25, 2.375, -2.4375, 'ffffff') for i in range(4)]   # Angebot
+  ASSETS['b_drug'] += mesh(q)
+apotheke52()
+def basis52():
+  U = .125
+  v = V(U, -2.25, 0, -.25, 2.25, 3.75, .25)   # Drahtzaun für den hinteren Teil
+  for x in (-2, 0): v.box(x, 0, -.0625, x + .125, 3.25, .0625, '5b616a')
+  v.box(-2, 0, -.125, 2, .5, .125, 'a4aaaf'); v.box(-2, 1.75, 0, 2, 1.875, .0625, '8d949c'); v.box(-2, 3.125, 0, 2, 3.25, .0625, '8d949c'); [v.px(-16 + k, 12 + (k % 4 if (k // 4) % 2 else 3 - k % 4) * 3, 0, 'aab2bc') for k in range(32)]; [v.px(-16 + k, 26 + k % 2, 0, 'c3c9cf') for k in range(32)]
+  put('fb_zaun', v)
+  v = V(.25, -6, 0, -6, 6, 5.5, 1); v.box(-5.5, 0, -5.5, 5.5, 4, 0, 'b4bab2'); v.box(-5.5, 4, -5.75, 5.5, 4.5, .25, FG); v.box(-4.75, 0, -5, 4.75, 3.5, 0, None); v.box(-4.75, 0, -5.25, 4.75, .01, 0, '6b7078'); v.box(-5.5, 3.5, 0, 5.5, 3.75, .25, FGO); v.box(-.25, 0, -5, .25, 3.5, 0, '9aa19a'); [v.box(x, 3.25, -3.5, x + 1.5, 3.5, -3, 'e:fdfbe8') for x in (-3.25, 1.75)]; put('fb_garage', v, bottom=True)
+  v = V(.25, -4.5, 0, -4.5, 4.5, 4, 4.5); v.fn(-4, 0, -4, 4, 2.5, 4, lambda x, y, z: ('6aa844' if y > 2 else '7a8a6a') if (x / 4) ** 2 + (z / 4) ** 2 + (y / 2.6) ** 2 < 1 else None); v.box(-1, 0, 2, 1, 2, 4.25, '9aa19a'); v.box(-.75, 0, 3, .75, 1.75, 4.5, None); v.box(-.75, 0, 2.75, .75, 1.75, 3, FG); v.box(-.125, .75, 3, .125, 1, 3.25, FGO); put('fb_bunker', v)
+  v = V(.25, -1.5, 0, -1.5, 1.5, 6, 1.5); v.box(-1, 0, -1, 1, .5, 1, '8d949c'); v.box(-.5, .5, -.5, .5, 1.5, .5, FG); put('fb_flak_f', v)
+  v = V(U, -1.5, -.5, -1.5, 1.5, 1.75, 3.5); v.box(-1, 0, -1, 1, .75, 1, FG2); [v.box(x, .75, -1.25, x + .5, 1.25, 3, '4a5258') for x in (-.875, .375)]; [v.box(x - .0625, .6875, 2.75, x + .5625, 1.3125, 3.25, FGO) for x in (-.875, .375)]; v.box(-.25, .75, -.5, .25, 1.25, 0, 'e:ff4a2e'); put('fb_flak', v, bottom=True)
+  v = V(.5, -4, 0, -3, 4, 3, 3); v.fn(-4, 0, -3, 4, 2, 3, lambda x, y, z: '9a8258' if y < 2 - abs(x) * .55 and abs(z) < 2.6 else None); v.speck('9a8258', .2, '8a744c', 'a89066'); put('fb_rampe', v)
+  # Fahnen in drei Entwürfen, dazu neue Plakate
+  UU = 1 / 16
+  for n, w, h, bg, mo in (('fahne_rot', 1.5, 4.0, '8a1f1a', 'auge'), ('fahne_lang', 1.0, 5.0, FG3, 'dollar'), ('fahne_bau', 1.75, 3.0, 'c46a14', 'helm')):
+    v = V(UU, -w / 2 - .25, -h - .25, 0, w / 2 + .25, .375, .5); v.box(-w / 2 - .125, 0, .125, w / 2 + .125, .125, .25, '8d949c'); v.box(-w / 2, -h, .125, w / 2, 0, .1875, bg); [v.box(a, -h, .125, a + .0625, 0, .25, FGO) for a in (-w / 2, w / 2 - .0625)]
+    for k in range(int(w / .125)): x = -w / 2 + k * .125; v.box(x, -h, .125, x + .125, -h + abs(x + .0625) * .8, .25, None)
+    if mo == 'dollar': dollar(v, 0, -h * .3, .1875, 'l:ffd25a', UU, 1); dollar(v, 0, -h * .5, .1875, 'l:ffd25a', UU, 1); dollar(v, 0, -h * .7, .1875, 'l:ffd25a', UU, 1)
+    elif mo == 'auge':
+      for j, row in enumerate(('00111111100', '01000000010', '10001110001', '10011011001', '10001110001', '01000000010', '00111111100')):
+        for i, q in enumerate(row):
+          if q == '1': [v.px((i - 5) * 2 + a, round(-h * .4 / UU) - j * 2 + b_, 3, 'l:ffe9c0') for a in (0, 1) for b_ in (0, 1)]
+    else: v.box(-.5, -1.5, .1875, .5, -1.375, .25, 'fff6e0'); v.fn(-.4375, -1.375, .1875, .4375, -.9, .25, lambda x, y, z: 'fff6e0' if math.hypot(x, y + 1.375) < .42 else None); v.box(-.0625, -1.4, .1875, .0625, -.85, .3125, 'c46a14')
+    put(n, v, bottom=True)
+  for n, bg, rows in (('plakat_e', '8a1f1a', ('NACHTS', 'GILT', 'RUHE')), ('plakat_f', 'c46a14', ('OHNE', 'HELM', 'HAFT')), ('plakat_g', '23292f', ('WIR', 'HOLEN', 'DICH')), ('plakat_h', '1f5a3c', ('BELEG', 'DABEI', '')), ('plakat_i', '2f4a6e', ('MELDE', 'DEINEN', 'ONKEL')), ('plakat_j', '5a1f3c', ('LACHEN', 'KOSTET', 'EXTRA'))):
+    v = V(UU, -1.75, 0, -.375, 1.75, 3.5, .375); [v.box(x, 0, -.125, x + .125, 3.25, 0, '5b616a') for x in (-1.25, 1.125)]; v.box(-1.5, 1, -.0625, 1.5, 3.25, .0625, '2b2f36'); v.box(-1.375, 1.125, .0625, 1.375, 3.125, .125, bg)
+    put(n, v, *[text(t, 0, 2.6 - i * .55, .125, 'l:fff0b0', u=UU) for i, t in enumerate(rows) if t], bottom=True)
+basis52()
+
 def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
   Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25
   x0, y1, z0 = P3[:, 0].min(), P3[:, 1].max(), P3[:, 2].min(); nx = int((P3[:, 0].max() - x0) / u) + 1; ny = int(y1 / u) + 1; nz = int(-z0 / u) + 1; F = np.full((nx, ny), -9.0); T_ = np.full((nx, nz), 0.0); r = lambda q, o: int(round((q - o) / u))
@@ -1781,6 +1959,7 @@ for k in [k for k, q in ASSETS.items() if not q]: print('LEER', k); del ASSETS[k
 for k, vs in ASSETS.items():
   a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}
   if k[:2] in ('b_', 'f_') or k == 'shop': index[k]['d'] = round(float(DOORS[k]), 2)
+  if k in TUERC: index[k]['tc'] = [round(int(TUERC[k][0][i:i + 2], 16) / 255, 3) for i in (0, 2, 4)]; index[k]['tw'] = TUERC[k][1]
   if k in FASS:
     if FASS[k][0]: index[k]['ban'] = FASS[k][0]
     if FASS[k][1]: index[k]['dach'] = FASS[k][1]

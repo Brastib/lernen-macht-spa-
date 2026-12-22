@@ -28,13 +28,13 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   }
   const turn = (p, a, dt, k = 8) => { p.yaw += angTo(p.yaw, a) * Math.min(1, dt * k); };
   function* wait(p, s, yaw) { p.v = 0; while (s > 0) { const dt = yield; s -= dt; if (yaw !== undefined) turn(p, yaw, dt); } }
-  function* go(p, x, z, sp) {
-    for (;;) { const dt = yield, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (CITY.net.alarm && !p.story && !p.trupp && CITY.net.road(p.x + dx / (d || 1) * 0.6, p.z + dz / (d || 1) * 0.6) && !CITY.net.road(p.x, p.z)) { p.v = 0; continue; } const v = (sp || p.sp) * Math.min(1, 0.45 + d); if (d > 0.02) turn(p, Math.atan2(dx, dz), dt); if (d <= v * dt) { p.x = x; p.z = z; p.v = 0; return; } p.x += dx / d * v * dt; p.z += dz / d * v * dt; p.v = v; }
+  function* go(p, x, z, sp, weiter) {   // weiter = nur ein Zwischenpunkt: nicht abbremsen (vorher stockte der Gang an jedem Wegpunkt)
+    for (;;) { const dt = yield, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (CITY.net.alarm && !p.story && !p.trupp && CITY.net.road(p.x + dx / (d || 1) * 0.6, p.z + dz / (d || 1) * 0.6) && !CITY.net.road(p.x, p.z)) { p.v = 0; continue; } const v0 = (sp || p.sp) * (weiter ? 1 : Math.min(1, 0.45 + d)), v = p.v + (v0 - p.v) * Math.min(1, dt * 7); if (d > 0.02) turn(p, Math.atan2(dx, dz), dt); if (d <= Math.max(v * dt, 0.004)) { p.x = x; p.z = z; if (!weiter) p.v = 0; return; } p.x += dx / d * v * dt; p.z += dz / d * v * dt; p.v = v; }
   }
-  function* path(p, pts, sp) { for (const q of pts) yield* go(p, q[0], q[1], sp); }
+  function* path(p, pts, sp) { for (let i = 0; i < pts.length; i++) yield* go(p, pts[i][0], pts[i][1], sp, i < pts.length - 1); }
   function* ring(p, o, s1, sp) {   // auf dem Gehweg entlang, kurzer Weg
     const L = ringLen(o); let s = ringS(o, p.x, p.z), d = ((s1 - s) % L + L) % L; const dir = d < L / 2 ? 1 : -1; if (dir < 0) d = L - d;
-    while (d > 0.3) { const k = Math.min(1.2, d); s += k * dir; d -= k; const [x, z, tx, tz] = ringPos(o, s); yield* go(p, x + tz * p.lat * dir * 0.6, z - tx * p.lat * dir * 0.6, sp); }
+    while (d > 0.3) { const k = Math.min(1.2, d); s += k * dir; d -= k; const [x, z, tx, tz] = ringPos(o, s), gx = x + tz * p.lat * dir * 0.6, gz = z - tx * p.lat * dir * 0.6; if (CITY.net.road(gx, gz) && !CITY.net.road(p.x, p.z)) { let t = 0; while (!CITY.net.mayWalk(gx, gz) && t < 40) { const dt = yield; t += dt; p.v = 0; turn(p, Math.atan2(gx - p.x, gz - p.z), dt); p.look = Math.sin(p.t * 1.7) * 0.7; } p.look = 0; } yield* go(p, gx, gz, CITY.net.road(gx, gz) ? Math.max(sp || p.sp, 2) : sp, d > 0.3); } p.v = 0;   // 5.2: am Zebrastreifen warten, statt vor den Bus zu laufen
   }
   function* sit(p, s) { p.pose = 'sit'; p.sub = pick([null, 'tel2', 'lesen', null]); yield* wait(p, s); p.sub = null; p.pose = null; yield* wait(p, 0.9); }
   function idle(p, dt) {   // Zeitvertreib beim Warten: umsehen, Uhr, Handy, trinken – mit Pausen dazwischen
@@ -180,7 +180,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   }
   function* reiniger(p, n) {   // Stadtreinigung: sucht Müll am Gehweg, hebt ihn mit der Zange auf, leert den Sack am Eimer
     const L = ringLen(12.5); let s = L * n / 2, voll = 0; [p.x, p.z] = ringPos(12.5, s); p.hid = false;
-    const step = function* (d) { s = (s + d + L) % L; const [x, z] = ringPos(12.5, s); while (CITY.net.road(x, z) && !CITY.net.road(p.x, p.z) && !CITY.net.mayWalk(x, z)) { const dt = yield; p.v = 0; p.look = Math.sin(p.t) * 0.6; void dt; } p.look = 0; yield* go(p, x, z, CITY.net.road(x, z) ? 2.2 : 1.15); };
+    const step = function* (d) { s = (s + d + L) % L; const [x, z] = ringPos(12.5, s); while (CITY.net.road(x, z) && !CITY.net.road(p.x, p.z) && !CITY.net.mayWalk(x, z)) { const dt = yield; p.v = 0; p.look = Math.sin(p.t) * 0.6; void dt; } p.look = 0; yield* go(p, x, z, CITY.net.road(x, z) ? 2.2 : 1.15, true); };
     for (;;) {
       const m = muell.filter((q) => q.t > 14 && (!q.by || q.by === p)).map((q) => { const e = ringS(12.5, q.x, q.z), d = ((e - s) % L + L) % L; return { q, e, d: d < L / 2 ? d : d - L }; }).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
       if (!m) { for (let i = 0; i < 6; i++) yield* step(1.2); if (Math.random() < 0.2) { p.look = 0.7; yield* wait(p, 1.6); p.look = 0; } continue; }

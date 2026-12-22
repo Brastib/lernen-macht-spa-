@@ -3903,3 +3903,4 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .c3dot { fill: rgba(20, 60, 20, .45); } .c3dot.cap { fill: none; stroke: rgba(20, 60, 20, .55); stroke-width: 1.2; }
 .c3foot { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .c3end { display: inline-flex; gap: 8px; }
+.themeopt > .ptileic { flex: none; margin: 0; }
