@@ -74,7 +74,7 @@ export function createBasis(X) {   // X: { CITY, R, S, MOBILE, betrieb, say, siz
   }
   function draw(D) {   // D: { cityPart, m4, box, eye }
     if (!B || !X.seen(B.x + TIEF / 2, CITY.G + 4, B.z, TIEF / 2 + 16)) { if (heli && heli.ph !== 'steht') heliDraw(D); return; } const { cityPart, m4 } = D, fern = Math.hypot(Math.max(0, Math.abs(B.x + TIEF / 2 - D.eye[0]) - TIEF / 2), B.z - D.eye[2]), M = (lx, y, lz, a = 0) => { const [x, z] = P(lx, lz); return m4.mul(m4.tr(x, CITY.G + 0.02 + y, z), m4.ry(YAW + a)); };
-    if (fern > 190) return;
+    if (fern > 190) { if (heli && heli.ph !== 'steht') heliDraw(D); return; }   // 5.3: hier verschwand der Hubschrauber, sobald man weit genug weg war
     for (let i = 0; i < 10; i++) { const t = R.time * 3.2, w = (k) => Math.sin(t - k * 0.62) * 0.035 * k, a = Math.atan2(w(i + 1) - w(i), 0.375); cityPart('fb_fahne' + i, m4.mul(M(0.07 + i * 0.37, 9.3, -18.9 + w(i)), m4.ry(-a))); }   // Fahne im Wind
     cityPart('fb_radar', M(-4, 7, -25, R.time * 0.5)); cityPart('fb_schranke', m4.mul(M(-4.1, 1.12, 1.0), m4.rz(ss(sch) * 1.35)));
     if (fern < 90 || !MOBILE) { cityPart('panzer', M(-14.6, 0, -12.6)); cityPart('panzer_turm', M(-14.6, 1.6, -12.8, Math.sin(R.time * 0.22) * 0.5)); }
@@ -85,7 +85,8 @@ export function createBasis(X) {   // X: { CITY, R, S, MOBILE, betrieb, say, siz
     if (heli) heliDraw(D);
   }
   const stoert = () => { const h = heli, e = X.eye(); return Math.hypot(h.x - e[0], CITY.G + h.y - e[1], h.z - e[2]) < 20 && h.y > 6; };   // zu nah an der Kamera: nicht zeichnen, damit er nie im Weg ist
-  function heliDraw(D) { const h = heli, { cityPart, m4 } = D; if (stoert()) return; if (!X.seen(h.x, CITY.G + h.y + 1.5, h.z, 6)) return; const M = m4.mul(m4.mul(m4.tr(h.x, CITY.G + 0.08 + h.y, h.z), m4.ry(h.yaw)), m4.mul(m4.rx(h.roll), m4.rz(h.ph === 'steht' ? 0 : h.roll * 0.8))); cityPart('heli', M); cityPart('heli_rotor', m4.mul(M, m4.mul(m4.tr(0, 3.12, 0), m4.ry(h.rot)))); cityPart('heli_heck', m4.mul(M, m4.mul(m4.mul(m4.tr(0.16, 2.2, -5.45), m4.ry(Math.PI / 2)), m4.rz(h.rot * 1.4)))); }
+  const heliDraw = (D) => D.weit(() => heliBild(D));
+  function heliBild(D) { const h = heli, { cityPart, m4 } = D; if (stoert()) return; if (!X.seen(h.x, CITY.G + h.y + 1.5, h.z, 6)) return; const M = m4.mul(m4.mul(m4.tr(h.x, CITY.G + 0.08 + h.y, h.z), m4.ry(h.yaw)), m4.mul(m4.rx(h.roll), m4.rz(h.ph === 'steht' ? 0 : h.roll * 0.8))); cityPart('heli', M); cityPart('heli_rotor', m4.mul(M, m4.mul(m4.tr(0, 3.12, 0), m4.ry(h.rot)))); cityPart('heli_heck', m4.mul(M, m4.mul(m4.mul(m4.tr(0.16, 2.2, -5.45), m4.ry(Math.PI / 2)), m4.rz(h.rot * 1.4)))); }
   const licht = (glow, I) => { if (!B) return;
     { const h = heli; if (h && h.ph !== 'steht' && h.y > 5 && !stoert()) {   // Suchscheinwerfer: wandert über Straßen und Dächer, nie über das Grundstück des Spielers
       const [W, D] = X.size(), t = R.time; let x = h.x + Math.sin(t * 0.6) * 8, z = h.z + Math.cos(t * 0.47) * 8; const m = 6; if (x > -m && x < W + m && z > -m && z < D + m) { const dx = x - W / 2, dz = z - D / 2, k = Math.max(Math.abs(dx) / (W / 2 + m), Math.abs(dz) / (D / 2 + m)) || 1; x = W / 2 + dx / k; z = D / 2 + dz / k; }
