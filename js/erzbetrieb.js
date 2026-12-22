@@ -53,10 +53,10 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function* inn(p, h) { for (const q of h.pts) yield* go(p, q[0], q[1]); p.hid = true; }
 
   // ---------- Busse ----------
-  const SEATS = [[0.75, -3.95], [0.75, -2.95], [0.75, -0.7], [0.75, 0.3], [0.75, 1.3], [-0.75, -3.95], [-0.75, -0.7], [-0.75, 0.3]], DOORZ = [-2.125, 3.875];
+  const SEATS = [[0.69, -3.95], [0.69, -2.95], [0.69, -0.7], [0.69, 0.3], [0.69, 1.3], [-0.69, -3.95], [-0.69, -0.7], [-0.69, 0.3]], DOORZ = [-2.125, 3.875];
   function busHook(c, dt) {   // liefert die freie Strecke bis zur Haltestelle; bedient Türen
-    const b = c.bus, st = CITY.stops.find((q) => q.e === c.e); if (c.T || !st) { b.at = null; return 99; }
-    if (b.done === st) return 99; const d = st.d - c.d; if (d < -1.5) { b.done = st; return 99; }
+    const b = c.bus, st = CITY.stops.find((q) => q.e === c.e); if (c.T || !st) { b.at = null; c.geparkt = false; return 99; }
+    if (b.done === st) { c.geparkt = false; return 99; } const d = st.d - c.d; if (d < -1.5) { b.done = st; return 99; } if (d < 11) c.geparkt = true;   // 5.1: fährt an den Bordstein
     if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
     b.t = (b.t || 0) + dt; const close = b.t > 6 && (!b.pend || b.t > 20) || b.closing; if (close) b.closing = true;
     b.door = Math.max(0, Math.min(1, b.door + (close ? -dt : dt) * 1.3)); b.at = !close && b.door > 0.95 ? st : null;
@@ -65,7 +65,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   const busAt = (st) => buses.find((c) => c.bus.at === st && c.bus.t < 15);
   function* rider(p, st) {
     let h = pick(st.homes); yield* wait(p, rnd(0, 26));
-    for (;;) {
+    for (;;) { while (X.spaet() > 1 && Math.random() < 0.8) { p.hid = true; yield* wait(p, 9); }   // nachts fährt kaum noch jemand
       yield* out(p, h); yield* ring(p, 12.5, st.s);
       const n = st.wait.findIndex((q) => !q.by), w = st.wait[Math.max(0, n)]; w.by = p; yield* go(p, w.x, w.z); let bus;
       while (!(bus = busAt(st)) || bus.bus.free.length === 0) { const dt = yield; p.v = 0; turn(p, st.yaw + p.lat - 0.4, dt, 3); idle(p, dt); }
@@ -117,10 +117,10 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function* kunde(p, P) {   // Postkunde aus der Nachbarschaft
     yield* wait(p, rnd(0, 25));
     for (;;) {
-      const h = pick(P.homes); if (Math.random() < 0.6) p.carry = 'p_paket'; yield* out(p, h); yield* ring(p, P.o, P.s); yield* path(p, P.way);
+      while (X.zu('b_post')) { p.hid = true; yield* wait(p, 6); } const h = pick(P.homes); p.drin = true; if (Math.random() < 0.6) p.carry = 'p_paket'; yield* out(p, h); yield* ring(p, P.o, P.s); yield* path(p, P.way);
       const i = P.spots.findIndex((q) => !q.by), s = P.spots[Math.max(0, i)]; s.by = p; yield* path(p, s.pts); let t = rnd(7, 13); p.v = 0;
       while (t > 0) { const dt = yield; t -= dt; turn(p, roomYaw('b_post', Math.PI), dt); if (t < 5) p.carry = null; p.pose = Math.sin(p.t * 1.1) > 0.2 && !p.carry ? 'talk' : null; }
-      p.pose = null; s.by = null; yield* path(p, s.pts.slice(0, -1).reverse()); yield* path(p, P.way.slice().reverse()); yield* ring(p, P.o, h.s); yield* inn(p, h); p.carry = null; yield* wait(p, rnd(10, 45));
+      p.pose = null; s.by = null; yield* path(p, s.pts.slice(0, -1).reverse()); yield* path(p, P.way.slice().reverse()); p.drin = false; yield* ring(p, P.o, h.s); yield* inn(p, h); p.carry = null; yield* wait(p, rnd(10, 45));
     }
   }
   function* bewohner(p) {
@@ -134,7 +134,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   // ---------- Restaurants: hinein, bestellen, am Tisch essen oder mitnehmen; der Müll landet im Eimer – oder auf der Straße ----------
   const GK = {   // Plätze in Hauskoordinaten: Theke, Bedienung, Stühle (x, Blickrichtung), Tische, Eimer
     b_burger: { th: [[-0.7, -4.35], [2.8, -4.35]], bed: [[-0.7, -6.5], [1.6, -6.6], [2.8, -6.5]], kochen: [0.4, -6.75], tisch: [0.25, 3.25], z: -2.25, eimer: [-4.1, -4.4], gang: -3.55, ware: 'p_burger' },
-    b_fries: { th: [[-0.7, -4.35], [2.8, -4.35]], bed: [[-0.7, -6.5], [1.6, -6.6], [2.8, -6.5]], kochen: [0.4, -6.75], tisch: [0.25, 3.25], z: -2.25, eimer: [-4.1, -4.4], gang: -3.55, ware: 'p_pommes' },
+    b_fries: { doener: true, th: [[-0.7, -4.35], [2.8, -4.35]], bed: [[-0.7, -6.5], [1.6, -6.6], [2.8, -6.5]], kochen: [0.4, -6.75], tisch: [0.25, 3.25], z: -2.25, eimer: [-4.1, -4.4], gang: -3.55, ware: 'p_doener' },
     b_cafe: { th: [[-0.4, -4.35], [1.3, -4.35]], bed: [[-0.4, -6.6], [1.2, -6.6], [-2.6, -6.6]], kochen: [0.1, -6.6], tisch: [-3.25, 0.5], z: -2.25, eimer: [4.1, -5.2], gang: -3.55, ware: 'p_becher' },
     b_drug: { th: [[1.3, -4.1]], bed: [[1.3, -6.2], [3, -6.4], [-0.8, -6.4]], kochen: [0.6, -6.9], tisch: [], z: 0, eimer: null, gang: -3.6, ware: 'p_paket' } };
   const wurf = (p, k, spread = 0.35) => { if (muell.length > 45) muell.shift(); muell.push({ x: p.x + Math.sin(p.yaw + 1.2) * 0.5 + rnd(-spread, spread) * 0.4, z: p.z + Math.cos(p.yaw + 1.2) * 0.5 + rnd(-spread, spread) * 0.4, k, r: rnd(0, 6.28), t: 0, y: CITY.net.road(p.x, p.z) ? 0.02 : 0.11 }); X.saveMuell(muell.map((m) => [+m.x.toFixed(2), +m.z.toFixed(2), m.k, +m.r.toFixed(2), m.y])); };
@@ -148,22 +148,23 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function* esser(p, g) {
     const C = GK[g.k], r = CITY.rooms[g.k], L = (x, z) => world(r, x, z), dx = r.dx, wait0 = g.k === 'b_drug' ? 3 : 0; yield* wait(p, rnd(0, 40)); let h = pick(g.homes);
     for (;;) {
-      yield* out(p, h); yield* ring(p, 12.5, g.s); yield* path(p, [...g.way, L(dx, -1.3), L(dx, C.gang)]);
+      while (X.zu(g.k) || (X.spaet() && Math.random() < 0.5)) { p.hid = true; yield* wait(p, rnd(6, 14)); }   // geschlossen, abends gehen weniger essen
+      yield* out(p, h); yield* ring(p, 12.5, g.s); p.drin = g; yield* path(p, [...g.way, L(dx, -1.3), L(dx, C.gang)]);
       const t = C.th.map((q, i) => i).sort(() => Math.random() - 0.5).find((i) => !g.th[i]), i = t === undefined ? 0 : t; while (g.th[i] && g.th[i] !== p) { p.v = 0; const dt = yield; idle(p, dt); } calm(p); g.th[i] = p; const T0 = C.th[i];
       yield* path(p, [L(T0[0], C.gang), L(T0[0], T0[1])]); let q = rnd(3.5, 6) + wait0; p.v = 0; while (q > 0) { const dt = yield; q -= dt; turn(p, r.yaw + Math.PI, dt); p.pose = Math.sin(p.t * 1.7) > 0 ? 'talk' : null; } p.pose = null; g.order = { p, t: 0 };   // bestellen
       q = rnd(2.5, 4); while (q > 0) { q -= yield; } g.order = null; const seats = C.tisch.flatMap((x, n) => [-1, 1].map((sg) => ({ id: n * 2 + (sg > 0 ? 1 : 0), x: x + sg, tx: x, sg }))).filter((s) => !g.seat[s.id]), hier = seats.length && Math.random() < 0.62;
       if (hier) {
-        const s = pick(seats); g.seat[s.id] = p; p.carry = 'p_tablett'; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(s.x, C.gang), L(s.x, C.z)]); p.carry = null; const [tx, tz] = L(s.tx + s.sg * 0.22, C.z), tab = { x: tx, z: tz, y: 1.26, r: r.yaw + (s.sg > 0 ? Math.PI / 2 : -Math.PI / 2), leer: false }; if (g.k !== 'b_cafe') tabletts.push(tab);
-        yield* wait(p, 0.5, r.yaw - s.sg * Math.PI / 2); p.yaw = r.yaw - s.sg * Math.PI / 2; p.seatY = 0.06; p.pose = 'sit'; yield* wait(p, 1); stat.essen++; const D = rnd(16, 28); let e = D; p.speise = C.ware === 'p_becher' ? 'p_becher' : pick(['p_burger', C.ware === 'p_pommes' ? 'p_pommes_stk' : 'p_burger']);
-        while (e > 0) { const dt = yield; e -= dt; const m = Math.floor(e / 5) % 3; p.sub = m === 1 ? 'talk' : 'essen'; if (e < D * 0.4) tab.leer = true; const o = g.seat[s.id ^ 1]; p.look += ((o && o.pose === 'sit' ? 0 : Math.sin(p.t * 0.5) * 0.4) - p.look) * Math.min(1, dt * 3); }
+        const s = pick(seats); g.seat[s.id] = p; p.carry = C.doener ? 'p_tablett_d' : 'p_tablett'; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(s.x, C.gang), L(s.x, C.z)]); p.carry = null; const [tx, tz] = L(s.tx + s.sg * 0.22, C.z), tab = { x: tx, z: tz, y: 1.26, k: C.doener ? 'p_tablett_d' : 'p_tablett', r: r.yaw + (s.sg > 0 ? Math.PI / 2 : -Math.PI / 2), leer: false }; if (g.k !== 'b_cafe') tabletts.push(tab);
+        yield* wait(p, 0.5, r.yaw - s.sg * Math.PI / 2); p.yaw = r.yaw - s.sg * Math.PI / 2; p.seatY = 0.06; p.pose = 'sit'; yield* wait(p, 1); stat.essen++; const D = rnd(16, 28); let e = D; p.speise = C.ware; p.rest = 1;
+        while (e > 0) { const dt = yield; e -= dt; const m = Math.floor(e / 7.2) % 3; p.rest = Math.max(0, e / D); p.sub = m === 1 ? 'talk' : 'essen'; if (g.k === 'b_burger' && m === 2) p.speise = 'p_pommes_stk'; else p.speise = C.ware; if (e < D * 0.4) tab.leer = true; const o = g.seat[s.id ^ 1]; p.look += ((o && o.pose === 'sit' ? 0 : Math.sin(p.t * 0.5) * 0.4) - p.look) * Math.min(1, dt * 3); }
         p.sub = null; p.speise = null; p.look = 0; p.pose = null; yield* wait(p, 0.95); p.seatY = 0; tabletts = tabletts.filter((v) => v !== tab); if (g.k !== 'b_cafe') p.carry = 'p_tablett2'; yield* path(p, [L(s.x, C.gang)]); g.seat[s.id] = null;
         if (C.eimer) { yield* path(p, [L(C.eimer[0], C.gang), L(C.eimer[0], C.eimer[1] + 0.5)]); p.pose = 'griff2'; yield* wait(p, 0.7); p.pose = null; p.carry = null; } p.carry = null; yield* path(p, [L(dx, C.gang)]);
-      } else if (g.k !== 'b_drug') { stat.mit++; if (C.ware === 'p_pommes') { p.imbiss = true; p.rest = 1; } else p.speise = C.ware; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(dx, C.gang)]); } else { p.carry = 'p_paket'; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(dx, C.gang)]); }
-      yield* path(p, [L(dx, -1.3), ...g.way.slice().reverse()]);
+      } else if (g.k !== 'b_drug') { stat.mit++; p.rest = 1; if (g.k === 'b_burger' && Math.random() < 0.4) p.imbiss = true; else p.speise = C.ware; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(dx, C.gang)]); } else { p.carry = 'p_paket'; g.th[i] = null; yield* path(p, [L(T0[0], C.gang), L(dx, C.gang)]); }
+      yield* path(p, [L(dx, -1.3), ...g.way.slice().reverse()]); p.drin = null;
       if (p.imbiss || p.speise) {   // im Gehen essen
         const L0 = ringLen(12.5); let e = rnd(14, 24), D = e, s = ringS(12.5, p.x, p.z), dir = Math.random() < 0.5 ? -1 : 1; p.sub = 'essen'; let n = 0;
         while (e > 0) { s = (s + dir * 1.2 + L0) % L0; const [x, z] = ringPos(12.5, s); if (CITY.net.road(x, z) || !gleicheSeite({ x, z }, { x: p.x, z: p.z }) || n++ > 40) { dir *= -1; s = (s + dir * 2.4 + L0) % L0; const t0 = p.t; yield* wait(p, 1.5); e -= p.t - t0; continue; } const t0 = p.t; yield* go(p, x, z, 0.95); e -= p.t - t0; p.rest = Math.max(0, e / D); }
-        yield* entsorgen(p, g.k === 'b_cafe' ? 'm_becher' : pick(g.k === 'b_fries' ? ['m_tuete', 'm_tuete', 'm_papier'] : ['m_schachtel', 'm_papier']));
+        yield* entsorgen(p, g.k === 'b_cafe' ? 'm_becher' : g.k === 'b_fries' ? pick(['m_alu', 'm_alu', 'm_papier']) : p.imbiss ? 'm_tuete' : pick(['m_schachtel', 'm_papier']));
       }
       h = pick(g.homes); yield* ring(p, 12.5, h.s); yield* inn(p, h); p.carry = null; yield* wait(p, rnd(12, 50));
     }
@@ -171,6 +172,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function* bedienung(p, g) {   // nimmt Bestellungen an, bereitet zu, reicht über die Theke
     const C = GK[g.k], r = CITY.rooms[g.k]; [p.x, p.z] = world(r, C.bed[0][0], C.bed[0][1]); p.hid = false; p.room = g.k;
     for (;;) {
+      if (X.zu(g.k) && !acts.some((q) => q.drin === g && !q.hid)) { p.hid = true; p.pose = null; yield* wait(p, 3); continue; } p.hid = false;   // Feierabend
       const i = g.th.findIndex((q) => q && Math.hypot(q.x - world(r, ...C.th[g.th.indexOf(q)])[0], q.z - world(r, ...C.th[g.th.indexOf(q)])[1]) < 0.6);
       if (i >= 0) { const q = world(r, C.th[i][0], C.bed[0][1]); yield* go(p, q[0], q[1], 1.5); let t = 1.2; while (t > 0 && !g.order) { t -= yield; } p.pose = 'talk'; yield* wait(p, 1.4, r.yaw); p.pose = null; if (g.order) { const k = world(r, ...C.kochen); yield* go(p, k[0], k[1], 1.6); p.pose = 'hammer0'; yield* wait(p, 1.6, r.yaw + Math.PI); p.pose = null; yield* go(p, q[0], q[1], 1.6); p.pose = 'griff2'; yield* wait(p, 0.6, r.yaw); p.pose = null; } }
       else { const b = pick(C.bed), q = world(r, b[0], b[1]); yield* go(p, q[0], q[1], 1); p.pose = Math.random() < 0.5 ? 'hammer0' : null; yield* wait(p, rnd(2, 4), r.yaw + (p.pose ? Math.PI : 0)); p.pose = null; }
@@ -193,8 +195,8 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function postHook(c, dt) {
     const v = c.post; v.cd -= dt; if (c.T) return 99;
     if (v.e !== c.e) { v.e = c.e; v.t = null; if (v.cd <= 0 && CITY.drops.length) { const l = CITY.drops.filter((q) => q.e === c.e && q.d > c.d + 9 && !CITY.stops.some((s) => s.e === c.e && Math.abs(s.d - q.d) < 11)); if (l.length) v.t = pick(l); } }
-    if (!v.t) return 99; const d = v.t.d - c.d; if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
-    if (!v.busy) { v.busy = true; c.hl0 = c.hl0 || c.hl; c.hl = c.hl0 + 1.6; const t = v.t, look = post(), L = c.hl0, tz = L - 1.05, W2 = CITY.idx[c.k].b[3] + 0.55; actor({ ...look, hat: 'p_muetze_post', hair: null, role: 'bote', sp: 1.9, lade: true }, function* (p) {
+    if (!v.t) { c.geparkt = false; return 99; } const d = v.t.d - c.d; if (d < 9) c.geparkt = true; c.sperr = !!(v.p && v.p.lade && !v.p.dead); if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
+    if (!v.busy) { v.busy = true; c.hl0 = c.hl0 || c.hl; c.hl = c.hl0 + 1.6; const t = v.t, look = post(), L = c.hl0, tz = L - 1.05, W2 = CITY.idx[c.k].b[3] + 0.55; v.p = actor({ ...look, hat: 'p_muetze_post', hair: null, role: 'bote', sp: 1.9, lade: true }, function* (p) {
       const at = (x, z) => world(c, x, z), door = function* (k, z, s = 0.6) { const a = v[k] || 0; let q = 0; while (q < s) { q += yield; v[k] = a + (z - a) * Math.min(1, q / s); } };
       p.hid = true; [p.x, p.z] = at(0.5, tz); yield* wait(p, 0.4); yield* door('tv', 1); v.out = true; p.hid = false; p.yaw = c.yaw + Math.PI / 2; p.gy = 0.5; yield* path(p, [at(W2 + 0.15, tz)], 1.2);   // aussteigen
       yield* path(p, [at(W2 + 0.25, tz - 1.25)]); p.pose = 'griff'; yield* wait(p, 0.25, c.yaw); yield* door('tv', 0, 0.45); p.pose = null;
@@ -216,7 +218,14 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   }
   const korb = (team) => [G.c[0] + (team ? -7.2 : 7.2), 2.95, G.c[1]];
   function spiel(dt) {
-    if (!players.length || !ball) return; const c = G.c, h = G.h; G.t += dt; const K = korb(G.team);
+    if (!players.length || !ball) return;
+    const frei = !X.spaet() ; if (!frei && G.st !== 'pause') { G.st = 'pause'; G.h = null; X.say(pick(players), pick(T.schluss), 1, 2.6); for (const p of players) { p.weg = 0; p.pose = null; } }   // 5.1: wird es Abend, ist Schluss
+    if (G.st === 'pause') {
+      const tor = [G.c[0] + (G.c[0] > 0 ? -1 : 1) * 8.2, G.c[1]], raus = [G.c[0] + (G.c[0] > 0 ? -1 : 1) * 16, G.c[1]]; ball.weg = true; let da = 0;
+      players.forEach((p, i) => { const q = frei ? (p.weg > 1 ? [tor[0], tor[1] + (i - 1.5) * 0.9] : null) : p.weg === 0 ? [tor[0], tor[1]] : p.weg === 1 ? raus : null; if (!q) { p.v = 0; if (!frei) p.hid = true; else { p.hid = false; da++; } return; } if (frei && p.hid) { p.hid = false; [p.x, p.z] = [raus[0] + i * 0.9 * (G.c[0] > 0 ? -1 : 1), raus[1]]; } const dx = q[0] - p.x, dz = q[1] - p.z, d = Math.hypot(dx, dz), v = 1.5 - i * 0.12; p.v = v; turn(p, Math.atan2(dx, dz), dt); if (d < 0.3) { p.weg += frei ? -2 : 1; if (p.weg < 0) p.weg = 0; } else { p.x += dx / d * v * dt; p.z += dz / d * v * dt; } });
+      if (frei && da === 4) { G.st = 'los'; ball.weg = false; ball.x = G.c[0]; ball.z = G.c[1]; ball.y = 0.3; } return;
+    }
+    const c = G.c, h = G.h; G.t += dt; const K = korb(G.team);
     for (const p of players) {   // Laufen: freie Plätze suchen, Gegner decken
       p.tt -= dt; if (p === h && (G.st === 'wurf' || G.st === 'ziel')) { p.v = 0; turn(p, Math.atan2(K[0] - p.x, K[2] - p.z), dt, 12); continue; }
       if (p.tt <= 0) {
@@ -227,15 +236,15 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       }
       let dx = p.tx - p.x, dz = p.tz - p.z; const d = Math.hypot(dx, dz), v = d < 0.25 ? 0 : p.sp * Math.min(1, d); p.v += (v - p.v) * Math.min(1, dt * 7);
       if (d > 0.05) { p.x += dx / d * p.v * dt; p.z += dz / d * p.v * dt; }
-      for (const q of players) if (q !== p) { dx = p.x - q.x; dz = p.z - q.z; const e = Math.hypot(dx, dz) || 1; if (e < 0.9) { p.x += dx / e * (0.9 - e) * 0.5; p.z += dz / e * (0.9 - e) * 0.5; } }
+      for (const q of players) if (q !== p) { dx = p.x - q.x; dz = p.z - q.z; const e = Math.hypot(dx, dz) || 1; if (e < 1.35) { p.x += dx / e * (1.35 - e) * 0.5; p.z += dz / e * (1.35 - e) * 0.5; } }
       p.x = Math.max(c[0] - 6.7, Math.min(c[0] + 6.7, p.x)); p.z = Math.max(c[1] - 4.3, Math.min(c[1] + 4.3, p.z));
       turn(p, p.v > 0.8 ? Math.atan2(p.tx - p.x, p.tz - p.z) : Math.atan2(ball.x - p.x, ball.z - p.z), dt, 7); if (p.jub > 0) p.jub -= dt;
       p.pose = p.jub > 0 ? 'cheer' : p === h && G.st === 'drib' ? 'dribbel' : h && G.st !== 'frei' && p.team !== G.team && Math.hypot(p.x - h.x, p.z - h.z) < 1.8 ? 'abwehr' : null;
     }
-    const hand = (p) => [p.x + Math.sin(p.yaw) * 0.45 + Math.cos(p.yaw) * 0.42, p.z + Math.cos(p.yaw) * 0.45 - Math.sin(p.yaw) * 0.42];
+    const hand = (p) => [p.x + Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.58, p.z + Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.58];   // neben dem Körper, nie durchs Bein
     if (G.st === 'los') { G.h = pick(players); G.team = G.h.team; G.st = 'drib'; G.t = 0; G.end = rnd(2.2, 4.5); }
     else if (G.st === 'drib') {
-      const [x, z] = hand(h), q = Math.abs(Math.cos(p2(R.time * 1.55))); ball.x += (x - ball.x) * Math.min(1, dt * 14); ball.z += (z - ball.z) * Math.min(1, dt * 14); ball.y = 0.3 + q * 0.62; h.drib = q;
+      const [x, z] = hand(h), q = Math.abs(Math.cos(p2(R.time * 1.55))); ball.x += (x - ball.x) * Math.min(1, dt * 24); ball.z += (z - ball.z) * Math.min(1, dt * 24); ball.y = 0.3 + q * 0.62; h.drib = q;
       if (G.t > G.end) { const near = Math.hypot(K[0] - h.x, K[2] - h.z); if (near < 6.2 && Math.random() < 0.62) { G.st = 'ziel'; G.t = 0; h.pose = 'zielen'; } else { G.to = players.find((q2) => q2.team === h.team && q2 !== h); G.st = 'pass'; G.from = [ball.x, 1.3, ball.z]; G.dur = Math.max(0.35, Math.hypot(G.to.x - h.x, G.to.z - h.z) / 11); h.pose = 'pass'; G.t = 0; } }
     } else if (G.st === 'pass') { const k = Math.min(1, G.t / G.dur), [x, z] = hand(G.to); ball.x = G.from[0] + (x - G.from[0]) * k; ball.z = G.from[2] + (z - G.from[2]) * k; ball.y = 1.3 + Math.sin(k * Math.PI) * 0.5; if (k >= 1) { G.h = G.to; G.st = 'drib'; G.t = 0; G.end = rnd(1.6, 3.6); } }
     else if (G.st === 'ziel') { h.pose = 'zielen'; ball.x += (h.x + Math.sin(h.yaw) * 0.35 - ball.x) * Math.min(1, dt * 12); ball.z += (h.z + Math.cos(h.yaw) * 0.35 - ball.z) * Math.min(1, dt * 12); ball.y += (2.05 - ball.y) * Math.min(1, dt * 9); if (G.t > 0.75) { G.st = 'wurf'; G.t = 0; G.from = [ball.x, ball.y, ball.z]; G.hit = Math.random() < 0.55; const m = G.hit ? 0 : pick([-1, 1]) * rnd(0.3, 0.42); G.aim = [K[0] - (G.hit ? 0 : Math.sign(K[0] - c[0]) * 0.1), K[1] + 0.1, K[2] + m]; G.dur = 0.65 + Math.hypot(K[0] - h.x, K[2] - h.z) * 0.07; } }
@@ -283,4 +292,4 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   }
   return { werk: { actor, go, path, ring, wait, turn }, build, sim, zug, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
 }
-const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'].map((t) => $t(t)), putz: ['Schon wieder Pommes-Tüten.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'].map((t) => $t(t)), post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'].map((t) => $t(t)), korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'].map((t) => $t(t)) };
+const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'].map((t) => $t(t)), putz: ['Schon wieder Döner-Papier.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'].map((t) => $t(t)), post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'].map((t) => $t(t)), schluss: ['Es wird dunkel. Morgen Revanche!', 'Letzter Korb zählt! … Zu spät.', 'Ich muss heim, Abendessen!'].map((t) => $t(t)), korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'].map((t) => $t(t)) };

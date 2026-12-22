@@ -29,9 +29,9 @@ const T = {
 // Aussehen der Einsatzkräfte (Tint: Oberteil, Hose, Haut, Haare)
 const SK = [[0.96, 0.82, 0.7], [0.86, 0.66, 0.5], [0.66, 0.46, 0.32], [0.42, 0.28, 0.2]], HA = [[0.12, 0.09, 0.07], [0.35, 0.22, 0.12], [0.2, 0.18, 0.18]];
 export const TRUPP = {
-  fin: () => ({ body: 'p_anzug_fin', hair: null, hat: 'p_muetze_fin', acc: ['p_sonne'], bag: false, h: rnd(1.03, 1.09), w: 1.1, tint: [[0.24, 0.3, 0.27], [0.16, 0.19, 0.18], pick(SK), pick(HA)] }),
-  bau: () => ({ body: 'p_torso_broad', hair: null, hat: 'p_helm_swat', acc: ['p_swat'], bag: false, h: rnd(1.03, 1.08), w: 1.12, tint: [[0.17, 0.19, 0.24], [0.13, 0.14, 0.18], pick(SK), pick(HA)] }),
-  pol: () => ({ body: 'p_torso_broad', hair: null, hat: 'p_muetze_pol', acc: ['p_polizei'], bag: false, h: rnd(1, 1.05), w: 1.06, tint: [[0.62, 0.74, 0.88], [0.12, 0.17, 0.3], pick(SK), pick(HA)] }),
+  fin: () => ({ uni: 'fin', body: 'p_anzug_fin', hair: null, hat: 'p_muetze_fin', acc: ['p_sonne'], bag: false, h: rnd(1.03, 1.09), w: 1.1, tint: [[0.24, 0.3, 0.27], [0.16, 0.19, 0.18], pick(SK), pick(HA)] }),
+  bau: () => ({ uni: 'bau', body: 'p_torso_broad', hair: null, hat: 'p_helm_swat', acc: ['p_swat'], bag: false, h: rnd(1.03, 1.08), w: 1.12, tint: [[0.17, 0.19, 0.24], [0.13, 0.14, 0.18], pick(SK), pick(HA)] }),
+  pol: () => ({ uni: 'pol', body: 'p_torso_broad', hair: null, hat: 'p_muetze_pol', acc: ['p_polizei'], bag: false, h: rnd(1, 1.05), w: 1.06, tint: [[0.62, 0.74, 0.88], [0.12, 0.17, 0.3], pick(SK), pick(HA)] }),
 };
 
 export function createSturz(X) {
@@ -228,12 +228,12 @@ export function createSturz(X) {
         if (Math.random() < 0.25) dir *= -1;
       }
     });
-    G.m.push(chef); for (let k = 1; k < n; k++) G.m.push(W.actor({ ...TRUPP[art](), role: 'trupp', trupp: G, sp: 1.3, schild: art === 'bau' && k % 2 === 0 }, function* (p) {   // läuft in der Spur des Anführers
+    G.m.push(chef); for (let k = 1; k < n; k++) G.m.push(W.actor({ ...TRUPP[art](), ...(art === 'fin' ? { body: 'p_torso_broad', hat: 'p_helm_fin', acc: ['p_einsatz'], waffe: 'w_stempel' } : {}), role: 'trupp', trupp: G, sp: 1.3, schild: art === 'bau' && k % 2 === 0 }, function* (p) {   // läuft in der Spur des Anführers
       while (chef.hid) yield; p.x = chef.x; p.z = chef.z; p.hid = false;
-      for (;;) { const dt = yield, q = G.spur[Math.max(0, G.spur.length - 1 - k * 5)] || [chef.x, chef.z], a = (k % 2 ? 1 : -1) * 0.42, gx = q[0] + Math.cos(q[2] || 0) * a, gz = q[1] - Math.sin(q[2] || 0) * a, dx = gx - p.x, dz = gz - p.z, d = Math.hypot(dx, dz), v = d < 0.12 ? 0 : Math.min(4.6, d * 2.4); p.v = v; if (v) { p.x += dx / d * Math.min(d, v * dt); p.z += dz / d * Math.min(d, v * dt); } W.turn(p, v > 0.25 ? Math.atan2(dx, dz) : chef.yaw + (k % 2 ? 0.7 : -0.7), dt, 6); p.pose = v < 0.1 && chef.v < 0.1 ? 'wache' : null; p.look = v < 0.1 ? Math.sin(p.t * 0.9 + k) * 0.7 : 0; }
+      for (;;) { const dt = yield, q = G.spur[Math.max(0, G.spur.length - 1 - k * 5)] || [chef.x, chef.z], a = (k % 2 ? 1 : -1) * 0.42, gx = q[0] + Math.cos(q[2] || 0) * a, gz = q[1] - Math.sin(q[2] || 0) * a, dx = gx - p.x, dz = gz - p.z, d = Math.hypot(dx, dz), v = d < 0.12 ? 0 : Math.min(4.6, d * 2.4); p.v = v; if (v) { p.x += dx / d * Math.min(d, v * dt); p.z += dz / d * Math.min(d, v * dt); } W.turn(p, v > 0.25 ? Math.atan2(dx, dz) : chef.yaw + (k % 2 ? 0.7 : -0.7), dt, 6); p.pose = p.waffe ? 'waffe' : v < 0.1 && chef.v < 0.1 ? 'wache' : null; p.look = v < 0.1 ? Math.sin(p.t * 0.9 + k) * 0.7 : 0; }
     }));
   }
-  const truppSim = (dt) => { const n = nacht(); for (const G of trupps) { const c = G.m[0]; if (c.ruft > 0 && (c.ruft -= dt) <= 0 && c.pose === 'mega') c.pose = null; const l = G.spur[G.spur.length - 1]; if (!l || Math.hypot(l[0] - c.x, l[1] - c.z) > 0.3) { G.spur.push([c.x, c.z, c.yaw]); if (G.spur.length > 40) G.spur.shift(); } G.m.forEach((p, i) => { p.lampe = n && (!p.megafon || !p.pose) && !p.schild && (i > 0 || !p.megafon); }); } };
+  const truppSim = (dt) => { const n = nacht(); for (const G of trupps) { const c = G.m[0]; if (c.ruft > 0 && (c.ruft -= dt) <= 0 && c.pose === 'mega') c.pose = null; const l = G.spur[G.spur.length - 1]; if (!l || Math.hypot(l[0] - c.x, l[1] - c.z) > 0.3) { G.spur.push([c.x, c.z, c.yaw]); if (G.spur.length > 40) G.spur.shift(); } G.m.forEach((p, i) => { p.lampe = n && !p.waffe && (!p.megafon || !p.pose) && !p.schild && (i > 0 || !p.megafon); }); } };
 
   // ---------- Mister X, der Spion ----------
   const amts = () => { const o = CITY.off && CITY.off.fin; return o ? o.pts[o.pts.length - 1] : [0, 0]; };

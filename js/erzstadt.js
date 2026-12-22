@@ -13,7 +13,8 @@ const TX = {
   type: { mega: ['Ist das eine … ATOMBOMBE?!', 'RENNT!'], bh: ['Das saugt ja alles weg!', 'Haltet eure Hüte fest!'], drill: ['Bohrt da einer?', 'Klingt wie beim Zahnarzt.', 'Joel, lauf!', 'Nicht schon wieder der Piekser!', 'Autsch. Armer Joel.'], napalm: ['Wird das warm hier!', 'Wer grillt denn da?'], quake: ['Erdbeben!'], laser: ['Uh, Lichtshow!'], recy: ['Endlich räumt mal einer auf.'], scatter: ['Das werden ja immer mehr!'] },
   out: ['Was war das für ein Krach?', 'Wer war das?!', 'Ich wollte schlafen!'],
   work: ['Helm auf!', 'Fester!', 'Feierabend?', 'Das wird mal ein Haus.', 'Wer hat den Hammer?'],
-  go: { food: ['Erst mal Pommes!', 'Ich hab Hunger.', 'Burger-Zeit!'], bench: ['Kurz hinsetzen.', 'Meine Füße!'], work: ['Ich komm zu spät!', 'Ab zur Arbeit.'], home: ['Endlich nach Hause.', 'Feierabend!'], shop: ['Ich brauch noch Erz.', 'Ob es heute Gold gibt?'], watch: ['Ich geh mal gucken.', 'Heute wird wieder gesprengt!'] },
+  go: { food: ['Erst mal ein Döner!', 'Ich hab Hunger.', 'Burger-Zeit!', 'Einmal mit alles!'], bench: ['Kurz hinsetzen.', 'Meine Füße!'], work: ['Ich komm zu spät!', 'Ab zur Arbeit.'], home: ['Endlich nach Hause.', 'Feierabend!'], shop: ['Ich brauch noch Erz.', 'Ob es heute Gold gibt?'], watch: ['Ich geh mal gucken.', 'Heute wird wieder gesprengt!'] },
+  bett: ['Gähn. Ab ins Bett.', 'Gute Nacht!', 'Morgen ist auch noch ein Tag.', 'Ist das spät geworden!'],
   jog: ['Noch eine Runde!', 'Puh …', 'Nur nicht stehen bleiben.'], dog: ['Wuff!', 'Wau! Wau!'], honk: ['TUUT!', 'HUUP!'],
   mood: {   // Gespräche passend zur Lage
     nacht: [['Schöne Sterne heute.', 'Und niemand sprengt. Fast niemand.'], ['Ich traue mich nachts kaum noch auf die Straße.', 'Die Laternen gehen ja auch nicht alle.'], ['Noch wach?', 'Bei dem Krach? Klar.'], ['Hast du den Mond gesehen?', 'Der ist eckig. Wie alles hier.']],
@@ -87,10 +88,12 @@ export function createLife(X) {
     if (p.role === 'jog' || p.o >= 1000) { p.goal = null; return; }
     if (p.o === INN) {
       p.seenN = (p.seenN || 0) + 1;
-      if (p.seenN < (p.role === 'gaff' ? 6 : 2) + Math.random() * 2) { const L = ringLen(INN); p.goal = { k: 'watch', s: (p.s + (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 22) + L) % L, dur: 7 + Math.random() * 12 }; turn(p); return; }
+      if (!(X.spaet && X.spaet()) && p.seenN < (p.role === 'gaff' ? 6 : 2) + Math.random() * 2) { const L = ringLen(INN); p.goal = { k: 'watch', s: (p.s + (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 22) + L) % L, dur: 7 + Math.random() * 12 }; turn(p); return; }
       p.seenN = 0; cross(p, false); return;
     }
-    let k = p.role === 'work' ? ['site', 'site', 'site', 'food'][p.step++ % 4] : p.role === 'gaff' ? ['watch', 'food', 'watch', 'bench'][p.step++ % 4] : p.role === 'old' ? ['bench', 'food', 'bench', 'home', 'watch'][p.step++ % 5] : ['work', 'food', 'bench', 'shop', 'home', 'watch'][p.step++ % 6];
+    const spaet = X.spaet ? X.spaet() : 0;   // 0 Tag · 1 Abend · 2 Nacht: abends zieht es die Leute nach Hause, nachts schlafen fast alle
+    if (spaet && p.home && !p.home.by && Math.random() < (spaet > 1 ? (p.role === 'gaff' ? 0.5 : 0.94) : 0.4)) { p.goal = { k: 'home', s: p.home.s, pts: p.home.pts, yaw: p.home.yaw, dur: X.bisMorgen() + Math.random() * 60 }; p.nachtruhe = true; turn(p); if (Math.random() < 0.3) say(p, pick(spaet > 1 ? T.bett : T.go.home)); return; }
+    p.nachtruhe = false; let k = p.role === 'work' ? ['site', 'site', 'site', 'food'][p.step++ % 4] : p.role === 'gaff' ? ['watch', 'food', 'watch', 'bench'][p.step++ % 4] : p.role === 'old' ? ['bench', 'food', 'bench', 'home', 'watch'][p.step++ % 5] : ['work', 'food', 'bench', 'shop', 'home', 'watch'][p.step++ % 6]; if (k === 'food' && X.essenZu && X.essenZu()) k = 'home'; if (spaet > 1 && (k === 'site' || k === 'work' || k === 'bench')) k = 'home';
     if (k === 'watch') { cross(p, true); }
     else {
       const q = k === 'home' ? (p.home && !p.home.by ? p.home : null) : k === 'shop' ? (P.shop || []).filter((v) => !v.by)[0] || null : near(P[k] || [], p, k === 'site' ? 9 : 5);
@@ -153,6 +156,7 @@ export function createLife(X) {
     p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
   }
   function simPed(p, dt) {
+    if (p.weg) return;
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
     const [W, D] = X.size(); let face = null, tv = 0;
     if (p.pre && (p.pre.t -= dt) <= 0) { react(p, p.pre.k, p.pre.k === 'run' ? 2.2 + Math.random() : 1.9 + Math.random() * 0.6, p.pre.at); p.pre = null; }
@@ -242,8 +246,11 @@ export function createLife(X) {
     stepRoads(CITY.net, CITY.cars, [...CITY.peds, ...CITY.walk, ...acts], dt);
     for (const b of R.bombs) if (!b.seen && !b.sub && b.type !== 'shard' && b.type !== 'mini') { b.seen = 1; if (b.y > CITY.G + 5) incoming(b); }
     ALLE = [...CITY.peds, ...acts, ...CITY.walk].filter((q) => !q.hid && !q.veh && !q.room && !q.plat); for (const p of CITY.peds) simPed(p, dt);
+    if ((nachtT += dt) > 0.9) { nachtT = 0; const n = X.spaet ? X.spaet() : 0; if (n > 1) { const l = CITY.peds.filter((p, i) => i % 6 && !p.nachtruhe && !p.hid), p = l.length && pick(l); if (p && heim(p, X.bisMorgen() + Math.random() * 60)) { p.nachtruhe = true; if (Math.random() < 0.25) say(p, pick(T.bett)); } }
+      for (const p of CITY.peds) if (p.o >= 1000 || p.role === 'jog') { if (n > 1 && !p.weg && !seen(p) && p.t % 3 < 2.2) { p.weg = true; p.hid = true; } else if (n < 2 && p.weg && !seen({ x: p.x, z: p.z })) { p.weg = false; p.hid = false; } } }
     drawBubs(dt);
   }
+  let nachtT = 0;
   const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
   return { heim, react, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
 }
@@ -305,7 +312,7 @@ export function createAmt(Y) {
     const payF = { ask: true, choices: [[$t`${fmtN(f.tax)} Münzen bezahlen`, 'pay'], ...(f.abs ? [] : [[$t('„Kann ich etwas absetzen?“'), 'abs']]), [$t('„Ich bezahle später.“'), 'later']] };
     switch (id) {
       case 'bau_ask': return [s($t('Guten Tag! Klöppel, Bauamt. Uns wurde ein Loch gemeldet. Ein sehr großes Loch.')), s($t`Haben Sie für die Mine „${MINES[b.m].n}“ überhaupt eine Baugenehmigung?`, { ask: true, choices: [[$t('„Klar! Hier, bitte.“'), 'bluff'], [$t('„Nein. Ich hätte gern eine.“'), 'nein'], [$t('„Das ist kein Bau. Das ist ein Loch.“'), 'loch']] })];
-      case 'bau_bluff': return [s($t('Das ist die Speisekarte vom Pommes-Laden.')), s($t`Formular 47-B kostet ${fmtN(b.fee)} Münzen. Damit dürfen Sie hier für immer graben. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
+      case 'bau_bluff': return [s($t('Das ist die Speisekarte vom Döner-Laden.')), s($t`Formular 47-B kostet ${fmtN(b.fee)} Münzen. Damit dürfen Sie hier für immer graben. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
       case 'bau_nein': return [s($t('Oh. Das sagt sonst nie jemand. Ich bin ganz gerührt.')), s($t`Formular 47-B, ${fmtN(b.fee)} Münzen, gilt für immer. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
       case 'bau_loch': return [s($t('Ein Loch ist ein Hochhaus nach unten. Paragraf 7, Absatz Tief.')), s($t`Also: Formular 47-B für ${fmtN(b.fee)} Münzen. Gilt für immer, und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
       case 'bau_ok': return [s($t('Stempel hier, Stempel da, Stempel auf der Hand … fertig! Weitersprengen.')), n($t`Baugenehmigung für „${MINES[L.m].n}“ erhalten: Erz bringt hier ab jetzt 5 % mehr.`)];

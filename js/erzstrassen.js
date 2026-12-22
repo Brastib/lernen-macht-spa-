@@ -76,24 +76,28 @@ export function stepRoads(N, cars, people, dt) {
   for (const c of cars) {
     let free = 99; const e = c.e;   // freie Strecke bis zum nächsten Hindernis (Stoßstange bis Haltepunkt)
     if (!c.T) {
-      const i = e.cars.indexOf(c), f = i > 0 ? e.cars[i - 1] : null; if (f) free = f.d - c.d - f.hl - c.hl - 1.6;
+      const i = e.cars.indexOf(c); let j = i - 1; c.vorbei = false;   // 5.1: an einem Auto, das rechts rangefahren ist, geht es langsam vorbei
+      if (!e.outer && c.hl < 3.6 && !c.geparkt && !N.alarm) { for (; j >= 0; j--) { const q = e.cars[j], r = j > 0 ? e.cars[j - 1] : null; if (!q.geparkt || q.v > 0.05 || q.hl0 > 3.6 || q.sperr || c.folgt === q || (q.sei || 0) < 0.7) break; const hinten = q.d + q.hl + 2 * c.hl + 2; if (hinten > e.L - 1 || (r && r.d - r.hl < hinten + 1) || (e.zeb && e.zeb.d > q.d - 3 && e.zeb.d < hinten + 2)) break; if (q.d - c.d < q.hl + c.hl + 7) c.vorbei = true; }
+        for (const q of e.cars) if (q !== c && q.geparkt && q.v < 0.05 && Math.abs(q.d - c.d) < q.hl + c.hl + 0.8) c.vorbei = true; }
+      const f = j >= 0 ? e.cars[j] : null; if (f) free = f.d - c.d - f.hl - c.hl - 1.6;
       if (e.zeb) { const d = e.zeb.d - c.d; if (e.zeb.z.people && d > c.hl + 2.1) free = Math.min(free, d - c.hl - 2.4); }
       const end = e.L - c.d - c.hl - 0.3, n = e.b, T = n.turns[e.id + '>' + c.next.id];   // Haltelinie vor der Kreuzung
       if (!f && end < 9 && !c.ok) {
         const ph = n.lit ? N.phase(n, e.dx ? 'x' : 'z') : null, zb = n.lit ? N.zebras.filter((q) => q.n === n && ((q.dx === c.next.dx && q.dz === c.next.dz) || (q.dx === -e.dx && q.dz === -e.dz))) : [];
         const room = !c.next.cars.length || c.next.cars[c.next.cars.length - 1].d > c.next.cars[c.next.cars.length - 1].hl + 2 * c.hl + 0.6, inc = n.res.filter((r) => r.T.eo === c.next).length;
-        if (!N.alarm && !(N.zu && N.zu.has(c.next)) && (!ph || (ph.c === 'g' && ph.left > 1.5)) && room && !inc && !zb.some((q) => q.people) && !n.res.some((r) => r.T.no.has(T.id))) { c.ok = true; n.res.push({ c, T }); }
+        const rot = ph && ph.c !== 'g' && c.rot;
+        if (!N.alarm && !(N.zu && N.zu.has(c.next)) && (!ph || rot || (ph.c === 'g' && ph.left > 1.5)) && room && !inc && !zb.some((q) => q.people) && !n.res.some((r) => r.T.no.has(T.id))) { c.ok = true; n.res.push({ c, T }); if (rot) { c.beiRot = (c.beiRot || 0) + 1; if (!c.blau) c.rot = false; c.durch = true; } }
       }
-      if (c.ok && (N.alarm || n.lit && N.phase(n, e.dx ? 'x' : 'z').c !== 'g') && end > c.v * c.v / 14 + 0.15) { c.ok = false; n.res = n.res.filter((r) => r.c !== c); }   // 3.9: Ampel springt um und der Bremsweg reicht noch → anhalten (vorher galt die alte Freigabe weiter)
+      if (c.ok && !c.durch && (N.alarm || n.lit && N.phase(n, e.dx ? 'x' : 'z').c !== 'g') && end > c.v * c.v / 14 + 0.15) { c.ok = false; n.res = n.res.filter((r) => r.c !== c); }   // 3.9: Ampel springt um und der Bremsweg reicht noch → anhalten (vorher galt die alte Freigabe weiter)
       if (!c.ok) free = Math.min(free, end);
     } else { const l = c.T.eo.cars[c.T.eo.cars.length - 1]; if (l) free = c.T.L - c.td + l.d - l.hl - c.hl - 1.6; }
     if (c.hook) free = Math.min(free, c.hook(c, dt));   // Haltestellen und Lieferungen
     if (c.brk > 0) { c.brk -= dt; free = 0; }
-    c.sei = (c.sei || 0) + ((N.alarm ? (e.outer ? 0.8 : c.hl > 4 ? 0.6 : 0.85) : 0) - (c.sei || 0)) * Math.min(1, dt * 1.4);   // Einsatz: alle fahren rechts ran
-    const lim = N.alarm && !c.T ? (N.at < 2.4 || c.d < c.hl + 1 ? 2.6 : 0) : c.T && !c.T.st ? 4.2 : c.ok && !n0(c) ? 5 : c.vmax, tgt = free <= 0.05 ? 0 : Math.min(lim, Math.sqrt(2 * 7 * free));
+    const sei0 = c.sei || 0; c.sei = sei0 + ((N.alarm ? (e.outer ? 0.8 : c.hl > 4 ? 0.6 : 0.85) : c.geparkt && !c.T ? (e.outer ? 0.45 : c.hl > 4 ? 0.6 : 0.92) : c.vorbei && !c.T ? -1.05 : 0) - sei0) * Math.min(1, dt * (N.alarm ? 1.4 : Math.min(2.6, 0.3 + c.v))); c.dsei = c.sei - sei0;   // Einsatz: alle fahren rechts ran
+    const lim = N.alarm && !c.T ? (N.at < 2.4 || c.d < c.hl + 1 ? 2.6 : 0) : c.T && !c.T.st ? 4.2 : c.ok && !n0(c) ? 5 : c.vorbei ? 3.6 : c.vmax * (c.eile > 0 ? 1.75 : c.blau ? 1.5 : 1), tgt = free <= 0.05 ? 0 : Math.min(lim, Math.sqrt(2 * 7 * free));
     c.v = tgt < c.v ? Math.max(tgt, c.v - dt * 16) : Math.min(tgt, c.v + dt * 4); let st = Math.min(c.v * dt, Math.max(0, free));
     if (!c.T) { c.d += st; if (c.d >= e.L) { c.T = e.b.turns[e.id + '>' + c.next.id]; c.td = c.d - e.L; e.cars.splice(e.cars.indexOf(c), 1); } }
-    else { c.td += st; if (c.td >= c.T.L) { const T = c.T; c.e = T.eo; c.d = c.td - T.L; c.T = null; c.ok = false; c.lv = { n: T.n, r: 1 }; T.eo.cars.push(c); choose(c); } }
+    else { c.td += st; if (c.td >= c.T.L) { const T = c.T; c.e = T.eo; c.d = c.td - T.L; c.T = null; c.ok = false; c.durch = false; c.lv = { n: T.n, r: 1 }; T.eo.cars.push(c); choose(c); } }
     if (c.lv && !c.T && c.d > c.hl + 0.1) { const k = c.lv.n; k.res = k.res.filter((r) => r.c !== c); c.lv = null; }
     place(c);
   }
@@ -105,5 +109,5 @@ function along(c, o) {   // Punkt auf der Fahrspur, o Blöcke vor/hinter der Wag
   if (c.d + o > c.e.L && c.next) { const T = c.e.b.turns[c.e.id + '>' + c.next.id]; return along({ T, td: c.d + o - c.e.L }, 0); }
   return c.e.pos(c.d + o);
 }
-function place(c) { if (c.T) c.from = c.T; const q = c.hl > 4 ? 3 : 1.4, a = along(c, q), b = along(c, -q); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); if (c.sei) { c.x -= Math.cos(c.yaw) * c.sei; c.z += Math.sin(c.yaw) * c.sei; } }
+function place(c) { if (c.T) c.from = c.T; const q = c.hl > 4 ? 3 : 1.4, a = along(c, q), b = along(c, -q); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); if (c.sei) { c.x -= Math.cos(c.yaw) * c.sei; c.z += Math.sin(c.yaw) * c.sei; const w = Math.max(-0.3, Math.min(0.3, (c.dsei || 0) / Math.max(0.02, (c.v || 0) * 0.033) * 0.8)); c.gier = (c.gier || 0) + (w - (c.gier || 0)) * 0.15; c.yaw -= c.gier; } }
 export const roadGeo = { HALF, HALFO, BOX, BOXO, ZEB };
