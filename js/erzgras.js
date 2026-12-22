@@ -1,11 +1,11 @@
 // Erzbomber – Grasbüschel (ab 4.0): ein Zeichenaufruf, Halme entstehen im Shader aus der Eckennummer. Wind und Ausweichen rechnet die Grafikkarte.
 export const grasProg = (gl, prog, sh) => prog(gl, `#version 300 es
-layout(location=0) in vec4 aB; layout(location=1) in vec4 aF; uniform mat4 uVP; uniform float uTime; uniform vec2 uP[12]; out vec3 vC; out vec3 vW;
-void main(){ int b=gl_VertexID/3, k=gl_VertexID%3; float r=aB.w*6.283+float(b)*2.4, q=fract(aB.w*17.+float(b)*.37), h=aF.w*(.6+.6*q); vec2 d=vec2(cos(r),sin(r));
+layout(location=0) in vec4 aB; layout(location=1) in vec4 aF; uniform mat4 uVP; uniform float uTime; uniform vec2 uP[12]; uniform sampler2D uGh; uniform vec4 uGr; out vec3 vC; out vec3 vW;
+void main(){ int b=gl_VertexID/3, k=gl_VertexID%3; float r=aB.w*6.283+float(b)*2.4, q=fract(aB.w*17.+float(b)*.37), gh=textureLod(uGh,(aB.xz-uGr.xy)*uGr.zw,0.).r, h=aF.w*(.6+.6*q)*(.22+1.35*gh); vec2 d=vec2(cos(r),sin(r));
  vec3 p=vec3(aB.x,aB.y,aB.z)+vec3(d.x,0.,d.y)*(.05+.13*q); float y=k==2?1.:0.; p.xz+=vec2(-d.y,d.x)*(k==0?-.05:k==1?.05:0.); p.y+=y*h;
  float bo=max(0.,sin(uTime*.23+aB.x*.02))*.8+.2, w=(sin(uTime*1.9+aB.x*.35+aB.z*.22)+.4*sin(uTime*4.1+aB.w*30.))*.09*bo; p.x+=y*(w+d.x*.1); p.z+=y*(w*.6+d.y*.1);
  for(int i=0;i<12;i++){ vec2 v=aB.xz-uP[i]; float l=length(v); if(l<1.1) { float f=(1.1-l)/1.1; p.xz+=y*v/max(l,.05)*f*.42; p.y-=y*h*f*.55; } }
- vC=aF.rgb*(.86+.3*y); vW=p; gl_Position=uVP*vec4(p,1.); }`, `#version 300 es
+ vC=aF.rgb*(.86+.3*y)*mix(vec3(1.16,1.12,1.),vec3(1.),gh); vW=p; gl_Position=uVP*vec4(p,1.); }`, `#version 300 es
 precision highp float; in vec3 vC; in vec3 vW; ${sh}
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ vec3 l=uNi>0.?texture(uLm,(vW.xz-uLr.xy)*uLr.z).rgb*2.*uNi:vec3(0.); vec3 c=grade(vC,lightOf(.8,uSt>.01?shadowAt(vW+vec3(0.,.1,0.)):0.,.62))+vC*l; float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(c,uFog,f*f*.92),1.); }`);
