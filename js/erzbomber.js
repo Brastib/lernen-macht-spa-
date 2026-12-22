@@ -11,7 +11,7 @@ import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.
 import { surf, buildRoads, spawnCars, addBus, RD, roadGeo } from './erzstrassen.js';
 import { createBetrieb, ZUG } from './erzbetrieb.js';
 import { grasProg, grasBau } from './erzgras.js';
-import { createSturz } from './erzsturz.js';
+import { createSturz, STURZ0 } from './erzsturz.js';
 import { createAlltag } from './erzalltag.js';
 import { createBasis } from './erzbasis.js';
 import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
@@ -183,6 +183,7 @@ const UPDATES = [
       { ic: 'layers', n: $t('Laub und Rasen'), d: $t('Neue Bäume verlieren Blätter, und jemand recht sie zusammen. Das Gras wächst bis zu einer Grenze, bis der Rasenmäher kommt.') },
       { ic: 'cam', n: $t('Neues Umland'), d: $t('Der Zug fährt in einen richtigen Tunnelberg. Jedes Dorf hat eigene Häuser und einen eigenen Plan. Die hintere Häuserreihe schaut zur äußeren Straße.') },
       { ic: 'bag', n: $t('Bissen für Bissen'), d: $t('Beim Essen wird gehoben, abgebissen und gekaut, und Burger und Döner werden dabei kleiner.') },
+      { ic: 'wrench', n: $t('Zurücksetzen friert nicht mehr ein'), d: $t('Wer seinen Spielstand gelöscht hat, saß danach in einem eingefrorenen Spiel fest. Das ist behoben.') },
       { ic: 'wrench', n: $t('Weniger steckt ineinander'), d: $t('Köpfe ragen nicht mehr durch Autodächer, Arme nicht mehr durch Buswände. Gullydeckel sind kleiner und viel seltener.') }] },
   { id: 'story-500', ver: '5.0', title: $t('OPERATION STEUERSTURZ'), sub: $t('Die große Story mit Mister X geht weiter'), hero: { ic: 'news', tag: $t('Story'), d: $t('Das Finanzamt dreht durch, und Mister X hat einen Plan. Die Geschichte startet von selbst, sobald du die mysteriöse Box und ihre Folgen erlebt hast. Deine Antworten zählen.') },
     items: [
@@ -3027,10 +3028,11 @@ precision mediump float; void main(){}`);
   function wipe() {
     const mute = S.mute, updSeen = S.updSeen;
     for (const k of Object.keys(S)) delete S[k];
-    Object.assign(S, DEF(), { mute, updSeen, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], story: STORY0(), amt: AMT0(), mast: {}, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
+    Object.assign(S, DEF(), { mute, updSeen, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], story: STORY0(), sturz: STURZ0(), amt: AMT0(), mast: {}, uv: 3, drillE: 0, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
     S.st.ok = {}; S.st.upg = 0;
     mechClear();
-    Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], achQ: [], radar: 0, rush: 0, cd: {}, goldNext: null, armed: null, ammo: {}, relT: 0 });
+    Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], achQ: [], radar: 0, rush: 0, cd: {}, goldNext: null, armed: null, ammo: {}, relT: 0, drillRush: 0 });
+    lookEnd(); life.clear(); CITY.walk = []; VIS.cur = null; VIS.q = [];   // 5.1: auch Besucher und Zuschauen gehören zum alten Stand
     closeOv(); loadMine(true); save();
     ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
     toast($t('Spielstand zurückgesetzt – viel Spaß beim Neustart!'), 'reload');

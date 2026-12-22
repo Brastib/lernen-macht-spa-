@@ -1321,5 +1321,7 @@ const EN = {
   'Eine Münze fehlt. Alles noch mal von vorn.': 'One coin is missing. Start all over.',
   'Der Panzer braucht neuen TÜV.': 'The tank needs its inspection.',
   'Wer hat hier Kaffee in den Tank gekippt?': 'Who poured coffee into the fuel tank?',
+  'Zurücksetzen friert nicht mehr ein': 'Resetting no longer freezes the game',
+  'Wer seinen Spielstand gelöscht hat, saß danach in einem eingefrorenen Spiel fest. Das ist behoben.': 'Deleting your save left you stuck in a frozen game. That is fixed.',
 };
 export const $t = translator(EN);

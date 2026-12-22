@@ -23,3 +23,4 @@ Basis: „Soldatenbasis“, aber mit Finanzamt-Leuten.
 - Gras: Höhenkarte 160×160 (`GRAS.tex`), wächst in 7 Minuten bis 1, Mäher setzt auf 0. Wird nicht gespeichert.
 - `b_fries` heißt intern weiter so, ist aber der Dönerladen.
 - Noch offen: Bildrate auf echten Geräten; nur Post, Bus, Taxi und Polizeikontrollen halten am Rand (Laster nicht).
+- Reset (`wipe`) muss jedes Feld neu setzen, das später dazukommt (S.sturz fehlte in 5.0 → Spiel fror ein). Test: neuer Stand gegen zurückgesetzten Stand vergleichen.
