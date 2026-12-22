@@ -169,6 +169,9 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'block-402', ver: '4.2', title: $t('JOELS BLÖCKE'), sub: $t('Neues Aussehen für den Ruhig-Modus'), hero: { ic: 'gem', tag: $t('Neu'), d: $t('Der Ruhig-Modus hat eigene Blöcke mit feinen Pixeln: leuchtendes Gras, gemaserter Stein und Erze mit dunklem Rand. Du findest ihn in der Hilfe unter „Grafik“.') },
+    items: [
+      { ic: 'news', n: $t('Burger-Spieß'), d: $t('Im Burger-Laden hängt ein neues Angebot auf den Tafeln. Tippe auf den Laden und schau durch die Scheibe.') }] },
   { id: 'stadt-400', ver: '4.0', title: $t('DAS GROSSE STADT-UPDATE'), sub: $t('Tippe auf eine Etappe, um zu sehen, was drinsteckt'),
     hero: { ic: 'sun', n: $t('Eine Stadt, die wirklich lebt'), tag: $t('Neu'), d: $t('Tag und Nacht, neue Häuser, eingerichtete Läden, Busse, Bahn und Post. Tippe auf einen Laden, um hineinzuschauen, oder auf einen Menschen, um ihm zuzuschauen!') },
     items: [], stages: [
@@ -393,15 +396,33 @@ const FS_C = `#version 300 es
 precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW; flat in vec3 vX;
 ${GLSL_SH}
 uniform vec3 uSun;
-uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; uniform float uDet; uniform float uOld; out vec4 o;
+uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; uniform float uDet; uniform float uOld; uniform float uFein; out vec4 o;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+// Feine Blöcke (4.2): 16×16 Pixel je Block, Muster läuft über Blockgrenzen weiter. Kerne der Erznester liegen auf geraden Pixeln.
+float kern(vec2 p,vec2 a,vec2 g){ vec2 q=max(a-p,p-a-g+1.); return max(q.x,q.y)<=0.?2.:(max(q.x,0.)+max(q.y,0.)<=1.?1.:0.); }
+vec3 fein(vec3 base,vec3 c2,int kind,bool side,bool ore,vec2 uv,vec2 fr,vec3 fn,float det,inout float g){
+ vec2 w=floor(uv*16.+.001), p=min(floor(fr*16.),15.); float s=dot(fn,vec3(3.,7.,13.)), n=H(vec3(w,s+1.)), f=1.; vec3 al=base;
+ if(side&&p.y>=14.-floor(H(vec3(w.x,s,5.))*2.6)){ al=c2; f=p.y>14.5?.8:.62+.1*n; return al*f; }
+ if(kind==1){ float m=H(vec3(floor((w.x+w.y)*.5),floor((w.x-w.y)*.5+H(vec3(w.x,2.,s))),s)); f=m<.2?.74:m<.45?.9:m>.82?1.13:1.02; f+=(n-.5)*.1; if(base.g>base.r*1.25) al=clamp(base*vec3(1.06,1.2,.92),0.,1.); }
+ else if(kind==2){ float m=H(vec3(floor((w.x+floor(H(vec3(w.y,4.,s))*4.))/3.),w.y,s)); f=.84+.24*floor(m*4.)/3.+(n-.5)*.1; }
+ else if(kind==4) f=.95+.09*H(vec3(floor(w.x/4.+w.y*.37),w.y,s))+(n-.5)*.06;
+ else if(kind==5) f=fn.y>.5?.88+.2*mod(floor(length(p-7.5)*.7),2.):.8+.28*H(vec3(w.x,floor(w.y/5.),s))+(n-.5)*.06;
+ else if(kind==6) f=n<.22?.7:n>.8?1.18:.96;
+ else if(kind==7){ float q=mod(w.x+w.y+floor(H(vec3(floor(w/5.),s))*6.),11.); f=q<1.?1.24:q<3.?1.1:.95+.06*n; }
+ else if(kind==8){ float q=H(vec3(floor(w/3.),s)); if(q<.5){ f=.42+.2*n; g*=.25; } else f=1.05+.1*n; }
+ else { float y=w.y+floor(H(vec3(floor(w.x/4.),s,9.))*2.), m=H(vec3(floor((w.x+floor(H(vec3(y,s,2.))*6.))/6.),y,s)); f=.86+.2*floor(m*4.)/3.+(n-.5)*.07; }
+ al*=mix(1.,f,det);
+ if(ore){ float k=max(max(kern(p,vec2(2.,10.),vec2(2.,2.)),kern(p,vec2(6.,12.),vec2(2.,2.))),max(max(kern(p,vec2(12.,10.),vec2(2.,2.)),kern(p,vec2(8.,6.),vec2(4.,2.))),max(kern(p,vec2(2.,4.),vec2(2.,2.)),kern(p,vec2(12.,2.),vec2(2.,2.)))));
+  if(k>1.5) al=mix(c2,vec3(1.),(mod(p.x,2.)<.5&&mod(p.y,2.)>.5)?.38*det:.06); else { if(k>.5) al=mix(c2,mix(c2,base,.2)*.34,det*.92); g=0.; } }
+ return al; }
 void main(){
  vec3 nn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(nn,uEye-vW)<0.) nn=-nn; nn=sign(nn)*step(vec3(.5),abs(nn)); vec3 fn=abs(nn); bool top=fn.y>.5; vec2 uv=top?vW.xz:(fn.x>.5?vW.zy:vW.xy);
  vec3 b=floor(vW-nn*.02), sd=b*vec3(1.31,1.73,2.17)+fn*vec3(3.1,5.3,7.9); vec2 fr=fract(uv), pc=min(floor(fr*8.),7.), fw2=fwidth(uv); float fw=max(fw2.x,fw2.y)*8., det=1.-smoothstep(.9,3.,fw);
  float n=H(vec3(pc,1.)+sd), f=1., g=vG; vec3 al=vC; int tp=int(vX.z), kind=tp&63;
  float c16=vX.x*256.+vX.y; vec3 c2=vec3(floor(c16/2048.)/31.,mod(floor(c16/32.),64.)/63.,mod(c16,32.)/31.);
+ vec3 fa=vC; float fg=vG, d16=1.-smoothstep(.55,1.5,fw); if(uFein>.5) fa=fein(vC,c2,kind,(tp&64)!=0,tp>=128,uv,fr,fn,d16,fg);
  if(uOld>.5){   /* Ruhig: Aussehen der allerersten Version */
-  vec3 q=vC; float gg=vG; if((tp&64)!=0&&fr.y>.72) q=c2; if(tp>=128){ vec2 ce=floor(fr*3.); if((ce.x==1.&&ce.y==1.)||H(vec3(ce,9.)+sd)<.42) q=c2; else gg=0.; }
+  vec3 q=vC; float gg=vG; if(uFein>.5){ q=fa; gg=fg; } else if((tp&64)!=0&&fr.y>.72) q=c2; if(uFein<.5&&tp>=128){ vec2 ce=floor(fr*3.); if((ce.x==1.&&ce.y==1.)||H(vec3(ce,9.)+sd)<.42) q=c2; else gg=0.; }
   vec3 c=q*vL*uTint; for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
   gg*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,q*1.3,gg); float ff=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(c,uFog,ff*ff*.9),1.); return; }
  bool rim=(tp&64)!=0&&pc.y>=6.-floor(H(vec3(pc.x,3.,2.)+sd)*2.2); if(rim){ al=c2; kind=1; if(pc.y<6.) f=.9; }
@@ -416,8 +437,9 @@ void main(){
  if(tp>=128){ float in_=0.; vec3 oc=c2; g=0.;   // Erz: 4 Pixel-Nester mit Glanz oben links, Schatten unten rechts
   for(int i=0;i<4;i++){ float fi=float(i); vec2 ce=vec2(mod(fi,2.)*4.+1.+floor(H(sd+fi*1.7)*2.),floor(fi/2.)*4.+1.+floor(H(sd+fi*2.9+4.)*2.)), q=pc-ce; float rr=1.+floor(H(sd+fi*3.7+9.)*2.);
    if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
- al*=mix(1.,f,det*uDet); vec3 c=al*vL*uTint; if(top) c*=1.03;
- float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
+ if(uFein>.5){ al=fa; g=fg; } else al*=mix(1.,f,det*uDet);
+ vec3 c=al*vL*uTint; if(top) c*=1.03;
+ float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); if(uFein<.5) c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
  float nd=dot(nn,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+nn*.06):.0; c=grade(c*.98,lightOf(nd,sh,.62));
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
  g*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,al*1.3,g);
@@ -3214,7 +3236,8 @@ precision mediump float; void main(){}`);
     // Welt
     gl.useProgram(PC.p);
     gl.uniformMatrix4fv(PC.u.uVP, false, cam.vp); gl.uniform3fv(PC.u.uFog, fc); gl.uniform2fv(PC.u.uFogR, fogR); gl.uniform3fv(PC.u.uEye, cam.eye);
-    gl.uniform3fv(PC.u.uTint, mine.tint); gl.uniform1f(PC.u.uTime, R.time); gl.uniform1f(PC.u.uDet, DETAIL ? 1 : 0.38); gl.uniform1f(PC.u.uOld, ISLE ? 1 : 0); shadowUniforms(PC);
+    gl.uniform3fv(PC.u.uTint, mine.tint); gl.uniform1f(PC.u.uTime, R.time); gl.uniform1f(PC.u.uDet, DETAIL ? 1 : 0.38); gl.uniform1f(PC.u.uOld, ISLE ? 1 : 0); gl.uniform1f(PC.u.uFein, ISLE ? 1 : 0);   // Joels feine Blöcke nur im Ruhig-Modus
+    shadowUniforms(PC);
     if (DS.night > 0.01 && NIGHTB[S.mine]) { const [b, g] = NIGHTB[S.mine], q = 1 + b * DS.night, k = g * DS.night, f = (c) => { const l = (c[0] + c[1] + c[2]) / 3; return c.map((v) => (v + (l - v) * k) * q); }; gl.uniform3fv(PC.u.uSC, f(DS.S)); gl.uniform3fv(PC.u.uLC, f(DS.L)); }   // dunkles Gestein bleibt nachts erkennbar, blaues wird nicht knallblau
     const fl = new Float32Array(16), fi = new Float32Array(4);
     R.fl.forEach((f, i) => { fl[i * 4] = f.x; fl[i * 4 + 1] = f.y; fl[i * 4 + 2] = f.z; fl[i * 4 + 3] = f.r; fi[i] = f.i; });

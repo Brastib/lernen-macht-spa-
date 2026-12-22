@@ -1043,5 +1043,10 @@ const EN = {
   'Die einen treffen den Eimer, andere lassen alles fallen. Der Müll bleibt liegen, bis die Stadtreinigung ihn mit der Zange aufhebt.': 'Some hit the bin, others just drop everything. Litter stays where it is until a street cleaner picks it up with a grabber.',
   'Zuschauen': 'Watching',
   'Tippe jemanden an, und die Kamera folgt ihm ganz nah.': 'Tap someone and the camera follows them up close.',
+  'Burger-Spieß': 'Burger skewer',
+  'Im Burger-Laden hängt ein neues Angebot auf den Tafeln. Tippe auf den Laden und schau durch die Scheibe.': 'The burger place has a new offer on its screens. Tap the shop and look through the window.',
+  'JOELS BLÖCKE': 'JOEL’S BLOCKS',
+  'Neues Aussehen für den Ruhig-Modus': 'A new look for calm mode',
+  'Der Ruhig-Modus hat eigene Blöcke mit feinen Pixeln: leuchtendes Gras, gemaserter Stein und Erze mit dunklem Rand. Du findest ihn in der Hilfe unter „Grafik“.': 'Calm mode has its own blocks with fine pixels: bright grass, grained stone and ores with a dark outline. You can find it under “Graphics” in the help.',
 };
 export const $t = translator(EN);

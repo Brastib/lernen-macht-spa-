@@ -173,3 +173,7 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Update-Log**: Eintrag darf `stages` haben (aufklappbar, `.eb-stg`).
 - Syntax prüfen mit `node --check` auf einer `.mjs`-Kopie; bei `.js` meldet Node Fehler in Modulen nicht.
 - Noch nie auf echten Handys gemessen (Bildrate steht in der Hilfe).
+
+## 4.2 – Joels Blöcke (nur Ruhig-Modus)
+- `uFein` in `FS_C`: 16×16 Pixel je Block (Funktion `fein`), nur wenn `ISLE`. Stadt und „Viele Details“ unverändert.
+- Tests nie mit mehr als ~40 `go()`-Bildern am Stück in der Stadt: SwiftShader verliert sonst den Kontext (Testfehler, kein Spielfehler).
