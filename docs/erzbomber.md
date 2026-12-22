@@ -164,6 +164,7 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Bus**: `addBus` in `erzstrassen.js` fährt nur `e.linie` (innere Runde); `busHook` hält an `CITY.stops`. Autos haben `c.hl` = halbe Länge, `c.hook(c, dt)` = freie Strecke (auch Postauto).
 - **Bahn**: `zugAt(R.time)` = Fahrplan, `CITY.bhf` = Bahnsteig und Unterführung.
 - **Innenräume** `ROOMK` (Modelle `x`, `x_d` Dach, `x_f` Vorderwand, `tuer_…`): Dach bleibt drauf. Tippen auf den Laden = Kamera vor die Scheibe (`R.look`), Tippen auf eine Person = Zuschauen (`R.fol`). Raumlicht: Alpha-Kanal der Lichtkarte (`CITY.innen`). Jedes dieser Häuser darf je Mine nur einmal stehen (`used`). `EINB` = Häuser mit eingerichtetem Schaufenster (Python `einblick`).
+- **Burger-Tafeln**: Bild `img/erz/burgertafel.webp`, gezeichnet von `tafelDraw` (eigene Textur, drei Flächen).
 - **Müll**: `S.muell[mine]` = Liste `[x, z, Modell, Drehung, Höhe]`, höchstens 46, bleibt über Neustart. `entsorgen` = Eimer (58 %) oder fallen lassen, `reiniger` hebt ihn frühestens nach 14 s auf.
 - **Haltungen**: `p.pose` = ganze Haltung, `p.sub` = Nebenbei (tel, tel2, lesen, trinken, talk, essen, lenk). Mund (`p_mund`) und Lider (`p_lid`) nur näher als 30 Blöcke.
 - **Häuser**: Python `haus(…)`, 16 Stück; Farbe `a:` (Alpha 252) wird je Standort aus `PUTZ` eingefärbt. `l:` = leuchtet nur nachts.
