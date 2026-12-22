@@ -37,17 +37,15 @@ body.menu header,body.menu #hud,body.menu #msg,body.menu #gold,body.menu #shop{d
 .list button.on{background:var(--go)}
 .list button>span:first-child{display:flex;align-items:center;gap:8px}
 .list button>span:last-child{flex:none;border:2px solid var(--ink);border-radius:20px;padding:2px 10px;font-size:14px}
-.ic{width:46px;height:46px;flex:none;border-radius:8px;background:#cfe9f5;border:2px solid #26333f;box-sizing:border-box;display:block;overflow:hidden}
-.ic svg{width:100%;height:100%;display:block}
+.ic{width:52px;height:52px;flex:none;border-radius:8px;background:#cfe9f5;border:2px solid #26333f;box-sizing:border-box;display:block;overflow:hidden}
+.ic img,#art img,#gold img{width:100%;height:100%;display:block;image-rendering:pixelated;-webkit-user-drag:none;pointer-events:none}
 .head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
 #hud{z-index:1;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;pointer-events:none}
-#icon{width:70px;height:70px;margin:auto;position:relative;background:#cfe9f5;border:3px solid #26333f}
-#art svg{width:70px;height:70px;display:block}
+#icon{width:64px;height:64px;margin:auto;position:relative;background:#cfe9f5;border:3px solid #26333f}
 #sweep{position:absolute;inset:0}
-#gold{z-index:1;position:absolute;left:8px;top:45%;width:56px;height:56px;box-sizing:content-box;padding:3px;border-radius:12px;background:#3a3f4b}
-#gold svg{width:100%;height:100%;display:block;filter:grayscale(1);opacity:.55}
+#gold{z-index:1;position:absolute;left:8px;top:45%;width:48px;height:48px;box-sizing:content-box;padding:3px;border-radius:12px;background:#cfe9f5;border-color:#26333f}
+#gold:not(.on)::after{content:'★';position:absolute;right:3px;bottom:0;color:#ffb400;font:700 20px/1 sans-serif;text-shadow:0 0 2px #26333f,0 0 2px #26333f}
 #gold.on{background:#5a3d00;border-color:#ffc61a;box-shadow:0 0 14px 3px #ffc61a}
-#gold.on svg{filter:none;opacity:1}
 nav,.list{display:grid;gap:6px}
 nav{grid-template-columns:repeat(4,auto);margin-bottom:6px}
 #shop nav button{padding:7px 2px;font-size:15px}
@@ -55,7 +53,6 @@ nav{grid-template-columns:repeat(4,auto);margin-bottom:6px}
 .q>span{flex:1;min-width:0}.q small{display:block;font-size:14px;line-height:1.25}
 .q .bar{display:block;height:10px;margin:4px 0 2px;border:2px solid var(--ink);background:var(--panel)}.q .bar i{display:block;height:100%;background:#ffc61a}
 .q button{flex:none;padding:4px 10px;font-size:14px}
-.q.lock .ic svg{filter:grayscale(1) brightness(.6);opacity:.6}
 button{font:inherit;color:var(--ink);background:transparent;border:3px solid var(--ink);padding:7px 10px;cursor:pointer}
 button.on{background:var(--go)}
 button:disabled{opacity:.45}
@@ -490,25 +487,56 @@ function sfx(k){
   }catch(e){}
 }
 document.addEventListener('click',e=>{if(e.target.closest('button'))sfx('click')},true);
+// ---------- Icons: 16x16-Pixelbilder, als fertiges PNG samt Hintergrund. So sehen sie in jedem Browser gleich aus (manche Handys drehen im Dunkelmodus SVG-Farben um) ----------
+const icons={};
+function icon(k,paint){
+  if(icons[k])return icons[k];
+  const c=document.createElement('canvas'),q=6;c.width=c.height=16*q;const x=c.getContext('2d');
+  const R=(i,j,w,h,f)=>{x.fillStyle=f;x.fillRect(i*q,j*q,w*q,h*q)};R(0,0,16,16,'#cfe9f5');
+  const disc=(cx,cy,r,f)=>{for(let j=0;j<16;j++)for(let i=0;i<16;i++){const dx=i+.5-cx,dy=j+.5-cy;if(dx*dx+dy*dy<=r*r){const v=f(i,j,dx,dy);if(v)R(i,j,1,1,v)}}};
+  paint(R,disc);return icons[k]=`<img alt="" draggable="false" src="${c.toDataURL()}">`;
+}
 function pic(i,gold){
-  const c=gold?'#ffc61a':'#17171b',f=gold?'#e02a2a':'#c9a26b';
-  const R=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k}"/>`;
-  let a=R(3,5,7,5,c)+R(4,4,5,7,c)+R(4,5,1,1,'#fff')+R(6,3,1,1,'#999')+R(7,2,1,1,f)+R(8,1,1,1,'#ff8a00');
-  if(i==4)a+=R(1,9,2,2,c)+R(10,9,2,2,c)+R(10,3,2,2,c);
-  if(i==8){const k=gold?'#ffc61a':'#d92b2b',t=gold?'#d7dde3':'#2aa84a';a=R(2,6,9,7,k)+R(6,6,1,7,t)+R(2,9,9,1,t)+R(4,4,2,2,t)+R(7,4,2,2,t)}
-  if(i==6){const q=gold?['#ffc61a','#ffe57a','#ffb300','#fff0a8']:['#ff3f8e','#ffd21f','#2fd0ff','#6be04a'];a=R(6,3,1,1,'#999')+R(7,2,1,1,f)+R(8,1,1,1,'#ff8a00');for(let y=0;y<9;y++)for(let x=0;x<9;x++)if((x-4)**2+(y-4)**2<=18)a+=R(x+2,y+4,1,1,q[Math.floor((x+y*1.6+(y>4?2:0))/3)%4]);a+=R(4,6,2,1,'#fff')+R(4,7,1,1,'#fff')}
-  if(i==7){const c=gold?'#f0a000':'#17171b',q=gold?'#fff07a':'#7dff2a',w=gold?'#f2dc3c':'#4fd314';a=R(3,5,7,5,c)+R(4,4,5,7,c)+R(6,3,1,1,'#999')+R(7,2,1,1,f)+R(8,1,1,1,'#ff8a00')+R(4,4,5,2,q)+R(3,5,1,4,q)+R(5,6,1,2,q)+R(7,6,1,4,q)+R(9,5,1,2,q)+R(3,8,1,1,w)+R(7,9,1,1,w)+R(5,7,1,1,w)+R(5,4,1,1,'#fff')+(gold?R(4,10,5,1,'#d99500'):'')}
-  return `<svg viewBox="0 0 14 14" shape-rendering="crispEdges">${a}</svg>`;
+  return icon(i+(gold?'g':''),(R,disc)=>{
+    const c=gold?'#ffc61a':'#111114',lo=gold?'#d99500':'#000000',hi=gold?'#ffe57a':'#3b3b45';
+    const body=(cx,cy,r)=>disc(cx,cy,r,(x,y,dx,dy)=>dx+dy>r*.85?lo:c);
+    const fuse=(x,y)=>{const f=gold?'#e02a2a':'#a87a45';R(x-1,y,3,1,gold?'#b87a00':'#6d7480');R(x,y-1,1,1,f);R(x+1,y-2,1,1,f);R(x+2,y-2,1,1,f);R(x+3,y-3,1,1,'#ff8a00');R(x+4,y-4,1,1,'#ffd21f');R(x+3,y-4,1,1,'#ffd21f')};
+    const shine=(x,y)=>{R(x,y,2,1,'#fff');R(x,y+1,1,1,'#fff');R(x+2,y,1,1,hi);R(x+1,y+1,1,1,hi);R(x,y+2,1,1,hi)};
+    if(i==8){
+      const k=gold?'#ffc61a':'#d92b2b',d=gold?'#d99500':'#a81c1c',t=gold?'#e8edf1':'#2aa84a';
+      R(2,7,12,8,k);R(2,14,12,1,d);R(13,7,1,8,d);R(1,6,14,3,k);R(1,8,14,1,d);R(7,6,2,9,t);R(2,11,12,1,t);R(4,3,3,3,t);R(9,3,3,3,t);R(5,4,1,1,'#cfe9f5');R(10,4,1,1,'#cfe9f5');R(7,4,2,2,t);return;
+    }
+    if(i==6){
+      const q=gold?['#ffc61a','#ffe57a','#ffb300','#fff0a8']:['#ff3f8e','#ffd21f','#2fd0ff','#6be04a'];
+      disc(7.5,9.5,5.6,(x,y,dx,dy)=>q[((Math.floor((dx+dy*1.1+Math.sin(dx*.6)*1.2)/2.6)%4)+4)%4]);fuse(7,4);R(4,6,2,1,'#fff');R(4,7,1,1,'#fff');return;
+    }
+    if(i==4){
+      fuse(7,3);body(7.5,7.5,4.1);shine(5,5);
+      for(const[x,y]of[[3,12.5],[13,12.5],[8,13.5]]){disc(x,y,2.9,()=>'#cfe9f5');body(x,y,2.1);R(x-1.5|0,y-1|0,1,1,'#fff')}   // drei Teilbomben, heller Rand zum Absetzen
+      return;
+    }
+    fuse(7,4);body(7.5,9.5,5.6);
+    if(i==7){   // Säure läuft von oben herunter
+      const a=gold?'#fff27a':'#7dff2a',b=gold?'#f2dc3c':'#4fd314';
+      if(gold)disc(7.5,9.5,5.6,(x,y,dx,dy)=>dx+dy>4.8?'#c98500':'#f0a000');
+      const run=[0,0,3,5,2,3,7,4,2,5,6,3,2];disc(7.5,9.5,5.6,(x,y)=>y<5+run[x]?(y==4+run[x]?b:a):0);R(4,6,2,1,'#fff');R(4,7,1,1,'#fff');return;
+    }
+    shine(4,6);
+  });
 }
 function islePic(it){   // kleine Insel im selben Pixelstil wie die Bomben
-  const h=c=>'#'+c.toString(16).padStart(6,'0'),R=(x,y,w,q,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${q}" fill="${k}"/>`;
-  return `<svg viewBox="0 0 14 14" shape-rendering="crispEdges">${R(1,6,12,2,h(it.top))+R(1,8,12,2,h(it.mid))+R(2,8,1,1,h(it.top))+R(5,8,2,1,h(it.top))+R(10,8,1,1,h(it.top))+R(2,10,10,2,h(it.stone))+R(4,12,6,1,h(it.stone))+R(4,10,1,1,'#ffd21f')+R(8,11,1,1,'#35f0e0')+R(6,5,1,1,'#6b4226')+R(4,4,5,1,'#1f7a3d')+R(5,3,3,1,'#2c9a4f')+R(6,2,1,1,'#1f7a3d')+R(6,1,1,1,'#ffd21f')+R(5,4,1,1,'#e02a2a')+R(8,4,1,1,'#35a0f0')}</svg>`;
+  return icon('isle'+it.n,R=>{
+    const h=c=>'#'+c.toString(16).padStart(6,'0');
+    R(1,8,14,2,'#ffffff');R(1,10,14,2,h(it.mid));for(const x of[2,5,6,9,12])R(x,10,1,1,'#ffffff');R(2,12,12,2,h(it.stone));R(4,14,8,1,h(it.stone));
+    R(4,12,1,1,'#ffd21f');R(9,13,1,1,'#35f0e0');R(11,12,1,1,'#f0a878');
+    R(7,7,2,1,'#6b4226');R(4,5,8,2,'#1f7a3d');R(5,3,6,2,'#2c9a4f');R(6,2,4,1,'#1f7a3d');R(7,0,2,2,'#ffd21f');R(5,6,1,1,'#e02a2a');R(9,4,1,1,'#35a0f0');R(10,6,1,1,'#ffd21f');
+  });
 }
 function look(){
-  const gold=S.skin.includes(S.bomb),R=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${k}"/>`;
+  const gold=S.skin.includes(S.bomb);
   $('#art').innerHTML=pic(S.bomb,gold);
   const b=$('#gold');b.hidden=!S.gold.includes(S.bomb);b.className=gold?'on':'';b.setAttribute('aria-label',T(gold?'Golden skin on':'Golden skin off'));b.setAttribute('aria-pressed',gold);
-  b.innerHTML=`<svg viewBox="0 0 14 14" shape-rendering="crispEdges">${R(3,5,6,7,'#ffc61a')+R(2,6,8,5,'#ffc61a')+R(3,6,2,2,'#fff3b0')+R(3,11,6,1,'#d99500')+R(8,8,2,3,'#d99500')+R(5,4,2,1,'#8a8a8a')+R(6,3,1,1,'#e02a2a')+R(7,2,2,1,'#e02a2a')+R(9,1,1,1,'#ff8a00')+R(11,3,1,3,'#fff')+R(10,4,3,1,'#fff')+R(1,2,1,1,'#fff')+R(12,10,1,1,'#fff')}</svg>`;
+  b.innerHTML=pic(S.bomb,gold);   // zeigt, wie die Bombe gerade aussieht: schwarz oder golden
 }
 $('#gold').onclick=()=>{S.skin=S.skin.includes(S.bomb)?S.skin.filter(i=>i!=S.bomb):S.skin.concat(S.bomb);save();look()};
 $('#open').onclick=()=>{$('#shop').hidden=!$('#shop').hidden};
@@ -551,7 +579,7 @@ function shop(){
     $('.list').insertAdjacentHTML('beforeend',`<div>${T('Finish a quest to unlock its golden skin.')}</div>`);const fmt=x=>x.toLocaleString(german?'de':'en');
     QUESTS.forEach((q,i)=>{
       const done=S.gold.includes(i),on=S.skin.includes(i),n=S.q[i]||0,d=document.createElement('div');d.className='q'+(done?'':' lock');
-      d.innerHTML=`<i class="ic">${pic(i,true)}</i><span><b>${T(q.n)}</b><small>${T(q.d).replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):T('Buy the bomb first')}</small></span>`;
+      d.innerHTML=`<i class="ic">${pic(i,done)}</i><span><b>${T(q.n)}</b><small>${T(q.d).replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):T('Buy the bomb first')}</small></span>`;
       if(done){const b=document.createElement('button');b.textContent=T(on?'on':'off');b.className=on?'on':'';b.setAttribute('aria-label',T(on?'Golden skin on':'Golden skin off'));b.onclick=()=>{S.skin=on?S.skin.filter(k=>k!=i):S.skin.concat(i);save();shop()};d.appendChild(b)}
       $('.list').appendChild(d);
     });

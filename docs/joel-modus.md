@@ -11,6 +11,6 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Bomben:** 0 normal, 4 Streu (`pow` = Anzahl 3–5, `mini` = Radius der Teilbomben 1,1–1,45), 6 Flummi (`hops`), 7 Säure (`acid` = 4–8 Felder, `deep` = 1–4 Blöcke tief), 8 Weihnacht (`gifts`: 1 Mitte + bis zu 3 im Kreis, `GIFTR`).
 - **Säure:** `splash()` verteilt Felder, `puddle()`/`eat()`/`acidStep()` ätzen. Ein Feld = Kreuz aus 5 Säulen. Der gerade zersetzte Block hat `melt` und wird einzeln gezeichnet; `acidClear()` in `generate()`.
 - **Gold:** keine Zufalls-Drops mehr. `QUESTS[i]` je Bombe, gezählt in `count()`, Stand in `S.q`, Shop-Reiter „Quests“. Früher freigeschaltete Skins bleiben.
-- **Icons:** 14×14-Raster, nur in Vielfachen von 14 px zeigen (42, 56, 70), Hintergrund in hell und dunkel gleich.
+- **Icons:** `icon()` malt 16×16-Pixelbilder samt Hintergrund und gibt PNGs aus (kein SVG, damit Handy-Browser im Dunkelmodus keine Farben umdrehen); nur in Vielfachen von 16 px zeigen (48, 64). Golden nur bei freigeschaltetem bzw. aktivem Skin, sonst schwarz.
 - Three.js r128 und Pixelify Sans liegen in `vendor/`, damit es offline geht.
 - Tests (nicht im Repo): `/home/claude/test/jtest.py`, `jeco.py`, `japp.py`.
