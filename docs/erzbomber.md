@@ -173,3 +173,21 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Update-Log**: Eintrag darf `stages` haben (aufklappbar, `.eb-stg`).
 - Syntax prüfen mit `node --check` auf einer `.mjs`-Kopie; bei `.js` meldet Node Fehler in Modulen nicht.
 - Noch nie auf echten Handys gemessen (Bildrate steht in der Hilfe).
+
+## 4.2 – Joels Blöcke (nur Ruhig-Modus)
+- `uFein` in `FS_C`: 16×16 Pixel je Block (Funktion `fein`), nur wenn `ISLE`. Stadt und „Viele Details“ unverändert.
+- Tests nie mit mehr als ~40 `go()`-Bildern am Stück in der Stadt: SwiftShader verliert sonst den Kontext (Testfehler, kein Spielfehler).
+
+## 5.0 – Operation Steuersturz (`js/erzsturz.js`)
+- **Zustand** `S.sturz` = `{ st, t, box, wusste, nein, dikt, gesehen, gabe }`. Ablauf: `warten → forderung → gemahnt → frage → plan → jagd (oder ruhig) → diktatur → weihe → widerstand`, bei Nein `bedenk → nochmal` (beliebig oft). `t` = Spielzeit, ab der es weitergeht; ein Ingame-Tag = 600 s.
+- **Start**: wenn die Mister-X-Box-Geschichte erzählt ist (`fertig()`). Dialoge heißen `st_…` und laufen über `S.story.q`. `WART` reiht ein verlorenes Gespräch neu ein (kein Softlock).
+- **Jagd**: `jagdStart` + Drehbuch `regie`, Fahrzeuge in `CITY.jagd` auf der Straßenmitte (`bahn`, `rund`). `CITY.net.alarm` = Verkehr fährt rechts ran und hält, Fußgänger warten. Neuladen mitten in der Jagd startet sie neu; im Ruhig-Modus gibt es sie als Gespräch.
+- **Diktatur** (`dikt`, dauerhaft): 1 = direkt nach der Forderung (`aufmarsch`), 2 = nach der Jagd (`machtwechsel`, dazu Suchscheinwerfer, Ausgangssperre, düstere Nächte, mehr Trupps). `bau()` hängt Banner (Stelle je Haus: `ban` aus `fassade()` in `tools/city_voxel.py`), Plakate, Wachhäuser, Sperren, Funkmasten, Scheinwerfer auf; `carKind` mischt Behördenwagen ein; `dayNow` macht Nächte düsterer; `life.heim` schickt Bewohner nachts nach Hause.
+- **Reaktionen**: `ruf` = Megafon-Durchsage, `volkSim` = Antworten der Leute nach Wesen (`p.temp`), auch auf vorbeigehende Trupps und Plakate (`CITY.plakate`); Haltungen salut, haende, kopf.
+- **Patrouillen** `trupp(art, n, gehweg, i)`, Aussehen `TRUPP`. **Spion** `leben()`: `aufDach`, `inGasse`, `anWand`, `mitAuto`; `orte` und Gullydeckel (`CITY.loch`) werden beim Stadtbau gesucht. Er ist nie gleichzeitig Besucher und Spion.
+- Haltungen neu: mega, wache, schleich, wand, spaeh, klettern, liegt; Ausrüstung `p.fern`, `p.lampe`, `p.schild`, `p.megafon`.
+- Zuschauen-Kamera: `freiBis`/`freiWinkel` halten sie aus Häusern und Bäumen heraus.
+- Grenzen: keine eigene Spielfigur (der Spieler steuert Kamera und Bomben), Widerstandsteam bleibt bewusst geheim (nichts davon im Shop oder Update-Log zeigen), Modelle in Voxel statt Blender (Entscheidung ab 2.99).
+- **Straßendetails** (beim Bodenaufbau in `cityBuild`): `fl` = flache Fläche mit 2 Dreiecken, Zufall `zf` fest je Mine; Kanaldeckel = Modell `kanal`, Mister X' Verstecke = `deckel`. Höhen 0,004–0,027 über dem Asphalt, Markierungen liegen bei 0,03 darüber.
+- **Fassaden**: `patina()` in `tools/city_voxel.py` (Regenfahnen, Sockelschmutz, Moos, Putzflecken, Risse).
+- **Ausweichen**: `weich()` in `erzstadt.js`, seitlicher Versatz auf dem Gehweg, Ampelmasten zählen als Hindernis.

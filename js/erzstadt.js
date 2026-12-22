@@ -145,6 +145,13 @@ export function createLife(X) {
     let h = 0; for (const c of CITY.cars) if (Math.hypot(c.x - cx, c.z - cz) < 14 + r * 2 && !(c.brk > 0)) { c.brk = 0.8 + Math.random(); if (!h && Math.random() < 0.4) { h = 1; say(c, pick(T.honk), 0, 1.2); } }
   }
 
+  let ALLE = [];   // alle sichtbaren Leute dieser Runde
+  function weich(p, dt) {   // Platz machen: seitlich ausweichen vor Leuten und Ampelmasten, nie vom Gehweg herunter
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); let z = 0;
+    for (const q of ALLE) { if (q === p) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 1.9 || d < 1e-4) continue; const v = dx * fx + dz * fz, s = dz * fx - dx * fz; if (v < -0.35 || Math.abs(s) > 0.75) continue; z += (s > 0.02 ? -1 : 1) * (0.75 - Math.abs(s)) * (1.7 - d * 0.6); }
+    for (const m of CITY.lamps || []) { const dx = m.x - p.x, dz = m.z - p.z; if (Math.hypot(dx, dz) < 1.6) { const s = dz * fx - dx * fz; if (Math.abs(s) < 0.65) z += (s > 0 ? -1 : 1) * (0.75 - Math.abs(s)) * 1.7; } }
+    p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
+  }
   function simPed(p, dt) {
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
     const [W, D] = X.size(); let face = null, tv = 0;
@@ -185,7 +192,7 @@ export function createLife(X) {
         p.v += (tv - p.v) * Math.min(1, dt * 4); const st = p.v * dt; let end = false;
         if (p.goal && p.goal.s !== undefined && !re) { const d = ((p.goal.s - p.s) * p.dir % L + L) % L; if (d <= st + 0.02 || d > L - 0.3) end = true; }
         p.s += st * p.dir;
-        const [x, z, tx, tz] = ringPos(p.o, p.s), lat = (p.role === 'jog' ? 0.8 : 0.45) * p.dir, k = Math.min(1, dt * 7), gx = x + tz * lat, gz = z - tx * lat;
+        const [x, z, tx, tz] = ringPos(p.o, p.s), lm = p.o >= 1000 ? 0.5 : p.o < 5 ? 0.75 : 0.95, lat = Math.max(-lm, Math.min(lm, (p.role === 'jog' ? 0.8 : 0.45) - (onR ? 0 : weich(p, dt)))) * p.dir, k = Math.min(1, dt * 7), gx = x + tz * lat, gz = z - tx * lat;
         p.x += (gx - p.x) * k; p.z += (gz - p.z) * k; face = Math.atan2(tx * p.dir, tz * p.dir);
         if (p.role === 'jog' && Math.random() < dt * 0.02) say(p, pick(T.jog));
         if (end) { if (p.goal.pts) { p.st = 'leg'; p.i = 0; p.back = false; p.t = 0; } else arrive(p); }
@@ -227,14 +234,18 @@ export function createLife(X) {
     if (p.dog) { const g = p.dog; g.sn += ((p.sn > 0 ? 1 : 0) - g.sn) * Math.min(1, dt * 5); const bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 5; g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
   }
 
+  function heim(p, dur) {   // Ausgangssperre: nach Hause gehen und dort bleiben
+    if (!p.home || p.home.by || p.st !== 'ring' || p.o !== OUT || p.re || p.chat || p.hid || p.role === 'jog') return false; if (p.poi) { p.poi.by = null; p.poi = null; }
+    p.goal = { k: 'home', s: p.home.s, pts: p.home.pts, yaw: p.home.yaw, dur: Math.max(10, dur) }; turn(p); p.sub = null; return true;
+  }
   function sim(dt, acts = []) {
     stepRoads(CITY.net, CITY.cars, [...CITY.peds, ...CITY.walk, ...acts], dt);
     for (const b of R.bombs) if (!b.seen && !b.sub && b.type !== 'shard' && b.type !== 'mini') { b.seen = 1; if (b.y > CITY.G + 5) incoming(b); }
-    for (const p of CITY.peds) simPed(p, dt);
+    ALLE = [...CITY.peds, ...acts, ...CITY.walk].filter((q) => !q.hid && !q.veh && !q.room && !q.plat); for (const p of CITY.peds) simPed(p, dt);
     drawBubs(dt);
   }
   const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
-  return { cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
+  return { heim, react, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
 }
 
 // ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------
