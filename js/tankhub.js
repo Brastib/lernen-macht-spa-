@@ -12,7 +12,7 @@ const ROGUE_KEYS = {
   p1: 'A/D fahren · W springen (halten = Düse) · Q/E zielen · S oder Leertaste schießen · Maus zielt, Klick schießt',
   p2: 'J/L oder ←/→ fahren · I oder ↑ springen · U/O oder ,/. zielen · K, ↓ oder Enter schießen',
 };
-import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MAP, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
+import { WEAPONS, W, CLASSES, CLS, EXTRAS, MAPS, MODES, MODE, WEATHER, OPTS, UPGRADES, UPCOST, BODIES, PATTERNS, COIN_PER_BOLT, garage, saveGarage, ladder, recordLadder, clearLadder, LIGA_PTS, liga, saveLiga, BOT_NAMES, COLORS, store, findMap, loadMyMaps, saveMyMaps, myMapObj } from './tankdata.js';
 
 const TEAM_NAMES = ['Blau', 'Rot', 'Grün', 'Gelb'];
 const TEAM_COL = ['#4f7cff', '#ff6b5a', '#2fbf71', '#f2b632'];

@@ -1,13 +1,12 @@
 // Erzbomber – die Finanzamt-Basis (ab 5.1): Kaserne am Stadtrand. Keine Soldaten, sondern Beamte mit Stempel-Blastern.
 // Lokale Maße: lx = quer, lz = Tiefe (0 = Mauer zur Straße, negativ = in die Basis hinein). Die Front zeigt zur Mine.
-import { $t } from './erzlang.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], cl = (x) => Math.max(0, Math.min(1, x)), ss = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 const SK = [[0.96, 0.82, 0.7], [0.86, 0.66, 0.5], [0.66, 0.46, 0.32], [0.45, 0.3, 0.22]], HA = [[0.25, 0.16, 0.1], [0.12, 0.09, 0.07], [0.6, 0.42, 0.2]];
 const T = {
-  sport: ['Neunundneunzig … hundert!', 'Ich spüre meine Steuererklärung nicht mehr.', 'Runter! Rauf! Formular!'].map((t) => $t(t)),
-  drill: ['Links! Rechts! Steuern! Recht!', 'Rechnung … präsentiert!', 'Lauter! Ich höre keinen Kugelschreiber!', 'Stempel … hoch!', 'Im Gleichschritt: Quittung!'].map((t) => $t(t)),
-  ruf: ['Jawohl, Herr Oberprüfer!', 'Beleg dabei!', 'Netto! Brutto!'].map((t) => $t(t)), ziel: ['Mahnung zugestellt!', 'Volltreffer, mit Zinsen.', 'Frist abgelaufen!'].map((t) => $t(t)),
-  tor: ['Halt! Ausweis und Steuernummer.', 'Zutritt nur mit Formular 12-C.', 'Hier gibt es nichts zu sehen. Nur Formulare.'].map((t) => $t(t)), geld: ['… vier Millionen und elf. Vier Millionen und zwölf …', 'Eine Münze fehlt. Alles noch mal von vorn.'].map((t) => $t(t)), schraub: ['Der Panzer braucht neuen TÜV.', 'Wer hat hier Kaffee in den Tank gekippt?'].map((t) => $t(t)),
+  sport: ['Neunundneunzig … hundert!', 'Ich spüre meine Steuererklärung nicht mehr.', 'Runter! Rauf! Formular!'],
+  drill: ['Links! Rechts! Steuern! Recht!', 'Rechnung … präsentiert!', 'Lauter! Ich höre keinen Kugelschreiber!', 'Stempel … hoch!', 'Im Gleichschritt: Quittung!'],
+  ruf: ['Jawohl, Herr Oberprüfer!', 'Beleg dabei!', 'Netto! Brutto!'], ziel: ['Mahnung zugestellt!', 'Volltreffer, mit Zinsen.', 'Frist abgelaufen!'],
+  tor: ['Halt! Ausweis und Steuernummer.', 'Zutritt nur mit Formular 12-C.', 'Hier gibt es nichts zu sehen. Nur Formulare.'], geld: ['… vier Millionen und elf. Vier Millionen und zwölf …', 'Eine Münze fehlt. Alles noch mal von vorn.'], schraub: ['Der Panzer braucht neuen TÜV.', 'Wer hat hier Kaffee in den Tank gekippt?'],
 };
 export function createBasis(X) {   // X: { CITY, R, S, MOBILE, betrieb, say, size, DS, eye, seen, part }
   const { CITY, R, MOBILE, say } = X, W0 = () => X.betrieb.werk; const TIEF = MOBILE ? 72 : 96; let B = null, panzer = [], granaten = [], schuss = [], heli = null, sch = 0, stat = { schuss: 0, treffer: 0, flug: 0 };

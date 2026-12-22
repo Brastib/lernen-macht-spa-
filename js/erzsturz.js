@@ -4,29 +4,27 @@
 //   warten → forderung → gemahnt → frage → plan → jagd (oder ruhig) → diktatur → weihe → widerstand
 //                                                                                 └→ bedenk → nochmal ┘ (beliebig oft)
 // Dialoge laufen über die vorhandene Warteschlange S.story.q (Kennung „st_…“), Figuren über erzbetrieb.js (Drehbücher).
-import { $t } from './erzlang.js';
 const TAG = 600, rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const STURZ0 = () => ({ st: 'warten', t: 0, box: null, wusste: null, nein: 0, dikt: 0, gesehen: 0, gabe: -9999 });
 const SUMME = '999.999.000 €';
 
-const L = (a) => a.map((t) => $t(t));
 const T = {
-  mega: L(['ACHTUNG! Es gilt eine stadtweite Ausgangssperre!', 'Steuerhinterziehung ist ein Verbrechen!', 'Das Finanzamt beobachtet euch!', 'Bürger, meldet verdächtige Aktivitäten unverzüglich!', 'Wer nichts zu verzollen hat, hat etwas zu verbergen!', 'Lächeln ist ab heute steuerpflichtig!', 'Bitte halten Sie Ihre Kassenzettel bereit!']),
-  kontrolle: L(['Ausweis. Steuernummer. Schuhgröße.', 'Was ist in der Tasche? Trinkgeld?', 'Haben Sie heute schon bezahlt?', 'Sie gehen verdächtig fröhlich.', 'Kassenzettel, bitte. Alle.']),
-  buerger: L(['Ich hab doch schon bezahlt!', 'Ich … gehe nur spazieren.', 'Schuhgröße 42. Reicht das?', 'Natürlich, Herr Wachtmeister.', 'Das ist nur ein Hotdog!']),
-  bau: L(['Bauamt! Keiner bewegt sich ohne Genehmigung!', 'Sektor sauber. Fast.', 'Helm sitzt. Stempel bereit.', 'Hier fehlt ein Geländer. Notieren.']),
-  halt: L(['HALT! Stehen bleiben!', 'Da ist er! Steuerfahndung!', 'Sofort stehen bleiben, Mister X!']),
-  weg: L(['Weg. Schon wieder.', 'Wo ist er hin?', 'Schreib auf: Er war sehr schnell.']),
-  tel: L(['Ja. Nein. Um acht.', 'Der Pfennig ist gefallen. Ich wiederhole: gefallen.', 'Nicht am Telefon!', 'Bring die Akten mit. Alle.', 'Sie haben jetzt auch das Bauamt.']),
-  xsieht: L(['…', 'Du hast mich nicht gesehen.', 'Psst.', 'Geh weiter.']), xfreund: L(['Psst! Ich bin gar nicht hier.', 'Gut, dass du da bist. Bleib unauffällig.', 'Drei Patrouillen, Westseite.', 'Das Team ist bereit. Bald.']),
-  jagd: L(['Er biegt ab!', 'Schneller!', 'Funkspruch an alle!', 'Der hat nicht mal geblinkt!']), leute: L(['Was ist denn hier los?!', 'Zur Seite!', 'War das Mister X?', 'Die rasen ja wie verrückt!', 'Das kostet bestimmt Steuern.']),
-  hoert: [L(['Hast du das gehört?', 'Was wollen die denn jetzt?', 'Schon wieder diese Durchsagen.']), L(['Jawohl!', 'Das filme ich!', 'Endlich mal was los.']), L(['Oh nein, oh nein.', 'Ich hab nichts gemacht!', 'Bloß weg hier.']), L(['Ruhe da!', 'Ihr kriegt keinen Cent!', 'So ein Unsinn!'])],
-  psst: L(['Psst, da kommen sie!', 'Tu so, als wärst du arm.', 'Nicht hinsehen.', 'Kopf runter.']), plakat: L(['Steuern sind Liebe? Wer schreibt so was?', 'Das hing gestern noch nicht da.', 'Der guckt mich an.', 'Das Plakat war bestimmt teuer.', 'Zahl dich frei … wovon denn?']),
-  bauruf: L(['BAUAMT! Alle Löcher sofort anmelden!', 'Wer ohne Helm lacht, zahlt!', 'Gehweg räumen! Oder beantragen!']),
-  greif: L(['Der da. Holt ihn euch!', 'Umstellen!', 'Du hast deine Belege vergessen!', 'Hier wird jetzt nachgezahlt!']), klapp: L(['Aufhören! Ich zahle!', 'Hilfe!', 'Nicht die Brille!', 'Was hab ich denn getan?!']), fertigG: L(['Das war die erste Mahnung.', 'Weitergehen. Hier gibt es nichts zu sehen.', 'Der Nächste, bitte.']),
-  griff: L(['DU DA. Stehen bleiben.', 'Belege. Sofort.', 'Sie stehen auf der Liste.', 'Wir haben Ihre Akte gelesen.']), mit: L(['Mitkommen. Zimmer 3.', 'Abführen!', 'Sie haben jetzt einen Termin.']), lass: L(['Verschwinden Sie.', 'Beim nächsten Mal kostet das.', 'Wir merken uns Ihr Gesicht.']), opfer: L(['Ich hab nichts getan!', 'Au! Mein Knie!', 'Bitte nicht!', 'Ich zahl ja schon!']), angst: L(['Bloß nicht hinsehen …', 'Den haben sie jetzt.', 'Schnell weiter.', 'Das ist doch nicht richtig!']), zurueck: L(['Ich … sage nichts mehr.', 'Zimmer 3. Nie wieder.', 'Sie wollten nur reden. Vier Stunden.']),
-  aus: L(['Ich geh lieber rein.', 'Schnell nach Hause!', 'Ausgangssperre? Schon wieder?', 'Nicht auffallen …']),
+  mega: ['ACHTUNG! Es gilt eine stadtweite Ausgangssperre!', 'Steuerhinterziehung ist ein Verbrechen!', 'Das Finanzamt beobachtet euch!', 'Bürger, meldet verdächtige Aktivitäten unverzüglich!', 'Wer nichts zu verzollen hat, hat etwas zu verbergen!', 'Lächeln ist ab heute steuerpflichtig!', 'Bitte halten Sie Ihre Kassenzettel bereit!'],
+  kontrolle: ['Ausweis. Steuernummer. Schuhgröße.', 'Was ist in der Tasche? Trinkgeld?', 'Haben Sie heute schon bezahlt?', 'Sie gehen verdächtig fröhlich.', 'Kassenzettel, bitte. Alle.'],
+  buerger: ['Ich hab doch schon bezahlt!', 'Ich … gehe nur spazieren.', 'Schuhgröße 42. Reicht das?', 'Natürlich, Herr Wachtmeister.', 'Das ist nur ein Hotdog!'],
+  bau: ['Bauamt! Keiner bewegt sich ohne Genehmigung!', 'Sektor sauber. Fast.', 'Helm sitzt. Stempel bereit.', 'Hier fehlt ein Geländer. Notieren.'],
+  halt: ['HALT! Stehen bleiben!', 'Da ist er! Steuerfahndung!', 'Sofort stehen bleiben, Mister X!'],
+  weg: ['Weg. Schon wieder.', 'Wo ist er hin?', 'Schreib auf: Er war sehr schnell.'],
+  tel: ['Ja. Nein. Um acht.', 'Der Pfennig ist gefallen. Ich wiederhole: gefallen.', 'Nicht am Telefon!', 'Bring die Akten mit. Alle.', 'Sie haben jetzt auch das Bauamt.'],
+  xsieht: ['…', 'Du hast mich nicht gesehen.', 'Psst.', 'Geh weiter.'], xfreund: ['Psst! Ich bin gar nicht hier.', 'Gut, dass du da bist. Bleib unauffällig.', 'Drei Patrouillen, Westseite.', 'Das Team ist bereit. Bald.'],
+  jagd: ['Er biegt ab!', 'Schneller!', 'Funkspruch an alle!', 'Der hat nicht mal geblinkt!'], leute: ['Was ist denn hier los?!', 'Zur Seite!', 'War das Mister X?', 'Die rasen ja wie verrückt!', 'Das kostet bestimmt Steuern.'],
+  hoert: [['Hast du das gehört?', 'Was wollen die denn jetzt?', 'Schon wieder diese Durchsagen.'], ['Jawohl!', 'Das filme ich!', 'Endlich mal was los.'], ['Oh nein, oh nein.', 'Ich hab nichts gemacht!', 'Bloß weg hier.'], ['Ruhe da!', 'Ihr kriegt keinen Cent!', 'So ein Unsinn!']],
+  psst: ['Psst, da kommen sie!', 'Tu so, als wärst du arm.', 'Nicht hinsehen.', 'Kopf runter.'], plakat: ['Steuern sind Liebe? Wer schreibt so was?', 'Das hing gestern noch nicht da.', 'Der guckt mich an.', 'Das Plakat war bestimmt teuer.', 'Zahl dich frei … wovon denn?'],
+  bauruf: ['BAUAMT! Alle Löcher sofort anmelden!', 'Wer ohne Helm lacht, zahlt!', 'Gehweg räumen! Oder beantragen!'],
+  greif: ['Der da. Holt ihn euch!', 'Umstellen!', 'Du hast deine Belege vergessen!', 'Hier wird jetzt nachgezahlt!'], klapp: ['Aufhören! Ich zahle!', 'Hilfe!', 'Nicht die Brille!', 'Was hab ich denn getan?!'], fertigG: ['Das war die erste Mahnung.', 'Weitergehen. Hier gibt es nichts zu sehen.', 'Der Nächste, bitte.'],
+  griff: ['DU DA. Stehen bleiben.', 'Belege. Sofort.', 'Sie stehen auf der Liste.', 'Wir haben Ihre Akte gelesen.'], mit: ['Mitkommen. Zimmer 3.', 'Abführen!', 'Sie haben jetzt einen Termin.'], lass: ['Verschwinden Sie.', 'Beim nächsten Mal kostet das.', 'Wir merken uns Ihr Gesicht.'], opfer: ['Ich hab nichts getan!', 'Au! Mein Knie!', 'Bitte nicht!', 'Ich zahl ja schon!'], angst: ['Bloß nicht hinsehen …', 'Den haben sie jetzt.', 'Schnell weiter.', 'Das ist doch nicht richtig!'], zurueck: ['Ich … sage nichts mehr.', 'Zimmer 3. Nie wieder.', 'Sie wollten nur reden. Vier Stunden.'],
+  aus: ['Ich geh lieber rein.', 'Schnell nach Hause!', 'Ausgangssperre? Schon wieder?', 'Nicht auffallen …'],
 };
 // Aussehen der Einsatzkräfte (Tint: Oberteil, Hose, Haut, Haare)
 const SK = [[0.96, 0.82, 0.7], [0.86, 0.66, 0.5], [0.66, 0.46, 0.32], [0.42, 0.28, 0.2]], HA = [[0.12, 0.09, 0.07], [0.35, 0.22, 0.12], [0.2, 0.18, 0.18]];
@@ -44,29 +42,29 @@ export function createSturz(X) {
 
   // ---------- Dialoge ----------
   const x = (t, o) => ({ who: 'x', t, ...o }), f = (t, o) => ({ who: 'fin', t, ...o }), du = (t) => ({ who: 'du', t }), note = (who, t) => ({ who, t, note: true });
-  const JN = [[$t('Ja.'), 'ja'], [$t('Nein.'), 'nein']];
+  const JN = [['Ja.', 'ja'], ['Nein.', 'nein']];
   const hast = () => !!S.story.box;
-  const frage2 = () => x($t('Hast du eigentlich mitbekommen, was beim Finanzamt gerade abgeht? Die verlangen mittlerweile völlig absurde Summen von den Leuten. Überall in der Stadt drehen die durch.'), { ask: true, choices: JN });
-  const HILF = [[$t('Ja, ich helfe dir.'), 'ja'], [$t('Nein, ich möchte nicht mitmachen.'), 'nein']];
+  const frage2 = () => x('Hast du eigentlich mitbekommen, was beim Finanzamt gerade abgeht? Die verlangen mittlerweile völlig absurde Summen von den Leuten. Überall in der Stadt drehen die durch.', { ask: true, choices: JN });
+  const HILF = [['Ja, ich helfe dir.', 'ja'], ['Nein, ich möchte nicht mitmachen.', 'nein']];
   function scenes(id) {
     switch (id) {
-      case 'st_fin': return [f($t('Pfennig, Finanzamt. Diesmal persönlich. Ich habe Ihre Akte noch einmal gelesen. Nachts. Mit Kerze.')), f($t`Es gibt da eine kleine Nachzahlung. ${SUMME}. Bar, bitte.`, { ask: true, choices: [[$t('„Das bezahle ich nicht!“'), 'nein'], [$t('„Wie bitte?! Wofür?“'), 'wie'], [$t('„Geht das auch in Raten?“'), 'raten']] })];
-      case 'st_fin_wie': return [f($t('Lochsteuer. Knallsteuer. Staubsteuer. Und die Steuer auf Fragen nach Steuern.')), f($t`Macht ${SUMME}. Seit eben.`, { ask: true, choices: [[$t('„Das bezahle ich nicht!“'), 'nein'], [$t('„Geht das auch in Raten?“'), 'raten']] })];
-      case 'st_fin_raten': return [f($t('Gern. Eine Münze am Tag. Dann sind Sie in 2,7 Millionen Jahren fertig. Zinsen kommen dazu.')), du($t('Dann bezahle ich gar nichts.')), f($t('Das wird Ihnen noch leidtun. Es ändert sich gerade einiges in dieser Stadt.')), note('fin', $t('Herr Pfennig klappt seinen Koffer zu und geht. Es wurde nichts abgezogen.'))];
-      case 'st_fin_nein': return [f($t('So. Sie bezahlen also nicht. Interessant. Sehr interessant.')), f($t('Ich schreibe das auf. In Rot. Es ändert sich gerade einiges in dieser Stadt.')), note('fin', $t('Herr Pfennig klappt seinen Koffer zu und geht. Es wurde nichts abgezogen.'))];
-      case 'st_frage': return [x($t('Hey, hast du die Box eigentlich noch?'), { ask: true, choices: JN })];
-      case 'st_box_ja': return [x(hast() ? $t('Sehr gut. Lass sie zu. Und zeig sie niemandem vom Amt.') : $t('Lustig. Ich habe sie damals wieder mitgenommen. Aber gut, dass du sie decken würdest.')), frage2()];
-      case 'st_box_nein': return [x(hast() ? $t('Sie steht hinter dir im Schaufenster. Du bist ein schlechter Lügner. Das mag ich.') : $t('Stimmt, du wolltest sie ja nicht. Vielleicht war das sogar klug.')), frage2()];
-      case 'st_weiss_ja': return [du($t`Ja, von mir wollten die tatsächlich ${SUMME}. Das konnte ich natürlich nicht bezahlen.`), x($t('Was?! Bei dir auch? Ich habe einen Plan. Ich komme in ein paar Tagen wieder. Dann erzähle ich dir alles.')), note('x', $t('Mister X schaut kurz aus dem Fenster und geht.'))];
-      case 'st_weiss_nein': return [x($t('Nicht? Dann schau mal auf deine Rechnungen. Die wollen von jedem Millionen.')), du($t`Moment. Von mir wollten sie ${SUMME}!`), x($t('Siehst du. Ich habe einen Plan. Ich komme in ein paar Tagen wieder. Dann erzähle ich dir alles.')), note('x', $t('Mister X schaut kurz aus dem Fenster und geht.'))];
-      case 'st_ruhig': return [note('x', $t('Draußen quietschen Reifen. Vor deinem Laden steht ein schwarzer Sportwagen, dahinter Blaulicht.')), x($t('Scheiße! Sie haben uns gefunden!')), note('x', $t('Im Ruhig-Modus gibt es keine Stadt. Willst du die Verfolgungsjagd sehen?'), ), { who: 'x', t: $t('Du kannst danach jederzeit zurückschalten.'), note: true, ask: true, choices: [[$t('Zur Stadt wechseln und zusehen'), 'stadt'], [$t('Im Ruhig-Modus bleiben und lauschen'), 'ohr']] }];
-      case 'st_ohr': return [note('x', $t('Mister X springt ins Auto. Finanzamt, Polizei und Bauamt rasen hinterher. Du hörst sie dreimal um den Block fahren.')), note('x', $t('Dann ein lautes Zischen. Rauch über den Dächern. Und jemand ruft: „Wo ist er hin?!“')), note('x', $t('Seit diesem Tag kontrolliert das Finanzamt die ganze Stadt.'))];
-      case 'st_weihe': return [x($t('Oh, zum Glück geht es dir noch gut. Ich hatte schon befürchtet, dass sie dich ebenfalls erwischt haben.')), x($t('Wie du wahrscheinlich schon bemerkt hast, plane ich etwas Größeres.')), x($t('Ich werde dich jetzt einweihen.')),
-        x($t('Das Finanzamt plant einen Putsch gegen die Regierung. Sie haben mittlerweile sämtliche Behörden unter ihre Kontrolle gebracht.')), x($t('Die Polizei, das Bauamt und vermutlich noch einige andere Organisationen.')), x($t('Und weißt du, warum sie dich bisher in Ruhe lassen? Weil du deine Steuern brav bezahlst. Sie halten dich für einen von ihnen.')),
-        x($t('Aber ich bin kein gewöhnlicher Geschäftsmann. Ich bin ein Spion.')), x($t('Ich arbeite mit einem Team daran, das Finanzamt auszuschalten und diesen Putsch zu verhindern.')), x($t('Und dafür brauche ich deine Hilfe.'), { ask: true, choices: HILF })];
-      case 'st_nochmal': return [x(Q().nein > 1 ? $t('Ich bin es wieder. Ja, ich weiß. Aber draußen wird es jeden Tag schlimmer.') : $t('Ich wollte dich nicht drängen. Aber hast du gesehen, was da draußen los ist?')), x($t('Ich frage dich noch einmal: Hilfst du uns?'), { ask: true, choices: HILF })];
-      case 'st_ja': return [x($t('Ich wusste es. Willkommen im Widerstand.')), x($t('Regel eins: Kein Wort zu Pfennig. Regel zwei: Bezahl weiter brav deine Steuern. Du bist unsere beste Tarnung.')), x($t('Wenn du mich irgendwo in der Stadt entdeckst, tipp mich an. Ich habe manchmal etwas für dich.')), note('x', $t`Du gehörst jetzt zum Widerstand. Von Mister X bekommst du: ${Q().dank || ''}. Behalte es für dich.`)];
-      case 'st_nein': return [x($t('Verstehe. Das ist gefährlich, und du hast viel zu verlieren.')), x($t('Dann haben wir uns nie getroffen. Aber falls du es dir anders überlegst: Ich finde dich.')), note('x', $t('Mister X geht. In der Stadt wird er dir jetzt aus dem Weg gehen.'))];
+      case 'st_fin': return [f('Pfennig, Finanzamt. Diesmal persönlich. Ich habe Ihre Akte noch einmal gelesen. Nachts. Mit Kerze.'), f(`Es gibt da eine kleine Nachzahlung. ${SUMME}. Bar, bitte.`, { ask: true, choices: [['„Das bezahle ich nicht!“', 'nein'], ['„Wie bitte?! Wofür?“', 'wie'], ['„Geht das auch in Raten?“', 'raten']] })];
+      case 'st_fin_wie': return [f('Lochsteuer. Knallsteuer. Staubsteuer. Und die Steuer auf Fragen nach Steuern.'), f(`Macht ${SUMME}. Seit eben.`, { ask: true, choices: [['„Das bezahle ich nicht!“', 'nein'], ['„Geht das auch in Raten?“', 'raten']] })];
+      case 'st_fin_raten': return [f('Gern. Eine Münze am Tag. Dann sind Sie in 2,7 Millionen Jahren fertig. Zinsen kommen dazu.'), du('Dann bezahle ich gar nichts.'), f('Das wird Ihnen noch leidtun. Es ändert sich gerade einiges in dieser Stadt.'), note('fin', 'Herr Pfennig klappt seinen Koffer zu und geht. Es wurde nichts abgezogen.')];
+      case 'st_fin_nein': return [f('So. Sie bezahlen also nicht. Interessant. Sehr interessant.'), f('Ich schreibe das auf. In Rot. Es ändert sich gerade einiges in dieser Stadt.'), note('fin', 'Herr Pfennig klappt seinen Koffer zu und geht. Es wurde nichts abgezogen.')];
+      case 'st_frage': return [x('Hey, hast du die Box eigentlich noch?', { ask: true, choices: JN })];
+      case 'st_box_ja': return [x(hast() ? 'Sehr gut. Lass sie zu. Und zeig sie niemandem vom Amt.' : 'Lustig. Ich habe sie damals wieder mitgenommen. Aber gut, dass du sie decken würdest.'), frage2()];
+      case 'st_box_nein': return [x(hast() ? 'Sie steht hinter dir im Schaufenster. Du bist ein schlechter Lügner. Das mag ich.' : 'Stimmt, du wolltest sie ja nicht. Vielleicht war das sogar klug.'), frage2()];
+      case 'st_weiss_ja': return [du(`Ja, von mir wollten die tatsächlich ${SUMME}. Das konnte ich natürlich nicht bezahlen.`), x('Was?! Bei dir auch? Ich habe einen Plan. Ich komme in ein paar Tagen wieder. Dann erzähle ich dir alles.'), note('x', 'Mister X schaut kurz aus dem Fenster und geht.')];
+      case 'st_weiss_nein': return [x('Nicht? Dann schau mal auf deine Rechnungen. Die wollen von jedem Millionen.'), du(`Moment. Von mir wollten sie ${SUMME}!`), x('Siehst du. Ich habe einen Plan. Ich komme in ein paar Tagen wieder. Dann erzähle ich dir alles.'), note('x', 'Mister X schaut kurz aus dem Fenster und geht.')];
+      case 'st_ruhig': return [note('x', 'Draußen quietschen Reifen. Vor deinem Laden steht ein schwarzer Sportwagen, dahinter Blaulicht.'), x('Scheiße! Sie haben uns gefunden!'), note('x', 'Im Ruhig-Modus gibt es keine Stadt. Willst du die Verfolgungsjagd sehen?', ), { who: 'x', t: 'Du kannst danach jederzeit zurückschalten.', note: true, ask: true, choices: [['Zur Stadt wechseln und zusehen', 'stadt'], ['Im Ruhig-Modus bleiben und lauschen', 'ohr']] }];
+      case 'st_ohr': return [note('x', 'Mister X springt ins Auto. Finanzamt, Polizei und Bauamt rasen hinterher. Du hörst sie dreimal um den Block fahren.'), note('x', 'Dann ein lautes Zischen. Rauch über den Dächern. Und jemand ruft: „Wo ist er hin?!“'), note('x', 'Seit diesem Tag kontrolliert das Finanzamt die ganze Stadt.')];
+      case 'st_weihe': return [x('Oh, zum Glück geht es dir noch gut. Ich hatte schon befürchtet, dass sie dich ebenfalls erwischt haben.'), x('Wie du wahrscheinlich schon bemerkt hast, plane ich etwas Größeres.'), x('Ich werde dich jetzt einweihen.'),
+        x('Das Finanzamt plant einen Putsch gegen die Regierung. Sie haben mittlerweile sämtliche Behörden unter ihre Kontrolle gebracht.'), x('Die Polizei, das Bauamt und vermutlich noch einige andere Organisationen.'), x('Und weißt du, warum sie dich bisher in Ruhe lassen? Weil du deine Steuern brav bezahlst. Sie halten dich für einen von ihnen.'),
+        x('Aber ich bin kein gewöhnlicher Geschäftsmann. Ich bin ein Spion.'), x('Ich arbeite mit einem Team daran, das Finanzamt auszuschalten und diesen Putsch zu verhindern.'), x('Und dafür brauche ich deine Hilfe.', { ask: true, choices: HILF })];
+      case 'st_nochmal': return [x(Q().nein > 1 ? 'Ich bin es wieder. Ja, ich weiß. Aber draußen wird es jeden Tag schlimmer.' : 'Ich wollte dich nicht drängen. Aber hast du gesehen, was da draußen los ist?'), x('Ich frage dich noch einmal: Hilfst du uns?', { ask: true, choices: HILF })];
+      case 'st_ja': return [x('Ich wusste es. Willkommen im Widerstand.'), x('Regel eins: Kein Wort zu Pfennig. Regel zwei: Bezahl weiter brav deine Steuern. Du bist unsere beste Tarnung.'), x('Wenn du mich irgendwo in der Stadt entdeckst, tipp mich an. Ich habe manchmal etwas für dich.'), note('x', `Du gehörst jetzt zum Widerstand. Von Mister X bekommst du: ${Q().dank || ''}. Behalte es für dich.`)];
+      case 'st_nein': return [x('Verstehe. Das ist gefährlich, und du hast viel zu verlieren.'), x('Dann haben wir uns nie getroffen. Aber falls du es dir anders überlegst: Ich finde dich.'), note('x', 'Mister X geht. In der Stadt wird er dir jetzt aus dem Weg gehen.')];
       default: return [];
     }
   }
@@ -94,23 +92,23 @@ export function createSturz(X) {
     const q = Q(), P = play(), da = P >= q.t; if (jagd && (X.isle() || !CITY.ok)) { jagd = null; CITY.jagd = []; if (CITY.net) { CITY.net.alarm = false; CITY.net.zu = null; } }   // mitten in der Jagd in den Ruhig-Modus: dort geht es als Gespräch weiter
     if (!q.dikt && !['warten', 'forderung'].includes(q.st)) { if (frei()) aufmarsch(); return; }   // Pfennig ist gegangen: jetzt rücken die Truppen an
     if (WART[q.st] && !S.story.q.some((i) => WART[q.st].includes(i)) && frei()) { X.pend(WART[q.st][0]); X.save(); return; }   // Sicherung: Gespräch ging verloren → neu einreihen
-    if (q.st === 'warten') { if (!fertig()) return; if (!q.t) { q.t = P + TAG * 0.5; X.save(); } else if (da && frei()) besuch('st_fin', 'forderung', $t('Das Finanzamt ist da!'), $t('Herr Pfennig will diesmal sehr viel Geld.')); return; }
+    if (q.st === 'warten') { if (!fertig()) return; if (!q.t) { q.t = P + TAG * 0.5; X.save(); } else if (da && frei()) besuch('st_fin', 'forderung', 'Das Finanzamt ist da!', 'Herr Pfennig will diesmal sehr viel Geld.'); return; }
     if (!da) return;
-    if (q.st === 'gemahnt' && frei()) besuch('st_frage', 'frage', $t('Ein Besucher ist im Laden!'), $t('Mister X fragt nach der Box.'));
+    if (q.st === 'gemahnt' && frei()) besuch('st_frage', 'frage', 'Ein Besucher ist im Laden!', 'Mister X fragt nach der Box.');
     else if ((q.st === 'plan' || q.st === 'jagd') && frei() && !jagd) {
-      if (X.isle() || !CITY.ok || !CITY.st) { if (CITY.wait) return; if (X.isle()) besuch('st_ruhig', 'ruhig', $t('Lärm vor dem Laden!'), $t('Reifen quietschen, Sirenen heulen.')); return; }
+      if (X.isle() || !CITY.ok || !CITY.st) { if (CITY.wait) return; if (X.isle()) besuch('st_ruhig', 'ruhig', 'Lärm vor dem Laden!', 'Reifen quietschen, Sirenen heulen.'); return; }
       if (spion && !spion.hid) { spion.raus = true; return; } if (auto && auto.weg) return;
       setz('jagd'); jagdStart();
-    } else if (q.st === 'diktatur' && frei()) besuch('st_weihe', 'weihe', $t('Ein Besucher ist im Laden!'), $t('Mister X ist zurück. Er hat etwas zu erzählen.'));
-    else if (q.st === 'bedenk' && frei()) besuch('st_nochmal', 'nochmal', $t('Ein Besucher ist im Laden!'), $t('Mister X fragt noch einmal.'));
+    } else if (q.st === 'diktatur' && frei()) besuch('st_weihe', 'weihe', 'Ein Besucher ist im Laden!', 'Mister X ist zurück. Er hat etwas zu erzählen.');
+    else if (q.st === 'bedenk' && frei()) besuch('st_nochmal', 'nochmal', 'Ein Besucher ist im Laden!', 'Mister X fragt noch einmal.');
   }
   function aufmarsch() {
     Q().dikt = 1; X.save(); if (X.isle() || !CITY.ok) return;
-    X.titel($t('DAS FINANZAMT GREIFT DURCH'), $t('Banner an den Häusern. Truppen an jeder Ecke. Nur wegen einer kleinen Nachzahlung.'), () => X.rebuild());
+    X.titel('DAS FINANZAMT GREIFT DURCH', 'Banner an den Häusern. Truppen an jeder Ecke. Nur wegen einer kleinen Nachzahlung.', () => X.rebuild());
   }
   function machtwechsel(still) {   // ab jetzt dauerhaft: das Finanzamt kontrolliert die Stadt
     Q().dikt = 2; setz('diktatur', 2); jagd = null; if (CITY.net) CITY.net.alarm = false; CITY.jagd = []; if (still) return;
-    X.titel($t('DAS FINANZAMT ÜBERNIMMT DIE STADT'), $t('Noch mehr Truppen. Suchscheinwerfer. Und nachts gilt Ausgangssperre.'), () => X.rebuild());
+    X.titel('DAS FINANZAMT ÜBERNIMMT DIE STADT', 'Noch mehr Truppen. Suchscheinwerfer. Und nachts gilt Ausgangssperre.', () => X.rebuild());
   }
 
   // ---------- Wege für Fahrzeuge ----------
@@ -153,11 +151,11 @@ export function createSturz(X) {
       while (!flucht) { const dt = yield; q += dt; p.v = 0; p.look = Math.sin(q * 1.3) * 1.1; W.turn(p, r.yaw + Math.sin(q * 0.4) * 0.8, dt, 3); }
       p.look = 0; yield* W.path(p, [vor, welt(c, -1.9, 3.4), welt(c, 1.7, 3.2), side], 5.2); p.hid = true; p.dead = true; c.leer = false; J.drin = true;
     });
-    X.notify($t('Vor dem Laden steht ein schwarzer Sportwagen'), $t('Mister X ist da. Tippe auf „Ansehen“.'), 'x', () => X.follow(J.drin ? c : p));
+    X.notify('Vor dem Laden steht ein schwarzer Sportwagen', 'Mister X ist da. Tippe auf „Ansehen“.', 'x', () => X.follow(J.drin ? c : p));
     while (!J.da) yield; yield* warte(4);
     // Die Einsatzkräfte kommen von hinten
     const V = [['car_police', 0], ['car_fin', 7.5], ['car_police', 15], ['car_swat', 24]].slice(0, MOBILE ? 4 : 4).map(([k, d], i) => wagen(k, { s: Math.max(0, J.sP - 62 - d), lat: i % 2 ? 0.35 : -0.35, i, amt: true, v: 9 })); for (const v of V) { stell(v, B); J.cars.push(v); } J.V = V; J.ph = 'kommt';
-    yield* warte(1.4); say(p, $t('Scheiße! Sie haben uns gefunden!'), 2, 3); X.toast($t('Finanzamt, Polizei und Bauamt sind hinter Mister X her!'), 'bell'); flucht = true; t = 0; while (!J.drin && t < 9) t += yield; if (X.folgt(p)) X.follow(c, 13);
+    yield* warte(1.4); say(p, 'Scheiße! Sie haben uns gefunden!', 2, 3); X.toast('Finanzamt, Polizei und Bauamt sind hinter Mister X her!', 'bell'); flucht = true; t = 0; while (!J.drin && t < 9) t += yield; if (X.folgt(p)) X.follow(c, 13);
     J.ph = 'jagd'; X.sTone(90, 0.7, 'sawtooth', 0.05, 0, 260); J.swat = V[3];
     while (c.s < J.end) yield;
     // Nebelwand: Mister X verschwindet erst, wenn der Rauch dicht ist
@@ -341,7 +339,7 @@ export function createSturz(X) {
   }
   function antippen(p) {   // der Spieler tippt Mister X an: manchmal bemerkt er es
     if (p !== spion || p.hid) return; const q = Q(); if (p.zaehl !== p.was + Math.floor(p.t / 60)) { p.zaehl = p.was + Math.floor(p.t / 60); q.gesehen++; X.save(); }
-    if (q.st === 'widerstand') { say(p, pick(T.xfreund), 2, 3); if (play() - q.gabe > TAG) { q.gabe = play(); X.toast($t`Mister X steckt dir etwas zu: ${X.gift()}`, 'bag'); X.save(); } return; }
+    if (q.st === 'widerstand') { say(p, pick(T.xfreund), 2, 3); if (play() - q.gabe > TAG) { q.gabe = play(); X.toast(`Mister X steckt dir etwas zu: ${X.gift()}`, 'bag'); X.save(); } return; }
     if (Math.random() < 0.5) return; say(p, pick(T.xsieht), 2, 2.4); if (q.st === 'bedenk' || q.st === 'nochmal' || q.nein) { p.alarm = true; }   // wer abgelehnt hat, dem geht er aus dem Weg
   }
 
@@ -397,8 +395,8 @@ export function createSturz(X) {
   // Karte im Shop unter „Aufgaben“
   function karte() {
     const q = Q(), P = play(); if (q.st === 'warten' || (q.st === 'forderung' && !q.box)) return null;
-    const tage = Math.max(0, (q.t - P) / TAG), bald = tage > 0.05 ? $t`in etwa ${tage < 1 ? $t('einem Tag') : $t`${Math.ceil(tage)} Tagen`} (Spielzeit)` : $t('jeden Moment');
-    const txt = { gemahnt: $t('Das Finanzamt wollte 999.999.000 € von dir. Du hast abgelehnt. Seitdem stehen überall Truppen.'), frage: $t('Mister X möchte mit dir reden.'), plan: $t`Mister X hat einen Plan. Er meldet sich ${bald}.`, jagd: $t('Etwas passiert vor deinem Laden.'), ruhig: $t('Etwas passiert vor deinem Laden.'), diktatur: $t`Das Finanzamt kontrolliert die Stadt. Mister X ist untergetaucht. Vielleicht siehst du ihn irgendwo.`, weihe: $t('Mister X ist zurück und will dich einweihen.'), bedenk: $t`Du hast abgelehnt. Mister X fragt noch einmal, ${bald}.`, nochmal: $t('Mister X fragt noch einmal, ob du hilfst.'), widerstand: $t('Du gehörst zum Widerstand. Entdeckst du Mister X in der Stadt, tipp ihn an: Einmal am Tag hat er etwas für dich.') }[q.st];
+    const tage = Math.max(0, (q.t - P) / TAG), bald = tage > 0.05 ? `in etwa ${tage < 1 ? 'einem Tag' : `${Math.ceil(tage)} Tagen`} (Spielzeit)` : 'jeden Moment';
+    const txt = { gemahnt: 'Das Finanzamt wollte 999.999.000 € von dir. Du hast abgelehnt. Seitdem stehen überall Truppen.', frage: 'Mister X möchte mit dir reden.', plan: `Mister X hat einen Plan. Er meldet sich ${bald}.`, jagd: 'Etwas passiert vor deinem Laden.', ruhig: 'Etwas passiert vor deinem Laden.', diktatur: `Das Finanzamt kontrolliert die Stadt. Mister X ist untergetaucht. Vielleicht siehst du ihn irgendwo.`, weihe: 'Mister X ist zurück und will dich einweihen.', bedenk: `Du hast abgelehnt. Mister X fragt noch einmal, ${bald}.`, nochmal: 'Mister X fragt noch einmal, ob du hilfst.', widerstand: 'Du gehörst zum Widerstand. Entdeckst du Mister X in der Stadt, tipp ihn an: Einmal am Tag hat er etwas für dich.' }[q.st];
     return { txt, dikt: q.dikt, gesehen: q.gesehen, drin: q.st === 'widerstand' };
   }
   return { draw, stat, scenes, answer, last, tick, bau, start, sim, karte, antippen, jagdStart: () => { setz('jagd'); jagdStart(); }, machtwechsel, get jagd() { return jagd; }, get trupps() { return trupps; }, get spion() { return spion; }, get orte() { return orte; }, get auto() { return auto; }, whoOf: (id) => (id.startsWith('st_fin') ? 'fin' : 'x') };

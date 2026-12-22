@@ -72,54 +72,9 @@ export function findTintBoxes(img) {
   }
   return dedupe(boxes);
 }
-// 2) Gerahmte Kästen: lange waagrechte Linien oben + unten, senkrechte Linien links + rechts (streng, lieber einer zu wenig)
-export function findLineBoxes(img) {
-  const { data, width: w, height: hh } = img;
-  const g = new Uint8Array(w * hh);
-  for (let i = 0, j = 0; i < data.length; i += 4, j++) g[j] = (data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10;
-  const dark = (x, y) => g[y * w + x] < 200;
-  const hs = [];
-  for (let y = 1; y < hh - 1; y++) {
-    let x = 0;
-    while (x < w) {
-      while (x < w && !dark(x, y)) x++;
-      const a = x; let gap = 0, n = 0, e = x;
-      while (x < w && gap <= 3) { if (dark(x, y) || (y > 0 && dark(x, y - 1)) || (y < hh - 1 && dark(x, y + 1))) { gap = 0; n++; e = x; } else gap++; x++; }
-      if (e - a >= w * 0.25 && e - a < w * 0.97 && n >= (e - a) * 0.9) hs.push({ y, a, b: e });
-    }
-  }
-  const vline = (x, y0, y1) => {
-    let n = 0; for (let y = y0; y <= y1; y++) { let d = false; for (let k = -2; k <= 2; k++) { const xx = x + k; if (xx >= 0 && xx < w && dark(xx, y)) { d = true; break; } } if (d) n++; }
-    return n / Math.max(1, y1 - y0 + 1);
-  };
-  const boxes = [];
-  for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) {
-    const t = hs[i], bo = hs[j], dy = bo.y - t.y;
-    if (dy < hh * 0.03 || dy > hh * 0.7) continue;
-    const a = Math.max(t.a, bo.a), b = Math.min(t.b, bo.b);
-    if (b - a < Math.max(t.b - t.a, bo.b - bo.a) * 0.85) continue;
-    if (vline(a + 1, t.y, bo.y) > 0.85 && vline(b - 1, t.y, bo.y) > 0.85) boxes.push({ x0: a / w, y0: t.y / hh, x1: b / w, y1: bo.y / hh });
-  }
-  return dedupe(boxes);
-}
 // Linien-Erkennung ist zu unsicher (Tabellenlinien, Kopfleiste) → nur farbige Flächen verwenden.
 export const findBoxes = (img) => findTintBoxes(img);
 
-// Schräglage aus den von der Texterkennung gefundenen Zeilen schätzen (dy pro dx)
-function skewOf(ws) {
-  const by = new Map();
-  for (const w of ws) { if (!by.has(w.line)) by.set(w.line, []); by.get(w.line).push(w); }
-  const sl = [];
-  for (const l of by.values()) {
-    if (l.length < 3) continue;
-    const xs = l.map((w) => (w.x0 + w.x1) / 2), ys = l.map((w) => (w.y0 + w.y1) / 2);
-    const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
-    let nu = 0, de = 0; xs.forEach((x, i) => { nu += (x - mx) * (ys[i] - my); de += (x - mx) ** 2; });
-    if (de > 0 && Math.max(...xs) - Math.min(...xs) > 0.25) sl.push(nu / de);
-  }
-  const s = median(sl);
-  return Math.abs(s) < 0.08 ? s : 0;
-}
 
 // Zeilen bilden (nach Höhe), auch über Spalten hinweg
 function makeLines(ws, hMed, sk = 0) {

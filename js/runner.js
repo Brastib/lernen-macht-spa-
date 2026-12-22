@@ -1,7 +1,7 @@
 // Kritzelsprint: Eine Strichfigur rennt über den Schreibtisch. Tippen = springen (lange halten = höher).
 // Über Radiergummis, Bücher und Stifte springen, unter hohen Papierfliegern durchlaufen.
 // Allein (Rekord) oder zu zweit gleichzeitig auf derselben Strecke, jeder tippt auf seine Hälfte.
-import { h, icon } from './ui.js';
+import { h } from './ui.js';
 
 const LH = 300, GROUND = 236, FH = 62, GRAV = 2700, JUMP = 820;
 const store = {

@@ -353,7 +353,6 @@ recEvents.addEventListener('duel', (e) => {
 // Wer zuerst sucht, belegt einen Warteplatz (PeerJS-ID pro Spiel). Wer danach sucht, verbindet sich dorthin.
 // Kommt niemand, geht es mit einem Bot los.
 let mm = null;
-export const searching = () => !!mm;
 export function cancelSearch() { if (!mm) return; mm.stop(); mm = null; emit('mm'); }
 export async function search(game, { wait = 25, onTick } = {}) {
   if (mm) cancelSearch();

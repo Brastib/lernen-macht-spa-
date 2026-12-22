@@ -183,7 +183,6 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 .zpzclose { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 8px; }
 
 /* Einstieg auf der Spiele-Seite */
-.ghero.zhero { background: radial-gradient(90% 140% at 0% 0%, var(--accent-soft), transparent 60%), var(--surface); }
 
 /* schmal: untereinander, Profil zuerst */
 @media (max-width: 980px) {

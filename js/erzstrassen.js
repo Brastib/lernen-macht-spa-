@@ -110,4 +110,3 @@ function along(c, o) {   // Punkt auf der Fahrspur, o Blöcke vor/hinter der Wag
   return c.e.pos(c.d + o);
 }
 function place(c) { if (c.T) c.from = c.T; const q = c.hl > 4 ? 3 : 1.4, a = along(c, q), b = along(c, -q); c.x = (a[0] + b[0]) / 2; c.z = (a[1] + b[1]) / 2; c.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); if (c.sei) { c.x -= Math.cos(c.yaw) * c.sei; c.z += Math.sin(c.yaw) * c.sei; const w = Math.max(-0.3, Math.min(0.3, (c.dsei || 0) / Math.max(0.02, (c.v || 0) * 0.033) * 0.8)); c.gier = (c.gier || 0) + (w - (c.gier || 0)) * 0.15; c.yaw -= c.gier; } }
-export const roadGeo = { HALF, HALFO, BOX, BOXO, ZEB };

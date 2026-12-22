@@ -1,6 +1,6 @@
 // Online-Spielezentrale: Lobby mit Hauptprofil in der Mitte, Freunden links und Spielen rechts.
 // Online-Teil: js/online.js (Freunde, Räume, Spielersuche), Spiegel: js/mirror.js.
-import { $, h, icon, sheet, toast, menu, confirmSheet } from './ui.js';
+import { $, h, icon, toast, menu, confirmSheet } from './ui.js';
 import { listProfiles, avatar, editProfile, pickPlayers, getProfile } from './profiles.js';
 import { GAMES, CPU_GAMES, zentraleApi, openFx } from './games.js';
 import * as on from './online.js';
@@ -110,7 +110,6 @@ export async function renderZentrale(ctx, opts = {}) {
     eyebrow: 'Online', title: 'Spielezentrale',
     meta: '',
     actions: [ctx.iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
-      { label: 'Alle Spiele (klassisch)', icon: 'game', onClick: () => ctx.go({ view: 'games' }) },
       { label: 'Neues Profil', icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
       { label: 'Server für Weltrangliste', icon: 'trophy', onClick: async () => { const { promptSheet } = await import('./ui.js'); const v = await promptSheet('Server für Weltrangliste', { label: 'Adresse (…workers.dev)', value: on.serverUrl(), placeholder: 'https://spiele.name.workers.dev', ok: 'Sichern' }); if (v == null) return; if (!on.setServer(v)) toast('Die Adresse muss auf .workers.dev enden.'); else { toast(v ? 'Gesichert.' : 'Entfernt.'); on.uploadScore(true); } } },
       { label: on.status() === 'off' ? 'Online gehen' : 'Offline gehen', icon: 'user', onClick: () => { if (on.status() === 'off') on.goOnline(); else on.goOffline(); } },

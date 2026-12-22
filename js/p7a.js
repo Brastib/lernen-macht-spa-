@@ -8,7 +8,6 @@ const KEYSET = new Set(ROWS.join(''));
 const MAXF = 10;
 const APPWORDS = ('Abenteuer Ameise Ananas Apfelbaum Astronaut Aquarium Bahnhof Ballon Banane Bauernhof Bibliothek Bleistift Blumenkohl Brille Brücke Buchstabe Burg Computer Delfin Dinosaurier Drache Eichhörnchen Eisbär Elefant Erdbeere Fahrrad Fallschirm Fernglas Feuerwehr Flugzeug Fußball Gespenst Giraffe Gitarre Glühbirne Gurke Hausaufgabe Hubschrauber Igel Insel Jacke Kaktus Känguru Kartoffel Kastanie Klassenarbeit Klavier Kompass Krokodil Kuchen Labyrinth Laterne Leuchtturm Lineal Löwenzahn Marmelade Mathematik Mikroskop Mondrakete Nashorn Nilpferd Notizbuch Orange Papagei Papierflieger Pinguin Pizza Planet Pommes Pyramide Radiergummi Rakete Regenbogen Regenschirm Ritter Roboter Rucksack Schatzkarte Schaukel Schildkröte Schmetterling Schneemann Schokolade Schule Schwimmbad Seepferdchen Sonnenbrille Spaghetti Spinne Stundenplan Taschenlampe Taschenrechner Telefon Tintenfisch Tomate Trampolin Traktor Uhr Universum Vampir Vulkan Wal Wasserfall Wassermelone Weltkugel Wikinger Windmühle Wolke Würfel Zahnbürste Zauberer Zebra Zirkel Zitrone Zoo Zug').split(' ');
 
-const wait = (ms, sig) => new Promise((r) => { const t = setTimeout(r, ms); sig.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // Taste für einen Buchstaben (é → E, ß bleibt ß). null = kein Buchstabe (wird gleich gezeigt)
 function keyOf(ch) {

@@ -1,7 +1,7 @@
 // Strichkampf: gemalte Strichmännchen mit gemalten Waffen (Nahkampf oder Schusswaffe) kämpfen in der Arena.
 import { h, icon, toast } from './ui.js';
 import { paintSheet } from './gpaint.js';
-import { PRESETS, PRESET_IDS, presetImage } from './weapons.js';
+import { PRESETS, presetImage } from './weapons.js';
 
 const S = 600, KW = 150 / 450;            // Malfläche → Arena-Einheiten
 const GROUND = 520, FIG_H = 150, GRIP = [0.2, 0.8];

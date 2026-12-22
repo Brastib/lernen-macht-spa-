@@ -4,7 +4,7 @@ import { h, icon } from './ui.js';
 import { isPalm } from './pen.js';
 import { FONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, rng } from './sketch.js';
 import { banner, fit, toWorld, resample } from './p6a.js';
-import { seq, frameUI, overText } from './hsgames.js';
+import { seq, frameUI } from './hsgames.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function smoothOpen(p, n = 4) {

@@ -1,6 +1,6 @@
 // Spielmodi für einen Kartenstapel: Zeit-Challenge, Paare finden, Boss-Runde.
 // Wichtig: Spiele ändern den Wiederholungsplan NICHT (keine Stufen, keine Termine). Sie geben nur XP.
-import { $, h, icon, toast, sheet } from './ui.js';
+import { $, h, icon, sheet } from './ui.js';
 import { profile, newRun, hit, endRun, resultView, floatXp, setRecord, sound } from './game.js';
 import { checkAnswer, choicesFor } from './cards.js';
 

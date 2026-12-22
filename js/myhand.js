@@ -4,7 +4,7 @@
 // Alles bleibt auf dem Gerät (IndexedDB, Eintrag „myhand“ im meta-Speicher), kein Download, sofort fertig.
 // Grenzen: Druckschrift mit kleinen Lücken klappt gut. Verbundene Schreibschrift lässt sich schlecht in Buchstaben zerlegen.
 import * as db from './db.js';
-import { h, icon, toast, sheet, confirmSheet } from './ui.js';
+import { h, sheet, confirmSheet } from './ui.js';
 import { isPalm, pointsOf, smoothPath } from './pen.js';
 
 export const SETS = {
@@ -28,7 +28,6 @@ export async function loadModel() {
 }
 let saveT = 0;
 function save() { clearTimeout(saveT); saveT = setTimeout(() => db.putItems('meta', [model]).catch(() => {}), 400); }
-export const sampleCount = (m) => Object.values(m.samples).reduce((a, l) => a + l.length, 0);
 export async function ready() { const m = await loadModel(); return Object.values(m.samples).filter((l) => l.length >= 3).length >= 20; }
 
 // ---------- Punktwolke ($P) ----------

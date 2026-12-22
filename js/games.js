@@ -2,93 +2,26 @@
 import { frageGeraet } from './geraet.js';
 import { isJoel, openJoel } from './joel.js';
 import { openGrubenfest } from './grubenfest.js';
-import { M, gameLang, switchLang } from './gamelang.js';
-import { $, h, icon, sheet, menu, toast, confirmSheet } from './ui.js';
-import { enhanceGames, whoPlays } from './nav.js';
-import { listProfiles, pickPlayers, pickerGrid, editProfile, profileSheet, avatar, totals, recordDuel, recordCpu, recordScore, clearStats, registerGames, statsOf } from './profiles.js';
+import { h, icon, sheet, toast, confirmSheet } from './ui.js';
+import { whoPlays } from './spieler.js';
+import { GAMES, SOLO, SPIELE, KATEGORIEN } from './katalog.js';
+export { GAMES };
+import { listProfiles, pickPlayers, pickerGrid, recordDuel, recordCpu, recordScore, registerGames } from './profiles.js';
 
-const COLORS = ['#4f7cff', '#ff6b5a', '#2fbf71', '#f2b632', '#a46bff', '#ff7ac8', '#21b8c9', '#8a8f98'];
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* egal */ } },
-};
-export const GAMES = {
-  ttt: { name: 'Tic-Tac-Toe', icon: 'ttt', sub: 'Drei in einer Reihe gewinnt', run: ticTacToe },
-  wind: { name: 'Windflug', icon: 'wind', sub: 'Flieg durch Stifte und Bücher', run: windflug },
-  plane: { name: 'Papierflieger', icon: 'plane', sub: 'Wer wirft am weitesten?', run: planeDuel },
-  arena: { name: 'Strichkampf', icon: 'sword', sub: 'Figur und Waffe malen, dann kämpfen', run: (...a) => import('./arena.js').then((m) => m.arena(...a)) },
-  run: { name: 'Kritzelsprint', icon: 'run', sub: 'Rennen und springen, wer kommt weiter?', run: (...a) => import('./runner.js').then((m) => m.runDuel(...a)) },
-  react: { name: 'Reaktionstest', icon: 'bolt', sub: 'Wer tippt zuerst, wenn der Stern kommt?', run: (...a) => import('./pgames.js').then((m) => m.reaction(...a)) },
-  four: { name: 'Vier in einer Reihe', icon: 'four', sub: 'Steine einwerfen, vier in eine Reihe', run: (...a) => import('./pgames.js').then((m) => m.four(...a)) },
-  boxes: { name: 'Kästchen erobern', icon: 'boxes', sub: 'Linien ziehen, Kästchen schließen', run: (...a) => import('./pgames.js').then((m) => m.boxes(...a)) },
-  pong: { name: 'Tischtennis', icon: 'paddle', sub: 'Ball hin und her, jeder auf seiner Hälfte', run: (...a) => import('./rtgames.js').then((m) => m.pingpong(...a)) },
-  hockey: { name: 'Lufthockey', icon: 'hockey', sub: 'Puck ins andere Tor schießen', run: (...a) => import('./rtgames.js').then((m) => m.hockey(...a)) },
-  snake: { name: 'Schlangenduell', icon: 'snake', sub: 'Äpfel fressen, nirgends anstoßen', run: (...a) => import('./rtgames.js').then((m) => m.snakeDuel(...a)) },
-  trail: { name: 'Leuchtspur', icon: 'trail', sub: 'Mit dem Textmarker den anderen einkesseln', run: (...a) => import('./rtgames.js').then((m) => m.trail(...a)) },
-  double: { name: 'Verdoppler', icon: 'double', sub: 'Gleiche Zahlen schieben, verdoppeln, Punkte sammeln', run: (...a) => import('./hsgames.js').then((m) => m.doublerGame(...a)) },
-  blocks: { name: 'Klötzchenregen', icon: 'blocks', sub: 'Fallende Klötzchen zu vollen Reihen stapeln', run: (...a) => import('./hsgames.js').then((m) => m.blocksGame(...a)) },
-  brick: { name: 'Blockknacker', icon: 'brick', sub: 'Mit dem Ball alle Kästchen wegknacken', run: (...a) => import('./hsgames.js').then((m) => m.breakerGame(...a)) },
-  golf: { name: 'Kritzelgolf', icon: 'golfflag', sub: 'Bahn selbst malen, dann einlochen', run: (...a) => import('./p4b.js').then((m) => m.golf(...a)) },
-  tanks: { name: 'Pixel Panzer', icon: 'tank', sub: 'Fahren, zielen, Kisten sammeln, Gelände geht kaputt', run: (...a) => import('./tanks.js').then((m) => m.tanks(...a)) },
-  paint: { name: 'Malraten', icon: 'pen', sub: 'Einer malt, der andere rät', run: (...a) => import('./p4b.js').then((m) => m.paintGuess(...a)) },
-  ships: { name: 'Schiffe versenken', icon: 'ship', sub: 'Flotte verstecken, Treffer landen', run: (...a) => import('./p4a.js').then((m) => m.ships(...a)) },
-  pool: { name: 'Karo-Billard', icon: 'pool', sub: 'Kugeln einlochen, wer holt mehr Punkte?', run: (...a) => import('./p5.js').then((m) => m.pool(...a)) },
-  inkpath: { name: 'Tintenbahn', icon: 'inkpath', sub: 'Linien malen, Tinte ins Glas – 100 % schaffen', run: (...a) => import('./tinte.js').then((m) => m.inkpath(...a)) },
-  memo: { name: 'Pärchenjagd', icon: 'memo', sub: 'Karten aufdecken, Paare finden', run: (...a) => import('./p9.js').then((m) => m.pairs(...a)) },
-  bin: { name: 'Korbwurf', icon: 'bin', sub: 'Papierkugel in den Papierkorb werfen', run: (...a) => import('./p9.js').then((m) => m.binToss(...a)) },
-  pick: { name: 'Stiftezupfen', icon: 'pick', sub: 'Nur Stifte nehmen, auf denen keiner liegt', run: (...a) => import('./p9.js').then((m) => m.pickup(...a)) },
-  kick: { name: 'Kritzelkick', icon: 'ball', sub: 'Fußball mit zwei Strichfiguren', run: (...a) => import('./p5.js').then((m) => m.kick(...a)) },
-  race: { name: 'Papierrennen', icon: 'car', sub: 'Strecke malen, 3 Runden, Tastatur', kbd: true, run: (...a) => import('./p6a.js').then((m) => m.race(...a)) },
-  sumo: { name: 'Kissenschlacht', icon: 'pillow', sub: 'Den anderen aus dem Ring hauen, Tastatur', kbd: true, run: (...a) => import('./p6a.js').then((m) => m.sumo(...a)) },
-  archery: { name: 'Windbogen', icon: 'bow', sub: 'Bogenschießen mit Wind, abwechselnd', run: (...a) => import('./p6a.js').then((m) => m.archery(...a)) },
-  space: { name: 'Sternenduell', icon: 'rocket', sub: 'Raumschiffe um einen Planeten', run: (...a) => import('./p6a.js').then((m) => m.space(...a)) },
-  tower: { name: 'Burgwache', icon: 'castle', sub: 'Weg malen, Türme bauen, Gegner aufhalten', run: (...a) => import('./p6c.js').then((m) => m.tower(...a)) },
-  dame: { name: 'Dame', icon: 'checkers', sub: 'Schräg ziehen, schlagen, Dame werden', run: (...a) => import('./p6b.js').then((m) => m.dame(...a)) },
-  muehle: { name: 'Mühle', icon: 'mill', sub: 'Drei in einer Reihe, dann Stein wegnehmen', run: (...a) => import('./p6b.js').then((m) => m.muehle(...a)) },
-  flipper: { name: 'Kritzelflipper', icon: 'pinball', sub: 'Flipper auf Papier, wer holt mehr Punkte?', run: (...a) => import('./p6c.js').then((m) => m.flipper(...a)) },
-  bombs: { name: 'Bombenlabyrinth', icon: 'bomb', sub: 'Kisten sprengen, den anderen erwischen', run: (...a) => import('./p5.js').then((m) => m.bombs(...a)) },
-  stack: { name: 'Hochstapler', icon: 'stack', sub: 'Blöcke stapeln, wer baut höher?', run: (...a) => import('./stack.js').then((m) => m.stackDuel(...a)) },
-  chess: { name: 'Schach', icon: 'chess', sub: 'Mit allen Regeln, zu zweit', run: (...a) => import('./chess.js').then((m) => m.chessDuel(...a)) },
-  wall: { name: 'Mauerlauf', icon: 'wall', sub: 'Schritt oder Mauer: wer kommt zuerst rüber?', run: (...a) => import('./wall.js').then((m) => m.wallGame(...a)) },
-  tauziehen: { name: 'Tauziehen', icon: 'rope', sub: 'Tippen, ziehen, Volltreffer im Takt', run: (...a) => import('./duo1.js').then((m) => m.tauziehen(...a)) },
-  armdruecken: { name: 'Armdrücken', icon: 'arm', sub: 'Im grünen Bereich tippen und drücken', run: (...a) => import('./duo1.js').then((m) => m.armdruecken(...a)) },
-  dart: { name: 'Dart-Duell', icon: 'target', sub: 'Echte Scheibe, 5 Runden je 3 Pfeile', run: (...a) => import('./duo1.js').then((m) => m.dartduell(...a)) },
-  curling: { name: 'Mini-Curling', icon: 'curling', sub: 'Steine ins Haus, wischen hilft', run: (...a) => import('./duo2.js').then((m) => m.curling(...a)) },
-  kartoffel: { name: 'Heiße Kartoffel', icon: 'potato', sub: 'Fangen, werfen – bloß nicht halten, wenn sie platzt', run: (...a) => import('./duo2.js').then((m) => m.kartoffel(...a)) },
-  maulwurf: { name: 'Maulwurf hauen', icon: 'mole', sub: 'Hauen, Gold holen, Bomben meiden', run: (...a) => import('./duo2.js').then((m) => m.maulwurf(...a)) },
-  voelkerball: { name: 'Völkerball', icon: 'dodge', sub: 'Laufen, ausweichen, treffen – 3 Leben', run: (...a) => import('./duo3.js').then((m) => m.voelkerball(...a)) },
-  ballon: { name: 'Ballon-Lanzen', icon: 'balloon', sub: 'Flattern, höher sein, Ballons zerstechen', run: (...a) => import('./duo3.js').then((m) => m.ballonLanzen(...a)) },
-  lava: { name: 'Lava steigt', icon: 'lava', sub: 'Hüpfen, steuern, schneller als die Lava', run: (...a) => import('./duo3.js').then((m) => m.lavaSteigt(...a)) },
-  tinteteam: { name: 'Tintenbahn im Team', icon: 'inkpath', sub: 'Zusammen: zwei Tinten, ein Glas', run: (...a) => import('./tinte.js').then((m) => m.inkTeam(...a)) },
-  kueche: { name: 'Küchenchaos', icon: 'pot', sub: 'Zusammen: schneiden, kochen, servieren', run: (...a) => import('./koop.js').then((m) => m.kuechenchaos(...a)) },
-  huerden: { name: 'Hürdenlauf', icon: 'hurdle', sub: 'Laufen tippen, rechtzeitig springen', run: (...a) => import('./duo4.js').then((m) => m.huerdenlauf(...a)) },
-  farbe: { name: 'Farbe erobern', icon: 'paint', sub: 'Mit der Rolle das Feld einfärben', run: (...a) => import('./duo4.js').then((m) => m.farbeErobern(...a)) },
-  kniffel: { name: 'Kniffel', icon: 'dice', sub: '5 Würfel, 3 Würfe, 13 Felder', run: (...a) => import('./duo4.js').then((m) => m.kniffel(...a)) },
-  volley: { name: 'Mini-Volleyball', icon: 'volley', sub: 'Ball über das Netz, bis 7', run: (...a) => import('./duo5.js').then((m) => m.volleyball(...a)) },
-  laser: { name: 'Laser-Arena', icon: 'laser', sub: 'Laser über drehende Spiegel', run: (...a) => import('./duo5.js').then((m) => m.laserArena(...a)) },
-  schwerkraft: { name: 'Schwerkraft-Wechsel', icon: 'gravity', sub: 'Tippen dreht die Schwerkraft um', run: (...a) => import('./duo5.js').then((m) => m.schwerkraft(...a)) },
-  wizard: { name: 'Wizard Wars', icon: 'wand', sub: 'Zeichen malen = Zauber wirken', run: (...a) => import('./duo6.js').then((m) => m.wizardWars(...a)) },
-  knights: { name: 'Pixel Knights', icon: 'knight', sub: 'Geheim wählen: Schlag, Block, Ausweichen', run: (...a) => import('./duo6.js').then((m) => m.pixelKnights(...a)) },
-  shadow: { name: 'Shadow Master', icon: 'lantern', sub: 'Verstecken in der dunklen Schule', run: (...a) => import('./duo6.js').then((m) => m.shadowMaster(...a)) },
-  notenwurf: { name: 'Notenwürfel', icon: 'dice', sub: 'Zeugnis würfeln – wer hat den besseren Schnitt?', run: (...a) => import('./notenwurf.js').then((m) => m.notenwurf(...a)) },
-  groesse: { name: 'Größen-Duell', icon: 'ruler', sub: 'Wer schätzt die Höhe von Eiffelturm & Co. besser?', run: (...a) => import('./groesse.js').then((m) => m.groesse(...a)) },
-  wortjagd: { name: 'Wortjagd', icon: 'wordle', sub: 'Wort mit 5 Buchstaben in 5 Versuchen', run: (...a) => import('./wortjagd.js').then((m) => m.wortjagd(...a)) },
-  hang: { name: 'Galgenmännchen', icon: 'gallows', sub: 'Wörter raten, auch eigene Vokabeln', run: (...a) => import('./p7a.js').then((m) => m.hangman(...a)) },
-  parkour: { name: 'Kritzel-Parkour', icon: 'parkour', sub: 'Hindernis-Kurs auf Zeit', run: (...a) => import('./p7b.js').then((m) => m.parkour(...a)) },
-  erasers: { name: 'Radierer-Rabatz', icon: 'eraser', sub: 'Teams auf der Papier-Insel, reihum zielen', run: (...a) => import('./p7c.js').then((m) => m.eraserWar(...a)) },
-  kart: { name: 'Kritzel-Kart', icon: 'golfcart', sub: 'Golfwagen-Rennen, Hindernisse malen', run: (...a) => import('./p7d.js').then((m) => m.kart(...a)) },
-  quiz: { name: 'Quiz', icon: 'cards', sub: 'Wer kann den Stoff? Fragen aus euren Lernkarten', run: (...a) => import('./quiz.js').then((m) => m.quizDuel(...a)) },
 };
 const MIX = ['ttt', 'wind', 'stack', 'four', 'pong', 'run', 'react', 'snake', 'plane', 'boxes', 'hockey', 'wall', 'trail', 'double', 'blocks', 'brick', 'golf', 'tanks', 'paint', 'ships', 'pool', 'kick', 'bombs', 'race', 'sumo', 'archery', 'space', 'tower', 'dame', 'muehle', 'flipper', 'hang', 'parkour', 'erasers', 'kart', 'inkpath', 'memo', 'bin', 'pick', 'arena'];
 
 // Spieler kommen aus den festen Profilen (js/profiles.js)
 const players = () => listProfiles();
 const addStat = (key, A, B, res) => recordDuel(key, A, B, res);
-const openHubFor = (p) => { const fx = openFx(`Skin-Hub: ${p.name}`, 'Skins und eigene Karten'); import('./hub.js').then((m) => m.openHub(fx, p, { skinEditor, windSkin: skinOf })); };
+export const openHubFor = (p) => { const fx = openFx(`Skin-Hub: ${p.name}`, 'Skins und eigene Karten'); import('./hub.js').then((m) => m.openHub(fx, p, { skinEditor, windSkin: skinOf })); };
 
 // ---------- eigene Skins (Windflug) ----------
 const skins = () => store.get('gSkins', {});
-const skinOf = (name) => skins()[name.toLowerCase()] || null;
+export const skinOf = (name) => skins()[name.toLowerCase()] || null;
 function setSkin(name, url) {
   const all = skins();
   if (url) all[name.toLowerCase()] = url; else delete all[name.toLowerCase()];
@@ -113,166 +46,10 @@ export async function skinEditor(p) {
   return false;
 }
 
-// ---------- Übersicht ----------
-export async function renderGames(ctx) {
-  const again = () => renderGames(ctx);
-  const tour = store.get('gTour', null);
-  ctx.setHeader({
-    back: { label: M('Bibliothek'), go: () => ctx.go({ view: 'library' }) },
-    eyebrow: M('Pause'), title: M('Spiele'),
-    meta: tour && !tour.done ? M`Turnier läuft · ${tour.matches.filter((m) => m.res).length} von ${tour.matches.length} Duellen` : M('Allein, zu zweit oder als Gruppe'),
-    actions: [ctx.iconBtn('more', M('Mehr'), (e) => menu(e.currentTarget, [
-      { label: M('Neues Profil'), icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
-      tour ? { label: 'Turnier beenden', icon: 'trash', onClick: async () => { if (await confirmSheet('Turnier beenden?', 'Tabelle und Ergebnisse dieses Turniers werden gelöscht.', 'Beenden')) { store.set('gTour', null); again(); } } } : null,
-      { label: 'Bestenliste leeren', icon: 'trash', onClick: async () => { if (await confirmSheet('Bestenliste leeren?', 'Alle Siege, Unentschieden, Niederlagen und Profil-Rekorde werden auf null gesetzt.', 'Leeren')) { clearStats(); store.set('gStats', {}); again(); } } },
-      { label: gameLang === 'en' ? 'Sprache: Deutsch' : 'Language: English', icon: 'abc', onClick: () => switchLang(gameLang === 'en' ? 'de' : 'en') },
-    ].filter(Boolean)))],
-  });
-  const view = $('view');
-  view.textContent = '';
-
-  // Online-Spielezentrale
-  view.append(h('div.ghero.zhero', null,
-    h('span.gheroic', null, icon('user')),
-    h('div.gherotx', null, h('b', { text: 'Spielezentrale online' }), h('small', { text: 'Dein Profil, Freunde, Spielersuche und Rangliste. Freunde spielen am Handy oder PC mit.' })),
-    h('button.btn.primary', { text: 'Öffnen', on: { click: () => ctx.go({ view: 'zentrale' }) } })));
-
-  // Spielerprofile: feste Spieler, die man in jedem Spiel auswählt
-  {
-    const ps = players();
-    view.append(h('h2.section', { text: 'Spieler' }));
-    view.append(h('div.pfrow', null, ...ps.map((p) => {
-      const t = totals(p.id);
-      return h('button.pfcard', { style: { '--pc': p.color }, on: { click: async () => { const r = await profileSheet(p.id, { onHub: openHubFor }); if (r !== 'hub') again(); } } },
-        avatar(p), h('b', { text: p.name }), h('small', { text: t.n ? `${t.w} ${t.w === 1 ? 'Sieg' : 'Siege'} · ${t.n} ${t.n === 1 ? 'Duell' : 'Duelle'}` : 'Noch keine Duelle' }));
-    }), h('button.pfcard.add', { on: { click: async () => { if (await editProfile()) again(); } } }, h('span.pfav.plus', null, icon('plus')), h('b', { text: 'Neues Profil' }), h('small', { text: ps.length ? 'Noch jemand spielt mit' : 'Name, Farbe, Bild' }))));
-    if (!ps.length) view.append(h('p.calm', { text: 'Leg für jeden, der mitspielt, ein Profil an. Vor jedem Spiel tippst du dann nur noch an, wer spielt.' }));
-  }
-
-  // Turnier
-  view.append(h('h2.section', { text: 'Turnier', 'data-min': '2', 'data-max': '8' }));
-  if (tour) view.append(tourPanel(tour, again));
-  else view.append(h('div.ghero', null,
-    h('span.gheroic', null, icon('trophy')),
-    h('div.gherotx', null, h('b', { text: 'Turnier starten' }), h('small', { text: 'Jeder gegen jeden, mit Tabelle. Sieg 3 Punkte, Unentschieden 1 Punkt.' })),
-    h('button.btn.primary', { text: 'Neues Turnier', on: { click: async () => { if (await newTournament()) again(); } } })));
-
-  // Papierpanzer: großer eigener Bereich
-  view.append(h('h2.section', { text: 'Grubenfest', 'data-min': '1', 'data-max': '6' }), h('div.ghero', null,
-    h('span.gheroic', null, icon('dice')),
-    h('div.gherotx', null, h('b', { text: 'Grubenfest' }), h('small', { text: M('Spieleabend mit 17 Spielen: Brettspiel, Königsweg, Casino, Turnier') })),
-    h('button.btn.primary', { text: M('Öffnen'), on: { click: () => openGrubenfest() } })));
-  view.append(h('h2.section', { text: 'Pixel Panzer', 'data-min': '1', 'data-max': '8' }), h('div.ghero.tkhero', null,
-    h('span.gheroic', null, icon('tank')),
-    h('div.gherotx', null, h('b', { text: 'Pixel-Panzer-Arena' }), h('small', { text: '12 Modi, 12 Karten mit Wetter, 36 Waffen, bis zu 8 Panzer. Liga mit Tabelle und Rangverlauf, Garage mit Upgrades. Neu: Kartenkrieg in Echtzeit mit 100 Karten.' })),
-    h('button.btn.primary', { text: 'Öffnen', on: { click: () => openTankHub() } })));
-
-  // Quiz allein
-  view.append(h('h2.section', { text: 'Für eine Arbeit üben', 'data-min': '1', 'data-max': '1' }), h('div.ghero.qhero', null,
-    h('span.gheroic', null, icon('cards')),
-    h('div.gherotx', null, h('b', { text: 'Quiz allein' }), h('small', { text: 'Fragen aus deinen Lernkarten, mit Zeit und Punkten. Falsche Karten kommen beim Lernen gleich wieder dran.' })),
-    h('button.btn.primary', { text: 'Quiz starten', on: { click: () => import('./quiz.js').then((m) => m.quizSolo()) } })));
-
-  // Allein spielen
-  const best = (k) => store.get(k, 0);
-  const soloTile = (ic, name, sub, go, kbd) => h('button.ptile' + (kbd ? '.kbtile' : ''), { 'data-min': '1', 'data-max': '1', on: { click: go } }, h('span.ptileic', null, icon(ic)), kbdLock(kbd), h('b', { text: name }), h('small', { text: sub }));
-  view.append(h('h2.section', { text: 'Allein spielen' }), h('div.ptiles.gtiles', null,
-    soloTile('wind', 'Windflug', best('gWindBest') ? `Dein Rekord: ${best('gWindBest')} Punkte` : 'So weit fliegen, wie du kannst', () => soloScore('wind')),
-    soloTile('plane', 'Papierflieger', best(SOLO.plane.key) ? `Dein Rekord: ${String(best(SOLO.plane.key)).replace('.', ',')} m` : 'Wie weit fliegt dein Flieger? 5 Welten', () => soloScore('plane')),
-    soloTile('run', 'Kritzelsprint', best('gRunBest') ? `Dein Rekord: ${best('gRunBest')} m` : 'Rennen und springen, so weit es geht', () => soloScore('run')),
-    soloTile('stack', 'Hochstapler', best('gStackBest') ? `Dein Rekord: ${best('gStackBest')} Blöcke` : 'So hoch stapeln, wie du kannst', () => soloStack()),
-    soloTile('ttt', 'Tic-Tac-Toe', 'Gegen den Computer', () => vsCpu('ttt')),
-    soloTile('sword', 'Strichkampf', 'Dein Kämpfer gegen den Computer', () => vsCpu('arena')),
-    soloTile('chess', 'Schach', 'Gegen den Computer: Leicht, Mittel, Schwer', () => soloChess()),
-    soloTile('wall', 'Mauerlauf', 'Gegen den Computer', () => vsCpu('wall')),
-    soloTile('bolt', 'Reaktionstest', best('gReactBest') ? `Dein Rekord: Ø ${best('gReactBest')} ms` : 'Wie schnell bist du?', () => soloScore('react')),
-    soloTile('four', 'Vier in einer Reihe', 'Gegen den Computer', () => vsCpu('four')),
-    soloTile('boxes', 'Kästchen erobern', 'Gegen den Computer', () => vsCpu('boxes')),
-    soloTile('paddle', 'Tischtennis', 'Gegen den Computer', () => vsCpu('pong')),
-    soloTile('hockey', 'Lufthockey', 'Gegen den Computer', () => vsCpu('hockey')),
-    soloTile('snake', 'Schlangenduell', best('gSnakeBest') ? `Dein Rekord: ${best('gSnakeBest')} Äpfel` : 'So viele Äpfel wie möglich', () => soloScore('snake')),
-    soloTile('trail', 'Leuchtspur', 'Gegen den Computer', () => vsCpu('trail')),
-    soloTile('double', 'Verdoppler', best('gDoubleBest') ? `Dein Rekord: ${best('gDoubleBest')} Punkte` : 'Zahlen verdoppeln, Punkte sammeln', () => soloScore('double')),
-    soloTile('blocks', 'Klötzchenregen', best('gBlocksBest') ? `Dein Rekord: ${best('gBlocksBest')} Punkte` : 'Volle Reihen bauen', () => soloScore('blocks')),
-    soloTile('brick', 'Blockknacker', best('gBrickBest') ? `Dein Rekord: ${best('gBrickBest')} Punkte` : 'Alle Kästchen wegknacken', () => soloScore('brick')),
-    soloTile('golfflag', 'Kritzelgolf', best('gGolfBest') ? `Dein Rekord: ${best('gGolfBest')} Schläge` : '3 Löcher, so wenig Schläge wie möglich', () => soloScore('golf')),
-    soloTile('tank', 'Pixel Panzer', 'Modi, Karten, Liga, Garage', () => openTankHub()),
-    soloTile('pen', 'Malraten', best('gGuessBest') ? `Dein Rekord: ${best('gGuessBest')} Punkte` : 'Gespeicherte Bilder erraten', () => soloScore('paint')),
-    soloTile('ship', 'Schiffe versenken', 'Gegen den Computer', () => vsCpu('ships')),
-    soloTile('pool', 'Karo-Billard', best('gPoolBest') ? `Dein Rekord: ${best('gPoolBest')} Stöße` : 'Tisch mit wenig Stößen abräumen', () => soloScore('pool')),
-    soloTile('ball', 'Kritzelkick', 'Gegen den Computer', () => vsCpu('kick')),
-    soloTile('bomb', 'Bombenlabyrinth', 'Gegen den Computer', () => vsCpu('bombs')),
-    soloTile('car', 'Papierrennen', best('gRaceBest') ? `Dein Rekord: ${String(best('gRaceBest')).replace('.', ',')} s` : '3 Runden so schnell wie möglich', () => soloScore('race'), true),
-    soloTile('pillow', 'Kissenschlacht', 'Gegen den Computer', () => vsCpu('sumo'), true),
-    soloTile('bow', 'Windbogen', best('gArchBest') ? `Dein Rekord: ${best('gArchBest')} Punkte` : '8 Pfeile, so viele Punkte wie möglich', () => soloScore('archery')),
-    soloTile('rocket', 'Sternenduell', 'Gegen den Computer', () => vsCpu('space')),
-    soloTile('castle', 'Burgwache', best('gTowerBest') ? `Dein Rekord: ${best('gTowerBest')} Punkte` : '12 Wellen, halte deine Burg', () => soloScore('tower')),
-    soloTile('checkers', 'Dame', 'Gegen den Computer', () => vsCpu('dame')),
-    soloTile('mill', 'Mühle', 'Gegen den Computer', () => vsCpu('muehle')),
-    soloTile('pinball', 'Kritzelflipper', best('gFlipBest') ? `Dein Rekord: ${best('gFlipBest')} Punkte` : '3 Kugeln, so viele Punkte wie möglich', () => soloScore('flipper')),
-    soloTile('dice', 'Notenwürfel', best('gNoteBest') ? `Dein Rekord: Schnitt ${((600 - best('gNoteBest') * 5) / 100).toFixed(2).replace('.', ',')}` : 'Würfel dir ein Zeugnis – 3 Joker', () => soloScore('notenwurf')),
-    soloTile('cookie', 'Krümelreich', 'Keks-Clicker: Omas, Öfen, Raketen – bau dein Keks-Imperium', () => { const fx = openFx('Krümelreich', 'Speichert automatisch · backt auch, wenn du weg bist'); import('./keks.js').then((m) => m.keksGame(fx)); }),
-    soloTile('ruler', 'Größen-Show', 'Von der Katze bis zur Sonne: rein- und rauszoomen', () => { const fx = openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'); import('./groesse.js').then((m) => m.groesseShow(fx)); }),
-    soloTile('ruler', 'Größer oder kleiner?', best('gHLBest') ? `Dein Rekord: ${best('gHLBest')} am Stück` : 'Eiffelturm, Erde, Sternenkreuzer: was ist größer?', () => soloScore('groesse')),
-    soloTile('ruler', 'Höhen schätzen', best('gEstBest') ? `Dein Rekord: ${best('gEstBest')} Punkte` : '8 Bauwerke und Berge in Metern schätzen', () => soloScore('gschaetz')),
-    soloTile('ore', 'Erzbomber', best('gErzBest') ? M`Schon verdient: ${best('gErzBest').toLocaleString(gameLang === 'en' ? 'en-US' : 'de-DE')} Münzen` : M('Voxel-Insel sprengen, Erze sammeln, Shop & Minen'), async () => { const p = await me(M('Erzbomber')); if (!p) return; if (isJoel(p.name)) { openJoel(); return; } const fx = openFx(M('Erzbomber'), M`${p.name} · Bomben werfen · Erze sammeln`); const m = await import('./erzbomber.js'); await frageGeraet(); const r = await m.erzbomber(fx, p); if (r && r.score) recordScore('erzbomber', p, r.score); }),
-    soloTile('wordle', 'Wortjagd', best('gWortBest') ? `Dein Rekord: ${best('gWortBest')} Wörter am Stück` : '5 Buchstaben, 5 Versuche', () => soloScore('wortjagd')),
-    soloTile('gallows', 'Galgenmännchen', best('gHangBest') ? `Dein Rekord: ${best('gHangBest')} Wörter am Stück` : 'Wörter raten, auch eigene Vokabeln', () => soloScore('hang')),
-    soloTile('parkour', 'Kritzel-Parkour', best('gParkBest') ? `Dein Rekord: ${String(best('gParkBest')).replace('.', ',')} s` : 'Hindernis-Kurs so schnell wie möglich', () => soloScore('parkour')),
-    soloTile('eraser', 'Radierer-Rabatz', 'Dein Team gegen den Computer', () => vsCpu('erasers')),
-    soloTile('golfcart', 'Kritzel-Kart', 'Golfwagen-Rennen gegen den Computer', () => vsCpu('kart')),
-    soloTile('inkpath', 'Tintenbahn', best('gInk2Best') ? `Dein Rekord: ${best('gInk2Best')} Punkte` : 'Endlos viele Bahnen, Tinte ins Glas', () => soloScore('inkpath')),
-    soloTile('memo', 'Pärchenjagd', best('gPairBest') ? `Dein Rekord: ${best('gPairBest')} Züge` : 'Alle Paare mit wenig Zügen', () => soloScore('memo')),
-    soloTile('memo', 'Pärchenjagd', 'Gegen den Computer', () => vsCpu('memo')),
-    soloTile('bin', 'Korbwurf', best('gBinBest') ? `Dein Rekord: ${best('gBinBest')} Punkte` : '10 Würfe, so viele Punkte wie möglich', () => soloScore('bin')),
-    soloTile('pick', 'Stiftezupfen', best('gPickBest') ? `Dein Rekord: ${best('gPickBest')} Punkte` : 'Stifte sammeln, 3 Wackler erlaubt', () => soloScore('pick')),
-    soloTile('pick', 'Stiftezupfen', 'Gegen den Computer', () => vsCpu('pick'))));
-
-  // Partyspiele reihum
-  view.append(h('h2.section', { text: 'Zu dritt', 'data-min': '1', 'data-max': '3' }), h('div.ptiles.gtiles', null,
-    h('button.ptile', { 'data-min': '1', 'data-max': '3', on: { click: () => import('./chess3.js').then((m) => m.chess3Start(openFx, pickPlayers)) } }, h('span.ptileic', null, icon('chess')), h('b', { text: 'Schach zu dritt' }), h('small', { text: 'Sechseck-Brett, drei Seiten wie ein Dreieck · 1–3 Spieler, Rest Computer' }))));
-  view.append(h('h2.section', { text: 'Partyspiele (reihum, 2 bis 8)' }), h('div.ptiles.gtiles', null,
-    ...[['stirn', 'party', 'Stirnraten', 'Wer bin ich? iPad an die Stirn', 2], ['verbot', 'mute', 'Wort-Verbot', 'Erklären ohne verbotene Wörter', 3], ['wuerfel', 'dice', 'Kritzel-Würfel', 'Malen, erklären oder vormachen', 3], ['post', 'pen', 'Kritzel-Stille-Post', 'Malen und raten im Kreis', 3]].map(([k, ic, name, sub, min]) =>
-      h('button.ptile', { 'data-min': String(min), 'data-max': '8', on: { click: () => { presetParty(); import('./p8.js').then((m) => m.party(k, openFx, players())); } } }, h('span.ptileic', null, icon(ic)), h('b', { text: name }), h('small', { text: sub })))));
-
-  // Duelle
-  view.append(h('h2.section', { text: 'Duell zu zweit' }), h('div.ptiles.gtiles', null,
-    ...Object.entries(GAMES).map(([k, g]) => h('button.ptile', { 'data-min': '2', 'data-max': '2', on: { click: () => freeDuel(k, again) } },
-      h('span.ptileic', null, icon(g.icon)), kbdLock(g.kbd), h('b', { text: g.name }), h('small', { text: g.sub })))));
-
-  // Zu dritt und mehr: jedes Duell-Spiel als Turnier (nur sichtbar, wenn oben „Wer spielt?“ 3 bis 8 sagt)
-  view.append(h('h2.section', { text: 'Als Turnier (jeder gegen jeden)' }), h('div.ptiles.gtiles', null,
-    ...Object.entries(GAMES).map(([k, g]) => h('button.ptile', { 'data-min': '3', 'data-max': '8', 'data-onlywho': '1', on: { click: async () => { if (await tourFor(k)) again(); } } },
-      h('span.ptileic', null, icon(g.icon)), kbdLock(g.kbd), h('b', { text: g.name }), h('small', { text: 'Reihum zu zweit, mit Tabelle' })))));
-
-  // Skin-Hub: pro Spieler Skins und eigene Karten
-  {
-    const hp = players();
-    view.append(h('h2.section', { text: 'Skin-Hub' }));
-    if (!hp.length) view.append(h('p.calm', { text: 'Leg oben erst Profile an. Dann bekommt jeder hier eigene Skins, Strecken und Bahnen.' }));
-    else view.append(h('div.ptiles.gtiles.hubtiles', null, ...hp.map((p) => h('button.ptile.hubtile', { style: { '--pc': p.color }, on: { click: () => openHubFor(p) } },
-      avatar(p, 'hubav'), h('b', { text: p.name }), h('small', { text: 'Skins, Strecken, Bahnen' })))));
-  }
-
-  // Bestenliste aller Profile
-  const ps = players();
-  if (ps.length) {
-    view.append(h('h2.section', { text: 'Bestenliste' }));
-    const rows = ps.map((p) => ({ p, s: totals(p.id) })).sort((a, b) => b.s.w - a.s.w || b.s.d - a.s.d || a.s.l - b.s.l);
-    view.append(h('div.glist', null, ...rows.map(({ p, s }, i) => h('div.grow', null,
-      h('span.grank', { text: String(i + 1) }), avatar(p, 'small'), h('b.gname', { text: p.name }),
-      h('span.gnums', null, num(s.w, 'Siege'), num(s.d, 'Unent.'), num(s.l, 'Nied.')),
-      h('button.gskinbtn', { title: 'Skin für Windflug malen', 'aria-label': `Skin für ${p.name} malen`, on: { click: async () => { if (await skinEditor(p)) again(); } } },
-        skinOf(p.name) ? h('img', { src: skinOf(p.name), alt: '' }) : icon('pen'), h('span', { text: 'Skin' }))))));
-  }
-  enhanceGames(view, ctx.launch);
-  ctx.launch = null;
-}
 const dot = (p) => h('span.gdot', { style: { background: p.color } });
-const num = (n, l) => h('span.gnum', null, h('b', { text: String(n) }), h('small', { text: l }));
 
 // ---------- Turnier: Profile und Spiel wählen ----------
-function playerSheet(title, { okLabel = 'Turnier starten', game: game0 = 'ttt' } = {}) {
+function playerSheet(title, { okLabel = 'Turnier starten', game: game0 = 'mix' } = {}) {
   const guests = presetWho('tour', 8);
   return sheet(title, (body, close) => {
     let game = game0, power = store.get('gPower', true);
@@ -284,18 +61,20 @@ function playerSheet(title, { okLabel = 'Turnier starten', game: game0 = 'ttt' }
     } } });
     const lab = h('p.glabel');
     const grid = pickerGrid({ min: 2, max: 8, key: 'tour', guests, onChange: (n) => { lab.textContent = `Wer spielt mit? ${n} von 2 bis 8 gewählt`; ok.disabled = n < 2; } });
-    const seg = h('div.gseg.gseg6');
-      const opts = [['ttt', 'Tic-Tac-Toe'], ['wind', 'Windflug'], ['plane', 'Flieger'], ['arena', 'Strichkampf'], ['stack', 'Hochstapler'], ['run', 'Kritzelsprint'], ['react', 'Reaktion'], ['four', 'Vier in Reihe'], ['boxes', 'Kästchen'], ['pong', 'Tischtennis'], ['hockey', 'Lufthockey'], ['snake', 'Schlangen'], ['trail', 'Leuchtspur'], ['double', 'Verdoppler'], ['blocks', 'Klötzchen'], ['brick', 'Blockknacker'], ['golf', 'Kritzelgolf'], ['tanks', 'Panzer'], ['paint', 'Malraten'], ['ships', 'Schiffe'], ['pool', 'Billard'], ['kick', 'Kritzelkick'], ['bombs', 'Bomben'], ['race', 'Rennen'], ['sumo', 'Kissenschlacht'], ['archery', 'Windbogen'], ['space', 'Sternenduell'], ['tower', 'Burgwache'], ['dame', 'Dame'], ['muehle', 'Mühle'], ['flipper', 'Flipper'], ['wortjagd', 'Wortjagd'], ['tauziehen', 'Tauziehen'], ['armdruecken', 'Armdrücken'], ['dart', 'Dart-Duell'], ['curling', 'Mini-Curling'], ['kartoffel', 'Heiße Kartoffel'], ['maulwurf', 'Maulwurf hauen'], ['voelkerball', 'Völkerball'], ['ballon', 'Ballon-Lanzen'], ['lava', 'Lava steigt'], ['huerden', 'Hürdenlauf'], ['farbe', 'Farbe erobern'], ['kniffel', 'Kniffel'], ['volley', 'Mini-Volleyball'], ['laser', 'Laser-Arena'], ['schwerkraft', 'Schwerkraft-Wechsel'], ['wizard', 'Wizard Wars'], ['knights', 'Pixel Knights'], ['shadow', 'Shadow Master'], ['hang', 'Galgenmännchen'], ['parkour', 'Parkour'], ['erasers', 'Radierer'], ['kart', 'Kritzel-Kart'], ['inkpath', 'Tintenbahn'], ['memo', 'Pärchenjagd'], ['bin', 'Korbwurf'], ['pick', 'Stiftezupfen'], ['chess', 'Schach'], ['wall', 'Mauerlauf'], ['quiz', 'Quiz'], ['mix', 'Gemischt']];
-    const drawSeg = () => seg.replaceChildren(...opts.map(([k, l]) => h('button' + (k === game ? '.on' : ''), { text: l, on: { click: () => { game = k; drawSeg(); } } })));
-    drawSeg();
+    // Spielauswahl nach Kategorien, damit sie auch mit 60 Spielen übersichtlich bleibt
+    const seg = h('select.field.gselect', { 'aria-label': 'Spiel', on: { change: (e) => { game = e.target.value; pw.hidden = game !== 'plane' && game !== 'mix'; } } },
+      h('option', { value: 'mix', text: 'Gemischt: jedes Duell ein anderes Spiel' }), h('option', { value: 'tanks', text: 'Pixel Panzer' }),
+      ...KATEGORIEN.map(([k, l]) => h('optgroup', { label: l }, ...SPIELE.filter((s) => s.kat === k && s.arten.some((a) => a.art === 'turnier:' + s.id)).map((s) => h('option', { value: s.id, text: s.name })))));
+    seg.value = game;
     const pw = h('label.gswitch', null, h('span', null, h('b', { text: 'Power-ups beim Papierflieger' }), h('small', { text: 'Vor jedem Wurf eins aus drei wählen, dazu Kugeln in der Luft' })),
       h('input', { type: 'checkbox', checked: power, on: { change: (e) => { power = e.target.checked; } } }));
+    pw.hidden = game !== 'plane' && game !== 'mix';
     body.append(lab, grid.el, h('p.glabel', { text: 'Welches Spiel?' }), seg, pw,
       h('div.dlgactions', null, h('button.btn', { text: 'Abbrechen', on: { click: () => close(null) } }), ok));
   }, { wide: true });
 }
 
-async function newTournament(game) {
+export async function newTournament(game) {
   const r = await playerSheet(game ? `Turnier: ${GAMES[game].name}` : 'Neues Turnier', game ? { game } : {});
   if (!r) return false;
   const n = r.players.length;
@@ -351,7 +130,7 @@ function table(t) {
   return rows.sort((a, b) => b.pts - a.pts || b.w - a.w || a.l - b.l || a.i - b.i);
 }
 
-function tourPanel(t, again) {
+export function tourPanel(t, again) {
   const rows = table(t);
   const next = t.matches.find((m) => !m.res);
   const played = t.matches.filter((m) => m.res).length;
@@ -399,19 +178,17 @@ function tourPanel(t, again) {
 }
 
 // ---------- freies Duell ----------
-async function freeDuel(key, after) {
+async function freeDuel(key) {
   const guests = presetWho('duel', 2);
-  const pick = await pickPlayers({ title: M`${GAMES[key].name}: Wer spielt?`, min: 2, max: 2, key: 'duel', guests });
+  const pick = await pickPlayers({ title: `${GAMES[key].name}: Wer spielt?`, min: 2, max: 2, key: 'duel', guests });
   if (!pick || pick.length !== 2) return;
   await runDuel(key, pick[0], pick[1], { tour: false });
-  after();
 }
 
 // Tastatur-Schloss: Spiele mit kbd zeigen ein Schloss, bis einmal eine Taste gedrückt wurde.
-const kbdSeen = () => { try { return sessionStorage.getItem('gKbd') === '1'; } catch (e) { return !!window.__gKbd; } };
+export const kbdSeen = () => { try { return sessionStorage.getItem('gKbd') === '1'; } catch (e) { return !!window.__gKbd; } };
 function noteKbd(e) { if (!e.key || e.key === 'Unidentified' || kbdSeen()) return; window.__gKbd = true; try { sessionStorage.setItem('gKbd', '1'); } catch (er) { /* egal */ } document.querySelectorAll('.kbbadge').forEach((b) => b.remove()); }
 document.addEventListener('keydown', noteKbd);
-function kbdLock(kbd) { return kbd && !kbdSeen() ? h('span.kbbadge', { title: 'Braucht eine Tastatur' }, icon('lock')) : null; }
 
 // ---------- Allein spielen ----------
 // Wer spielt allein? Bei nur einem Profil direkt los, sonst kurz antippen.
@@ -420,38 +197,10 @@ async function me(title) {
   if (ps.length === 1) return { id: ps[0].id, name: ps[0].name, color: ps[0].color, av: ps[0].av || '' };
   const w = whoPlays(), only = w.n === 1 && w.ids.length === 1 && ps.find((p) => p.id === w.ids[0]);
   if (only) return { id: only.id, name: only.name, color: only.color, av: only.av || '' };
-  const r = await pickPlayers({ title: M`${title}: Wer spielt?`, min: 1, max: 1, key: 'solo' });
+  const r = await pickPlayers({ title: `${title}: Wer spielt?`, min: 1, max: 1, key: 'solo' });
   return r && r[0];
 }
 const CPU0 = { name: 'Computer', color: '#8a8f98' };
-// Rekord-Spiele: Windflug und Papierflieger allein
-const SOLO = {
-  wind: { title: 'Windflug', key: 'gWindBest', run: (fx, p) => windflug(fx, p, null), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  react: { title: 'Reaktionstest', key: 'gReactBest', low: true, run: (fx, p) => import('./pgames.js').then((m) => m.reaction(fx, p, null)), fmt: (x) => `Ø ${x} ms` },
-  run: { title: 'Kritzelsprint', key: 'gRunBest', run: (fx, p) => import('./runner.js').then((m) => m.runSolo(fx, p)), fmt: (x) => `${x} m` },
-  snake: { title: 'Schlangenduell', key: 'gSnakeBest', run: (fx, p) => import('./rtgames.js').then((m) => m.snakeSolo(fx, p)), fmt: (x) => `${x} ${x === 1 ? 'Apfel' : 'Äpfel'}` },
-  double: { title: 'Verdoppler', key: 'gDoubleBest', run: (fx, p) => import('./hsgames.js').then((m) => m.doublerGame(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  blocks: { title: 'Klötzchenregen', key: 'gBlocksBest', run: (fx, p) => import('./hsgames.js').then((m) => m.blocksGame(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  brick: { title: 'Blockknacker', key: 'gBrickBest', run: (fx, p) => import('./hsgames.js').then((m) => m.breakerGame(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  golf: { title: 'Kritzelgolf', key: 'gGolfBest', low: true, run: (fx, p) => import('./p4b.js').then((m) => m.golf(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Schlag' : 'Schläge'}` },
-  paint: { title: 'Malraten', key: 'gGuessBest', run: (fx, p) => import('./p4b.js').then((m) => m.paintGuess(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  pool: { title: 'Karo-Billard', key: 'gPoolBest', low: true, run: (fx, p) => import('./p5.js').then((m) => m.pool(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Stoß' : 'Stöße'}` },
-  race: { title: 'Papierrennen', key: 'gRaceBest', low: true, run: (fx, p) => import('./p6a.js').then((m) => m.race(fx, p, null)), fmt: (x) => `${String(x).replace('.', ',')} s` },
-  archery: { title: 'Windbogen', key: 'gArchBest', run: (fx, p) => import('./p6a.js').then((m) => m.archery(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  tower: { title: 'Burgwache', key: 'gTowerBest', run: (fx, p) => import('./p6c.js').then((m) => m.tower(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  flipper: { title: 'Kritzelflipper', key: 'gFlipBest', run: (fx, p) => import('./p6c.js').then((m) => m.flipper(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  notenwurf: { title: 'Notenwürfel', key: 'gNoteBest', run: (fx, p) => import('./notenwurf.js').then((m) => m.notenwurf(fx, p, null)), fmt: (x) => `Schnitt ${((600 - x * 5) / 100).toFixed(2).replace('.', ',')}` },
-  groesse: { title: 'Größer oder kleiner?', key: 'gHLBest', run: (fx) => import('./groesse.js').then((m) => m.groesseHL(fx)), fmt: (x) => `${x} am Stück` },
-  gschaetz: { title: 'Höhen schätzen', key: 'gEstBest', run: (fx) => import('./groesse.js').then((m) => m.groesseEst(fx)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  wortjagd: { title: 'Wortjagd', key: 'gWortBest', run: (fx, p) => import('./wortjagd.js').then((m) => m.wortjagd(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Wort' : 'Wörter'} am Stück` },
-  hang: { title: 'Galgenmännchen', key: 'gHangBest', run: (fx, p) => import('./p7a.js').then((m) => m.hangman(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Wort' : 'Wörter'}` },
-  parkour: { title: 'Kritzel-Parkour', key: 'gParkBest', low: true, run: (fx, p) => import('./p7b.js').then((m) => m.parkour(fx, p, null)), fmt: (x) => `${String(x).replace('.', ',')} s` },
-  inkpath: { title: 'Tintenbahn', key: 'gInk2Best', run: (fx, p) => import('./tinte.js').then((m) => m.inkpath(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  memo: { title: 'Pärchenjagd', key: 'gPairBest', low: true, run: (fx, p) => import('./p9.js').then((m) => m.pairs(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Zug' : 'Züge'}` },
-  bin: { title: 'Korbwurf', key: 'gBinBest', run: (fx, p) => import('./p9.js').then((m) => m.binToss(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  pick: { title: 'Stiftezupfen', key: 'gPickBest', run: (fx, p) => import('./p9.js').then((m) => m.pickup(fx, p, null)), fmt: (x) => `${x} ${x === 1 ? 'Punkt' : 'Punkte'}` },
-  plane: { title: 'Papierflieger', get key() { const w = store.get('gPlaneWorld', 'desk'); return w === 'free' ? 'gPlaneBest' : 'gPlaneBest_' + w; }, run: (fx, p) => planeDuel(fx, p, null), fmt: (x) => x.toFixed(1).replace('.', ',') + ' m' },
-};
 async function soloScore(k, p0) {
   const g = SOLO[k], p = p0 || await me(g.title);
   if (!p) return;
@@ -534,6 +283,34 @@ async function soloChess(p0) {
   }
 }
 
+// ---------- Starten (von der Spiele-Seite, aus Suche und Schnellzugriff) ----------
+// art: 'rekord:…', 'computer:…', 'duell:…', 'turnier:…', 'party:…' oder ein Spiel mit eigenem Menü. true = ein neues Turnier wurde angelegt.
+export async function starte(art) {
+  const [typ, k] = art.split(':');
+  if (typ === 'rekord') return k === 'stack' ? soloStack() : soloScore(k);
+  if (typ === 'computer') return k === 'chess' ? soloChess() : vsCpu(k);
+  if (typ === 'duell') return freeDuel(k);
+  if (typ === 'turnier') return tourFor(k);
+  if (typ === 'party') { presetParty(); return (await import('./p8.js')).party(k, openFx, players()); }
+  if (typ === 'chess3') return (await import('./chess3.js')).chess3Start(openFx, pickPlayers);
+  if (typ === 'quizsolo') return (await import('./quiz.js')).quizSolo();
+  if (typ === 'tanks') return openTankHub();
+  if (typ === 'fest') return openGrubenfest();
+  if (typ === 'show') return (await import('./groesse.js')).groesseShow(openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'));
+  if (typ === 'keks') return (await import('./keks.js')).keksGame(openFx('Krümelreich', 'Speichert automatisch · backt auch, wenn du weg bist'));
+  if (typ === 'ore') return erzbomber();
+  return null;
+}
+async function erzbomber() {
+  const p = await me('Erzbomber');
+  if (!p) return;
+  if (isJoel(p.name)) { openJoel(); return; }
+  await frageGeraet();   // einmal fragen: Handy, iPad oder PC?
+  const fx = openFx('Erzbomber', `${p.name} · Bomben werfen · Erze sammeln`);
+  const r = await (await import('./erzbomber.js')).erzbomber(fx, p);
+  if (r && r.score) recordScore('erzbomber', p, r.score);
+}
+
 // ---------- Spielfenster ----------
 export function openFx(title, sub) {
   const ac = new AbortController();
@@ -543,7 +320,7 @@ export function openFx(title, sub) {
   const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.planefx')) close(); };
   const root = h('div.gamefx', null,
     h('div.gtop', null, h('div.gtitle', null, h('b', { text: title }), h('small', { text: sub })),
-      h('button.btn.round.gclose', { 'aria-label': M('Schließen'), title: M('Schließen'), on: { click: close } }, icon('close'))),
+      h('button.btn.round.gclose', { 'aria-label': 'Schließen', title: 'Schließen', on: { click: close } }, icon('close'))),
     stage);
   document.body.append(root);
   document.documentElement.classList.add('fxopen');   // Seite dahinter festhalten, damit oben nichts durchscheint
@@ -604,7 +381,7 @@ function tttMove(cells, me) {
   return best;
 }
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-function ticTacToe(fx, A, B, o = {}) {
+export function ticTacToe(fx, A, B, o = {}) {
   return new Promise((resolve) => {
     const cpu = o.cpu ? 1 : null;
     const cells = Array(9).fill(null);
@@ -668,7 +445,7 @@ function rng(seed) {
 const PENCILS = [['#f4c430', '#d9a90f'], ['#3f7be0', '#2b5fb8'], ['#e25645', '#b93a2c'], ['#2fa56a', '#1f7f4f'], ['#8f63d8', '#6d45b6']];
 const BOOKS = ['#2f4a7a', '#8b2e3c', '#2c6b57', '#b8772a', '#4b3f72', '#6a7383', '#a5462b', '#1f5f7a'];
 
-function windflug(fx, A, B) {
+export function windflug(fx, A, B) {
   return new Promise((resolve) => {
     const seed = (Math.random() * 1e9) | 0;      // beide bekommen dieselbe Strecke
     const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -868,6 +645,9 @@ function windflug(fx, A, B) {
 }
 
 // ---------- Papierflieger-Duell ----------
+
+// Namen, Icons und Rekord-Formate für die Profil-Ansicht
+// ---------- Papierflieger-Duell ----------
 function noteCanvas(p, i) {
   const c = document.createElement('canvas'); c.width = 840; c.height = 1188;
   const x = c.getContext('2d');
@@ -881,7 +661,8 @@ function noteCanvas(p, i) {
   x.fillStyle = '#6e6e76'; x.font = '400 40px -apple-system, "Segoe UI", Roboto, sans-serif'; x.fillText(i ? 'wirft als Zweites' : 'wirft als Erstes', 150, 488);
   return c;
 }
-async function planeDuel(fx, A, B, o = {}) {
+
+export async function planeDuel(fx, A, B, o = {}) {
   const { paperPlane, POWERS, powersFor, WORLDS, sizeText } = await import('./plane.js');
   const fmt = (m) => m.toFixed(1).replace('.', ',') + ' m';
   const dist = [];
@@ -920,7 +701,6 @@ async function planeDuel(fx, A, B, o = {}) {
   return { w: a > b ? 0 : b > a ? 1 : null, detail: `${fmt(a)} : ${fmt(b)}` };
 }
 
-// Namen, Icons und Rekord-Formate für die Profil-Ansicht
 registerGames({
   names: Object.fromEntries(Object.entries(GAMES).map(([k, g]) => [k, { name: g.name, icon: g.icon }])),
   fmt: { ...Object.fromEntries(Object.entries(SOLO).map(([k, g]) => [k, g.fmt])), stack: (x) => `${x} ${x === 1 ? 'Block' : 'Blöcke'}` },

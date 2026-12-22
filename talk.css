@@ -6,28 +6,11 @@
 .tkpanelhead small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* Kennzahlen */
-.tktiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.tktile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 14px 16px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); text-align: left; }
-.tktile:first-child { box-shadow: 0 0 0 1px var(--line), inset 0 3px 0 var(--c, var(--accent)); }
-.tktile small { font-size: 13px; color: var(--muted); }
-.tktile b { font: 700 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tktile span { font-size: 13px; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
-.tktile.good b { color: #2f9e6a; } .tktile.mid b { color: #c08a1e; }
-button.tktile:active { background: var(--surface-2); }
-@media (max-width: 760px) { .tktiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+ 
 
 /* Übungsplan */
-.tkplan { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
-.tkday { flex: 0 0 132px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface-2); min-width: 0; }
-.tkday small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tkday b { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.tkdayic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--muted); }
-.tkdayic i { font-style: normal; font-size: 13px; font-weight: 600; }
-.tkdayic .ic { width: 16px; height: 16px; }
-.tkday.today { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
-.tkday.done .tkdayic { background: #2f9e6a; color: #fff; box-shadow: none; }
-.tkday.missed { opacity: .6; }
-.tkremrow { margin-top: 0; }
+
 .tkgrade { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .tkgrade > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tkgrade small { color: var(--muted); font-size: 13px; }
@@ -54,20 +37,11 @@ button.tktile:active { background: var(--surface-2); }
 .tkstart .calm { margin: 0; text-align: left; }
 
 /* Probeläufe */
-.tktrend { width: 100%; height: auto; max-height: 130px; display: block; }
+
 .tkbar { fill: color-mix(in srgb, var(--muted) 45%, transparent); }
 .tkbar.good { fill: #2f9e6a; }
-.tktarget { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 5; opacity: .6; }
-.tkruns { display: flex; flex-direction: column; gap: 6px; }
-.tkrun { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; text-align: left; min-width: 0; }
-.tkrun:active { background: var(--surface-2); }
-.tkrunbar { flex: none; width: 64px; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.tkrunbar i { display: block; height: 100%; width: calc(var(--p) * 100%); background: var(--muted); border-radius: 99px; }
-.tkruntext { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.tkruntext b { font-variant-numeric: tabular-nums; }
-.tkruntext small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tkdiff { flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tkdiff.good { color: #2f9e6a; } .tkdiff.mid { color: #c08a1e; }
+
+ 
 
 /* Übersicht */
 .tklist { display: flex; flex-direction: column; gap: 10px; }
@@ -100,7 +74,6 @@ button.tktile:active { background: var(--surface-2); }
 .tksecrow.center { justify-content: center; margin: 6px 0 12px; }
 .tksecrow .btn.on { background: var(--ink); color: var(--bg); }
 .tksecval { min-width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
-.tkbig { font: 700 28px/1.2 var(--font-display); min-width: 170px; text-align: center; }
 
 /* Modus wählen */
 .tkmodes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
@@ -132,7 +105,7 @@ html.tkrunning, html.tkrunning body { overflow: hidden; }
 .tkbigcard ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 10px; font-size: clamp(20px, 2.8vw, 28px); line-height: 1.3; }
 .tkbigcard li { overflow-wrap: anywhere; }
 .tkinkbig { flex: none; width: min(100%, 560px, 60vh); aspect-ratio: 2 / 1; border-radius: 12px; background: var(--surface-2); }
-.tkpeekhint { margin: auto 0 0; color: var(--muted); font-size: 16px; }
+
 .tkclock { width: min(860px, 100%); display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 6px 14px; align-items: center; }
 .tkclockbar { grid-column: 1 / -1; height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .tkclockbar i { display: block; height: 100%; width: 0; border-radius: 99px; background: #2f9e6a; }
@@ -171,10 +144,6 @@ html.tkrunning, html.tkrunning body { overflow: hidden; }
 .tkrevval b { font-variant-numeric: tabular-nums; font-size: 14px; }
 .tkrevval small { font-size: 12px; color: var(--muted); }
 .tkrevrow.long .tkrevval small { color: var(--danger); font-weight: 600; }
-.tktips { margin: 6px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
-.tkaudio { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-.tkaudio small { color: var(--muted); font-size: 13px; }
-.tkaudio audio { width: 100%; }
 
 /* v107: schlanker – Zeitleiste und Vorschau auf die nächste Karte */
 .tktime { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }

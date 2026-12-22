@@ -5,12 +5,9 @@ import { h, icon } from './ui.js';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const VAL = { p: 100, n: 300, b: 320, r: 500, q: 900, k: 20000 };
-const NAMEP = { q: 'Dame', r: 'Turm', b: 'Läufer', n: 'Springer', p: 'Bauer', k: 'König' };
 const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]], DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]], ALL = [...ORTH, ...DIAG];
 const SEC = (i) => (i / 32) | 0, ROW = (i) => ((i % 32) / 8) | 0, COL = (i) => i % 8;
 const IX = (k, r, c) => k * 32 + r * 8 + c;
-const FILES = 'abcdefgh';
-export const cellName = (i) => `${'ABC'[SEC(i)]}·${FILES[COL(i)]}${ROW(i) + 1}`;
 
 // Ein Schritt von Feld i in Richtung (dr, dc). Über die Mitte: neues Feld + gespiegelte Richtung. null = Rand / Mitte-diagonal.
 export function step(i, dr, dc) {

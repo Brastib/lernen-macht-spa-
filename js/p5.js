@@ -1,7 +1,7 @@
 // Papier-Spiele, Paket 5: Karo-Billard (zu zweit / allein), Kritzelkick (Fußball zu zweit oder gegen Computer),
 // Bombenlabyrinth (Wände sprengen, den anderen erwischen). Alles im Kritzel-Look auf kariertem Papier.
 import { h, icon } from './ui.js';
-import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard, netIdx, netCode } from './sketch.js';
+import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, netIdx, netCode } from './sketch.js';
 
 function banner(x, cw, ch, dark, txt, y = null) {
   const ink = inkOf(dark);

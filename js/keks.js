@@ -869,5 +869,3 @@ export function keksGame(fx) {
   return new Promise((res) => fx.signal.addEventListener('abort', () => res(null)));
 }
 
-// für Tests
-export const __keks = { B, UP, ACH, SORTEN, PS, fmt, cookieSVG, ART };

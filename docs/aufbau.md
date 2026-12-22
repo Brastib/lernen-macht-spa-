@@ -1,0 +1,9 @@
+# Aufbau der App (seit 6.0, 23.12.2026) – zuerst lesen
+
+- **Leiste** `#nav` (index.html), gebaut in `js/nav.js` (`AREAS`, `drawNav`, `navBadge`, `viewArea`): links mit Text (ab 1000 px), schmal (700–999 px), unten (Handy). Unterseiten ordnet `VIEW_AREA` einem Bereich zu; „Zurück“ führt dorthin.
+- **Bereiche** in `js/app.js`, `renderLibrary(nr)`: heute, faecher („Lernen“ mit Fächern und Kursen), planer, werkzeuge, spiele. Seite wird fertig gebaut und dann auf einmal gezeigt; `renderNr` verhindert Durcheinander bei schnellem Tippen. **Einstellungen**: `renderSettings()`.
+- **Gestaltung** `app.css` (zuletzt geladen): Farben, Schrift, Leiste, Karten, Spiele. Schrift Atkinson Hyperlegible Next (gut unterscheidbare Buchstaben, wegen LRS). Ältere Stile für Unterseiten: `style.css`, `design.css`, `ordnung.css`.
+- **Spiele**: `js/katalog.js` ist die einzige Liste (GAMES = Duelle, SOLO = Rekorde, LISTE = Kategorie und Arten: s allein, c Computer, d zu zweit, t Team). `js/spiele.js` = Seite, `js/spieler.js` = „Wer spielt?“, `js/games.js` = Ablauf (`starte(art)`), Turnier, Tic-Tac-Toe, Windflug, Papierflieger. Titelbilder: `img/spiele/`.
+- **Neues Spiel**: Eintrag in GAMES und/oder SOLO, Zeile in LISTE, Datei in `sw.js`.
+- **Version**: `APP_VERSION` in `js/app.js` und `VERSION` in `sw.js` gleich hochzählen.
+- Alles nur auf Deutsch.

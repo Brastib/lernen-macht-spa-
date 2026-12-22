@@ -2,7 +2,7 @@
 // Quer (breiter Bildschirm): Doppelseite, erste Seite allein rechts wie ein Buchdeckel.
 // Hoch: eine Seite.
 import * as db from './db.js';
-import { renderPage, blobToImage, PAGE_W, pageHeight, drawPaper, drawPageBg, drawStrokes } from './paper.js';
+import { renderPage, blobToImage, PAGE_W, pageHeight, drawPageBg, drawStrokes } from './paper.js';
 import { $, h, icon, sheet, promptSheet, toast, menu, busy, zoomBar } from './ui.js';
 
 let pages = [], spreads = [], si = 0, selected = 0, title = '', onEdit = null, onMarks = null;
@@ -239,36 +239,9 @@ function zoomAt(cx, cy, s, anim) {
   const b = box(), px = cx - b.l, py = cy - b.t;
   const k = s / z.s;
   z.x = px - (px - z.x) * k; z.y = py - (py - z.y) * k; z.s = s;
-  clampZ(); applyZ(anim); sharpenSoon();
+  clampZ(); applyZ(anim);
 }
 
-// Bei starkem Zoom eine schärfere Fassung der Seite laden
-async function hiUrl(p) {
-  if (hiUrls.has(p.id)) return hiUrls.get(p.id);
-  const blob0 = p.kind === 'blank' ? null : await db.getImage(p.id);
-  if (p.kind !== 'blank' && !p.strokes) return null;   // reiner Scan: das Original ist schon in voller Auflösung da
-  const strokes = await db.getInk(p.id);
-  const bg = blob0 ? await blobToImage(blob0) : null;
-  const w = Math.min(3000, Math.max(1400, bg ? bg.naturalWidth : 2800));
-  const blob = await new Promise((r) => renderPage(p, bg, strokes, w).toBlob(r, 'image/jpeg', 0.9));
-  const u = URL.createObjectURL(blob);
-  hiUrls.set(p.id, u);
-  return u;
-}
-function sharpenSoon() {
-  return;   // ersetzt durch die scharfe Ebene (drawSharp); das große Neurendern hier blockierte das iPad
-  clearTimeout(hiTimer);
-  if (z.s < 1.6) return;
-  hiTimer = setTimeout(() => {
-    const el = curEl(); if (!el) return;
-    el.querySelectorAll('img[data-idx]').forEach((img) => {
-      if (img.dataset.hi) return;
-      const p = pages[+img.dataset.idx]; if (!p) return;
-      img.dataset.hi = '1';
-      hiUrl(p).then((u) => { if (u) img.src = u; }).catch(() => {});
-    });
-  }, 250);
-}
 
 // ---------- Gestochen scharf beim Heranzoomen ----------
 // Ein gezoomtes Bild (CSS-Skalierung) wird auf dem iPad oft nur in der Ausgangsgröße gerastert und wirkt matschig.
@@ -292,7 +265,6 @@ function pageSrc(p) {
   }
   return srcCache.get(p.id);
 }
-export function forgetSharp(id) { srcCache.delete(id); }
 function hideSharp() {
   sharpTok++; clearTimeout(sharpTimer);
   if (sharp) { const old = sharp; sharp = null; sharpAt = null; old.classList.remove('on'); setTimeout(() => old.remove(), 150); }
@@ -438,7 +410,7 @@ function endPointer(e) {
   if (pinch) {
     if (pts.size < 2) {
       pinch = null;
-      if (z.s < 1.08) resetZoom(true); else { clampZ(); applyZ(true); sharpenSoon(); }
+      if (z.s < 1.08) resetZoom(true); else { clampZ(); applyZ(true); }
       // weiterer Finger auf dem Bildschirm verschiebt jetzt
       const rest = [...pts.entries()][0];
       pan = rest && z.s > 1.001 ? { x: rest[1].x, y: rest[1].y, zx: z.x, zy: z.y, id: rest[0] } : null;

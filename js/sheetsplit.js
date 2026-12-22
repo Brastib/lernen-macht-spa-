@@ -1,7 +1,7 @@
 // A4-Heftseite beim Verlassen in einzelne Seiten aufteilen (v121).
 // Blatt 1 bleibt die Seite selbst, jedes weitere Blatt mit Inhalt wird eine neue Seite direkt dahinter.
 import * as db from './db.js';
-import { PAGE_W, A4_H, SHEET_P, isSheets, sheetCountOf, sheetIndex, pageHeight, layoutText, textWidthMax, lhOf, flowLines, fitText, renderPage } from './paper.js';
+import { A4_H, SHEET_P, isSheets, sheetCountOf, sheetIndex, pageHeight, layoutText, textWidthMax, lhOf, flowLines, fitText, renderPage } from './paper.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 

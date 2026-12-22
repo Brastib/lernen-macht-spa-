@@ -5,9 +5,9 @@ const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Ma
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const LADUNG = 4, FERTIG = 420, LAST = ['last_platte', 'last_ziegel', 'last_ziegel', 'last_ziegel', 'last_platte', 'last_ziegel', 'last_balken', 'last_dach', 'last_dach', 'last_balken'];
 
-export function createBaustelle(X) {   // X: { CITY, R, S, MOBILE, betrieb, say, eye, seen, DS, part, $t }
-  const { CITY, R, S, MOBILE } = X, W0 = () => X.betrieb.werk, L = (a) => a.map((t) => X.$t(t)); let B = null, K = null, staub = [];
-  const T = { hoch: L(['Langsam! Laaangsam!', 'Noch ein Stück!', 'Passt! Runter damit!', 'Weg da unten!']), bau: L(['Das hält. Bestimmt.', 'Wer hat meine Wasserwaage?', 'Noch drei Steine, dann Pause.', 'Das ist gerade. Das Haus ist schief.', 'Hat hier jemand eine Genehmigung?']), richt: L(['Richtfest! Wer hat die Brezeln?', 'Fertig! Fast ohne Reste!']) };
+export function createBaustelle(X) {   // X: { CITY, R, S, MOBILE, betrieb, say, eye, seen, DS, part }
+  const { CITY, R, S, MOBILE } = X, W0 = () => X.betrieb.werk; let B = null, K = null, staub = [];
+  const T = { hoch: ['Langsam! Laaangsam!', 'Noch ein Stück!', 'Passt! Runter damit!', 'Weg da unten!'], bau: ['Das hält. Bestimmt.', 'Wer hat meine Wasserwaage?', 'Noch drei Steine, dann Pause.', 'Das ist gerade. Das Haus ist schief.', 'Hat hier jemand eine Genehmigung?'], richt: ['Richtfest! Wer hat die Brezeln?', 'Fertig! Fast ohne Reste!'] };
   const Q = () => (S.bau && S.bau.st >= 0 ? S.bau : (S.bau = { st: 3, k: 0, t: 0 })), nacht = () => X.DS().night > 0.35;
   const P = (lx, lz) => { const c = Math.cos(B.yaw), s = Math.sin(B.yaw); return [B.x + lx * c + lz * s, B.z - lx * s + lz * c]; };
   const etagen = () => { const s = Q().st; return s < 1 || s > 8 ? 0 : Math.min(3, Math.floor(s / 2) + 1); };

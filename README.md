@@ -21,6 +21,7 @@ Offline-Web-App (PWA) fürs iPad mit Apple Pencil. Kein App Store, keine Cloud: 
 2. Teilen → „Zum Home-Bildschirm“. Danach startet die App wie eine normale App und läuft offline.
 
 ## Technik
+- Aufbau und Regeln für neue Teile: `docs/aufbau.md`.
 - Reines HTML/CSS/JavaScript (ES-Module), kein Build-Schritt.
 - Daten in IndexedDB (Datenbank `lernapp`).
 - `sw.js` speichert die App für den Offline-Betrieb. Bei jeder Änderung `VERSION` erhöhen.

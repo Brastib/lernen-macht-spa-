@@ -3,14 +3,13 @@
 // Freie Fragen beantwortet die lokale Text-KI, Fragen zum offenen Blatt die Bild-KI (beide auf dem Gerät).
 // Ehrlich: Die kleine KI steuert die App nicht frei. Befehle werden mit festen Regeln erkannt; Änderungen nur nach „Ja“.
 import * as db from './db.js';
-import { h, icon, toast } from './ui.js';
+import { h, icon } from './ui.js';
 
 let app = null;            // { go, nav, render, openBookAt, openPage, features }
 let panel = null, list = null, input = null, chips = null;
 const history = [];        // für die Text-KI: [{ role, content }]
 
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').trim();
-const has = (t, re) => re.test(norm(t));
 
 export function initBigBoy(api) {
   app = api;

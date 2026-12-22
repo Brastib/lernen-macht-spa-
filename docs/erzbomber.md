@@ -129,10 +129,8 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **HUD-Stil**: CSS-Block „3.0 – Voxel-HUD“ am Ende von `css()`; Pixel-Kanten über `--pix`/`--u`.
 - **Bomben**: Grundform `block()` = Design der ersten Version 2.80. **Grafik-Schalter** (Hilfe): Ruhig (Standard) / Viele Details, `gErzDetail`, Uniform `uDet`.
 
-## 3.1 – Englisch (Ore Bomber)
-- Spiele-Menü und Erzbomber sind standardmäßig Englisch, der Rest der App bleibt Deutsch. Schalter: Werkzeuge → Einstellungen „Spiele-Sprache“, Spiele → „…“, im Spiel unter Hilfe. Umschalten speichert `gLang` (`en`/`de`) und lädt neu.
-- `js/gamelang.js`: Sprache, `translator(tabelle)`, Menü-Texte `M`, `trMenu` (deutscher Text bleibt in `data-de`; Filter und `gRecent` arbeiten damit). `js/erzlang.js`: Tabelle für das Spiel, `$t`.
-- Neuer Text im Spiel: `$t('Deutsch')` oder `` $t`Deutsch ${x}` `` und Eintrag in `erzlang.js` (`{0}`, `{1}`). Fehlt der Eintrag, erscheint Deutsch. Zahlen: `DP` (Komma/Punkt), `NL` (Zahlenformat).
+## 6.0 – nur noch Deutsch
+- Englisch, `erzlang.js` und `gamelang.js` sind weg (Wunsch 23.12.2026). Neue Texte einfach auf Deutsch in den Code schreiben, ohne `$t`.
 
 ## 3.2 – Stadtleben, Ämter, Ruhig-Modus
 - **`js/erzstadt.js`** (neu): `createLife` = Bewohner, Autos, Sprechblasen; `createAmt` = Bauamt und Finanzamt. `erzbomber.js` zeichnet nur (`drawPerson` liest `p.pose`/`p.re.k`, `p.tilt`, `p.look`).

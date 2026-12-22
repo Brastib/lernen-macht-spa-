@@ -384,49 +384,6 @@ export function enhance(canvas, mode = 'color') {
 
 
 // ---------- Schärfer und gerader ----------
-// Schatten und ungleichmäßiges Licht entfernen: Papierhelligkeit schätzen (Text herausfiltern) und ausgleichen.
-export function flatten(canvas) {
-  const w = canvas.width, h = canvas.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const img = ctx.getImageData(0, 0, w, h), d = img.data;
-  const S = 8, sw = Math.ceil(w / S), sh = Math.ceil(h / S), R = 3;
-  // Je Farbkanal: hellster Wert je Block = Papier. So verschwindet auch ein Farbstich (gelbes Licht).
-  const bgs = [0, 1, 2].map((ch) => {
-    const small = new Float32Array(sw * sh);
-    for (let by = 0; by < sh; by++) for (let bx = 0; bx < sw; bx++) {
-      let mx = 0;
-      for (let y = by * S; y < Math.min(h, by * S + S); y += 2) for (let x = bx * S; x < Math.min(w, bx * S + S); x += 2) { const v = d[(y * w + x) * 4 + ch]; if (v > mx) mx = v; }
-      small[by * sw + bx] = mx;
-    }
-    const dil = new Float32Array(sw * sh);
-    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
-      let mx = 0;
-      for (let yy = Math.max(0, y - R); yy <= Math.min(sh - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(sw - 1, x + R); xx++) if (small[yy * sw + xx] > mx) mx = small[yy * sw + xx];
-      dil[y * sw + x] = mx;
-    }
-    return boxBlur(dil, sw, sh, 4);
-  });
-  const [bR, bG, bB] = bgs;
-  for (let y = 0; y < h; y++) {
-    const fy = Math.min(sh - 1.001, Math.max(0, y / S - 0.5)), y0 = fy | 0, ty = fy - y0;
-    for (let x = 0; x < w; x++) {
-      const fx = Math.min(sw - 1.001, Math.max(0, x / S - 0.5)), x0 = fx | 0, tx = fx - x0;
-      const i0 = y0 * sw + x0, i1 = i0 + 1, i2 = i0 + sw, i3 = i2 + 1;
-      const w0 = (1 - tx) * (1 - ty), w1 = tx * (1 - ty), w2 = (1 - tx) * ty, w3 = tx * ty;
-      const r = bR[i0] * w0 + bR[i1] * w1 + bR[i2] * w2 + bR[i3] * w3;
-      const g = bG[i0] * w0 + bG[i1] * w1 + bG[i2] * w2 + bG[i3] * w3;
-      const bb = bB[i0] * w0 + bB[i1] * w1 + bB[i2] * w2 + bB[i3] * w3;
-      const L = 0.299 * r + 0.587 * g + 0.114 * bb;
-      const lim = L < 110 ? 1.25 : 2.4;   // dunkle Flächen (Bilder) kaum anfassen
-      const i = (y * w + x) * 4;
-      d[i] = Math.min(255, d[i] * Math.min(lim, 250 / Math.max(1, r)));
-      d[i + 1] = Math.min(255, d[i + 1] * Math.min(lim, 250 / Math.max(1, g)));
-      d[i + 2] = Math.min(255, d[i + 2] * Math.min(lim, 250 / Math.max(1, bb)));
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return canvas;
-}
 
 // Schräglage der Textzeilen finden (bis ±20°) und gerade drehen
 export function skewAngle(canvas) {

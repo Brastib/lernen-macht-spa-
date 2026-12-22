@@ -1,13 +1,12 @@
 // Erzbomber – Alltag (ab 5.1): Laub, Gras und Rasenmäher, Öffnungszeiten, Streife, Verkehrspolizei, Taxi.
 // Figuren sind Drehbücher wie in erzbetrieb.js (yield = ein Bild warten). Gezeichnet wird hier über die Helfer aus erzbomber.js.
-import { $t } from './erzlang.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], cl = (x) => Math.max(0, Math.min(1, x));
 const T = {
-  eilig: ['Ich hab’s eilig!', 'Platz da!', 'Bin spät dran!'].map((t) => $t(t)), erwischt: ['Oh nein …', 'War ich zu schnell?', 'Mist, die Polizei.'].map((t) => $t(t)),
-  raser: ['Guten Tag. Wissen Sie, wie schnell das war?', 'Das ist hier keine Rennstrecke.', 'Führerschein, bitte.'].map((t) => $t(t)), rot: ['Die Ampel war rot. Sehr rot.', 'Rot heißt stehen. Seit immer.'].map((t) => $t(t)),
-  aus: ['Kommt nicht wieder vor.', 'Ich dachte, das war Dunkelgrün.', 'Ich bezahle ja schon.'].map((t) => $t(t)), zettel: ['Hier, Ihr Strafzettel.', 'Gute Fahrt. Langsam.'].map((t) => $t(t)),
-  streife: ['Guten Tag. Alles in Ordnung?', 'Kurze Kontrolle, bitte.', 'Haben Sie das Loch gesehen?', 'Ist das Ihr Müll?'].map((t) => $t(t)), antwort: ['Alles gut hier!', 'Ich war den ganzen Tag zu Hause.', 'Welches Loch?', 'Äh … nein?'].map((t) => $t(t)), gut: ['Schönen Tag noch.', 'Weitergehen, bitte.'].map((t) => $t(t)),
-  maeh: ['Der Rasen wächst schneller, als ich laufe.', 'Schön gerade Bahnen.', 'Fast fertig. Dann fang ich wieder vorne an.'].map((t) => $t(t)), laub: ['Und morgen liegt alles wieder da.', 'Danke, Baum.', 'Ein Blatt. Noch eins. Und noch eins.'].map((t) => $t(t)),
+  eilig: ['Ich hab’s eilig!', 'Platz da!', 'Bin spät dran!'], erwischt: ['Oh nein …', 'War ich zu schnell?', 'Mist, die Polizei.'],
+  raser: ['Guten Tag. Wissen Sie, wie schnell das war?', 'Das ist hier keine Rennstrecke.', 'Führerschein, bitte.'], rot: ['Die Ampel war rot. Sehr rot.', 'Rot heißt stehen. Seit immer.'],
+  aus: ['Kommt nicht wieder vor.', 'Ich dachte, das war Dunkelgrün.', 'Ich bezahle ja schon.'], zettel: ['Hier, Ihr Strafzettel.', 'Gute Fahrt. Langsam.'],
+  streife: ['Guten Tag. Alles in Ordnung?', 'Kurze Kontrolle, bitte.', 'Haben Sie das Loch gesehen?', 'Ist das Ihr Müll?'], antwort: ['Alles gut hier!', 'Ich war den ganzen Tag zu Hause.', 'Welches Loch?', 'Äh … nein?'], gut: ['Schönen Tag noch.', 'Weitergehen, bitte.'],
+  maeh: ['Der Rasen wächst schneller, als ich laufe.', 'Schön gerade Bahnen.', 'Fast fertig. Dann fang ich wieder vorne an.'], laub: ['Und morgen liegt alles wieder da.', 'Danke, Baum.', 'Ein Blatt. Noch eins. Und noch eins.'],
 };
 // Ladenschluss: Anteil des Tages (0,76 = Sonnenuntergang). Der Erzhandel hat immer auf.
 const ZU = { b_post: 0.68, f_h09: 0.66, f_h10: 0.7, b_cafe: 0.74, b_drug: 0.76, b_burger: 0.81, b_fries: 0.83 }, AUF = 0.035, TAG = 600;
