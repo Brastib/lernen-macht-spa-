@@ -82,10 +82,10 @@ if(german){document.documentElement.lang='de';document.querySelectorAll('button,
 // Bomben: r = Radius, cd = Ladezeit je Bombe, up = Grundpreis je Upgrade (steigt je Stufe um das 1,7-Fache). Reihenfolge = Reihenfolge im Shop.
 const BOMBS=[];
 BOMBS[0]={n:'Bomb',r:1.2,cd:1,cost:0,up:{pow:20,fast:14,hold:25}};
-BOMBS[4]={n:'Cluster bomb',r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
-BOMBS[6]={n:'Bouncing bomb',r:2.4,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
-BOMBS[7]={n:'Acid bomb',r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
-BOMBS[8]={n:'Christmas bomb',r:3.27,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
+BOMBS[4]={n:'Cluster bomb',cap:4,r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
+BOMBS[6]={n:'Bouncing bomb',cap:3,r:2.4,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
+BOMBS[7]={n:'Acid bomb',cap:3,r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[8]={n:'Christmas bomb',cap:2,r:3.27,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
 const ISLES=[{n:'Christmas',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const GROW=1.7,POW=.12,MINI=1.1,MINIUP=.07;   // Teilbomben der Streubombe: 1,1 bis 1,45
@@ -97,10 +97,11 @@ QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:12000};
 QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:7500};
 QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:150000};
 QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:3000};
+const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
 const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
 
 // ---------- Spielstand: gehört zu diesem Gerät (localStorage), kein Konto, unabhängig vom Link ----------
-const VER=3,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
+const VER=4,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
 let back=0;   // was die letzte Umrechnung an Münzen erstattet hat
 const sum=(base,l)=>{let c=0;for(let i=0;i<l;i++)c+=Math.round(base*Math.pow(1.7,i));return c};
 function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
@@ -119,12 +120,17 @@ function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
     back+=sum(45,lv(4,'pow',5))-sum(45,Math.min(2,lv(4,'pow',5)))+sum(1200,lv(8,'gifts',4))-sum(1200,Math.min(3,lv(8,'gifts',4)));
     S.coins+=back;S.isles=[0];S.isle=0;
   }
+  if(!(d.v>=4)){   // 5.85: kleinerer Vorrat je Bombe, zu viel gekaufte Stufen zum gezahlten Preis zurück
+    if(d.v>=3)back=0;let p=0;const o=S.up&&typeof S.up=='object'?S.up:{};
+    for(const i of[4,6,7,8]){const l=o[i]?Math.max(0,Math.min(4,o[i].hold|0)):0,b=BOMBS[i].up.hold;p+=sum(b,l)-sum(b,Math.min(l,BOMBS[i].cap-1))}
+    back+=p;S.coins+=p;
+  }
   for(const k of['pow','fast','val','hold','mini','hop','name','pw'])delete S[k];
   const has=i=>Object.keys(BOMBS).includes(String(i));
   S.bombs=S.bombs.filter(has);if(!S.bombs.includes(0))S.bombs.unshift(0);if(!S.bombs.includes(S.bomb))S.bomb=0;
   S.isles=ids(S.isles).filter(i=>ISLES[i]);if(!S.isles.includes(0))S.isles.unshift(0);if(!S.isles.includes(S.isle))S.isle=0;
   S.gold=ids(S.gold).filter(has);S.skin=ids(S.skin).filter(i=>S.gold.includes(i));if(!S.up||typeof S.up!='object'||Array.isArray(S.up))S.up={};
-  for(const i of Object.keys(S.up)){if(!has(i)||!S.up[i]||typeof S.up[i]!='object'){delete S.up[i];continue}for(const u of UPS)if((u.only==null||u.only==i)&&u.not!=i)S.up[i][u.k]=Math.max(0,Math.min(u.max,S.up[i][u.k]|0))}
+  for(const i of Object.keys(S.up)){if(!has(i)||!S.up[i]||typeof S.up[i]!='object'){delete S.up[i];continue}for(const u of UPS)if((u.only==null||u.only==i)&&u.not!=i)S.up[i][u.k]=Math.max(0,Math.min(maxOf(u,i),S.up[i][u.k]|0))}
   const q=S.q&&typeof S.q=='object'?S.q:{};S.q={};for(const i of Object.keys(QUESTS))S.q[i]=S.gold.includes(+i)?QUESTS[i].max:Math.max(0,Math.min(QUESTS[i].max-1,q[i]|0));
   S.v=VER;return S;
 }
@@ -547,8 +553,8 @@ function shop(){
     b.onclick=()=>{tab=i;shop()};$('nav').appendChild(b);
   });
   if(tab==0)$('.list').insertAdjacentHTML('beforeend',`<div class="head"><i class="ic">${pic(S.bomb)}</i>${T(BOMBS[S.bomb].n)} ${T('upgrades')}</div>`),UPS.filter(u=>(u.only==null||u.only==S.bomb)&&u.not!=S.bomb).forEach(u=>{
-    const L=U(S.bomb),l=L[u.k]||0,max=l>=u.max,c=price(S.bomb,u.k,l);
-    row(T(u.n)+' '+l+'/'+u.max,max?T('Maxed'):c.toLocaleString(german?'de':'en')+' '+T('coins'),false,max||S.coins<c,()=>{if(buy(c)){L[u.k]=l+1;if(u.k=='hold')stock(S.bomb).n++}});
+    const L=U(S.bomb),l=L[u.k]||0,top=maxOf(u,S.bomb),max=l>=top,c=price(S.bomb,u.k,l);
+    row(T(u.n)+' '+l+'/'+top,max?T('Maxed'):c.toLocaleString(german?'de':'en')+' '+T('coins'),false,max||S.coins<c,()=>{if(buy(c)){const v=stock(S.bomb);L[u.k]=l+1;if(u.k=='hold')v.n=Math.min(v.n+1,1+L.hold)}});
   });
   else if(tab==3){
     $('.list').insertAdjacentHTML('beforeend',`<div>${T('Finish a quest to unlock its golden skin.')}</div>`);const fmt=x=>x.toLocaleString(german?'de':'en');
