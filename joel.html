@@ -83,13 +83,13 @@ if(german){document.documentElement.lang='de';document.querySelectorAll('button,
 const BOMBS=[];
 BOMBS[0]={n:'Bomb',r:1.2,cd:1,cost:0,up:{pow:20,fast:14,hold:25}};
 BOMBS[4]={n:'Cluster bomb',cap:4,r:1.8,cd:1.2,cost:2000,up:{pow:180,mini:40,fast:30,hold:60}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
-BOMBS[6]={n:'Bouncing bomb',cap:3,r:2.4,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
+BOMBS[6]={n:'Bouncing bomb',cap:3,r:2.65,step:.07,cd:1.2,cost:3500,up:{pow:70,fast:50,hold:100,hops:400}};
 BOMBS[7]={n:'Acid bomb',cap:3,r:2.2,step:.06,cd:1.4,cost:4800,up:{pow:90,fast:70,hold:140,acid:350,deep:700}};   // kleine Explosion, der Rest kommt von der Säure
 BOMBS[8]={n:'Christmas bomb',cap:2,r:3.27,step:.03,cd:2.6,cost:6000,up:{pow:130,fast:90,hold:180,gifts:1800}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
 BOMBS[9]={n:'Comet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:12000,up:{pow:260,fast:180,rocks:1500}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
 const ISLES=[{n:'Christmas',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
-const GROW=1.7,POW=.12,MINI=1.1,MINIUP=.07;   // Teilbomben der Streubombe: 1,1 bis 1,45
+const GROW=1.7,POW=.12,MINI=1.25,MINIUP=.04;   // Teilbomben der Streubombe: 1,25 bis 1,45
 const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7},{k:'rocks',n:'Comet chunks',max:4,only:9}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
@@ -149,7 +149,8 @@ let S,real=null;
 const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks'])u[k]=u[k]||0;return u};
 let saveOk=true;
 const save=()=>{try{S.t=Date.now();localStorage.setItem('blast',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note(T('Cannot save here. Private mode?'),6)}return false}};
-const radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW)),clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
+const GIFTB=.35,radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW))+(i==8?GIFTB*(1-U(8).gifts/3):0),   // GIFTB: ohne Geschenk-Upgrades ist jedes Geschenk etwas größer
+  clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
 let noteT=0;
 function note(t,sec=0){if(!sec&&performance.now()<noteT)return;noteT=performance.now()+sec*1000;$('#msg').textContent=t}   // wichtige Meldungen bleiben kurz stehen
 
@@ -346,7 +347,7 @@ let acid=new Map(),blobs=[],acidMats=null;
 const acidBusy=()=>acid.size+blobs.length>0;
 function acidClear(){for(const c of acid.values())scene.remove(c.slab,c.o);for(const b of blobs)scene.remove(b.o);acid.clear();blobs=[]}
 function splash(p,gold){   // verteilt 4 bis 8 Felder um den Einschlag, möglichst ohne Überlappung
-  const n=4+U(7).acid,depth=1+U(7).deep,cx=p.x+half,cz=p.z+half,spots=[];
+  const n=4+U(7).acid,deep=2+U(7).deep*2/3,cx=p.x+half,cz=p.z+half,spots=[];
   for(let i=0;i<500&&spots.length<n;i++){
     const a=Math.random()*6.283,d=Math.sqrt(Math.random())*(2.6+n*.18+i*.012),x=Math.round(cx+Math.cos(a)*d),z=Math.round(cz+Math.sin(a)*d);
     if(x<0||z<0||x>=W||z>=W||floorAt(x-half,z-half,99)<0||spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.2))continue;
@@ -354,7 +355,7 @@ function splash(p,gold){   // verteilt 4 bis 8 Felder um den Einschlag, möglich
   }
   for(const [x,z] of spots){
     const o=cube(.5,gold?GACID:ACID,true);o.position.copy(p);
-    blobs.push({o,x,z,depth,gold,t:0,from:p.clone(),to:new THREE.Vector3(x-half,floorAt(x-half,z-half,99)-H/2+.6,z-half)});
+    blobs.push({o,x,z,depth:deep,gold,t:0,from:p.clone(),to:new THREE.Vector3(x-half,floorAt(x-half,z-half,99)-H/2+.6,z-half)});
   }
 }
 function puddle(x,z,depth,gold){
@@ -377,7 +378,7 @@ function eat(c){   // nächsten Block anfangen; false = Säure ist weg
 function acidStep(dt){
   blobs=blobs.filter(b=>{
     b.t+=dt/.45;if(b.t<1){b.o.position.lerpVectors(b.from,b.to,b.t);b.o.position.y+=Math.sin(b.t*3.1416)*2.2;return true}
-    scene.remove(b.o);for(const [i,j] of CROSS){const x=b.x+i,z=b.z+j;if(x>=0&&z>=0&&x<W&&z<W)puddle(x,z,b.depth,b.gold)}
+    scene.remove(b.o);for(const [i,j] of CROSS){const x=b.x+i,z=b.z+j;if(x>=0&&z>=0&&x<W&&z<W)puddle(x,z,Math.floor(b.depth+Math.random()),b.gold)}
     sfx('acid');return false;
   });
   let earned=0,n=0;
