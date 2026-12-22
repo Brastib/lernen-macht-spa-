@@ -1,12 +1,16 @@
-# Joel-Modus (5.6, 22.12.2026)
+# Joel-Modus (5.8, 22.12.2026)
 
 Joels eigenes Spiel „Blast Isle“ (`joel.html`, aus seiner Datei übernommen) läuft im Vollbild-iframe (`js/joel.js`).
 Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 
 - **Start:** Profil „Jöhl“ (auch Joehl) → sofort nur dieser Modus: beim Tippen auf Erzbomber, nach dem Anlegen des Profils, und beim App-Start, wenn nur Jöhl ein Profil hat. Sonst Hilfe/Menü → „Joel-Modus“. Zurück: Menu → „Back to the app“.
-- **Spielstand:** localStorage `blast`, pro Gerät und Browser, ohne Konto. Gleiche Adresse (Domain) = gleicher Stand; andere Domain geht technisch nicht, dafür Speichercode in den Einstellungen. `clean()` rechnet alte Stände um (`v: 2`).
-- **Balance:** `BOMBS[i].up` = Grundpreise, je Stufe ×1,7. Alle Upgrades: Bombe 904, Streu 2.045, Flummi 5.549, Weihnacht 18.643. Einnahmen gemessen mit `jeco.py`.
-- **Bomben:** 0 normal, 4 Streu (Radius 1,8 = volle normale; `pow` = Anzahl), 6 Flummi (`hops`, `bounce()`), 8 Weihnacht (`gifts` = 4 Ecken, zusammen 9).
-- **Gold:** ein Los je Wurf in `drop()` (1 zu 1000); trifft es, ist dieser Wurf golden und der Skin freigeschaltet.
+- **Spielstand:** localStorage `blast`, pro Gerät und Browser, ohne Konto. Der Speichercode ist seit 5.8 weg (Wunsch). `clean()` rechnet alte Stände um (`v: 3`) und erstattet, was entfallen ist (`back`): Ödland 2.500, Weihnachtsinsel 8.000, gekürzte Upgrade-Stufen zum alten Preis.
+- **Insel:** nur noch Weihnachten (Index 0, x1, von Anfang an). Wiese und Ödland sind gelöscht.
+- **Erze:** Kohle 3, Eisen 6 (unverändert), Gold 10 (war 15), Diamant 25 (war 40).
+- **Balance:** `BOMBS[i].up` = Grundpreise, je Stufe ×1,7; `step` = Radius je Stufe, sonst `POW`. Gemessen, Blöcke je Wurf ohne/mit allen Upgrades (vorher): Bombe 6/17, Streu 28/54 (48/83), Flummi 50/152, Säure 42/208 (neu), Weihnacht 110/412 (164/445).
+- **Bomben:** 0 normal, 4 Streu (`pow` = Anzahl 3–5, `mini` = Radius der Teilbomben 1,1–1,45), 6 Flummi (`hops`), 7 Säure (`acid` = 4–8 Felder, `deep` = 1–4 Blöcke tief), 8 Weihnacht (`gifts`: 1 Mitte + bis zu 3 im Kreis, `GIFTR`).
+- **Säure:** `splash()` verteilt Felder, `puddle()`/`eat()`/`acidStep()` ätzen. Ein Feld = Kreuz aus 5 Säulen. Der gerade zersetzte Block hat `melt` und wird einzeln gezeichnet; `acidClear()` in `generate()`.
+- **Gold:** keine Zufalls-Drops mehr. `QUESTS[i]` je Bombe, gezählt in `count()`, Stand in `S.q`, Shop-Reiter „Quests“. Früher freigeschaltete Skins bleiben.
+- **Icons:** 14×14-Raster, nur in Vielfachen von 14 px zeigen (42, 56, 70), Hintergrund in hell und dunkel gleich.
 - Three.js r128 und Pixelify Sans liegen in `vendor/`, damit es offline geht.
 - Tests (nicht im Repo): `/home/claude/test/jtest.py`, `jeco.py`, `japp.py`.
