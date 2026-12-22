@@ -2068,6 +2068,23 @@ def hund54():
   PX('p_schaufel', -3, -26, -2, 3, 4, 2, lambda b, v: [b(-1, -18, 0, 0, 3, 1, '8a5a36'), b(-2, 2, 0, 1, 3, 1, '6a4326'), b(-3, -25, 0, 2, -18, 1, '8d949c'), b(-2, -26, 0, 1, -25, 1, 'aab2bc')], U=1 / 18)
 hund54()
 
+# ---------- 5.4: Rock in A-Form: Vorder- und Rückenbahn schwingen mit den Beinen, darunter ein Unterrock (Bund = y 0) ----------
+def rock54():
+  def teil(name, innen, zv):   # innen: so viele Pixel schmaler; zv: 0 ganz, 1 vorn, -1 hinten
+    def f(b, v):
+      for y in range(-15, 1):
+        h = min(14, max(0, -y)); w = 9 + round(h * .28) - innen; t = 5 + round(h * .25) - innen
+        for x in range(-w, w):
+          for z in range(-t, t):
+            e = x in (-w, w - 1) or z in (-t, t - 1)
+            if not e and y < -1 or (x in (-w, w - 1) and z in (-t, t - 1)): continue   # Ecken abgerundet
+            if zv > 0 and z < -2 or zv < 0 and z > 1: continue
+            falte = (x if z in (-t, t - 1) else z) % 5 == 0
+            b(x, y, z, x + 1, y + 1, z + 1, ('ffffff' if y == -14 and not innen else 't1:b8' if innen else 't1:c4' if falte and y < -2 else 't1:e8' if y > -2 else 't1') if y > -15 else ('t1:c8'))
+    PX(name, -14, -15, -10, 14, 1, 10, f, U=1 / 32, ao=False)
+  teil('p_rock_v', 0, 1); teil('p_rock_h', 0, -1); teil('p_rock', 1, 0)
+rock54()
+
 def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
   Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25
   x0, y1, z0 = P3[:, 0].min(), P3[:, 1].max(), P3[:, 2].min(); nx = int((P3[:, 0].max() - x0) / u) + 1; ny = int(y1 / u) + 1; nz = int(-z0 / u) + 1; F = np.full((nx, ny), -9.0); T_ = np.full((nx, nz), 0.0); r = lambda q, o: int(round((q - o) / u))

@@ -48,3 +48,4 @@
 - Neue Haltungen: streck, kratz, schuh, gaehn, wippt (`geste` in erzstadt.js, `idle` in erzbetrieb.js), liegestuetz, kniebeuge, schaufel.
 - Hund in Teilen (hund_k/kopf/bein/rute, `g.si` = sitzt), Leine endet an `p.hand`. Autofederung `c.KM` (Glas nutzt dieselbe Matrix). Brunnen `CITY.brunnen`. Panzer-Übung `granaten` in erzbasis.js.
 - Überschneidungen: `wald()` prüft Bäume, `dinge` in `trennen` lässt Leute um Laternen/Ampeln ausweichen.
+- Rock: `rock54()` = Vorderbahn p_rock_v, Rückenbahn p_rock_h, Unterrock p_rock (weit weg nur dieser); Winkel p.rv/p.rh folgen den Beinen.

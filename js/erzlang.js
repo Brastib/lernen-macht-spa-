@@ -1619,7 +1619,7 @@ const EN = {
   'Ich spüre meine Steuererklärung nicht mehr.': 'I can no longer feel my tax return.',
   'Runter! Rauf! Formular!': 'Down! Up! Form!',
   'Dinge richtig in der Hand': 'Things held properly',
-  'Burger, Döner, Becher, Handy, Zeitung, Koffer, Pakete und Werkzeug liegen jetzt wirklich in den Händen. Die Arme beugen sich dabei am Ellbogen.': 'Burgers, kebabs, cups, phones, newspapers, suitcases, parcels and tools now really sit in people\'s hands. Their arms bend at the elbow.',
+  'Burger, Döner, Becher, Handy, Zeitung, Koffer, Pakete und Werkzeug liegen jetzt wirklich in den Händen. Die Arme beugen sich dabei am Ellbogen. Röcke haben Falten und schwingen mit den Beinen.': 'Burgers, kebabs, cups, phones, newspapers, suitcases, parcels and tools now really sit in people\'s hands. Their arms bend at the elbow. Skirts have pleats and swing with the legs.',
   'Mehr Leben in der Stadt': 'More life in the city',
   'Leute strecken sich, gähnen oder binden sich die Schuhe. Hunde wedeln und machen Sitz, Brunnen sprudeln, Autos federn beim Bremsen, und in der Kaserne gibt es Frühsport.': 'People stretch, yawn or tie their shoes. Dogs wag their tails and sit down, fountains splash, cars dip when braking, and the barracks have morning exercise.',
   'Weniger, was ineinander steckt': 'Fewer things stuck in each other',
