@@ -52,7 +52,6 @@ nav{grid-template-columns:repeat(4,auto);margin-bottom:6px}
 .q{display:flex;align-items:center;gap:8px;border:3px solid var(--ink);border-radius:10px;padding:6px 8px;background:rgba(127,127,127,.12)}
 .q>span{flex:1;min-width:0}.q small{display:block;font-size:14px;line-height:1.25}
 .q .bar{display:block;height:10px;margin:4px 0 2px;border:2px solid var(--ink);background:var(--panel)}.q .bar i{display:block;height:100%;background:#ffc61a}
-.q button{flex:none;padding:4px 10px;font-size:14px}
 button{font:inherit;color:var(--ink);background:transparent;border:3px solid var(--ink);padding:7px 10px;cursor:pointer}
 button.on{background:var(--go)}
 button:disabled{opacity:.45}
@@ -75,7 +74,7 @@ const DE={'Play':'Spielen','Settings':'Einstellungen','Credits':'Mitwirkende','B
 'Screen shake':'Wackeln','Sound':'Ton','on':'an','off':'aus','Upgrades':'Upgrades','Bombs':'Bomben','Islands':'Inseln','upgrades':'– Upgrades','Maxed':'Voll','coins':'Münzen','In use':'Aktiv','Use':'Nehmen','ore':'Erz','Fresh island!':'Frische Insel!','Island cleared! Tap Regrow island.':'Insel leer! Tippe auf „Insel erneuern“.',
 'Bomb':'Bombe','Cluster bomb':'Streubombe','Acid bomb':'Säurebombe','Bouncing bomb':'Flummi-Bombe','Christmas bomb':'Weihnachtsbombe','Christmas':'Weihnachten',
 'Blast size':'Explosionsgröße','Shorter cooldown':'Schneller nachladen','Bombs held':'Bomben im Vorrat','More clusters':'Mehr Teilbomben','Additional bounces':'Mehr Sprünge','Additional presents':'Mehr Geschenke','Stronger clusters':'Stärkere Teilbomben','More acid':'Mehr Säure','Deeper acid':'Säure ätzt tiefer','Quests':'Quests','Finish a quest to unlock its golden skin.':'Schaffe eine Quest und du bekommst ihren goldenen Skin.','Buy the bomb first':'Erst die Bombe kaufen',
-'Old school':'Alte Schule','Blast # blocks with the normal bomb':'Sprenge # Blöcke mit der normalen Bombe','Ore rain':'Erzregen','Dig up # ores with the cluster bomb':'Hole # Erze mit der Streubombe','Rubber fever':'Gummifieber','Make # bounces with the bouncing bomb':'Schaffe # Aufpraller mit der Flummi-Bombe','Alchemist':'Alchemist','Dissolve # blocks with acid':'Löse # Blöcke mit Säure auf','Santa\'s helper':'Weihnachtshelfer','Deliver # presents':'Liefere # Geschenke aus','Update: you got coins back:':'Update: Du bekommst Münzen zurück:',
+'Done! Golden skin unlocked.':'Geschafft! Goldener Skin freigeschaltet.','Old school':'Alte Schule','Blast # blocks with the normal bomb':'Sprenge # Blöcke mit der normalen Bombe','Ore rain':'Erzregen','Dig up # ores with the cluster bomb':'Hole # Erze mit der Streubombe','Rubber fever':'Gummifieber','Make # bounces with the bouncing bomb':'Schaffe # Aufpraller mit der Flummi-Bombe','Alchemist':'Alchemist','Dissolve # blocks with acid':'Löse # Blöcke mit Säure auf','Santa\'s helper':'Weihnachtshelfer','Deliver # presents':'Liefere # Geschenke aus','Update: you got coins back:':'Update: Du bekommst Münzen zurück:',
 'Golden':'Goldene','skin unlocked!':'freigeschaltet!','Golden skin on':'Goldener Skin an','Golden skin off':'Goldener Skin aus','Cannot save here. Private mode?':'Speichern geht hier nicht. Privater Modus?'};
 let german=false;try{german=JSON.parse(localStorage.getItem('gLang'))==='de'}catch(e){}
 const T=t=>german&&DE[t]||t;
@@ -93,11 +92,11 @@ const GROW=1.7,POW=.12,MINI=1.1,MINIUP=.07;   // Teilbomben der Streubombe: 1,1 
 const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
-QUESTS[0]={n:'Old school',d:'Blast # blocks with the normal bomb',max:4000};
-QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:2500};
-QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:1000};
-QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:15000};
-QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:750};
+QUESTS[0]={n:'Old school',d:'Blast # blocks with the normal bomb',max:50000};
+QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:12000};
+QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:7500};
+QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:150000};
+QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:3000};
 const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
 
 // ---------- Spielstand: gehört zu diesem Gerät (localStorage), kein Konto, unabhängig vom Link ----------
@@ -554,9 +553,8 @@ function shop(){
   else if(tab==3){
     $('.list').insertAdjacentHTML('beforeend',`<div>${T('Finish a quest to unlock its golden skin.')}</div>`);const fmt=x=>x.toLocaleString(german?'de':'en');
     QUESTS.forEach((q,i)=>{
-      const done=S.gold.includes(i),on=S.skin.includes(i),n=S.q[i]||0,d=document.createElement('div');d.className='q'+(done?'':' lock');
-      d.innerHTML=`<i class="ic">${pic(i,done)}</i><span><b>${T(q.n)}</b><small>${T(q.d).replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):T('Buy the bomb first')}</small></span>`;
-      if(done){const b=document.createElement('button');b.textContent=T(on?'on':'off');b.className=on?'on':'';b.setAttribute('aria-label',T(on?'Golden skin on':'Golden skin off'));b.onclick=()=>{S.skin=on?S.skin.filter(k=>k!=i):S.skin.concat(i);save();shop()};d.appendChild(b)}
+      const done=S.gold.includes(i),n=S.q[i]||0,d=document.createElement('div');d.className='q'+(done?'':' lock');
+      d.innerHTML=`<i class="ic">${pic(i,done)}</i><span><b>${T(q.n)}</b><small>${T(q.d).replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${done?T('Done! Golden skin unlocked.'):S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):T('Buy the bomb first')}</small></span>`;
       $('.list').appendChild(d);
     });
   }

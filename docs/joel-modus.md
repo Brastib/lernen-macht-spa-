@@ -10,7 +10,7 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Balance:** `BOMBS[i].up` = Grundpreise, je Stufe ×1,7; `step` = Radius je Stufe, sonst `POW`. Gemessen, Blöcke je Wurf ohne/mit allen Upgrades (vorher): Bombe 6/17, Streu 28/54 (48/83), Flummi 50/152, Säure 42/208 (neu), Weihnacht 110/412 (164/445).
 - **Bomben:** 0 normal, 4 Streu (`pow` = Anzahl 3–5, `mini` = Radius der Teilbomben 1,1–1,45), 6 Flummi (`hops`), 7 Säure (`acid` = 4–8 Felder, `deep` = 1–4 Blöcke tief), 8 Weihnacht (`gifts`: 1 Mitte + bis zu 3 im Kreis, `GIFTR`).
 - **Säure:** `splash()` verteilt Felder, `puddle()`/`eat()`/`acidStep()` ätzen. Ein Feld = Kreuz aus 5 Säulen. Der gerade zersetzte Block hat `melt` und wird einzeln gezeichnet; `acidClear()` in `generate()`.
-- **Gold:** keine Zufalls-Drops mehr. `QUESTS[i]` je Bombe, gezählt in `count()`, Stand in `S.q`, Shop-Reiter „Quests“. Früher freigeschaltete Skins bleiben.
+- **Gold:** keine Zufalls-Drops mehr. `QUESTS[i]` je Bombe, gezählt in `count()`, Stand in `S.q`, Shop-Reiter „Quests“ (nur Anzeige, an/aus nur über den Knopf links am Rand). Ziele seit 5.83: 50.000 Blöcke, 12.000 Erze, 7.500 Aufpraller, 150.000 Säureblöcke, 3.000 Geschenke. Früher freigeschaltete Skins bleiben.
 - **Icons:** Bomben-Bilder aus Version 1 (Wunsch 22.12., nicht neu zeichnen). `icon()` malt sie im 14×14-Raster samt Hintergrund als PNG (kein SVG, damit Handy-Browser im Dunkelmodus keine Farben umdrehen); nur in Vielfachen von 14 px zeigen (42, 56, 70). Golden nur bei freigeschaltetem bzw. aktivem Skin, sonst schwarz.
 - Three.js r128 und Pixelify Sans liegen in `vendor/`, damit es offline geht.
 - Tests (nicht im Repo): `/home/claude/test/jtest.py`, `jeco.py`, `japp.py`.
