@@ -177,6 +177,7 @@ export async function renderGames(ctx) {
   const best = (k) => store.get(k, 0);
   const soloTile = (ic, name, sub, go, kbd) => h('button.ptile' + (kbd ? '.kbtile' : ''), { 'data-min': '1', 'data-max': '1', on: { click: go } }, h('span.ptileic', null, icon(ic)), kbdLock(kbd), h('b', { text: name }), h('small', { text: sub }));
   view.append(h('h2.section', { text: 'Allein spielen' }), h('div.ptiles.gtiles', null,
+    soloTile('rook', 'Chessforge', M('Schach als Abenteuer: Kämpfe, Laden, Bosse'), () => openForge()),
     soloTile('wind', 'Windflug', best('gWindBest') ? `Dein Rekord: ${best('gWindBest')} Punkte` : 'So weit fliegen, wie du kannst', () => soloScore('wind')),
     soloTile('plane', 'Papierflieger', best(SOLO.plane.key) ? `Dein Rekord: ${String(best(SOLO.plane.key)).replace('.', ',')} m` : 'Wie weit fliegt dein Flieger? 5 Welten', () => soloScore('plane')),
     soloTile('run', 'Kritzelsprint', best('gRunBest') ? `Dein Rekord: ${best('gRunBest')} m` : 'Rennen und springen, so weit es geht', () => soloScore('run')),
@@ -476,6 +477,14 @@ async function soloScore(k, p0) {
   }
 }
 // Gegen den Computer (Tic-Tac-Toe, Strichkampf, Mauerlauf)
+// Chessforge: eigenständiges 3D-Spiel (Ordner chessforge/, eigener Spielstand). Technik: docs/chessforge.md
+export function openForge() {
+  const fx = openFx('Chessforge', M('Speichert automatisch'));
+  const f = h('iframe', { src: 'chessforge/index.html', title: 'Chessforge', allow: 'autoplay; fullscreen', style: 'flex:1;width:100%;height:100%;min-width:0;border:0;display:block;background:#0b0d10' });
+  f.addEventListener('load', () => f.focus());
+  fx.stage.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)'; fx.stage.style.background = '#0b0d10';
+  fx.stage.append(f);
+}
 function openTankHub() { import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' })); }
 export function openTankHubWith(auto) { return import('./tankhub.js').then((m) => m.tankHub(openFx, players(), { name: 'Du', color: '#4f7cff' }, auto)); }
 async function vsCpu(k, p0, cpu0) {

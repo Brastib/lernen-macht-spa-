@@ -6,7 +6,7 @@ import { openGrubenfest } from './grubenfest.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '593';   // gleich wie VERSION in sw.js
+const APP_VERSION = '594';   // gleich wie VERSION in sw.js
 // Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
 const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
 import { openEditor } from './editor.js';
@@ -273,7 +273,8 @@ async function renderLibrary() {
     view.append(h('div.ghubhome', null,
       h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: M('Spielezentrale online') }), h('small', { text: M('Profil, Freunde, Spielersuche, Rangliste') })), icon('right')),
       h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: M('Alle Spiele') }), h('small', { text: M('Allein, zu zweit, Party, Turnier, Quiz') })), icon('right')),
-      h('button.gbanner', { on: { click: () => openGrubenfest() } }, h('span.ptileic', null, icon('dice')), h('span.gbantx', null, h('b', { text: 'Grubenfest' }), h('small', { text: M('Spieleabend mit 17 Spielen: Brettspiel, Königsweg, Casino, Turnier') })), icon('right'))));
+      h('button.gbanner', { on: { click: () => openGrubenfest() } }, h('span.ptileic', null, icon('dice')), h('span.gbantx', null, h('b', { text: 'Grubenfest' }), h('small', { text: M('Spieleabend mit 17 Spielen: Brettspiel, Königsweg, Casino, Turnier') })), icon('right')),
+      h('button.gbanner', { on: { click: () => import('./games.js').then((m) => m.openForge()) } }, h('span.ptileic', null, icon('rook')), h('span.gbantx', null, h('b', { text: 'Chessforge' }), h('small', { text: M('Schach als Abenteuer: Kämpfe, Laden, Bosse') })), icon('right'))));
     view.append(...gameHome(go));
     setTimeout(() => { if (!document.querySelector('.dlgscrim, .joelfx')) frageGeraet(); }, 350);   // einmal fragen: Handy, iPad oder PC?
   }
