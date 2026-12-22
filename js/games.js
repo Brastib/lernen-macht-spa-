@@ -1,4 +1,5 @@
 // Games: Spieler, Duelle (Tic-Tac-Toe, Windflug, Papierflieger) und Turnier „jeder gegen jeden“.
+import { frageGeraet } from './geraet.js';
 import { M, gameLang, switchLang } from './gamelang.js';
 import { $, h, icon, sheet, menu, toast, confirmSheet } from './ui.js';
 import { enhanceGames, whoPlays } from './nav.js';
@@ -208,7 +209,7 @@ export async function renderGames(ctx) {
     soloTile('ruler', 'Größen-Show', 'Von der Katze bis zur Sonne: rein- und rauszoomen', () => { const fx = openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'); import('./groesse.js').then((m) => m.groesseShow(fx)); }),
     soloTile('ruler', 'Größer oder kleiner?', best('gHLBest') ? `Dein Rekord: ${best('gHLBest')} am Stück` : 'Eiffelturm, Erde, Sternenkreuzer: was ist größer?', () => soloScore('groesse')),
     soloTile('ruler', 'Höhen schätzen', best('gEstBest') ? `Dein Rekord: ${best('gEstBest')} Punkte` : '8 Bauwerke und Berge in Metern schätzen', () => soloScore('gschaetz')),
-    soloTile('ore', 'Erzbomber', best('gErzBest') ? M`Schon verdient: ${best('gErzBest').toLocaleString(gameLang === 'en' ? 'en-US' : 'de-DE')} Münzen` : M('Voxel-Insel sprengen, Erze sammeln, Shop & Minen'), async () => { const p = await me(M('Erzbomber')); if (!p) return; const fx = openFx(M('Erzbomber'), M`${p.name} · Bomben werfen · Erze sammeln`); const m = await import('./erzbomber.js'); const r = await m.erzbomber(fx, p); if (r && r.score) recordScore('erzbomber', p, r.score); }),
+    soloTile('ore', 'Erzbomber', best('gErzBest') ? M`Schon verdient: ${best('gErzBest').toLocaleString(gameLang === 'en' ? 'en-US' : 'de-DE')} Münzen` : M('Voxel-Insel sprengen, Erze sammeln, Shop & Minen'), async () => { const p = await me(M('Erzbomber')); if (!p) return; const fx = openFx(M('Erzbomber'), M`${p.name} · Bomben werfen · Erze sammeln`); const m = await import('./erzbomber.js'); await frageGeraet(); const r = await m.erzbomber(fx, p); if (r && r.score) recordScore('erzbomber', p, r.score); }),
     soloTile('wordle', 'Wortjagd', best('gWortBest') ? `Dein Rekord: ${best('gWortBest')} Wörter am Stück` : '5 Buchstaben, 5 Versuche', () => soloScore('wortjagd')),
     soloTile('gallows', 'Galgenmännchen', best('gHangBest') ? `Dein Rekord: ${best('gHangBest')} Wörter am Stück` : 'Wörter raten, auch eigene Vokabeln', () => soloScore('hang')),
     soloTile('parkour', 'Kritzel-Parkour', best('gParkBest') ? `Dein Rekord: ${String(best('gParkBest')).replace('.', ',')} s` : 'Hindernis-Kurs so schnell wie möglich', () => soloScore('parkour')),

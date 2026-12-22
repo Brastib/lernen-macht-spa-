@@ -4,6 +4,7 @@
 // Eigener kleiner WebGL2-Renderer (Chunks mit gebackenem Licht + Umgebungsverdeckung, Instanzen für Teilchen).
 // Spielstand pro Profil in localStorage (gErzSave_<Profil-ID>, Gäste gErzSave_gast; alter gemeinsamer Stand gErzSave
 // geht an das erste Profil, das öffnet). Verdientes Geld insgesamt als Rekord (gErzBest = bester aller Spieler).
+import { geraet, setGeraet, rateGeraet } from './geraet.js';
 import { h } from './ui.js';
 import { store } from './sketch.js';
 import { $t, DP, NL, gameLang, switchLang } from './erzlang.js';
@@ -14,6 +15,8 @@ import { grasProg, grasBau } from './erzgras.js';
 import { createSturz, STURZ0 } from './erzsturz.js';
 import { createAlltag } from './erzalltag.js';
 import { createBasis } from './erzbasis.js';
+import { createLed } from './erzled.js';
+import { gebirge } from './erzberge.js';
 import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
 import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
@@ -172,6 +175,15 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'panzer-520', ver: '5.2', title: $t('PANZER, LICHTER, OFFENE TÜREN'), sub: $t('Flüssiger, lebendiger, mehr zu entdecken'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Die Kaserne reicht jetzt bis vor die Berge: Panzer drehen ihre Runden über eine Rampe, dazu Garagen, Bunker und Flakstände. Nachts fliegt der Hubschrauber mit Suchscheinwerfer über die Stadt.') },
+    items: [
+      { ic: 'rush', n: $t('Läuft besser auf dem Handy'), d: $t('Die Lern-App fragt einmal, ob du auf Handy, iPad oder PC spielst. Danach richten sich Knöpfe und Grafik. Wird es trotzdem langsam, spart das Spiel von selbst weiter und merkt sich das.') },
+      { ic: 'find', n: $t('Niemand läuft mehr durch andere'), d: $t('Leute weichen sich aus, warten am Zebrastreifen und gehen ohne Ruckeln. Knie und Ellbogen beugen sich jetzt.') },
+      { ic: 'layers', n: $t('Echte Scheiben'), d: $t('Autos und Busse haben durchsichtige Scheiben. Auf den Leuchtanzeigen von Bus, Kino, Apotheke und Haltestelle wechselt der Text.') },
+      { ic: 'bag', n: $t('Türen und Hausnummern'), d: $t('Haustüren schwingen auf, wenn jemand hineingeht. Jedes Haus hat seine eigene Nummer.') },
+      { ic: 'sun', n: $t('Gebirge am Horizont'), d: $t('Statt einzelner Klötze steht jetzt ein ganzes Gebirge hinter der Stadt. Dazu Hecken, Büsche und kleine Hügel.') },
+      { ic: 'gem', n: $t('Mehr Details'), d: $t('Neue Blaster und Megafone, eine richtig eingerichtete Apotheke, Bäume mit Gittern im Gehweg und viele verschiedene Schilder.') },
+      { ic: 'wrench', n: $t('Aufgeräumt'), d: $t('Nichts flackert mehr in der Straße, Gullydeckel sind fast überall weg, Kleidung steckt nicht mehr ineinander, und beim Sitzen hängen alle Beine nach unten.') }] },
   { id: 'basis-510', ver: '5.1', title: $t('DIE FINANZAMT-BASIS'), sub: $t('Eure Wunschliste, Punkt für Punkt'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Am Stadtrand steht jetzt eine Kaserne. Keine Soldaten, sondern Beamte mit Stempel-Blastern: Wachtürme, Antreteplatz, Schießstand, Steuerpanzer, Geldspeicher und ein Hubschrauber, der Runden dreht.') },
     items: [
       { ic: 'bag', n: $t('Ein richtiger Dönerladen'), d: $t('Aus dem Pommes-Laden wurde ein Dönerladen mit drehenden Spießen, Salattheke und Fladenbrot. Pommes gibt es jetzt beim Burger.') },
@@ -974,7 +986,11 @@ export function erzbomber(fx, player) {
   let DETAIL = GFX === 'voll', ISLE = GFX === 'ruhig';
   const HANDY = store.get('gErzHandy', 'auto');
   const phoneLike = () => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600; } catch (e) { return false; } };
-  const MOBILE = HANDY === 'on' || (HANDY === 'auto' && phoneLike());
+  // 5.2: Die Lern-App fragt einmal „Handy, iPad oder PC?“ (geraet.js). Die Antwort geht vor; ohne Antwort gilt die alte Automatik.
+  const GER = geraet(), MOBILE = GER ? GER === 'handy' : HANDY === 'on' || (HANDY === 'auto' && phoneLike());
+  const TAB = !MOBILE && (GER ? GER === 'ipad' : rateGeraet() === 'ipad');
+  // Leistungsprofil: Auflösung, Sichtweite für Kleinkram, Figuren-Details, Schatten von Figuren, Scheiben; Schattenkarte in Grad Sonnenlauf
+  const PRO = MOBILE ? { dpr: 1.35, min: 0.6, soll: 45, fein: 42, gel: 13, flat: 38, glas: 22, akt: 75, sonne: 1.4 } : TAB ? { dpr: 1.6, min: 0.65, soll: 45, fein: 85, gel: 34, flat: 90, glas: 50, akt: 170, sonne: 0.5 } : { dpr: 2, min: 0.65, soll: 40, fein: 150, gel: 52, flat: 150, glas: 75, akt: 400, sonne: 0.3 };
   const root = h('div.eb' + (MOBILE ? '.mobile' : ''));
   stage.replaceChildren(root);
   const cv = h('canvas');
@@ -1558,17 +1574,18 @@ precision mediump float; void main(){}`);
     for (let a = 0; a < 3; a++) camT[a] += (CT.t[a] - camT[a]) * k;
   }
   // Bildrate messen; bleibt sie unter 40 Bildern/s, wird schrittweise etwas gröber gezeichnet (höchstens drei Stufen)
-  const FPS = { k: 1, v: 0, n: 0, t: 0, warm: 3 };
+  const FPS = { k: Math.max(PRO.min, Math.min(1, +store.get('gErzLeist', 1) || 1)), st: Math.max(0, Math.min(2, +store.get('gErzStufe', 0) || 0)), v: 0, n: 0, t: 0, warm: MOBILE ? 2 : 3 };   // gemerkt, damit der nächste Start gleich flüssig ist
+  const sicht = (d) => d * (FPS.st === 2 ? 0.55 : FPS.st ? 0.75 : 1);   // Sparstufe: Kleinkram und Figuren-Details nur noch näher dran
   function fpsStep(ms) {
     if (ms > 250 || document.hidden) { FPS.n = FPS.t = 0; return; }   // Pause oder anderer Tab
-    FPS.n++; FPS.t += ms; if (FPS.t < 2500) return;
+    FPS.n++; FPS.t += ms; if (FPS.t < (MOBILE ? 1500 : 2500)) return;
     const v = FPS.n * 1000 / FPS.t; FPS.v = v; FPS.n = FPS.t = 0;
     if (FPS.warm > 0) { FPS.warm--; return; }   // Laden und Aufbau nicht mitzählen
-    if (v >= 40) FPS.low = 0; else if ((FPS.low = (FPS.low || 0) + 1) >= 2 && FPS.k > 0.65) { FPS.k *= 0.86; FPS.low = 0; resize(); }
+    if (v >= PRO.soll) FPS.low = 0; else if ((FPS.low = (FPS.low || 0) + 1) >= 2) { FPS.low = 0; if (FPS.st < 2 && FPS.k <= (FPS.st ? 0.75 : 0.87)) { FPS.st++; store.set('gErzStufe', FPS.st); } else if (FPS.k > PRO.min) { FPS.k = Math.max(PRO.min, FPS.k * 0.86); store.set('gErzLeist', FPS.k); resize(); } else if (FPS.st < 2) { FPS.st++; store.set('gErzStufe', FPS.st); } }
   }
   let cw = 1, chh = 1, dpr = 1;
   function resize() {
-    const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2) * FPS.k;
+    const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, PRO.dpr) * FPS.k;
     cw = Math.max(1, r.width); chh = Math.max(1, r.height);
     cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
   }
@@ -3100,7 +3117,7 @@ precision mediump float; void main(){}`);
         h('div.eb-hset', null, h('b', { text: $t('Tag und Nacht') }), h('div.eb-seg2', null, ...[[true, $t('Wechselt')], [false, $t('Immer Tag')]].map(([v, t]) => h('button' + (TAG === v ? '.on' : ''), { text: t, on: { click: (e) => { TAG = v; store.set('gErzTag', v ? 'an' : 'aus'); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: (FPS.v ? $t`Bildrate zuletzt: ${Math.round(FPS.v)} Bilder pro Sekunde` + (FPS.k < 1 ? ' · ' + $t`Auflösung ${Math.round(FPS.k * 100)} %` : '') : $t('Bildrate wird noch gemessen.')) })),
         h('div.eb-hset', null, h('b', { text: $t('Sprechblasen in der Stadt') }), h('div.eb-seg2', null, ...[[true, $t('An')], [false, $t('Aus')]].map(([v, t]) => h('button' + (TALK === v ? '.on' : ''), { text: t, on: { click: (e) => { TALK = v; store.set('gErzTalk', v ? 'an' : 'aus'); if (!v) life.clear(); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } })))),
         h('div.eb-hset', null, h('b', { text: 'Language / Sprache' }), h('div.eb-seg2', null, ...[['en', 'English'], ['de', 'Deutsch']].map(([k, t]) => h('button' + (gameLang === k ? '.on' : ''), { text: t, on: { click: () => { if (k === gameLang) return; save(); switchLang(k); } } })))),
-        h('div.eb-hset', null, h('b', { text: $t('Handy-Modus (Android)') }), h('div.eb-seg2', null, ...[['auto', $t('Automatisch')], ['on', $t('An')], ['off', $t('Aus')]].map(([k, t]) => h('button' + (HANDY === k ? '.on' : ''), { text: t, on: { click: () => { store.set('gErzHandy', k); save(); toast($t('Wird beim nächsten Start von Erzbomber übernommen.'), 'help'); closeOv(); } } })))),
+        h('div.eb-hset', null, h('b', { text: $t('Worauf spielst du?') }), h('div.eb-seg2', null, ...[['handy', $t('Handy')], ['ipad', 'iPad'], ['pc', 'PC']].map(([k, t]) => h('button' + ((GER || (MOBILE ? 'handy' : TAB ? 'ipad' : 'pc')) === k ? '.on' : ''), { text: t, on: { click: () => { setGeraet(k); store.set('gErzLeist', 1); store.set('gErzStufe', 0); save(); toast($t('Wird beim nächsten Start von Erzbomber übernommen.'), 'help'); closeOv(); } } })))),
         h('button.eb-btn.gold', { text: first ? $t("Los geht's!") : $t('Weiter'), style: { alignSelf: 'center', marginTop: '6px', padding: '0 34px', height: '50px', fontSize: '17px' }, on: { click: () => { S.help = true; save(); closeOv(); au(); } } })));
     });
   }
@@ -3204,7 +3221,7 @@ precision mediump float; void main(){}`);
   const dayNow = () => { const d = dayNow0(), n = S.sturz && S.sturz.dikt > 1 && !ISLE ? d.night : 0; if (n > 0.01) { const g = [0.8, 0.9, 0.76], f = (c, k) => c.map((v, i) => v * (1 - n * k * (1 - g[i] * 0.85))); d.S = f(d.S, 0.85); d.L = f(d.L, 0.8); d.fog = f(d.fog, 1); d.top = f(d.top, 1); d.bot = f(d.bot, 1); } return d; };   // Diktatur: Nächte düsterer und grünlich
   const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
   const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
-  let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos((MOBILE ? 0.5 : 0.3) * Math.PI / 180);
+  let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos(PRO.sonne * Math.PI / 180);
   const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), PFl = prog(gl, vsFlat, fsFlat(GLSL_SH)), VAO0 = gl.createVertexArray();
   function skyDraw() {   // zuletzt nach der undurchsichtigen Welt: kostet nur dort etwas, wo man Himmel sieht
     if (ISLE) return; const e = cam.eye, th = Math.tan(cam.fov / 2), a = cw / chh, f = [0, 1, 2].map((i) => cam.tg[i] - e[i]), l = Math.hypot(...f); for (let i = 0; i < 3; i++) f[i] /= l;
@@ -3358,7 +3375,7 @@ precision mediump float; void main(){}`);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
     meshQDraw(fc, fogR);
-    tafelDraw(fc, fogR); skyDraw(); glowDraw(fogR);
+    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -3398,7 +3415,7 @@ void main(){ vec4 w=uM*vec4(aP/64.,1.); vP=aP/64.-aN*.03; vec3 n=normalize(mat3(
 precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN; in vec3 vP; uniform float uPx; uniform float uDet;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
-uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
+uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform float uGla; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
  vec3 c=mix(vC,vC*uTint,.35);
  if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+normalize(vN)*.08):0.;
@@ -3406,7 +3423,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
  c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
  if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh)*uLC.r, rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
- float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); o=vec4(c,1.); }`;
+ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); if(uGla>0.){ float g=1.-abs(dot(normalize(vN),normalize(uEye-vW))); o=vec4(c+vec3(.12),(.16+.5*g*g*g)*uGla*(1.-f)); return; } o=vec4(c,1.); }`;
   const VS_TAF = `#version 300 es
 uniform mat4 uVP; uniform mat4 uM; out vec2 vT; out vec3 vW;
 void main(){ vT=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec4 w=uM*vec4(-1.4375+float(gl_InstanceID)*2.+vT.x*1.625,2.1875+vT.y*1.,-7.97,1.); vW=w.xyz; gl_Position=uVP*w; }`;
@@ -3487,7 +3504,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     // Zonen (Abstand zum Grundstücksrand): Mauer 0–0,45 · Gehweg innen bis 3 · Straße 3–11 · Gehweg außen 11–15,5 (Laufspur 11,35–13,65, Möbelstreifen dahinter)
     // · Vorgarten bis 18,5 · Häuserreihe ab 18,5 · Hinterhof · zweite Reihe ab 34,5 · Gehweg/Straße/Gehweg 47–56 · Wald ab 58
     const Z = { walk: 15.5, front: 18.5, row2: 34.5, w2: 47, r2a: 48.5, r2b: 54.5, w2b: 56 };
-    CITY.rooms = {}; CITY.innen = []; CITY.einb = []; CITY.bins = []; CITY.gast = []; CITY.stops = []; CITY.drops = []; CITY.busch = []; CITY.bhf = null; CITY.post = null; CITY.corner = [];
+    CITY.rooms = {}; CITY.innen = []; CITY.einb = []; CITY.bins = []; CITY.gast = []; CITY.stops = []; CITY.drops = []; CITY.busch = []; CITY.tueren = []; CITY.nr = 0; CITY.halt = []; CITY.ledAmt = []; let kanalN = 0; CITY.bhf = null; CITY.post = null; CITY.corner = [];
     const shade = []; let nsh = 0;   // Dächer und Vorderwände der Innenraum-Häuser: nur für die Schattenkarte, gezeichnet werden sie einzeln
     const footOf = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       const b = CITY.idx[k].b, c0 = Math.cos(yaw), s0 = Math.sin(yaw); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -3515,9 +3532,9 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     };
     const PUTZ = [[1, 0.93, 0.78], [0.97, 0.76, 0.66], [0.74, 0.85, 0.92], [0.8, 0.9, 0.76], [1, 0.84, 0.55], [0.93, 0.92, 0.9], [0.9, 0.72, 0.74], [0.72, 0.82, 0.78], [0.95, 0.68, 0.5], [0.82, 0.78, 0.92], [0.98, 0.88, 0.66], [0.66, 0.76, 0.88]]; let putzN = 0;   // Wandfarben, der Reihe nach vergeben
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
-      x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;   // alles sitzt im Würfelraster
+      const fein = k.startsWith('nr_'); if (!fein) { x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; }   // alles sitzt im Würfelraster, nur Hausnummern nicht
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
-      const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
+      const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); if (!fein) CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
       const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
       if (k === 'lamp' || k === 'lamp2') { const o = k === 'lamp' ? 1.2 : 0, lx = x + Math.sin(yaw) * o, lz = z + Math.cos(yaw) * o, q = Math.sin(x * 12.99 + z * 78.23) * 43758.5, on = k === 'lamp2' || q - Math.floor(q) > 0.17; lampA = on ? 251 : 255;
         if (on) { CITY.lampH.push([lx, y + (k === 'lamp' ? 5.62 : 3.25), lz]); CITY.spots.push(k === 'lamp' ? { x: lx, z: lz, r: 9.5, i: 0.62, c: [1, 0.76, 0.46] } : { x, z, r: 6, i: 0.55, c: [1, 0.72, 0.4] }); } }
@@ -3545,6 +3562,11 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       F([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -127, 0]); }
       out.push([a, { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y, y1 }]); nv += N;
     };
+    const haustuer = (k, x, z, yaw) => {   // 5.2: jedes Haus hat eine eigene Nummer und eine Tür, die aufgeht
+      if (!/^f_h/.test(k)) return; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; const I = CITY.idx[k], c = Math.cos(yaw), s = Math.sin(yaw), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], n = String(++CITY.nr), lx = I.d + I.tw / 2 + 0.78, [px, pz] = at(lx, 0.02); place('nr_platte', px, gy + 1.75, pz, yaw);
+      const B = [...n].map((q) => (q === '1' ? 0.2 : 0.22)), W0 = B.reduce((a, b) => a + b, 0); let u = -W0 / 2; for (let i = 0; i < n.length; i++) { const [qx, qz] = at(lx + u + B[i] / 2, 0.022); place('nr_' + n[i], qx, gy + 1.75, qz, yaw); u += B[i]; }
+      const [tx, tz] = at(I.d, 0); CITY.tueren.push({ x: tx, z: tz, yaw, w: I.tw, k, t: new Float32Array([...I.tc, 1, 1, 1, 1, 1, 1, 1, 1, 1]), a: 0 });
+    };
     const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
     const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
     ring(0.45, 300, gy - 0.6, OUT, 0.5);      // Umland (nur außerhalb des Grundstücks, sonst schaut die Platte durch tiefe Mulden)
@@ -3561,33 +3583,33 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         const c = t === 'road' ? ASPH : t === 'walk' ? WALK : GRASS, top = t === 'road' ? 0 : t === 'walk' ? 0.1 : -0.02;
         quad(X[i], gy - 0.3, Y[j], X[e + 1], Y[j + 1], c, 0.3 + top);
         if (t === 'walk') {   // Gehwegplatten: Fugen, einzelne hellere oder dunklere Platten, Kaugummi
-          const x0 = X[i], x1 = X[e + 1], z0 = Y[j], z1 = Y[j + 1], y = gy + 0.112, g = 1.5, F0 = ton(WALK, 0.87); for (let a = Math.ceil(x0 / g) * g; a < x1; a += g) fl(a - 0.03, z0, a + 0.03, z1, y, F0); for (let a = Math.ceil(z0 / g) * g; a < z1; a += g) fl(x0, a - 0.03, x1, a + 0.03, y, F0);
-          for (let k = 0, m = (x1 - x0) * (z1 - z0) / (MOBILE ? 34 : 15); k < m; k++) { const a = Math.floor(zw(x0, x1) / g) * g, b = Math.floor(zw(z0, z1) / g) * g; if (a >= x0 && b >= z0 && a + g <= x1 && b + g <= z1) fl(a + 0.03, b + 0.03, a + g - 0.03, b + g - 0.03, gy + 0.106, ton(WALK, zw(0, 1) < 0.6 ? zw(0.9, 0.96) : 1.04)); if (!MOBILE || k % 2) { const q = zw(x0 + 0.2, x1 - 0.2), w = zw(z0 + 0.2, z1 - 0.2); fl(q, w, q + 0.13, w + 0.13, gy + 0.115, ton(WALK, 0.74)); } }
+          const x0 = X[i], x1 = X[e + 1], z0 = Y[j], z1 = Y[j + 1], y = gy + 0.126, g = 1.5, F0 = ton(WALK, 0.87); for (let a = Math.ceil(x0 / g) * g; a < x1; a += g) fl(a - 0.03, z0, a + 0.03, z1, y, F0); for (let a = Math.ceil(z0 / g) * g; a < z1; a += g) fl(x0, a - 0.03, x1, a + 0.03, y, F0);
+          for (let k = 0, m = (x1 - x0) * (z1 - z0) / (MOBILE ? 34 : 15); k < m; k++) { const a = Math.floor(zw(x0, x1) / g) * g, b = Math.floor(zw(z0, z1) / g) * g; if (a >= x0 && b >= z0 && a + g <= x1 && b + g <= z1) fl(a + 0.03, b + 0.03, a + g - 0.03, b + g - 0.03, gy + 0.11, ton(WALK, zw(0, 1) < 0.6 ? zw(0.9, 0.96) : 1.04)); if (!MOBILE || k % 2) { const q = zw(x0 + 0.2, x1 - 0.2), w = zw(z0 + 0.2, z1 - 0.2); fl(q, w, q + 0.13, w + 0.13, gy + 0.142, ton(WALK, 0.74)); } }
         } i = e;
       }
       const curb = (x0, z0, x1, z1, sd) => {   // sd = Seite der Fahrbahn
-        { const h = x1 - x0 > z1 - z0, a = 0.11, b = 0.46, [p, q] = sd > 0 ? [a, b] : [-b, -a]; if (h) quad(x0, gy, z0 + p, x1, z0 + q, [74, 76, 81], 0.012, true); else quad(x0 + p, gy, z0, x0 + q, z1, [74, 76, 81], 0.012, true); }   // gepflasterte Rinne
+        { const h = x1 - x0 > z1 - z0, a = 0.11, b = 0.46, [p, q] = sd > 0 ? [a, b] : [-b, -a]; if (h) quad(x0, gy, z0 + p, x1, z0 + q, [74, 76, 81], 0.016, true); else quad(x0 + p, gy, z0, x0 + q, z1, [74, 76, 81], 0.016, true); }   // gepflasterte Rinne
         const L = Math.max(x1 - x0, z1 - z0), h = x1 - x0 > z1 - z0; for (let a = 0; a < L; a += 1) { const b = Math.min(L, a + 1), m = (a + b) / 2, cx = h ? x0 + m : x0, cz = h ? z0 : z0 + m; if (nz(cx, cz, 1.9)) continue; if (h) quad(x0 + a + 0.02, gy, z0 - 0.13, x0 + b - 0.02, z0 + 0.13, stein(), 0.17); else quad(x0 - 0.13, gy, z0 + a + 0.02, x0 + 0.13, z0 + b - 0.02, stein(), 0.17); } };
       for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < X.length; i++) { const a = ty(i - 1, j), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i], Y[j + 1], b === 'road' ? 1 : -1); }
       for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length; j++) { const a = ty(i, j - 1), b = ty(i, j); if ((a === 'road') !== (b === 'road')) curb(X[i], Y[j], X[i + 1], Y[j], b === 'road' ? 1 : -1); }
       // Fahrbahn: Kanaldeckel, Straßenabläufe am Bordstein, Flickstellen, Risse, Ölflecken und Bremsspuren
       for (const e of CITY.net.edges) {
-        const hw = e.outer ? 3 : 4, P = (d, o) => [e.a.x + e.dx * d + e.rx * o, e.a.z + e.dz * d + e.rz * o], ok = (d, l) => d > e.s0 + l && d < e.s0 + e.L - l && !(e.zeb && Math.abs(d - e.s0 - e.zeb.d) < 2.2 + l), re = (d, o, l, w, y, c) => { const a = P(d - l / 2, o - w / 2), b = P(d + l / 2, o + w / 2); fl(a[0], a[1], b[0], b[1], y, c); };
-        if (e.a.id < e.b.id && !e.outer && e.L > 20) for (const d of [e.s0 + e.L * zw(0.36, 0.62)]) if (ok(d, 1.2)) { const q = P(d, e.off * 0.55); re(d, e.off * 0.55, 0.96, 0.96, gy + 0.004, ton(ASPH, 0.88)); place('kanal', q[0], gy - 0.02, q[1], 0); }
-        for (let d = e.s0 + zw(2, 6); d < e.s0 + e.L; d += zw(26, 34)) if (ok(d, 0.8)) { const o = hw - 0.31; re(d, o, 0.62, 0.36, gy + 0.018, [96, 99, 105]); re(d, o, 0.52, 0.26, gy + 0.022, [28, 30, 34]); for (let k = -2; k <= 2; k++) re(d + k * 0.105, o, 0.035, 0.26, gy + 0.027, [112, 115, 121]); }
-        for (let k = 0, m = e.L / (MOBILE ? 26 : 13); k < m; k++) { const d = zw(e.s0, e.s0 + e.L), l = zw(1.4, 3.6), w = zw(0.8, 1.8), o = zw(0.8 + w / 2, hw - 0.6 - w / 2); if (!ok(d, l / 2 + 0.3)) continue; re(d, o, l + 0.14, w + 0.14, gy + 0.005, ton(ASPH, 0.72)); re(d, o, l, w, gy + 0.009, ton(ASPH, zf() < 0.5 ? 0.88 : 1.12)); }   // Flickstelle mit Teerkante
-        for (let k = 0, m = e.L / (MOBILE ? 40 : 18); k < m; k++) { let d = zw(e.s0 + 2, e.s0 + e.L - 4), o = zw(0.6, hw - 0.8); for (let q = 0; q < 7; q++) { const l = zw(0.25, 0.6); if (ok(d, 0.5) && o > 0.3 && o < hw - 0.5) re(d + l / 2, o, l, 0.06, gy + 0.011, ton(ASPH, 0.66)); const n = o + zw(-0.22, 0.22); re(d + l, (o + n) / 2, 0.06, Math.abs(n - o) + 0.06, gy + 0.011, ton(ASPH, 0.66)); d += l; o = n; } }   // Riss
-        if (e.b.lit) { const d1 = e.s0 + e.L - 2.6; for (let k = 0; k < 3; k++) { const d = d1 - zw(0, 3), o = e.off + zw(-0.35, 0.35), g = zw(0.3, 0.6); if (ok(d, 0.7)) { re(d, o, g * 1.5, g, gy + 0.013, ton(ASPH, 0.7)); re(d + zw(-0.2, 0.2), o + 0.1, g * 0.8, g * 1.4, gy + 0.0145, ton(ASPH, 0.62)); } } if (zf() < 0.7) for (const w of [-0.62, 0.62]) re(d1 - 2.4, e.off + w, zw(3.4, 5), 0.2, gy + 0.012, ton(ASPH, 0.76)); }
+        const hw = e.outer ? 3 : 4, P = (d, o) => [e.a.x + e.dx * d + e.rx * o, e.a.z + e.dz * d + e.rz * o], H = (n) => gy + (n + 0.05) / 64, belegt = [], platz = (d, o, l, w) => { if (belegt.some((q) => Math.abs(q[0] - d) < (q[2] + l) / 2 + 0.12 && Math.abs(q[1] - o) < (q[3] + w) / 2 + 0.12)) return false; belegt.push([d, o, l, w]); return true; }, ok = (d, l) => d > e.s0 + l && d < e.s0 + e.L - l && !(e.zeb && Math.abs(d - e.s0 - e.zeb.d) < 2.2 + l), re = (d, o, l, w, y, c) => { const a = P(d - l / 2, o - w / 2), b = P(d + l / 2, o + w / 2); fl(a[0], a[1], b[0], b[1], y, c); };
+        if (kanalN < 3 && e.a.id < e.b.id && !e.outer && e.L > 20 && (e.id * 7) % 5 < 2) for (const d of [e.s0 + e.L * zw(0.36, 0.62)]) if (ok(d, 1.2)) { const q = P(d, e.off * 0.55); kanalN++; platz(d, e.off * 0.55, 0.96, 0.96); re(d, e.off * 0.55, 0.96, 0.96, H(1), ton(ASPH, 0.88)); place('kanal', q[0], gy + 0.02, q[1], 0); }
+        for (let d = e.s0 + zw(2, 6); d < e.s0 + e.L; d += zw(26, 34)) if (ok(d, 0.8)) { const o = hw - 0.31; platz(d, o, 0.62, 0.36); re(d, o, 0.62, 0.36, H(2), [96, 99, 105]); re(d, o, 0.52, 0.26, H(3), [28, 30, 34]); for (let k = -2; k <= 2; k++) re(d + k * 0.105, o, 0.035, 0.26, H(4), [112, 115, 121]); }
+        for (let k = 0, m = e.L / (MOBILE ? 26 : 13); k < m; k++) { const d = zw(e.s0, e.s0 + e.L), l = zw(1.4, 3.6), w = zw(0.8, 1.8), o = zw(0.8 + w / 2, hw - 0.6 - w / 2); if (!ok(d, l / 2 + 0.3) || !platz(d, o, l + 0.14, w + 0.14)) continue; re(d, o, l + 0.14, w + 0.14, H(1), ton(ASPH, 0.72)); re(d, o, l, w, H(2), ton(ASPH, zf() < 0.5 ? 0.88 : 1.12)); }   // Flickstelle mit Teerkante
+        for (let k = 0, m = e.L / (MOBILE ? 40 : 18); k < m; k++) { let d = zw(e.s0 + 2, e.s0 + e.L - 4), o = zw(0.6, hw - 0.8); for (let q = 0; q < 7; q++) { const l = zw(0.25, 0.6); if (ok(d, 0.5) && o > 0.3 && o < hw - 0.5) re(d + l / 2, o, l, 0.06, H(3), ton(ASPH, 0.66)); const n = o + zw(-0.22, 0.22); re(d + l, (o + n) / 2, 0.06, Math.abs(n - o) + 0.06, H(3), ton(ASPH, 0.66)); d += l; o = n; } }   // Riss
+        if (e.b.lit) { const d1 = e.s0 + e.L - 2.6; for (let k = 0; k < 3; k++) { const d = d1 - zw(0, 3), o = e.off + zw(-0.35, 0.35), g = zw(0.3, 0.6); if (ok(d, 0.7)) { re(d, o, g * 1.5, g, H(3), ton(ASPH, 0.7)); re(d + zw(-0.2, 0.2), o + 0.1, g * 0.8, g * 1.4, H(4), ton(ASPH, 0.62)); } } if (zf() < 0.7) for (const w of [-0.62, 0.62]) re(d1 - 2.4, e.off + w, zw(3.4, 5), 0.2, H(3), ton(ASPH, 0.76)); }
       }
       // Markierungen: Mittellinie, Haltelinien, Zebrastreifen
-      const bar = (cx, cz, dx, dz, len, wid, col, h = 0.03) => quad(cx - Math.abs(dx) * len / 2 - Math.abs(dz) * wid / 2, gy, cz - Math.abs(dz) * len / 2 - Math.abs(dx) * wid / 2, cx + Math.abs(dx) * len / 2 + Math.abs(dz) * wid / 2, cz + Math.abs(dz) * len / 2 + Math.abs(dx) * wid / 2, col, h);
+      const bar = (cx, cz, dx, dz, len, wid, col, h = 0.079) => quad(cx - Math.abs(dx) * len / 2 - Math.abs(dz) * wid / 2, gy, cz - Math.abs(dz) * len / 2 - Math.abs(dx) * wid / 2, cx + Math.abs(dx) * len / 2 + Math.abs(dz) * wid / 2, cz + Math.abs(dz) * len / 2 + Math.abs(dx) * wid / 2, col, h);
       for (const e of CITY.net.edges) {
         const hw = e.outer ? 3 : 4;
         if (e.a.id < e.b.id) { const n = Math.max(1, Math.floor((e.L - 1) / 3)), g = e.L / n; for (let k = 0; k < n; k++) { const d = e.s0 + g * (k + 0.5), x = e.a.x + e.dx * d, z = e.a.z + e.dz * d; if (e.zeb && Math.hypot(x - e.zeb.z.x, z - e.zeb.z.z) < 3.4) continue; bar(x, z, e.dx, e.dz, 1.5, 0.16, LINE); } }
         if (e.b.lit || !e.outer) { const d = e.s0 + e.L - 0.2; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }   // Haltelinie nur auf der eigenen Fahrspur
         if (e.zeb) { const d = e.s0 + e.zeb.d - 2.6; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }
       }
-      for (const q of CITY.net.zebras) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.035); }
+      for (const q of CITY.net.zebras) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.079); }
     }
     // Erdreich unter der Stadt: wer an den Rand oder tief sprengt, sieht Erde und Fels statt ins Leere
     ring(0, 300, -2, [104, 100, 96], Math.max(1, gy - 6 + 2)); ring(0, 300, gy - 6, [128, 92, 62], 5.4);
@@ -3646,7 +3668,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       const x0 = W / 2 + gx * FX - FX / 2 + 1, z0 = D / 2 + gz * FZ - FZ / 2 + 1, x1 = x0 + FX - 2, z1 = z0 + FZ - 2;
       const near = Math.max(-x1, x0 - W, -z1, z0 - D), id = gx * 31 + gz * 7.7 + 400, q = hsh(id);
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rund = Math.hypot(mx - W / 2, mz - D / 2) - Math.max(W, D) / 2, imBerg = (m) => CITY.berg.some((b) => Math.hypot(Math.max(x0 - b[0], b[0] - x1, 0), Math.max(z0 - b[1], b[1] - z1, 0)) < b[2] + m), gleis = z0 < D + 70 && z1 > D + 60;
-      if (near < 93 || rund > 196 || imBerg(-6)) continue;
+      if (near < 93 || rund > 196 || imBerg(-6) || CITY.foot.some((f) => f.k === 'basis' && x0 < f.x1 + 2 && x1 > f.x0 - 2 && z0 < f.z1 + 2 && z1 > f.z0 - 2)) continue;
       if (q < 0.2) { if (near < 170) for (let k = 0; k < (MOBILE ? 3 : 7); k++) far.push([x0 + 3 + hsh(id + k * 1.3) * (FX - 8), z0 + 3 + hsh(id + k * 2.9) * (FZ - 8), k]); continue; }   // Wäldchen
       if (doerfer < (MOBILE ? 3 : 6) && q > 0.8 && near < 150 && rund < 128 && !imBerg(4) && !gleis && !CITY.foot.some((f) => f.k === 'dorf' && Math.hypot((f.x0 + f.x1) / 2 - mx, (f.z0 + f.z1) / 2 - mz) < 70)) {   // Dörfer: jedes hat einen eigenen Plan, eigene Häuser und ein Wahrzeichen; keins steht im Berg
         const V = DORF[(doerfer++ + S.mine) % DORF.length], cx = Math.round(mx), cz = Math.round(mz), qu = hsh(id + 3) < 0.5, L = (a, b) => (qu ? [cx + a, cz + b] : [cx + b * 0.92, cz + a * 0.78]), st = (a, b, c, d, col, h) => { const [p0, r0] = L(a, b), [p1, r1] = L(c, d); quad(Math.min(p0, p1), gy - 0.05, Math.min(r0, r1), Math.max(p0, p1), Math.max(r0, r1), col, h); };
@@ -3659,16 +3681,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (near < 150 && q >= 0.75 && q < 0.86 && !gleis) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
     }
     CITY.far = far;
-    for (let i = 0, n = MOBILE ? 22 : 34; i < n; i++) {   // Berge am Horizont: Stufen aus Würfeln, zwei Reihen hintereinander
-      const a = (i + hsh(i * 3.7) * 0.5) / n * 6.283, r = Math.max(W, D) / 2 + 232 + (i % 2) * 26, cx = W / 2 + Math.cos(a) * r, cz = D / 2 + Math.sin(a) * r, hh = 18 + hsh(i * 5.9) * 26 + (i % 2) * 14, bw = 30 + hsh(i * 7.3) * 16, st = 6;
-      if (CITY.berg.some((b) => Math.hypot(b[0] - cx, b[1] - cz) < b[2] + bw * 0.6)) continue;   // nicht in den Tunnelberg hinein
-      for (let k = 0; k < st; k++) { const f = 1 - k / st, w = Math.round(bw * f * (0.9 + hsh(i + k * 1.9) * 0.2)), ox = (hsh(i * 2.1 + k) - 0.5) * 5, y = gy - 0.6 + Math.round(hh * k / st), top = k / st, col = hh > 40 && top > 0.75 ? [238, 242, 248] : top > 0.45 ? [142, 146, 150] : top > 0.2 ? [98, 142, 88] : [92, 152, 76]; quad(cx - w + ox, y, cz - w * 0.8, cx + w + ox, cz + w * 0.8, col, Math.round(hh / st) + 0.5); }
-    }
+    { const g = gebirge({ W, D, G: gy, cell: MOBILE ? 10 : 6, hsh, hell: 1 }); out.push([g.a, g.b]); nv += g.n; for (const [x, y, z, q] of g.baum) if (!MOBILE || q > 0.5) place('tree_p', x, y, z, 0, 1.5 + q, 1.6 + q, 1.5 + q); }   // 5.2: Gebirge aus Stufen mit Graten, Fels und Schnee
     for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
       const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z) + [-0.75, 0.5, 0.95, -0.35][i], q = [1, 0.82, 1.14, 0.92][i];   // jedes steht anders und ist anders gebaut
+      if (CITY.foot.some((f) => f.k === 'basis' && x > f.x0 - 12 && x < f.x1 + 12 && z > f.z0 - 12 && z < f.z1 + 12)) continue;
       place(i % 2 ? 'turbine2' : 'turbine', x, gy - 0.1, z, yaw, q, q, q); CITY.rotors.push({ x: Math.round(x * 4) / 4 + Math.sin(yaw) * 1.7 * q, y: gy - 0.1 + 28.25 * q, z: Math.round(z * 4) / 4 + Math.cos(yaw) * 1.7 * q, yaw, q, sp: [0.9, 1.25, 0.7, 1.05][i], ph: i * 1.3 });
     }
     for (const [x, z, k] of CITY.far) placeFree(['tree_g', 'tree_r', 'tree_p'][k % 3], x, gy - 0.1, z, k, 1, 1, 1, true);
+    for (let i = 0, n = MOBILE ? 8 : 26; i < n; i++) { const o = 64 + hsh(i * 7.3) * 26, L = ringLen(o), [x, z] = ringPos(o, (i + hsh(i * 3.1) * 0.7) / n * L); placeFree(['huegel_a', 'huegel_b', 'huegel_c'][i % 3], x, gy - 0.1, z, Math.floor(hsh(i) * 4) * 1.5708, 1, 1, 1, true); }   // sanfte Hügel im Umland
     const NT = MOBILE ? 110 : 320, TK = ['tree_r', 'tree_o', 'tree_p', 'tree_g', 'tree_p', 'tree_r', 'tree_a', 'bush'];   // Waldgürtel rund um die Stadt
     for (let i = 0; i < NT; i++) { const o = 58 + hsh(i * 1.37) * 34, L = ringLen(o), [x, z] = ringPos(o, hsh(i * 2.71) * L); const sc = 0.9 + hsh(i * 4.1) * 0.8; placeFree(TK[i % 8], x, gy - 0.1, z, hsh(i) * 6, sc, sc * (0.9 + hsh(i * 5.3) * 0.4), sc, true); }
 
@@ -3710,7 +3730,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
             }
             u = sp.c + sp.w / 2 + 1.5; continue;
           }
-          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw + dreh);
+          const [x, z] = sd.pos(u + w / 2, d0); place(k, x, gy, z, sd.yaw + dreh); haustuer(k, x, z, sd.yaw + dreh);
           if (row) { const du = u + w / 2 - dOf(k), a = sd.pos(du - 0.9, 44.2), b = sd.pos(du + 0.9, 47); quad(Math.min(a[0], b[0]), gy, Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), [214, 204, 178], 0.03); for (const o of [-2.2, 2.2]) { const [bx, bz] = sd.pos(du + o, 45.4); CITY.busch.push([bx, bz, u + o]); } }
           if (!row) {   // Vorgarten: Weg zur Tür und Büsche
             const du = u + w / 2 + dOf(k), [p0x, p0z] = sd.pos(du - 0.9, Z.walk), [p1x, p1z] = sd.pos(du + 0.9, Z.front); if (!corner) doorsU[si].push([du, k]); else if (si === 1 && u0 > 0) CITY.corner.push(du);
@@ -3722,7 +3742,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       }
     });
     for (const [bx, bz, q] of CITY.busch) placeFree('bush', bx, gy, bz, hsh(q) * 6, 0.75, 0.8, 0.75);
-    CITY.homesOf = (si) => { const sd = sides[si]; return doorsU[si].filter(([, k]) => !/^(shop|site|b_bau|b_fin)/.test(k)).map(([u]) => { const [x, z] = sd.pos(u, 12.5); return { s: ringS(12.5, x, z), pts: [sd.pos(u, 14.2), sd.pos(u, Z.front - 0.1)] }; }); };
+    CITY.homesOf = (si) => { const sd = sides[si]; return doorsU[si].filter(([, k]) => !/^(shop|site|b_bau|b_fin)/.test(k)).map(([u]) => { const [x, z] = sd.pos(u, 12.5); return { s: ringS(12.5, x, z), pts: [sd.pos(u, 14.2), sd.pos(u, Z.front + 0.35)] }; }); };
     sides.forEach((sd, si) => { for (const [du, k] of doorsU[si]) if (k === 'b_burger' || k === 'b_fries' || k === 'b_cafe' || k === 'b_drug') { const [x, z] = sd.pos(du, 12.5); CITY.gast.push({ k, si, s: ringS(12.5, x, z), way: [sd.pos(du, 14.2), sd.pos(du, Z.front - 0.7)], homes: CITY.homesOf(si).filter((q) => Math.hypot(q.pts[1][0] - sd.pos(du, Z.front - 0.1)[0], q.pts[1][1] - sd.pos(du, Z.front - 0.1)[1]) > 1) }); } });
     if (CITY.rooms.b_post && CITY.postU) {   // Post: Kunden kommen aus den Häusern desselben Blocks
       const sd = sides[1], c = sd.len + 24.5, F = Z.front, o = 1002, du = CITY.postU, L = (x, z) => sd.pos(c + x, F - z), rs = (u) => { const [x, z] = sd.pos(u, 12.5); return ringS(o, x, z); };
@@ -3733,6 +3753,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       for (const [, , u, w, h] of CITY.yard.filter((q) => q[1] === si)) {   // Vorgarten-Büsche neben dem Weg
         for (const dx of [1.3, w - 1.3]) if (hsh(h + dx) < 0.7 && !doorsU[si].some(([q]) => Math.abs(q - u - dx) < 1.6)) { const [bx, bz] = sd.pos(u + dx, Z.front - 1.0); placeFree('bush', bx, gy, bz, hsh(h + dx * 3) * 6, 0.7, 0.8, 0.7); }
       }
+      { const zuNah = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m || (ROOMK[k] && Math.abs(u - q - 3) < 6)); for (const [, , u, w, h] of CITY.yard.filter((q) => q[1] === si)) { const v = Math.floor(hsh(h * 2.3) * 4); if (v < 2) for (let q = u + 1.4; q < u + w - 1.2; q += 2.75) if (!zuNah(q, 2.5)) { const [a, b] = sd.pos(q, 16.15); placeFree('hecke52', a, gy, b, sd.yaw); } if (v > 0) for (const f of [0.18, 0.82]) if (!zuNah(u + w * f, 1.8)) { const [a, b] = sd.pos(u + w * f, 17.2); placeFree('strauch_' + 'abc'[(h + (f > 0.5 ? 1 : 0)) % 3], a, gy, b, hsh(h + f) * 6, 0.9, 0.9, 0.9); } } }
       const door = CITY.door && si === 1 ? sd.len / 2 - 4 : -99, blk = (u, m) => doorsU[si].some(([q, k]) => Math.abs(q - u) < m + (k === 'b_bau' || k === 'b_fin' ? 3 : k === 'site' ? 1 : 0));   // Wege zu den Türen bleiben frei
       for (const [du, k] of doorsU[si]) if (/^b_(burger|fries|cafe)$/.test(k)) for (const o of [3.4, -3.4, 5, -5, 7, -7, 9]) { const [bx, bz] = sd.pos(du + o, 14.7); if (!blk(du + o, 1) && placeFree('bin', bx, gy + 0.1, bz, sd.yaw)) break; }   // vor jedem Imbiss steht ein Mülleimer
       {   // Bushaltestelle: freie Stelle am Gehweg, nicht vor Türen und nicht am Zebrastreifen
@@ -3740,7 +3761,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         if (e && (si !== 0 || !MOBILE)) for (const f of [0.34, 0.4, 0.28, 0.62, 0.68, 0.74, 0.22]) {
           const d = e.L * f, [lx, lz] = e.pos(d), sx = lx + e.rx * 5.9, sz = lz + e.rz * 5.9, u = si === 0 ? sx : si === 1 ? W - sx : si === 2 ? D - sz : sz; if (blk(u, 3) || (e.zeb && Math.abs(d - e.zeb.d) < 9)) continue;
           if (!placeFree('halte', sx, gy + 0.1, sz, Math.atan2(-e.rx, -e.rz))) continue; placeFree('halt_schild', lx + e.rx * 4.9 + e.dx * 3.6, gy + 0.1, lz + e.rz * 4.9 + e.dz * 3.6, Math.atan2(-e.dx, -e.dz));
-          CITY.stops.push({ e, d, s: ringS(12.5, sx, sz), yaw: Math.atan2(-e.rx, -e.rz), homes, wait: [-1.7, -0.6, 0.5, 1.6, -2.6].map((o) => ({ x: lx + e.rx * 4.1 + e.dx * o, z: lz + e.rz * 4.1 + e.dz * o, by: null })) }); break;
+          CITY.halt.push({ x: Math.round(sx * 4) / 4, z: Math.round(sz * 4) / 4, yaw: Math.atan2(-e.rx, -e.rz) }); CITY.stops.push({ e, d, s: ringS(12.5, sx, sz), yaw: Math.atan2(-e.rx, -e.rz), homes, wait: [-1.7, -0.6, 0.5, 1.6, -2.6].map((o) => ({ x: lx + e.rx * 4.85 + e.dx * o, z: lz + e.rz * 4.85 + e.dz * o, by: null })) }); break;
         }
       }
       if (si === 1) for (const u of [9, 12, sd.len - 9, sd.len - 13, 16, sd.len - 17]) {   // Abgang zur Bahn (Unterführung bis zum Bahnsteig)
@@ -3754,9 +3775,9 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         const [lx, lz] = sd.pos(u, 14.0); if (free) { const [mx, mz] = glas(u) ? sd.pos(u + (glas(u + 3.4) ? -3.4 : 3.4), 14.0) : [lx, lz]; placeFree('lamp', mx, gy + 0.1, mz, sd.yaw + Math.PI); }
         const r = hsh(u * 3 + si);
         if (Math.abs(u + 5 - door) > 2.5 && free5) { const [bx, bz] = sd.pos(u + 5, 14.8), bk = r < 0.45 ? 'bench' : r < 0.6 ? 'bin' : r < 0.7 ? 'hydrant' : 'planter'; if (placeFree(bk, bx, gy + 0.1, bz, sd.yaw) && bk === 'bench') { const A = [-0.48, 0.48].map((o) => ({ s: ringS(12.5, ...sd.pos(u + 5 + o, 14.8)), pts: [sd.pos(u + 5 + o, 14.75)], yaw: sd.yaw })); A[0].mate = A[1]; A[1].mate = A[0]; for (const [k, v] of [[0, 1], [1, 0]]) { const dx = A[v].pts[0][0] - A[k].pts[0][0], dz = A[v].pts[0][1] - A[k].pts[0][1]; A[k].side = Math.sign(dx * Math.cos(sd.yaw) - dz * Math.sin(sd.yaw)) || 1; } CITY.poi.bench.push(...A); } }   // Bänke schauen zur Mine
-        if (Math.abs(u + 8 - door) > 2.5 && free8 && !glas(u + 8)) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) quad(tx - 0.7, gy + 0.1, tz - 0.7, tx + 0.7, tz + 0.7, [92, 74, 56], 0.02); }
+        if (Math.abs(u + 8 - door) > 2.5 && free8 && !glas(u + 8)) { const [tx, tz] = sd.pos(u + 8, 15); if (placeFree(['tree_s', 'tree_s2', 'tree_k'][Math.floor(hsh(u + si) * 3)], tx, gy + 0.1, tz, hsh(u) * 6, 0.68, 0.8, 0.68)) place('baumscheibe', tx, gy + 0.09, tz, 0); }
       }
-      const [gx, gz] = sd.pos(-6, 14.0); placeFree('sign', gx, gy + 0.1, gz, sd.yaw + Math.PI);
+      const [gx, gz] = sd.pos(-6, 14.0); placeFree(['sign_30', 'sign_halt', 'sign_p', 'sign_acht'][si], gx, gy + 0.1, gz, sd.yaw + Math.PI); { const [hx, hz] = sd.pos(sd.len + 5, 14.0); placeFree(['sign_weg', 'sign_vor', 'sign_fuss', 'sign_ein'][si], hx, gy + 0.1, hz, sd.yaw + Math.PI); }
       for (let u = -6; u < sd.len + 6; u += 4.5) {   // Hinterhöfe zwischen den Häuserreihen
         if (hsh(u * 1.7 + si * 13) < 0.6) { const [hx, hz] = sd.pos(u, Z.front + 13.5 + hsh(u + si) * 1.4); placeFree(['tree_b', 'tree_s2', 'bush', 'tree_p', 'tree_k'][Math.floor(hsh(u * 3.1) * 5)], hx, gy, hz, hsh(u) * 6, 0.8, 0.9 + hsh(u + 6) * 0.4, 0.8); }
       }
@@ -3775,7 +3796,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       const P = CITY.poi, way = (u, d) => sd.pos(u, d), at = (u) => { const [x, z] = way(u, 12.5); return ringS(12.5, x, z); };
       for (const [u, k] of doorsU[si]) {
         if (k === 'site') { for (const o of [-4.2, -1.6, 1.6, 4.2]) P.site.push({ s: at(u), pts: [way(u + o * 0.15, 14.4), way(u + o * 0.2, 16.7), way(u + o, 17.1)], yaw: sd.yaw + Math.PI }); continue; }   // durch die Lücke im Bauzaun
-        const e = { k, s: at(u), pts: [way(u, 14.2), way(u, Z.front - 0.1)], yaw: sd.yaw + Math.PI };
+        const e = { k, s: at(u), pts: [way(u, 14.2), way(u, Z.front + (/^b_(bau|fin|hosp)/.test(k) ? -0.1 : 0.35))], yaw: sd.yaw + Math.PI };
         if (k === 'b_bau' || k === 'b_fin') { CITY.off[k.slice(2)] = e; P.work.push(e); }
         else if (k === 'b_burger' || k === 'b_fries' || k === 'b_cafe') { P.work.push(e); for (const o of k === 'b_cafe' ? [-1.7] : [-2.6, 2.4]) P.food.push({ s: at(u + o), pts: [way(u + o, 16.2)], yaw: sd.yaw + (o < 0 ? 0.5 : -0.5) }); }
         else if (k === 'b_hosp' || k === 'b_drug' || /brick|tower/.test(k)) P.work.push(e); else P.home.push(e);
@@ -3801,9 +3822,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     // Nach Feldern (40 × 40 Blöcke) sortiert ablegen: cityStatic zeichnet nur Felder, die im Bild sind. Schattenwerfer liegen vorn.
     const cellOf = (b) => (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60 ? 'groß' : Math.floor((b.x0 + b.x1) / 80) + ',' + Math.floor((b.z0 + b.z1) / 80)), cells = [];
     for (const [a] of shade) { all.set(a, off); off += a.length; }
-    for (const L of [cast, out]) {
+    const klein = (b) => b.x1 - b.x0 < 2.6 && b.z1 - b.z0 < 2.6 && b.y1 - b.y0 < 3.2;   // Kleinkram liegt in eigenen Feldern und wird nur in der Nähe gezeichnet
+    for (const [L, fein] of [[cast.filter((q) => !klein(q[1])), 0], [cast.filter((q) => klein(q[1])), 1], [out.filter((q) => !klein(q[1])), 0], [out.filter((q) => klein(q[1])), 1]]) {
       const M = new Map(); for (const q of L) { const k = cellOf(q[1]); if (!M.has(k)) M.set(k, []); M.get(k).push(q); }
-      for (const l of M.values()) { const c = { o: off / 16, n: 0, b: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [a, b] of l) { all.set(a, off); off += a.length; c.b = [Math.min(c.b[0], b.x0), Math.min(c.b[1], b.y0), Math.min(c.b[2], b.z0), Math.max(c.b[3], b.x1), Math.max(c.b[4], b.y1), Math.max(c.b[5], b.z1)]; } c.n = off / 16 - c.o; cells.push(c); }
+      for (const l of M.values()) { const c = { fein, o: off / 16, n: 0, b: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; for (const [a, b] of l) { all.set(a, off); off += a.length; c.b = [Math.min(c.b[0], b.x0), Math.min(c.b[1], b.y0), Math.min(c.b[2], b.z0), Math.max(c.b[3], b.x1), Math.max(c.b[4], b.y1), Math.max(c.b[5], b.z1)]; } c.n = off / 16 - c.o; cells.push(c); }
     }
     if (!CITY.st) { CITY.st = { vbo: gl.createBuffer(), vao: gl.createVertexArray(), n: 0 }; }
     gl.bindVertexArray(CITY.st.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.st.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
@@ -3859,7 +3881,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); alltag.sim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); alltag.sim(dt); alltag.trennen(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3924,7 +3946,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const roomAt = (x, z) => { for (const k in CITY.rooms) { const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z, lx = dx * c - dz * s, lz = dx * s + dz * c, b = CITY.idx[k].b; if (lx > b[0] && lx < b[3] && lz > b[2] && lz < 0) return k; } return null; };
   const seen = (x, y, z, r = 1.5) => { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < -r) return false; const X = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), Y = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]), q = Math.abs(w) + r * 3; return X < q && Y < q; };   // liegt der Punkt im Bild?
   function drawPerson(p, k) {
-    if (!FLAT && !seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z)) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!FLAT && (!seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z) || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) > sicht(PRO.akt))) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
     if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
     const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6) * ga, S1 = Math.sin;
     let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
@@ -3979,23 +4001,38 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (p.greif) { a2 = -0.75 - p.greif * 0.5; lean = 0.12 + p.greif * 0.22; tilt = 0.45; } else if (p.putz) a2 = -0.35;
     if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
     if (p.carry && !po) a1 = a2 = -1.2;
+    else if (po === 'taumel') { a1 = -1.6 + S1(t * 13) * 0.7; a2 = -1.2 - S1(t * 11) * 0.7; lean = -0.32; tilt = -0.3; l1 = 0.35; l2 = -0.45; }
+    else if (po === 'gepackt') { a1 = a2 = 0.62; lean = 0.42; tilt = 0.4; }
+    else if (po === 'packt') { a1 = -1.15; a2 = -1.3; lean = 0.14; tilt = 0.12; }
+    else if (po === 'stoss') { const q = Math.min(1, t * 5); a1 = a2 = -1.0 - q * 0.6; lean = 0.1 + q * 0.18; l1 = -0.35; l2 = 0.3; }
+    else if (po === 'droht') { a2 = -2.0 + S1(t * 9) * 0.16; a1 = 0.25; lean = 0.2; tilt = 0.15; }
+    else if (po === 'kauert') { dy = -0.3; l1 = l2 = -1.3; a1 = a2 = -2.5; lean = 0.42; tilt = 0.5; }
+    // 5.2: Knie und Ellbogen. Beim Gehen beugt sich das Bein, das nach vorn schwingt; im Sitzen hängen die Unterschenkel bei allen gleich nach unten.
+    const amp = Math.min(1, p.v * 0.7) * ga, C1 = Math.cos(p.ph), geht = (l1 === sw || po === 'marsch' || po === 'waffe' || po === 'dribbel') && p.v > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (p.v > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (p.v > 2.4 ? 0.12 : 0.03); tilt -= amp * 0.02 * S1(p.ph * 2); } }
+    let k1 = geht ? Math.max(0, -C1) * amp * (p.v > 2.4 ? 1.35 : 0.85) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (p.v > 2.4 ? 1.35 : 0.85) + 0.05 : l2 < -0.5 ? -l2 : 0;
+    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck' || po === 'kauert') { k1 = k2 = 2.0; }
+    let e1 = vollA ? 0 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : po === 'run' || p.v > 2.4 ? -1.1 : po === 'sit' ? -0.55 : po === 'cheer' ? -0.35 + S1(t * 9) * 0.3 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(p.ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : po === 'run' || p.v > 2.4 ? -1.1 : po === 'sit' ? -0.55 : po === 'cheer' ? -0.35 - S1(t * 9) * 0.3 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(p.ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
+    if (!po && !sb && p.v < 0.1) dy += S1(t * 1.7 + p.lat * 5) * 0.006;   // atmen
     {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
-      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
+      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
       if (!FLAT) {
         if (A.k !== key) { A.d = key.startsWith('sit') !== A.k.startsWith('sit') ? 0.9 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
         A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (q < 0.6) hold = null; A.hold = hold;
       }
-      [dy, l1, l2, a1, a2, tilt, lean] = A.cur; hold = A.hold;
+      [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2] = A.cur; hold = A.hold;
     }
     const lg = po === 'liegt' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
-    const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z), lg ? m4.mul(m4.ry(p.yaw), m4.rx(lg * 1.5708)) : m4.ry(p.yaw)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
+    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(p.yaw), m4.rx(lg * 1.5708)) : m4.ry(p.yaw)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
     const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
     { const zi = essen && /doener|burger/.test(essen) ? 0.62 : p.maeh ? 0.12 : po === 'anlegen' ? 0.5 : po === 'waffe' || po === 'marsch' ? 0.62 : po === 'praesent' ? 0.4 : po === 'rechen' ? 0.35 : p.veh ? 0.16 : 0; p.inn = (p.inn || 0) + (zi - (p.inn || 0)) * Math.min(1, FLAT ? 0 : (R.dt || 0.016) * 7); } const inn = p.inn || 0;   // Arme nach innen, wenn beide Hände etwas halten
-    cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.125, 0.875, 0), m4.rx(l1))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.125, 0.875, 0), m4.rx(l2))));
-    cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.86, 0)));
+    const kleid = k.body === 'p_torso_dress' && !k.suit, bein = kleid ? 'p_leg_haut' : leg, sitzt = k1 > 1.1 && k2 > 1.1, gel = sitzt || (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < sicht(PRO.gel));   // weit weg genügt ein Bein aus einem Stück
+    for (const [sx, l, kn] of [[-0.125, l1, k1], [0.125, l2, k2]]) { const B = m4.mul(root, m4.mul(m4.mul(m4.tr(sx, 0.872, 0), m4.rx(l)), m4.sc(0.96, 1, 0.95))); if (!gel) cityPart(kleid ? 'p_leg' : leg, B, T4); else { cityPart(bein + '_o', B, T4); cityPart(bein + '_u', m4.mul(B, m4.mul(m4.mul(m4.tr(0, -0.4375, 0), m4.rx(kn)), m4.sc(0.98, sitzt ? 1.2 : 1, 0.98)))); } }   // etwas schmaler als der Oberkörper: nichts flackert mehr an der Hüfte
+    cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.875, 0)));
+    if (kleid) { const m = (l1 + l2) / 2, w = Math.abs(l1 - l2); cityPart('p_rock', m4.mul(top, m4.mul(m4.mul(m4.tr(0, 0.9, sitzt ? 0.05 : 0), m4.rx(sitzt ? -1.25 : m * 0.6)), m4.sc(1 - w * 0.05, sitzt ? 0.95 : 1, sitzt ? 0.85 : 1 + w * 0.75)))); }   // Rock schwingt mit und legt sich beim Sitzen über die Knie
     const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(-inn), m4.rx(a2)) : m4.rx(a2)));
-    cityPart(arm, m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(inn), m4.rx(a1)) : m4.rx(a1)))); cityPart(arm, A2);
+    { const A1 = m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(inn), m4.rx(a1)) : m4.rx(a1))); for (const [A, e] of [[A1, e1], [A2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(A, m4.mul(m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)), m4.sc(0.97, 1, 0.97)))); } else cityPart(arm, A); }
     const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2)), m4.rx(tilt)));
     cityPart('p_head', head);
     if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
@@ -4003,16 +4040,16 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' || mundauf ? 1.6 : 1.15, isst && !mundauf ? 0.6 : 1, 1)))); if ((t * 0.27 + p.lat * 3 + p.ph * 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
     }
     if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
-    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.tr(0, 0.86, 0)) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1, 1.07))) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1.004, 1.07))));   // Westen und Gürtel sitzen über dem Stoff, nicht darin
     if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
     if (essen) { if (/doener|burger/.test(essen)) { const e = Math.abs(a2), y = 1.5 - Math.cos(e) * 0.5, z = Math.sin(e) * 0.5 + 0.03; cityPart(essen, m4.mul(top, m4.mul(m4.tr(0, y + (essen[2] === 'd' ? 0.2 : 0.36), z - 0.05), m4.rx(essen[2] === 'd' ? -0.25 : 0)))); } else cityPart(essen, A2); }
     if (p.waffe && !(k.megafon && po === 'mega')) {   // Stempel-Blaster: quer vor der Brust, angelegt, präsentiert oder auf dem Rücken
-      const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - (p.rueck || 0) * 0.07), m4.rx(-(p.rueck || 0) * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : (po === 'waffe' || po === 'marsch') && p.waffe !== 'w_ruecken' ? (wf === 'w_werfer' ? m4.mul(m4.tr(0.34, 1.42, -0.05), m4.rx(-0.35)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.42), m4.ry(-1.15)), m4.rx(-0.55))) : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2));
+      const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - (p.rueck || 0) * 0.07), m4.rx(-(p.rueck || 0) * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : (po === 'waffe' || po === 'marsch') && p.waffe !== 'w_ruecken' ? (wf === 'w_werfer' ? m4.mul(m4.tr(0.34, 1.42, -0.05), m4.rx(-0.35)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.42), m4.ry(-1.15)), m4.rx(-0.55))) : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2)); if (!FLAT && (p.rueck || 0) > 0.45 && po === 'anlegen') cityPart('w_blitz', m4.mul(top, m4.mul(w2, m4.mul(m4.tr(0, 0.06, 0.98), m4.rz(t * 20)))));
     }
     if (p.rechen) cityPart('p_rechen', po === 'rechen' ? m4.mul(top, m4.mul(m4.tr(0.05, 1.62, 0.42), m4.rx(-0.62))) : m4.mul(top, m4.mul(m4.tr(sr, 1.75, 0.12), m4.rx(0.12))));
     if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1))));   // Tüte in der linken Hand, wird leerer
     if (p.putz) { cityPart('p_zange', A2); cityPart('p_sack', m4.mul(top, m4.mul(m4.tr(-sl - 0.05, 1.5, 0), m4.rx(sw * 0.4)))); }
-    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) cityPart('p_megafon', A2); if (p.lampe && !p.megafon) cityPart('p_lampe', A2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
+    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) { if (po === 'mega') { const M = m4.mul(head, m4.tr(0, 0.12, 0.36)); cityPart('p_megafon', M); if (!FLAT) for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; cityPart('p_schall', m4.mul(M, m4.mul(m4.tr(0, 0, 0.95 + u * 1.5), m4.sc(0.35 + u * 0.75, 0.35 + u * 0.75, Math.max(0.05, 1 - u))))); } } else cityPart('p_megafon', m4.mul(A2, m4.mul(m4.tr(0.03, -0.62, 0.1), m4.rx(1.35)))); } if (p.lampe && !p.megafon) cityPart('p_lampe', A2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
     if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
     if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
@@ -4034,7 +4071,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   // Schatten von Menschen, Hunden und Autos (3.9): gleiche Haltung wie die Figur, Richtung und Länge von Sonne oder Mond.
   // Stencil: überlappende Körperteile dunkeln nur einmal ab.
   function flatDraw(fogR) {
-    if (DS.st < 0.02) return; const far = MOBILE ? 95 : 150, near = (q) => Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < far, u = PFl.u;
+    if (DS.st < 0.02) return; const far = sicht(PRO.flat), near = (q) => Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < far, u = PFl.u;
     gl.useProgram(PFl.p); shadowUniforms(PFl); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform3f(u.uSd, sun[0] / sun[1], CITY.G + 0.125, sun[2] / sun[1]); gl.uniform3fv(u.uEye, cam.eye); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
     for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
@@ -4062,6 +4099,26 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const u = TAF.p.u; gl.useProgram(TAF.p.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniformMatrix4fv(u.uM, false, m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw))); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TAF.tex); gl.uniform1i(u.uT, 0); gl.bindVertexArray(TAF.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
   }
+  const LED = createLed(gl, prog, { m4, $t });
+  function ledDraw(fc, fogR) {   // Leuchtschriften: Bus, Kino, Apotheke, Haltestelle, Basis
+    if (!CITY.ok || !CITY.st || ISLE) return; const L = [], hs = (o, y = CITY.G) => m4.mul(m4.tr(o.x, y, o.z), m4.ry(o.yaw)), nah = (o, d) => Math.hypot(o.x - cam.eye[0], o.z - cam.eye[2]) < d && seen(o.x, CITY.G + 2, o.z, 8);
+    for (const c of CITY.cars) if (c.k === 'bus' && nah(c, 90)) { const M = hs(c, CITY.G - 0.02); L.push([m4.mul(M, m4.tr(0, 2.78, 4.9)), 1.95, 0.29, 'bus']); L.push([m4.mul(M, m4.mul(m4.tr(-1.262, 2.8, 0.6), m4.ry(-Math.PI / 2))), 2.6, 0.3, 'bus']); L.push([m4.mul(M, m4.mul(m4.tr(1.262, 2.8, 0.6), m4.ry(Math.PI / 2))), 2.6, 0.3, 'bus']); }
+    for (const b of CITY.einb) if (b.k === 'f_h13' && nah(b, 140)) L.push([m4.mul(hs(b), m4.tr(0, 3.97, 1.93)), 7.4, 0.62, 'kino']);
+    { const q = CITY.rooms.b_drug; if (q && nah(q, 120)) L.push([m4.mul(hs(q, q.y), m4.tr(-3.45, 3.72, 0.16)), 2.6, 0.42, 'apo']); }
+    for (const q of CITY.halt || []) if (nah(q, 70)) L.push([m4.mul(hs(q, CITY.G + 0.1), m4.tr(0, 2.58, 0.68)), 2.4, 0.26, 'halt']);
+    if (CITY.basis) { const [x, z] = basis.P(0, 0.64), o = { x, z, yaw: -Math.PI / 2 }; if (nah(o, 170)) L.push([m4.mul(hs(o), m4.tr(0, 7.32, -0.32)), 1.9, 0.6, 'amt']); }
+    if (S.sturz.dikt) for (const q of CITY.ledAmt || []) if (nah(q, 90)) L.push([m4.mul(hs(q), m4.tr(0, 2.5, 0.2)), 2.2, 0.5, 'amt']);
+    LED.draw(L, { vp: cam.vp, eye: cam.eye, fog: fc, fogR: [fogR[0] + 30, fogR[1] + 120], zeit: R.time, p: DS.p, zu: tag.zu('b_drug') });
+  }
+  const FENSTER = { f_h09: [-4.25, 4.25], f_h10: [-4, 4], f_h13: [-4.5, 4.5] };
+  function glasDraw() {   // echte Scheiben: nach dem Himmel, durchsichtig, spiegeln am Rand stärker
+    if (!CITY.ok || !CITY.st || ISLE) return; const u = PMg.u, wT = new Float32Array(12).fill(1), d = (o, n) => Math.hypot(o.x - cam.eye[0], o.z - cam.eye[2]) < n;
+    gl.useProgram(PMg.p); gl.bindVertexArray(CITY.vao); gl.uniform1f(u.uGla, 1); gl.uniform1f(u.uSpec, 0.8); gl.uniform1f(u.uPx, 0); gl.uniform1f(u.uX, 0); gl.uniform3fv(u.uRimC, [0.75, 0.88, 1]); gl.uniform3fv(u.uT, wT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
+    for (const c of [...CITY.cars, ...CITY.jagd, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+    const sch = (o, y, a, b, z) => cityPart('glas', m4.mul(m4.mul(m4.tr(o.x, y, o.z), m4.ry(o.yaw)), m4.mul(m4.tr((a + b) / 2, 0.75, z), m4.sc(b - a, 2.1, 0.4))));
+    for (const k in CITY.rooms) { const o = CITY.rooms[k]; if (d(o, 60) && seen(o.x, CITY.G + 2, o.z, 7)) sch(o, o.y, ROOMK[k].w[0], ROOMK[k].w[1], -0.16); } for (const b of CITY.einb) if (FENSTER[b.k] && d(b, 60) && seen(b.x, CITY.G + 2, b.z, 7)) sch(b, CITY.G, ...FENSTER[b.k], -0.2);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
+  }
   function glowDraw(fogR) {
     if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
@@ -4071,7 +4128,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
     }
     for (const p of betrieb.acts) if (p.lampe && !p.hid && seen(p.x, CITY.G, p.z, 6)) { const s = Math.sin(p.yaw + (p.look || 0) * 0.6), k = Math.cos(p.yaw + (p.look || 0) * 0.6); glow(p.x + s * 0.9, CITY.G + 0.2, p.z + k * 0.9, 1.25, 5.5, p.yaw + (p.look || 0) * 0.6, 1, [1, 0.95, 0.75], 0.5 * I); glow(p.x + s * 0.8 + k * 0.3, CITY.G + 1.15, p.z + k * 0.8 - s * 0.3, 0.4, 0, 0, 0, [1, 0.95, 0.8], 0.8 * I); }   // Taschenlampen
-    basis.licht(glow, I);
+    basis.licht(glow, I); alltag.licht(glow, I);
     for (const q of CITY.sucher) if (seen(q.x, CITY.G, q.z, 14)) { const y = q.yaw + Math.sin(R.time * 0.35 + q.ph) * 0.9; glow(q.x + Math.sin(y) * 0.6, CITY.G + 0.24, q.z + Math.cos(y) * 0.6, 3.2, 17, y, 1, [0.92, 1, 0.8], 0.42 * I); glow(q.x + Math.sin(q.yaw) * 0.5, CITY.G + 2, q.z + Math.cos(q.yaw) * 0.5, 1, 0, 0, 0, [1, 1, 0.85], 0.9 * I); }   // Suchscheinwerfer
     if (CITY.bhf && betrieb.zug.on && Math.abs(betrieb.zug.x) < CITY.bhf.far - 26) { const q = betrieb.zug, x = CITY.bhf.x + q.x + q.dir * (ZUG.len * 1.5 + 0.2); for (const o of [-0.9, 0.9]) glow(x, CITY.G + 1.7, CITY.bhf.zt + o, 1.1, 0, 0, 0, [1, 0.95, 0.8], I); glow(x, CITY.G + 0.45, CITY.bhf.zt, 2.6, 15, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 1, [1, 0.92, 0.7], 0.5 * I); }
     gl.useProgram(PGl.p); gl.uniformMatrix4fv(PGl.u.uVP, false, cam.vp); gl.uniform3fv(PGl.u.uCR, cam.r); gl.uniform3fv(PGl.u.uCU, cam.u); gl.uniform3fv(PGl.u.uEye, cam.eye); gl.uniform2fv(PGl.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
@@ -4084,12 +4141,12 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     return l < 8 && r < 8 && u < 8 && d < 8 && n < 8;
   }
   function cityStatic() {   // sichtbare Felder; nebeneinander liegende in einem Aufruf
-    let o = -1, e = 0, t = 0; const go = () => { if (o >= 0) { gl.drawArrays(gl.TRIANGLES, o, e - o); t += e - o; } };
-    for (const c of CITY.st.cells) { if (!inView(c.b)) continue; if (c.o !== e || o < 0) { go(); o = c.o; } e = c.o + c.n; } go(); CITY.drawn = t / 3;
+    let o = -1, e = 0, t = 0, berg = null; const go = () => { if (o >= 0) { gl.drawArrays(gl.TRIANGLES, o, e - o); t += e - o; } };
+    const e0 = cam.eye, fw = sicht(PRO.fein); for (const c of CITY.st.cells) { if (c.fein && Math.hypot(Math.max(c.b[0] - e0[0], 0, e0[0] - c.b[3]), Math.max(c.b[1] - e0[1], 0, e0[1] - c.b[4]), Math.max(c.b[2] - e0[2], 0, e0[2] - c.b[5])) > fw) continue; if (!inView(c.b)) continue; if (c.b[3] - c.b[0] > 500) { berg = c; continue; } if (c.o !== e || o < 0) { go(); o = c.o; } e = c.o + c.n; } go(); if (berg) { const f = R.fogC; gl.uniform2f(PMg.u.uFogR, f[0] + 90 - 60 * DS.night, f[1] + 330 - 190 * DS.night); o = berg.o; e = o + berg.n; go(); gl.uniform2f(PMg.u.uFogR, f[0] + 30, f[1] + 120); } CITY.drawn = t / 3;
   }
   function cityDraw(fc, fogR) {
     if (!CITY.ok || !CITY.st || !CITY.st.n) return;
-    gl.useProgram(PMg.p);
+    R.fogC = fogR; gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
     gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic();
@@ -4144,7 +4201,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         for (const sx of [-1, 1]) for (const z of [-4.5, 3.25]) { const d = sx === (w < 0 ? -1 : 1) ? q.door : 0; for (const o of [0, 1]) cityPart('zug_tuer', m4.mul(M, m4.tr(sx * (1.33 + d * 0.1), 1, z + o * 0.625 + (o ? 1 : -1) * d * 0.6))); }
       }
     }
-    { const Q = { cityPart, m4, box, eye: cam.eye }; alltag.draw(Q); basis.draw(Q); }
+    { const Q = { cityPart, m4, box, eye: cam.eye }; alltag.draw(Q); basis.draw(Q); sturz.draw(Q); }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));

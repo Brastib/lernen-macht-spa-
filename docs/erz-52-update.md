@@ -1,0 +1,30 @@
+# Erzbomber 5.2 – Wunschliste vom 22.12.2026, 10:59 (Stand hier pflegen, zuerst lesen)
+- [x] 1 Menschen laufen durch Menschen und Busse
+- [x] 2 Animationen stocken teils; überall mehr Animation
+- [x] 3 Megafon besser
+- [x] 4 Blaster cooler und detaillierter
+- [x] 5 Kleidung glitcht in der Körpermitte ineinander (alle Menschen)
+- [x] 6 Apotheke besser eingerichtet
+- [x] 7 Unterschiedliche Schilder, nicht dreimal dasselbe
+- [x] 8 Bäume auf dem Gehweg ordentlich (Baumscheibe, Gitter)
+- [x] 9 Gullideckel überall, auch an Häusern
+- [x] 10 Abläufe und andere Straßendinge flackern im Boden
+- [x] 11 Röcke angepasst, Beine beim Sitzen runter und bei allen gleich
+- [x] 12 Bus heißt nicht „1 BAHN“, Scheiben durchsichtig, überall echte Scheiben
+- [x] 13 Finanzamt und Bauamt als gruselige Autorität, gehen Leute hart an
+- [x] 14 Hubschrauber nachts mit Scheinwerfer über der Stadt, ohne den Spieler zu stören
+- [x] 15 Hausnummern je Haus einmalig, schöner
+- [x] 16 Haustüren gehen auf, wenn jemand hineingeht
+- [x] 17 LED-Schilder wechseln
+- [x] 18 Banner passend statt Copy-and-paste
+- [x] 19 Hecken, Büsche, kleine Hügel
+- [x] 20 Mehr Panzer, Basis größer bis zu den Hügeln
+- [x] 21 Berge weniger eckig, als Gebirge im Spielstil
+- [x] 22 Handy laggt: Lern-App fragt nach dem Gerät (Handy / iPad / PC), eigenes Sparprofil je Gerät (Nachricht 11:06)
+
+## Stand 22.12.2026
+- Neue Dateien: `js/erzberge.js` (Gebirge), `js/erzled.js` (Leuchtschriften), `js/geraet.js` (Frage „Handy, iPad oder PC?“, Speicher `gGeraet`).
+- Leistung: Profil `PRO` in `erzbomber.js` je Gerät; Sparstufen `FPS.st` 0–2 und Auflösung `FPS.k` werden je Gerät gemerkt (`gErzStufe`, `gErzLeist`). Kleinkram liegt in eigenen Feldern (`cells.fein`) und wird nur in der Nähe gezeichnet.
+- Abstand: `alltag.trennen` verschiebt nur die gezeichnete Position (`p.ox/oz`), nie die echte.
+- Amtsübergriffe (`uebergriff`, `opferSim` in `erzsturz.js`): erst ab Diktatur-Stufe, nicht im Update-Fenster verraten.
+- Offen: auf einem echten Handy ist die Bildrate noch nicht gemessen (hier nur Zeichenmenge).

@@ -69,11 +69,11 @@ export const GSTRIDE = 11;
 export const VS_GLOW = `#version 300 es
 layout(location=0) in vec3 iP; layout(location=1) in vec4 iA; layout(location=2) in vec4 iC; uniform mat4 uVP; uniform vec3 uCR; uniform vec3 uCU; uniform vec3 uEye; uniform vec2 uFogR; out vec2 vQ; out vec3 vC; flat out float vK;
 void main(){ vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vK=iA.w; vec3 p; float d=distance(iP,uEye);
- if(iA.w<.5){ vQ=q*2.-1.; p=iP+(uCR*vQ.x+uCU*vQ.y)*iA.x+(uEye-iP)/d*.6; } else { vQ=vec2(q.x*2.-1.,q.y); float s=sin(iA.z), c=cos(iA.z), x=vQ.x*iA.x*(.3+.7*q.y), z=q.y*iA.y; p=iP+vec3(x*c+z*s,0.,-x*s+z*c); }
+ if(iA.w>1.5){ vQ=q*2.-1.; p=iP+vec3(vQ.x*iA.x,0.,vQ.y*iA.x); } else if(iA.w<.5){ vQ=q*2.-1.; p=iP+(uCR*vQ.x+uCU*vQ.y)*iA.x+(uEye-iP)/d*.6; } else { vQ=vec2(q.x*2.-1.,q.y); float s=sin(iA.z), c=cos(iA.z), x=vQ.x*iA.x*(.3+.7*q.y), z=q.y*iA.y; p=iP+vec3(x*c+z*s,0.,-x*s+z*c); }
  float f=clamp((d-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); vC=iC.rgb*iC.a*(1.-f*f); gl_Position=uVP*vec4(p,1.); }`;
 export const FS_GLOW = `#version 300 es
 precision mediump float; in vec2 vQ; in vec3 vC; flat in float vK; out vec4 o;
-void main(){ float k; if(vK<.5){ float r=max(0.,1.-length(vQ)); k=r*r; } else { float x=1.-vQ.x*vQ.x; k=x*x*(1.-vQ.y)*(1.-vQ.y)*smoothstep(0.,.06,vQ.y); } o=vec4(vC*k,0.); }`;
+void main(){ float k; if(vK>1.5){ float r=length(vQ); k=smoothstep(1.,.72,r)*(.75+.25*r); } else if(vK<.5){ float r=max(0.,1.-length(vQ)); k=r*r; } else { float x=1.-vQ.x*vQ.x; k=x*x*(1.-vQ.y)*(1.-vQ.y)*smoothstep(0.,.06,vQ.y); } o=vec4(vC*k,0.); }`;
 
 // Schatten von Menschen, Hunden und Autos: das Modell selbst wird entlang der Lichtrichtung flach auf den Boden gedrückt.
 // Farbe = genau das Verhältnis Schatten/Sonne der übrigen Welt; wo schon Hausschatten liegt, passiert nichts.
