@@ -5,6 +5,7 @@
 // Spielstand pro Profil in localStorage (gErzSave_<Profil-ID>, Gäste gErzSave_gast; alter gemeinsamer Stand gErzSave
 // geht an das erste Profil, das öffnet). Verdientes Geld insgesamt als Rekord (gErzBest = bester aller Spieler).
 import { geraet, setGeraet, rateGeraet } from './geraet.js';
+import { openJoel } from './joel.js';
 import { h } from './ui.js';
 import { store } from './sketch.js';
 import { $t, DP, NL, gameLang, switchLang } from './erzlang.js';
@@ -15,6 +16,7 @@ import { grasProg, grasBau } from './erzgras.js';
 import { createSturz, STURZ0 } from './erzsturz.js';
 import { createAlltag } from './erzalltag.js';
 import { createBasis } from './erzbasis.js';
+import { createTiere } from './erztiere.js';
 import { createBaustelle } from './erzbaustelle.js';
 import { createLed } from './erzled.js';
 import { gebirge } from './erzberge.js';
@@ -176,6 +178,26 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'joel-560', ver: '5.6', title: $t('JOEL-MODUS'), sub: $t('Joels eigenes Spiel ist jetzt mit drin'), hero: { ic: 'gem', tag: $t('Neu'), d: $t('Joels Spiel „Blast Isle“ mit seiner eigenen Oberfläche. Du startest es in der Hilfe oder im Menü unter „Joel-Modus“. Dein Erzbomber-Spielstand bleibt davon getrennt.') },
+    items: [
+      { ic: 'plus', n: $t('Flummi-Bombe'), d: $t('Springt bis zu viermal über die Insel, sprengt bei jedem Aufprall Blöcke und explodiert am Schluss.') },
+      { ic: 'pick', n: $t('Stärkere Bomben'), d: $t('Streubombe und Weihnachtsbombe sind deutlich stärker, die Upgrades der ersten Bombe viel günstiger.') },
+      { ic: 'layers', n: $t('Die Stadt ist echter'), d: $t('Ampelkreuzungen mit Fußgängerampeln und Rot-Gelb, Zebrastreifen mit Schild, Taxis in Elfenbein. Fenster leuchten nur noch, wenn es dunkel wird.') },
+      { ic: 'ok', n: $t('Kein Konto mehr'), d: $t('Der Fortschritt wird automatisch auf dem Gerät gespeichert.') }] },
+  { id: 'tiere-550', ver: '5.5', title: $t('TIERE ÜBERALL'), sub: $t('Weiden, Rehe, Katzen und Schmetterlinge'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Vor der Stadt gibt es jetzt Weiden mit Kühen, Schafen und Pferden. Bauern bringen Heu und Wasser, streicheln und bürsten die Tiere. Am Waldrand leben Rehe.') },
+    items: [
+      { ic: 'find', n: $t('Katze gegen Ratte'), d: $t('Ratten huschen an den Häusern entlang, Katzen schleichen sich an und jagen sie. Manchmal erwischen sie eine, manchmal nicht.') },
+      { ic: 'gem', n: $t('Schmetterlinge'), d: $t('Bunte Schmetterlinge flattern tagsüber von Blume zu Blume.') },
+      { ic: 'user', n: $t('Alle reagieren aufeinander'), d: $t('Leute streicheln Katzen, erschrecken vor Ratten und locken Tiere an den Zaun. Hunde bellen Katzen an, und bei großen Explosionen oder dem Hubschrauber laufen die Tiere weg.') }] },
+  { id: 'reden-540', ver: '5.4', title: $t('LEUTE, DIE REDEN'), sub: $t('Gespräche, Bewegungen und viele Fehler'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Die Leute begrüßen sich, reden abwechselnd, hören zu, nicken und lachen. Es gibt viele neue Gespräche und kleine Geschichten, die beim nächsten Mal weitergehen.') },
+    items: [
+      { ic: 'user', n: $t('Gespräche starten immer'), d: $t('Will jemand mit dir reden, kannst du ihn jetzt im Shop unter „Aufgaben“ sofort hereinrufen. Vorher blieb der Knopf manchmal gesperrt.') },
+      { ic: 'find', n: $t('Niemand läuft auf der Stelle'), d: $t('Die Schritte passen jetzt genau zur Bewegung, und niemand dreht sich mehr im Kreis. Trupps gehen ordentlich in zwei Reihen.') },
+      { ic: 'rush', n: $t('Rennen, Aufstehen, Hinsetzen'), d: $t('Beim Rennen gehen die Knie hoch. Im Bus und auf der Bank beugen sich die Leute vor, bevor sie aufstehen.') },
+      { ic: 'layers', n: $t('Dinge richtig in der Hand'), d: $t('Burger, Döner, Becher, Handy, Zeitung, Koffer, Pakete und Werkzeug liegen jetzt wirklich in den Händen. Die Arme beugen sich dabei am Ellbogen. Röcke haben Falten und schwingen mit den Beinen.') },
+      { ic: 'gem', n: $t('Mehr Leben in der Stadt'), d: $t('Leute strecken sich, gähnen oder binden sich die Schuhe. Hunde wedeln und machen Sitz, Brunnen sprudeln, Autos federn beim Bremsen, und in der Kaserne gibt es Frühsport.') },
+      { ic: 'layers', n: $t('Weniger, was ineinander steckt'), d: $t('Bäume, Zäune, Ampeln und Leute stehen sich nicht mehr so oft im Weg, und die Tür des Postautos ragt nicht mehr ins Rad.') },
+      { ic: 'wrench', n: $t('Köpfe wieder dran'), d: $t('Einige Passanten hatten seit dem letzten Update keinen Kopf mehr. Er ist wieder da.') }] },
   { id: 'kran-530', ver: '5.3', title: $t('HIER WIRD GEBAUT'), sub: $t('Kran, Baustelle und kleinere Anzeigen'), hero: { ic: 'news', tag: $t('Neu'), d: $t('Der Kran bewegt sich jetzt wirklich: Er holt Steine, Decken und Balken und setzt sie aufs Haus. Das Haus wächst Stockwerk für Stockwerk, bis das Dach drauf ist.') },
     items: [
       { ic: 'rush', n: $t('Kleineres Handy-HUD'), d: $t('Knöpfe und Meldungen sind kleiner, und der Hinweis auf Updates ist nur noch ein kleines Schildchen.') },
@@ -2545,7 +2567,9 @@ precision mediump float; void main(){}`);
     return null;
   }
   function storyOpen() {
-    if (!S.story.q.length || root.querySelector('.eb-conf')) return; const id = S.story.q.find((q) => visiting(whoOf(q)));
+    if (!S.story.q.length) return; if (root.querySelector('.eb-story')) return; root.querySelectorAll('.eb-conf').forEach((e) => e.remove());   // 5.4: ein vergessenes Fenster blockiert kein Gespräch mehr
+    if (!S.story.q.some((q) => visiting(whoOf(q)))) visHol(whoOf(S.story.q[0]));   // noch unterwegs? Dann hereinholen
+    const id = S.story.q.find((q) => visiting(whoOf(q)));
     if (!id) { visCheck(); toast($t`${whoN(whoOf(S.story.q[0]))} ist noch auf dem Weg zum Laden.`, 'user'); return; }   // kein Gespräch, bevor jemand wirklich da ist
     let steps = storyScenes(id), i = 0;
     const box2 = h('div.eb-conf.eb-story');
@@ -2982,7 +3006,7 @@ precision mediump float; void main(){}`);
       });
       const sty = S.story, extra = [];
       if (sty.q.length) extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(whoOf(sty.q[0]))), h('div', null, h('h4', { text: S.story.q.some((q) => visiting(whoOf(q))) ? $t`${whoN(VIS.cur.who)} wartet` : $t`${whoN(whoOf(sty.q[0]))} ist unterwegs` }), h('small', { text: $t('Gespräch') }))),
-        h('button.eb-btn.gold', { disabled: !sty.q.some((q) => visiting(whoOf(q))), text: $t('Gespräch öffnen'), on: { click: () => storyOpen() } })], '.cur'));
+        h('button.eb-btn.gold', { text: sty.q.some((q) => visiting(whoOf(q))) ? $t('Gespräch öffnen') : $t('Hereinrufen und reden'), on: { click: () => storyOpen() } })], '.cur'));
       if (sty.debtActive && !sty.debtPaid) {
         const okp = S.money >= MRX_DEBT;
         extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: $t('Eine offene Rechnung') }), h('small', { text: $t`Mister X · Frist noch ${fmtLeft(sty.debtDue - Date.now())}` }))),
@@ -3091,6 +3115,7 @@ precision mediump float; void main(){}`);
         item(S.mute ? 'mute' : 'snd', S.mute ? $t('Ton an') : $t('Ton aus'), () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; save(); }),
         document.fullscreenEnabled ? item('plus', document.fullscreenElement ? $t('Vollbild beenden') : $t('Vollbild'), () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); }) : null,
         item('news', $t('Neuigkeiten: ') + UPDATES[0].title, () => showUpdate()),
+        item('gem', $t('Joel-Modus'), joel),
         item('help', $t('Hilfe & Einstellungen'), () => showHelp()));
       root.append(m);
     } } }, ic('menu'));
@@ -3124,6 +3149,7 @@ precision mediump float; void main(){}`);
       h('button.eb-updx', { title: $t('Schließen'), 'aria-label': $t('Schließen'), on: { click: (e) => { e.stopPropagation(); weg(); } } }, ic('x')));
     root.append(el); setTimeout(weg, 9000);
   }
+  function joel() { save(); closeOv(); if (fx.close) fx.close(); openJoel(); }   // Erzbomber ganz schließen, damit nicht zwei 3D-Spiele laufen
   function showHelp(first) {
     overlay($t('So geht Erzbomber'), (body) => {
       const row = (icEl, ...t) => h('div.eb-hrow', null, h('span.ic', null, icEl), h('div', null, ...t));
@@ -3138,6 +3164,7 @@ precision mediump float; void main(){}`);
         row(ic('rush'), $t('Power-ups rechts unten: Bombenhagel antippen, dann aufs Ziel tippen. Radar und Erzrausch wirken sofort.')),
         row(ic('pick'), $t('Tasten: B Bombe wechseln, Q W E R T Power-ups, F Bohrrausch, Pfeil hoch/runter Ebenen, + − Zoom, C Kamera, V verkaufen, S Shop.')),
         h('div.eb-hset', null, h('b', { text: $t('Grafik') }), h('div.eb-seg2', null, ...[['ruhig', $t('Ruhig')], ['stadt', $t('Stadt')], ['voll', $t('Viele Details')]].map(([v, t]) => h('button' + (GFX === v ? '.on' : ''), { text: t, on: { click: (e) => { setGfx(v); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: $t('Ruhig: nur die Insel, wie ganz am Anfang.') })),
+        h('div.eb-hset', null, h('b', { text: $t('Joel-Modus') }), h('div.eb-seg2', null, h('button', { text: $t('Joel-Modus starten'), on: { click: joel } })), h('small', { text: $t('Joels eigenes Spiel „Blast Isle“ mit seiner Oberfläche und eigenem Spielstand.') })),
         h('div.eb-hset', null, h('b', { text: $t('Tag und Nacht') }), h('div.eb-seg2', null, ...[[true, $t('Wechselt')], [false, $t('Immer Tag')]].map(([v, t]) => h('button' + (TAG === v ? '.on' : ''), { text: t, on: { click: (e) => { TAG = v; store.set('gErzTag', v ? 'an' : 'aus'); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: (FPS.v ? $t`Bildrate zuletzt: ${Math.round(FPS.v)} Bilder pro Sekunde` + (FPS.k < 1 ? ' · ' + $t`Auflösung ${Math.round(FPS.k * 100)} %` : '') : $t('Bildrate wird noch gemessen.')) })),
         h('div.eb-hset', null, h('b', { text: $t('Sprechblasen in der Stadt') }), h('div.eb-seg2', null, ...[[true, $t('An')], [false, $t('Aus')]].map(([v, t]) => h('button' + (TALK === v ? '.on' : ''), { text: t, on: { click: (e) => { TALK = v; store.set('gErzTalk', v ? 'an' : 'aus'); if (!v) life.clear(); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } })))),
         h('div.eb-hset', null, h('b', { text: 'Language / Sprache' }), h('div.eb-seg2', null, ...[['en', 'English'], ['de', 'Deutsch']].map(([k, t]) => h('button' + (gameLang === k ? '.on' : ''), { text: t, on: { click: () => { if (k === gameLang) return; save(); switchLang(k); } } })))),
@@ -3208,9 +3235,11 @@ precision mediump float; void main(){}`);
     if (R.fol) { lookEnd(); return; }
     if (!R.look && CITY.ok && CITY.st) {   // jemanden angetippt? Dann folgt die Kamera ihm ganz nah
       let b = null, m = 26; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.room) continue; const q = project(p.x, CITY.G + 1.1 + (p.plat ? p.gy : p.veh ? 1 : 0), p.z); if (!q) continue; const d = Math.hypot(q[0] - px, q[1] - py); if (d < m) { m = d; b = p; } }
+      if (b && b.who && b.stay && S.story.q.some((q) => whoOf(q) === b.who)) { storyOpen(); return; }
       if (b) { sturz.antippen(b); R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.fol = b; CT.vy = 0; CT.pitch = 0.2; CT.dist = 6.5; freiWinkel(b); sTone(620, 0.08, 'triangle', 0.07); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); return; }
     }
-    const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.some((q) => visiting(whoOf(q)))) storyOpen(); return; }
+    const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.length) storyOpen(); return; }
+    if (k === 'shop' && !R.look && S.story.q.some((q) => visiting(whoOf(q)))) { storyOpen(); return; }   // Besuch wartet im Laden: ein Tipp genügt
     if (R.look) { lookEnd(); if (!k) return; } if (!k) return;
     const r = CITY.rooms[k], w = ROOMK[k].w; R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = k; const p = betrieb.world(r, (w[0] + w[1]) / 2, -2.6);
     CT.t = [p[0], CITY.G + 1.45, p[1]]; CT.yaw = cam.yaw + Math.atan2(Math.sin(r.yaw - cam.yaw), Math.cos(r.yaw - cam.yaw)); CT.vy = 0; CT.pitch = 0.13; CT.dist = (cw < chh ? 13.5 : 9.2) * (k === 'b_cafe' ? 0.55 : 1); sTone(520, 0.08, 'triangle', 0.07);
@@ -3343,7 +3372,8 @@ precision mediump float; void main(){}`);
       if ((c.k === 'car_fin' || c.k === 'car_swat') && c.amt) { const f = Math.floor(R.time * 4) % 2, w = c.k === 'car_swat'; at((f ? 1 : -1) * (w ? 0.375 : 0.25), w ? 2.6 : 1.63, w ? c.hl - 1.5 : 0.16, 0.42, 1, 0.66, 0.12); }
     }
     if (CITY.ok && CITY.st) for (const p of CITY.peds) if (p.dog && !p.hid && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 90) drawLeash(p);
-    if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
+    if (CITY.ok && CITY.st && CITY.fgl) for (const l of CITY.fgl) { if (Math.hypot(l.x - cam.eye[0], l.z - cam.eye[2]) > sicht(MOBILE ? 45 : 110)) continue; const q = l.q, c = CITY.net.phase(q.n, q.ax === 'x' ? 'z' : 'x'), own = CITY.net.phase(q.n, q.ax), g = !CITY.net.alarm && own.c === 'r' && c.c === 'g' && c.left >= 5; box(l.x, CITY.G + 0.1 + (g ? 1.94 : 2.25), l.z, l.w, 0.22, l.d, g ? 0.2 : 1, g ? 1 : 0.2, g ? 0.4 : 0.15, 1); }
+    if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const ph = CITY.net.phase(l.n, l.ax), c = ph.c, y = CITY.G + 0.1; if (c === 'r' && ph.left < 1.2) box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1);   /* Rot-Gelb vor Grün */ if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
     for (const p of R.parts) {
       const a = p.t / p.life; let s = p.s, c = p.c, e = p.e;
       if (p.k === 0) { if (a > 0.75) s *= (1 - a) / 0.25; }
@@ -3545,6 +3575,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       return true;
     };
     const postOf = (x, y, z) => ({ k: 'lamp', x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3, y0: y, y1: y + 6 });
+    // 5.4: Bäume im Umland stehen nie in Häusern, Windrädern, im Tunnelberg oder ineinander
+    const wald = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => { const f = footOf(k, x, y, z, yaw, sx, sy, sz), e = Math.min(f.x1 - f.x0, f.z1 - f.z0) * 0.16; if (CITY.foot.some((g) => /^(tree|bush|fern_|turbine|tunnel|site|b_|f_|huegel|weide)/.test(g.k) && f.x0 + e < g.x1 && f.x1 - e > g.x0 && f.z0 + e < g.z1 && f.z1 - e > g.z0)) return false; place(k, x, y, z, yaw, sx, sy, sz); return true; };
     const placeFree = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1, plantsMayTouch = false) => {   // Deko nur, wenn nichts im Weg ist
       if (!CITY.idx[k]) return false; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;
       if (isPlant(k)) { yaw = Math.round(yaw / 1.5708) * 1.5708; sx = sy = sz = 1; }   // Pflanzen: nur Vierteldrehungen, Größe über eigene Modelle
@@ -3632,11 +3664,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         if (e.b.lit || !e.outer) { const d = e.s0 + e.L - 0.2; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }   // Haltelinie nur auf der eigenen Fahrspur
         if (e.zeb) { const d = e.s0 + e.zeb.d - 2.6; bar(e.a.x + e.dx * d + e.rx * hw / 2, e.a.z + e.dz * d + e.rz * hw / 2, e.dz, e.dx, hw - 0.5, 0.35, LINE); }
       }
-      for (const q of CITY.net.zebras) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.079); }
+      // 5.7: an Ampeln gibt es in Deutschland keine Zebrastreifen, sondern eine Furt aus zwei gestrichelten Linien; Zebra nur ohne Ampel (vor dem Laden)
+      for (const q of CITY.net.zebras) if (q.n) for (const s of [-1.55, 1.55]) for (let k = 0; k < 9; k++) { const o = -3.4 + k * 0.85; bar(q.x + q.dx * s + Math.abs(q.dz) * o, q.z + q.dz * s + Math.abs(q.dx) * o, q.dz, q.dx, 0.5, 0.16, LINE, 0.079); }
+      for (const q of CITY.net.zebras) if (!q.n) for (let k = 0; k < 7; k++) { const o = -3.3 + k * 1.1; bar(q.x + Math.abs(q.dz) * o, q.z + Math.abs(q.dx) * o, q.dx, q.dz, 3, 0.55, LINE, 0.079); }
     }
     // Erdreich unter der Stadt: wer an den Rand oder tief sprengt, sieht Erde und Fels statt ins Leere
     ring(0, 300, -2, [104, 100, 96], Math.max(1, gy - 6 + 2)); ring(0, 300, gy - 6, [128, 92, 62], 5.4);
-    CITY.lamps = []; CITY.berg = []; baustelle.weg(); basis.bau({ place, quad, gy });
+    CITY.lamps = []; CITY.fgl = []; CITY.berg = []; CITY.brunnen = []; baustelle.weg(); basis.bau({ place, quad, gy }); tiere.bau({ place, quad, gy });
     ring(0, 0.45, gy - 0.1, [150, 142, 128], 0.62); ring(0.02, 0.43, gy + 0.5, [176, 168, 152], 0.08);   // Natursteinmauer ums Grundstück
     const PAINT = [[0.85, 0.2, 0.18], [0.2, 0.45, 0.85], [0.95, 0.78, 0.2], [0.25, 0.65, 0.35], [0.92, 0.92, 0.9], [0.2, 0.2, 0.24]];
     {   // Bahnstrecke am Stadtrand: Damm, Schwellen, Gleise, Bahnsteig und zwei Tunnel (4.0)
@@ -3672,7 +3706,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       } else {   // Park mit Brunnen: Wege führen ohne Lücke bis zu den Gehwegen (Seitenstraße und zwei Seiten der Ringstraße)
         const sx = cx < 0 ? 1 : -1, sz = cz < 0 ? 1 : -1, ex = cx < 0 ? 0 : W, ez = cz < 0 ? 0 : D, G2 = [214, 204, 178], ED = [172, 162, 140];   // sx/sz zeigen zur Stadtmitte; dort (sz) stehen Häuser
         parkWay(cx + sx * 5.2, cz, ex - sx * RD.sw, cz); parkWay(cx - sx * 5.2, cz, ex - sx * RD.o0, cz); parkWay(cx, cz - sz * 5.2, cx, ez - sz * RD.o0);
-        quad(cx - 5.2, gy - 0.05, cz - 5.2, cx + 5.2, cz + 5.2, ED, 0.1); quad(cx - 5, gy - 0.05, cz - 5, cx + 5, cz + 5, G2, 0.115); place('fountain', cx, gy + 0.05, cz, 0);
+        quad(cx - 5.2, gy - 0.05, cz - 5.2, cx + 5.2, cz + 5.2, ED, 0.1); quad(cx - 5, gy - 0.05, cz - 5, cx + 5, cz + 5, G2, 0.115); place('fountain', cx, gy + 0.05, cz, 0); CITY.brunnen.push([Math.round(cx * 4) / 4, Math.round(cz * 4) / 4]);
         for (const o of [-2, 2]) place('bench', cx + o, gy + 0.06, cz + sz * 4.4, sz > 0 ? Math.PI : 0);   // Bänke am Rand, Blick zum Brunnen – vorher standen sie mitten auf dem Weg
         for (const [a, b] of [[4.5, 4.5], [-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5]]) place('lamp2', cx + a, gy + 0.05, cz + b, 0);
         for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + 0.4, r = 6.3 + hsh(cx + k) * 1.5; placeFree(['tree_b', 'tree_k', 'bush', 'tree_o2'][k % 4], cx + Math.cos(a) * r, gy, cz + Math.sin(a) * r, a, 1, 1 + hsh(k + cz) * 0.3, 1); }
@@ -3683,7 +3717,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       { b: [128, 190, 88], w: [[-13, -1, 13, 1], [-1, -1, 1, 10]], h: [['fern_kirche', -3, -7], ['fern_fachwerk', 8, -6], ['fern_fachwerk', -9.5, 6.5, 2], ['fern_haus', 8, 6.5, 2]], t: [['tree_r', -11, -7], ['tree_a', 3.5, 8]] },
       { b: [150, 200, 96], w: [[-13, 2, 13, 3.8]], h: [['fern_muehle', 8.5, -4], ['fern_hof', -7, -4], ['fern_scheune', -7, 8.5, 2], ['fern_glas', 5, 8]], t: [['tree_g', 0, -8], ['tree_o', 12, 8]] },
       { b: [138, 184, 92], w: [[-1, -11, 1, 11], [1, 3, 13, 4.6]], h: [['fern_silo', 9.5, -7], ['fern_scheune', 8, -1], ['fern_hof', -7, -6, 1], ['fern_haus', -7, 6, 1], ['fern_laden', 8, 8.4, 2]], t: [['tree_a', -12, 0]] },
-      { b: [120, 180, 92], w: [[-12, -8, -3, 0, 1], [-13, 3, 13, 4.8]], h: [['fern_wasser', 10, -7], ['fern_laden', 3, -4], ['fern_fachwerk', -8, 8.8, 2], ['fern_fachwerk', 1, 8.8, 2], ['fern_hof', 10, 8.8, 2]], t: [['tree_r', -13, -9], ['tree_r', -2, -9]] },
+      { b: [120, 180, 92], w: [[-12, -8, -3, 0, 1], [-13, 3, 13, 4.8]], h: [['fern_wasser', 11.4, -8], ['fern_laden', 3, -4], ['fern_fachwerk', -8, 8.8, 2], ['fern_fachwerk', -0.6, 8.8, 2], ['fern_hof', 10.4, 8.8, 2]], t: [['tree_r', -13, -9], ['tree_r', -2, -9]] },
       { b: [134, 178, 104], w: [[-1.2, 6, 1.2, 11]], h: [['fern_burg', 0, -1]], t: [['tree_p', -11, -6], ['tree_p', -10, 6], ['tree_p', 11, -5], ['tree_p', 10, 7], ['tree_g', -12, 0]] },
       { b: [144, 192, 100], w: [[-9, -9, 9, 7]], h: [['fern_haus', -10.5, -5, 1], ['fern_fachwerk', -10.5, 5, 1], ['fern_haus', 10.5, -5, 3], ['fern_laden', 10.5, 5, 3], ['fern_kirche', 0, -8]], t: [['tree_g', 0, 2]] }];
     const FX = 30, FZ = 24, FC = [[142, 196, 86], [214, 192, 104], [160, 206, 98], [184, 148, 96], [122, 182, 80], [226, 206, 128]], far = [];
@@ -3695,7 +3729,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (q < 0.2) { if (near < 170) for (let k = 0; k < (MOBILE ? 3 : 7); k++) far.push([x0 + 3 + hsh(id + k * 1.3) * (FX - 8), z0 + 3 + hsh(id + k * 2.9) * (FZ - 8), k]); continue; }   // Wäldchen
       if (doerfer < (MOBILE ? 3 : 6) && q > 0.8 && near < 150 && rund < 128 && !imBerg(4) && !gleis && !CITY.foot.some((f) => f.k === 'dorf' && Math.hypot((f.x0 + f.x1) / 2 - mx, (f.z0 + f.z1) / 2 - mz) < 70)) {   // Dörfer: jedes hat einen eigenen Plan, eigene Häuser und ein Wahrzeichen; keins steht im Berg
         const V = DORF[(doerfer++ + S.mine) % DORF.length], cx = Math.round(mx), cz = Math.round(mz), qu = hsh(id + 3) < 0.5, L = (a, b) => (qu ? [cx + a, cz + b] : [cx + b * 0.92, cz + a * 0.78]), st = (a, b, c, d, col, h) => { const [p0, r0] = L(a, b), [p1, r1] = L(c, d); quad(Math.min(p0, p1), gy - 0.05, Math.min(r0, r1), Math.max(p0, p1), Math.max(r0, r1), col, h); };
-        quad(x0, gy - 0.12, z0, x1, z1, V.b, 0.12); CITY.foot.push({ k: 'dorf', x0, x1, z0, z1, y0: gy, y1: gy + 1 }); for (const w of V.w) st(...w, w[4] ? [96, 158, 196] : [176, 166, 148], w[4] ? 0.07 : 0.09); for (const [k, a, b, t = 0] of V.h) { const [px, pz] = L(a, b); place(k, px, gy - 0.1, pz, (qu ? 0 : Math.PI / 2) + t * Math.PI / 2); } if (near < 140) for (const [k, a, b] of V.t) { const [px, pz] = L(a, b); place(k, px, gy - 0.1, pz, a, 1, 1.1, 1); }
+        quad(x0, gy - 0.12, z0, x1, z1, V.b, 0.12); CITY.foot.push({ k: 'dorf', x0, x1, z0, z1, y0: gy, y1: gy + 1 }); for (const w of V.w) st(...w, w[4] ? [96, 158, 196] : [176, 166, 148], w[4] ? 0.07 : 0.09); for (const [k, a, b, t = 0] of V.h) { const [px, pz] = L(a, b); place(k, px, gy - 0.1, pz, (qu ? 0 : Math.PI / 2) + t * Math.PI / 2); } if (near < 140) for (const [k, a, b] of V.t) { const [px, pz] = L(a, b); wald(k, px, gy - 0.1, pz, a, 1, 1.1, 1); }
         continue; }
       const c = FC[Math.floor(hsh(id + 5) * FC.length)], c2 = c.map((v) => v * 0.9);
       quad(x0, gy - 0.12, z0, x1, z1, c, 0.12);
@@ -3704,9 +3738,9 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (near < 150 && q >= 0.75 && q < 0.86 && !gleis) for (let k = 0; k < 4; k++) { const hx = Math.round(x0 + 4 + hsh(id + k) * 20), hz = Math.round(z0 + 4 + hsh(id + k * 3.1) * 14); quad(hx, gy, hz, hx + 2, hz + 1.5, [226, 190, 92], 1.5); }   // Heuballen
     }
     CITY.far = far;
-    { const g = gebirge({ W, D, G: gy, cell: MOBILE ? 10 : 6, hsh, hell: 1 }); out.push([g.a, g.b]); nv += g.n; for (const [x, y, z, q] of g.baum) if (!MOBILE || q > 0.5) place('tree_p', x, y, z, 0, 1.5 + q, 1.6 + q, 1.5 + q); }   // 5.2: Gebirge aus Stufen mit Graten, Fels und Schnee
+    { const g = gebirge({ W, D, G: gy, cell: MOBILE ? 10 : 6, hsh, hell: 1 }); out.push([g.a, g.b]); nv += g.n; for (const [x, y, z, q] of g.baum) if (!MOBILE || q > 0.5) wald('tree_p', x, y, z, 0, 1.5 + q, 1.6 + q, 1.5 + q); }   // 5.2: Gebirge aus Stufen mit Graten, Fels und Schnee
     for (let i = 0; i < 4; i++) {   // Windräder am Horizont (Rotor dreht sich, siehe cityDraw)
-      const o = 105 + i * 9, L = ringLen(o), [x, z] = ringPos(o, L * (0.12 + i * 0.25)), yaw = Math.atan2(W / 2 - x, D / 2 - z) + [-0.75, 0.5, 0.95, -0.35][i], q = [1, 0.82, 1.14, 0.92][i];   // jedes steht anders und ist anders gebaut
+      const o = 105 + i * 9, L = ringLen(o); let x = 0, z = 0; for (let v = 0; v < 8; v++) { [x, z] = ringPos(o, L * (0.12 + i * 0.25 + v * 0.03)); if (!CITY.foot.some((f) => /^(dorf|fern_|tunnel)/.test(f.k) && x > f.x0 - 5 && x < f.x1 + 5 && z > f.z0 - 5 && z < f.z1 + 5)) break; } const yaw = Math.atan2(W / 2 - x, D / 2 - z) + [-0.75, 0.5, 0.95, -0.35][i], q = [1, 0.82, 1.14, 0.92][i];   // jedes steht anders und ist anders gebaut
       if (CITY.foot.some((f) => f.k === 'basis' && x > f.x0 - 12 && x < f.x1 + 12 && z > f.z0 - 12 && z < f.z1 + 12)) continue;
       place(i % 2 ? 'turbine2' : 'turbine', x, gy - 0.1, z, yaw, q, q, q); CITY.rotors.push({ x: Math.round(x * 4) / 4 + Math.sin(yaw) * 1.7 * q, y: gy - 0.1 + 28.25 * q, z: Math.round(z * 4) / 4 + Math.cos(yaw) * 1.7 * q, yaw, q, sp: [0.9, 1.25, 0.7, 1.05][i], ph: i * 1.3 });
     }
@@ -3830,6 +3864,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (!e.b.lit) continue; const d = e.s0 + e.L + 0.2, x = e.a.x + e.dx * d + e.rx * 4.6, z = e.a.z + e.dz * d + e.rz * 4.6, yaw = Math.atan2(-e.dx, -e.dz);
       place('ampel', x, gy + 0.1, z, yaw); CITY.lamps.push({ n: e.b, ax: e.dx ? 'x' : 'z', x: Math.round(x * 4) / 4 - e.dx * 0.26, z: Math.round(z * 4) / 4 - e.dz * 0.26, w: e.dx ? 0.05 : 0.22, d: e.dx ? 0.22 : 0.05 });
     }
+    {   // 5.7: Fußgängerampeln an beiden Enden jeder Furt (rechts am Mast der Autoampel, links mit eigenem Mast), Blick über die Straße; Schilder am Zebrastreifen
+      const r4 = (v) => Math.round(v * 4) / 4;
+      for (const q of CITY.net.zebras) for (const sg of [-1, 1]) { const px = -q.dz * sg, pz = q.dx * sg;   // zur anderen Straßenseite zeigt (-px, -pz)
+        if (!q.n) { place('schild_fgu', q.x + px * 4.6 + q.dx * 2 * sg, gy + 0.1, q.z + pz * 4.6 + q.dz * 2 * sg, Math.atan2(q.dx, q.dz)); continue; }
+        const amp = CITY.net.edges.find((e) => e.b === q.n && e.dx === -q.dx && e.dz === -q.dz && e.rx * px + e.rz * pz > 0.5), al = amp ? 8 : 7.5, x = q.n.x + q.dx * al + px * 4.6, z = q.n.z + q.dz * al + pz * 4.6, X = r4(x), Z = r4(z);
+        place(amp ? 'fg_kopf' : 'fg_ampel', x, gy + 0.1, z, Math.atan2(-px, -pz)); CITY.fgl.push({ q, x: X - px * 0.31, z: Z - pz * 0.31, w: px ? 0.05 : 0.22, d: px ? 0.22 : 0.05 }); }
+    }
     for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
       const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
     }
@@ -3871,7 +3912,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     return { body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
   const tag = { spaet: () => 0, bisMorgen: () => 60, essenZu: () => false, zu: () => false };   // wird unten vom Alltag gefüllt
-  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), trupps: () => sturz.trupps.map((g) => g.m[0]).filter((c) => !c.hid), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
   const betrieb = createBetrieb({ zu: (k) => tag.zu(k), spaet: () => tag.spaet(), CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
   function titel(t, sub, cb) {   // kurze Einblendung: schwarz, Text, wieder auf
@@ -3882,19 +3923,20 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const sturz = createSturz({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, whoOf, MRXK: { ...MRXK, bag: false, acc: [] }, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, busy: () => storyBusy() || !!R.busy,
     pend: storyPend, save: () => save(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, besuch: () => (VIS.cur ? VIS.cur.who : VIS.q.length ? VIS.q[0].who : null), gift, toast: (...a) => toast(...a), setGfx: (v) => setGfx(v), titel, rebuild: () => { if (CITY.ok) cityBuild(); }, follow, folgt: (o) => R.fol === o, lookEnd: () => lookEnd(), sTone, part });
   const baustelle = createBaustelle({ CITY, R, S, MOBILE, betrieb, $t, say: (...a) => life.say(...a), DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a) });
-  const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part });
+  const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, ton: (...a) => sTone(...a) });
+  const tiere = createTiere({ CITY, R, MOBILE, betrieb, life, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, sicht: (d) => sicht(d), heli: () => basis.heli });
   const alltag = createAlltag({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
-  const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
+  const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [0.94, 0.88, 0.72] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
     CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
     if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start();
+    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start();
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
@@ -3903,7 +3945,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); alltag.trennen(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3915,9 +3957,9 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         if (d <= st) { w.x = tgt[0]; w.z = tgt[1]; w.i++; st -= d; } else { w.x += dx / d * st; w.z += dz / d * st; st = 0; }
       }
     }
-    CITY.walk = CITY.walk.filter((w) => !w.done);
+    CITY.walk = CITY.walk.filter((w) => !w.done); alltag.bewegung(dt);
   }
-  function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) life.alarm(cx, cz, r, src); }
+  function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) { life.alarm(cx, cz, r, src); tiere.schreck(cx, cz, r); } }
   // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
   function storyPath(fromCorner, who) {
     const L = ringLen(12.5), dz = CITY.door, path = [], sd = ringS(12.5, dz[0], dz[1]), of = CITY.off && CITY.off[who];
@@ -3950,6 +3992,12 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     CITY.walk = CITY.walk.filter((w) => w !== v.w); const p = storyPath(false, who).reverse(), [x, z] = p[0];
     CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: gone });
   }
+  function visHol(who) {   // 5.4: Wer reden will, steht sofort an der Theke – egal, ob er noch läuft, gerade geht oder hinter jemandem wartet
+    let v = VIS.cur; if (v && v.who !== who) { CITY.walk = CITY.walk.filter((w) => !['x', 'joel', 'bau', 'fin'].includes(w.who)); if (v.st !== 'out' && S.story.q.some((id) => whoOf(id) === v.who)) { v.st = 'way'; v.w = null; VIS.q.push(v); } VIS.cur = v = null; }
+    if (!v || v.st === 'out') { CITY.walk = CITY.walk.filter((w) => w.who !== who); const i = VIS.q.findIndex((e) => e.who === who); v = i >= 0 ? VIS.q.splice(i, 1)[0] : { who, cbs: [] }; v.st = 'way'; VIS.cur = v; }
+    if (v.st === 'way') { v.st = 'in'; v.cbs = []; if (CITY.ok && CITY.st && CITY.door) { const p = storyPath(true, who), e = p[p.length - 1]; if (!v.w || !CITY.walk.includes(v.w)) CITY.walk.push(v.w = { who, t: 0, sp: 1.6, yaw: 0, onEnd: () => {} }); Object.assign(v.w, { x: e[0], z: e[1], path: p, i: p.length, stay: true, done: false, wait: false, mx: undefined }); } }
+    ui.custBadge();
+  }
   const storyHail = (id) => { const w = whoOf(id); cityArrive(w, () => storyNotify(AMT_WHO[w] ? $t('Amt') : 'Story', $t`${whoN(w)} möchte mit dir reden`, w)); };
   function visCheck() {   // jede Sekunde: Gespräch und Figur gehören immer zusammen
     const v = VIS.cur, open = root.querySelector('.eb-story');
@@ -3968,13 +4016,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const roomAt = (x, z) => { for (const k in CITY.rooms) { const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z, lx = dx * c - dz * s, lz = dx * s + dz * c, b = CITY.idx[k].b; if (lx > b[0] && lx < b[3] && lz > b[2] && lz < 0) return k; } return null; };
   const seen = (x, y, z, r = 1.5) => { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < -r) return false; const X = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), Y = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]), q = Math.abs(w) + r * 3; return X < q && Y < q; };   // liegt der Punkt im Bild?
   function drawPerson(p, k) {
-    if (!FLAT && (!seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z) || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) > sicht(PRO.akt))) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!FLAT && (!seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z, p.dog ? 3 : undefined) || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) > sicht(PRO.akt))) { p.an = null; p.hand = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
     if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
-    if (!FLAT) p.vs = p.vs === undefined ? p.v : p.vs + (p.v - p.vs) * Math.min(1, (R.dt || 0.016) * 9); const vv = p.vs === undefined ? p.v : p.vs < 0.04 ? 0 : p.vs;   // 5.3: Tempo läuft weich an und aus
-    const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, lauf = Math.max(0, Math.min(1, (vv - 1.7) / 1.4)), sw = Math.sin(p.ph) * Math.min(1, vv * 1.1) * (0.43 + lauf * 0.27) * ga, S1 = Math.sin;
-    let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, vv) * (vv > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
+    const vv = Math.abs(p.vm === undefined ? p.v || 0 : p.vm), ph = p.phv === undefined ? p.ph || 0 : p.phv, gier = p.yv === undefined ? p.yaw : p.yv;   // 5.4: aus der wirklich sichtbaren Bewegung (alltag.bewegung)
+    const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, lauf = Math.max(0, Math.min(1, (vv - 1.7) / 1.4)), sw = Math.sin(ph) * Math.min(1, vv * 1.1) * (0.43 + lauf * 0.27) * ga, S1 = Math.sin;
+    let dy = Math.abs(Math.cos(ph)) * Math.min(1, vv) * (vv > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
     if (k.box) a1 = a2 = -1.2;
-    if (po === 'run') { a1 = -2.7 + S1(p.ph) * 0.5; a2 = -2.7 - S1(p.ph) * 0.5; lean = 0.18; }
+    if (po === 'run') { if (p.lat > 0.45) { a1 = -2.7 + S1(ph * 2) * 0.35; a2 = -2.7 - S1(ph * 2) * 0.35; } lean = 0.1; }
     else if (po === 'duck') { dy = -0.42; l1 = l2 = -1.25; a1 = a2 = -2.7; lean = 0.35; tilt = 0.4; }
     else if (po === 'cheer') { dy = Math.abs(S1(t * 9)) * 0.22; a1 = -2.75 + S1(t * 18) * 0.25; a2 = -2.75 - S1(t * 18) * 0.25; }
     else if (po === 'jump') { dy = S1(Math.min(1, t / 0.45) * Math.PI) * 0.4; a1 = a2 = -0.9; }
@@ -4000,6 +4048,23 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'salut') a2 = -2.45;
     else if (po === 'knueppel') { const q = (t * 1.25) % 1, u = Math.min(1, q / 0.5), e = u * u * (3 - 2 * u), h = q < 0.5 ? 0 : Math.min(1, (q - 0.5) / 0.14); a2 = q < 0.5 ? -0.5 - e * 2.35 : -2.85 + h * h * 2.35; a1 = -0.6 - h * 0.3; lean = 0.24 - (q < 0.5 ? e * 0.3 : (1 - h) * 0.3); tilt = 0.25; l1 = -0.4; l2 = 0.3; }
     else if (po === 'humpelt') { l1 *= 0.4; lean = 0.22; a1 = -0.5; a2 = -0.75; tilt = 0.25; }
+    else if (po === 'streck') { const q = 0.5 + 0.5 * S1(t * 2.2); a1 = -2.75 - q * 0.3; a2 = -2.85 - q * 0.25; lean = -0.07 - q * 0.08; tilt = -0.2 - q * 0.15; }
+    else if (po === 'kratz') { a2 = -2.45; tilt = 0.14; look2 = -0.12; }
+    else if (po === 'schuh') { l1 = -1.4; l2 = 0.42; lean = 0.82; a1 = -0.75 + S1(t * 9) * 0.07; a2 = -0.8 - S1(t * 8) * 0.07; tilt = 0.4; }
+    else if (po === 'gaehn') { a2 = -2.05; lean = -0.06; tilt = -0.26; }
+    else if (po === 'wippt') { tilt = 0.05 + S1(t * 7) * 0.05; a1 = 0.1; a2 = 0.12; lean = S1(t * 3.5) * 0.03; }
+    else if (po === 'liegestuetz') { const u = 0.5 + 0.5 * S1(t * 3.6); dy = 0.1 + u * 0.2; a1 = a2 = -1.42 - (1 - u) * 0.25; tilt = -0.55; }
+    else if (po === 'kniebeuge') { const u = 0.5 - 0.5 * Math.cos(t * 3.2); l1 = l2 = -1.35 * u; a1 = a2 = -0.3 - 1.25 * u; lean = 0.42 * u; tilt = -0.2 * u; }
+    else if (po === 'schaufel') { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); lean = 0.28 + e * 0.38; a1 = -0.95 - e * 0.15; a2 = -0.6 + e * 0.1; tilt = 0.25; l1 = -0.35; l2 = 0.28; look2 = q > 0.55 && q < 0.85 ? 0.25 : 0; }
+    else if (po === 'putzt') { a2 = -1.2 + S1(t * 4) * 0.28; lean = 0.12; tilt = 0.12; }
+    else if (po === 'lockt') { a2 = -1.4 + S1(t * 2.4) * 0.07; lean = 0.14; }
+    else if (po === 'hockt') { l1 = -1.75; l2 = -1.5; a2 = -0.95 + S1(t * 4.4) * 0.2; a1 = -0.55; lean = 0.42; tilt = 0.2; }
+    else if (po === 'giesst') { a1 = -1.15; a2 = -0.95; lean = 0.25; tilt = 0.25; }
+    else if (po === 'talkfrag') { a1 = -0.72 + S1(t * 2.1) * 0.12; a2 = -0.78 + S1(t * 2.6 + 1) * 0.14; tilt = -0.06; }
+    else if (po === 'talkruf') { a2 = -1.75 + S1(t * 7.5) * 0.28; a1 = -0.5 + S1(t * 3.2) * 0.25; lean = 0.09; tilt = -0.08; }
+    else if (po === 'hoert') { tilt = 0.05 + Math.pow(Math.max(0, S1(t * 1.9 + p.lat * 7)), 6) * 0.3; if (p.lat > 0.42) a1 = a2 = -0.8; else { a1 = 0.06; a2 = -0.05; } }
+    else if (po === 'lacht') { const q = S1(t * 17); a1 = -0.95; a2 = -0.85; lean = 0.16 + q * 0.035; tilt = -0.3 + q * 0.07; }
+    else if (po === 'winkt') { a2 = -2.55; a1 = 0.05; tilt = -0.05; }
     else if (po === 'haende') { a1 = -2.85 + S1(t * 5.3) * 0.07; a2 = -2.85 + S1(t * 6.1) * 0.07; lean = -0.06; }
     else if (po === 'kopf') { tilt = 0.55; lean = 0.12; a1 = a2 = -0.3; }
     else if (po === 'wache') { a1 = 0.1; a2 = -0.1; }
@@ -4009,22 +4074,22 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'klettern') { const q = S1(t * 7); a1 = -2.7 + q * 0.45; a2 = -2.7 - q * 0.45; l1 = -0.4 - q * 0.35; l2 = -0.4 + q * 0.35; tilt = -0.4; }
     else if (po === 'liegt') { l1 = 0.12; l2 = -0.05; tilt = -1.25; a1 = a2 = -2.5; }
     else if (po === 'waffe') { a1 = -1.08; a2 = -0.78; }
-    else if (po === 'marsch') { l1 = S1(p.ph) * 0.62; l2 = -l1; a1 = -0.95; a2 = -0.72; dy = Math.abs(S1(p.ph)) * 0.03; }
+    else if (po === 'marsch') { l1 = S1(ph) * 0.62; l2 = -l1; a1 = -0.95; a2 = -0.72; dy = Math.abs(S1(ph)) * 0.03; }
     else if (po === 'anlegen') { a1 = -1.5; a2 = -1.32; tilt = 0.1; lean = 0.07 - (p.rueck || 0) * 0.12; l1 = -0.2; l2 = 0.24; }
     else if (po === 'praesent') { a1 = -1.12; a2 = -1.02; }
     else if (po === 'spaehen') { a1 = 0.1; a2 = -0.1; }
     else if (po === 'rechen') { const q = S1(t * 3.4); a1 = -1.05 + q * 0.22; a2 = -0.8 + q * 0.3; lean = 0.22 + q * 0.06; tilt = 0.3; l1 = -0.22; l2 = 0.2; }
     else if (po === 'haltzeig') { a2 = -1.55; }
     if (p.maeh) { a1 = a2 = -1.12; lean = 0.1; tilt = 0.18; } if (p.rechen && po !== 'rechen') a2 = -0.5;
-    const isst = !p.hid && (sb === 'essen' || po === 'eat'); let biss = 0, mundauf = 0, kau = 0, essen = null;   // 5.1: Bissen für Bissen – heben, abbeißen, kauen, absetzen
+    const isst = !p.hid && (sb === 'essen' || po === 'eat'); let biss = 0, mundauf = 0, kau = 0, essen = null, essen0 = null, hub = 0; const su = Math.max(0, Math.min(1, (S1(t * 1.3) - 0.1) / 0.45)), schluck = su * su * (3 - 2 * su);   // 5.1: Bissen für Bissen – heben, abbeißen, kauen, absetzen
     if (isst) {
       const c = (t + p.lat * 3) % 3.6, hebt = c < 0.6 ? c / 0.6 : c < 1.15 ? 1 : c < 1.7 ? 1 - (c - 1.15) / 0.55 : 0, r = hebt * hebt * (3 - 2 * hebt), rest = p.rest !== undefined ? p.rest : po === 'eat' ? Math.max(0, 1 - t / 13) : 0.8, f = p.imbiss ? 'p_pommes_stk' : p.speise || (po === 'eat' ? (p.lat < 0.45 ? 'p_doener' : 'p_burger') : 'p_burger'), zwei = /doener|burger/.test(f);
       biss = c > 0.6 && c < 1.15 ? Math.sin((c - 0.6) / 0.55 * Math.PI) : 0; mundauf = c > 0.45 && c < 0.85 ? 1 : 0; kau = c > 1.0 && c < 3.2 ? 1 : 0; a2 = -1.02 - 0.98 * r; a1 = zwei ? a2 : p.imbiss ? -1.05 : po === 'eat' ? -0.15 : -0.65; tilt = 0.2 - 0.22 * r + biss * 0.16 + kau * S1(t * 9) * 0.02; lean = 0.05 + biss * 0.06;
-      if (f === 'p_becher') { tilt = 0.12 - 0.5 * r * (c > 0.6 ? 1 : 0.4); mundauf = 0; kau = 0; } essen = zwei ? f + (rest > 0.66 ? '' : rest > 0.33 ? '_b' : '_c') : f === 'p_pommes_stk' && c > 0.95 && c < 2.9 ? null : f; hold = null;
+      if (f === 'p_becher') { tilt = 0.12 - 0.5 * r * (c > 0.6 ? 1 : 0.4); mundauf = 0; kau = 0; } essen = zwei ? f + (rest > 0.66 ? '' : rest > 0.33 ? '_b' : '_c') : f === 'p_pommes_stk' && c > 0.95 && c < 2.9 ? null : f; hold = null; hub = r; essen0 = f === 'p_pommes_stk' ? null : essen;
     }
     if (p.fern) { a1 = a2 = po === 'liegt' ? -2.75 : -2.15; } if (p.lampe && po !== 'mega') a2 = -1.1; if (p.schild) a1 = -1.15;
     if (p.greif) { a2 = -0.75 - p.greif * 0.5; lean = 0.12 + p.greif * 0.22; tilt = 0.45; } else if (p.putz) a2 = -0.35;
-    if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
+    if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { tilt = 0.08 - 0.42 * schluck; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
     if (p.carry && !po) a1 = a2 = -1.2;
     else if (po === 'taumel') { a1 = -1.6 + S1(t * 13) * 0.7; a2 = -1.2 - S1(t * 11) * 0.7; lean = -0.32; tilt = -0.3; l1 = 0.35; l2 = -0.45; }
     else if (po === 'gepackt') { a1 = a2 = 0.62; lean = 0.42; tilt = 0.4; }
@@ -4033,54 +4098,92 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'droht') { a2 = -2.0 + S1(t * 9) * 0.16; a1 = 0.25; lean = 0.2; tilt = 0.15; }
     else if (po === 'kauert') { l1 = -1.75; l2 = -1.55; a1 = -2.5 + S1(t * 17) * 0.05; a2 = -2.6 - S1(t * 19) * 0.05; lean = 0.62; tilt = 0.35; }
     // 5.2: Knie und Ellbogen. Beim Gehen beugt sich das Bein, das nach vorn schwingt; im Sitzen hängen die Unterschenkel bei allen gleich nach unten.
-    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(p.ph), geht = (l1 === sw || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.rechen || p.schaufel || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    if (geht && lauf) { const v = lauf * 0.2; l1 -= v; l2 -= v; if (!vollA && a1 === -sw) { a1 = -sw * (1 + lauf * 0.5) - lauf * 0.15; a2 = sw * (1 + lauf * 0.5) - lauf * 0.15; } }
     if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (vv > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (0.03 + lauf * 0.13); tilt -= amp * 0.02 * S1(p.ph * 2); } }
-    let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.55) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.55) + 0.05 : l2 < -0.5 ? -l2 : 0;
-    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel') { k1 = 0.45; k2 = 0.15; }
-    if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
+    let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l2 < -0.5 ? -l2 : 0;
+    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel' || po === 'schaufel') { k1 = 0.45; k2 = 0.15; } else if (po === 'schuh') { k1 = 1.5; k2 = 1.35; } else if (po === 'hockt') { k1 = 2.25; k2 = 2.1; } else if (po === 'kniebeuge') { k1 = k2 = -l1 * 1.72; } else if (po === 'liegestuetz') k1 = k2 = 0.05;
+    if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt', 'schuh', 'hockt', 'kniebeuge', 'schaufel'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
     const dreh = geht && !p.veh ? -sw * 0.32 : !po && !p.veh && !p.carry ? S1(t * 0.55 + p.lat * 9) * 0.07 : 0;   // Oberkörper dreht gegen die Beine, im Stehen verlagert sich das Gewicht
-    let e1 = vollA ? 0 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : po === 'run' || vv > 2.4 ? -1.1 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(p.ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : po === 'run' || vv > 2.4 ? -1.1 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(p.ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
+    let e1 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.5 : po === 'talkfrag' ? -0.95 : po === 'talkruf' ? -0.5 : po === 'hoert' ? (p.lat > 0.42 ? -1.35 : -0.1) : po === 'lacht' ? -1.1 : po === 'winkt' ? -0.1 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.45 : po === 'kratz' ? -1.45 + S1(t * 15) * 0.16 : po === 'gaehn' ? -1.75 : po === 'talkfrag' ? -1.0 : po === 'talkruf' ? -0.55 : po === 'hoert' ? (p.lat > 0.42 ? -1.25 : -0.1) : po === 'lacht' ? -1.0 : po === 'winkt' ? -0.35 + S1(t * 11) * 0.45 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
     if (!po && !sb && vv < 0.1) dy += S1(t * 1.7 + p.lat * 5) * 0.006;   // atmen
-    let dr = 0; {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
-      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dreh]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
-      if (!FLAT) {
-        if (A.k !== key) { A.d = key.startsWith('sit') !== A.k.startsWith('sit') ? 0.9 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
-        A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (q < 0.6) hold = null; A.hold = hold;
-      }
-      [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr] = A.cur; hold = A.hold;
+    // 5.4: Hände greifen wirklich zu. g1/g2 = Griffpunkt im Oberkörper; daraus folgen Schulter, Ellbogen und Drehung des Arms.
+    const hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625, an = (M, x, y, z) => { const q = m4.mul(M, m4.tr(x, y, z)); return [q[12], q[13], q[14]]; };
+    let g1 = null, g2 = null, ding = null, waffeM = null; const speise = isst && essen0, hd = !po || po.startsWith('talk') || po === 'hoert' || po === 'uhr';
+    if (speise && /doener|burger/.test(speise)) { const w = speise.endsWith('_c') ? 0.09 : speise.endsWith('_b') ? 0.13 : 0.17, y = 1.2 + (speise[2] === 'd' ? 0.36 : 0.46) * hub, z = 0.37 + 0.05 * hub; g1 = [-w - 0.03, y, z]; g2 = [w + 0.03, y, z]; ding = [0, y, z]; }
+    else if (speise === 'p_becher' || hold === 'p_becher') { const u = speise ? hub : schluck; g2 = [0.22 - 0.2 * u, 1.18 + 0.44 * u, 0.32 - 0.02 * u]; }
+    else if (isst && p.imbiss) g2 = [0.06 - 0.03 * hub, 1.3 + 0.36 * hub, 0.34];
+    if (p.imbiss) g1 = [-0.14, 1.14, 0.34];
+    if (hold === 'p_handy') { if (po === 'film') { g1 = [-0.16, 1.6, 0.4]; g2 = [0.16, 1.6, 0.4]; } else if (sb === 'tel') g2 = [0.42, 1.72, 0.07]; else if (sb === 'tel2') g2 = [0.12, 1.24, 0.36]; }
+    else if (hold === 'p_zeitung') { g1 = [-0.4, 1.2, 0.36]; g2 = [0.4, 1.2, 0.36]; }
+    if (p.schild) g1 = [-0.24, 1.08, 0.42];
+    if ((p.carry || k.box) && !po) { const b = p.carry && p.carry.startsWith('p_tablett') ? 0.33 : 0.29; g1 = [-b, 1.13, 0.34]; g2 = [b, 1.13, 0.34]; }
+    if (p.megafon && po === 'mega') g2 = [0.03, 1.55, 0.47];
+    if (p.fern && po !== 'liegt') { g1 = [-0.2, 1.8, 0.42]; g2 = [0.2, 1.8, 0.42]; }
+    if (p.maeh) { g1 = [-0.26, 1.24, 0.38]; g2 = [0.26, 1.24, 0.38]; }
+    if (p.schaufel) { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); ding = m4.mul(m4.mul(m4.tr(0.06, 1.33 + e * 0.13, 0.2 + e * 0.05), m4.ry(q > 0.55 && q < 0.9 ? 0.5 * Math.sin((q - 0.55) / 0.35 * Math.PI) : 0)), m4.rx(-0.55 - (1 - e) * 0.65)); g2 = an(ding, -0.03, 0.06, 0.03); g1 = an(ding, -0.03, -0.36, 0.03); }
+    else if (p.rechen) { if (po === 'rechen') { ding = m4.mul(m4.tr(0.02, 1.66, 0.08 + S1(t * 3.4) * 0.12), m4.rx(-0.62)); g2 = an(ding, 0.03, -0.3, 0.03); g1 = an(ding, 0.03, -0.62, 0.03); } else { ding = m4.mul(m4.tr(sr + 0.02, 1.92, 0.16), m4.rx(0.06)); g2 = an(ding, 0.03, -0.8, 0.03); } }
+    if (p.waffe && p.waffe !== 'w_ruecken' && ['anlegen', 'praesent', 'waffe', 'marsch'].includes(po)) {
+      const gross = p.waffe === 'w_werfer', rk = p.rueck || 0; waffeM = gross ? (po === 'anlegen' ? m4.mul(m4.tr(0.5, 1.46, 0.12 - rk * 0.09), m4.rx(-rk * 0.08)) : m4.mul(m4.tr(0.5, 1.46, 0), m4.rx(-0.35))) : po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - rk * 0.07), m4.rx(-rk * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.36), m4.ry(-1.15)), m4.rx(-0.55));
+      g2 = gross ? an(waffeM, 0, -0.1, 0.2) : an(waffeM, 0, -0.15, -0.07); g1 = gross ? (po === 'anlegen' ? an(waffeM, -0.1, 0, 0.5) : [-0.36, 1.06, 0.06]) : an(waffeM, 0, -0.1, 0.34);
     }
-    const lg = po === 'liegt' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
-    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(p.yaw), m4.rx(lg * 1.5708)) : m4.ry(p.yaw)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
-    const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
+    const klemm = (k.acc || []).includes('p_klemm'), koffer = (k.acc || []).includes('p_koffer'); if (klemm && hd && !g1) g1 = [-0.22, 1.13, 0.36];
+    if ((koffer || k.bag) && !g1 && (hd || po === 'uhr') && vv < 2.4) { a1 = a1 * 0.35; e1 = -0.06; }   // schwere Tasche: der Arm hängt ruhig
+    let n1 = 0, n2 = 0, r1 = 0, r2 = 0; { const zi = po === 'talkfrag' ? -0.55 : po === 'hoert' && p.lat > 0.42 ? 0.95 : po === 'lacht' ? 0.6 : p.veh ? 0.16 : 0; n1 = zi; n2 = -zi;
+      const greif = (g, sx) => { const dx = g[0] - sx, dy2 = g[1] - 1.5, h = Math.hypot(dx, g[2] + 0.02), d = Math.hypot(h, dy2), L = Math.max(0.12, Math.min(0.468, d)), f = Math.PI - Math.acos(Math.max(-1, Math.min(1, (0.25 * 0.25 + 0.22 * 0.22 - L * L) / (2 * 0.25 * 0.22)))), th = Math.atan2(h, -dy2), v = Math.atan2(0.22 * Math.sin(f), 0.25 + 0.22 * Math.cos(f)); return [-(th - v), -f, Math.atan2(dx, g[2] + 0.02), Math.min(0.13, Math.max(0, d - 0.468))]; };   // zwei gleich lange Glieder: Kosinussatz
+      if (g1) [a1, e1, n1, r1] = greif(g1, -sl + 0.031); if (g2) [a2, e2, n2, r2] = greif(g2, sr + 0.031); }
+    let dr = 0; {   // Übergänge (3.9): jede neue Haltung wird aus der alten übergeblendet, Hinsetzen und Aufstehen langsamer
+      const key = (po || 'geh') + (sb || '') + (p.carry ? 'c' : ''), V = [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dreh, n1, n2, r1, r2]; let A = p.an; if (!A) A = p.an = { k: key, t: 9, d: 1, from: V, cur: V };
+      if (!FLAT) {
+        if (A.k !== key) { A.sitz = key.startsWith('sit') && !A.k.startsWith('sit') ? 1 : !key.startsWith('sit') && A.k.startsWith('sit') ? -1 : 0; A.d = A.sitz ? 1.15 : po === 'wurf' || po === 'pass' ? 0.12 : 0.34; A.k = key; A.t = 0; A.from = A.cur; }
+        A.t += R.dt || 0.016; const q = Math.min(1, A.t / A.d), e = q * q * (3 - 2 * q); A.cur = V.map((v, i) => A.from[i] + (v - A.from[i]) * e); if (A.sitz && q < 1) {   // erst vorbeugen, dann das Gewicht über die Füße, dann strecken (hinsetzen genau umgekehrt)
+          const auf = A.sitz < 0, w = auf ? Math.max(0, Math.min(1, (q - 0.28) / 0.72)) : Math.min(1, q / 0.78), ww = w * w * (3 - 2 * w); for (const i of [0, 1, 2, 7, 8]) A.cur[i] = A.from[i] + (V[i] - A.from[i]) * ww;
+          const beug = Math.sin(Math.PI * Math.min(1, auf ? q * 1.18 : q)) * 0.62; A.cur[6] += beug; A.cur[5] -= beug * 0.45; A.cur[3] -= beug * 0.8; A.cur[4] -= beug * 0.8;
+          const c = A.cur, fz = 0.4375 * (Math.sin(-c[1]) - Math.sin(c[1] + c[7])); p.sz = (0.436 - Math.max(0, fz)) * (auf ? 1 : Math.min(1, q * 5)); } else if (p.sz) { p.sz *= Math.exp(-(R.dt || 0.016) * (vv > 0.2 || key.startsWith('sit') ? 7 : 1.2)); if (p.sz < 0.01) p.sz = 0; } if (q < 0.6) hold = essen = null; A.hold = hold;
+      }
+      [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr, n1, n2, r1, r2] = A.cur; hold = A.hold;
+    }
+    const lg = po === 'liegt' || po === 'liegestuetz' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' || po === 'liegestuetz' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
+    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(gier), m4.rx(lg * 1.5708)) : p.sz ? m4.mul(m4.ry(gier), m4.tr(0, 0, p.sz)) : m4.ry(gier)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
+    const T4 = new Float32Array(k.tint.flat());
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
-    { const zi = essen && /doener|burger/.test(essen) ? 0.62 : p.maeh ? 0.12 : po === 'anlegen' ? 0.5 : po === 'waffe' || po === 'marsch' ? 0.62 : po === 'praesent' ? 0.4 : po === 'rechen' ? 0.35 : p.veh ? 0.16 : 0; p.inn = (p.inn || 0) + (zi - (p.inn || 0)) * Math.min(1, FLAT ? 0 : (R.dt || 0.016) * 7); } const inn = p.inn || 0;   // Arme nach innen, wenn beide Hände etwas halten
     const kleid = k.body === 'p_torso_dress' && !k.suit, bein = kleid ? 'p_leg_haut' : leg, sitzt = k1 > 1.1 && k2 > 1.1, gel = sitzt || (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < sicht(PRO.gel));   // weit weg genügt ein Bein aus einem Stück
     for (const [sx, l, kn] of [[-0.125, l1, k1], [0.125, l2, k2]]) { const B = m4.mul(root, m4.mul(m4.mul(m4.tr(sx, 0.872, 0), m4.rx(l)), m4.sc(0.96, 1, 0.95))); if (!gel) cityPart(kleid ? 'p_leg' : leg, B, T4); else { cityPart(bein + '_o', B, T4); cityPart(bein + '_u', m4.mul(B, m4.mul(m4.mul(m4.tr(0, -0.4375, 0), m4.rx(kn)), m4.sc(0.98, sitzt ? 1.2 : 1, 0.98)))); } }   // etwas schmaler als der Oberkörper: nichts flackert mehr an der Hüfte
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.875, 0)));
-    if (kleid) { const m = (l1 + l2) / 2, w = Math.abs(l1 - l2); cityPart('p_rock', m4.mul(top, m4.mul(m4.mul(m4.tr(0, 0.9, sitzt ? 0.05 : 0), m4.rx(sitzt ? -1.25 : m * 0.6)), m4.sc(1 - w * 0.05, sitzt ? 0.95 : 1, sitzt ? 0.85 : 1 + w * 0.75)))); }   // Rock schwingt mit und legt sich beim Sitzen über die Knie
-    const A2 = m4.mul(top, m4.mul(m4.tr(sr, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(-inn), m4.rx(a2)) : m4.rx(a2)));
-    { const A1 = m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), inn > 0.01 ? m4.mul(m4.ry(inn), m4.rx(a1)) : m4.rx(a1))); for (const [A, e] of [[A1, e1], [A2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(A, m4.mul(m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)), m4.sc(0.97, 1, 0.97)))); } else cityPart(arm, A); }
+    if (kleid) {   // 5.4: die Bahnen folgen dem vorderen und dem hinteren Bein, heben sofort und fallen weich zurück
+      const lv = Math.min(l1, l2), lh = Math.max(l1, l2), sz = Math.max(0, Math.min(1, (-lh - 0.45) / 0.7)), zv = Math.max(-1.46, Math.min(0, lv + 0.12 - sz * 0.1)), zh = Math.max(0, Math.min(1.1, lh - 0.12)), df = FLAT ? 0 : (R.dt || 0.016) * 2.6;
+      if (!FLAT) { p.rv = Math.min(0, zv, (p.rv === undefined ? zv : p.rv) + df); if (p.rv < zv - 0.7) p.rv = zv - 0.7; p.rh = Math.max(zh, (p.rh === undefined ? zh : p.rh) - df); } const rv = p.rv === undefined ? zv : p.rv, rh = p.rh === undefined ? zh : p.rh, B = m4.mul(top, m4.tr(0, 0.9, 0)), hy = 1 - 0.86 * sz;
+      cityPart('p_rock', m4.mul(B, m4.mul(m4.rx((rv * (1 - sz) + rh) * 0.5 - lean), m4.sc((gel ? 1 : 1.07) * (1 - 0.35 * sz), hy, (1 + (rh - rv * (1 - sz)) * 0.55) * (1 - 0.6 * sz)))));
+      if (gel) { cityPart('p_rock_v', m4.mul(B, m4.rx(rv - lean))); cityPart('p_rock_h', m4.mul(B, m4.mul(m4.rx(rh - lean), m4.sc(0.985 - 0.3 * sz, hy, 1 - 0.6 * sz)))); }
+    }
+    const armM = (x, a, e, n, r) => { const th = -(a + e * 0.47); return m4.mul(top, m4.mul(Math.abs(n) > 0.01 ? m4.mul(m4.tr(x, 1.5, 0), m4.ry(n)) : m4.tr(x, 1.5, 0), r > 0.002 ? m4.mul(m4.tr(0, -Math.cos(th) * r, Math.sin(th) * r), m4.rx(a)) : m4.rx(a))); }, unten = (A, e) => m4.mul(A, m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)));
+    const A1 = armM(-sl, a1, e1, n1, r1), A2 = armM(sr, a2, e2, n2, r2), U1 = unten(A1, e1), U2 = unten(A2, e2), H1 = m4.mul(U1, m4.tr(0.031, -0.22, -0.031)), H2 = m4.mul(U2, m4.tr(0.031, -0.22, -0.031)), HA2 = m4.mul(U2, m4.tr(0, 0.25, 0));   // H = Mitte der Faust, HA2 = Armkoordinaten ab der Hand
+    const auf = (s, nick = 0) => { const a = s === 1 ? a1 + e1 : a2 + e2, n = s === 1 ? n1 : n2; return m4.mul(s === 1 ? H1 : H2, m4.mul(m4.mul(m4.rx(-a), m4.ry(-n)), m4.rx(nick))); };   // aufrecht in der Hand, egal wie der Arm steht
+    for (const [A, U, e] of [[A1, U1, e1], [A2, U2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(U, m4.sc(0.97, 1, 0.97))); } else cityPart(arm, A);
     const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2 - dr)), m4.rx(tilt)));
     cityPart('p_head', head);
     if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
-      const chew = isst ? mundauf || (kau && S1(t * 12) > 0.1) : po === 'talk' || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' ;
-      if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' || mundauf ? 1.6 : 1.15, isst && !mundauf ? 0.6 : 1, 1)))); if ((t * 0.27 + p.lat * 3 + p.ph * 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
+      const chew = isst ? mundauf || (kau && S1(t * 12) > 0.1) : (po && po.startsWith('talk')) || sb === 'talk' ? S1(t * 13) + S1(t * 7.3) > 0.4 : po === 'cheer' || po === 'run' || po === 'lacht' || po === 'gaehn';
+      if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' || mundauf ? 1.6 : 1.15, isst && !mundauf ? 0.6 : 1, 1)))); if ((t * 0.27 + p.lat * 3 + 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
     }
     if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
-    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1, 1.07))) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1.004, 1.07))));   // Westen und Gürtel sitzen über dem Stoff, nicht darin
-    if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
-    if (essen) { if (/doener|burger/.test(essen)) { const e = Math.abs(a2), y = 1.5 - Math.cos(e) * 0.5, z = Math.sin(e) * 0.5 + 0.03; cityPart(essen, m4.mul(top, m4.mul(m4.tr(0, y + (essen[2] === 'd' ? 0.2 : 0.36), z - 0.05), m4.rx(essen[2] === 'd' ? -0.25 : 0)))); } else cityPart(essen, A2); }
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1, 1.07))) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(auf(1, a1 * 0.3 - lean), m4.tr(0, 0.55, 0)) : m4.mul(top, m4.mul(m4.tr(0, 0.872, 0), m4.sc(1.05, 1.004, 1.07))));   // Westen und Gürtel sitzen über dem Stoff, nicht darin
+    if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.08, 0.5), m4.rx(-0.3)))); else if (hold === 'p_handy') cityPart(hold, po === 'film' ? m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.64, 0.46), m4.mul(m4.ry(Math.PI), m4.rz(1.5708))), m4.tr(-0.03, 0.66, 0))) : sb === 'tel' ? m4.mul(auf(2), m4.mul(m4.mul(m4.tr(-0.08, 0.03, 0.03), m4.ry(-1.5708)), m4.tr(-0.03, 0.66, 0))) : m4.mul(auf(2, 0.5), m4.mul(m4.mul(m4.tr(0, 0.1, 0.02), m4.ry(Math.PI)), m4.tr(-0.03, 0.66, 0)))); else if (hold && hold !== 'p_becher') cityPart(hold, HA2);
+    if (hold === 'p_becher' || essen === 'p_becher') cityPart('p_becher', m4.mul(auf(2, -(essen ? hub : schluck) * 0.95), m4.tr(-0.03, 0.69, 0.02)));
+    else if (essen && /doener|burger/.test(essen)) { const b = essen[2] === 'b', w = essen.endsWith('_c') ? 3 : essen.endsWith('_b') ? 5 : 7; if (ding) cityPart(essen, m4.mul(top, m4.mul(m4.mul(m4.tr(0, ding[1], ding[2] + 0.02), m4.rx(b ? -0.12 : -0.22)), m4.tr(b ? (3 - w / 2) / 22 : 0, b ? 0.36 : essen.endsWith('_c') ? 0.5 : 0.34, b ? -0.09 : -0.06)))); } else if (essen) cityPart(essen, HA2);
     if (p.waffe && !(k.megafon && po === 'mega')) {   // Stempel-Blaster: quer vor der Brust, angelegt, präsentiert oder auf dem Rücken
-      const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - (p.rueck || 0) * 0.07), m4.rx(-(p.rueck || 0) * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : (po === 'waffe' || po === 'marsch') && p.waffe !== 'w_ruecken' ? (wf === 'w_werfer' ? m4.mul(m4.tr(0.34, 1.42, -0.05), m4.rx(-0.35)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.33), m4.ry(-1.15)), m4.rx(-0.55))) : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2)); if (!FLAT && (p.rueck || 0) > 0.45 && po === 'anlegen') cityPart('w_blitz', m4.mul(top, m4.mul(w2, m4.mul(m4.tr(0, 0.06, 0.98), m4.rz(t * 20)))));
+      const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = waffeM ? waffeM : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2)); if (!FLAT && (p.rueck || 0) > 0.45 && po === 'anlegen') cityPart('w_blitz', m4.mul(top, m4.mul(w2, m4.mul(m4.tr(0, 0.06, 0.98), m4.rz(t * 20)))));
     }
-    if (p.rechen) cityPart('p_rechen', po === 'rechen' ? m4.mul(top, m4.mul(m4.tr(0.02, 1.62, 0.08 + S1(t * 3.4) * 0.12), m4.rx(-0.62))) : m4.mul(top, m4.mul(m4.tr(sr, 1.75, 0.12), m4.rx(0.12))));
-    if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1))));   // Tüte in der linken Hand, wird leerer
-    if (p.putz) { cityPart('p_zange', A2); cityPart('p_sack', m4.mul(top, m4.mul(m4.tr(-sl - 0.05, 1.5, 0), m4.rx(sw * 0.4)))); }
-    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) { if (po === 'mega') { const M = m4.mul(head, m4.tr(0, 0.12, 0.36)); cityPart('p_megafon', M); if (!FLAT) for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; cityPart('p_schall', m4.mul(M, m4.mul(m4.tr(0, 0, 0.95 + u * 1.5), m4.sc(0.35 + u * 0.75, 0.35 + u * 0.75, Math.max(0.05, 1 - u))))); } } else cityPart('p_megafon', m4.mul(A2, m4.mul(m4.tr(0.03, -0.62, 0.1), m4.rx(1.35)))); } if (p.lampe && !p.megafon) cityPart('p_lampe', A2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
+    if (p.schaufel) cityPart('p_schaufel', m4.mul(top, ding)); if (p.rechen && !p.schaufel) cityPart('p_rechen', m4.mul(top, ding));
+    if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(auf(1, 0.12), m4.tr(-0.03, 0.7, 0)));   // Tüte in der linken Hand, wird leerer
+    if (p.putz) { cityPart('p_zange', HA2); cityPart('p_sack', m4.mul(auf(1, a1 * 0.3 - lean), m4.tr(-0.03, 0.56, 0))); }
+    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) { if (po === 'mega') { const M = m4.mul(head, m4.mul(m4.tr(0, 0.1, 0.29), m4.sc(0.8, 0.8, 0.8))); cityPart('p_megafon', M); if (!FLAT) for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; cityPart('p_schall', m4.mul(M, m4.mul(m4.tr(0, 0, 0.95 + u * 1.5), m4.sc(0.35 + u * 0.75, 0.35 + u * 0.75, Math.max(0.05, 1 - u))))); } } else cityPart('p_megafon', m4.mul(auf(2, a2 * 0.3 - lean), m4.mul(m4.mul(m4.rx(1.15), m4.sc(0.68, 0.68, 0.68)), m4.tr(0, 0.2, -0.22)))); } if (p.lampe && !p.megafon) cityPart('p_lampe', HA2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
     if (p.knueppel) cityPart('p_knueppel', m4.mul(gel && Math.abs(e2) > 0.04 ? m4.mul(A2, m4.mul(m4.tr(0, -0.25, 0), m4.rx(e2))) : A2, m4.mul(m4.tr(0.03, gel && Math.abs(e2) > 0.04 ? -0.27 : -0.52, 0.02), m4.rx(po === 'knueppel' ? -1.0 : -0.5))));
-    if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
-    if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
-    if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
+    if (p.carry) cityPart(p.carry, m4.mul(top, m4.tr(0, p.carry.startsWith('p_tablett') ? 1.13 : 1.04, 0.46)));
+    if (p.eimer) cityPart('p_eimer', m4.mul(auf(1, po === 'giesst' ? 1.1 + S1(t * 3) * 0.1 : a1 * 0.3 - lean), m4.tr(0, 0.02, 0))); if (p.buerste) cityPart('p_buerste', HA2);
+    if (p.dog) p.hand = [H2[12], H2[13] - 0.04, H2[14]];
+    if (k.bag) { const hoch = Math.min(1, Math.max(0, (Math.abs(a1 + e1) - 0.75) * 2.5)); cityPart('p_bag', m4.mul(hoch > 0.5 ? m4.mul(U1, m4.mul(m4.tr(0.031, -0.06, -0.031), m4.mul(m4.rx(-(a1 + e1)), m4.ry(-n1)))) : auf(1, a1 * 0.3 - lean), m4.tr(0, 0.6, 0))); }   // hängt in der Hand; braucht man die Hand, rutscht die Tasche in die Armbeuge
+    if (k.box) cityPart('p_box', m4.mul(top, m4.tr(0, 1.04, 0.47)));
   }
   const JOELK = { body: 'p_torso_broad', hat: 'p_hood', beard: true, h: 0.74, w: 1.22, tint: [[0.18, 0.5, 0.24], [0.35, 0.25, 0.15], [0.86, 0.66, 0.5], [0.55, 0.3, 0.12]] };
   const CARH = { car_hatch: 24, car_sedan: 23, car_kombi: 24, car_suv: 28, car_sport: 19, car_van: 34, car_pickup: 27, car_truck: 33, car_taxi: 23, car_police: 24, car_post: 32, car_post2: 38, car_x: 19, car_fin: 24, car_swat: 36 };   // Dachhöhe in Pixeln (siehe autos())
@@ -4088,11 +4191,16 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     bau: { body: 'p_torso_broad', hair: 'p_hair_bun', hat: 'p_helm', acc: ['p_weste', 'p_klemm'], h: 0.98, w: 1.04, tint: [[0.9, 0.88, 0.8], [0.22, 0.26, 0.36], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] },
     fin: { body: 'p_torso_slim', hair: 'p_hair_short', acc: ['p_glasses', 'p_koffer'], h: 1.06, w: 0.92, tint: [[0.3, 0.36, 0.48], [0.22, 0.26, 0.36], [0.95, 0.82, 0.7], [0.62, 0.64, 0.68]] } };
   function drawDog(g) {
-    const q = g.sc || 0.95, sn = g.sn || 0;
-    cityPart(Math.sin(g.ph) > 0 && g.v > 0.4 ? 'hund2' : 'hund1', m4.mul(m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + Math.abs(Math.sin(g.hop * 9)) * 0.3 * g.hop, g.z), m4.ry(g.yaw)), m4.rx(sn * 0.2)), m4.sc(q * (g.w || 1), q, q * (g.l || 1))), new Float32Array(g.tint.flat()));
+    // 5.4: Beine laufen über Kreuz, die Rute wedelt, der Kopf schaut sich um und schnüffelt; wartet der Mensch, setzt sich der Hund
+    const q = g.sc || 0.95, sn = g.sn || 0, si = g.si || 0, v = Math.min(1, (g.v || 0) * 0.8), S1 = Math.sin, t = R.time + q * 7, T = new Float32Array(g.tint.flat()), hop = Math.abs(S1(g.hop * 9)) * 0.3 * g.hop, renn = Math.max(0, Math.min(1, ((g.v || 0) - 1.6) / 1.6));
+    const M = m4.mul(m4.mul(m4.tr(g.x, CITY.G + 0.1 + hop + Math.abs(S1(g.ph)) * v * 0.025 - si * 0.045 * q, g.z), m4.ry(g.yaw)), m4.sc(q * (g.w || 1), q, q * (g.l || 1))), K = m4.mul(M, m4.mul(m4.mul(m4.tr(0, 0.32, -0.2), m4.rx(-si * 0.62 + sn * 0.12 + S1(g.ph * 2) * renn * 0.08)), m4.tr(0, -0.32, 0.2)));
+    cityPart('hund_k', K, T);
+    cityPart('hund_kopf', m4.mul(K, m4.mul(m4.mul(m4.tr(0.03, 0.47, 0.27), m4.ry(sn > 0.3 ? S1(t * 3.1) * 0.35 : v < 0.1 ? S1(t * 0.7) * 0.5 : 0)), m4.rx(si * 0.62 + sn * 0.95 + (sn > 0.3 ? S1(t * 9) * 0.06 : 0) - g.hop * 0.25))));
+    cityPart('hund_rute', m4.mul(K, m4.mul(m4.mul(m4.tr(0.03, 0.42, -0.3), m4.ry(S1(t * (g.hop > 0 || v < 0.1 ? 13 : 8)) * (0.45 + si * 0.25))), m4.rx(-0.15 + renn * 0.5))));
+    for (const [x, z, a] of [[-0.06, 0.22, 1], [0.125, 0.22, -1], [-0.06, -0.24, -1], [0.125, -0.24, 1]]) { const hi = z < 0; cityPart('hund_bein', m4.mul(hi ? M : K, m4.mul(m4.tr(x, hi ? 0.25 - si * 0.09 : 0.25, z + (hi ? si * 0.16 : 0)), m4.rx(hi ? S1(g.ph) * a * (0.55 + renn * 0.35) * v - si * 1.35 : S1(g.ph) * a * (0.55 + renn * 0.35) * v + si * 0.6))), T); }
   }
   function drawLeash(p) {   // Leine von der Hand zum Halsband, hängt umso mehr durch, je näher der Hund ist
-    const g = p.dog, q = g.sc || 0.95, s = Math.sin(p.yaw), c = Math.cos(p.yaw), hx = p.x + c * 0.4 * p.w + s * 0.1, hz = p.z - s * 0.4 * p.w + c * 0.1, hy = CITY.G + (p.gy || 0) + 0.86 * p.h, n = 9;
+    const g = p.dog, q = g.sc || 0.95; if (!p.hand) return; const [hx, hy, hz] = p.hand, n = 9;
     const f = 0.27 * q * (g.l || 1), kx = g.x + Math.sin(g.yaw) * f, kz = g.z + Math.cos(g.yaw) * f, ky = CITY.G + 0.1 + (0.5 - 0.16 * (g.sn || 0)) * q, L = Math.hypot(kx - hx, ky - hy, kz - hz), sag = Math.max(0.03, Math.min(0.4, (1.7 - L) * 0.38));
     for (let i = 0; i <= n; i++) { const t = i / n; box(hx + (kx - hx) * t, Math.max(CITY.G + 0.14, hy + (ky - hy) * t - sag * 4 * t * (1 - t)), hz + (kz - hz) * t, 0.045, 0.045, 0.045, 0.62, 0.12, 0.12, 0); if (i < n) { const u = t + 0.5 / n; box(hx + (kx - hx) * u, Math.max(CITY.G + 0.14, hy + (ky - hy) * u - sag * 4 * u * (1 - u)), hz + (kz - hz) * u, 0.035 + Math.abs(kx - hx) / n, 0.035, 0.035 + Math.abs(kz - hz) / n, 0.62, 0.12, 0.12, 0); } }
   }
@@ -4103,9 +4211,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     gl.useProgram(PFl.p); shadowUniforms(PFl); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform3f(u.uSd, sun[0] / sun[1], CITY.G + 0.125, sun[2] / sun[1]); gl.uniform3fv(u.uEye, cam.eye); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
     for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
-    for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog) drawDog(p.dog); }
+    for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
     for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && (!p.plat || p.role === 'spion' && p.gy > -0.05 && p.gy < 0.05) && near(p)) drawPerson(p, p);
+    tiere.draw({ cityPart, m4, box }, true);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
@@ -4142,7 +4251,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   function glasDraw() {   // echte Scheiben: nach dem Himmel, durchsichtig, spiegeln am Rand stärker
     if (!CITY.ok || !CITY.st || ISLE) return; const u = PMg.u, wT = new Float32Array(12).fill(1), d = (o, n) => Math.hypot(o.x - cam.eye[0], o.z - cam.eye[2]) < n;
     gl.useProgram(PMg.p); gl.bindVertexArray(CITY.vao); gl.uniform1f(u.uGla, 1); gl.uniform1f(u.uSpec, 0.8); gl.uniform1f(u.uPx, 0); gl.uniform1f(u.uX, 0); gl.uniform3fv(u.uRimC, [0.75, 0.88, 1]); gl.uniform3fv(u.uT, wT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
-    for (const c of [...CITY.cars, ...CITY.jagd, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+    for (const c of [...CITY.cars, ...CITY.jagd, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
     const sch = (o, y, a, b, z) => cityPart('glas', m4.mul(m4.mul(m4.tr(o.x, y, o.z), m4.ry(o.yaw)), m4.mul(m4.tr((a + b) / 2, 0.75, z), m4.sc(b - a, 2.1, 0.4))));
     for (const k in CITY.rooms) { const o = CITY.rooms[k]; if (d(o, 60) && seen(o.x, CITY.G + 2, o.z, 7)) sch(o, o.y, ROOMK[k].w[0], ROOMK[k].w[1], -0.16); } for (const b of CITY.einb) if (FENSTER[b.k] && d(b, 60) && seen(b.x, CITY.G + 2, b.z, 7)) sch(b, CITY.G, ...FENSTER[b.k], -0.2);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
@@ -4206,7 +4315,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
-      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const M = m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
+      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
       }
@@ -4229,12 +4339,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         for (const sx of [-1, 1]) for (const z of [-4.5, 3.25]) { const d = sx === (w < 0 ? -1 : 1) ? q.door : 0; for (const o of [0, 1]) cityPart('zug_tuer', m4.mul(M, m4.tr(sx * (1.33 + d * 0.1), 1, z + o * 0.625 + (o ? 1 : -1) * d * 0.6))); }
       }
     }
-    { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; alltag.draw(Q); basis.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
+    { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
+      alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
     if (betrieb.ball && !betrieb.ball.weg && CITY.corn) { const b = betrieb.ball; b.r = (b.r || 0) + dt0 * 5; cityPart('ball', m4.mul(m4.tr(b.x, CITY.G + b.y, b.z), m4.rx(b.r))); }
-    for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog) drawDog(p.dog); }
+    for (const p of CITY.peds) { if (p.hid) continue; drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
     for (const w of CITY.walk) { w.v = w.wait || w.stay ? 0 : w.sp; w.ph = (w.ph || 0) + w.v * 4.2 * (R.dt || 0.016); drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
     if (S.story.box && CITY.shopT) {   // die Box steht sichtbar im Schaufenster des Ladens
       const s = CITY.shopT; cityPart('p_box', m4.mul(m4.mul(m4.tr(s.x, CITY.G + 0.02, s.z), m4.ry(s.yaw)), m4.mul(m4.mul(m4.tr(3.0, 1.5, -5.1), m4.ry(0.35)), m4.sc(1.6, 1.6, 1.6))), TINT0);
@@ -4264,7 +4375,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { baustelle, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

@@ -35,3 +35,27 @@
 - `js/erzbaustelle.js`: Kran (kran_mast/arm/katze/seil/haken), Haus rohbau_0…9, Stand in `S.bau`; echter Schatten über shadowPass.
 - Greiftrupp `greif` in erzsturz.js (`pruegel`, `umstell`, Staubwolke G.wolke), nur in der Diktatur-Phase; nicht im Update-Text.
 - Gangbild in drawPerson: Standbein bleibt am Boden (dy aus Beinwinkeln), weiches Tempo p.vs, Oberkörperdrehung `dreh`. Prüfwerkzeug: test/pose.py (nicht im Repo).
+
+## 5.4 (22.12.2026, 12:02)
+- Bug aus 5.3: `p.lat` fehlte bei Passanten → NaN in der Kopfdrehung → kein Kopf. Neue Felder in drawPerson immer auch bei `makePed`, `newLook`-Figuren und CITY.walk prüfen (test/nan.py).
+- `alltag.bewegung(dt)`: p.vm/p.phv/p.yv aus der sichtbaren Bewegung; drawPerson benutzt nur diese. `trennen` schiebt Gehende nur seitlich.
+- Trupps: `aufSpur` (fester Abstand auf der Spur des Anführers).
+- Gespräche: js/erzgespraech.js (Texte), `rede`/`redeSim`/`thema` in erzstadt.js, Haltungen talkfrag/talkruf/hoert/lacht/winkt, p.rd = Rolle im Gespräch.
+- Aufstehen/Hinsetzen: A.sitz und p.sz in drawPerson. Besucher: `visHol` holt jemanden sofort an die Theke.
+
+### 5.4, zweite Runde (12:24–12:45)
+- Hände: drawPerson rechnet Griffpunkte `g1/g2` (Oberkörper-Koordinaten) per Kosinussatz in Schulter, Ellbogen und Armdrehung um (`greif`). Gegenstände hängen an `HA2` (Arm-Koordinaten der Hand) oder `auf(seite, nick)` (aufrecht in der Hand). Neue Gegenstände immer so anbinden, nie an `A2` direkt.
+- Neue Haltungen: streck, kratz, schuh, gaehn, wippt (`geste` in erzstadt.js, `idle` in erzbetrieb.js), liegestuetz, kniebeuge, schaufel.
+- Hund in Teilen (hund_k/kopf/bein/rute, `g.si` = sitzt), Leine endet an `p.hand`. Autofederung `c.KM` (Glas nutzt dieselbe Matrix). Brunnen `CITY.brunnen`. Panzer-Übung `granaten` in erzbasis.js.
+- Überschneidungen: `wald()` prüft Bäume, `dinge` in `trennen` lässt Leute um Laternen/Ampeln ausweichen.
+- Rock: `rock54()` = Vorderbahn p_rock_v, Rückenbahn p_rock_h, Unterrock p_rock (weit weg nur dieser); Winkel p.rv/p.rh folgen den Beinen.
+
+## 5.5 Tierwelt (22.12.2026, 12:54)
+- `js/erztiere.js` (`createTiere`): Weiden (`feld`, k = kuh/schaf/pferd; Handy ohne Pferde), Rehe auf der Lichtung `rotte`, Bauern/Gäste als betrieb-Akteure (role bauer/besuch), Katzen/Ratten auf dem Rasenstreifen (`ort`, `stadtFrei`), Falter an `blumen`. `schreck(x,z,r)` kommt aus cityAlarm.
+- Modelle: `tiere55()` in city_voxel.py; je Tier _k/_h/_b/_s und _f (alles in einem, für die Ferne). Maße in `ART` müssen dazu passen.
+- Neue Haltungen: putzt, lockt, hockt, giesst; Gegenstände p.eimer, p.buerste. Sprechblasenhöhe `p.bh`.
+
+### Realitäts-Check (22.12., 17:33) – gehört zu 5.6
+- Geprüft gegen Deutschland (1 Block ≈ 0,85 m): Rechtsverkehr, Lenkrad links, Geschosshöhe, Laternen, Bänke, Zäune, Kennzeichen, H-Schild, Warnbaken passten.
+- Geändert: Furt statt Zebra an Ampeln, Fußgängerampeln (`CITY.fgl`, Modelle fg_kopf/fg_ampel), Rot-Gelb, Schild 350 (`schild_fgu`) am Zebrastreifen, Taxi elfenbein ohne Schachbrett, Gardinen statt dauernd leuchtender Fenster, Kalb ohne Hörner/Euter, nur Kitze gepunktet, Rehe weiter draußen, Ratten eher nachts.
+- Bewusst nicht echt: Mine mitten in der Stadt, Herbstbäume neben Blumen und Schmetterlingen, zu kleine Windräder, langsame Autos (18–27 km/h).

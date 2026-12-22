@@ -20,7 +20,7 @@ export function createBaustelle(X) {   // X: { CITY, R, S, MOBILE, betrieb, say,
     const m = at('kran_mast', 5.5, Z.front + 9.6); B.mast = [Math.round(m[0] * 4) / 4, Math.round(m[1] * 4) / 4]; B.lager = at('bau_lager', 6.4, Z.front + 3.4);
     B.mix = at('mischer', 6.6, Z.front + 0.4); at('dixi', 7.1, Z.front + 6.4, -Math.PI / 2);
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) at(i ? 'bauzaun' : 'bauzaun_s', s * (3.4 + i * 3.1), Z.walk + 0.55);
-    const vt = Z.walk + 0.55, ht = Z.front + 11.2, n = Math.floor((ht - vt) / 3.1); for (const s of [-1, 1]) for (let i = 0; i < n; i++) at('bauzaun', s * 8, vt + 1.6 + i * 3.1, Math.PI / 2 * s);
+    const vt = Z.walk + 0.55, ht = Z.front + 11.2, n = Math.ceil((ht - vt) / 3.1); for (const s of [-1, 1]) for (let i = 0; i < n; i++) at('bauzaun', s * 8, vt + 1.6 + i * 3.1, Math.PI / 2 * s);
     if (!MOBILE) for (let i = 0; i < 5; i++) at('bauzaun', -6.2 + i * 3.1, vt + n * 3.1 + 0.05, Math.PI);
     for (const s of [-1, 1]) { at('bake', s * 1.5, Z.walk + 0.1); at('kegel', s * 2.4, Z.walk - 0.15); }
   }
@@ -42,6 +42,9 @@ export function createBaustelle(X) {   // X: { CITY, R, S, MOBILE, betrieb, say,
         p.carry = Math.random() < 0.35 ? 'p_box' : null; yield* hin(-4.8 + (i + rnd(0.05, 0.95)) * 9.6 / ar, 0.62); p.carry = null;
         p.pose = Math.random() < 0.7 ? 'hammer' : 'griff2'; if (Math.random() < 0.16) X.say(p, pick(T.bau), 0, 2.8); yield* W.wait(p, rnd(4, 9), B.yaw + Math.PI); p.pose = null; yield* W.wait(p, rnd(0.4, 1.2));
       }
+    });
+    if (!MOBILE) W.actor({ ...helm, role: 'bau', plat: true, sp: 1.1 }, function* (p) {   // schaufelt Sand in den Mischer
+      p.gy = 0.04; const [x, z] = P(7.0, 0.35), [mx, mz] = P(8.1, -0.4), a = Math.atan2(mx - x, mz - z); for (;;) { p.x = x; p.z = z; p.hid = nacht() || Q().st > 8; p.schaufel = true; p.pose = 'schaufel'; yield* W.wait(p, rnd(9, 16), a); p.pose = pick(['streck', 'gaehn', 'kratz']); p.schaufel = false; yield* W.wait(p, 2.2, a); }
     });
     W.actor({ ...helm, hat: 'p_helm', role: 'bau', plat: true, sp: 1.2 }, function* (p) {   // Einweiser: winkt, solange etwas am Haken hängt
       p.gy = 0.04; [p.x, p.z] = P(5.9, 1.4); p.hid = false; for (;;) { const dt = yield; p.v = 0; if (nacht() || Q().st > 8) { p.hid = true; continue; } p.hid = false; const h = haken(), a = Math.atan2(h[0] - p.x, h[2] - p.z); W.turn(p, a, dt, 3); p.tilt = -0.35; const an = K.last && K.ph !== 'dreh'; p.pose = an ? 'fist' : K.ph === 'dreh' ? 'point' : null; if (an && Math.random() < dt * 0.06) X.say(p, pick(T.hoch), 0, 2.6); }

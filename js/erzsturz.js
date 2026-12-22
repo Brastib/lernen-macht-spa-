@@ -210,6 +210,9 @@ export function createSturz(X) {
   // ---------- Patrouillen ----------
   const spruch = (art) => (art === 'bau' ? pick(T.bauruf) : pick(Q().dikt > 1 ? T.mega : T.mega.slice(1)));
   const nacht = () => X.DS().night > 0.35;
+  function aufSpur(G, ab) {   // Punkt auf der Spur des Anführers, ab Blöcke hinter ihm: [x, z, Richtung]
+    const c = G.m[0], S0 = G.spur; let x = c.x, z = c.z, a = G.ri === undefined ? c.yaw : G.ri, r = ab; for (let i = S0.length - 1; i >= 0; i--) { const q = S0[i], d = Math.hypot(q[0] - x, q[1] - z); if (d < 1e-4) continue; a = Math.atan2(x - q[0], z - q[1]); if (d >= r) return [x + (q[0] - x) * r / d, z + (q[1] - z) * r / d, a]; r -= d; x = q[0]; z = q[1]; } return [x - Math.sin(a) * r, z - Math.cos(a) * r, a];
+  }
   function trupp(art, n, o, i) {
     const W = W0(), G = { art, o, m: [], ziel: null, spur: [] }; trupps.push(G);
     const schritt = function* (p, d) {   // ein Stück auf dem Gehweg; an der Straße warten, bis frei ist
@@ -234,7 +237,10 @@ export function createSturz(X) {
     });
     G.m.push(chef); for (let k = 1; k < n; k++) G.m.push(W.actor({ ...TRUPP[art](), ...(art === 'fin' ? { body: 'p_torso_broad', hat: 'p_helm_fin', acc: ['p_einsatz'], waffe: 'w_stempel' } : {}), role: 'trupp', trupp: G, sp: 1.3, schild: art === 'bau' && k % 2 === 0 }, function* (p) {   // läuft in der Spur des Anführers
       while (chef.hid) yield; p.x = chef.x; p.z = chef.z; p.hid = false;
-      p.uT = 0; for (;;) { const dt = yield; if (G.jagd && !G.jagd.weg) { umstell(p, G, k, n, dt); continue; } const q = G.spur[Math.max(0, G.spur.length - 1 - k * 5)] || [chef.x, chef.z], a = (k % 2 ? 1 : -1) * 0.42, gx = q[0] + Math.cos(q[2] || 0) * a, gz = q[1] - Math.sin(q[2] || 0) * a, dx = gx - p.x, dz = gz - p.z, d = Math.hypot(dx, dz), v = d < 0.12 ? 0 : Math.min(4.6, d * 2.4); p.v = v; if (v) { p.x += dx / d * Math.min(d, v * dt); p.z += dz / d * Math.min(d, v * dt); } W.turn(p, v > 0.25 ? Math.atan2(dx, dz) : chef.yaw + (k % 2 ? 0.7 : -0.7), dt, 6); p.pose = p.waffe ? 'waffe' : v < 0.1 && chef.v < 0.1 ? 'wache' : null; p.look = v < 0.1 ? Math.sin(p.t * 0.9 + k) * 0.7 : 0; }
+      p.uT = 0; for (;;) { const dt = yield; if (G.jagd && !G.jagd.weg) { umstell(p, G, k, n, dt); continue; } {   // Platz in der Reihe: fester Abstand hinter dem Anführer, abwechselnd links und rechts – kein Gezappel, kein Kreiseln
+          const [zx, zz, za] = aufSpur(G, 0.75 + Math.ceil(k / 2) * 1.15), a = (k % 2 ? 1 : -1) * 0.56, gx = zx + Math.cos(za) * a, gz = zz - Math.sin(za) * a, dx = gx - p.x, dz = gz - p.z, d = Math.hypot(dx, dz); p.steht = d < 0.1 || (p.steht && d < 0.45 && chef.v < 0.1);
+          const v = p.steht ? 0 : Math.min(4.2, d * 2.6 + chef.v * 0.35); p.v += (v - p.v) * Math.min(1, dt * 8); if (v) { const st = Math.min(d, p.v * dt); p.x += dx / d * st; p.z += dz / d * st; } W.turn(p, v > 0.3 && d > 0.25 ? Math.atan2(dx, dz) : chef.v > 0.1 ? za : p.rd ? p.yaw : za + (k % 2 ? 0.55 : -0.55), dt, 5); }
+        const v = p.v; p.pose = p.waffe ? 'waffe' : v < 0.1 && chef.v < 0.1 ? 'wache' : null; p.look = v < 0.1 ? Math.sin(p.t * 0.9 + k) * 0.7 : 0; if (p.rd && v < 0.1) { p.pose = p.waffe ? 'waffe' : p.rd.k === 'hoert' ? 'hoert' : 'talk'; const h = p.rd.g.a === p ? p.rd.g.b : p.rd.g.a; p.look = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(Math.atan2(h.x - p.x, h.z - p.z) - p.yaw), Math.cos(Math.atan2(h.x - p.x, h.z - p.z) - p.yaw)))); } }
     }));
   }
   // 5.2: Das Amt greift durch. Schubsen, packen, abführen – grob und unheimlich, aber ohne Blut. Danach rappelt sich jeder wieder auf.
@@ -264,7 +270,7 @@ export function createSturz(X) {
     for (const e of CITY.peds) if (e !== q && ansprech(e) && Math.hypot(e.x - q.x, e.z - q.z) < 11) echo.push({ t: rnd(0.1, 0.8), q: e, k: pick(e.temp === 1 ? ['film', 'stare'] : ['kauert', 'run', 'haende', 'run']), at: p, txt: Math.random() < 0.4 ? pick(T.angst) : null });
     J.schlag = true; stat.pruegel = (stat.pruegel || 0) + 1; q.fest = { pose: 'kauert', t: 0 }; G.wolke = { x: q.x, z: q.z, t: 0, d: 3.2 }; t = 0; let s = 0; while (t < 3.2) { const dt = yield; t += dt; umstell(p, G, 0, n, dt); if ((s -= dt) < 0) { s = rnd(0.16, 0.34); if (nah()) X.sTone(rnd(70, 130), 0.07, 'square', 0.03, 0, 50); } }
     J.schlag = false; q.fest = { pose: 'liegt', t: 0, sterne: true }; t = 0; while (t < 2.6) { const dt = yield; t += dt; umstell(p, G, 0, n, dt); if (t > 0.6 && !J.sag) { J.sag = true; say(p, pick(T.fertigG), 2, 2.8); } }
-    J.weg = true; G.jagd = null; G.spur = []; for (const m of G.m) { m.pose = null; m.da = false; } q.fest = null; q.opfer = false; q.lcd = R.time + 20; yield* W0().wait(p, 0.4); X.life.react(q, 'kopf', 3.5, p); return true;
+    J.weg = true; G.jagd = null; for (const m of G.m) { m.pose = null; m.da = false; } q.fest = null; q.opfer = false; q.lcd = R.time + 20; yield* W0().wait(p, 0.4); X.life.react(q, 'kopf', 3.5, p); return true;
   }
   function opferSim(dt) {
     for (const q of CITY.peds) { const f = q.fest; if (!f) continue; f.t += dt; if (!f.geh && f.t > (f.an ? 150 : 14)) { q.fest = null; q.opfer = false; continue; }   // Sicherung: niemand bleibt hängen
@@ -282,7 +288,8 @@ export function createSturz(X) {
       for (let i = 0; i < 6; i++) { const u = (R.time * 0.9 + i / 6) % 1, a = i * 1.05 + Math.floor(R.time * 0.9 + i / 6) * 1.7, r = 0.7 + u * 1.5, g = 0.24 * k * (1 - u * 0.5); if (i % 2) box(w.x + Math.cos(a) * r, y0 + 0.5 + Math.sin(u * 3.1) * 0.9, w.z + Math.sin(a) * r, g, g, g * 0.5, 1, 0.84, 0.2, 1, R.time * 5 + i); else box(w.x + Math.cos(a) * r, y0 + 0.5 + Math.sin(u * 3.1) * 0.8, w.z + Math.sin(a) * r, g * 1.3, g * 0.2, g, 0.98, 0.97, 0.9, 0.2, R.time * 4 + i); } }
     if (spion && CITY.loch) for (const [a, b] of CITY.loch) if (Math.hypot(spion.x - a, spion.z - b) < 0.5 && spion.pose === 'klettern' && spion.gy < 0.3) { cityPart('deckel', m4.tr(a + 0.85, CITY.G + 0.02, b + 0.2)); box(a, CITY.G + 0.012, b, 0.8, 0.02, 0.8, 0.05, 0.05, 0.06, 0); }
   }
-  const truppSim = (dt) => { const n = nacht(); for (const G of trupps) { if (G.wolke) G.wolke.t += dt; const c = G.m[0]; if (c.ruft > 0 && (c.ruft -= dt) <= 0 && c.pose === 'mega') c.pose = null; const l = G.spur[G.spur.length - 1]; if (!l || Math.hypot(l[0] - c.x, l[1] - c.z) > 0.3) { G.spur.push([c.x, c.z, c.yaw]); if (G.spur.length > 40) G.spur.shift(); } G.m.forEach((p, i) => { p.lampe = n && !p.waffe && !p.knueppel && (!p.megafon || !p.pose) && !p.schild && (i > 0 || !p.megafon); }); } };
+  const truppSim = (dt) => { const n = nacht(); for (const G of trupps) { if (G.wolke) G.wolke.t += dt; const c = G.m[0]; if (c.ruft > 0 && (c.ruft -= dt) <= 0 && c.pose === 'mega') c.pose = null; const l = G.spur[G.spur.length - 1]; if (!l || Math.hypot(l[0] - c.x, l[1] - c.z) > 0.3) { G.spur.push([c.x, c.z, c.yaw]); if (G.spur.length > 40) G.spur.shift(); G.ri = c.yaw; } if (!G.jagd && c.v < 0.05 && (G.rT = (G.rT === undefined ? rnd(2, 8) : G.rT) - dt) <= 0) { G.rT = rnd(14, 30); if (G.m.length > 2 && G.m.slice(1, 3).every((p) => p.v < 0.1 && !p.rd)) X.life.rede(G.m[1], G.m[2], pick(X.life.texte().truppe), { gut: () => !G.jagd }); }
+    G.m.forEach((p, i) => { p.lampe = n && !p.waffe && !p.knueppel && (!p.megafon || !p.pose) && !p.schild && (i > 0 || !p.megafon); }); } };
 
   // ---------- Mister X, der Spion ----------
   const amts = () => { const o = CITY.off && CITY.off.fin; return o ? o.pts[o.pts.length - 1] : [0, 0]; };

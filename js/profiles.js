@@ -8,6 +8,7 @@
 // Gäste ({ guest: true, id: null }) und der Computer werden nie gespeichert.
 import { h, icon, sheet, toast, confirmSheet } from './ui.js';
 import { M } from './gamelang.js';
+import { isJoel, openJoel } from './joel.js';
 
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -175,7 +176,7 @@ export function editProfile(p = null) {
       const bad = nameProblem(name, p && p.id);
       if (bad) { toast(bad); input.focus(); return; }
       const r = saveProfile({ ...(p || {}), name, color: cur.color, av: cur.av });
-      if (r) close(r);
+      if (r) { close(r); if (isJoel(r.name) && !(p && isJoel(p.name))) openJoel(); }   // „Jöhl“ landet direkt in seinem Modus
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     body.append(prev, h('p.glabel', { text: 'Name' }), input, h('p.glabel', { text: M('Farbe') }), sw, h('p.glabel', { text: M('Bild') }), avs,

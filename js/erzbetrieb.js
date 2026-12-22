@@ -37,12 +37,13 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     while (d > 0.3) { const k = Math.min(1.2, d); s += k * dir; d -= k; const [x, z, tx, tz] = ringPos(o, s), gx = x + tz * p.lat * dir * 0.6, gz = z - tx * p.lat * dir * 0.6; if (CITY.net.road(gx, gz) && !CITY.net.road(p.x, p.z)) { let t = 0; while (!CITY.net.mayWalk(gx, gz) && t < 40) { const dt = yield; t += dt; p.v = 0; turn(p, Math.atan2(gx - p.x, gz - p.z), dt); p.look = Math.sin(p.t * 1.7) * 0.7; } p.look = 0; } yield* go(p, gx, gz, CITY.net.road(gx, gz) ? Math.max(sp || p.sp, 2) : sp, d > 0.3); } p.v = 0;   // 5.2: am Zebrastreifen warten, statt vor den Bus zu laufen
   }
   function* sit(p, s) { p.pose = 'sit'; p.sub = pick([null, 'tel2', 'lesen', null]); yield* wait(p, s); p.sub = null; p.pose = null; yield* wait(p, 0.9); }
+  const GESTE = ['uhr', 'streck', 'kratz', 'schuh', 'gaehn', 'wippt'];
   function idle(p, dt) {   // Zeitvertreib beim Warten: umsehen, Uhr, Handy, trinken – mit Pausen dazwischen
     p.idT = (p.idT === undefined ? rnd(1, 6) : p.idT) - dt;
-    if (p.idT <= 0) { if (p.sub || p.pose === 'uhr') { p.sub = null; p.pose = null; p.idT = rnd(3, 9); } else { const k = pick(['uhr', 'tel', 'tel2', 'trinken', 'um']); if (k === 'uhr') p.pose = 'uhr'; else p.sub = k; p.idT = k === 'uhr' ? 1.9 : rnd(4, 9); } }
+    if (p.idT <= 0) { if (p.sub || GESTE.includes(p.pose)) { p.sub = null; p.pose = null; p.idT = rnd(3, 9); } else { const k = pick(['uhr', 'tel', 'tel2', 'trinken', 'um', 'streck', 'kratz', 'schuh', 'wippt', X.spaet() ? 'gaehn' : 'um']); if (GESTE.includes(k)) p.pose = k; else p.sub = k; p.idT = k === 'schuh' ? 3.4 : GESTE.includes(k) ? 2.1 : rnd(4, 9); } }
     p.look += ((p.sub === 'um' || !p.sub ? Math.sin(p.t * 0.7 + p.lat * 9) * (p.sub === 'um' ? 0.9 : 0.3) : 0) - p.look) * Math.min(1, dt * 4);
   }
-  const calm = (p) => { p.sub = null; if (p.pose === 'uhr') p.pose = null; p.look = 0; };
+  const calm = (p) => { p.sub = null; if (GESTE.includes(p.pose)) p.pose = null; p.look = 0; };
   function* local(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, a = Math.atan2(lx - x0, lz - z0); let t = 0; v.ry = a; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 1.1; } p.v = 0; }
   function* steig(p, lx, lz, y, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, y0 = v.y; let t = 0; v.ry = Math.atan2(lx - x0, lz - z0); while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; v.y = y0 + (y - y0) * cl(k * 1.8); p.v = 1.5; } p.v = 0; }
   function* local2(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz; let t = 0; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 0.7; } p.v = 0; }   // seitlich in die Sitzreihe, ohne sich zu drehen
@@ -195,7 +196,8 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function postHook(c, dt) {
     const v = c.post; v.cd -= dt; if (c.T) return 99;
     if (v.e !== c.e) { v.e = c.e; v.t = null; if (v.cd <= 0 && CITY.drops.length) { const l = CITY.drops.filter((q) => q.e === c.e && q.d > c.d + 9 && !CITY.stops.some((s) => s.e === c.e && Math.abs(s.d - q.d) < 11)); if (l.length) v.t = pick(l); } }
-    if (!v.t) { c.geparkt = false; return 99; } const d = v.t.d - c.d; if (d < 9) c.geparkt = true; c.sperr = !!(v.p && v.p.lade && !v.p.dead); if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
+    if (!v.t) { c.geparkt = false; return 99; } const d = v.t.d - c.d; if (!c.geparkt && d < 14 && d > 0.5) { const q = c.e.cars.find((q) => q !== c && q.geparkt && q.d > c.d && q.d < v.t.d + q.hl + c.hl + 1); if (q) return Math.max(0, q.d - q.hl - c.hl - 1.4 - c.d); }   // Platz besetzt: dahinter warten, nicht hineinfahren
+    if (d < 9) c.geparkt = true; c.sperr = !!(v.p && v.p.lade && !v.p.dead); if (d > 0.12 || c.v > 0.25) return Math.max(0, d);
     if (!v.busy) { v.busy = true; c.hl0 = c.hl0 || c.hl; c.hl = c.hl0 + 1.6; const t = v.t, look = post(), L = c.hl0, tz = L - 1.05, W2 = CITY.idx[c.k].b[3] + 0.55; v.p = actor({ ...look, hat: 'p_muetze_post', hair: null, role: 'bote', sp: 1.9, lade: true }, function* (p) {
       const at = (x, z) => world(c, x, z), door = function* (k, z, s = 0.6) { const a = v[k] || 0; let q = 0; while (q < s) { q += yield; v[k] = a + (z - a) * Math.min(1, q / s); } };
       p.hid = true; [p.x, p.z] = at(0.5, tz); yield* wait(p, 0.4); yield* door('tv', 1); v.out = true; p.hid = false; p.yaw = c.yaw + Math.PI / 2; p.gy = 0.5; yield* path(p, [at(W2 + 0.15, tz)], 1.2);   // aussteigen
