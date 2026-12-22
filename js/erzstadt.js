@@ -227,6 +227,10 @@ export function createLife(X) {
     if (p.dog) { const g = p.dog; g.sn += ((p.sn > 0 ? 1 : 0) - g.sn) * Math.min(1, dt * 5); const bx = p.x - Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.75, bz = p.z - Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.75, dx = bx - g.x, dz = bz - g.z, d = Math.hypot(dx, dz); g.v = Math.min(4, d * 2.2); if (d > 0.08) { g.x += dx * Math.min(1, dt * 2.2); g.z += dz * Math.min(1, dt * 2.2); g.yaw += angTo(g.yaw, d > 0.4 ? Math.atan2(dx, dz) : p.yaw) * Math.min(1, dt * 7); } g.ph += g.v * dt * 5; g.hop = Math.max(0, g.hop - dt * 1.6); if (p.hid) { g.x = p.x; g.z = p.z; } }
   }
 
+  function heim(p, dur) {   // Ausgangssperre: nach Hause gehen und dort bleiben
+    if (!p.home || p.home.by || p.st !== 'ring' || p.o !== OUT || p.re || p.chat || p.hid || p.role === 'jog') return false; if (p.poi) { p.poi.by = null; p.poi = null; }
+    p.goal = { k: 'home', s: p.home.s, pts: p.home.pts, yaw: p.home.yaw, dur: Math.max(10, dur) }; turn(p); p.sub = null; return true;
+  }
   function sim(dt, acts = []) {
     stepRoads(CITY.net, CITY.cars, [...CITY.peds, ...CITY.walk, ...acts], dt);
     for (const b of R.bombs) if (!b.seen && !b.sub && b.type !== 'shard' && b.type !== 'mini') { b.seen = 1; if (b.y > CITY.G + 5) incoming(b); }
@@ -234,7 +238,7 @@ export function createLife(X) {
     drawBubs(dt);
   }
   const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
-  return { cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
+  return { heim, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; } };
 }
 
 // ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------

@@ -1171,11 +1171,112 @@ def zubehoer():
   v = V(.25, -.5, 0, -2, .5, 1.25, 2); v.box(-.25, 0, -2, .25, 1, 2, '4b8a38'); v.speck('4b8a38', .3, '5a9a42', '3f7a30'); put('hecke', v)
 zubehoer()
 
+# ---------- 5.0: Operation Steuersturz ----------
+DOLLAR = ('0011100', '0101010', '1001001', '1001000', '0111110', '0001001', '1001001', '0101010', '0011100', '0001000')
+def dollar(v, cx, cy, z, c, u, k=1):   # Dollarzeichen aus Pixeln, k = Pixelgröße in Würfeln
+  for j, row in enumerate(DOLLAR):
+    for i, b in enumerate(row):
+      if b == '1':
+        for p in range(k):
+          for q in range(k): v.px(round(cx / u) + (i - 3) * k + p, round(cy / u) + (4 - j) * k + q, round(z / u), c)
+def steuersturz():
+  U = 1 / 16; GR, GR2, GO = '1f5a3c', '184630', 'ffd25a'
+  # Fahrzeuge
+  v, b, belt, l = auto('car_x', 72, 'sport', 19, 15, '17191f'); b(-15, belt - 1, -l + 4, -14, belt, l - 4, '3a3f4a'); b(14, belt - 1, -l + 4, 15, belt, l - 4, '3a3f4a')
+  b(-2, belt, l - 17, 2, belt + 1, l - 1, '2a2d36'); b(-13, belt + 3, -l, 13, belt + 4, -l + 5, '101217'); b(-11, belt, -l + 1, -9, belt + 3, -l + 3, '101217'); b(9, belt, -l + 1, 11, belt + 3, -l + 3, '101217'); b(-8, 4, l, 8, 6, l + 1, 'c9ced4'); put('car_x', v)
+  v, b, belt, l = auto('car_fin', 78, 'limo', 24, 15, GR)
+  for sx in (-15, 14):   # goldener Streifen und Dollarzeichen auf den Türen
+    b(sx, belt - 2, -l + 3, sx + 1, belt - 1, l - 4, GO)
+    for j, row in enumerate(DOLLAR):
+      for i, q in enumerate(row):
+        if q == '1' and 4 <= belt - 3 - j: v.px(sx, belt - 3 - j, 4 + (i if sx > 0 else 6 - i) - 3, 'fff0b0')
+  b(-7, 24, 0, 7, 25, 5, '20242a'); b(-7, 25, 0, -1, 27, 5, 'l:ffb52e'); b(1, 25, 0, 7, 27, 5, 'l:ffb52e'); b(-3, 24, -10, 3, 27, -5, 'c9ced4'); b(-4, 24, -5, 4, 28, -4, 'e8ecef'); put('car_fin', v)
+  v, b, belt, l = auto('car_swat', 92, 'van', 36, 17, '262b35')
+  for sx in (-17, 16):
+    for z in range(-l + 3, l - 10): b(sx, belt - 6, z, sx + 1, belt - 3, z + 1, 'ff8a1e' if (z // 4) % 2 else '20242a')
+    z = -l + 5 if sx < 0 else -l + 5 + 35
+    for ch in 'BAUAMT':
+      for j, row in enumerate(FONT[ch].split()):
+        for i, q in enumerate(row):
+          if q == '1': b(sx, belt + 13 - j, z + (i if sx < 0 else -i), sx + 1, belt + 14 - j, z + (i if sx < 0 else -i) + 1, 'ffffff')
+      z += 6 if sx < 0 else -6
+  b(-10, 39, l - 28, 10, 40, l - 22, '20242a'); b(-10, 40, l - 28, -2, 43, l - 22, 'l:ffb52e'); b(2, 40, l - 28, 10, 43, l - 22, 'l:ffb52e'); b(-15, 4, l, 15, 10, l + 2, '8d949c'); [b(x, 10, l, x + 1, 14, l + 1, '8d949c') for x in (-12, -4, 3, 11)]; put('car_swat', v)
+  def P(name, x0, y0, z0, x1, y1, z1, f):
+    v = V(U, (x0 - 1) * U, (y0 - 1) * U, (z0 - 1) * U, (x1 + 1) * U, (y1 + 1) * U, (z1 + 1) * U); f(lambda a, b, c, d, e, g, col: v.box(a * U, b * U, c * U, d * U, e * U, g * U, col)); put(name, v, bottom=True)
+  # Ausrüstung
+  P('p_helm_swat', -6, 0, -6, 6, 13, 7, lambda b: [b(-5, 6, -5, 5, 12, 5, '2a2f39'), b(-5, 1, -5, 5, 6, -2, '2a2f39'), b(-6, 2, -4, -5, 8, 3, '20242c'), b(5, 2, -4, 6, 8, 3, '20242c'), b(-5, 9, -5, 5, 10, 5, 'ff8a1e'), b(-4, 12, -4, 4, 13, 3, '353b47'), b(-5, 2, 5, 5, 7, 6, '4f7f9c'), b(-4, 5, 5, 0, 6, 6, 'a9d3ea'), b(-5, 7, 5, 5, 8, 6, '20242c')])
+  P('p_swat', -6, 0, -4, 6, 12, 5, lambda b: [b(-5, 0, -3, 5, 11, 3, '2a2f39'), b(-6, 9, -2, -5, 12, 2, '353b47'), b(5, 9, -2, 6, 12, 2, '353b47'), b(-4, 1, 3, -1, 4, 4, '20242c'), b(1, 1, 3, 4, 4, 4, '20242c'), b(-4, 7, 3, 4, 9, 4, 'f4f7f2'), b(-3, 7, 3, -2, 8, 4, '2a2f39'), b(0, 7, 3, 1, 8, 4, '2a2f39'), b(2, 7, 3, 3, 8, 4, '2a2f39'), b(-5, 5, -4, 5, 9, -3, 'ff8a1e'), b(-4, 6, -4, 4, 8, -3, 'f4f7f2'), b(-5, -1, -3, 5, 1, 3, '101319')])
+  P('p_schild', -7, -10, 0, 7, 12, 2, lambda b: [b(-6, -9, 0, 6, 11, 1, '39414f'), b(-6, -9, 1, 6, -8, 2, 'ff8a1e'), b(-6, 10, 1, 6, 11, 2, 'ff8a1e'), b(-4, 4, 0, 4, 8, 1, '7fb0c8'), b(-4, -4, 1, 4, 1, 2, 'f4f7f2'), b(-3, -3, 1, 3, 0, 2, 'd8443a'), b(-2, -2, 1, 2, -1, 2, 'f4f7f2')])
+  P('p_megafon', -4, -22, -4, 5, -8, 4, lambda b: [b(-1, -12, -1, 2, -8, 1, '30343c'), b(-1, -15, -1, 2, -12, 2, 'f4f1ea'), b(-2, -18, -2, 3, -15, 3, 'f4f1ea'), b(-3, -20, -3, 4, -18, 4, 'e8e2d2'), b(-4, -21, -4, 5, -20, 5, 'd8443a'), b(-2, -21, -2, 3, -20, 3, '30343c')])
+  P('p_lampe', -1, -17, -1, 2, -8, 2, lambda b: [b(-1, -14, -1, 1, -8, 1, '2a2d34'), b(-2, -16, -2, 2, -14, 2, '3a3f48'), b(-1, -17, -1, 1, -16, 1, 'l:fff3c4')])
+  P('p_fernglas', -4, 2, 4, 4, 6, 10, lambda b: [b(-4, 2, 4, -1, 6, 8, '20242a'), b(1, 2, 4, 4, 6, 8, '20242a'), b(-4, 1, 8, 0, 6, 10, '30343c'), b(0, 1, 8, 4, 6, 10, '2a2e36'), b(-3, 2, 10, -1, 5, 11, '6fb6dc'), b(1, 2, 10, 3, 5, 11, '6fb6dc'), b(-1, 3, 5, 1, 5, 7, 'c79a3e')])
+  P('p_sonne', -5, 3, -1, 5, 6, 5, lambda b: [b(-4, 3, 4, -1, 5, 5, '101217'), b(1, 3, 4, 4, 5, 5, '101217'), b(-4, 5, 4, 4, 6, 5, '101217'), b(-5, 5, -1, -4, 6, 4, '101217'), b(4, 5, -1, 5, 6, 4, '101217')])
+  P('p_anzug_fin', -5, 0, -2, 5, 11, 3, lambda b: [b(-5, 0, -2, 5, 11, 2, '3c4a44'), b(-2, 5, 1, 2, 11, 2, 'f4f4f2'), b(-1, 4, 2, 1, 10, 3, GO), b(-3, 6, 2, -2, 11, 3, '2c3833'), b(2, 6, 2, 3, 11, 3, '2c3833'), b(3, 7, 2, 5, 9, 3, GR), b(3, 8, 2, 4, 9, 3, GO), b(-5, 0, -2, 5, 1, 2, '20262a')])
+  P('p_muetze_fin', -6, 5, -6, 6, 12, 8, lambda b: [b(-5, 6, -5, 5, 9, 5, GR2), b(-6, 9, -6, 6, 11, 6, GR), b(-5, 11, -5, 5, 12, 4, GR), b(-5, 6, 5, 5, 7, 8, '14161b'), b(-5, 7, -5, 5, 8, 6, GO), b(-1, 8, 6, 1, 11, 7, 'fff0b0'), b(-5, 4, -5, 5, 6, -4, 't4')])
+  P('p_muetze_pol', -6, 5, -6, 6, 12, 8, lambda b: [b(-5, 6, -5, 5, 9, 5, '1c3156'), b(-6, 9, -6, 6, 11, 6, '24406e'), b(-5, 11, -5, 5, 12, 4, '24406e'), b(-5, 6, 5, 5, 7, 8, '14161b'), b(-1, 8, 6, 1, 10, 7, 'e8ecef'), b(-5, 4, -5, 5, 6, -4, 't4')])
+  P('p_polizei', -6, 0, -3, 6, 12, 4, lambda b: [b(-5, 0, -3, 5, 10, 3, '24406e'), b(-4, 6, 3, 4, 8, 4, 'e8ecef'), b(-5, 5, -4, 5, 8, -3, 'e8ecef'), b(-5, -1, -3, 5, 1, 3, '14161b'), b(3, -2, 1, 5, 1, 4, '14161b')])
+  # Propaganda und Absperrungen
+  def fahne(name, w, h):
+    v = V(U, -w / 2 - .25, -h - .25, 0, w / 2 + .25, .375, .5); v.box(-w / 2 - .125, 0, .125, w / 2 + .125, .125, .25, '8d949c')
+    for sx in (-1, 1): v.box(sx * (w / 2) - .0625, 0, 0, sx * (w / 2) + .0625, .125, .25, '5b616a')
+    v.box(-w / 2, -h, .125, w / 2, 0, .1875, GR); v.box(-w / 2, -h, .125, -w / 2 + .125, 0, .25, GO); v.box(w / 2 - .125, -h, .125, w / 2, 0, .25, GO); v.box(-w / 2, -h, .125, w / 2, -h + .125, .25, GO)
+    for k in range(int(w / .25)): v.box(-w / 2 + k * .25, -h, .125, -w / 2 + k * .25 + .125, -h + .1875, .25, None)
+    dollar(v, 0, -h * .42, .1875, 'l:ffd25a', U, 3 if h > 4 else 2); put(name, v, bottom=True)
+  fahne('fahne_gross', 1.75, 5.0); fahne('fahne_klein', 1.25, 2.75)
+  for n, rows in (('plakat_a', ('STEUERN', 'SIND', 'LIEBE')), ('plakat_b', ('WIR', 'WISSEN', 'ALLES')), ('plakat_c', ('ZAHL', 'DICH', 'FREI'))):
+    v = V(U, -1.75, 0, -.375, 1.75, 3.5, .375); [v.box(x, 0, -.125, x + .125, 3.25, 0, '5b616a') for x in (-1.25, 1.125)]; v.box(-1.5, 1, -.0625, 1.5, 3.25, .0625, '2b2f36'); v.box(-1.375, 1.125, .0625, 1.375, 3.125, .125, GR if n != 'plakat_b' else 'b3261e')
+    parts = [text(t, 0, 2.6 - i * .55, .125, 'l:fff0b0', u=U) for i, t in enumerate(rows)]; dollar(v, -1.0, 1.4, .125, GO, U, 1); dollar(v, 1.0, 1.4, .125, GO, U, 1); put(n, v, *parts, bottom=True)
+  v = V(U, -1.75, 0, -.5, 1.75, 1.5, .5)
+  for x in (-1.25, 1.125): v.box(x, 0, -.375, x + .125, .125, .375, '30343c'); v.box(x, .125, -.0625, x + .125, 1, .0625, '5b616a')
+  for k in range(12): v.box(-1.5 + k * .25, .75, .0625, -1.25 + k * .25, 1, .125, 'd8443a' if k % 2 else 'f7f7f2')
+  for x in (-1.5, 1.375): v.box(x, 1, 0, x + .125, 1.1875, .125, 'l:ffb52e')
+  put('sperre', v, bottom=True)
+  v = V(U, -.625, 0, -.625, .625, .125, .625); v.fn(-.5625, 0, -.5625, .5625, .0625, .5625, lambda x, y, z: None if math.hypot(x, z) > .56 else '3a3e46' if math.hypot(x, z) > .47 or (round(x * 16) + round(z * 16)) % 4 < 1 else '5b616a'); put('deckel', v)
+  v = V(.125, -1, 0, -1, 1, 3.5, 1); v.box(-.75, 0, -.75, .75, 2.5, .75, GR); v.box(-.5, .125, -.5, .5, 2.375, .5, '2a2f36'); v.box(-.5, 1, .5, .5, 2, .75, None); v.box(.5, 1, -.375, .75, 2, .375, None); v.box(-.75, 1, -.375, -.5, 2, .375, None)
+  v.box(-.875, 2.5, -.875, .875, 2.625, .875, GO); v.box(-.75, 2.625, -.75, .75, 2.75, .75, GR2); v.box(-.625, .875, .5, .625, 1, .875, '7a5638'); v.box(-.125, 2.75, -.125, .125, 3, .125, 'l:ffb52e'); put('wachhaus', v)
+  v = V(.125, -.75, 0, -.75, .75, 6, .75); v.box(-.25, 0, -.25, .25, .25, .25, '5b616a'); v.box(-.125, .25, -.125, .125, 5.25, .125, '5b616a')
+  for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+    for k in range(3): r_ = .125 + (k // 2) * .125; q = .125 + k * .125; x0, x1 = sorted((dx * q, dx * (q + .125))) if dx else (-r_, r_); z0, z1 = sorted((dz * q, dz * (q + .125))) if dz else (-r_, r_); v.box(x0, 4.75 - r_, z0, x1, 4.75 + r_, z1, 'e8e2d2' if k < 2 else 'd8443a')
+  v.box(-.125, 5.25, -.125, .125, 5.5, .125, 'l:ff4a3a'); put('funkmast', v, bottom=True)
+  v = V(U, -.75, 0, -.75, .75, 2.5, .75); [v.box(sx * .4375 - .0625, 0, sz * .4375 - .0625, sx * .4375 + .0625, 1.5, sz * .4375 + .0625, '5b616a') for sx in (-1, 1) for sz in (-1, 1)]; v.box(-.5, 1.4375, -.5, .5, 1.5625, .5, '3a3f48'); v.box(-.4375, 1.5625, -.375, .4375, 2.25, .375, '2a2e36'); v.box(-.375, 1.625, .375, .375, 2.1875, .4375, 'l:fff6d0'); put('scheinwerfer', v, bottom=True)
+steuersturz()
+
+def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
+  Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25
+  x0, y1, z0 = P3[:, 0].min(), P3[:, 1].max(), P3[:, 2].min(); nx = int((P3[:, 0].max() - x0) / u) + 1; ny = int(y1 / u) + 1; nz = int(-z0 / u) + 1; F = np.full((nx, ny), -9.0); T_ = np.full((nx, nz), 0.0); r = lambda q, o: int(round((q - o) / u))
+  for t in range(0, len(P3), 3):
+    p = P3[t:t + 3]; n = N3[t]; a, b = p.min(0), p.max(0)
+    if n[2] > 60: s_ = F[max(0, r(a[0], x0)):r(b[0], x0), max(0, r(a[1], 0)):r(b[1], 0)]; np.maximum(s_, a[2], out=s_)
+    if n[1] > 60: s_ = T_[max(0, r(a[0], x0)):r(b[0], x0), max(0, r(a[2], z0)):max(0, r(b[2], z0))]; np.maximum(s_, a[1], out=s_)
+  best = None
+  for w, h, nm in ((1.75, 5.0, 'g'), (1.25, 2.75, 'k')):
+    for i in range(2, nx - int(w / u) - 2):
+      for j in range(int(3.75 / u), ny - int(h / u) - 2):
+        s_ = F[i:i + int(w / u), j:j + int(h / u)]; m = s_.max()
+        if s_.min() < -1.2 or m > .6: continue
+        c = abs(m) * 6 + abs(j * u - 4.5) * .5 + abs(abs(x0 + i * u + w / 2) - 3) * .6
+        if best is None or c < best[0]: best = (c, [round(x0 + i * u + w / 2, 2), round(j * u + h, 2), round(float(max(m, 0)), 2), nm])
+    if best: break
+  dach = None
+  for i in range(1, nx - 5):
+    for j in range(nz - 9, nz // 2, -1):   # j = hinteres Ende des 2 Blöcke langen Liegeplatzes
+      s_ = T_[i:i + 4, j:j + 8]; y = s_.max()
+      if y < 5 or y - s_.min() > .01: continue
+      back = T_[i:i + 4, 0:j]; front = T_[i:i + 4, j + 8:]
+      if back.max() > y + .8 or front.max(initial=0) > y + .6: continue
+      c = (nz - j - 8) * u * 2 + (back.max() - y) * 2
+      if dach is None or c < dach[0]: dach = (c, [round(x0 + (i + 2) * u, 2), round(float(y), 2), round(z0 + (j + 4) * u, 2), round(z0, 2)])
+  return best and best[1], dach and dach[1]
+FASS = {k: fassade(k) for k in ASSETS if k[:3] == 'f_h' or k in ('b_fin', 'b_bau', 'b_hosp', 'b_wohn', 'b_burger', 'b_fries', 'b_drug', 'shop', 'b_post', 'b_cafe')}
+
 index, blob_, off = {}, bytearray(), 0
 for k in [k for k, q in ASSETS.items() if not q]: print('LEER', k); del ASSETS[k]
 for k, vs in ASSETS.items():
   a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}
   if k[:2] in ('b_', 'f_') or k == 'shop': index[k]['d'] = round(float(DOORS[k]), 2)
+  if k in FASS:
+    if FASS[k][0]: index[k]['ban'] = FASS[k][0]
+    if FASS[k][1]: index[k]['dach'] = FASS[k][1]
   off += len(vs)
   for x, y, z, nx, ny, nz, r, g, b, al in vs: blob_ += struct.pack('<hhhhbbbBBBBB', x, y, z, 0, nx, ny, nz, 0, r, g, b, al)
 js = json.dumps(index, separators=(',', ':')).encode(); pad = (4 - (8 + len(js)) % 4) % 4

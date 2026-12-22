@@ -29,7 +29,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   const turn = (p, a, dt, k = 8) => { p.yaw += angTo(p.yaw, a) * Math.min(1, dt * k); };
   function* wait(p, s, yaw) { p.v = 0; while (s > 0) { const dt = yield; s -= dt; if (yaw !== undefined) turn(p, yaw, dt); } }
   function* go(p, x, z, sp) {
-    for (;;) { const dt = yield, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), v = (sp || p.sp) * Math.min(1, 0.45 + d); if (d > 0.02) turn(p, Math.atan2(dx, dz), dt); if (d <= v * dt) { p.x = x; p.z = z; p.v = 0; return; } p.x += dx / d * v * dt; p.z += dz / d * v * dt; p.v = v; }
+    for (;;) { const dt = yield, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (CITY.net.alarm && !p.story && !p.trupp && CITY.net.road(p.x + dx / (d || 1) * 0.6, p.z + dz / (d || 1) * 0.6) && !CITY.net.road(p.x, p.z)) { p.v = 0; continue; } const v = (sp || p.sp) * Math.min(1, 0.45 + d); if (d > 0.02) turn(p, Math.atan2(dx, dz), dt); if (d <= v * dt) { p.x = x; p.z = z; p.v = 0; return; } p.x += dx / d * v * dt; p.z += dz / d * v * dt; p.v = v; }
   }
   function* path(p, pts, sp) { for (const q of pts) yield* go(p, q[0], q[1], sp); }
   function* ring(p, o, s1, sp) {   // auf dem Gehweg entlang, kurzer Weg
@@ -281,6 +281,6 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       const r = CITY.rooms[k], [x, z] = world(r, r.dx, 0), near = (q) => !q.hid && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9 && Math.hypot(q.x - x, q.z - z) < 1.7; const on = acts.some(near) || CITY.peds.some(near) || CITY.walk.some(near); r.open = Math.max(0, Math.min(1, (r.open || 0) + (on ? dt : -dt * 0.8) * 2.4));
     }
   }
-  return { build, sim, zug, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
+  return { werk: { actor, go, path, ring, wait, turn }, build, sim, zug, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
 }
 const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'].map((t) => $t(t)), putz: ['Schon wieder Pommes-Tüten.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'].map((t) => $t(t)), post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'].map((t) => $t(t)), korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'].map((t) => $t(t)) };

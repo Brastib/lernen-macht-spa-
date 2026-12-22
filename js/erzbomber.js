@@ -11,6 +11,7 @@ import { bombMeshes, bombTint, bombTip, bombFlame, bombIcon } from './erzbomben.
 import { surf, buildRoads, spawnCars, addBus, RD, roadGeo } from './erzstrassen.js';
 import { createBetrieb, ZUG } from './erzbetrieb.js';
 import { grasProg, grasBau } from './erzgras.js';
+import { createSturz } from './erzsturz.js';
 import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
 import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
@@ -169,6 +170,15 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'story-500', ver: '5.0', title: $t('OPERATION STEUERSTURZ'), sub: $t('Die große Story mit Mister X geht weiter'), hero: { ic: 'news', tag: $t('Story'), d: $t('Das Finanzamt dreht durch, und Mister X hat einen Plan. Die Geschichte startet von selbst, sobald du die mysteriöse Box und ihre Folgen erlebt hast. Deine Antworten zählen.') },
+    items: [
+      { ic: 'coin', n: $t('Eine kleine Nachzahlung'), d: $t('Herr Pfennig kommt persönlich in den Laden und will 999.999.000 €. Du darfst Nein sagen.') },
+      { ic: 'rush', n: $t('Verfolgungsjagd'), d: $t('Mister X flieht im schwarzen Sportwagen quer durch die Stadt. Finanzamt, Polizei und Bauamt hinterher. Du kannst mitfahren oder weitersprengen.') },
+      { ic: 'layers', n: $t('Die Stadt verändert sich'), d: $t('Banner und Dollarzeichen an den Häusern, Kontrollpunkte, Suchscheinwerfer, düstere Nächte. Das bleibt so.') },
+      { ic: 'news', n: $t('Patrouillen und Ausgangssperre'), d: $t('Trupps mit Megafon kontrollieren Leute, nachts mit Taschenlampe. Dann gehen die meisten Bewohner nach Hause.') },
+      { ic: 'find', n: $t('Mister X, der Spion'), d: $t('Er liegt mit Fernglas auf Dächern, schleicht an Wänden entlang, telefoniert in Gassen und flieht vor Patrouillen. Tipp ihn an, wenn du ihn entdeckst.') },
+      { ic: 'ok', n: $t('Deine Entscheidung'), d: $t('Hilfst du dem Widerstand? Nein ist auch erlaubt. Mister X fragt später noch einmal.') },
+      { ic: 'cam', n: $t('Bessere Zuschauen-Kamera'), d: $t('Sie steckt nicht mehr in Häusern und Bäumen, wenn du jemandem folgst.') }] },
   { id: 'block-402', ver: '4.2', title: $t('JOELS BLÖCKE'), sub: $t('Neues Aussehen für den Ruhig-Modus'), hero: { ic: 'gem', tag: $t('Neu'), d: $t('Der Ruhig-Modus hat eigene Blöcke mit feinen Pixeln: leuchtendes Gras, gemaserter Stein und Erze mit dunklem Rand. Du findest ihn in der Hilfe unter „Grafik“.') },
     items: [
       { ic: 'news', n: $t('Burger-Spieß'), d: $t('Im Burger-Laden hängt ein neues Angebot auf den Tafeln. Tippe auf den Laden und schau durch die Scheibe.') }] },
@@ -878,6 +888,8 @@ function css() {
   .eb-ov { background:rgba(5,8,16,.62); -webkit-backdrop-filter:none; backdrop-filter:none; } .eb-panel { --u:4px; clip-path:var(--pix); background:#1b2133; padding:8px; box-sizing:border-box; box-shadow:inset 0 0 0 4px var(--ol), inset 0 0 0 8px #3a4663; animation:ebin3 .16s steps(4); } @keyframes ebin3 { from { transform:translateY(16px); opacity:0; } }
   .eb-panel:not(.eb-upd):not(.eb-confp) { height:min(720px,100%); }
   .eb svg { position:static; } .eb-help > * { flex-shrink:0; } .eb .eb-g::before { pointer-events:none; }
+  .eb-team { display:grid; gap:6px; margin-top:8px; } .eb-team > div { display:flex; align-items:center; gap:10px; padding:6px 8px; background:rgba(0,0,0,.22); } .eb-team svg, .eb-team i { width:34px; height:34px; flex:none; } .eb-team i { display:grid; place-items:center; background:#14181f; color:#5b6472; font:400 22px var(--font); font-style:normal; } .eb-team b, .eb-team small { display:block; } .eb-team .zu { opacity:.75; }
+  .eb-titel { position:absolute; inset:0; z-index:40; background:#05070a; display:grid; place-content:center; text-align:center; padding:24px; opacity:0; transition:opacity .7s; } .eb-titel.on { opacity:1; } .eb-titel h2 { margin:0; font:400 clamp(26px,5.4vw,58px)/1.05 var(--font); color:#ffd25a; } .eb-titel p { margin:14px 0 0; font:400 clamp(16px,2.2vw,22px)/1.3 var(--font); color:#cfe3d6; }
   .eb-bubs { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
   .eb-bub { position:absolute; left:0; top:0; will-change:transform; } .eb-bub span { position:absolute; bottom:7px; transform:translateX(-50%); white-space:nowrap; padding:5px 9px 4px; font:400 17px/1.1 var(--font); color:#14181f; background:#fff; box-shadow:0 0 0 2px #14181f, 0 4px 0 1px rgba(0,0,0,.35); }
   .eb-bub span::after { content:''; position:absolute; left:50%; bottom:-7px; width:8px; height:5px; margin-left:-4px; background:#fff; box-shadow:-2px 0 0 #14181f, 2px 0 0 #14181f, 0 2px 0 #14181f; }
@@ -1545,12 +1557,20 @@ precision mediump float; void main(){}`);
     cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
   }
   const ro = new ResizeObserver(resize); ro.observe(root); resize();
+  function freiBis(t, yaw, pitch, d) {   // Zuschauen: wie weit kann die Kamera zurück, ohne in einem Haus zu stecken?
+    const H2 = CITY.foot ? CITY.foot.filter((f) => /^(f_h|b_|shop|tree)/.test(f.k) && !(t[0] > f.x0 && t[0] < f.x1 && t[2] > f.z0 && t[2] < f.z1) && Math.abs((f.x0 + f.x1) / 2 - t[0]) < d + 9 && Math.abs((f.z0 + f.z1) / 2 - t[2]) < d + 9) : [], cp = Math.cos(pitch);
+    for (let a = 0.6; a < d; a += 0.3) { const x = t[0] + Math.sin(yaw) * cp * a, y = t[1] + Math.sin(pitch) * a, z = t[2] + Math.cos(yaw) * cp * a; for (const f of H2) if (x > f.x0 - 0.35 && x < f.x1 + 0.35 && z > f.z0 - 0.35 && z < f.z1 + 0.35 && y < f.y1) return Math.max(1.6, a - 0.3); } return d;
+  }
+  function freiWinkel(o) {   // beste Blickrichtung beim Antippen: möglichst nah an der jetzigen, aber mit freier Sicht
+    const t = [o.x, CITY.G + 1.35 + (o.plat ? o.gy : 0), o.z]; let b = CT.yaw, m = -1e9; for (let i = 0; i < 16; i++) { const y = CT.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3927, q = freiBis(t, y, CT.pitch, CT.dist) - Math.abs(Math.ceil(i / 2)) * 0.35; if (q > m + 0.01) { m = q; b = y; } } CT.yaw = b;
+  }
   function camUpdate() {
     const cp = Math.cos(cam.pitch);
     const sh = Math.min(1, R.shake) * 0.55, sx = Math.sin(R.time * 53) * sh, sy = Math.sin(R.time * 41 + 1) * sh * 0.6, sz = Math.sin(R.time * 47 + 2) * sh;
     // 3.9: Wer die Kamera flach zieht, schaut in den Himmel. Dafür rückt sie über die Straße heran, statt in den Häusern zu stecken
     const low = CITY.ok && !R.look && !R.fol ? Math.max(0, Math.min(1, (0.42 - cam.pitch) / 0.62)) : 0, sm = (a, x) => { const t = Math.min(1, x / a); return t * t * (3 - 2 * t); }, tg = cam.tg; let de = cam.dist;
     tg[0] = camT[0]; tg[1] = camT[1]; tg[2] = camT[2];
+    if (R.fol && CITY.ok) { const q = freiBis(camT, cam.yaw, cam.pitch, de); R.fde = R.fde === undefined ? q : q < R.fde ? q : Math.min(q, R.fde + (R.dt || 0.016) * 5); de = R.fde; } else R.fde = undefined;
     if (low > 0) {
       tg[1] += (CITY.G + 14 - camT[1]) * sm(0.55, low); const dx = Math.sin(cam.yaw), dz = Math.cos(cam.yaw), B = 8;
       const ex = Math.min(dx > 1e-3 ? (W + B - tg[0]) / dx : dx < -1e-3 ? (-B - tg[0]) / dx : 1e9, dz > 1e-3 ? (D + B - tg[2]) / dz : dz < -1e-3 ? (-B - tg[2]) / dz : 1e9) / cp;
@@ -2421,15 +2441,16 @@ precision mediump float; void main(){}`);
   S.story = Object.assign(STORY0(), S.story || {});
   const MRX = { name: 'Mister X', mrx: true };
   const JOEL = { name: 'Joel', npc: 'joel', hue: 115, skin: 1, hair: 3 };
-  const storyAv = (who) => svgEl(AMT_WHO[who] ? faceSvg(AMT_WHO[who].face) : who === 'x' ? faceSvg({ skin: '#e0c0a8', hair: '#1a1418', shirt: '#20232c', bg: '#30101a', fedora: 1, suit: 1, glasses: 1, dark: 1 }) : avatarSvg(JOEL));
-  const whoOf = (id) => (/^(bau|fin)_/.test(id) ? id.slice(0, 3) : id.startsWith('joel') ? 'joel' : 'x');
-  const whoN = (w) => (AMT_WHO[w] ? AMT_WHO[w].n : w === 'x' ? 'Mister X' : 'Joel'), whoS = (w) => (AMT_WHO[w] ? AMT_WHO[w].sub : w === 'x' ? $t('Ein Mann im schwarzen Anzug') : $t('Stammkunde · Zwerg'));
+  const storyAv = (who) => svgEl(who === 'du' ? faceSvg({ skin: '#e0ac85', hair: '#6b4426', shirt: '#3f7fd0', bg: '#1d3a2c', helm: 1 }) : AMT_WHO[who] ? faceSvg(AMT_WHO[who].face) : who === 'x' ? faceSvg({ skin: '#e0c0a8', hair: '#1a1418', shirt: '#20232c', bg: '#30101a', fedora: 1, suit: 1, glasses: 1, dark: 1 }) : avatarSvg(JOEL));
+  const whoOf = (id) => (id.startsWith('st_') ? (id.startsWith('st_fin') ? 'fin' : 'x') : /^(bau|fin)_/.test(id) ? id.slice(0, 3) : id.startsWith('joel') ? 'joel' : 'x');
+  const whoN = (w) => (w === 'du' ? $t('Du') : AMT_WHO[w] ? AMT_WHO[w].n : w === 'x' ? 'Mister X' : 'Joel'), whoS = (w) => (w === 'du' ? $t('Bergbau und Krach') : AMT_WHO[w] ? AMT_WHO[w].sub : w === 'x' ? $t('Ein Mann im schwarzen Anzug') : $t('Stammkunde · Zwerg'));
   const storyPend = (id) => { if (!S.story.q.includes(id)) S.story.q.push(id); };
   const VIS = { cur: null, q: [] };   // Besucher im Laden, siehe cityArrive
   const visiting = (w) => !!VIS.cur && VIS.cur.who === w && VIS.cur.st === 'in';
   const storyBusy = () => !!(ov || root.querySelector('.eb-conf') || R.achBusy);
   // Dialoge: Schritte nacheinander, je ein Satz; letzter Schritt kann Auswahlknöpfe haben
   function storyScenes(id) {
+    if (id.startsWith('st_')) return sturz.scenes(id);
     if (/^(bau|fin)_/.test(id)) return amt.scenes(id);
     const x = (t) => ({ who: 'x', t }), j = (t) => ({ who: 'joel', t });
     if (id === 'intro') return [x($t('Guten Tag. Ich hätte hier eine Box, die ich gerne vorübergehend bei Ihnen abgeben würde.')),
@@ -2447,6 +2468,7 @@ precision mediump float; void main(){}`);
   }
   // Antworten: ändern den Zustand genau einmal (bereits getroffene Entscheidungen werden nie überschrieben)
   function storyAnswer(id, a) {
+    if (id.startsWith('st_')) return sturz.answer(id, a);
     if (/^(bau|fin)_/.test(id)) return amt.answer(id, a);
     const st = S.story, now = Date.now();
     if (id === 'intro') {
@@ -2467,7 +2489,7 @@ precision mediump float; void main(){}`);
     if (!id) { visCheck(); toast($t`${whoN(whoOf(S.story.q[0]))} ist noch auf dem Weg zum Laden.`, 'user'); return; }   // kein Gespräch, bevor jemand wirklich da ist
     let steps = storyScenes(id), i = 0;
     const box2 = h('div.eb-conf.eb-story');
-    const finish = () => { if (['yes', 'no', 'return', 'paid', 'angry'].includes(id)) cityLeave('x'); if (id.startsWith('joel_')) cityLeave('joel'); if (AMT_WHO[whoOf(id)] && amt.last(id)) cityLeave(whoOf(id)); S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.some((q) => visiting(whoOf(q)))) setTimeout(storyOpen, 350); };
+    const finish = () => { if (['yes', 'no', 'return', 'paid', 'angry'].includes(id)) cityLeave('x'); if (id.startsWith('joel_')) cityLeave('joel'); if (id.startsWith('st_') ? sturz.last(id) : AMT_WHO[whoOf(id)] && amt.last(id)) cityLeave(whoOf(id)); S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.some((q) => visiting(whoOf(q)))) setTimeout(storyOpen, 350); };
     const draw = () => {
       const s2 = steps[i], last = i === steps.length - 1;
       const btns = s2.choices
@@ -2485,9 +2507,9 @@ precision mediump float; void main(){}`);
     };
     draw(); root.append(box2);
   }
-  function storyNotify(title, sub, who) {   // gleiche Meldung oben rechts wie bei neuen Kunden, Klick öffnet das Gespräch
+  function storyNotify(title, sub, who, cb) {   // gleiche Meldung oben rechts wie bei neuen Kunden, Klick öffnet das Gespräch
     root.querySelectorAll('.eb-cnew').forEach((e) => e.remove());
-    const el = h('div.eb-cnew.eb-g', { on: { click: () => { el.remove(); storyOpen(); } } },
+    const el = h('div.eb-cnew.eb-g', { on: { click: () => { el.remove(); if (cb) cb(); else storyOpen(); } } },
       h('div.eb-avw', null, storyAv(who)), h('div', null, h('small', { text: title }), h('b', { text: sub })), h('span.eb-cgo', { text: $t('Ansehen') }));
     root.append(el); setTimeout(() => el.classList.add('out'), 9000); setTimeout(() => el.remove(), 9600);
     if (AC && !S.mute) { sTone(330, 0.4, 'sine', 0.1); sTone(247, 0.6, 'sine', 0.1, 0.3); }
@@ -2513,8 +2535,9 @@ precision mediump float; void main(){}`);
     if (ch) save();
   }
   // Ämter (3.1): Bauamt und Finanzamt nutzen dieselben Gespräche wie die Story
+  function gift() { const k = rnd(['rush', 'regen', 'radar']); S.pw[k] = (S.pw[k] || 0) + 1; ui.pw(); return '1× ' + PWK[k].n; }
   const amt = createAmt({ S, MINES, fmtN, pend: storyPend, busy: storyBusy, save: () => save(), money: () => ui.money(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify,
-    gift: () => { const k = rnd(['rush', 'regen', 'radar']); S.pw[k] = (S.pw[k] || 0) + 1; ui.pw(); return '1× ' + PWK[k].n; } });
+    gift });
   function storyPay() {
     const st = S.story;
     storyTick();   // erst fällige Ereignisse verarbeiten: nach Fristende kann nicht mehr bezahlt werden
@@ -2908,6 +2931,9 @@ precision mediump float; void main(){}`);
           h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? $t`${MRX_DEBT} Gold bezahlen` : $t`Es fehlen ${fmtN(MRX_DEBT - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; storyPay(); re(); } } }),
           h('small.eb-skinh', { text: $t('Wird nicht automatisch abgezogen. Du kannst jederzeit bezahlen.') })], '.eb-newc'));
       }
+      const op = sturz.karte(); if (op) extra.push(card('#ffd25a', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: $t('Operation Steuersturz') }), h('small', { text: op.team ? $t('Widerstand') : op.dikt ? $t('Finanzamt-Diktatur') : $t('Story') }))),
+        h('p', { text: op.txt }), op.gesehen ? h('small.eb-skinh', { text: $t`Mister X entdeckt: ${op.gesehen}×` }) : null,
+        op.team ? h('div.eb-team', null, ...op.team.map(([n, t], i) => h('div' + (i ? '.zu' : ''), null, i ? h('i', { text: '?' }) : storyAv('x'), h('span', null, h('b', { text: n }), h('small', { text: i && !op.knapp ? $t('Noch geheim') : t }))))) : null], op.team ? '.cur' : ''));
       for (const k of ['bau', 'fin']) {   // offene Rechnungen der Ämter
         const c = S.amt[k]; if (!c || sty.q.some((q) => q.startsWith(k + '_ask'))) continue;
         const v = k === 'bau' ? c.fee : c.tax, okp = S.money >= v;
@@ -3122,8 +3148,8 @@ precision mediump float; void main(){}`);
   function lookTap(px, py) {
     if (R.fol) { lookEnd(); return; }
     if (!R.look && CITY.ok && CITY.st) {   // jemanden angetippt? Dann folgt die Kamera ihm ganz nah
-      let b = null, m = 26; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.room) continue; const q = project(p.x, CITY.G + 1.1 + (p.veh || p.plat ? 1 : 0), p.z); if (!q) continue; const d = Math.hypot(q[0] - px, q[1] - py); if (d < m) { m = d; b = p; } }
-      if (b) { R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.fol = b; CT.vy = 0; CT.pitch = 0.2; CT.dist = 6.5; sTone(620, 0.08, 'triangle', 0.07); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); return; }
+      let b = null, m = 26; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.room) continue; const q = project(p.x, CITY.G + 1.1 + (p.plat ? p.gy : p.veh ? 1 : 0), p.z); if (!q) continue; const d = Math.hypot(q[0] - px, q[1] - py); if (d < m) { m = d; b = p; } }
+      if (b) { sturz.antippen(b); R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.fol = b; CT.vy = 0; CT.pitch = 0.2; CT.dist = 6.5; freiWinkel(b); sTone(620, 0.08, 'triangle', 0.07); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); return; }
     }
     const k = roomHit(px, py); if (R.look && k === R.look) { if (k === 'shop' && S.story.q.some((q) => visiting(whoOf(q)))) storyOpen(); return; }
     if (R.look) { lookEnd(); if (!k) return; } if (!k) return;
@@ -3157,7 +3183,8 @@ precision mediump float; void main(){}`);
   // ---------- Schleife ----------
   let raf = 0, last = performance.now(), alive = true;
   const sky3 = (m) => [m.sky.map((q) => rgb(q).map((v) => v / 255)), rgb(m.fog).map((v) => v / 255)];
-  const dayNow = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
+  const dayNow = () => { const d = dayNow0(), n = S.sturz && S.sturz.dikt && !ISLE ? d.night : 0; if (n > 0.01) { const g = [0.8, 0.9, 0.76], f = (c, k) => c.map((v, i) => v * (1 - n * k * (1 - g[i] * 0.85))); d.S = f(d.S, 0.85); d.L = f(d.L, 0.8); d.fog = f(d.fog, 1); d.top = f(d.top, 1); d.bot = f(d.bot, 1); } return d; };   // Diktatur: Nächte düsterer und grünlich
+  const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
   const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
   let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos((MOBILE ? 0.5 : 0.3) * Math.PI / 180);
   const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), PFl = prog(gl, vsFlat, fsFlat(GLSL_SH)), VAO0 = gl.createVertexArray();
@@ -3221,7 +3248,7 @@ precision mediump float; void main(){}`);
     R.shake *= Math.pow(0.002, dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
     S.st.play = (S.st.play || 0) + dt;
-    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); storyTick(); amt.tick(); visCheck(); mineCheck(); masteryCheck(); achCheck(); }
+    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); storyTick(); amt.tick(); sturz.tick(); visCheck(); mineCheck(); masteryCheck(); achCheck(); }
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
     if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast($t('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.'), 'gem'); }
   }
@@ -3249,11 +3276,13 @@ precision mediump float; void main(){}`);
     icount = 0;
     for (const b of R.bombs) drawBomb(b);
     mechDraw();
-    if (CITY.ok && CITY.st) for (const c of CITY.cars) {   // Bremslichter und Blaulicht
+    if (CITY.ok && CITY.st) for (const c of [...CITY.cars, ...CITY.jagd]) {   // Bremslichter und Blaulicht
+      if (c.hid || c.leer) continue;
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, y, z, w, r, g, b) => box(c.x + x * k + z * s, CITY.G + y, c.z - x * s + z * k, w, w * 0.8, w, r, g, b, 1);
       const l = CITY.idx[c.k].b[2]; 
       if (c.v < (c.pv || 0) - 0.01 || c.v < 0.3) for (const x of [-0.7, 0.7]) at(x * (c.k === 'bus' ? 1.15 : 1), c.k === 'bus' ? 0.9 : 0.7, l + 0.02, 0.26, 1, 0.12, 0.08); c.pv = c.v;
       if (c.k === 'car_police') { const f = Math.floor(R.time * 5) % 2; at(f ? 0.31 : -0.31, 1.66, 0.12, 0.44, 0.15, 0.42, 1); }
+      if ((c.k === 'car_fin' || c.k === 'car_swat') && c.amt) { const f = Math.floor(R.time * 4) % 2, w = c.k === 'car_swat'; at((f ? 1 : -1) * (w ? 0.375 : 0.25), w ? 2.6 : 1.63, w ? c.hl - 1.5 : 0.16, 0.42, 1, 0.66, 0.12); }
     }
     if (CITY.ok && CITY.st) for (const p of CITY.peds) if (p.dog && !p.hid && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 90) drawLeash(p);
     if (CITY.ok && CITY.st && CITY.lamps) for (const l of CITY.lamps) { const c = CITY.net.phase(l.n, l.ax).c, y = CITY.G + 0.1; if (c === 'g') box(l.x, y + 2.625, l.z, l.w, 0.24, l.d, 0.2, 1, 0.4, 1); else if (c === 'y') box(l.x, y + 3, l.z, l.w, 0.24, l.d, 1, 0.8, 0.15, 1); else box(l.x, y + 3.375, l.z, l.w, 0.24, l.d, 1, 0.2, 0.15, 1); }
@@ -3261,7 +3290,7 @@ precision mediump float; void main(){}`);
       const a = p.t / p.life; let s = p.s, c = p.c, e = p.e;
       if (p.k === 0) { if (a > 0.75) s *= (1 - a) / 0.25; }
       else if (p.k === 1) { s *= 1 + a * 1.6; const q = a; c = q < 0.3 ? [1, 0.9 - q, 0.35 - q] : q < 0.6 ? [1, 0.5 - (q - 0.3), 0.08] : [0.55 - (q - 0.6), 0.2, 0.12]; e = Math.max(0, 1 - a * 1.3); if (a > 0.7) s *= (1 - a) / 0.3; }
-      else if (p.k === 2) { s *= 0.7 + a * 1.1; if (a > 0.5) s *= (1 - a) / 0.5; const g = 0.42 + a * 0.3; c = [g, g, g + 0.02]; }
+      else if (p.k === 2) { s *= 0.7 + a * 1.1; if (a > 0.5) s *= (1 - a) / 0.5; const g = 0.42 + a * 0.3; c = p.hell ? p.c : [g, g, g + 0.02]; }
       else if (p.k === 3) { if (a > 0.7) s *= (1 - a) / 0.3; }
       else if (p.k === 4) { s *= 1 - a; }
       else if (p.k === 5) { const tw = 0.5 + 0.5 * Math.sin(p.t * 15 + p.ph); s *= (0.45 + 0.55 * tw) * (a > 0.6 ? (1 - a) / 0.4 : 1); e = 0.55 + 0.45 * tw; }
@@ -3367,7 +3396,7 @@ void main(){ vT=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec4 w=uM*vec4
 precision highp float; in vec2 vT; in vec3 vW; uniform sampler2D uT; uniform vec3 uEye; uniform vec3 uFog; uniform vec2 uFogR; out vec4 o;
 void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(texture(uT,vT).rgb*1.08,uFog,f*f*.6),1.); }`;
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
-  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null };
+  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], sucher: [] };
   let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
   const m4 = {
     id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
@@ -3470,7 +3499,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4;   // alles sitzt im Würfelraster
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
-      const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft);
+      const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
       const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
       if (k === 'lamp' || k === 'lamp2') { const o = k === 'lamp' ? 1.2 : 0, lx = x + Math.sin(yaw) * o, lz = z + Math.cos(yaw) * o, q = Math.sin(x * 12.99 + z * 78.23) * 43758.5, on = k === 'lamp2' || q - Math.floor(q) > 0.17; lampA = on ? 251 : 255;
         if (on) { CITY.lampH.push([lx, y + (k === 'lamp' ? 5.62 : 3.25), lz]); CITY.spots.push(k === 'lamp' ? { x: lx, z: lz, r: 9.5, i: 0.62, c: [1, 0.76, 0.46] } : { x, z, r: 6, i: 0.55, c: [1, 0.72, 0.4] }); } }
@@ -3501,7 +3530,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
     const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
     ring(0.45, 300, gy - 0.6, OUT, 0.5);      // Umland (nur außerhalb des Grundstücks, sonst schaut die Platte durch tiefe Mulden)
-    CITY.parked = []; CITY.chim = []; CITY.rotors = []; CITY.foot = []; CITY.yard = []; CITY.off = {}; CITY.poi = { home: [], work: [], food: [], bench: [], site: [], shop: null }; const doorsU = [[], [], [], []], dOf = (k) => (CITY.idx[k] && CITY.idx[k].d) || 0; CITY.W = W; CITY.D = D;
+    CITY.parked = []; CITY.chim = []; CITY.rotors = []; CITY.foot = []; CITY.bau = []; CITY.yard = []; CITY.off = {}; CITY.poi = { home: [], work: [], food: [], bench: [], site: [], shop: null }; const doorsU = [[], [], [], []], dOf = (k) => (CITY.idx[k] && CITY.idx[k].d) || 0; CITY.W = W; CITY.D = D;
     // 3.2: Boden aus einem Raster – jede Zelle hat genau eine Art (surf), nichts liegt doppelt
     {
       const cuts = (N) => { const o = [0, RD.wi, RD.ri, RD.sw, RD.front, RD.o0, RD.o1, RD.o2, RD.o3, RD.end]; return [...o.map((v) => -v), ...o.map((v) => N + v)].sort((a, b) => a - b); };
@@ -3718,6 +3747,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
       const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
     }
+    sturz.bau({ place, placeFree, sides, doorsU, gy, Z });   // Operation Steuersturz: Verstecke, Propaganda, Kontrollpunkte
     CITY.birds = Array.from({ length: MOBILE ? 1 : 3 }, (_, i) => ({ a: hsh(i * 3.7) * 6.283, off: (hsh(i * 1.9) - 0.5) * 70, y: 24 + hsh(i * 7.7) * 10, sp: 11 + hsh(i * 2.3) * 4, per: 85 + i * 23, t0: 20 + i * 31, ph: i * 1.7 }));   // jeder kommt alle 1,5–2 Minuten einmal vorbei
     for (let i = 0, n = !DETAIL ? 26 : MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
       const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
@@ -3755,16 +3785,24 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   const life = createLife({ mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
   const betrieb = createBetrieb({ CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
+  const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
+  function titel(t, sub, cb) {   // kurze Einblendung: schwarz, Text, wieder auf
+    const el = h('div.eb-titel', null, h('h2', { text: t }), h('p', { text: sub })); root.append(el); setTimeout(() => el.classList.add('on'), 40); sTone(110, 1.6, 'sawtooth', 0.05, 0.2, 55); sTone(82, 1.8, 'square', 0.03, 0.9);
+    setTimeout(() => { cb(); }, 900); setTimeout(() => el.classList.remove('on'), 4200); setTimeout(() => el.remove(), 5000);
+  }
+  const follow = (o, d = 7) => { if (!R.look && !R.fol) R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = null; R.fol = o; CT.vy = 0; CT.pitch = o.k ? 0.5 : 0.25; CT.dist = d; freiWinkel(o); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: $t('Zuschauen') }), h('button.eb-btn.gold', { text: $t('Zurück'), on: { click: () => lookEnd() } }))); };
+  const sturz = createSturz({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, whoOf, MRXK: { ...MRXK, bag: false, acc: [] }, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, busy: () => storyBusy() || !!R.busy,
+    pend: storyPend, save: () => save(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, besuch: () => (VIS.cur ? VIS.cur.who : VIS.q.length ? VIS.q[0].who : null), gift, toast: (...a) => toast(...a), setGfx: (v) => setGfx(v), titel, rebuild: () => { if (CITY.ok) cityBuild(); }, follow, folgt: (o) => R.fol === o, lookEnd: () => lookEnd(), sTone, part });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
-  const carKind = (i) => { const q = i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
+  const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [1, 0.78, 0.16] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
   function citySpawn() {
     const mob = typeof MOBILE !== 'undefined' && MOBILE;
     CITY.cars = []; CITY.peds = [];
     CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
     if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn(); betrieb.build();
+    life.spawn(); betrieb.build(); sturz.start();
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
@@ -3773,7 +3811,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3838,7 +3876,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const roomAt = (x, z) => { for (const k in CITY.rooms) { const r = CITY.rooms[k], c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z, lx = dx * c - dz * s, lz = dx * s + dz * c, b = CITY.idx[k].b; if (lx > b[0] && lx < b[3] && lz > b[2] && lz < 0) return k; } return null; };
   const seen = (x, y, z, r = 1.5) => { const m = cam.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < -r) return false; const X = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), Y = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]), q = Math.abs(w) + r * 3; return X < q && Y < q; };   // liegt der Punkt im Bild?
   function drawPerson(p, k) {
-    if (!FLAT && !seen(p.x, CITY.G + 1, p.z)) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
+    if (!FLAT && !seen(p.x, CITY.G + 1 + (p.plat ? p.gy : 0), p.z)) { p.an = null; return; }   // k: { body, hair, acc, bag, h, w, tint, suit, dwarf, box }
     if (!FLAT && !p.veh && !p.plat) { const gt = roomAt(p.x, p.z) ? 0.25 + (p.seatY || 0) : CITY.net && CITY.net.road(p.x, p.z) ? 0 : 0.1; p.gy = p.gy === undefined ? gt : p.gy + (gt - p.gy) * Math.min(1, (R.dt || 0.016) * 12); }   // auf der Straße steht die Figur tiefer als auf dem Gehweg
     const po = p.re ? p.re.k : p.pose, sb = p.re ? null : p.sub, ga = p.gait || 1, t = p.re ? p.re.t : p.t || 0, sw = Math.sin(p.ph) * Math.min(1, p.v * 0.7) * (p.v > 2.4 ? 0.95 : 0.6) * ga, S1 = Math.sin;
     let dy = Math.abs(Math.cos(p.ph)) * Math.min(1, p.v) * (p.v > 2.4 ? 0.09 : 0.04), l1 = sw, l2 = -sw, a1 = -sw, a2 = sw, tilt = p.tilt || 0, lean = 0, hold = null, look2 = 0;   // Haltung: Beine, Arme (links/rechts), Kopf
@@ -3866,6 +3904,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'wurf') { a1 = a2 = -2.95; dy = 0.32; }
     else if (po === 'pass') { a1 = a2 = -1.55; lean = 0.15; }
     else if (po === 'abwehr') { a1 = -2.5 + S1(t * 6) * 0.25; a2 = -2.5 - S1(t * 6) * 0.25; dy = -0.06; }
+    else if (po === 'mega') { a2 = -1.85; lean = -0.05; tilt = -0.1; }
+    else if (po === 'wache') { a1 = 0.1; a2 = -0.1; }
+    else if (po === 'schleich') { lean = 0.62; l1 = 0.42 + sw * 0.7; l2 = 0.42 - sw * 0.7 - 0.5; a1 = -0.75 + sw * 0.4; a2 = -0.75 - sw * 0.4; tilt = -0.4; dy = -0.1; }
+    else if (po === 'wand') { a1 = 0.32; a2 = 0.32; lean = -0.07; }
+    else if (po === 'spaeh') { dy = -0.13; l1 = -0.55; l2 = 0.45; lean = 0.28; tilt = -0.2; }
+    else if (po === 'klettern') { const q = S1(t * 7); a1 = -2.7 + q * 0.45; a2 = -2.7 - q * 0.45; l1 = -0.4 - q * 0.35; l2 = -0.4 + q * 0.35; tilt = -0.4; }
+    else if (po === 'liegt') { l1 = 0.12; l2 = -0.05; tilt = -1.25; a1 = a2 = -2.5; }
+    if (p.fern) { a1 = a2 = po === 'liegt' ? -2.75 : -2.15; } if (p.lampe && po !== 'mega') a2 = -1.1; if (p.schild) a1 = -1.15;
     if (sb === 'essen') { const up = S1(t * 1.7); a2 = up > 0.25 ? -2.15 : -1.2; a1 = p.imbiss ? -1.15 : -0.7; tilt = up > 0.25 ? 0.05 : 0.18; hold = p.imbiss ? (up > 0.25 ? 'p_pommes_stk' : null) : p.speise || 'p_burger'; }
     if (p.greif) { a2 = -0.75 - p.greif * 0.5; lean = 0.12 + p.greif * 0.22; tilt = 0.45; } else if (p.putz) a2 = -0.35;
     if (sb === 'tel') { a2 = -2.55; look2 = 0.12; hold = 'p_handy'; } else if (sb === 'tel2') { a2 = -1.35; tilt = 0.4; hold = 'p_handy'; } else if (sb === 'lesen') { a1 = a2 = -1.25; tilt = 0.25; hold = 'p_zeitung'; } else if (sb === 'trinken') { a2 = S1(t * 1.3) > 0.35 ? -2.3 : -1.15; hold = 'p_becher'; } else if (sb === 'talk') a2 = -0.85 + S1(t * 3.3) * 0.45; else if (sb === 'lenk') a1 = a2 = -1.3 + S1(t * 0.9) * 0.05;
@@ -3878,7 +3924,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       }
       [dy, l1, l2, a1, a2, tilt, lean] = A.cur; hold = A.hold;
     }
-    const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy, p.z), m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h)), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
+    const lg = po === 'liegt' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
+    const root = m4.mul(m4.mul(m4.tr(p.x, CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z), lg ? m4.mul(m4.ry(p.yaw), m4.rx(lg * 1.5708)) : m4.ry(p.yaw)), m4.sc(k.w * k.h, k.h, k.w * k.h)), top = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root;
     const T4 = new Float32Array(k.tint.flat()), hw = k.body === 'p_torso_broad' ? 0.3125 : 0.25, sl = hw + 0.125, sr = hw + 0.0625;
     const leg = k.suit ? 'p_leg_suit' : 'p_leg', arm = k.suit ? 'p_arm_suit' : 'p_arm';
     cityPart(leg, m4.mul(root, m4.mul(m4.tr(-0.125, 0.875, 0), m4.rx(l1))), T4); cityPart(leg, m4.mul(root, m4.mul(m4.tr(0.125, 0.875, 0), m4.rx(l2))));
@@ -3892,15 +3939,15 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (chew) cityPart('p_mund', m4.mul(head, m4.mul(m4.tr(0, 0.01, 0.012), m4.sc(po === 'run' ? 1.5 : 1.15, 1, 1)))); if ((t * 0.27 + p.lat * 3 + p.ph * 0) % 1 < 0.035) cityPart('p_lid', m4.mul(head, m4.tr(0, 0, 0.01)));
     }
     if (k.hair) cityPart(k.hair, head); if (k.hat) cityPart(k.hat, head); if (k.beard) cityPart('p_beard', head);
-    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' ? head : a === 'p_schuerze' ? m4.mul(top, m4.tr(0, 0.86, 0)) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
+    for (const a of k.acc || []) cityPart(a, a === 'p_glasses' || a === 'p_sonne' ? head : a === 'p_schuerze' ? m4.mul(top, m4.tr(0, 0.86, 0)) : a === 'p_klemm' ? m4.mul(top, m4.mul(m4.tr(0, 1.05, 0.42), m4.rx(-0.5))) : a === 'p_koffer' ? m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1 * 0.5))) : m4.mul(top, m4.tr(0, 0.86, 0)));
     if (hold === 'p_zeitung') cityPart(hold, m4.mul(top, m4.mul(m4.tr(0, 1.12, 0.62), m4.rx(-0.35)))); else if (hold) cityPart(hold, A2);
     if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(top, m4.mul(m4.tr(-sl, 1.5, 0), m4.rx(a1))));   // Tüte in der linken Hand, wird leerer
     if (p.putz) { cityPart('p_zange', A2); cityPart('p_sack', m4.mul(top, m4.mul(m4.tr(-sl - 0.05, 1.5, 0), m4.rx(sw * 0.4)))); }
+    if (p.fern) cityPart('p_fernglas', head); if (p.megafon) cityPart('p_megafon', A2); if (p.lampe && !p.megafon) cityPart('p_lampe', A2); if (p.schild) cityPart('p_schild', m4.mul(top, m4.tr(-0.22, 1.05, 0.52)));
     if (p.carry) cityPart(p.carry, m4.mul(root, m4.tr(0, 0.98, 0.45)));
     if (k.bag) cityPart('p_bag', m4.mul(top, m4.mul(m4.tr(sr + 0.03, 1.5, 0), m4.rx(sw * 0.5))));
     if (k.box) cityPart('p_box', m4.mul(root, m4.tr(0, 1.0, 0.42)));
   }
-  const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
   const JOELK = { body: 'p_torso_broad', hat: 'p_hood', beard: true, h: 0.74, w: 1.22, tint: [[0.18, 0.5, 0.24], [0.35, 0.25, 0.15], [0.86, 0.66, 0.5], [0.55, 0.3, 0.12]] };
   const LOOKS = { x: MRXK, joel: JOELK,   // Story-Figuren und Beamte
     bau: { body: 'p_torso_broad', hair: 'p_hair_bun', hat: 'p_helm', acc: ['p_weste', 'p_klemm'], h: 0.98, w: 1.04, tint: [[0.9, 0.88, 0.8], [0.22, 0.26, 0.36], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] },
@@ -3920,10 +3967,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (DS.st < 0.02) return; const far = MOBILE ? 95 : 150, near = (q) => Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < far, u = PFl.u;
     gl.useProgram(PFl.p); shadowUniforms(PFl); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform3f(u.uSd, sun[0] / sun[1], CITY.G + 0.125, sun[2] / sun[1]); gl.uniform3fv(u.uEye, cam.eye); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
-    for (const c of [...(CITY.parked || []), ...CITY.cars]) if (near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+    for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
     for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog) drawDog(p.dog); }
     for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
-    for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && !p.plat && near(p)) drawPerson(p, p);
+    for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && (!p.plat || p.role === 'spion' && p.gy > -0.05 && p.gy < 0.05) && near(p)) drawPerson(p, p);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
@@ -3948,11 +3995,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   function glowDraw(fogR) {
     if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
-    for (const c of CITY.cars) {
-      if (!seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
+    for (const c of [...CITY.cars, ...CITY.jagd]) {
+      if (c.hid || c.leer || !seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
       glow(fx0, CITY.G + 0.19, fz0, 2.5, 8.5, c.yaw, 1, [1, 0.9, 0.66], 0.55 * I);
       for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
     }
+    for (const p of betrieb.acts) if (p.lampe && !p.hid && seen(p.x, CITY.G, p.z, 6)) { const s = Math.sin(p.yaw + (p.look || 0) * 0.6), k = Math.cos(p.yaw + (p.look || 0) * 0.6); glow(p.x + s * 0.9, CITY.G + 0.2, p.z + k * 0.9, 1.25, 5.5, p.yaw + (p.look || 0) * 0.6, 1, [1, 0.95, 0.75], 0.5 * I); glow(p.x + s * 0.8 + k * 0.3, CITY.G + 1.15, p.z + k * 0.8 - s * 0.3, 0.4, 0, 0, 0, [1, 0.95, 0.8], 0.8 * I); }   // Taschenlampen
+    for (const q of CITY.sucher) if (seen(q.x, CITY.G, q.z, 14)) { const y = q.yaw + Math.sin(R.time * 0.35 + q.ph) * 0.9; glow(q.x + Math.sin(y) * 0.6, CITY.G + 0.24, q.z + Math.cos(y) * 0.6, 3.2, 17, y, 1, [0.92, 1, 0.8], 0.42 * I); glow(q.x + Math.sin(q.yaw) * 0.5, CITY.G + 2, q.z + Math.cos(q.yaw) * 0.5, 1, 0, 0, 0, [1, 1, 0.85], 0.9 * I); }   // Suchscheinwerfer
     if (CITY.bhf && betrieb.zug.on && Math.abs(betrieb.zug.x) < CITY.bhf.far - 26) { const q = betrieb.zug, x = CITY.bhf.x + q.x + q.dir * (ZUG.len * 1.5 + 0.2); for (const o of [-0.9, 0.9]) glow(x, CITY.G + 1.7, CITY.bhf.zt + o, 1.1, 0, 0, 0, [1, 0.95, 0.8], I); glow(x, CITY.G + 0.45, CITY.bhf.zt, 2.6, 15, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 1, [1, 0.92, 0.7], 0.5 * I); }
     gl.useProgram(PGl.p); gl.uniformMatrix4fv(PGl.u.uVP, false, cam.vp); gl.uniform3fv(PGl.u.uCR, cam.r); gl.uniform3fv(PGl.u.uCU, cam.u); gl.uniform3fv(PGl.u.uEye, cam.eye); gl.uniform2fv(PGl.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, GLW.d.subarray(0, GLW.n * GSTRIDE));
@@ -3993,21 +4042,21 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (CITY.chim && CITY.chim.length && R.parts.length < 300 && Math.random() < (R.dt || 0.016) * 7) { const q = CITY.chim[(Math.random() * CITY.chim.length) | 0]; part({ k: 2, x: q[0], y: q[1] + 0.3, z: q[2], vx: 0.5, vy: 1.3, vz: 0.2, s: 0.55, c: [0.7, 0.7, 0.72], e: 0, life: 4.5, t: 0, rot: 0, rs: 0.3 }); }
     const carBox = (c) => CITY.idx[c.k].b, under = (c) => { const b = carBox(c); cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(b[3] * 1.85, 1, b[5] * 1.95))); };
     const wheels = (c, y0 = 0) => {   // vier Räder: rollen mit dem Tempo, vorn lenken sie ein
-      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' ? 1.08 : 1, k = bus ? 'rad_gross' : c.k === 'car_sport' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
+      if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' || c.k === 'car_swat' ? 1.08 : 1, k = bus ? 'rad_gross' : c.k === 'car_sport' || c.k === 'car_x' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
       for (const z of bus ? [2, -3.375] : [wz, -wz]) for (const x of [wx, -wx]) { let T = m4.mul(M, m4.tr(x, (bus ? 0.5 : 0.39) * (bus ? 1 : q), z)); if (z > 0) T = m4.mul(T, m4.ry(c.steer || 0)); T = m4.mul(T, ro); cityPart(k, q === 1 ? T : m4.mul(T, m4.sc(1, q, q))); }
     };
     for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
-    for (const c of CITY.cars) {
-      const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
+    for (const c of [...CITY.cars, ...CITY.jagd]) {
+      if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
       if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const M = m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
       }
       if (c.k === 'bus') { const d = c.bus ? c.bus.door : 0; for (const z of [-2.75, 3.25]) for (const q of [0, 1]) cityPart('bus_tuer', m4.mul(M, m4.tr(-1.2 - d * 0.1, 0.5, z + q * 0.625 + (q ? 1 : -1) * d * 0.58))); }
-      else if (!(c.post && c.post.out) && Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
-        if (!c.dr) c.dr = { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.95 : /van|post/.test(c.k) ? b[5] - 1.45 : c.k === 'car_sport' ? -0.1 : 0.1, D2 = m4.mul(M, m4.mul(m4.tr(0.4, (/van|post|truck|suv/.test(c.k) ? 1.22 : 0.98), zz), m4.sc(0.72, 0.72, 0.72))); cityPart('p_head', D2, c.dr.t); cityPart(c.dr.h, D2);
+      else if (!(c.post && c.post.out) && !c.leer && Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
+        if (!c.dr) c.dr = c.k === 'car_x' ? { t: new Float32Array(MRXK.tint.flat()), h: 'p_fedora' } : /police|fin|swat/.test(c.k) ? { t: new Float32Array([0.3, 0.3, 0.3, 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: { car_police: 'p_muetze_pol', car_fin: 'p_muetze_fin', car_swat: 'p_helm_swat' }[c.k] } : { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.95 : /van|post|swat/.test(c.k) ? b[5] - 1.45 : c.k === 'car_sport' || c.k === 'car_x' ? -0.1 : 0.1, D2 = m4.mul(M, m4.mul(m4.tr(0.4, (/van|post|truck|suv|swat/.test(c.k) ? 1.22 : 0.98), zz), m4.sc(0.72, 0.72, 0.72))); cityPart('p_head', D2, c.dr.t); cityPart(c.dr.h, D2);
       }
     }
     gl.uniform3fv(PMg.u.uT, T0);
@@ -4055,7 +4104,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
   // Test-Zugriff
-  window.__eb = { get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { sturz, citySim, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
