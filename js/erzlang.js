@@ -1381,5 +1381,6 @@ const EN = {
   'GESCHLOSSEN': 'CLOSED',
   'GEÖFFNET': 'OPEN',
   'GUTE BESSERUNG': 'GET WELL SOON',
+  'Neu in {0}': 'New in {0}',
 };
 export const $t = translator(EN);

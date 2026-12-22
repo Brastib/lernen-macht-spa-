@@ -28,3 +28,6 @@
 - Abstand: `alltag.trennen` verschiebt nur die gezeichnete Position (`p.ox/oz`), nie die echte.
 - Amtsübergriffe (`uebergriff`, `opferSim` in `erzsturz.js`): erst ab Diktatur-Stufe, nicht im Update-Fenster verraten.
 - Offen: auf einem echten Handy ist die Bildrate noch nicht gemessen (hier nur Zeichenmenge).
+
+## 5.3 (22.12.2026)
+- Handy-HUD etwa 13 % kleiner, Meldungen kleiner (überall), Update-Hinweis = Schildchen „Neu in …“ (`updTeaser`, geht nach 9 s weg, danach unter „Neuigkeiten“).

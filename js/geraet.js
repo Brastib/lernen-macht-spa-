@@ -17,7 +17,7 @@ export const geraetName = () => { const g = GERAETE.find((q) => q[0] === geraet(
 export function geraetSheet() {
   const tip = rateGeraet(), cur = geraet();
   return sheet(T('Worauf spielst du?', 'What are you playing on?'), (body, close) => {
-    body.append(h('p', { text: T('Danach richten sich Knöpfe und Grafik der Spiele. Du kannst es später unter Werkzeuge, Einstellungen ändern.', 'This sets the buttons and graphics of the games. You can change it later under Werkzeuge, Einstellungen.') }),
+    body.append(h('p', { text: T('Danach richten sich Knöpfe und Grafik in Erzbomber. Du kannst es später unter Werkzeuge, Einstellungen ändern.', 'This sets the buttons and graphics in Ore Bomber. You can change it later under Werkzeuge, Einstellungen.') }),
       h('div.themelist', null, ...GERAETE.map(([k, l, sub, ic]) => h('button.themeopt' + ((cur || tip) === k ? '.on' : ''), { 'data-geraet': k, on: { click: () => { setGeraet(k); close(k); } } }, h('span.ptileic', null, icon(ic)), h('span', null, h('b', { text: l + (!cur && tip === k ? T(' (vermutlich das hier)', ' (probably this one)') : '') }), h('small', { text: sub }))))));
   });
 }

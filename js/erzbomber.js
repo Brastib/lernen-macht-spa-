@@ -968,6 +968,24 @@ function css() {
   .eb-stg summary > .eb-ui { width:34px; height:34px; flex:none; } .eb-stg summary b { flex:1; font-size:21px; font-weight:700; line-height:1.1; } .eb-stg summary span { min-width:26px; height:26px; padding:0 6px; box-sizing:border-box; display:grid; place-items:center; background:#6b45c4; font-size:16px; font-weight:700; } .eb-stg summary > .eb-ui:last-child { width:20px; height:20px; transition:transform .15s; } .eb-stg[open] summary > .eb-ui:last-child { transform:rotate(180deg); } .eb-stg summary:focus-visible { outline:3px solid #ffd84a; outline-offset:-6px; }
   .eb-stg > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; padding:2px 12px 14px; }
   .eb-row > .eb-btn { font-size:17px; padding:0 6px; gap:5px; } .eb-row > .eb-btn .eb-ui { width:18px; height:18px; }
+  /* ---------- 5.3: Handy-HUD kleiner, Update-Hinweis nur noch ein Schildchen, kleinere Meldungen ---------- */
+  .eb-updt { left:auto; right:16px; top:82px; transform:none; gap:8px; padding:7px 6px 7px 10px; cursor:pointer; animation:ebupin2 .3s ease-out; } .eb-updt::before { box-shadow:inset 0 0 0 var(--u) var(--ol); } .eb-updt .ic, .eb.mobile .eb-updt .ic { width:20px; height:20px; } .eb-updt .ic .eb-ui { width:20px; height:20px; }
+  .eb-updt b, .eb.mobile .eb-updt b { font-size:15px; font-weight:600; letter-spacing:0; white-space:nowrap; } .eb-updx { width:32px; height:32px; display:grid; place-items:center; padding:0; } .eb-updx .eb-ui { width:12px; height:12px; }
+  .eb-updt.out { animation:ebupout2 .35s forwards; } @keyframes ebupin2 { from { opacity:0; } } @keyframes ebupout2 { to { opacity:0; } }
+  .eb-toast { padding:8px 14px 8px 9px; font-size:13.5px; gap:8px; } .eb-toast .ic, .eb-toast .ic .eb-ui { width:22px; height:22px; }
+  .eb-ban2 { padding:6px 14px 6px 7px; gap:9px; } .eb-ban2 b { font-size:16px; } .eb-ban2 small { font-size:10px; } .eb-bani { width:36px; height:36px; } .eb-bani .eb-ui { width:26px; height:26px; } .eb-bani .eb-bic { width:32px; height:32px; }
+  .eb.mobile .eb-toast { padding:5px 10px 5px 7px; font-size:12px; gap:6px; top:142px; max-width:min(270px,calc(100% - 130px)); } .eb.mobile .eb-toast .ic, .eb.mobile .eb-toast .ic .eb-ui { width:17px; height:17px; }
+  .eb.mobile .eb-ban2 { padding:4px 10px 4px 5px; gap:7px; max-width:min(280px,calc(100% - 120px)); } .eb.mobile .eb-bani { width:25px; height:25px; } .eb.mobile .eb-bani .eb-ui { width:19px; height:19px; } .eb.mobile .eb-bani .eb-bic { width:22px; height:22px; } .eb.mobile .eb-ban2 b { font-size:13px; } .eb.mobile .eb-ban2 small { font-size:8.5px; }
+  .eb.mobile .eb-updt { left:9px; right:auto; top:96px; padding:3px 2px 3px 8px; gap:6px; max-width:none; } .eb.mobile .eb-updt b { font-size:13px; } .eb.mobile .eb-updt .ic, .eb.mobile .eb-updt .ic .eb-ui { width:16px; height:16px; }
+  .eb.mobile .eb-tl { left:9px; top:8px; gap:5px; } .eb.mobile .eb-tr { right:9px; top:8px; gap:6px; } .eb.mobile .eb-ib { width:40px; height:40px; } .eb.mobile .eb-ib .eb-ui { width:22px; height:22px; } .eb.mobile .eb-shop { height:40px; font-size:15.5px; padding:0 11px 0 8px; gap:6px; } .eb.mobile .eb-shop .eb-ui { width:22px; height:22px; }
+  .eb.mobile .eb-cash { height:36px; padding:0 11px 0 7px; } .eb.mobile .eb-cash b { font-size:18px; } .eb.mobile .eb-cash .eb-coin { width:20px; height:20px; } .eb.mobile .eb-mc { width:128px; padding:5px 8px 7px; } .eb.mobile .eb-mch { font-size:13px; margin-bottom:4px; } .eb.mobile .eb-dot { width:16px; height:16px; } .eb.mobile .eb-bar { height:8px; }
+  .eb.mobile .eb-slots { padding:5px; gap:3px; } .eb.mobile .eb-slot, .eb.mobile .eb-drx { width:46px; height:46px; padding:6px; } .eb.mobile .eb-slot.eb-swap { min-width:46px; padding:3px; } .eb.mobile .eb-slot.eb-swap .eb-ui, .eb.mobile .eb-drx .eb-ui { width:20px; height:20px; } .eb.mobile .eb-slot.eb-swap small, .eb.mobile .eb-drx small { font-size:11px; }
+  .eb.mobile .eb-selname { font-size:13px; padding:3px 9px 4px; } .eb.mobile .eb-selname small { font-size:10.5px; }
+  .eb.mobile .eb-pw { padding:5px; gap:3px; } .eb.mobile .eb-pw .eb-pb { width:40px; height:40px; } .eb.mobile .eb-pb .eb-ui { width:24px; height:24px; }
+  .eb.mobile .eb-bl { width:102px; gap:5px; } .eb.mobile .eb-bag { padding:5px 8px 6px; } .eb.mobile .eb-bagh, .eb.mobile .eb-bagh span { font-size:12px; } .eb.mobile .eb-bagh .eb-ui { width:16px; height:16px; } .eb.mobile .eb-seg { height:8px; } .eb.mobile .eb-sell { min-height:40px; font-size:15px; } .eb.mobile .eb-sell .eb-coin { width:17px; height:17px; }
+  .eb.mobile .eb-lvl { padding:5px; } .eb.mobile .eb-lvl .eb-lb { width:40px; height:38px; }
+  @media (max-width:430px) { .eb.mobile .eb-hot:has(.eb-drx) { left:116px; } .eb.mobile .eb-hot:has(.eb-drx) :is(.eb-slot,.eb-drx) { width:45px; min-width:45px; height:45px; } }
+  @media (orientation: landscape) { .eb.mobile .eb-pw .eb-pb { width:38px; height:38px; } .eb.mobile .eb-toast { top:84px; } .eb.mobile .eb-updt { left:auto; right:64px; top:56px; max-width:none; } }
   @media (prefers-reduced-motion: reduce) { .eb-drx.full, .eb-tele .eb-ui, .eb-bag.full::before, .eb-newc { animation:none !important; } }
   `;
   document.head.append(s);
@@ -3090,15 +3108,13 @@ precision mediump float; void main(){}`);
     root.append(box2); sTone(520, 0.2, 'triangle', 0.08); sTone(780, 0.3, 'triangle', 0.08, 0.15);
   }
   const updDone = (u) => { S.updSeen = u.id; save(); };   // erst nach Öffnen oder Schließen gilt es als gesehen
-  function updTeaser(u = UPDATES[0]) {   // auffällig, aber nicht störend: kleine Karte oben
+  function updTeaser(u = UPDATES[0]) {   // kleines Schildchen am Rand: antippen öffnet das Update, nach 9 Sekunden geht es von selbst (danach unter „Neuigkeiten“)
     root.querySelectorAll('.eb-updt').forEach((e) => e.remove());
-    const el = h('div.eb-updt.eb-g', null,
-      h('div.ic', null, u.hero && u.hero.ic ? ic(u.hero.ic) : svgEl(bombSvg(u.hero && u.hero.bomb ? u.hero.bomb : 'std'))),
-      h('div', null, h('small', { text: $t`NEU · VERSION ${u.ver}` }), h('b', { text: u.title })),
-      h('button.eb-btn.gold', { text: $t('Update ansehen'), on: { click: () => { el.remove(); updDone(u); showUpdate(u); } } }),
-      h('button.eb-updx', { title: $t('Schließen'), on: { click: () => { updDone(u); el.classList.add('out'); setTimeout(() => el.remove(), 350); } } }, ic('x')));
-    root.append(el);   // bleibt stehen, bis man es öffnet oder schließt – so verpasst es niemand
-    if (AC && !S.mute) { sTone(660, 0.2, 'triangle', 0.08); sTone(990, 0.3, 'triangle', 0.08, 0.15); }
+    const weg = () => { if (!el.isConnected || el.classList.contains('out')) return; updDone(u); el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+    const el = h('div.eb-updt.eb-g', { role: 'button', on: { click: () => { el.remove(); updDone(u); showUpdate(u); } } },
+      h('div.ic', null, ic('news')), h('b', { text: $t`Neu in ${u.ver}` }),
+      h('button.eb-updx', { title: $t('Schließen'), 'aria-label': $t('Schließen'), on: { click: (e) => { e.stopPropagation(); weg(); } } }, ic('x')));
+    root.append(el); setTimeout(weg, 9000);
   }
   function showHelp(first) {
     overlay($t('So geht Erzbomber'), (body) => {
