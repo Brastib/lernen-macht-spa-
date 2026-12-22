@@ -1,8 +1,7 @@
-# Baut aus joel.html die eigenständige Version in blast-isle/:
-#   index.html       installierbare App, alles eingebaut, läuft offline
-#   blast-isle.html  kleine Einzeldatei zum Verschicken und Weiterbearbeiten (braucht Internet)
+# Baut aus joel.html blast-isle/blast-isle.html: kleine Einzeldatei zum Verschicken und Weiterbearbeiten (braucht Internet).
+# Die installierbare App (blast-isle/index.html) muss nicht gebaut werden, sie lädt joel.html selbst.
 # Aufruf im Hauptordner:  python3 tools/blast-isle-bauen.py
-import base64, pathlib, re
+import pathlib, re
 src = pathlib.Path('joel.html').read_text()
 out = pathlib.Path('blast-isle'); out.mkdir(exist_ok=True)
 FONTS = ['pixelify-sans-latin-500-normal.woff2', 'pixelify-sans-latin-700-normal.woff2']
@@ -28,13 +27,3 @@ s = rep(s, '<link rel="icon" href="icons/icon-192.png">', '')
 for f in FONTS:
     s = rep(s, 'vendor/' + f, 'https://cdn.jsdelivr.net/npm/@fontsource/pixelify-sans/files/' + f)
 (out / 'blast-isle.html').write_text(s)
-
-s = base()
-s = rep(s, THREE, '<script>' + pathlib.Path('vendor/three-r128.min.js').read_text().replace('</script', '<\\/script') + '</script>')
-for f in FONTS:
-    s = rep(s, 'vendor/' + f, 'data:font/woff2;base64,' + base64.b64encode(pathlib.Path('vendor', f).read_bytes()).decode())
-s = rep(s, '<link rel="icon" href="icons/icon-192.png">',
-        '<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">'
-        '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Blast Isle"><meta name="theme-color" content="#9fd8ef">')
-s = rep(s, '</body>', "<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>\n</body>")
-(out / 'index.html').write_text(s)
