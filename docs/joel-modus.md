@@ -6,8 +6,8 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Start:** Profil „Jöhl“ (auch Joehl) → sofort nur dieser Modus: beim Tippen auf Erzbomber, nach dem Anlegen des Profils, und beim App-Start, wenn nur Jöhl ein Profil hat. Sonst Hilfe/Menü → „Joel-Modus“. Zurück: Menu → „Back to the app“.
 - **Spielstand:** localStorage `blast`, pro Gerät und Browser, ohne Konto. Der Speichercode ist seit 5.8 weg (Wunsch). `clean()` rechnet alte Stände um (`v: 3`) und erstattet, was entfallen ist (`back`): Ödland 2.500, Weihnachtsinsel 8.000, gekürzte Upgrade-Stufen zum alten Preis.
 - **Insel:** nur noch Weihnachten (Index 0, x1, von Anfang an). Wiese und Ödland sind gelöscht.
-- **Erze:** Kohle 3, Eisen 6 (unverändert), Gold 10 (war 15), Diamant 25 (war 40).
-- **Balance:** `BOMBS[i].up` = Grundpreise, je Stufe ×1,7; `step` = Radius je Stufe, sonst `POW`. Gemessen, Blöcke je Wurf ohne/mit allen Upgrades (vorher): Bombe 6/17, Streu 28/54 (48/83), Flummi 50/152, Säure 42/208 (neu), Weihnacht 110/412 (164/445).
+- **Erze (seit 5.84):** Kohle 2, Eisen 4, Gold 7, Diamant 17.
+- **Balance:** `BOMBS[i].up` = Grundpreise, je Stufe ×1,7; `step` = Radius je Stufe, sonst `POW`. Gemessen, Blöcke je Wurf ohne/mit allen Upgrades (vorher): Bombe 6/17, Streu 28/54 (48/83), Flummi 50/152, Säure 42/208 (neu), Weihnacht etwa 100/385 (164/445; seit 5.84 Radius 3,27 statt 3,45).
 - **Bomben:** 0 normal, 4 Streu (`pow` = Anzahl 3–5, `mini` = Radius der Teilbomben 1,1–1,45), 6 Flummi (`hops`), 7 Säure (`acid` = 4–8 Felder, `deep` = 1–4 Blöcke tief), 8 Weihnacht (`gifts`: 1 Mitte + bis zu 3 im Kreis, `GIFTR`).
 - **Säure:** `splash()` verteilt Felder, `puddle()`/`eat()`/`acidStep()` ätzen. Ein Feld = Kreuz aus 5 Säulen. Der gerade zersetzte Block hat `melt` und wird einzeln gezeichnet; `acidClear()` in `generate()`.
 - **Gold:** keine Zufalls-Drops mehr. `QUESTS[i]` je Bombe, gezählt in `count()`, Stand in `S.q`, Shop-Reiter „Quests“ (nur Anzeige, an/aus nur über den Knopf links am Rand). Ziele seit 5.83: 50.000 Blöcke, 12.000 Erze, 7.500 Aufpraller, 150.000 Säureblöcke, 3.000 Geschenke. Früher freigeschaltete Skins bleiben.
