@@ -1,4 +1,4 @@
-// Erzbomber – Kampagne „Operation Steuersturz“ (ab 6.11): acht Kapitel, eins je Mine.
+// Erzbomber – Kampagne „Operation Steuersturz“ (ab 6.18): acht Kapitel, eins je Mine.
 // Ablauf je Kapitel: warten → auftakt (Gespräch) → mission (Bauwerk im Gelände sprengen) → ende (Gespräch) → Relikt → nächstes Kapitel.
 // Zustand: S.kamp = { ch, ph, t, n, o, fl, rel }. Bauwerke liegen als echte Blöcke in der Welt (ids ab 41); was davon weg ist, steht in S.kamp.o.
 // Kein Zeitdruck außerhalb von Kapitel 3, nichts sperrt das normale Spiel, kein Kapitel kann scheitern (nur neu aufgebaut werden).

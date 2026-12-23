@@ -24,7 +24,7 @@ import { createKampagne, KAMP0, KAPITEL, KBLOCKS, KTEX, KB } from './erzkampagne
 import { PREST0, pReq, pGain, PUPS, PUPK, LOOKS_P, WEG, BLEIBT } from './erzprestige.js';
 import { ZIELE, MGRP } from './erzziele.js';
 import { createDev, DEV } from './erzdev.js';
-import { createWinter } from './erzwinter.js';
+import { createWinter, GLSL_WINTER } from './erzwinter.js';
 import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
 
@@ -184,6 +184,14 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'gross-618', ver: '6.18', title: 'DAS GROSSE WINTER-UPDATE', sub: 'Prestige, eine neue Story, neun faire Bomben und Weihnachten', hero: { ic: 'crown', tag: 'Neu', d: 'Prestige: Hast du genug verdient, fängst du neu an und behältst dauerhafte Vorteile. Das erste Prestige ist nach gut einer halben Stunde bis einer Stunde drin.' },
+    items: [
+      { ic: 'box', n: 'Operation Steuersturz', d: 'Die Story ist komplett neu: acht Kapitel, eins in jeder Mine. Du sprengst Stahlkammern, Sender, eine Grabmaschine und vieles mehr. Jedes Kapitel bringt ein Relikt mit dauerhaftem Bonus.' },
+      { bomb: 'bh', n: 'Alle Bomben ab 75 Münzen', d: 'Jede Bombe hat jetzt ihren eigenen Zweck. Bohrer und Schwarzes Loch sind schwächer, dafür kannst du alles schon in der ersten Mine kaufen. Deine Upgrades bleiben.' },
+      { ic: 'trophy', n: 'Meilensteine', d: 'Dauerhafte Ziele mit Prestigepunkten, Titeln und Bomben-Looks. Sie ersetzen die alten Erfolge. Was du schon geschafft hast, zählt sofort.' },
+      { ic: 'gem', n: 'Winter in der Stadt', d: 'Schnee fällt und bleibt liegen, auf Dächern, Straßen und Autos. Reifen und Schuhe hinterlassen Spuren. Dazu Lichterketten, Kränze, Buden und Weihnachtsbäume bis zum 6. Januar.' },
+      { ic: 'rush', n: 'Silvester', d: 'Am 31. Dezember um Mitternacht (Uhr im Spiel) feiert die ganze Stadt mit Feuerwerk.' },
+      { ic: 'ok', n: 'Aufgeräumt', d: 'Aufgaben, Steuern, Bauamt-Gebühren und das Feuerwerk alle 100 Bomben sind weg. Was du an Gebühren und Steuern bezahlt hattest, bekommst du zurück.' }] },
   { id: 'joel-560', ver: '5.6', title: 'JOEL-MODUS', sub: 'Joels eigenes Spiel ist jetzt mit drin', hero: { ic: 'gem', tag: 'Neu', d: 'Joels Spiel „Blast Isle“ mit seiner eigenen Oberfläche. Du startest es in der Hilfe oder im Menü unter „Joel-Modus“. Dein Erzbomber-Spielstand bleibt davon getrennt.' },
     items: [
       { ic: 'plus', n: 'Flummi-Bombe', d: 'Springt bis zu viermal über die Insel, sprengt bei jedem Aufprall Blöcke und explodiert am Schluss.' },
@@ -428,6 +436,7 @@ void main(){ vW=aP; vC=aC.rgb; vL=aC.a*1.12; vG=aE.r; vX=floor(aE.gba*255.+.5); 
 const FS_C = `#version 300 es
 precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW; flat in vec3 vX;
 ${GLSL_SH}
+${GLSL_WINTER}
 uniform vec3 uSun;
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; uniform float uDet; uniform float uOld; uniform float uFein; out vec4 o;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -471,10 +480,12 @@ void main(){
   for(int i=0;i<4;i++){ float fi=float(i); vec2 ce=vec2(mod(fi,2.)*4.+1.+floor(H(sd+fi*1.7)*2.),floor(fi/2.)*4.+1.+floor(H(sd+fi*2.9+4.)*2.)), q=pc-ce; float rr=1.+floor(H(sd+fi*3.7+9.)*2.);
    if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
  if(uFein>.5){ al=fa; g=fg; } else al*=mix(1.,f,det*uDet);
+ if(top&&(kind==1||kind==6)) al=mix(al,vec3(.8,.85,.93),schnee(vW,nn,vec4(0.,0.,0.,-99.)));   // Winter: Schnee nur auf Gras und Laub, Erze und Krater bleiben gut sichtbar
  vec3 c=al*vL*uTint; if(top) c*=1.03;
  float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); if(uFein<.5) c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
  float nd=dot(nn,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+nn*.06):.0; c=grade(c*.98,lightOf(nd,sh,.62));
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
+ c+=al*feuerlicht(vW,nn);
  g*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,al*1.3,g);
  float ff=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,ff*ff*.9); o=vec4(c,1.); }`;
 // Texturart je Block (siehe FS_C)
@@ -982,7 +993,7 @@ function css() {
   @media (orientation: landscape) { .eb.mobile .eb-pw .eb-pb { width:38px; height:38px; } .eb.mobile .eb-toast { top:84px; } .eb.mobile .eb-updt { left:auto; right:64px; top:56px; max-width:none; } }
   @media (prefers-reduced-motion: reduce) { .eb-drx.full, .eb-tele .eb-ui, .eb-bag.full::before, .eb-newc { animation:none !important; } }
   
-  /* ---------- 6.11: Zielanzeige, Dialoge, Story, Prestige, Meilensteine ---------- */
+  /* ---------- 6.18: Zielanzeige, Dialoge, Story, Prestige, Meilensteine ---------- */
   .eb-ziel { width:264px; box-sizing:border-box; padding:4px; display:flex; flex-direction:column; } .eb-ziel > div { cursor:pointer; padding:8px 10px; } .eb-zs { display:flex; gap:10px; align-items:center; } .eb-zs .eb-ui { width:24px; height:24px; flex:none; }
   .eb-zs small { display:block; font:600 12px/1.2 var(--bf); opacity:.72; } .eb-zs b { display:block; font:700 15px/1.25 var(--bf); text-wrap:balance; } .eb-zs.neu b { color:#ffd84a; } .eb-zl { display:flex; justify-content:space-between; gap:8px; font:600 12.5px/1.3 var(--bf); margin-bottom:4px; } .eb-zn.voll .eb-zl { color:#ffd84a; } .eb-zn .eb-bar i { background:linear-gradient(180deg,#aef0ff 0 34%,#4fb3ff 34% 70%,#2563c9 70%); } .eb-zn.voll .eb-bar i { background:linear-gradient(180deg,#ffe98a 0 34%,#ffb52e 34% 70%,#d9801a 70%); }
   .eb-tit { font:600 12px var(--bf); font-style:normal; color:#ffd84a; margin-left:6px; } .eb-who.nur.leer { display:none; } .eb-who.nur { padding:8px 12px; } .eb-who.nur .eb-tit { margin:0; }
@@ -1000,13 +1011,14 @@ function css() {
   .eb-kweg { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:8px; } .eb-kap1 { display:flex; gap:12px; padding:12px; background:#1e2539; clip-path:var(--pix); opacity:.6; } .eb-kap1.ok, .eb-kap1.cur { opacity:1; } .eb-kap1.cur { background:#33405f; } .eb-kap1 .nr { flex:none; width:34px; height:34px; display:grid; place-items:center; background:rgba(0,0,0,.3); font:700 19px var(--font); } .eb-kap1 .nr .eb-ui { width:22px; height:22px; } .eb-kap1 b { font:700 15px var(--bf); } .eb-kap1 small { display:block; opacity:.7; } .eb-kap1 .rel { display:block; margin-top:4px; font:500 13px/1.35 var(--bf); color:#a9e6b8; } .eb-kap1 .rel b { font-size:13px; }
   .eb-phero { display:flex; gap:26px; align-items:center; padding:24px; clip-path:var(--pix); background:linear-gradient(120deg,#33204f,#1d2340 60%); } .eb-phero.an { background:linear-gradient(120deg,#6b3b12,#3a2150 65%); }
   .eb-pring { flex:none; width:156px; height:156px; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#ffc93d var(--p),rgba(255,255,255,.12) 0); } .eb-pring > div { width:124px; height:124px; border-radius:50%; background:#1a1730; display:grid; place-content:center; text-align:center; } .eb-pring small { font:600 14px var(--bf); opacity:.8; } .eb-pring b { font:700 58px/1 var(--font); color:#ffd84a; }
-  .eb-pinfo { flex:1; min-width:0; } .eb-pinfo h3 { margin:0 0 4px; font:700 26px/1.05 var(--font); } .eb-pinfo p { margin:0 0 8px; } .eb-pinfo small { opacity:.75; } .eb-pzahl { display:flex; gap:28px; margin:10px 0 6px; } .eb-pzahl b { display:flex; align-items:center; gap:7px; font:700 28px/1.1 var(--font); } .eb-pzahl .eb-ui { width:26px; height:26px; } .eb-pzahl .neu { color:#7ff09a; } .eb-pinfo .eb-btn { margin-top:12px; padding:0 24px; }
+  .eb-pinfo > small { display:block; } .eb-pinfo { flex:1; min-width:0; } .eb-pinfo h3 { margin:0 0 4px; font:700 26px/1.05 var(--font); } .eb-pinfo p { margin:0 0 8px; } .eb-pinfo small { opacity:.75; } .eb-pzahl { display:flex; gap:28px; margin:10px 0 6px; } .eb-pzahl b { display:flex; align-items:center; gap:7px; font:700 28px/1.1 var(--font); } .eb-pzahl .eb-ui { width:26px; height:26px; } .eb-pzahl .neu { color:#7ff09a; } .eb-pinfo .eb-btn { margin-top:12px; padding:0 24px; }
   .eb-pvor { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .eb-pvor > div { padding:13px 16px; background:#3a2330; clip-path:var(--pix); } .eb-pvor > .gut { background:#1d3a2f; } .eb-pvor h4 { margin:0 0 5px; font:700 18px var(--font); } .eb-pvor ul { margin:0; padding-left:17px; font:500 14px/1.5 var(--bf); }
   .eb-pfrage { width:min(560px,100%) !important; } .eb-pfrage .eb-kic { margin:0 auto; } .eb-pfrage h3 { text-align:center; } .eb-pfrage .eb-pvor { margin:14px 0; } .eb-pfrage p { text-align:center; }
   .eb-prit { position:absolute; inset:0; z-index:41; display:grid; place-content:center; justify-items:center; text-align:center; background:#fff3cf; color:#5a3208; opacity:0; transition:opacity .8s; } .eb-prit.on { opacity:1; } .eb-prit.on.out { opacity:0; } .eb-prit small { font:600 24px var(--bf); margin-top:12px; } .eb-prit b { font:700 clamp(90px,24vw,220px)/.9 var(--font); } .eb-prit p { margin:8px 0 0; font:700 22px var(--bf); }
   .eb-lprobe { display:flex; height:26px; } .eb-lprobe i { flex:1; }
   .eb-mil { display:flex; gap:13px; padding:13px; background:#1e2539; clip-path:var(--pix); } .eb-mil.ok { background:#1d3a2f; } .eb-mili { flex:none; width:42px; height:42px; display:grid; place-items:center; background:rgba(0,0,0,.3); } .eb-mili .eb-ui { width:27px; height:27px; } .eb-milb { flex:1; min-width:0; } .eb-milb b { font:700 17px/1.15 var(--bf); } .eb-milb p { margin:1px 0 7px; font-size:13.5px; opacity:.82; } .eb-mil .eb-bar i { background:var(--c); }
   .eb-milz { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin-top:5px; font:600 13px/1.35 var(--bf); } .eb-milz span:last-child { color:#ffe08a; } .eb-mtit { display:flex; flex-wrap:wrap; gap:10px; align-items:center; } .eb-mtit b { font:700 15px var(--bf); } .eb-mtit div { display:flex; flex-wrap:wrap; gap:6px; } .eb-mtit button { min-height:36px; padding:0 13px; border:0; background:#2a3347; color:#fff; font:600 14px var(--bf); cursor:pointer; } .eb-mtit button.on { background:#ffc93d; color:#2a1700; }
+  .eb:not(.mobile) .eb-lvl { top:auto; bottom:188px; transform:none; } @media (max-height:800px) { .eb:not(.mobile) .eb-lvl { left:290px; bottom:14px; } }
   .eb.mobile .eb-ziel { width:min(210px,56vw); padding:2px; } .eb.mobile .eb-ziel > div { padding:5px 8px; } .eb.mobile .eb-zs b { font-size:13px; } .eb.mobile .eb-zs small, .eb.mobile .eb-zl { font-size:11.5px; } .eb.mobile .eb-funk { bottom:170px; width:calc(100% - 20px); }
   @media (max-width:640px) { .eb-kheld, .eb-phero { flex-direction:column; align-items:flex-start; gap:14px; padding:16px; } .eb-phero { align-items:center; } .eb-pinfo { width:100%; } .eb-pring { width:124px; height:124px; } .eb-pring > div { width:98px; height:98px; } .eb-pring b { font-size:44px; } .eb-pvor { grid-template-columns:1fr; } .eb-kic { width:60px; height:60px; } .eb-kic .eb-ui { width:40px; height:40px; } .eb-dlg { gap:11px; padding:14px; } .eb-dlga, .eb-dlga > svg, .eb-dlga > * { width:60px !important; height:60px !important; } .eb-dlgh span { display:none; } .eb-dlgh b { flex:1; } .eb-dlgt, .eb-dlg .eb-stn { font-size:15.5px !important; } }
   @media (max-height:480px) { .eb.mobile .eb-zn { display:none; } .eb-funk { bottom:90px; } }
@@ -1113,7 +1125,7 @@ export function erzbomber(fx, player) {
     if (S.up.bag) S.up.bag = cl(S.up.bag * 0.686);
     S.uv = 3;
   }
-  if (S.uv < 4) {   // 6.11: alle Bomben haben dieselbe Grundkraft → schon gekaufte Bomben bekommen so viele Stufen, dass sie gegen hartes Gestein nicht schwächer werden
+  if (S.uv < 4) {   // 6.18: alle Bomben haben dieselbe Grundkraft → schon gekaufte Bomben bekommen so viele Stufen, dass sie gegen hartes Gestein nicht schwächer werden
     for (const b of BOMBS) { const u = S.bup[b.k]; if (!u || !S.bombs[b.k]) continue;
       let old = oldBase(b.k) + (u.dmg || 0) * (DMG_TOP - oldBase(b.k)) / 10;
       if (b.ups) { old = oldBase(b.k) + (u.dmg || 0) * 1.1; for (const q of b.ups) old += (u[q.k] || 0) * 1.2; }
@@ -1126,7 +1138,7 @@ export function erzbomber(fx, player) {
   for (const id in S.up) { const q = UPK[id]; if (q && S.up[id] > q.max) S.up[id] = q.max; }
   S.drillE = Math.max(0, Math.min(1, +S.drillE || 0));
   S.mast = S.mast || {};
-  // 6.11: Aufgaben, Steuern, Bauamt und Erfolge entfallen. Gezahlte Gebühren und Steuern gibt es zurück, die Story beginnt als Kampagne neu.
+  // 6.18: Aufgaben, Steuern, Bauamt und Erfolge entfallen. Gezahlte Gebühren und Steuern gibt es zurück, die Story beginnt als Kampagne neu.
   if (!fresh0 && (saved.run === undefined || !S.kamp)) {
     if (saved.run === undefined) S.run = S.earned || 0;
     if (S.amt && S.amt.paid > 0) S.money += Math.round(S.amt.paid);
@@ -1140,7 +1152,7 @@ export function erzbomber(fx, player) {
   const PV = (k) => PUPK[k].val(Math.min(PUPK[k].max, S.prest.up[k] || 0));   // Wert eines Prestige-Upgrades
   const RL = (i) => S.kamp.rel > i;   // Relikt aus Kapitel i+1 schon verdient?
   const kraftF = () => (1 + PV('kraft')) * (RL(3) ? 1.1 : 1);
-  const rab = (v) => nice(v * (1 - PV('rabatt')));   // Mengenrabatt: gilt für Bomben und Upgrades
+  const rab = (v) => { const q = PV('rabatt'); return q ? nice(v * (1 - q)) : v; };   // Mengenrabatt: gilt für Bomben und Upgrades
   const bCost = (bd) => rab(bd.unlock);
   const bagCap = () => Math.round(U('bag') * (RL(5) ? 1.2 : 1));
   const lookF = () => (S.prest.look && LOOKS_P[S.prest.look]) || null;
@@ -2748,7 +2760,7 @@ precision mediump float; void main(){}`);
       },
       story: () => {   // Story-Knopf und Zielanzeige
         storyB.classList.toggle('ring', S.story.q.length > 0); const q = kamp.info(); zS.style.display = q ? '' : 'none'; if (q) { if (zK.textContent !== q.kopf) zK.textContent = q.kopf; if (zT.textContent !== q.t) zT.textContent = q.t; zS.classList.toggle('neu', q.art === 'reden'); }
-        const nx = MINES.findIndex((m, i) => !S.unl.includes(i)), pr = pReq(S.prest.lv), P2 = pReady() || nx < 0, a = P2 ? S.run : S.money, b = P2 ? pr : MINES[nx].cost, t = P2 ? (pReady() ? 'Prestige ist bereit!' : `Prestige ${S.prest.lv + 1}`) : `Nächste Mine: ${MINES[nx].n}`;
+        const nx = MINES.findIndex((m, i) => !S.unl.includes(i)), pr = pReq(S.prest.lv), P2 = pReady() || nx < 0, a = P2 ? S.run : S.money, b = P2 ? pr : MINES[nx].cost, t = P2 ? (pReady() ? 'Prestige ist bereit!' : `Prestige ${S.prest.lv + 1}`) : `Mine: ${MINES[nx].n}`;
         zN.dataset.t = P2 ? 'pre' : 'mines'; zN.classList.toggle('voll', a >= b); if (zNt.textContent !== t) zNt.textContent = t; const v = a >= b ? '' : `${fmtN(a)} / ${fmtN(b)}`; if (zNv.textContent !== v) zNv.textContent = v; zNb.style.width = Math.min(100, a / b * 100).toFixed(1) + '%';
       },
       hotShake: () => { const el = slotEls[S.sel] && slotEls[S.sel].el; if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); },
@@ -2826,13 +2838,14 @@ precision mediump float; void main(){}`);
         }));
         let t = TABS.find((x) => x[0] === tab); if (!t) { t = TABS[0]; tab = t[0]; }   // unbekannter Reiter → erster
         cap.textContent = t[3]; cap.hidden = !t[3];
-        list.replaceChildren(...build(tab, render));
+        list.replaceChildren(...build(tab, render)); { const on = tabs.querySelector('.on'); if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - 60; }
       };
       body.append(tabs, cap, list); render();
     }, `${player ? player.name + ' · ' : ''}${mine.n}`);
   }
   function build(tab, re) {
-    const buyBtn = (cost, ok, fn, label, cls = 'gold') => h('button.eb-btn' + (ok ? '.' + cls : '.need'), { disabled: !ok, title: ok ? '' : `Es fehlen ${fmtN(cost - S.money)} Münzen`, on: { click: () => { if (S.money < cost) { sDeny(); return; } S.money -= cost; S.st.spent = (S.st.spent || 0) + cost; fn(); au(); sBuy(); ui.money(); save(); re(); } } }, label ? h('span', { text: label }) : null, h('i.eb-coin.s'), h('span', { text: fmtN(cost) }));
+    const buyBtn = (cost, ok, fn, label, cls = 'gold') => h('button.eb-btn' + (ok ? '.' + cls : '.need'), { disabled: !ok, title: ok ? '' : `Es fehlen ${fmtN(cost - S.money)} Münzen`, on: { click: (e) => { if (S.money < cost || e.currentTarget.dataset.weg) { sDeny(); return; } e.currentTarget.dataset.weg = 1;   // ein Knopf kauft genau einmal
+      S.money -= cost; S.st.spent = (S.st.spent || 0) + cost; fn(); au(); sBuy(); ui.money(); save(); re(); } } }, label ? h('span', { text: label }) : null, h('i.eb-coin.s'), h('span', { text: fmtN(cost) }));
     const head = (iconEl, col, title, sub, solid) => h('div.eb-ih', null, h('div.bi' + (solid ? '.s' : ''), { style: { '--c': col } }, iconEl), h('div', null, h('h4', { text: title }), sub ? h('small', { text: sub }) : null));
     const card = (col, kids, cls = '') => h('div.eb-item' + cls, { style: { '--c': col } }, ...kids);
     const mastBar = (k) => { const m = Math.min(MAST, Math.floor(S.mast[k] || 0)); return [h('div.eb-want', null, h('span.eb-sw2', null, svgEl(bombSvg(k, true))), h('b', { text: `${fmtN(m)} / ${fmtN(MAST)}` }), h('span', { text: 'Meisterschaft' })), h('div.eb-bar.gold', null, h('i', { style: { width: (m / MAST * 100).toFixed(1) + '%' } }))]; };
@@ -2997,7 +3010,7 @@ precision mediump float; void main(){}`);
   function wipe() {
     const mute = S.mute, updSeen = S.updSeen;
     for (const k of Object.keys(S)) delete S[k];
-    Object.assign(S, DEF(), { mute, updSeen, help: true, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, story: { q: [], box: false }, sturz: STURZ0(), kamp: KAMP0(), prest: PREST0(), ziel: {}, titel: '', mast: {}, uv: 4, drillE: 0, bau: { st: 0, k: 0, t: 0 }, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
+    Object.assign(S, DEF(), { mute, updSeen, help: true, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, story: { q: [], box: false }, sturz: STURZ0(), kamp: KAMP0(), winter: { m: S.winter ? S.winter.m : 0, silv: S.winter ? S.winter.silv : 0 }, prest: PREST0(), ziel: {}, titel: '', mast: {}, uv: 4, drillE: 0, bau: { st: 0, k: 0, t: 0 }, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
     S.st.ok = {}; S.st.used = {}; S.st.upg = 0;
     mechClear(false); kamp.raus();
     Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], radar: 0, rush: 0, goldNext: null, armed: null, ammo: {}, relT: 0, drillRush: 0 });
@@ -3194,7 +3207,7 @@ precision mediump float; void main(){}`);
   let raf = 0, last = performance.now(), alive = true;
   const sky3 = (m) => [m.sky.map((q) => rgb(q).map((v) => v / 255)), rgb(m.fog).map((v) => v / 255)];
   const dayNow = () => { const d = dayNow0(), n = S.sturz && S.sturz.dikt > 1 && !ISLE ? d.night : 0; if (n > 0.01) { const g = [0.8, 0.9, 0.76], f = (c, k) => c.map((v, i) => v * (1 - n * k * (1 - g[i] * 0.85))); d.S = f(d.S, 0.85); d.L = f(d.L, 0.8); d.fog = f(d.fog, 1); d.top = f(d.top, 1); d.bot = f(d.bot, 1); } return d; };   // Diktatur: Nächte düsterer und grünlich
-  const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
+  const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || (!TAG && !winter.aktiv));   // R.tod: feste Uhrzeit nur für Tests
   const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
   let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos(PRO.sonne * Math.PI / 180);
   const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), PFl = prog(gl, vsFlat, fsFlat(GLSL_SH)), VAO0 = gl.createVertexArray();
@@ -3279,7 +3292,7 @@ precision mediump float; void main(){}`);
     gl.useProgram(PC.p);
     gl.uniformMatrix4fv(PC.u.uVP, false, cam.vp); gl.uniform3fv(PC.u.uFog, fc); gl.uniform2fv(PC.u.uFogR, fogR); gl.uniform3fv(PC.u.uEye, cam.eye);
     gl.uniform3fv(PC.u.uTint, mine.tint); gl.uniform1f(PC.u.uTime, R.time); gl.uniform1f(PC.u.uDet, DETAIL ? 1 : 0.38); gl.uniform1f(PC.u.uOld, ISLE ? 1 : 0); gl.uniform1f(PC.u.uFein, ISLE ? 1 : 0);   // Joels feine Blöcke nur im Ruhig-Modus
-    shadowUniforms(PC);
+    shadowUniforms(PC); winter.uniforms(PC.u);
     if (DS.night > 0.01 && NIGHTB[S.mine]) { const [b, g] = NIGHTB[S.mine], q = 1 + b * DS.night, k = g * DS.night, f = (c) => { const l = (c[0] + c[1] + c[2]) / 3; return c.map((v) => (v + (l - v) * k) * q); }; gl.uniform3fv(PC.u.uSC, f(DS.S)); gl.uniform3fv(PC.u.uLC, f(DS.L)); }   // dunkles Gestein bleibt nachts erkennbar, blaues wird nicht knallblau
     const fl = new Float32Array(16), fi = new Float32Array(4);
     R.fl.forEach((f, i) => { fl[i * 4] = f.x; fl[i * 4 + 1] = f.y; fl[i * 4 + 2] = f.z; fl[i * 4 + 3] = f.r; fi[i] = f.i; });
@@ -3354,7 +3367,7 @@ precision mediump float; void main(){}`);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
     meshQDraw(fc, fogR);
-    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR);
+    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR); winter.flocken(cam);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -3384,22 +3397,25 @@ precision mediump float; void main(){}`);
   // Gameplay bleibt unverändert: Würfe treffen nur das Grundstück, nichts in der Stadt ist abbaubar.
   const VS_M = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
-uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl; uniform float uSt;
+uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl; uniform float uSt; uniform float uSn;
 out vec3 vC; out vec3 vW; out float vE; out vec3 vN; out vec3 vP;${GLSL_WIN}
 void main(){ vec4 w=uM*vec4(aP/64.,1.); vP=aP/64.-aN*.03; vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
- if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; } else if(abs(a-251.)<.5) vE=uLamp; else if(a<250.){ float id=floor(a-9.5); vE=winOn(id); if(vE>0.) b=mix(b,winCol(id,b.g)/1.15,vE); }
+ if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; } else if(abs(a-253.)<.5) w.y+=uSn>.03?uSn*.24:-.06; else if(abs(a-252.)<.5) w.xyz+=n*(uSn>.22?.02:-.08); else if(abs(a-251.)<.5) vE=uLamp; else if(a<250.){ float id=floor(a-9.5); vE=winOn(id); if(vE>0.) b=mix(b,winCol(id,b.g)/1.15,vE); }
  float ao=mix(clamp(.62+.38*(w.y-uG)/2.2,.62,1.),1.,clamp(n.y,0.,1.)); float l=.74+.34*mix(.45,max(dot(n,uSun),0.),uSt)+.06*max(n.y,0.)-.08*max(-n.y,0.);
  vC=mix(b*l*ao,b*1.15,vE); vW=w.xyz; gl_Position=uVP*w; }`;
   const FS_M = `#version 300 es
 precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN; in vec3 vP; uniform float uPx; uniform float uDet;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
+${GLSL_WINTER}
 uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform float uGla; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
- vec3 c=mix(vC,vC*uTint,.35);
+ vec3 c=mix(vC,vC*uTint,.35); vec3 n0=normalize(vN); float sn=uX<-.5||uGla>0.?0.:schnee(vW,n0,uLr)*(1.-vE); if(sn>0.) c=mix(c,vec3(.86,.9,.97)*(.96+.06*H(floor(vW*8.)))*(.78+.26*mix(.45,max(dot(n0,uSun),0.),uSt)),sn);
  if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+normalize(vN)*.08):0.;
  vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(.5,lm.a)*step(vW.y,uLr.w+3.4); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
  c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
+ if(sn>.5) c+=vec3(.9,.95,1.)*step(.988,H(floor(vW*14.)+floor(uEye*.6)))*(.12+.45*sh*uSt)*uLC;   // Schnee glitzert
+ c+=vC*feuerlicht(vW,n0)*(1.-vE);
  if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh)*uLC.r, rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); if(uGla>0.){ float g=1.-abs(dot(normalize(vN),normalize(uEye-vW))); o=vec4(c+vec3(.12),(.16+.5*g*g*g)*uGla*(1.-f)); return; } o=vec4(c,1.); }`;
@@ -3409,6 +3425,7 @@ void main(){ vT=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec4 w=uM*vec4
   const FS_TAF = `#version 300 es
 precision highp float; in vec2 vT; in vec3 vW; uniform sampler2D uT; uniform vec3 uEye; uniform vec3 uFog; uniform vec2 uFogR; out vec4 o;
 void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(texture(uT,vT).rgb*1.08,uFog,f*f*.6),1.); }`;
+  const VAO0W = gl.createVertexArray();
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
   const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], sucher: [], plakate: [] };
   let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
@@ -3429,7 +3446,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       const ab = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const dv = new DataView(ab); if (dv.getUint32(0, true) !== 0x4d5a5245) return;   // 'ERZM'
       const jl = dv.getUint32(4, true); CITY.idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl)));
-      CITY.raw = new Uint8Array(ab, 8 + jl);
+      CITY.raw = await winter.modelle(CITY.idx, new Uint8Array(ab, 8 + jl)); if (!alive) return;
       if (!PMg) PMg = prog(gl, VS_M, FS_M);
       CITY.vbo = gl.createBuffer(); CITY.vao = gl.createVertexArray(); gl.bindVertexArray(CITY.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, CITY.raw, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
@@ -3513,7 +3530,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     };
     const PUTZ = [[1, 0.93, 0.78], [0.97, 0.76, 0.66], [0.74, 0.85, 0.92], [0.8, 0.9, 0.76], [1, 0.84, 0.55], [0.93, 0.92, 0.9], [0.9, 0.72, 0.74], [0.72, 0.82, 0.78], [0.95, 0.68, 0.5], [0.82, 0.78, 0.92], [0.98, 0.88, 0.66], [0.66, 0.76, 0.88]]; let putzN = 0;   // Wandfarben, der Reihe nach vergeben
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
-      const fein = k.startsWith('nr_'); if (!fein) { x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; }   // alles sitzt im Würfelraster, nur Hausnummern nicht
+      const fein = /^(nr|x)_/.test(k); if (!fein) { x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; }   // alles sitzt im Würfelraster, nur Hausnummern nicht
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
       const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); if (!fein) CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
       const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
@@ -3800,12 +3817,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
       const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
     }
-    sturz.bau({ place, placeFree, sides, doorsU, gy, Z });   // Operation Steuersturz: Verstecke, Propaganda, Kontrollpunkte
+    winter.bau({ place, placeFree, sides, gy }); sturz.bau({ place, placeFree, sides, doorsU, gy, Z });   // Operation Steuersturz: Verstecke, Propaganda, Kontrollpunkte
     CITY.birds = Array.from({ length: MOBILE ? 1 : 3 }, (_, i) => ({ a: hsh(i * 3.7) * 6.283, off: (hsh(i * 1.9) - 0.5) * 70, y: 24 + hsh(i * 7.7) * 10, sp: 11 + hsh(i * 2.3) * 4, per: 85 + i * 23, t0: 20 + i * 31, ph: i * 1.7 }));   // jeder kommt alle 1,5–2 Minuten einmal vorbei
     for (let i = 0, n = !DETAIL ? 26 : MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
       const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
     }
     CITY.clouds = []; for (let i = 0; i < 14; i++) CITY.clouds.push({ yaw: (i % 4) * 1.5708, sy: 0.8 + hsh(i * 9.1) * 0.7, sz: 0.8 + hsh(i * 6.3) * 0.6, v: 0.0028 + hsh(i * 4.7) * 0.0016, k: 'cloud' + (1 + i % 3), a: i / 14 * 6.283 + hsh(i) * 0.3, r: Math.max(W, D) / 2 + 95 + hsh(i * 2.2) * 70, y: 26 + hsh(i * 5.1) * 26, s: 1 + hsh(i * 3.9) * 0.9 });
+    for (const q of winter.dachschnee([...cast, ...shade.filter((e) => /_d$/.test(e[1].k))], gy)) { out.push(q); nv += q[0].length / 16; }
     const all = new Uint8Array(nv * 16); let off = 0;
     // Nach Feldern (40 × 40 Blöcke) sortiert ablegen: cityStatic zeichnet nur Felder, die im Bild sind. Schattenwerfer liegen vorn.
     const cellOf = (b) => (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60 ? 'groß' : Math.floor((b.x0 + b.x1) / 80) + ',' + Math.floor((b.z0 + b.z1) / 80)), cells = [];
@@ -3853,7 +3871,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const tiere = createTiere({ CITY, R, MOBILE, betrieb, life, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, sicht: (d) => sicht(d), heli: () => basis.heli });
   const alltag = createAlltag({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
-  const winter = createWinter({});
+  function knall(v, d) {   // Feuerwerk: dumpfer Schlag, je nach Entfernung leiser und später
+    if (!AC || S.mute) return; const t = AC.currentTime + d, src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = nbuf; lp.type = 'lowpass'; lp.frequency.setValueAtTime(500 + 2200 * v, t); lp.frequency.exponentialRampToValueAtTime(110, t + 0.7); env(g, t, 0.004, 0.34 * v, 0.75); src.connect(lp); lp.connect(g); g.connect(master); src.start(t); src.stop(t + 1); sTone(95, 0.4, 'sine', 0.22 * v, d, 36);
+  }
+  const winter = createWinter({ CITY, R, S, MOBILE, gl, prog, hsh, betrieb, life, newLook, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, seen: (...a) => seen(...a), sTone, knall, vao0: VAO0W, karte: () => LM, fenster: Object.fromEntries(Object.entries(ROOMK).map(([k, q]) => [k, q.w])),
+    uhr: () => clockP(S.st.play || 0), stelle: (p) => { S.st.play = (S.st.play || 0) + ((p - clockP(S.st.play || 0) + 1) % 1) * 600; }, save: () => save(), toast: (...a) => toast(...a), rebuild: () => { if (CITY.ok) cityBuild(); },
+    titel: (t, sub) => { const el = h('div.eb-kap', null, h('h2', { text: t }), h('p', { text: sub })); root.append(el); setTimeout(() => el.classList.add('out'), 4600); setTimeout(() => el.remove(), 5300); },
+    ansehen: () => storyNotify('Silvester in der Stadt', 'Schau dir das Feuerwerk an.', 'joel', () => { closeOv(); lookEnd(); CT.t = CT.home.slice(); CT.pitch = -0.02; CT.dist = Math.min(DMAX, W * 1.15); CT.vy = 0; }) });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
   const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [0.94, 0.88, 0.72] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
@@ -3863,7 +3887,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
     if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start();
+    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start(); winter.start();
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
@@ -3872,7 +3896,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); alltag.trennen(dt); life.redeSim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); winter.sim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -4145,7 +4169,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
-  const GLW = { n: 0, max: 400, d: new Float32Array(400 * GSTRIDE), vao: gl.createVertexArray(), vb: gl.createBuffer() };
+  const GLW = { n: 0, max: MOBILE ? 900 : 2400, d: new Float32Array((MOBILE ? 900 : 2400) * GSTRIDE), vao: gl.createVertexArray(), vb: gl.createBuffer() };
   gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferData(gl.ARRAY_BUFFER, GLW.d.byteLength, gl.DYNAMIC_DRAW);
   [[0, 3, 0], [1, 4, 3], [2, 4, 7]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, GSTRIDE * 4, o * 4); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null);
   const glow = (x, y, z, sx, sz, yaw, kind, c, i) => { if (GLW.n < GLW.max) GLW.d.set([x, y, z, sx, sz, yaw, kind, c[0], c[1], c[2], i], GLW.n++ * GSTRIDE); };
@@ -4184,7 +4208,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
   }
   function glowDraw(fogR) {
-    if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
+    if (!CITY.ok || !CITY.st || ISLE || (DS.lamp < 0.01 && !winter.aktiv)) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid || c.leer || !seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
@@ -4192,7 +4216,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
     }
     for (const p of betrieb.acts) if (p.lampe && !p.hid && seen(p.x, CITY.G, p.z, 6)) { const s = Math.sin(p.yaw + (p.look || 0) * 0.6), k = Math.cos(p.yaw + (p.look || 0) * 0.6); glow(p.x + s * 0.9, CITY.G + 0.2, p.z + k * 0.9, 1.25, 5.5, p.yaw + (p.look || 0) * 0.6, 1, [1, 0.95, 0.75], 0.5 * I); glow(p.x + s * 0.8 + k * 0.3, CITY.G + 1.15, p.z + k * 0.8 - s * 0.3, 0.4, 0, 0, 0, [1, 0.95, 0.8], 0.8 * I); }   // Taschenlampen
-    basis.licht(glow, I); alltag.licht(glow, I); baustelle.licht(glow, I);
+    basis.licht(glow, I); alltag.licht(glow, I); baustelle.licht(glow, I); winter.licht(glow, I);
     for (const q of CITY.sucher) if (seen(q.x, CITY.G, q.z, 14)) { const y = q.yaw + Math.sin(R.time * 0.35 + q.ph) * 0.9; glow(q.x + Math.sin(y) * 0.6, CITY.G + 0.24, q.z + Math.cos(y) * 0.6, 3.2, 17, y, 1, [0.92, 1, 0.8], 0.42 * I); glow(q.x + Math.sin(q.yaw) * 0.5, CITY.G + 2, q.z + Math.cos(q.yaw) * 0.5, 1, 0, 0, 0, [1, 1, 0.85], 0.9 * I); }   // Suchscheinwerfer
     if (CITY.bhf && betrieb.zug.on && Math.abs(betrieb.zug.x) < CITY.bhf.far - 26) { const q = betrieb.zug, x = CITY.bhf.x + q.x + q.dir * (ZUG.len * 1.5 + 0.2); for (const o of [-0.9, 0.9]) glow(x, CITY.G + 1.7, CITY.bhf.zt + o, 1.1, 0, 0, 0, [1, 0.95, 0.8], I); glow(x, CITY.G + 0.45, CITY.bhf.zt, 2.6, 15, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 1, [1, 0.92, 0.7], 0.5 * I); }
     gl.useProgram(PGl.p); gl.uniformMatrix4fv(PGl.u.uVP, false, cam.vp); gl.uniform3fv(PGl.u.uCR, cam.r); gl.uniform3fv(PGl.u.uCU, cam.u); gl.uniform3fv(PGl.u.uEye, cam.eye); gl.uniform2fv(PGl.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
@@ -4212,14 +4236,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (!CITY.ok || !CITY.st || !CITY.st.n) return;
     R.fogC = fogR; gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
-    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
+    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0); winter.uniforms(PMg.u);
     gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic();
     if (GRAS.n) {   // Grasbüschel: wiegen sich im Wind und weichen Menschen und Hunden aus
       const u = GRAS.p.u, L = []; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.veh || p.room) continue; const d = Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]); if (d < 60) L.push([d, p.x, p.z]); if (p.dog && d < 60) L.push([d, p.dog.x, p.dog.z]); } L.sort((a, b) => a[0] - b[0]); const A = new Float32Array(24).fill(1e4); L.slice(0, 12).forEach((q, i) => { A[i * 2] = q[1]; A[i * 2 + 1] = q[2]; });
       gl.useProgram(GRAS.p.p); shadowUniforms(GRAS.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform1f(u.uTime, R.time); alltag.grasTex(gl, u); gl.uniform2fv(u.uP, A); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
       gl.bindVertexArray(GRAS.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 15, GRAS.n); gl.useProgram(PMg.p);
     }
-    gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0);
+    gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0); gl.uniform1f(PMg.u.uSnK, 0);   // Wolken, Vögel und Leute tragen keinen Schnee
     const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
     for (const c of CITY.clouds || []) {
       const a = c.a + R.time * c.v, x = W / 2 + Math.cos(a) * c.r, y = CITY.G + c.y, z = D / 2 + Math.sin(a) * c.r, d = Math.hypot(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]), q = Math.max(0, Math.min(1, (d - 34) / 34)), k = c.s * q * q * (3 - 2 * q); if (k < 0.02) continue;
@@ -4237,13 +4261,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' || c.k === 'car_swat' ? 1.08 : 1, fein = Math.hypot(c.x - cam.eye[0], c.y || 0, c.z - cam.eye[2]) < (MOBILE ? 9 : 17) && Math.abs(cam.eye[1] - CITY.G) < 12 ? '_f' : '', k = bus ? 'rad_gross' : c.k === 'car_sport' || c.k === 'car_x' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
       for (const z of bus ? [2, -3.375] : [wz, -wz]) for (const x of [wx, -wx]) { let T = m4.mul(M, m4.tr(x, (bus ? 0.5 : 0.39) * (bus ? 1 : q), z)); if (z > 0) T = m4.mul(T, m4.ry(c.steer || 0)); T = m4.mul(T, ro); cityPart(k + fein, q === 1 ? T : m4.mul(T, m4.sc(1, q, q))); }
     };
-    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c); }
+    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); winter.auto(PMg.u, c, true); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); wheels(c); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
       if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
-      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); winter.auto(PMg.u, c, false); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); wheels(c);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
       }
@@ -4258,7 +4282,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     gl.uniform3fv(PMg.u.uT, T0);
     for (const k in CITY.rooms) {   // Häuser mit Innenraum: Dach und Vorderwand verschwinden beim Hineinschauen, die Tür schwingt auf
       const r = CITY.rooms[k], M = m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), e = ROOMK[k]; if (!seen(r.x, CITY.G + 3, r.z, 14)) continue;
-      cityPart(k + '_d', M); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
+      gl.uniform1f(PMg.u.uSnK, 1); cityPart(k + '_d', M); gl.uniform1f(PMg.u.uSnK, 0); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
     }
     if (CITY.bhf && betrieb.zug.on) {   // Zug: zwei Triebköpfe und ein Mittelwagen, Türen nur zum Bahnsteig hin
       const q = betrieb.zug, B = CITY.bhf; for (const w of [-1, 0, 1]) {
@@ -4267,7 +4291,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       }
     }
     { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
-      alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
+      alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); winter.draw(Q); }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
@@ -4302,7 +4326,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   if (!S.help) showHelp(true);
   dev.zeichen();
   // Test-Zugriff
-  window.__eb = { baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, PWS, pwCost, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, PWS, pwCost, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, winter, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

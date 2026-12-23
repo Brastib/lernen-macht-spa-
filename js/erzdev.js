@@ -1,4 +1,4 @@
-// Erzbomber – Cheat-Menü nur zum Testen (ab 6.11). Zum Abschalten für alle: DEV auf false stellen, dann gibt es keinen Weg hinein.
+// Erzbomber – Cheat-Menü nur zum Testen (ab 6.18). Zum Abschalten für alle: DEV auf false stellen, dann gibt es keinen Weg hinein.
 // Öffnen: Strg + Umschalt + D, oder in der Hilfe 7-mal schnell auf die Versionszeile tippen. Schließen: dieselbe Taste oder das ×.
 // Vor dem ersten Cheat wird der echte Spielstand unter <Speicherplatz>_echt gesichert. „Testmodus beenden“ stellt ihn wieder her.
 import { h } from './ui.js';

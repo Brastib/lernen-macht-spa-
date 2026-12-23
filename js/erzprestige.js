@@ -1,4 +1,4 @@
-// Erzbomber – Prestige (ab 6.11): Neustart mit dauerhaften Vorteilen. Zustand S.prest = { lv, pts, all, up, looks, look }, S.run = Verdienst seit dem letzten Neustart.
+// Erzbomber – Prestige (ab 6.18): Neustart mit dauerhaften Vorteilen. Zustand S.prest = { lv, pts, all, up, looks, look }, S.run = Verdienst seit dem letzten Neustart.
 // Alle Obergrenzen stehen hier. Die Anforderung wächst wie eine Quadratzahl (nicht exponentiell) und bleibt damit immer erreichbar.
 export const PREST0 = () => ({ lv: 0, pts: 0, all: 0, up: {}, looks: {}, look: '' });
 export const P_BASIS = 120000;
@@ -27,4 +27,4 @@ export const LOOKS_P = {
   frost: { n: 'Eiszeit', d: 'Klares Eis mit blauem Kern.', ms: 'Legende', c: [[0.75, 0.9, 1], [0.35, 0.7, 1], [1, 1, 1], [0.6, 0.8, 0.95]], f: [[0.7, 0.92, 1], [1, 1, 1]] },
 };
 export const WEG = ['Münzen und Erze im Rucksack', 'Gekaufte Bomben und ihre Upgrades', 'Werkstatt-Upgrades', 'Freigeschaltete Minen und ihre Löcher'];
-export const BLEIBT = ['Prestige-Upgrades und Punkte', 'Story-Fortschritt und Relikte', 'Goldene Skins und Meisterschaft', 'Power-ups, Erfolge und Statistik'];
+export const BLEIBT = ['Prestige-Upgrades und Punkte', 'Story-Fortschritt und Relikte', 'Goldene Skins und Meisterschaft', 'Power-ups, Meilensteine und Statistik'];

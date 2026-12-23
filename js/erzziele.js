@@ -1,4 +1,4 @@
-// Erzbomber – Meilensteine (ab 6.11): die einzige Liste für alle dauerhaften Ziele. Ersetzt die alten Erfolge und die Aufgaben.
+// Erzbomber – Meilensteine (ab 6.18): die einzige Liste für alle dauerhaften Ziele. Ersetzt die alten Erfolge und die Aufgaben.
 // Jeder Meilenstein rechnet nur mit vorhandenen Zählern aus S.st (nichts wird doppelt gezählt) und wird genau einmal in S.ziel[id] eingetragen.
 // [Gruppe, id, Name, Beschreibung, (S, H) => [aktuell, Ziel], Belohnung { m Münzen, p Prestigepunkte, pw Power-ups, t Titel, look Look }]
 export const MGRP = [['zer', 'Zerstörung', 'blast', '#ff5a3c'], ['geld', 'Wirtschaft', 'coin', '#ffd84a'], ['bom', 'Bomben', 'stack', '#a66bff'], ['pre', 'Prestige', 'trophy', '#ff8fc0'], ['ent', 'Entdeckungen', 'find', '#4fb3ff']];
