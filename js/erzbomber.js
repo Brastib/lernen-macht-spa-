@@ -192,6 +192,10 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'wumms-731', ver: '7.3.1', title: 'RICHTIG WUMMS', sub: 'Größere Explosionen, Figuren fliegen', hero: { ic: 'pick', tag: 'Neu', d: 'Wirf eine Rohbombe neben ein paar Leute und sieh zu.' },
+    items: [
+      { ic: 'pick', n: 'Feuerball und Druckwelle', d: 'Jede Rohbombe macht einen großen Feuerball, eine Welle am Boden und eine Rauchsäule.' },
+      { ic: 'help', n: 'Alle fliegen', d: 'Wer in der Nähe steht, wird hoch durch die Luft geschleudert und überschlägt sich.' }] },
   { id: 'jagd-730', ver: '7.3', title: 'JAGD UND BRUCH', sub: 'Die ganze Polizei jagt dich, und Sachen gehen wirklich kaputt', hero: { ic: 'cam', tag: 'Neu', d: 'Sobald du herumläufst, hat dich die Polizei auf dem Schirm. Renn (Sprint), flüchte in die U-Bahn oder ins Haus.' },
     items: [
       { ic: 'help', n: 'Alle Streifen jagen dich', d: 'Streifenwagen verlassen ihre Spur und rammen dich, Beamte rennen hinterher, schlagen zu und schießen mit dem Taser.' },
@@ -4247,7 +4251,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr, n1, n2, r1, r2] = A.cur; hold = A.hold;
     }
     const liegt = po === 'liegt' || po === 'liegestuetz' || (po === 'bauch' && t < 1.6), lg = liegt || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (liegt ? po === 'bauch' ? 1.6 : 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
-    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(gier), m4.rx(lg * 1.5708)) : p.sz ? m4.mul(m4.ry(gier), m4.tr(0, 0, p.sz)) : m4.ry(gier)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
+    const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(gier), m4.rx(lg * 1.5708)) : p.sz ? m4.mul(m4.ry(gier), m4.tr(0, 0, p.sz)) : m4.ry(gier)), p.salto ? m4.mul(m4.sc(k.w * k.h, k.h, k.w * k.h), m4.mul(m4.mul(m4.tr(0, 0.9, 0), m4.rx(p.salto)), m4.tr(0, -0.9, 0))) : m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
     const T4 = new Float32Array(k.tint.flat());
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
     const kleid = k.body === 'p_torso_dress' && !k.suit, bein = kleid ? 'p_leg_haut' : leg, sitzt = k1 > 1.1 && k2 > 1.1, gel = sitzt || (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < sicht(PRO.gel));   // weit weg genügt ein Bein aus einem Stück

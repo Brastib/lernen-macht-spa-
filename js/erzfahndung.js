@@ -62,32 +62,47 @@ export function createFahndung(X) {
   let verletzte = [], wut = false;
   const RUF_B = ['Hilfe! Mein Bein!', 'Ich kann nicht aufstehen!', 'Hilfe! Holt jemanden!'], RUF_A = ['Aaah, mein Arm!', 'Hilfe! Mein Arm!', 'Hilfe! Holt jemanden!'];
   let zeug = [];   // weggeflogene Helme, Mützen und Ausrüstung
-  function wirf(q, x, z, d) {   // die Druckwelle schleudert Figuren durch die Luft; Helm und Ausrüstung fliegen davon
-    const w = Math.atan2(q.x - x, q.z - z) + rnd(-0.3, 0.3), k = cl(3.4 - d, 0.6, 3); q.flug = { vx: Math.sin(w) * (3 + k * 2), vy: 3.5 + k * 1.8, vz: Math.cos(w) * (3 + k * 2) }; q.plat = true; q.gy = q.gy === undefined ? 0.1 : q.gy; q.pose = 'luft';
+  const WEIT = 6.5, G_FLUG = 14;
+  function wirf(q, x, z, d) {   // die Druckwelle schleudert Figuren hoch durch die Luft; Helm und Ausrüstung fliegen davon
+    const w = Math.atan2(q.x - x, q.z - z) + rnd(-0.25, 0.25), k = cl(1 - d / WEIT, 0.15, 1), hor = 3 + k * 5.5; q.flug = { vx: Math.sin(w) * hor, vy: 5 + k * 4, vz: Math.cos(w) * hor, rs: rnd(6, 10) * (Math.random() < 0.5 ? -1 : 1) }; q.plat = true; q.gy = q.gy === undefined ? 0.1 : q.gy; q.pose = 'luft'; q.salto = 0;
     for (const m of [q.hat, ...(q.acc || [])]) { if (!m || !CITY.idx[m] || zeug.length >= 40) continue; zeug.push({ m, x: q.x, y: G() + (m === q.hat ? 1.9 : 1.2), z: q.z, vx: Math.sin(w) * rnd(2, 7) + rnd(-2, 2), vy: rnd(3, 8), vz: Math.cos(w) * rnd(2, 7) + rnd(-2, 2), rx: 0, ry: rnd(0, 6), rs: rnd(-12, 12), tint: new Float32Array(q.tint.flat()), t: 0 }); }
     q.hat = null; q.acc = [];
   }
   function flieg(q, dt) {   // true, solange die Figur noch fliegt
-    const f = q.flug; if (!f) return false; f.vy -= 17 * dt; q.x += f.vx * dt; q.z += f.vz * dt; X.schiebe(q, 0.25, G() + 0.6, G() + 1.6); q.gy += f.vy * dt; q.v = 0;
-    if (f.vy < 0 && q.gy <= 0.1) { q.gy = 0.1; q.flug = null; q.plat = false; q.pose = null; rauch(q.x, G() + 0.1, q.z, 4, 0.22); return false; } return true;
+    const f = q.flug; if (!f) return false; f.vy -= G_FLUG * dt; q.salto += f.rs * dt; q.x += f.vx * dt; q.z += f.vz * dt; X.schiebe(q, 0.25, G() + 0.6, G() + 1.6); q.gy += f.vy * dt; q.v = 0;
+    if (f.vy < 0 && q.gy <= 0.1) { q.gy = 0.1; q.flug = null; q.plat = false; q.pose = null; q.salto = 0; q.lg = 1; q.an = null; rauch(q.x, G() + 0.1, q.z, 4, 0.22); return false; } return true;
   }
   function zeugSim(dt) {
     for (const e of [...zeug]) { if ((e.t += dt) > 12) { zeug.splice(zeug.indexOf(e), 1); continue; } if (e.liegt) continue; e.vy -= 17 * dt; const nx = e.x + e.vx * dt, nz = e.z + e.vz * dt; if (X.strahl([e.x, e.y, e.z], [nx, e.y, nz], 0) < 1) { e.vx *= -0.4; e.vz *= -0.4; } else { e.x = nx; e.z = nz; } e.y += e.vy * dt; e.rx += e.rs * dt;
       const g = X.boden(e.x, e.z, e.y + 0.2) + 0.15; if (e.y > g) continue; e.y = g; if (e.vy < -4) { e.vy *= -0.35; e.vx *= 0.6; e.vz *= 0.6; } else { e.liegt = true; e.rx = 0; } }
   }
   function treffe(x, z) {
-    const L = [...X.akteure(), ...soldaten].filter((q) => !q.hid && !q.veh && !q.room && !q.opferVon && Math.hypot(q.x - x, q.z - z) < 3.2);
+    const L = [...X.akteure(), ...soldaten].filter((q) => !q.hid && !q.veh && !q.room && !q.opferVon && Math.hypot(q.x - x, q.z - z) < WEIT);
     for (const q of L) {
       const d = Math.hypot(q.x - x, q.z - z);
+      if (d >= 3.2) { if (soldaten.includes(q)) wirf(q, x, z, d); else umwerfen(q, x, z, d); continue; }
       if (q.panzer && soldaten.includes(q)) { q.leben -= d < 1.2 ? 60 : d < 2.2 ? 35 : 20; wirf(q, x, z, d); if (q.leben <= 0) faellt(q); else say(q, pick(['Die Weste hält!', 'Nur ein Kratzer!', 'Weiter, mir geht es gut!']), 2); continue; }   // Rüstung: weniger Schaden, kein abgebrochenes Glied
-      if (verletzte.length >= 8) continue; const bein = Math.random() < 0.6 || d < 1.4, arm = !bein || d < 1.4;
+      if (verletzte.length >= 8) { if (!soldaten.includes(q)) umwerfen(q, x, z, d); continue; } const bein = Math.random() < 0.6 || d < 1.4, arm = !bein || d < 1.4;
       const v = Object.assign({}, q, { x: q.x, z: q.z, v: 0, vm: 0, phv: 0, pose: 'liegt', re: null, sub: null, an: null, carry: null, veh: null, dog: null, chat: null, waffe: null, maeh: null, schieb: null, schild: null, plakat: null, rechen: null, schaufel: null, imbiss: null, ox: 0, oz: 0, lg: 0, plat: false, hid: false, ab: { bein: bein ? (Math.random() < 0.5 ? 0 : 1) : undefined, arm: arm ? (Math.random() < 0.5 ? 0 : 1) : undefined } });
       const o = { v, orig: q, soldat: soldaten.includes(q), von: [q.x, q.z], t: 0, ruf: 0, hilfe: 0, helfer: [], wurf: new Set(), glieder: [] };
       q.opferVon = o; if (o.soldat) { for (const w of verletzte) w.helfer = w.helfer.filter((h) => h.q !== q); soldaten.splice(soldaten.indexOf(q), 1); } else { q.hid = true; if (CITY.peds.includes(q)) { q.flieht = true; fluecht = fluecht.filter((e) => e.p !== q); } }
       const c = v.tint || [[0.3, 0.3, 0.4]]; for (const [teil, da, col] of [['p_leg', bein, c[1] || c[0]], ['p_arm', arm, c[0]]]) { if (!da) continue; const w = Math.atan2(q.x - x, q.z - z) + rnd(-0.7, 0.7), r = rnd(0.9, 1.8); o.glieder.push({ teil, x: q.x + Math.sin(w) * r, z: q.z + Math.cos(w) * r, ry: rnd(0, 6), tint: new Float32Array(v.tint.flat()) }); for (let i = 0; i < 7; i++) brocken.push({ x: q.x, y: G() + rnd(0.4, 1.3), z: q.z, vx: Math.sin(w) * rnd(1, 4) + rnd(-1, 1), vy: rnd(1, 4), vz: Math.cos(w) * rnd(1, 4) + rnd(-1, 1), s: rnd(0.1, 0.17), c: col, rot: rnd(0, 6), t: 0, ort: { id: null } }); }
-      wirf(v, x, z, d); verletzte.push(o); say(v, pick(bein ? RUF_B : RUF_A), 3);
+      wirf(v, x, z, d); verletzte.push(o);
     }
-    if (L.length) zorn();
+    if (L.some((q) => Math.hypot((q.flug ? x : q.x) - x, (q.flug ? z : q.z) - z) < 3.2) || verletzte.some((o) => o.t === 0)) zorn();
+  }
+  let umgeworfen = [];
+  function umwerfen(q, x, z, d) {   // unverletzt: fliegt, bleibt kurz liegen, steht auf und läuft weg
+    if (umgeworfen.length >= 14) return; const v = Object.assign({}, q, { v: 0, vm: 0, phv: 0, re: null, sub: null, an: null, carry: null, veh: null, chat: null, ox: 0, oz: 0, lg: 0, hid: false });
+    const o = { v, orig: q, von: [q.x, q.z], t: 0 }; q.opferVon = o; q.hid = true; if (CITY.peds.includes(q)) { q.flieht = true; fluecht = fluecht.filter((e) => e.p !== q); }
+    wirf(v, x, z, d); umgeworfen.push(o);
+  }
+  function aufstehen(o) {
+    const q = o.orig; q.opferVon = null; q.hid = false; umgeworfen.splice(umgeworfen.indexOf(o), 1);
+    if (CITY.peds.includes(q)) { q.x = o.v.x; q.z = o.v.z; q.pose = null; fluecht.push({ p: q, ph: 'heim', weg: [o.von], tuer: null, warte: 0 }); }
+  }
+  function umSim(dt) {
+    for (const o of [...umgeworfen]) { o.orig.hid = true; o.v.t += dt; if (flieg(o.v, dt)) continue; o.t += dt; o.v.pose = o.t < 2.2 ? 'liegt' : null; if (o.t > 2.9) aufstehen(o); }
   }
   function zorn() {   // jemand ist verletzt: jetzt sind wirklich alle Uniformierten hinter dem Spieler her
     const erst = !wut; wut = true; schonen = 0; F.heat = Math.max(F.heat, STUFE_AB[3]); if (F.stufe < 3) stufeAn(3); if (!jagd) jagdAn(); tPol = 0; if (erst) X.toast('Du hast jemanden verletzt. Jetzt jagen dich alle!', 'news');
@@ -160,12 +175,23 @@ export function createFahndung(X) {
     tBombe = 1.4; const s = Math.sin(p.gier), k = Math.cos(p.gier), up = cl(-p.nick, -0.3, 0.8);
     bomben.push({ x: p.x + s * 0.5, y: p.y + 1.4, z: p.z + k * 0.5, vx: s * 9 + p.vx, vy: 4.5 + up * 7, vz: k * 9 + p.vz, t: 0 }); p.yaw = p.gier; X.ton(420, 0.12, 'triangle', 0.08, 0, 180);
   }
+  let booms = [];
+  function boomBild(box) {
+    for (const e of booms) {
+      const t = e.t;
+      if (t < 0.85) { const r = 3.1 * (1 - Math.pow(1 - cl(t / 0.45), 3)), c = t < 0.12 ? [1, 0.97, 0.8] : t < 0.28 ? [1, 0.82, 0.25] : t < 0.5 ? [1, 0.48, 0.08] : [0.75, 0.2, 0.05], g = 0.72 * (1 - cl((t - 0.35) / 0.5));
+        for (const [dx, dy, dz, f, ro] of e.k) { const sz = g * (0.55 + f * 0.55); if (sz > 0.05) box(e.x + dx * r * f, e.y + 0.4 + dy * r * f + t * 1.2, e.z + dz * r * f, sz, sz, sz, ...c, t < 0.6 ? 1 : 0.4, ro + t * 3); }
+        if (t < 0.18) box(e.x, e.y + 0.8, e.z, 2.2 * (1 - t / 0.18), 2.2 * (1 - t / 0.18), 2.2 * (1 - t / 0.18), 1, 1, 0.92, 1, 0.8); }
+      if (t < 0.5) { const r = 0.6 + t * 16, sz = 0.34 * (1 - t / 0.5); for (let i = 0; i < 40; i++) { const w = i * 0.157; box(e.x + Math.sin(w) * r, e.y + 0.1, e.z + Math.cos(w) * r, sz * 1.4, sz, sz * 1.4, 0.93, 0.9, 0.82, 0.5, w); } }
+      if (t > 0.35) for (let i = 0; i < 16; i++) { const [dx, , dz, f, ro] = e.k[i], u = t - 0.35 - i * 0.05; if (u < 0 || u > 1.9) continue; const sz = (0.25 + u * 0.35) * (1 - cl((u - 1.1) / 0.8)); if (sz > 0.05) box(e.x + dx * (0.5 + u * 0.7) * f, e.y + 0.6 + u * (1.4 + f), e.z + dz * (0.5 + u * 0.7) * f, sz, sz, sz, 0.2 + i * 0.012, 0.19 + i * 0.012, 0.18 + i * 0.012, 0, ro + u); }
+    }
+  }
   function knall(b) {
     const { x, y, z } = b; kaputt(x, y, z); treffe(x, z);
-    X.part({ k: 1, x, y: y + 0.4, z, vx: 0, vy: 1, vz: 0, s: 1, c: [1, 0.7, 0.2], e: 1, life: 0.45, t: 0, rot: 0, rs: 2 });
-    for (let i = 0; i < 9; i++) X.part({ k: 1, x, y: y + 0.3, z, vx: rnd(-6, 6), vy: rnd(0, 6), vz: rnd(-6, 6), s: rnd(0.3, 0.7), c: [1, 0.6, 0.15], e: 1, life: rnd(0.25, 0.55), t: 0, rot: rnd(0, 6), rs: 3 });
-    rauch(x, y, z, 12, 0.36); X.ton(78, 0.55, 'sawtooth', 0.26, 0, 28); X.ton(210, 0.22, 'square', 0.1, 0, 40);
-    const p = P(), d = Math.hypot(p.x - x, p.z - z); R.shake = Math.max(R.shake, cl(0.55 - d / 30));
+    booms.push({ x, y, z, t: 0, k: Array.from({ length: 42 }, () => { const w = rnd(0, 6.283), h = rnd(-0.15, 1), q = Math.sqrt(1 - h * h); return [Math.sin(w) * q, h, Math.cos(w) * q, rnd(0.55, 1.15), rnd(0, 6)]; }) });
+    for (let i = 0; i < 26; i++) { const w = rnd(0, 6.283), v = rnd(4, 13); X.part({ k: 1, x, y: y + 0.4, z, vx: Math.sin(w) * v, vy: rnd(3, 12), vz: Math.cos(w) * v, s: rnd(0.07, 0.15), c: [1, rnd(0.55, 0.9), 0.2], e: 1, life: rnd(0.5, 1.1), t: 0, rot: rnd(0, 6), rs: 6 }); }
+    X.ton(78, 0.55, 'sawtooth', 0.26, 0, 28); X.ton(210, 0.22, 'square', 0.1, 0, 40); X.ton(46, 0.8, 'sine', 0.3, 0, 24);
+    const p = P(), d = Math.hypot(p.x - x, p.z - z); R.shake = Math.max(R.shake, cl(1.1 - d / 22));
     X.alarm(x, z, 3, 'roh');
     for (const q of CITY.peds) if (!q.hid && !q.fest && !q.flieht && Math.hypot(q.x - x, q.z - z) < 15) X.schreck(q, { x, z });
     F.heat = Math.max(F.heat, Math.min(9, F.heat + 1)); F.ruhe = 0; abzug = false;
@@ -427,7 +453,7 @@ export function createFahndung(X) {
   }
   function sim(dt) {
     const p = P(); if (!p) return;
-    if (teileMarke !== CITY.teile) { teileMarke = CITY.teile; orte = new Map(); teilDa.clear(); bruch.vergiss(); brocken = []; jagdEnde(false); verletzte = []; beute = []; gefallene = []; spuren = []; zeug = []; blitz = null; p.ammo = 0; p.hp = 100; schonen = 5; arbeiter = []; fluecht = []; autos = []; soldaten = []; sperren = []; heli = null; F.heat = F.stufe = 0; }   // Stadt neu gebaut: alles ist wieder heil
+    if (teileMarke !== CITY.teile) { teileMarke = CITY.teile; orte = new Map(); teilDa.clear(); bruch.vergiss(); brocken = []; jagdEnde(false); verletzte = []; beute = []; gefallene = []; spuren = []; zeug = []; blitz = null; booms = []; umgeworfen = []; p.ammo = 0; p.hp = 100; schonen = 5; arbeiter = []; fluecht = []; autos = []; soldaten = []; sperren = []; heli = null; F.heat = F.stufe = 0; }   // Stadt neu gebaut: alles ist wieder heil
     hud(); tBombe -= dt; if (p.hp === undefined) p.hp = 100;
     for (const b of [...bomben]) { b.t += dt; b.vy -= 17 * dt; const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt; if (X.strahl([b.x, b.y, b.z], [nx, ny, nz], 0) < 1) { b.vx *= -0.3; b.vz *= -0.3; b.vy *= 0.4; } else { b.x = nx; b.z = nz; b.y = ny; } const g = X.boden(b.x, b.z, b.y + 0.2) + 0.18; if (b.y < g) { b.y = g; b.vy = Math.abs(b.vy) > 2 ? -b.vy * 0.35 : 0; b.vx *= 0.6; b.vz *= 0.6; } if (Math.random() < dt * 20) splitter(b.x, b.y + 0.25, b.z, [1, 0.7, 0.2]); if (b.t > 1.7) { bomben.splice(bomben.indexOf(b), 1); knall(b); } }
     F.ruhe += dt;
@@ -448,12 +474,12 @@ export function createFahndung(X) {
     for (const c of [...autos]) autoSim(c, dt); for (const s of [...soldaten]) soldatSim(s, dt); if (heli) heliSim(dt); for (const s of [...sperren]) if ((s.t -= dt) <= 0) sperreWeg(s);
     for (const q of [...schuesse]) if ((q.t += dt) >= q.d) { schuesse.splice(schuesse.indexOf(q), 1); const [x, y, z] = q.nach; rauch(x, y, z, 8, 0.28); X.ton(160, 0.2, 'square', 0.08, 0, 60); if (Math.hypot(p.x - x, p.z - z) < (q.taser ? 0.9 : 1.8) && !versteckt(p)) { p.benommen = q.taser ? 0.9 : 1.6; p.vx *= 0.2; p.vz *= 0.2; schaden(q.taser ? 8 : 18, q.von[0], q.von[2], 0, q.taser ? 'Taser! Du bist kurz gelähmt.' : 'Blendgranate! Du bist kurz benommen.'); if (!schuesse.length) break; } }
     if (p.benommen > 0) { p.benommen -= dt; p.vx *= 1 - Math.min(1, dt * 6); p.vz *= 1 - Math.min(1, dt * 6); }
-    angriff(dt); verletzteSim(dt); gewehr(dt); brockenSim(dt); fluchtSim(dt); bauSim(dt);
+    angriff(dt); verletzteSim(dt); gewehr(dt); umSim(dt); for (const e of [...booms]) if ((e.t += dt) > 3.2) booms.splice(booms.indexOf(e), 1); brockenSim(dt); fluchtSim(dt); bauSim(dt);
     for (const q of teilDa.values()) if (q.kipp) q.kipp.w += (q.kipp.ziel - q.kipp.w) * Math.min(1, dt * 4);
     for (const q of kaesten()) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (!p.auto && !p.u && !p.zug && d < 0.5 && d > 1e-3) { p.x = q.x + (p.x - q.x) / d * 0.5; p.z = q.z + (p.z - q.z) / d * 0.5; } }
   }
   function aus() {   // Modus verlassen: alles restlos zurücksetzen
-    for (const o of [...verletzte]) gesund(o); for (const e of fluecht) if (e.ph === 'heim' && e.weg.length) [e.p.x, e.p.z] = e.weg[e.weg.length - 1];
+    for (const o of [...umgeworfen]) aufstehen(o); booms = []; for (const o of [...verletzte]) gesund(o); for (const e of fluecht) if (e.ph === 'heim' && e.weg.length) [e.p.x, e.p.z] = e.weg[e.weg.length - 1];
     beute = []; gefallene = []; spuren = []; zeug = []; blitz = null; feuert = false; if (P()) { P().ammo = 0; if (P().pose === 'waffe' || P().pose === 'anlegen') P().pose = null; }
     jagdEnde(true); brocken = []; schonen = 5; neu = true;
     if (teileMarke === CITY.teile && CITY.st) for (const t of [...teilDa.keys()]) heile(t);
@@ -480,6 +506,8 @@ export function createFahndung(X) {
     }
     for (const s of soldaten) { X.figur(s); if (s.panzer && nah(s.x, s.z, 40)) gewehrBild(box, s.x + Math.sin(s.yaw) * 0.3, g + 1.12, s.z + Math.cos(s.yaw) * 0.3, s.yaw + 1.1); }
     for (const e of gefallene) if (nah(e.v.x, e.v.z)) X.figur(e.v);
+    for (const o of umgeworfen) if (nah(o.v.x, o.v.z)) X.figur(o.v);
+    boomBild(box);
     for (const e of zeug) if (nah(e.x, e.z, 50)) cityPart(e.m, m4.mul(m4.mul(m4.mul(m4.tr(e.x, e.y, e.z), m4.ry(e.ry)), m4.rx(e.rx)), m4.tr(0, -0.3, 0)), e.tint);
     if (blitz && R.time - blitz.t < 0.06) { const s = Math.sin(blitz.w), c = Math.cos(blitz.w); box(blitz.x, blitz.y, blitz.z, 0.2, 0.2, 0.3, 1, 0.75, 0.2, 1, blitz.w); box(blitz.x + s * 0.22, blitz.y, blitz.z + c * 0.22, 0.1, 0.1, 0.24, 1, 0.95, 0.6, 1, blitz.w); box(blitz.x, blitz.y, blitz.z, 0.42, 0.06, 0.08, 1, 0.85, 0.3, 1, blitz.w); box(blitz.x, blitz.y, blitz.z, 0.06, 0.42, 0.08, 1, 0.85, 0.3, 1, blitz.w); }
     for (const b of beute) if (nah(b.x, b.z)) { gewehrBild(box, b.x, g + 0.55 + Math.sin(R.time * 3) * 0.1, b.z, R.time * 1.6); box(b.x, g + 0.12, b.z, 0.5, 0.03, 0.5, 1, 0.85, 0.2, 0.9, R.time); }
@@ -495,12 +523,13 @@ export function createFahndung(X) {
     if (!P()) return; const g = G();
     if (heli) { glow(heli.lx, g + 0.3, heli.lz, 3.4, 3.4, 0, 0, [0.9, 0.95, 1], heli.sehe ? 0.75 : 0.45); for (let i = 1; i < 6; i++) { const k = i / 6; glow(heli.x + (heli.lx - heli.x) * k, g + heli.y + (0.3 - heli.y) * k, heli.z + (heli.lz - heli.z) * k, 0.3 + k * 0.9, 0, 0, 0, [0.8, 0.88, 1], 0.14); } glow(heli.x, g + heli.y + 1, heli.z, 1.2, 0, 0, 0, [1, 0.15, 0.1], Math.sin(R.time * 9) > 0 ? 0.9 : 0.1); }
     for (const c of [...autos.filter((q) => q.blau), ...leihen.map((q) => q.c), ...sperren.flatMap((s) => s.wagen)]) { const l = Math.sin(R.time * 11 + c.x) > 0; glow(c.x + (l ? 0.45 : -0.45) * Math.cos(c.yaw), g + 2.1, c.z - (l ? 0.45 : -0.45) * Math.sin(c.yaw), 1.5, 0, 0, 0, l ? [0.2, 0.4, 1] : [1, 0.15, 0.1], 0.85); }
+    for (const e of booms) if (e.t < 0.5) { const a = 1 - e.t / 0.5; glow(e.x, e.y + 1, e.z, 4 + e.t * 14, 0, 0, 0, [1, 0.65, 0.2], a); glow(e.x, e.y + 0.15, e.z, 7, 7, 0, 0, [1, 0.55, 0.15], a * 0.8); }
     for (const b of bomben) glow(b.x, b.y + 0.3, b.z, 0.8, 0, 0, 0, [1, 0.6, 0.15], 0.8);
   }
   return {
     sim, draw, licht, werfen, feuer: (an) => { feuert = !!an; }, angebot, aus, bruch: () => bruch.zeichne(),
     zu,
     // nur zum Prüfen im Test
-    test: { F, knall, orte: () => orte, teilDa, autos: () => autos, soldaten: () => soldaten, sperren: () => sperren, heli: () => heli, fluecht: () => fluecht, arbeiter: () => arbeiter, kaesten, stufeAn, ruhig, bruch, jagd: () => jagd, leihen: () => leihen, beamte: () => beamte, brocken: () => brocken, verletzte: () => verletzte, treffe, beute: () => beute, gefallene: () => gefallene, zeug: () => zeug },
+    test: { F, knall, orte: () => orte, teilDa, autos: () => autos, soldaten: () => soldaten, sperren: () => sperren, heli: () => heli, fluecht: () => fluecht, arbeiter: () => arbeiter, kaesten, stufeAn, ruhig, bruch, jagd: () => jagd, leihen: () => leihen, beamte: () => beamte, brocken: () => brocken, verletzte: () => verletzte, treffe, beute: () => beute, gefallene: () => gefallene, zeug: () => zeug, umgeworfen: () => umgeworfen },
   };
 }
