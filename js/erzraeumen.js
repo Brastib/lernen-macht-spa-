@@ -3,6 +3,7 @@
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const T = {
   schipp: ['Kaum fertig, schneit es wieder.', 'Mein Rücken sagt: Frühling, bitte.', 'So, hier rutscht keiner mehr aus.', 'Noch eine Schippe. Und noch eine.', 'Vorsicht, glatt!', 'Weiße Weihnachten. Wer hat das bestellt?', 'Danach gibt es Kakao.'],
+  salz: ['Damit keiner ausrutscht.', 'Eine Handvoll hier, eine Handvoll da.', 'Gleich taut es.', 'Vorsicht, hier war es spiegelglatt!'],
   schieb: ['Platz da, der Schnee kommt!', 'Freie Bahn!', 'Schön gerade schieben.', 'Einmal bis zur Ecke und zurück.'],
   deko: ['Ein Stück höher!', 'Hängt das gerade?', 'Jetzt noch die Lichter!', 'Morgen leuchtet hier alles.'], ab: ['Schade, schon vorbei.', 'Vorsichtig, die Kugeln!', 'Bis nächstes Jahr, Lichterkette.'],
   ball: ['Treffer!', 'Daneben!', 'Na warte!', 'Das gibt Rache!', 'Hihi!'], musik: ['Danke schön!', 'Und jetzt eins zum Mitsingen!', 'Frohe Weihnachten!'],
@@ -10,7 +11,7 @@ const T = {
 
 export function createRaeumen(X) {   // X: { CITY, R, S, MOBILE, betrieb, winter, life, ringLen, ringPos, ringS, say, seen, eye, part, DS }
   const { CITY, R, MOBILE, winter, ringLen, ringPos } = X, W = () => X.betrieb.werk, liegt = () => winter.menge() > 0.1, nacht = () => X.spaet() > 1;
-  let haufen = [], flug = [], hauch = 0, stat = { schipp: 0, schieb: 0, strasse: 0, haufen: 0 }, deko = [], musiker = null, kinder = [];
+  let haufen = [], flug = [], hauch = 0, stat = { schipp: 0, schieb: 0, strasse: 0, haufen: 0, salz: 0 }, deko = [], musiker = null, kinder = [];
   const frei = (x, z, r) => !CITY.net.road(x, z) && !CITY.net.road(x + r, z) && !CITY.net.road(x - r, z) && !CITY.net.road(x, z + r) && !CITY.net.road(x, z - r) && !CITY.foot.some((f) => f.k !== 'weg' && f.y0 < CITY.G + 1.5 && f.y1 > CITY.G + 0.15 && x + r > f.x0 && x - r < f.x1 && z + r > f.z0 && z - r < f.z1) && !CITY.net.zebras.some((q) => Math.hypot(q.x - x, q.z - z) < 7) && !CITY.stops.some((q) => q.wait.some((w) => Math.hypot(w.x - x, w.z - z) < 1.6));
   function haeufen(x, z, n) {   // Schnee landet auf einem Haufen am Rand; ein naher Haufen wächst weiter
     let h = haufen.find((q) => Math.hypot(q.x - x, q.z - z) < 1.7); if (!h) { if (haufen.length >= (MOBILE ? 26 : 70) || !frei(x, z, 0.4)) return; h = { x, z, n: 0, yaw: Math.random() * 6.283 }; haufen.push(h); stat.haufen++; } h.n = Math.min(1.25, h.n + n);
@@ -41,6 +42,22 @@ export function createRaeumen(X) {   // X: { CITY, R, S, MOBILE, betrieb, winter
       if (Math.random() < 0.35) X.say(p, pick(T.schieb), 0, 2.6); yield* W().wait(p, rnd(0.6, 2)); i++; if (i % 4 === 0) { p.arbeitet = false; yield* W().ring(p, 12.5, (nach + rnd(9, 20)) % L); }
     }
   }
+  // ---------- Salz: taut die Stelle über etwa 20 Sekunden auf und hält sie danach eine Weile frei ----------
+  let salz = [], sT = 0; const streu = (x, z, r) => { if (salz.length > (MOBILE ? 90 : 260)) salz.shift(); salz.push({ x, z, r, t: 0 }); stat.salz++; };
+  function koerner(x, y, z, vx, vz, n) { if (!X.seen(x, y, z, 2)) return; for (let i = 0; i < n; i++) X.part({ k: 0, x, y, z, vx: vx * rnd(0.5, 1.3) + rnd(-0.5, 0.5), vy: rnd(0.2, 1.1), vz: vz * rnd(0.5, 1.3) + rnd(-0.5, 0.5), s: 0.045, c: i % 3 ? [0.98, 0.98, 1] : [0.72, 0.66, 0.6], e: 0, life: 0.7, t: 0, rot: 0, rs: 4 }); }
+  function* streuer(p) {   // streut dort, wo viele Leute gehen: Haltestellen, U-Bahn-Treppen, Läden und Zebrastreifen
+    const L = ringLen(12.5); yield* W().wait(p, rnd(0, 8));
+    for (;;) {
+      while (!liegt() || nacht()) { p.hid = true; p.pose = null; yield* W().wait(p, 4); }
+      const Z = [...CITY.stops.map((q) => q.s), ...X.eingaenge().map(([x, z]) => X.ringS(12.5, x, z)), ...[...CITY.poi.shop, ...CITY.poi.food, ...CITY.poi.work].map((q) => q.s)].filter((s) => !(p.war || []).some((a) => Math.min(Math.abs(a - s), L - Math.abs(a - s)) < 7)); if (!Z.length) { p.war = []; yield* W().wait(p, 3); continue; } const s = pick(Z); (p.war = p.war || []).push(s); if (p.war.length > 7) p.war.shift();
+      if (p.hid) { [p.x, p.z] = ringPos(12.5, s - 9); if (CITY.net.road(p.x, p.z)) { yield* W().wait(p, 1); continue; } p.hid = false; } else yield* W().ring(p, 12.5, (s - 5 + L) % L);
+      p.streut = true; yield* W().ring(p, 12.5, (s + 5) % L, 0.75); p.streut = false; p.pose = null; if (Math.random() < 0.6) X.say(p, pick(T.salz), 0, 2.8); yield* W().wait(p, rnd(1, 2.5)); }
+  }
+  function salzSim(dt) {
+    for (const p of X.betrieb.acts) if (p.role === 'streuer' && !p.hid) { const an = p.streut && p.v > 0.2 && !CITY.net.road(p.x, p.z); p.pose = an ? 'streut' : null; if (!an) { p.wurfT = 0; continue; } const q = Math.sin(p.t * 3.2); if (q > 0.6 && !p.geworfen) { p.geworfen = true; const s = Math.sin(p.yaw), k = Math.cos(p.yaw), sx = -k * 0.4; koerner(p.x + s * 0.5 - k * 0.3, CITY.G + 1.05, p.z + k * 0.5 + s * 0.3, s * 1.6 + sx, k * 1.6 + s * 0.4, 9); for (const e of [-0.6, 0, 0.6]) streu(p.x + s * 1.3 + k * e, p.z + k * 1.3 - s * e, 0.42); } else if (q < 0) p.geworfen = false; }
+    for (const c of CITY.cars) if (c.raeum && c.v > 0.8) { c.saW = (c.saW || 0) + c.v * dt; if (c.saW > 1.5) { c.saW = 0; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = -c.hl - 0.6; koerner(c.x + s * l, CITY.G + 0.6, c.z + k * l, -s * 1.5, -k * 1.5, 6); streu(c.x + s * l, c.z + k * l, 1.15); } }   // das Räumfahrzeug streut hinten mit
+    if ((sT += dt) < 0.5) return; sT = 0; const m = winter.menge(); for (const q of salz) { q.t += 0.5; if (m > 0.03) winter.taue(q.x, q.z, q.r * (0.55 + 0.45 * Math.min(1, q.t / 14)), q.t < 20 ? 7 : 3); } if (salz.length && salz[0].t > 170) salz = salz.filter((q) => q.t < 170);
+  }
   function* dekomann(p, i) {   // hängt die Deko dort auf (oder ab), wo der Aufbau gerade ist
     for (;;) {
       const st = winter.stand(); if (!st.arbeitet || nacht()) { p.hid = true; yield* W().wait(p, 2); continue; }
@@ -65,12 +82,13 @@ export function createRaeumen(X) {   // X: { CITY, R, S, MOBILE, betrieb, winter
     haufen = []; flug = []; deko = []; musiker = null; kinder = []; if (!CITY.idx.x_schippe) return; const w = W();
     for (let i = 0; i < (MOBILE ? 1 : 3); i++) w.actor(weste({ role: 'schipper', schaufel: 'x_schippe', sp: 1.2 }), schipper);
     for (let i = 0; i < (MOBILE ? 1 : 2); i++) w.actor(weste({ role: 'schieber', schieb: true, sp: 1.3 }), schieber);
+    salz = []; for (let i = 0; i < (MOBILE ? 1 : 3); i++) w.actor(weste({ role: 'streuer', eimer: true, sp: 1.35 }), streuer);
     for (let i = 0; i < 2; i++) deko.push(w.actor(weste({ role: 'deko', sp: 1.8 }), (p) => dekomann(p, i)));
     const B = CITY.brunnen || []; if (B.length) { musiker = musikant(B[0]); kinder = []; kinder.push(...schlacht(B[1] || B[0])); }
     if (liegt()) for (const q of CITY.poi.home.slice(0, MOBILE ? 4 : 12)) { const g = ringPos(12.5, q.s), e = q.pts[0], dx = g[0] - e[0], dz = g[1] - e[1], L = Math.hypot(dx, dz) || 1; if (Math.random() < 0.7) haeufen(e[0] - dz / L * 1.5, e[1] + dx / L * 1.5, rnd(0.3, 0.8)); }
   }
   function sim(dt) {
-    const m = winter.menge();
+    const m = winter.menge(); salzSim(dt);
     for (const c of CITY.cars) if (c.k === 'car_truck') {   // Räumfahrzeug
       c.raeum = m > 0.1 && !c.hid; if (!c.raeum || c.v < 0.3) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); c.rw = (c.rw || 0) + c.v * dt; if (c.rw < 0.35) continue; const n = Math.min(6, Math.floor(c.rw / 0.35)); c.rw -= n * 0.35; if (c.rw > 1) c.rw = 0; stat.strasse++;
       for (let j = 0; j < n; j++) for (let e = -1.15; e <= 1.2; e += 0.38) { const l = c.hl + 0.5 - j * 0.35; winter.raeum(c.x + e * k + s * l, c.z - e * s + k * l, 0.36); } }
