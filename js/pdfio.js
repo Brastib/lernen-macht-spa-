@@ -33,7 +33,8 @@ function pdfLib() {
 export async function importPdf(file, bookId, onProgress = () => {}, { clean: mode = 'auto' } = {}) {
   let nClean = 0;
   const lib = await pdfLib();
-  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  // isEvalSupported: false schützt vor CVE-2024-4367 (ein PDF darf keinen Code ausführen)
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   const n = doc.numPages;
   const added = [];
   for (let i = 1; i <= n; i++) {

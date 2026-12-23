@@ -4,7 +4,7 @@ import { joelStart } from './joel.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '619';   // gleich wie VERSION in sw.js
+const APP_VERSION = '620';   // gleich wie VERSION in sw.js
 // Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
 const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
@@ -1066,15 +1066,18 @@ async function pdfExportFlow(list, title) {
 $('fileBackup').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  const ok = await confirmSheet('Sicherung laden?', `„${f.name}“ wird eingespielt. Gleiche Seiten werden überschrieben, alles andere bleibt erhalten.`, 'Laden', false);
+  const ok = await confirmSheet('Sicherung laden?', `„${f.name}“ wird eingespielt. Gleiche Seiten werden überschrieben, alles andere bleibt erhalten. Spielstände, Rekorde und Einstellungen aus der Sicherung ersetzen die jetzigen.`, 'Laden', false);
   if (!ok) return;
   busy(true, 'Sicherung wird geladen …');
   try {
     const r = await db.importAll(JSON.parse(await f.text()));
     for (const id of [...thumbUrls.keys()]) dropThumb(id);
     busy(false);
-    toast(`Geladen: ${plural(r.subjects, 'Fach', 'Fächer')}, ${plural(r.pages, 'Seite', 'Seiten')}, ${plural(r.cards, 'Karte', 'Karten')}`, 4000);
+    const voll = r.local.fehlt ? ` Achtung: ${r.local.fehlt} Spielstand-Einträge passten nicht in den Speicher.` : '';
+    toast(`Geladen: ${plural(r.subjects, 'Fach', 'Fächer')}, ${plural(r.pages, 'Seite', 'Seiten')}, ${plural(r.cards, 'Karte', 'Karten')}.${voll}`, 4000);
     go({ view: 'library' });
+    // Neu starten, damit Spielstände und Einstellungen aus der Sicherung gelten
+    if (r.local.ok) setTimeout(() => location.reload(), voll ? 4000 : 1500);
   } catch (err) {
     busy(false);
     toast('Laden fehlgeschlagen: ' + err.message, 5000);
