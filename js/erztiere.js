@@ -135,7 +135,7 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
   function schreck(x, z, r) { for (const g of tiere) if (!g.halt && Math.hypot(g.x - x, g.z - z) < 48 + r * 5) { if (Math.random() < (g.k === 'kuh' ? 0.3 : 0.75)) scheu(g, x, z); else g.kopf = 0; } for (const k of katzen) if (Math.hypot(k.x - x, k.z - z) < 20 + r * 3) { k.st = 'flieht'; k.d = 3; k.beute = null; } }
 
   // ---------- Katzen und Ratten ----------
-  const leute = () => CITY.peds.filter((p) => !p.hid && p.st === 'ring' && !p.re && !p.pre && !p.chat && !(p.cd > 0) && !p.opfer && !p.fest && !CITY.net.road(p.x, p.z));
+  const leute = () => CITY.peds.filter((p) => !p.hid && p.st === 'ring' && !p.re && !p.pre && !p.chat && !(p.cd > 0) && !p.opfer && !p.fest && !p.flieht && !CITY.net.road(p.x, p.z));
   function simStadt(dt) {
     const n = nacht(), L = leute(); const okS = (x, z) => stadtFrei(x, z, 0.12);
     for (const r of ratten) {

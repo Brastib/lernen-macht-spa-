@@ -268,3 +268,11 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - **U-Bahn:** `begehbar()` in `js/erzbahn.js` beschreibt Treppen, Halle, Bahnsteige und den Gang zu Station b als Flächen in Seitenkoordinaten; `flaeche`, `frei`, `eingangBei`, `decke`, `zugTuer` nutzen sie. In `js/erzspieler.js` gilt `P.u` (zu Fuß unten) oder `P.zug` (im Wagen).
 - **Bäume:** `tree_*` und `wi_baum*` blockieren nur am Stamm; die Kamera nutzt weiter die Krone.
 - **Offen:** Züge der Oberfläche als Fahrgast. Haltestangen in den U-Bahn-Wagen haben keine Kollision. Am Stadtrand kann man aus der Welt hinauslaufen.
+
+## 7.1 Fahndung in Erzstadt (`js/erzfahndung.js`)
+Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des Modus setzt `aus()` alles zurück. Der Bomben-Modus ist unberührt.
+- **Rohbombe** (B oder Knopf „💣 Rohbombe“): Schäden nur durch Umschreiben der betroffenen Dreiecke im Stadt-Puffer (Fenster, kleine Fassadenteile, umkippende Kleinteile), höchstens 10 Schadensorte. Jedes Teil merkt sich `T.o`/`T.n`; die Reparatur schreibt die Originalbytes zurück.
+- **Stufen** ab 2/4/6 Knallern: Polizei → Militär, Hubschrauber, Sperren → Panzer. Alle Einheiten teilen sich einen Funk (`F.funk`). Panzer schießen nur Blendgranaten auf den Spieler bei freier Bahn und rufen nie `kaputt()` auf.
+- **Flucht**: Passanten tragen `p.flieht` (andere Systeme müssen das wie `p.fest` überspringen). U-Bahn (System aus 707): unten (`P.u`) und im Wagen (`P.zug`) sieht dich niemand, in der fahrenden Bahn sinkt die Stufe nicht.
+- **Danach**: höchstens zwei Bautrupps, je Schaden einer. Briefkästen: Finanzamt (Selbstanzeige: eine Stufe weniger), Bauamt (Schaden melden), Post, Klinik.
+- Testzugang: `__eb.fahndung.test`.
