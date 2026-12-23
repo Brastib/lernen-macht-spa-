@@ -84,13 +84,14 @@ export function createWinter(X) {
     for (const q of CITY.spots.slice(n0)) q.st = stufeBei(q.x, q.z); for (const q of CITY.xmas) q[3] = stufeBei(q[0], q[1]);
   }
   // Schneeschicht auf Dächern: jede größere waagerechte Fläche bekommt eine Decke. Alpha 253 = Oberkante, der Shader hebt sie mit der Schneehöhe an.
+  const drin = (x, z) => CITY.innen.some((q) => q[4] && x > q[0] - 0.4 && x < q[2] + 0.4 && z > q[1] - 0.4 && z < q[3] + 0.4);   // Geschossböden sind keine Dächer
   function dachschnee(cast, gy) {
     const out = [], max = MOBILE ? 1800 : 7000; let n = 0; const mitStufe = (b, a) => { if (a[11]) for (let i = 11; i < b.length; i += 16) b[i] = a[11]; return b; };
     for (const [a, f] of cast) {
       if (!/^(f_h|b_|shop|wi_stand|halte|bench|car|dach|fb_|planter|sign)/.test(f.k) || n >= max) continue; const p = new Int16Array(a.buffer, a.byteOffset, a.length / 2), m = new Int8Array(a.buffer, a.byteOffset, a.length), Q = [];
       for (let v = 0; v + 5 < a.length / 16 && n < max; v += 6) {
         if (m[v * 16 + 9] < 100) continue; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const y = p[v * 8 + 1]; let ok = true; for (let i = 0; i < 6; i++) { const x = p[(v + i) * 8], z = p[(v + i) * 8 + 2]; if (p[(v + i) * 8 + 1] !== y) ok = false; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-        if (!ok || y < (gy + 1.2) * 64 || x1 - x0 < 40 || z1 - z0 < 40) continue; Q.push([x0 - 3, x1 + 3, y, z0 - 3, z1 + 3]); n++;
+        if (!ok || y < (gy + 1.2) * 64 || x1 - x0 < 40 || z1 - z0 < 40 || (/^b_(bau|fin)$/.test(f.k) && drin((x0 + x1) / 128, (z0 + z1) / 128))) continue; Q.push([x0 - 3, x1 + 3, y, z0 - 3, z1 + 3]); n++;
       }
       const St = [];   // Schrägdächer sind gestuft: auch die niedrigen Stufen werden weiß (Alpha 252)
       if (/^(f_h|b_(cafe|wohn))/.test(f.k)) for (let v = 0; v + 5 < a.length / 16 && St.length < 260; v += 6) { if (Math.abs(m[v * 16 + 9]) > 20) continue; let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < 6; i++) for (let q = 0; q < 3; q++) { const e = p[(v + i) * 8 + q]; lo[q] = Math.min(lo[q], e); hi[q] = Math.max(hi[q], e); } if (hi[1] - lo[1] > 20 || Math.max(hi[0] - lo[0], hi[2] - lo[2]) < 190 || lo[1] < (f.y0 + (f.y1 - f.y0) * 0.58) * 64) continue; St.push(v); }

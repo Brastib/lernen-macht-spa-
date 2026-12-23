@@ -658,7 +658,7 @@ def office(name, sign, wall, trim, kind):   # Amt mit Säulen, Treppe und große
   for x in (-2.75, -1.5, 1.25, 2.5): v.box(x, .25, 1, x + .5, 2.75, 1.5, 'f4f1ea')
   v.box(-3.25, 2.75, 0, 3.25, 3.25, 1.75, trim); sides(v, W, D, fl, fh, 1, 3, frame=trim)
   v.box(-W / 2 - .25, H - .25, -D - .25, W / 2 + .25, H + .5, .5, trim); v.box(-W / 2 + .25, H, -D + .25, W / 2 - .25, H + .5, 0, None); v.box(-W / 2 + .25, H - .25, -D + .25, W / 2 - .25, H, 0, '9a9ca2'); ac(v, 4.5, -7, H)
-  if kind == 'bau':   # großer Bauhelm
+  if kind == 'bau':   # großer Bauhelm (jetzt in bauamt())
     f = lambda x, y, z: (lambda r, q: ('ffffff' if abs(x) < .3 and r > .8 else 'ffb81f') if r < 1 and q > .3 else 'f0a010' if q <= .3 and q >= 0 and (x / 3) ** 2 + ((z + 3.6) / 3.6) ** 2 < 1 else None)((x / 2.4) ** 2 + ((y - H - .5) / 2.6) ** 2 + ((z + 4) / 2.6) ** 2, y - H - .5)
     v.box(-.5, H, -4.5, .5, H + .5, -3.5, '5b616a'); v.fn(-3, H + .5, -7.25, 3, H + 3.5, 0, f)
   else:   # große Münze
@@ -688,7 +688,7 @@ def life():
       b(-3, 9, 5, -2, 13, 7, 't1:b0'); b(3, 9, 5, 4, 13, 7, 't1:b0'); b(-2, 6, 4, 3, 7, 5, 'd8443a'); b(0, 7, -8, 1, 11, -5, 't1:c8')
       for k, (x, z) in enumerate(((-2, 3), (1, 3), (-2, -5), (1, -5))): d = (1 if (k in (0, 3)) == bool(n) else -1); b(x, 0, z + d, x + 2, 4, z + d + 2, 't1:d8')
     P('hund%d' % (n + 1), -4, 0, -9, 4, 13, 12, dog)
-office('b_bau', 'BAUAMT', 'e9dcc0', 'c98a3a', 'bau'); office('b_fin', 'FINANZAMT', 'c9ced6', '46546e', 'fin'); life()
+office('b_fin', 'FINANZAMT', 'c9ced6', '46546e', 'fin'); life()
 
 # ---------- 4.0: Häuser mit eigenem Gesicht ----------
 # Jedes Haus ist einzeln beschrieben (Baustil, Achsen, Dach, Anbauten). Putzwände sind 'a:' und bekommen im Spiel je Standort eine eigene Farbe.
@@ -2217,6 +2217,156 @@ def tiere55():
   v.box(-3.5, 0, -2, 3.5, .125, 1, 'd9b64e'); put('wz_stall', v, bottom=True)
 tiere55()
 
+# ---------- 7.1: Ämter mit drei begehbaren Etagen, Treppenhaus und Aufzug ----------
+# Böden liegen bei .25 / 3.25 / 6.25. Treppenhaus hinten rechts (x 3.5…6.125, z −8.625…−5.25), Aufzugschacht daneben (x 1.75…3.375, z −8.625…−7.125).
+ETAGE = (.25, 3.25, 6.25)
+def amt_huelle(name, wall, trim, inn, boden, sign, sbg):   # Außenwände, Decken, Treppen, Schacht; Vorderwand (_f) und Dach (_d) getrennt
+  W, D, H = 13, 9, 9.5; tw = 'f4f1ea'
+  v = V(.25, -W / 2 - 1, 0, -D - 1, W / 2 + 1, H + 1, 2.5)
+  for a, b, c, d in ((-W / 2, -D, W / 2, -D + .25), (-W / 2, -D, -W / 2 + .25, 0), (W / 2 - .25, -D, W / 2, 0)): v.box(a, 0, b, c, H, d, wall)
+  v.speck(wall, .05, mul(wall, .93), mul(wall, 1.05))
+  for a, b, c, d in ((-W / 2, -D, W / 2, -D + .25), (-W / 2, -D, -W / 2 + .25, 0), (W / 2 - .25, -D, W / 2, 0)): v.box(a, 0, b, c, .5, d, mul(trim, .7))
+  for f in (1, 2):
+    for a, b, c, d in ((-W / 2, -D, W / 2, -D + .25), (-W / 2, -D, -W / 2 + .25, 0), (W / 2 - .25, -D, W / 2, 0)): v.box(a, f * 3 + .25, b, c, f * 3 + .5, d, trim)
+  sides(v, W, D, 3, 3, 1, 3, frame=trim); v.box(-5.25, 6.5, -D, -3, 9, -D + .25, wall); v.box(-5.25, 6.5, -D + .25, -3, 9, -D + 1, None)   # hinter der Leinwand kein Fenster
+  v.box(-3, 0, .25, 3, .25, 1.5, 'c9c4b8'); v.box(-W / 2, 0, -.25, W / 2, .25, .25, '8b877f')
+  for x in (-2.75, -1.5, 1.25, 2.5): v.box(x, .25, 1, x + .5, 2.75, 1.5, 'f4f1ea')
+  v.box(-3.25, 2.75, .25, 3.25, 3.25, 1.75, trim)
+  # innen: feines Gitter
+  i = V(.125, -W / 2, 0, -D, W / 2, H, 0); X0, X1, Z0, Z1 = -6.25, 6.25, -8.75, -.25
+  for f, y in enumerate(ETAGE):
+    i.box(X0, y - .25, Z0, X1, y - .125, Z1, 'f1efe8' if f else '8b877f'); i.box(X0, y - .125, Z0, X1, y, Z1, boden[f])
+    if f != 1:
+      for q in range(25): i.box(X0 + q * .5, y - .125, Z0, X0 + q * .5 + .125, y, Z1, mul(boden[f], .9))
+  for a, b, c, d in ((X0, Z0, X1, Z0 + .125), (X0, Z0, X0 + .125, Z1), (X1 - .125, Z0, X1, Z1)):
+    for f, y in enumerate(ETAGE): i.box(a, y, b, c, y + 2.75, d, inn[f]); i.box(a, y, b, c, y + .25, d, mul(inn[f], .72))
+  # Treppenhaus
+  for y in ETAGE[1:]: i.box(3.5, y - .25, -8.625, 6.125, y, -5.25, None)
+  for y in ETAGE: i.box(3.375, y - .25, -8.625, 3.5, y + 2.75, -5.25, 'e8e4da')
+  for f in (0, 1):
+    y = ETAGE[f]
+    for k in range(6):
+      t = y + .25 * (k + 1); z = -5.25 - .375 * k; i.box(3.5, y if f == 0 else t - .5, z - .375, 4.75, t, z, 'b9b2a4'); i.box(3.5, t - .125, z - .375, 4.75, t, z, 'd8d2c4'); i.box(4.75, t - .25, z - .375, 4.875, t + .875, z, '5b616a'); i.box(4.75, t + .75, z - .375, 4.875, t + .875, z, 'c98a3a')
+      t = y + 1.5 + .25 * (k + 1); z = -7.5 + .375 * k; i.box(4.875, y if f == 0 else t - .5, z, 6.125, t, z + .375, 'b9b2a4'); i.box(4.875, t - .125, z, 6.125, t, z + .375, 'd8d2c4')
+      i.box(4.75, max(t - .5, y), z, 4.875, t + .875, z + .375, '5b616a'); i.box(4.75, t + .75, z, 4.875, t + .875, z + .375, 'c98a3a')
+    i.box(3.5, y if f == 0 else y + 1.25, -8.625, 6.125, y + 1.5, -7.5, 'd8d2c4')
+  y = ETAGE[2]; i.box(3.5, y, -5.375, 4.75, y + 1, -5.25, '5b616a'); i.box(3.5, y + .875, -5.375, 4.75, y + 1, -5.25, 'c98a3a'); i.box(4.75, y - .25, -5.375, 4.875, y + 1, -5.25, '5b616a')
+  # Aufzugschacht
+  for y in ETAGE[1:]: i.box(1.75, y - .25, -8.625, 3.375, y, -7.125, None)
+  for f, y in enumerate(ETAGE):
+    i.box(1.625, y - .25, -8.625, 1.75, y + 2.75, -7, 'c3c8ce'); i.box(1.625, y - .25, -7.125, 3.5, y + 2.75, -7, 'c3c8ce'); i.box(1.875, y, -7.125, 3.25, y + 2.375, -6.875, '7b838c'); i.box(2, y, -7.25, 3.125, y + 2.25, -6.75, None)
+    i.box(3.25, y + 1, -7, 3.375, y + 1.25, -6.875, 'e:ffc24a')
+    i.box(2.25, y + 2.45, -7, 2.875, y + 2.7, -6.875, '20242c'); i.box(2.375 + f * .125, y + 2.5, -6.875, 2.5 + f * .125, y + 2.625, -6.75, 'e:ffc24a')
+  # Vorderwand
+  o = V(.25, -W / 2 - .25, 0, -.5, W / 2 + .25, H, .5); o.box(-W / 2, .25, -.25, W / 2, H, 0, wall); o.speck(wall, .05, mul(wall, .93), mul(wall, 1.05)); q = V(.125, -W / 2, 0, -.5, W / 2, H, .375)
+  o.box(-W / 2, .25, -.25, W / 2, .5, .25, mul(trim, .7))
+  for f, y in enumerate(ETAGE): q.box(X0 + .125, y, -.375, X1 - .125, y + 2.75, -.25, inn[f]); q.box(X0 + .125, y, -.375, X1 - .125, y + .25, -.25, mul(inn[f], .72))
+  for f in (1, 2):
+    o.box(-W / 2, f * 3 + .25, 0, W / 2, f * 3 + .5, .25, trim); q.box(X0, f * 3, -.375, X1, f * 3 + .25, -.25, boden[f])
+    for k in range(5):
+      x = -5 + k * 2.5; y = f * 3 + 1; o.box(x - .875, y - .25, -.25, x + .875, y + 1.75, .25, trim); o.box(x - .625, y, -.5, x + .625, y + 1.5, .5, None); q.box(x - .625, y, -.375, x + .625, y + 1.5, -.25, None)
+      q.box(x - .0625, y, -.125, x + .0625, y + 1.5, 0, tw); q.box(x - .625, y + 1, -.125, x + .625, y + 1.125, 0, tw)
+  for a, b in ((-6, -3), (3.25, 6)):
+    o.box(a - .25, .75, -.25, b + .25, 3, .25, trim); o.box(a, .75, -.5, b, 2.75, .5, None); q.box(a, .75, -.375, b, 2.75, -.25, None); q.box((a + b) / 2 - .0625, .75, -.125, (a + b) / 2 + .0625, 2.75, 0, '2b2e36')
+  o.box(-1.25, .25, -.25, 1.25, 3, .25, '2b2e36'); o.box(-.875, .25, -.5, .875, 2.75, .5, None); q.box(-1, .25, -.375, 1, 2.875, -.25, '2b2e36'); q.box(-.875, .25, -.5, .875, 2.75, .375, None); q.box(-1, .25, -.25, -.875, 2.75, .25, '2b2e36'); q.box(.875, .25, -.25, 1, 2.75, .25, '2b2e36'); q.box(-.875, 2.75, -.375, .875, 2.875, .25, '2b2e36')
+  # Dach
+  d = V(.25, -W / 2 - 1, H - .5, -D - 1, W / 2 + 1, H + 6, 2.5); d.box(-W / 2 - .25, H - .25, -D - .25, W / 2 + .25, H + .5, .5, trim); d.box(-W / 2 + .25, H, -D + .25, W / 2 - .25, H + .5, 0, None); d.box(-W / 2 + .25, H - .25, -D + .25, W / 2 - .25, H, 0, '9a9ca2'); ac(d, 4.5, -7, H)
+  lp = V(.125, -W / 2, 0, -D, W / 2, H, 0); lp.box(X0 + .125, 9.125, Z0 + .125, X1 - .125, 9.25, Z1, 'f1efe8')
+  for y in ETAGE:   # Deckenleuchten
+    for x in (-4.5, -1.5, 1.5, 4.5):
+      for z in (-2.25, -6): 
+        if x == 4.5 and z == -6 and y < 6 or x == 1.5 and z == -6 and False: continue
+        lp.box(x - .5, y + 2.625, z - .125, x + .5, y + 2.75, z + .125, 'e:fff3d2')
+  lp.box(3.75, 9, -7.75, 5.75, 9.125, -7.5, 'e:fff3d2')
+  return v, i, o, q, d, lp, text(sign, 0, 3.6, .25, 'e:ffffff', sbg, frame=trim)
+def plan(v, a, b, y0, y1, wand, t, n=0, c='2f5f9e'):   # Bauplan an der Wand. wand 'b': hinten (x a…b, z = t), 'l'/'r': Seiten (z a…b, x = t)
+  def P(p0, q0, p1, q1, e, col):
+    if wand == 'b': v.box(p0, q0, t + e, p1, q1, t + e + .125, col)
+    elif wand == 'l': v.box(t + e, q0, p0, t + e + .125, q1, p1, col)
+    else: v.box(t - e - .125, q0, p0, t - e, q1, p1, col)
+  P(a, y0, b, y1, 0, c); w, h = b - a, y1 - y0; L = 'dfeaf6'; u = .125; f = lambda q: round(q / u) * u
+  if n % 3 == 0:   # Hausansicht
+    x0, x1, yb = f(a + w * .2), f(b - w * .2), y0 + .25; P(x0, yb, x1, yb + u, 0, L); P(x0, yb, x0 + u, f(y0 + h * .6), 0, L); P(x1 - u, yb, x1, f(y0 + h * .6), 0, L); m = (x1 - x0) / 2
+    for k in range(int(m / u)): P(x0 + k * u, f(y0 + h * .6 + k * u * .6), x0 + (k + 1) * u, f(y0 + h * .6 + k * u * .6) + u, 0, L); P(x1 - (k + 1) * u, f(y0 + h * .6 + k * u * .6), x1 - k * u, f(y0 + h * .6 + k * u * .6) + u, 0, L)
+    P(f(a + w * .5), yb, f(a + w * .5) + .25, yb + .5, 0, L)
+  elif n % 3 == 1:   # Grundriss
+    P(a + .25, y0 + .25, b - .25, y0 + .375, 0, L); P(a + .25, y1 - .375, b - .25, y1 - .25, 0, L); P(a + .25, y0 + .25, a + .375, y1 - .25, 0, L); P(b - .375, y0 + .25, b - .25, y1 - .25, 0, L); P(f(a + w * .45), y0 + .25, f(a + w * .45) + u, f(y0 + h * .7), 0, L); P(f(a + w * .45), f(y0 + h * .5), b - .5, f(y0 + h * .5) + u, 0, L)
+  else:   # Stadtplan
+    for k in range(1, 4): P(a + .125, f(y0 + h * k / 4), b - .125, f(y0 + h * k / 4) + u, 0, L)
+    for k in range(1, 5): P(f(a + w * k / 5), y0 + .125, f(a + w * k / 5) + u, y1 - .125, 0, L)
+    P(f(a + w * .5), f(y0 + h * .5), f(a + w * .5) + .25, f(y0 + h * .5) + .25, 0, 'e0463c')
+def stuhl(v, x, y, z, r, c='3a4a66'):   # r: Blickrichtung 0 = +z, 1 = +x, 2 = −z, 3 = −x
+  v.box(x - .25, y + .375, z - .25, x + .25, y + .5, z + .25, c)
+  for p in (-.25, .125):
+    for q in (-.25, .125): v.box(x + p, y, z + q, x + p + .125, y + .375, z + q + .125, '3a4049')
+  a = {0: (-.25, -.25, .25, -.125), 1: (-.25, -.25, -.125, .25), 2: (-.25, .125, .25, .25), 3: (.125, -.25, .25, .25)}[r]; v.box(x + a[0], y + .5, z + a[1], x + a[2], y + 1.125, z + a[3], c)
+def arbeitsplatz(v, x, y, z, s=1, c='b98a5a', w=1.75):   # Schreibtisch mit Rechner. Der Platz ist bei z + s·.75, der Bildschirm zeigt dorthin
+  a, b = x - w / 2, x + w / 2; v.box(a, y + .75, z - .375, b, y + .875, z + .375, c); v.box(a, y, z - .375, a + .125, y + .75, z + .375, mul(c, .75)); v.box(b - .5, y, z - .375, b, y + .75, z + .375, mul(c, .85))
+  for k in range(3): e = z + s * .375; v.box(b - .375, y + .125 + k * .25, min(e, e + s * .125) , b - .125, y + .1875 + k * .25, max(e, e + s * .125), None)
+  m = z - s * .25; v.box(x - .375, y + 1, m - .0625, x + .375, y + 1.5, m + .0625, '20242c'); g = m + s * .0625
+  v.box(x - .3125, y + 1.0625, m if s > 0 else m - .125, x + .3125, y + 1.4375, m + .125 if s > 0 else m, 'e:8fc8ff'); v.box(x - .125, y + .875, m - .0625, x + .125, y + 1, m + .0625, '3a4049')
+  v.box(x - .25, y + .875, z + (0 if s > 0 else -.25), x + .25, y + .9375, z + (.25 if s > 0 else 0), '4a525c'); v.box(a + .125, y + .875, z - .25, a + .4, y + 1, z + .125, 'fbfaf4'); v.box(b - .25, y + .875, z - .125, b - .125, y + 1.05, z, 'c8483c'); stuhl(v, x, y, z + s * .75, 2 if s > 0 else 0)
+def akten(v, x0, x1, y, z, t=.5, h=2, vorn=1):   # Aktenschrank mit bunten Ordnern
+  rs = random.Random(int((x0 + y) * 8)); v.box(x0, y, z, x1, y + h, z + t, '8a5a36'); zf = z + t if vorn > 0 else z
+  for k in range(int(h / .5)):
+    v.box(x0 + .125, y + .125 + k * .5, zf - .25 if vorn > 0 else zf, x1 - .125, y + .5 + k * .5, zf if vorn > 0 else zf + .25, None); x = x0 + .125
+    while x < x1 - .13: v.box(x, y + .125 + k * .5, zf - .25 if vorn > 0 else zf + .125, x + .125, y + .125 + k * .5 + rs.choice((.25, .375)), zf - .125 if vorn > 0 else zf + .25, rs.choice(('c8483c', '2f5f9e', '3f7a5a', 'd9a83a', 'f4f1ea', '5b616a'))); x += .125
+def topf(v, x, y, z):
+  v.box(x - .25, y, z - .25, x + .25, y + .5, z + .25, 'b0593a')
+  for dx, dz, h in ((0, 0, 1.0), (-.25, 0, .75), (.125, .125, .875), (0, -.25, .625)): v.box(x + dx, y + .5, z + dz, x + dx + .125, y + .5 + h, z + dz + .125, '4f9a30'); v.box(x + dx - .125, y + .25 + h, z + dz - .125, x + dx + .25, y + .5 + h, z + dz + .25, '5fb03a')
+def modell(v, x, y, z, w, d):   # Stadtmodell auf einem Tisch
+  v.box(x, y + .75, z, x + w, y + .875, z + d, 'f4f1ea'); v.box(x + .25, y, z + .25, x + w - .25, y + .75, z + d - .25, 'b98a5a'); rs = random.Random(int(x * 8 + z * 3 + y))
+  for a in range(int(w / .5)):
+    for b in range(int(d / .5)):
+      if a == int(w / .5) // 2: v.box(x + a * .5, y + .875, z + b * .5, x + a * .5 + .5, y + .9375, z + b * .5 + .5, '5b616a'); continue
+      if rs.random() < .25: v.box(x + a * .5 + .125, y + .875, z + b * .5 + .125, x + a * .5 + .375, y + 1.125, z + b * .5 + .375, '5fb03a'); continue
+      h = rs.choice((.25, .375, .5, .75)); v.box(x + a * .5 + .0, y + .875, z + b * .5 + .125, x + a * .5 + .375, y + .875 + h, z + b * .5 + .5, rs.choice(('e9dcc0', 'c98a3a', 'd98a6a', '9fb4c8', 'f4f1ea'))); v.box(x + a * .5, y + .875 + h, z + b * .5 + .125, x + a * .5 + .375, y + 1 + h, z + b * .5 + .5, 'a84a34')
+def zeichentisch(v, x, y, z):   # Architektenplatz: schräge Platte mit Plan, dahinter ein Hocker; gezeichnet wird von −z aus
+  for sx in (-.625, .5): v.box(x + sx, y, z - .125, x + sx + .125, y + .875, z + .125, '3a4049')
+  for k in range(6): v.box(x - .75, y + .75 + k * .125, z - .375 + k * .125, x + .75, y + .875 + k * .125, z - .25 + k * .125, 'b98a5a'); v.box(x - .625, y + .875 + k * .125, z - .375 + k * .125, x + .625, y + .9375 + .0625 + k * .125, z - .25 + k * .125, '2f5f9e' if k % 2 else 'dfeaf6')
+  v.box(x + .75, y + .875, z + .25, x + .875, y + 1.75, z + .375, '20242c'); v.box(x + .25, y + 1.75, z + .125, x + .875, y + 1.875, z + .375, 'e:fff3d2')
+def bauamt():
+  inn = ('f3e6cc', 'dfe8ec', 'e6e2d2'); v, i, o, q, d, lp, sch = amt_huelle('b_bau', 'e9dcc0', 'c98a3a', inn, ('c9b08a', '8fa0ac', 'a9754a'), 'BAUAMT', '26304a'); H = 9.5
+  f = lambda x, y, z: (lambda r, q: ('ffffff' if abs(x) < .3 and r > .8 else 'ffb81f') if r < 1 and q > .3 else 'f0a010' if q <= .3 and q >= 0 and (x / 3) ** 2 + ((z + 3.6) / 3.6) ** 2 < 1 else None)((x / 2.4) ** 2 + ((y - H - .5) / 2.6) ** 2 + ((z + 4) / 2.6) ** 2, y - H - .5)
+  d.box(-.5, H, -4.5, .5, H + .5, -3.5, '5b616a'); d.fn(-3, H + .5, -7.25, 3, H + 3.5, 0, f)
+  e = V(.0625, -6.5, 0, -9, 6.5, H, 0)   # feine Einrichtung
+  # Erdgeschoss: Empfang und Wartebereich
+  y = .25; i.box(-1, y - .125, -2.5, 1, y, -.25, '7a2f2a')
+  i.box(-1.75, y, -4.5, 1.25, y + 1, -3.875, 'b98a5a'); i.box(-1.875, y + 1, -4.625, 1.375, y + 1.125, -3.75, 'f4f1ea'); [i.box(-1.625 + k * .75, y + .25, -3.875, -1.125 + k * .75, y + .875, -3.75, 'c98a3a') for k in range(4)]
+  e.box(-.625, y + 1.125, -4.4375, .125, y + 1.625, -4.3125, '20242c'); e.box(-.5625, y + 1.1875, -4.5, .0625, y + 1.5625, -4.4375, 'e:8fc8ff'); e.box(.625, y + 1.125, -4.25, .875, y + 1.25, -4.0, 'ffd25a'); e.box(-1.5, y + 1.125, -4.375, -1.0625, y + 1.25, -4.0, 'fbfaf4')
+  akten(i, -6, -3.25, y, -8.625, h=.5); akten(i, -3.125, -1, y, -8.625, h=2.5); akten(i, -.875, 1.375, y, -8.625, h=.5); topf(e, 1.0, y + .5, -8.375)
+  for z in (-7, -6, -5, -4, -3): stuhl(e, -5.75, y, z, 1, 'c98a3a')
+  i.box(-4.75, y + .375, -5, -4, y + .5, -3.75, 'b98a5a'); i.box(-4.5, y, -4.5, -4.25, y + .375, -4.25, '3a4049'); e.box(-4.625, y + .5, -4.75, -4.25, y + .5625, -4.5, 'c8483c'); e.box(-4.5, y + .5, -4.25, -4.125, y + .5625, -3.9375, '2f5f9e')
+  topf(e, -5.7, y, -1.9); topf(e, 5.7, y, -4.7); modell(e, 3.5, y, -3.5, 2, 1.75)
+  plan(i, -3.375, -2.375, y + 1, y + 2.25, 'r', 6.125, 2); plan(i, -6.375, -5.375, y + 1.25, y + 2.375, 'l', -6.125, 1); plan(i, -3.375, -2.375, y + 1.25, y + 2.375, 'l', -6.125, 0)
+  i.box(-3.0, y, -2.25, -2.875, y + 1.875, -2.125, '5b616a'); i.box(-2.0, y, -2.25, -1.875, y + 1.875, -2.125, '5b616a'); i.box(-3.125, y + .75, -2.25, -1.75, y + 1.875, -2.125, 'f4f1ea'); [i.box(-3, y + 1.0 + k * .25, -2.125, -2.125 - (k % 2) * .25, y + 1.125 + k * .25, -2, 'c98a3a' if k == 3 else '7b8aa0') for k in range(4)]   # Infotafel
+  # 1. Etage: Büros und Zeichensaal
+  y = 3.25; w2 = 'f4f1ea'
+  i.box(-6.125, y, -5.125, -1, y + 2.75, -5, w2); i.box(-1.125, y, -8.625, -1, y + 2.75, -5, w2); i.box(-2.5, y, -5.25, -1.375, y + 2.25, -4.875, None); i.box(-5.5, y + 1, -5.25, -3, y + 2.25, -4.875, None); i.box(-5.5, y + .875, -5.125, -3, y + 1, -4.875, 'c98a3a')
+  i.box(-6.125, y - .125, -8.625, -1.125, y, -5.125, '6f8a7a')
+  arbeitsplatz(e, -4.75, y, -7.1, 1); arbeitsplatz(e, -2.4, y, -7.1, 1); akten(i, -6.125, -5.125, y, -8.625, .375, 2.5); plan(i, -3.125, -1.25, y + 1.125, y + 2.375, 'b', -8.625, 1); topf(e, -5.75, y, -5.5)
+  for x in (-5, -2.5, 0): zeichentisch(e, x, y, -1.5)
+  arbeitsplatz(e, 3, y, -2.9, 1); arbeitsplatz(e, 5.1, y, -2.9, 1); plan(i, -3.375, -2.375, y + 1, y + 2.25, 'r', 6.125, 0); plan(i, -3.375, -2.375, y + 1.125, y + 2.375, 'l', -6.125, 2); akten(i, -.875, 1.375, y, -8.625, .5, .5)
+  e.box(-.75, y, -6, -.125, y + 1, -5.4, 'dfe3e8'); e.box(-.75, y + 1, -6, -.125, y + 1.125, -5.4, '4a525c'); e.box(-.625, y + .625, -5.4, -.25, y + .75, -5.25, 'fbfaf4')   # Kopierer
+  # 2. Etage: Besprechung, Amtsleitung, Archiv mit Modellen
+  y = 6.25; i.box(-6.125, y, -5.125, -1, y + 2.75, -5, 'c98a3a'); i.box(-1.125, y, -8.625, -1, y + 2.75, -5, 'c98a3a'); i.box(-5.75, y + .75, -5.25, -2.75, y + 2.375, -4.875, None); i.box(-2.5, y, -5.25, -1.375, y + 2.25, -4.875, None)
+  for x in (-4.75, -3.75): i.box(x, y + .75, -5.125, x + .125, y + 2.375, -5, 'c98a3a')
+  i.box(-6.125, y - .125, -8.625, -1.125, y, -5.125, '7a2f2a'); i.box(-5.25, y + .75, -7.375, -2.25, y + .875, -6.375, '6b4629'); i.box(-4.75, y, -7, -4.5, y + .75, -6.75, '3a4049'); i.box(-3, y, -7, -2.75, y + .75, -6.75, '3a4049')
+  for x in (-4.75, -3.75, -2.75): stuhl(e, x, y, -7.7, 0); stuhl(e, x, y, -6.05, 2)
+  e.box(-4.4, y + .875, -7.1, -3.2, y + .9375, -6.6, 'dfeaf6'); e.box(-4.2, y + .9375, -7.0, -3.9, y + 1.25, -6.75, 'e9dcc0'); e.box(-3.75, y + .9375, -6.95, -3.4, y + 1.125, -6.7, 'c98a3a')
+  i.box(-5.125, y + 1.125, -8.625, -2.375, y + 2.5, -8.5, '20242c'); plan(i, -5, -2.5, y + 1.25, y + 2.375, 'b', -8.5, 0, 'e:3f78c0')
+  i.box(-6.125, y, -3.625, -2, y + 2.75, -3.5, w2); i.box(-2.125, y, -3.625, -2, y + 2.75, -.375, w2); i.box(-2.25, y, -2.375, -1.875, y + 2.25, -1.25, None)   # Amtsleitung
+  arbeitsplatz(e, -4.4, y, -1.75, -1, '6b4629', 2.25); akten(i, -6, -5.25, y, -.9, .5, 1.5, -1); topf(e, -2.6, y, -3.1); plan(i, -3.375, -2.375, y + 1.125, y + 2.375, 'l', -6.125, 0)
+  akten(i, -.875, 1.375, y, -8.625, .5, .5); akten(i, -4.5, -2.5, y, -4.0, .375, 2, -1)
+  modell(e, 2.5, y, -3.25, 1.5, 1.5); modell(e, 4.5, y, -3.25, 1.5, 1.5); regal_y = y
+  for yy in (1, 1.75): i.box(5.625, y + yy, -3.375, 6.125, y + yy + .125, -2.375, '8a5a36'); [e.box(5.75, y + yy + .125, -3.3125 + k * .5, 6.0, y + yy + .125 + h, -3.0 + k * .5, c) for k, (h, c) in enumerate(((.375, 'e9dcc0'), (.5, 'd98a6a')) if yy == 1 else ((.25, '9fb4c8'), (.5, 'c98a3a')))]
+  put('b_bau', v, i, e); put('b_bau_f', o, q, sch, bottom=True); put('b_bau_d', d, lp, bottom=True); DOORS['b_bau'] = 0
+bauamt(); tuer('tuer_bau', 1.75, '2b2e36')
+def aufzug():
+  k = V(.125, -.75, -.25, -.75, .75, 2.75, .75); k.box(-.75, -.125, -.75, .75, 0, .75, '5b616a'); k.box(-.75, 0, -.75, .75, 2.375, -.625, 'b98a5a'); k.box(-.75, 0, -.75, -.625, 2.375, .625, 'c3a070'); k.box(.625, 0, -.75, .75, 2.375, .625, 'c3a070'); k.box(-.75, 2.375, -.75, .75, 2.5, .75, 'dfe3e8'); k.box(-.375, 2.25, -.375, .375, 2.375, .375, 'e:fff3d2'); k.box(-.625, .875, -.625, .625, 1, -.5, 'dfe3e8'); k.box(.5, 1, .125, .625, 1.625, .375, 'dfe3e8')
+  for n in range(3): k.box(.375, 1.0 + n * .25, .125, .5, 1.125 + n * .25, .25, 'e:ffc24a')
+  put('aufz_kab', k, bottom=True); t = V(1 / 16, 0, 0, -.0625, .5625, 2.25, .0625); t.box(0, 0, -.0625, .5625, 2.25, .0625, 'aab2bc'); t.box(.0625, .25, 0, .4375, 2, .0625, 'c3c8ce'); put('aufz_tuer', t, bottom=True)
+aufzug()
 def fassade(k):   # freie Stelle für ein Banner (Mitte x, Oberkante y, Tiefe z) und flacher Platz am Dachrand mit freiem Weg nach hinten
   Q = np.array(ASSETS[k] + (ASSETS.get(k + '_d', []) + ASSETS.get(k + '_f', []) if k + '_d' in ASSETS else []), float); P3 = Q[:, :3] / 64; N3 = Q[:, 3:6]; u = .25
   x0, y1, z0 = P3[:, 0].min(), P3[:, 1].max(), P3[:, 2].min(); nx = int((P3[:, 0].max() - x0) / u) + 1; ny = int(y1 / u) + 1; nz = int(-z0 / u) + 1; F = np.full((nx, ny), -9.0); T_ = np.full((nx, nz), 0.0); r = lambda q, o: int(round((q - o) / u))

@@ -87,6 +87,20 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       p.pose = null; s.by = null; yield* path(p, s.pts.slice(0, -1).reverse()); yield* path(p, P.way.slice().reverse()); p.drin = false; yield* ring(p, P.o, h.s); yield* inn(p, h); p.carry = null; yield* wait(p, rnd(10, 45));
     }
   }
+  // Amt: Jede Stelle hat einen festen Arbeitsplatz und eine zweite Station auf derselben Etage (Akten, Plan, Kopierer).
+  // [Etage, Platz x, z, Blick (Vierteldrehungen), sitzt, Haltung, Wege zur zweiten Station, Blick dort]
+  const AMT = { b_bau: [[0.25, -0.4, -5.2, 0, 0, null, [[-2.4, -5.2], [-2.4, -7.7]], 2], [3.25, -4.75, -6.35, 2, 1, 'tipp', [[-3.6, -6.0], [-3.55, -7.6], [-3.2, -8.1]], 2], [3.25, -2.5, -2.45, 0, 0, 'zeichnet', [[-2.5, -3.6], [0.3, -4.6], [0.3, -7.7]], 2], [3.25, 5.1, -2.15, 2, 1, 'tipp', [[4.6, -1.4], [1.6, -1.4], [1.6, -4.6], [0.35, -5.7]], 3], [6.25, -4.4, -2.5, 0, 1, 'tipp', null], [6.25, -3.75, -6.05, 2, 1, 'talk', null], [6.25, -4.75, -7.7, 0, 1, 'hoert', null], [0.25, -5.75, -5, 1, 1, null, null]] };
+  function amt(k) {
+    const q = (x, z) => inRoom(k, x, z);
+    AMT[k].forEach(([y, x, z, b, sitzt, was, weg, b2], i) => actor({ ...X.newLook(), hat: null, hair: pick(['p_hair_short', 'p_hair_bun', 'p_hair_long']), acc: i === 2 ? ['p_glasses'] : [], bag: false, role: 'amt', room: k, plat: true, gy: y, sp: 1.1 }, function* (p) {
+      [p.x, p.z] = q(x, z); p.yaw = roomYaw(k, b * Math.PI / 2); p.hid = false; p.room = k; p.gy = y;
+      for (;;) {
+        let t = rnd(14, 34); if (sitzt) { p.pose = 'sit'; p.sub = was === 'talk' ? 'talk' : null; } while (t > 0) { const dt = yield; t -= dt; p.v = 0; turn(p, roomYaw(k, b * Math.PI / 2), dt, 6); p.gy = y; if (was === 'zeichnet') p.pose = Math.sin(p.t * 0.5) > -0.3 ? 'hammer0' : null; if (was === 'talk') p.sub = Math.sin(p.t * 0.45) > 0 ? 'talk' : null; if (!sitzt && !was) { const c = X.R.ich && Math.hypot(X.R.ich.x - p.x, X.R.ich.z - p.z) < 2.6 && Math.abs(X.R.ich.y - CITY.G - y) < 1; if (c && !p.gruss) { p.gruss = true; X.say(p, pick(['Guten Tag, Bauamt. Haben Sie einen Termin?', 'Nummer ziehen und Platz nehmen, bitte.', 'Der Aufzug ist hinten rechts.']), 1, 3); } else if (!c) p.gruss = false; p.pose = c && Math.sin(p.t * 1.2) > 0 ? 'talk' : null; } }
+        p.pose = null; p.sub = null; if (!weg) continue; if (sitzt) yield* wait(p, 0.9);
+        yield* path(p, weg.map((w) => q(w[0], w[1])), 1.1); yield* wait(p, 0.5, roomYaw(k, b2 * Math.PI / 2)); p.pose = 'eat0'; yield* wait(p, rnd(4, 9), roomYaw(k, b2 * Math.PI / 2)); p.pose = null; yield* path(p, [...weg.slice(0, -1).reverse(), [x, z]].map((w) => q(w[0], w[1])), 1.1);
+      }
+    }));
+  }
   function* bewohner(p) {
     const q = (x, z) => inRoom('b_wohn', x, z); [p.x, p.z] = q(2.3, -1.9); p.hid = false; p.room = 'b_wohn';
     for (;;) {
@@ -237,6 +251,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     muell = X.loadMuell().map(([x, z, k, r, y]) => ({ x, z, k, r, y, t: 20 })); tabletts = [];
     for (const g of CITY.gast) { g.th = GK[g.k].th.map(() => null); g.seat = {}; g.order = null; const hut = g.k === 'b_drug' ? { hat: null, hair: 'p_hair_bun', tint: [[0.96, 0.97, 0.96], [0.3, 0.36, 0.42], [0.86, 0.66, 0.5], [0.42, 0.27, 0.15]] } : { hat: 'p_cap', hair: null, acc: ['p_schuerze'], tint: [[0.95, 0.93, 0.88], [0.2, 0.22, 0.28], pick([[0.96, 0.82, 0.7], [0.66, 0.46, 0.32]]), g.k === 'b_fries' ? [0.85, 0.25, 0.18] : [0.6, 0.2, 0.16]] }; actor({ role: 'bedienung', bag: false, acc: [], ...hut }, (p) => bedienung(p, g)); if (g.homes.length) for (let i = 0; i < (g.k === 'b_drug' ? 1 : n(4, 2)); i++) actor({ role: 'esser', bag: false }, (p) => esser(p, g)); }
     for (let i = 0; i < n(2, 1); i++) actor({ role: 'reiniger', putz: true, body: 'p_torso_broad', hat: 'p_cap', hair: null, acc: ['p_weste'], bag: false, tint: [[0.95, 0.5, 0.15], [0.2, 0.24, 0.3], pick([[0.86, 0.66, 0.5], [0.42, 0.28, 0.2]]), [0.9, 0.45, 0.12]] }, (p) => reiniger(p, i));
+    if (CITY.rooms.b_bau) amt('b_bau');
     if (CITY.rooms.b_wohn) actor({ role: 'bewohner', bag: false }, bewohner);
     spielBau(CITY.corn && CITY.corn[1]);
   }
