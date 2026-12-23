@@ -20,7 +20,7 @@ header button{line-height:1.1}
 #view{flex:1;min-height:0;position:relative;touch-action:none}
 canvas{position:absolute;inset:0}
 #msg{position:absolute;top:28px;width:100%;text-align:center;pointer-events:none}
-#shop{position:fixed;z-index:5;right:8px;top:calc(60px + env(safe-area-inset-top,0px));width:min(340px,calc(100% - 38px));max-height:65%;overflow:auto;background:var(--panel);border:3px solid var(--ink);padding:8px}
+#shop,#book{position:fixed;z-index:5;right:8px;top:calc(60px + env(safe-area-inset-top,0px));width:min(340px,calc(100% - 38px));max-height:65%;overflow:auto;background:var(--panel);border:3px solid var(--ink);padding:8px}
 #shop[hidden]{display:none}
 #menu{position:fixed;inset:0;z-index:20;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:20px}
 #menu h1{font-size:52px;margin:0 0 24px}
@@ -28,6 +28,18 @@ canvas{position:absolute;inset:0}
 @media(max-width:430px){header{gap:4px;padding:6px}header .side{gap:4px}header button{padding:6px 6px;font-size:15px}}
 #menu button{background:var(--panel);opacity:.78}
 #menu h1,#menu p{background:var(--panel);opacity:.85;padding:4px 14px}
+/* Handy: Shop über den Münzen, Erfolge unter „Insel erneuern“ */
+@media(max-width:600px),(max-height:500px){
+  header{position:relative;z-index:2;grid-template-columns:1fr auto 1fr}
+  header .side{display:contents}
+  #open{grid-column:1;grid-row:1;justify-self:start;min-width:76px}
+  #tomenu{grid-column:2;grid-row:1}
+  #reset{grid-column:3;grid-row:1;justify-self:end;width:96px}
+  #awards{position:absolute;right:6px;top:100%;width:96px}
+  #msg{top:54px}
+  body #shop,body #book{top:calc(112px + env(safe-area-inset-top,0px));max-height:62%}
+  body #shop,body #book{left:8px;right:auto}
+}
 body.menu header,body.menu #hud,body.menu #msg,body.menu #gold,body.menu #shop,body.menu #book,body.menu #coins{display:none}
 #menu button.on{background:var(--go)}
 #menu[hidden],#menu>div[hidden]{display:none}
@@ -48,11 +60,10 @@ body.menu header,body.menu #hud,body.menu #msg,body.menu #gold,body.menu #shop,b
 nav,.list{display:grid;gap:6px}
 nav{grid-template-columns:repeat(3,auto);margin-bottom:6px}
 #shop nav button{padding:7px 2px;font-size:15px}
-#book{position:fixed;z-index:5;left:8px;top:calc(60px + env(safe-area-inset-top,0px));width:min(340px,calc(100% - 38px));max-height:72%;overflow:auto;background:#fdf3d8;color:#33261a;border:3px solid #26333f;border-left:14px solid #7a3b22;border-radius:4px 12px 12px 4px;padding:8px}
 #book[hidden]{display:none}
-#tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:8px}
-#tabs button{padding:0;border:2px solid #7a3b22;border-radius:6px;aspect-ratio:1;overflow:hidden}#tabs button.on{border-color:#ffb400;box-shadow:0 0 0 2px #ffb400}#tabs img{display:block;width:100%;image-rendering:pixelated}
-#pages{display:grid;gap:6px;color:#33261a}#pages .q{border-color:#7a3b22}#pages .q .bar{border-color:#7a3b22;background:#fff}
+#tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}
+#tabs button{padding:2px;border-radius:10px;aspect-ratio:1;display:block;min-width:0}#tabs button.on{background:var(--go)}#tabs img{display:block;width:100%;border-radius:6px;image-rendering:pixelated}
+#pages{display:grid;gap:6px}#pages .q.done{background:var(--go)}
 .q{display:flex;align-items:center;gap:8px;border:3px solid var(--ink);border-radius:10px;padding:6px 8px;background:rgba(127,127,127,.12)}
 .q>span{flex:1;min-width:0}.q small{display:block;font-size:14px;line-height:1.25}
 .q .bar{display:block;height:10px;margin:4px 0 2px;border:2px solid var(--ink);background:var(--panel)}.q .bar i{display:block;height:100%;background:#ffc61a}
@@ -172,8 +183,9 @@ let noteT=0;
 function note(t,sec=0){if(!sec&&performance.now()<noteT)return;noteT=performance.now()+sec*1000;$('#msg').textContent=t}   // wichtige Meldungen bleiben kurz stehen
 
 const view=$('#view'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,500);
-const gl=new THREE.WebGLRenderer({antialias:true,alpha:true});
-gl.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(gl.domElement);
+// Das Handy nimmt einem Spiel im Hintergrund gern die Grafik weg (die Insel wäre dann unsichtbar), darum lässt sie sich neu aufbauen
+function grafik(){const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));return r}
+let gl=grafik();view.appendChild(gl.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x556070,.75));
 const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(6,12,4);scene.add(sun);
 const cv=document.createElement('canvas');cv.width=cv.height=8;
@@ -777,9 +789,9 @@ function book(){
   $('#tabs').innerHTML='';
   for(const i of ORDER){const b=document.createElement('button');b.innerHTML=pic(i,S.gold.includes(i));b.className=i==page?'on':'';b.setAttribute('aria-label',BOMBS[i].n);b.onclick=()=>{page=i;book()};$('#tabs').appendChild(b)}
   const list=AWARDS[page],st=S.st[page]||{},done=list.filter(a=>(st[a.k]||0)>=a.max).length,gold=S.gold.includes(page);
-  $('#pages').innerHTML=`<div class="head">${BOMBS[page].n} – ${gold?list.length:done}/${list.length}</div><div>${gold?'Goldener Skin freigeschaltet!':S.bombs.includes(page)?'Schaffe alle 5 Aufgaben für den goldenen Skin.':'Erst die Bombe im Shop kaufen.'}</div>`+list.map(a=>{
+  $('#pages').innerHTML=`<div class="head"><i class="ic">${pic(page,gold)}</i>${BOMBS[page].n} – ${gold?list.length:done}/${list.length}</div><div>${gold?'Goldener Skin freigeschaltet!':S.bombs.includes(page)?'Schaffe alle 5 Aufgaben für den goldenen Skin.':'Erst die Bombe im Shop kaufen.'}</div>`+list.map(a=>{
     const n=gold?a.max:Math.min(a.max,st[a.k]||0);
-    return `<div class="q"><span><b>${n>=a.max?'✔ ':''}${a.n}</b><small>${a.d.replace('#',fmt(a.max))}</small><span class="bar"><i style="width:${(n/a.max*100).toFixed(1)}%"></i></span><small>${fmt(n)} / ${fmt(a.max)}</small></span></div>`}).join('');
+    return `<div class="q${n>=a.max?' done':''}"><span><b>${n>=a.max?'✔ ':''}${a.n}</b><small>${a.d.replace('#',fmt(a.max))}</small><span class="bar"><i style="width:${(n/a.max*100).toFixed(1)}%"></i></span><small>${fmt(n)} / ${fmt(a.max)}</small></span></div>`}).join('');
 }
 $('#play').onclick=()=>{$('#menu').hidden=true;document.body.classList.remove('menu');if(real!=null){S.isle=real;real=null;generate()}shop();if(back){note('Update: Du bekommst Münzen zurück:'+' '+back.toLocaleString('de'),8);back=0}};
 $('#tomenu').onclick=()=>{save();$('#shop').hidden=true;$('#book').hidden=true;$('#menu').hidden=false;document.body.classList.add('menu')};   // die Insel bleibt, wie sie ist
@@ -833,7 +845,7 @@ for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{if(held)setT
 $('#reset').onclick=()=>{generate();sfx('grow');note('Frische Insel!')};
 
 let yaw=.8,pitch=.65,down=null;
-const ray=new THREE.Raycaster(),el=gl.domElement;
+const ray=new THREE.Raycaster();let el=gl.domElement;
 el.onpointerdown=e=>{down={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false};el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{
   if(!down)return;
@@ -855,10 +867,29 @@ el.onpointerup=e=>{
   down=null;
 };
 function size(){
-  const w=view.clientWidth,h=view.clientHeight;
+  const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;   // im Hintergrund hat die Ansicht oft keine Größe
   gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
 }
 new ResizeObserver(size).observe(view);
+function grafikNeu(){
+  const alt=gl,c=el;gl=grafik();el=gl.domElement;
+  for(const k of['onpointerdown','onpointermove','onpointerup','onpointercancel'])el[k]=c[k];
+  c.replaceWith(el);down=null;size();dirty=true;
+  try{alt.dispose();alt.forceContextLoss()}catch(e){}
+  wache();
+}
+function wache(){const c=el;c.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(pruefe,800)})}
+function pruefe(){if(weggebrochen())grafikNeu()}
+const weggebrochen=()=>!document.hidden&&gl.getContext().isContextLost();
+let weg=0;
+function zurueck(){
+  if(document.hidden){weg=weg||Date.now();return}
+  const lang=weg&&Date.now()-weg>20000;weg=0;last=performance.now();size();
+  if(lang||weggebrochen())grafikNeu();else setTimeout(pruefe,800);   // nach längerer Pause immer frisch: nicht jedes Handy meldet den Verlust
+}
+document.addEventListener('visibilitychange',zurueck);
+addEventListener('pageshow',e=>{if(e.persisted){weg=1;zurueck()}});
+wache();
 let last=performance.now();
 function step(dt){
   fly(dt);

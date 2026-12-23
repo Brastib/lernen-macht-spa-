@@ -30,3 +30,5 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Danach:** Feuerwerkskiste 1×1, Raketen Maßstab .55; altes Geschenk-Design; Komet −10 %, Säure etwa +10 %.
 - **Ladezeit voll aufgerüstet:** Weihnacht 2 s, Feuerwerk 3 s, Komet 3 s (`cd` = Ziel / 0,9^5).
 - **Funkenregen (`funk`, 0–2):** 8/10/12 fallende Funken je Rakete bei gleicher Stärke je Funke; voll aufgerüstet wie zuvor.
+- **Handy:** Grafik wird nach Rückkehr aus dem Hintergrund neu aufgebaut (`grafikNeu`), falls verloren oder nach >20 s. Kopfleiste mobil: Shop links über den Münzen, Erfolge unter „Insel erneuern“.
+- **Erfolge-Fenster** sieht aus wie der Shop (`#shop,#book` teilen sich die Regeln).
