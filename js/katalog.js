@@ -138,6 +138,7 @@ const PARTY = [
 // Große Spiele mit eigenem Menü und Bild
 export const GROSSE = [
   { id: 'ore', name: 'Erzbomber', icon: 'ore', bild: 'erzbomber', sub: 'Insel sprengen, Erze verkaufen, Stadt erleben', min: 1, max: 1, key: 'gErzBest', fmt: (x) => `${x.toLocaleString('de-DE')} Münzen verdient` },
+  { id: 'city', name: 'Voxel City', icon: 'castle', bild: 'voxelcity', sub: 'Stadt bauen, vermieten, Leute beobachten', min: 1, max: 1, key: 'gCityBest', fmt: (x) => `${x.toLocaleString('de-DE')} $ Vermögen` },
   { id: 'tanks', name: 'Pixel Panzer', icon: 'tank', bild: 'panzer', sub: 'Modi, Karten, Liga, Garage und Kartenkrieg', min: 1, max: 8 },
   { id: 'forge', name: 'Chessforge', icon: 'rook', bild: 'chessforge', sub: 'Schach als Abenteuer: Kämpfe, Laden, Bosse', min: 1, max: 1 },
   { id: 'fest', name: 'Grubenfest', icon: 'dice', bild: 'grubenfest', sub: 'Spieleabend mit 17 Spielen und Turnier', min: 1, max: 6 },

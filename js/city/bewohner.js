@@ -1,0 +1,107 @@
+// Voxel City – Bewohner (INpcSimulation): Tagesablauf, Bedürfnisse, Wege, Aufzug. Zahlenfelder statt Objekte (Struct of Arrays).
+// Zustände: Idle, Commuting, Working, Break, Shopping, Leisure, GoingHome, Sleeping, Unemployed, Homeless
+import { fussweg, fussGruen, slotVon, tuer, hash, inStadt, slotKey, P } from './raster.js';
+import { ARTEN, hatAufzug } from './bauplan.js';
+import { rufen, entferne, neuerAufzug } from './aufzug.js';
+export const ST = { Idle: 0, Commuting: 1, Working: 2, Break: 3, Shopping: 4, Leisure: 5, GoingHome: 6, Sleeping: 7, Unemployed: 8, Homeless: 9 };
+export const STN = ['Hat gerade nichts vor', 'Auf dem Weg zur Arbeit', 'Arbeitet', 'Macht Pause', 'Geht einkaufen', 'Freizeit', 'Auf dem Heimweg', 'Schläft', 'Sucht Arbeit', 'Sucht eine Wohnung'];
+export const MAXN = 600, TAG = 600, STD = TAG / 24;   // ein Tag = 600 s Spielzeit, eine Stunde = 25 s
+const VOR = ['Mia', 'Ben', 'Emma', 'Finn', 'Lina', 'Paul', 'Lea', 'Jonas', 'Ida', 'Emil', 'Nora', 'Theo', 'Ella', 'Max', 'Zoe', 'Ali', 'Sara', 'Can', 'Mara', 'Tom', 'Yara', 'Leon', 'Ayla', 'Oskar'], NACH = ['Keller', 'Yilmaz', 'Wagner', 'Nowak', 'Schulz', 'Haddad', 'Becker', 'Rossi', 'Krüger', 'Petrov', 'Lange', 'Demir', 'Vogel', 'Hansen'];
+export const nameVon = (i, s) => VOR[Math.floor(hash(i, s, 1) * VOR.length)] + ' ' + NACH[Math.floor(hash(i, s, 2) * NACH.length)];
+// wo: 0 draußen, 1 im Haus, 2 wartet auf den Aufzug, 3 im Aufzug, 4 fährt Auto, 5 zusammengebrochen (Rettung)
+const F32 = ['x', 'z', 'fl', 'hunger', 'energie', 'spass', 'takt', 'warte', 'stau', 'geist', 'd', 'seit'], I32 = ['home', 'job', 'haus', 'ziel', 'zfl', 'geld', 'look'], U8 = ['an', 'st', 'wo', 'pi', 'vers'];
+export const neueFelder = () => { const N = { n: 0, pf: new Array(MAXN).fill(null) }; for (const k of F32) N[k] = new Float32Array(MAXN); for (const k of I32) N[k] = new Int32Array(MAXN).fill(k === 'home' || k === 'job' || k === 'haus' || k === 'ziel' ? -1 : 0); for (const k of U8) N[k] = new Uint8Array(MAXN); return N; };
+export function packe(N) { const o = { n: N.n, pf: N.pf.slice(0, N.n) }; for (const k of F32) o[k] = Array.from(N[k].subarray(0, N.n), (v) => Math.round(v * 1e4) / 1e4); for (const k of [...I32, ...U8]) o[k] = Array.from(N[k].subarray(0, N.n)); return o; }
+export function entpacke(o) { const N = neueFelder(); N.n = Math.min(MAXN, o.n); for (const k of [...F32, ...I32, ...U8]) if (o[k]) N[k].set(o[k].slice(0, N.n)); (o.pf || []).slice(0, N.n).forEach((p, i) => { N.pf[i] = p; }); return N; }
+
+export class Bewohner {
+  constructor(St) { this.St = St; this.zelle = new Map(); this.anfragen = 0; this.timeouts = 0; }
+  get N() { return this.St.S.npc; }
+  neu(home) {
+    const N = this.N, S = this.St.S; let i = 0; while (i < N.n && N.an[i]) i++; if (i >= MAXN) return -1; if (i === N.n) N.n++;
+    N.an[i] = 1; N.home[i] = home; N.job[i] = -1; N.haus[i] = home; N.ziel[i] = -1; N.wo[i] = 1; N.st[i] = ST.Idle; N.look[i] = S.nr++; N.geld[i] = 20000 + Math.floor(this.St.zufall() * 60000); N.hunger[i] = 60 + this.St.zufall() * 35; N.energie[i] = 70 + this.St.zufall() * 25; N.spass[i] = 50 + this.St.zufall() * 40; N.takt[i] = this.St.zufall() * 2; N.pf[i] = null; N.stau[i] = N.geist[i] = N.warte[i] = 0; N.vers[i] = 0;
+    const b = this.St.haus(home); if (b) { this.setzAn(i, b); N.fl[i] = b ? Math.floor(this.St.zufall() * Math.max(1, ARTEN[b.art].st)) : 0; } return i;
+  }
+  setzAn(i, b) { const t = tuer(slotVon(b.key)), N = this.N; N.x[i] = t.x; N.z[i] = t.z; N.fl[i] = 0; }
+  weg(i) { const N = this.N; this.ausLift(i); N.an[i] = 0; N.home[i] = N.job[i] = N.haus[i] = N.ziel[i] = -1; N.pf[i] = null; this.St.S.fz.forEach((f) => { if (f.npc === i) f.npc = -1; }); while (N.n && !N.an[N.n - 1]) N.n--; }
+  ausLift(i) { const b = this.St.haus(this.N.haus[i]); if (b && b.lift) entferne(b.lift, i); }
+  stunde(i) { return (this.St.S.t % TAG) / STD + (hash(this.N.look[i], 3) - 0.5) * 1.6; }
+  // Haus verschwindet (Abriss, Räumung): alle sicher auf den Gehweg, Status zurücksetzen (ERR-INT-01, ERR-NPC-01)
+  hausWeg(id, b, nurWohnen = false) {
+    const N = this.N; for (let i = 0; i < N.n; i++) {
+      if (!N.an[i]) continue; const drin = N.haus[i] === id && N.wo[i] >= 1 && N.wo[i] <= 3;
+      if (drin && (!nurWohnen || N.home[i] === id)) { this.ausLift(i); N.haus[i] = -1; N.wo[i] = 0; this.setzAn(i, b); N.x[i] += (i % 7) - 3; N.pf[i] = null; N.ziel[i] = -1; N.st[i] = ST.Idle; N.takt[i] = 0.5; }
+      if (N.home[i] === id) { N.home[i] = -1; N.st[i] = ST.Homeless; }
+      if (!nurWohnen && N.job[i] === id) { N.job[i] = -1; if (N.home[i] >= 0) N.st[i] = ST.Unemployed; }
+      if (!nurWohnen && N.ziel[i] === id) { N.ziel[i] = -1; N.pf[i] = null; if (N.wo[i] === 4) { const f = this.St.S.fz.find((q) => q.npc === i); if (f) { f.npc = -1; N.x[i] = f.x; N.z[i] = f.z; } this.aufGehweg(i, b); N.wo[i] = 0; } N.takt[i] = 0.5; }
+    }
+  }
+  aufGehweg(i, b) { this.setzAn(i, b); this.St.warne('ERR-INT-01', 'Low', 'Person sicher auf den Gehweg gesetzt'); }
+  // Wegsuche mit drei Versuchen: Suchradius 2, 6, 18 Voxel, danach Teleport zur Haustür (ERR-NPC-02)
+  suche(i, zielId) {
+    const b = this.St.haus(zielId), N = this.N; if (!b) return false; this.anfragen++;
+    const hier = this.St.haus(N.haus[i]), S = this.St.S, z = slotVon(b.key);
+    const nah = (rad) => { let best = null, bd = rad; for (let bi = Math.floor(N.x[i] / P) - 1; bi <= N.x[i] / P + 1; bi++) for (let bj = Math.floor(N.z[i] / P) - 1; bj <= N.z[i] / P + 1; bj++) for (let q = 0; q < 4; q++) { const s = slotVon(slotKey(bi, bj, q & 1, q >> 1)), t = tuer(s), d = Math.max(Math.abs(t.x - N.x[i]), Math.abs(t.z - N.z[i])); if (d <= bd && inStadt(s, S.r)) { bd = d; best = s; } } return best; };
+    for (const rad of [2, 6, 18]) { const a = hier ? slotVon(hier.key) : nah(rad); const p = a && inStadt(z, S.r) ? fussweg(a, z, S.r, this.St.gesperrt) : null; if (p) { if (!hier) { p[0] = N.x[i]; p[1] = N.z[i]; } N.pf[i] = p; N.pi[i] = 0; N.vers[i] = 0; return true; } N.vers[i]++; }
+    this.timeouts++; N.vers[i] = 0; this.St.warne('ERR-NPC-02', 'High', `${nameVon(N.look[i], 0)}: kein Weg, zur Haustür gesetzt`); this.setzAn(i, b); N.pf[i] = [N.x[i], N.z[i], -1]; N.pi[i] = 0; return true;
+  }
+  gehe(i, zielId, st) {
+    const N = this.N; N.st[i] = st; if (N.haus[i] === zielId && N.wo[i] === 1) { N.ziel[i] = -1; return; } if (N.ziel[i] === zielId) return;
+    const b = this.St.haus(zielId); if (!b) return; N.ziel[i] = zielId; N.zfl[i] = this.stock(i, b);
+    if (N.wo[i] === 1) { const h = this.St.haus(N.haus[i]); if (h && h.lift && N.fl[i] > 0) { N.wo[i] = 2; rufen(h.lift, i, Math.round(N.fl[i]), 0); } else this.raus(i); } else if (N.wo[i] === 0) this.suche(i, zielId);
+  }
+  stock(i, b) { const st = Math.max(1, ARTEN[b.art].st); return ['laden', 'markt', 'park', 'fabrik', 'lager', 'werk', 'feuer', 'eigen'].includes(b.art) ? 0 : Math.floor(hash(this.N.look[i], b.id) * st); }
+  raus(i) {
+    const N = this.N, a = this.St.haus(N.haus[i]), b = this.St.haus(N.ziel[i]); if (!a || !b) { N.wo[i] = N.haus[i] >= 0 && a ? 1 : 0; N.ziel[i] = -1; return; }
+    this.setzAn(i, a); N.wo[i] = 0; this.suche(i, N.ziel[i]); N.haus[i] = -1;
+    const p = N.pf[i]; let l = 0; for (let q = 3; q < p.length; q += 3) l += Math.abs(p[q] - p[q - 3]) + Math.abs(p[q + 1] - p[q - 2]);
+    if (l > 95 && this.St.S.fz.length < 70 && hash(N.look[i], 8) < 0.62) { const f = this.St.verkehr.neu('auto', a.key, b.key, { npc: i, farbe: N.look[i] }); if (f) N.wo[i] = 4; }
+  }
+  rein(i, b) {
+    const N = this.N; N.haus[i] = b.id; N.ziel[i] = -1; N.pf[i] = null; N.fl[i] = 0; N.seit[i] = 0; N.warte[i] = 0;
+    if (hatAufzug(b.art) && N.zfl[i] > 0) { if (!b.lift) b.lift = neuerAufzug(); N.wo[i] = 2; rufen(b.lift, i, 0, N.zfl[i]); } else { N.wo[i] = 1; N.fl[i] = ARTEN[b.art].st > 1 ? N.zfl[i] : 0; this.da(i, b); }
+  }
+  ausgestiegen(i, f) { const N = this.N; N.fl[i] = f; if (N.ziel[i] >= 0 && f === 0) this.raus(i); else { N.wo[i] = 1; const b = this.St.haus(N.haus[i]); if (b) this.da(i, b); } }
+  da(i, b) {   // angekommen
+    const N = this.N; if (N.st[i] === ST.Commuting) N.st[i] = ST.Working; else if (N.st[i] === ST.GoingHome) N.st[i] = ST.Idle; else if (N.st[i] === ST.Shopping) this.St.kaufe(i, b); N.takt[i] = 1.5 + this.St.zufall() * 2;
+  }
+  entscheide(i) {
+    const N = this.N, S = this.St.S, h = this.stunde(i), Z = this.St; if (N.wo[i] === 5) return;
+    if (N.home[i] < 0) { const w = Z.freieWohnung(); if (w) { N.home[i] = w.id; N.st[i] = ST.GoingHome; this.gehe(i, w.id, ST.GoingHome); return; } N.st[i] = ST.Homeless; N.seit[i] += 1; if (N.seit[i] > 240 && N.wo[i] === 0) { this.weg(i); Z.S.weggezogen++; return; } }
+    if (N.job[i] < 0) { const j = Z.freierJob(i); if (j) N.job[i] = j.id; }
+    const job = N.job[i] >= 0, arbeit = job && h >= 7.5 && h < 16.5, imJob = N.haus[i] === N.job[i] && N.wo[i] === 1;
+    if (arbeit) { if (!imJob) return this.gehe(i, N.job[i], ST.Commuting); N.st[i] = h > 12 && h < 12.8 ? ST.Break : ST.Working; return; }
+    const heim = N.home[i] >= 0, daheim = heim && N.haus[i] === N.home[i] && N.wo[i] === 1;
+    if (h > 21.8 || h < 6.2) { if (heim) { if (daheim) N.st[i] = ST.Sleeping; else this.gehe(i, N.home[i], ST.GoingHome); } return; }
+    if (N.seit[i] < 14 && N.wo[i] === 1 && !daheim && !imJob) return;   // kurz bleiben (Park, Laden)
+    if (N.hunger[i] < 55 && N.geld[i] > 1500) { const l = Z.ladenFuer(i); if (l) return this.gehe(i, l.id, ST.Shopping); }
+    if (N.spass[i] < 45) { const p = Z.parkFuer(i); if (p) return this.gehe(i, p.id, ST.Leisure); }
+    if (heim && !daheim) return this.gehe(i, N.home[i], ST.GoingHome);
+    if (daheim) N.st[i] = job ? ST.Idle : ST.Unemployed; else if (!heim && N.wo[i] === 0 && !N.pf[i]) { const p = Z.parkFuer(i); if (p) { this.gehe(i, p.id, ST.Leisure); N.st[i] = ST.Homeless; } }
+  }
+  tick(dt) {
+    const N = this.N, S = this.St.S, st = dt / STD, z = this.zelle; z.clear();
+    for (let i = 0; i < N.n; i++) if (N.an[i] && N.wo[i] === 0) { const k = (Math.floor(N.x[i] / 2) + 2048) * 4096 + Math.floor(N.z[i] / 2) + 2048; z.set(k, z.has(k) ? -2 : i); }
+    for (let i = 0; i < N.n; i++) {
+      if (!N.an[i]) continue; const s = N.st[i], im = N.wo[i] === 1; N.seit[i] += dt;
+      N.hunger[i] = Math.max(5, N.hunger[i] - 4.6 * st * (s === ST.Sleeping ? 0.4 : 1)); N.energie[i] = Math.min(100, Math.max(5, N.energie[i] + (s === ST.Sleeping ? 11 : -3.6) * st)); N.spass[i] = Math.min(100, Math.max(5, N.spass[i] + (s === ST.Leisure && im ? 60 : s === ST.Sleeping ? 0 : im && N.haus[i] === N.home[i] ? 5 : -2.4) * st));
+      if (im && N.haus[i] === N.home[i] && N.hunger[i] < 35) N.hunger[i] += 30 * st;   // Notvorrat daheim
+      if ((N.takt[i] -= dt) <= 0) { N.takt[i] = 2 + (i % 5) * 0.2; this.entscheide(i); if (!N.an[i]) continue; }
+      if (N.wo[i] === 0 && N.pf[i]) this.laufe(i, dt, S);
+    }
+  }
+  laufe(i, dt, S) {
+    const N = this.N, p = N.pf[i], q = N.pi[i] * 3;
+    if (q + 3 >= p.length) { const b = this.St.haus(N.ziel[i]); if (b && b.ph === 8) this.rein(i, b); else { N.pf[i] = null; N.ziel[i] = -1; } return; }
+    const tx = p[q + 3], tz = p[q + 4], kr = p[q + 5], dx = tx - N.x[i], dz = tz - N.z[i], d = Math.hypot(dx, dz);
+    if (kr >= 0 && d > 9 && !fussGruen(kr, S.t)) { N.d[i] = Math.atan2(dx, dz); return; }   // am Zebrastreifen auf Grün warten
+    let v = 4.2 * (S.wx.regen > 0.3 ? 1.2 : 1); const ux = dx / (d || 1), uz = dz / (d || 1);
+    // Ausweichen: steht jemand direkt davor, langsamer; nach 3 s kurz durchlässig (höchstens 1 s, ERR-INT-02)
+    if (N.geist[i] > 0) N.geist[i] -= dt; else {
+      const ax = N.x[i] + ux * 1.1, az = N.z[i] + uz * 1.1, o = this.zelle.get((Math.floor(ax / 2) + 2048) * 4096 + Math.floor(az / 2) + 2048);
+      if (o >= 0 && o !== i && N.an[o] && N.wo[o] === 0) { const ex = N.x[o] - N.x[i], ez = N.z[o] - N.z[i]; if (ex * ux + ez * uz > 0 && Math.abs(ex * uz - ez * ux) < 0.45 && ex * ex + ez * ez < 1.4) { v *= 0.25; N.stau[i] += dt; if (N.stau[i] >= 3) { N.stau[i] = 0; N.geist[i] = 1; this.St.warne('ERR-INT-02', 'Medium', 'Gedränge aufgelöst'); } } } else N.stau[i] = Math.max(0, N.stau[i] - dt);
+    }
+    const s = Math.min(v * dt, d); N.x[i] += ux * s; N.z[i] += uz * s; if (d > 0.01) N.d[i] = Math.atan2(dx, dz); if (d - s < 0.02) { N.x[i] = tx; N.z[i] = tz; N.pi[i]++; }
+  }
+  zahl() { let a = 0; for (let i = 0; i < this.N.n; i++) a += this.N.an[i]; return a; }
+}

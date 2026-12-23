@@ -308,7 +308,17 @@ export async function starte(art) {
   if (typ === 'show') return (await import('./groesse.js')).groesseShow(openFx('Größen-Show', 'Zoomen mit Regler, Mausrad oder zwei Fingern'));
   if (typ === 'keks') return (await import('./keks.js')).keksGame(openFx('Krümelreich', 'Speichert automatisch · backt auch, wenn du weg bist'));
   if (typ === 'ore') return erzbomber();
+  if (typ === 'city') return voxelCity();
   return null;
+}
+// Voxel City: Stadtbau-Spiel mit eigener Voxel-Engine (Ordner js/city/). Technik: docs/city/README.md
+async function voxelCity() {
+  const p = await me('Voxel City');
+  if (!p) return;
+  await frageGeraet();
+  const fx = openFx('Voxel City', `${p.name} · Speichert automatisch`);
+  const r = await (await import('./city/spiel.js')).city(fx, p);
+  if (r && r.score) recordScore('city', p, r.score);
 }
 async function erzbomber() {
   const p = await me('Erzbomber');
