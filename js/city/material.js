@@ -12,6 +12,8 @@ m('zaun', '#f0a020', 0, 1); m('zaunW', '#f4f1e8', 0, 1); m('geruest', '#c8a35c',
 m('boden', '#c79a63', 0, 1); m('teppich', '#7c5a94', 0, 1); m('fliese', '#dfe3e6'); m('moebel', '#8d5a34', 0, 1); m('moebelB', '#3f6fb0', 0, 1); m('regal', '#d9dde3', 0, 0.1); m('ware', '#f0793a', 0, 1.5); m('wareB', '#38a3d8', 0, 1.5);
 m('rot', '#d8362f', 0, 0.1); m('blau', '#2f62c4', 0, 0.1); m('gruen', '#2f9a55', 0, 0.1); m('gelb', '#f3c02f', 0, 0.1); m('weiss', '#f7f8fa', 0, 0.1); m('schwarz', '#23262d', 0, 0.1); m('lila', '#8a55c9', 0, 0.1); m('orange', '#ef7d2a', 0, 0.1);
 m('licht', '#ffe6a0', 4); m('neonR', '#ff5a5a', 4); m('neonB', '#5ab4ff', 4); m('neonG', '#66f08c', 4); m('asche', '#2c2928'); m('magenta', '#ff00ff'); m('blumeR', '#e5486b', 0, 0.8); m('blumeG', '#f7d23e', 0, 0.8); m('plastik', '#e8e3f2', 0, 1.5);
+m('solar', '#1f3f78', 14); m('klima', '#c3c9cf', 12, 0.1); m('kies', '#a39d92');   // Nummern 65 bis 67: siehe Grafik
+m('fachwerk', '#5b3d28', 9, 1); m('birke', '#e6e2d6', 9, 1); m('bluete', '#f0a3c2', 10, 0.8); m('laubH', '#74b843', 10, 0.8); m('blech', '#9fb0bd', 12); m('sandstein', '#d8c39c', 11); m('putzO', '#e39a5e', 11); m('granit', '#59606b', 11); m('kupfer', '#5d9c88', 8);
 export const FARBEN = ['ziegel', 'putzW', 'beton', 'holz', 'glas', 'rot', 'blau', 'gruen', 'gelb', 'schwarz', 'lila', 'orange', 'laub', 'licht', 'stahl', 'neonB'];
 // ERR-CORE-02: unbekannte Kennung → auffälliges Magenta statt Absturz
 export function aufloesen(k, warn) { if (M[k]) return M[k]; if (warn) warn('ERR-CORE-02', 'Medium', `Material „${k}“ fehlt, Platzhalter benutzt`); return M.magenta; }
