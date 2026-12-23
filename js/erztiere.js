@@ -84,7 +84,7 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
         // Wasser
         const [tx, tz] = P.trog, q = P.pt(P.lang / 2 - 4.5, 3.6); p.eimer = true; yield* um(q[0], q[1]); p.pose = 'giesst'; yield* w.wait(p, 2.6, Math.atan2(tx - p.x, tz - p.z)); p.pose = null; p.eimer = false; if (Math.random() < 0.5) say(p, pick(T.wasser), 0, 2.4); yield* w.wait(p, rnd(3, 7));
         // Pause am Unterstand
-        yield* um(hx, hz); for (let i = 0; i < 3; i++) { p.pose = pick(['streck', 'kratz', 'wippt', 'uhr', null]); yield* w.wait(p, rnd(2, 4), P.yaw); p.pose = null; yield* w.wait(p, rnd(5, 12), P.yaw + rnd(-0.6, 0.6)); } }
+        yield* um(hx, hz); for (let i = 0; i < 3; i++) { const g = X.V().geste(p, { nach: i ? null : 'arbeit', warten: i * 9 }); if (g && g.art === 'p') p.pose = g.k; yield* w.wait(p, g ? g.dur : 2, P.yaw); p.pose = null; yield* w.wait(p, rnd(5, 12), P.yaw + rnd(-0.6, 0.6)); } }
     });
   }
   function gaeste(P, w) {   // Spaziergänger am Zaun: schauen, zeigen, fotografieren, streicheln
@@ -94,9 +94,10 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
         while (nacht()) { p.hid = true; yield* w.wait(p, 4); } p.hid = false; const g = [...P.herde].sort((u, v) => Math.hypot(u.x - p.x, u.z - p.z) - Math.hypot(v.x - p.x, v.z - p.z))[0];
         a = Math.max(-ln / 2 + 2, Math.min(ln / 2 - 2, (g && Math.random() < 0.7 ? (q ? g.z - P.mz : g.x - P.mx) : a) + rnd(-2, 2))); for (let v = 0; v < 12 && P.gast.some((b, j) => j !== i && b !== undefined && Math.abs(b - a) < 1.3); v++) a = a > ln / 2 - 3.4 ? -ln / 2 + 2 : a + 1.4; P.gast[i] = a; const z1 = am(a, 1.7), z2 = am(a, 0.62); yield* w.go(p, z1[0], z1[1], undefined, true); yield* w.go(p, z2[0], z2[1]);
         const nah = g && Math.hypot(g.x - p.x, g.z - p.z), zu = () => (g ? Math.atan2(g.x - p.x, g.z - p.z) : rein); if (Math.random() < 0.6) say(p, pick(T.gast[P.k]), 0, 3);
-        const k = pick(['point', 'film', 'lockt', 'lockt', null]); p.pose = k; if (k === 'lockt' && g && !g.halt && nah < 14) { g.halt = p; g.lock = am(a, -1.15 - ART[g.k].r * 0.5); }
+        const art = X.V().wer(p), k = !g ? null : i === 2 || nah < 7 ? 'lockt' : art === 'neugier' ? 'film' : X.V().nahe(p, 4) ? 'point' : null;   // nah genug: locken; sonst fotografieren oder dem Nachbarn zeigen
+        p.pose = k; if (k === 'lockt' && g && !g.halt && nah < 14) { g.halt = p; g.lock = am(a, -1.15 - ART[g.k].r * 0.5); }
         for (let t = rnd(5, 9); t > 0;) { const dt = yield; t -= dt; p.v = 0; w.turn(p, k === 'lockt' ? rein : zu(), dt); if (g && g.lock && g.da && p.pose === 'lockt') { p.pose = 'putzt'; stat.gestreichelt++; g.ruf = 1.2; } } if (g && g.halt === p) { g.halt = null; g.lock = null; g.da = false; }
-        p.pose = null; yield* w.go(p, z1[0], z1[1]); if (Math.random() < 0.5) { p.pose = pick(['streck', 'uhr', 'kratz']); yield* w.wait(p, 2); p.pose = null; } }
+        p.pose = null; yield* w.go(p, z1[0], z1[1]); { const g2 = X.V().geste(p, { warten: 4 }); if (g2 && g2.art === 'p') { p.pose = g2.k; yield* w.wait(p, g2.dur); p.pose = null; } } }
     });
   }
 
@@ -174,7 +175,7 @@ export function createTiere(X) {   // X: { CITY, R, MOBILE, betrieb, life, say, 
       if (d < 0.14 && Math.abs(dy) < 0.12) { f.x = z[0]; f.z = z[2]; f.y = z[1]; f.sitz = rnd(2, 7); stat.falter++; continue; }
       const w = Math.atan2(dx, dz) + (d > 1 ? Math.sin(f.t * 2.3) * 0.9 + Math.sin(f.t * 5.1) * 0.35 : 0), v = Math.min(1.5, 0.35 + d); f.yaw += ang(f.yaw, w) * Math.min(1, dt * 5); f.x += Math.sin(f.yaw) * v * dt; f.z += Math.cos(f.yaw) * v * dt; if (d < 0.5) { f.x += dx * dt * 3; f.z += dz * dt * 3; }
       const hoch = d > 1.6 ? 1.5 + Math.sin(f.t * 1.3) * 0.5 : z[1]; f.y += (hoch - f.y) * Math.min(1, dt * 1.8) + Math.sin(f.t * 11) * 0.35 * dt;
-      if (Math.random() < dt * 0.12) { const p = leute().find((q) => Math.hypot(q.x - f.x, q.z - f.z) < 2.4); if (p) { p.cd = 14; X.life.react(p, pick(['stare', 'point']), 2.4, f); if (Math.random() < 0.7) say(p, pick(T.falter), 0, 2.4); } }
+      if (Math.random() < dt * 0.12) { const p = leute().find((q) => Math.hypot(q.x - f.x, q.z - f.z) < 2.4); if (p) { p.cd = 14; X.life.react(p, X.V().nahe(p, 3) && !p.bag ? 'point' : 'stare', 2.4, f); if (Math.random() < 0.7) say(p, pick(T.falter), 0, 2.4); } }
     }
   }
   function sim(dt) { if (!weiden.length) return; simWeide(dt); simStadt(dt); simFalter(dt); }

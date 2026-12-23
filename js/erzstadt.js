@@ -38,7 +38,7 @@ export function createLife(X) {
   // Sprechblasen: höchstens 3 gleichzeitig, folgen der Figur
   const seen = (p) => { if (p.hid) return null; const e = X.eye(); if (Math.hypot(p.x - e[0], p.z - e[2]) > 105) return null; const q = X.project(p.x, CITY.G + (p.bh || 2.6), p.z), [w, h] = X.view(); return q && q[0] > 70 && q[0] < w - 70 && q[1] > 60 && q[1] < h - 40 ? q : null; };
   function say(p, t, prio = 0, dur = 2.6) {
-    if (!X.talk() || !t || !seen(p) || bubs.some((b) => b.p === p)) return false;
+    if (!!p.unt && p.gy < -1 !== X.unten() || !X.talk() || !t || !seen(p) || bubs.some((b) => b.p === p)) return false;
     if (bubs.length >= (MOBILE ? 2 : 3)) { const i = bubs.findIndex((b) => b.prio < prio); if (i < 0) return false; bubs[i].el.remove(); bubs.splice(i, 1); }
     const el = X.h('div.eb-bub' + (prio > 1 ? '.loud' : ''), null, X.h('span', { text: t })); X.layer.append(el); bubs.push({ p, el, t: 0, dur, prio }); lastSay = R.time; return true;
   }
@@ -55,6 +55,7 @@ export function createLife(X) {
   let reden = [], folgeN = GT.folge.map(() => 0);
   const zuletzt = [], frisch = (l) => { const f = l.filter((e) => !zuletzt.includes(e[0])), e = pick(f.length ? f : l); zuletzt.push(e[0]); if (zuletzt.length > 26) zuletzt.shift(); return e; };
   function thema(p, q, ort) {
+    if (X.klatsch && !(X.trupps && X.trupps().some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 16)) && Math.random() < 0.62) { const g = X.klatsch().gespraech(p, q); if (g) return g; }
     const m = X.mood ? X.mood() : [], b = CITY.bau && CITY.poi.site && CITY.poi.site[0], naheBau = b && Math.hypot(p.x - b.pts[0][0], p.z - b.pts[0][1]) < 26, r = Math.random();
     if (X.trupps && X.trupps().some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 16) && r < 0.8) return frisch(GT.leise);
     if (ort === 'bank') return r < 0.5 ? frisch(GT.bank) : r < 0.75 ? topic(T.bank) : frisch(GT.alltag);
@@ -70,8 +71,9 @@ export function createLife(X) {
       const { a, b, o } = g; g.t += dt; if ([a, b].some((p) => p.hid || p.re || p.pre || p.fest) || Math.hypot(a.x - b.x, a.z - b.z) > 4.5 || (o.gut && !o.gut())) { redeEnde(g); continue; }
       if (g.t < g.d) continue; g.t = 0; g.i++; const letzte = g.i === g.l.length - 1;
       if (g.i > g.l.length) { redeEnde(g); continue; }
-      if (g.i === g.l.length) { const w = Math.random(), k = w < 0.5 ? 'lacht' : o.gruss ? 'winkt' : 'hoert'; a.rd.k = b.rd.k = k; g.d = k === 'lacht' ? 1.5 : 0.9; continue; }   // zum Schluss lachen oder winken
-      const s = g.i % 2 ? b : a, h = g.i % 2 ? a : b, t = g.l[g.i], dur = 1.25 + t.length * 0.047; s.rd.k = /\?$/.test(t) ? 'frag' : /!$/.test(t) ? 'ruf' : 'sagt'; h.rd.k = 'hoert'; say(s, t, o.prio || 0, dur); g.d = dur + (letzte ? 0.2 : 0.3 + Math.random() * 0.45);
+      if (g.i === g.l.length) { if (g.l.boese) { a.rd.k = b.rd.k = 'armeZu'; g.d = 0.7; continue; } const k = g.l.thema ? (g.l.ende === 'frieden' ? 'nickt' : o.gruss ? 'winkt' : 'nickt') : GT.leise.includes(g.l) ? 'hoert' : 'lacht'; a.rd.k = b.rd.k = k;   // Scherz → lachen, Abschied → winken, Streit → abwenden, geflüstert → still
+        g.d = k === 'lacht' ? 1.5 : 0.9; continue; }   // zum Schluss lachen oder winken
+      const s = g.i % 2 ? b : a, h = g.i % 2 ? a : b, t = g.l[g.i], dur = 1.25 + t.length * 0.047; const V = X.V(), st = { streit: g.l.streit && g.i > 1 && g.i < 4, gegen: g.l.thema && !g.l.zu && g.i === 1, zu: g.l.zu && g.i === 1 }; s.rd.k = V.sprich(t, st); h.rd.k = V.hoer(t, st); say(s, t, o.prio || 0, dur); g.d = dur + (letzte ? 0.2 : 0.3 + Math.random() * 0.45);
     }
     reden = reden.filter((g) => !g.aus);
   }
@@ -118,7 +120,10 @@ export function createLife(X) {
     }
     const spaet = X.spaet ? X.spaet() : 0;   // 0 Tag · 1 Abend · 2 Nacht: abends zieht es die Leute nach Hause, nachts schlafen fast alle
     if (spaet && p.home && !p.home.by && Math.random() < (spaet > 1 ? (p.role === 'gaff' ? 0.5 : 0.94) : 0.4)) { p.goal = { k: 'home', s: p.home.s, pts: p.home.pts, yaw: p.home.yaw, dur: X.bisMorgen() + Math.random() * 60 }; p.nachtruhe = true; turn(p); if (Math.random() < 0.3) say(p, pick(spaet > 1 ? T.bett : T.go.home)); return; }
-    p.nachtruhe = false; let k = p.role === 'work' ? ['site', 'site', 'site', 'food'][p.step++ % 4] : p.role === 'gaff' ? ['watch', 'food', 'watch', 'bench'][p.step++ % 4] : p.role === 'old' ? ['bench', 'food', 'bench', 'home', 'watch'][p.step++ % 5] : ['work', 'food', 'bench', 'shop', 'home', 'watch'][p.step++ % 6]; if (k === 'food' && X.essenZu && X.essenZu()) k = 'home'; if (spaet > 1 && (k === 'site' || k === 'work' || k === 'bench')) k = 'home';
+    p.nachtruhe = false; let k = X.klatsch ? X.klatsch().wahl(p, p.role) : p.role === 'work' ? ['site', 'site', 'site', 'food'][p.step++ % 4] : p.role === 'gaff' ? ['watch', 'food', 'watch', 'bench'][p.step++ % 4] : p.role === 'old' ? ['bench', 'food', 'bench', 'home', 'watch'][p.step++ % 5] : ['work', 'food', 'bench', 'shop', 'home', 'watch'][p.step++ % 6]; if (k === 'food' && X.essenZu && X.essenZu()) k = 'home'; if (spaet > 1 && (k === 'site' || k === 'work' || k === 'bench')) k = 'home';
+    if (k === 'freund') {   // jemanden besuchen, der gerade draußen ist: hingehen und reden
+      const f = CITY.peds.filter((q) => q !== p && !q.hid && q.o === OUT && q.st === 'ring' && !q.chat && q.role !== 'jog' && !q.fest).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 5), q = p.freund && f.includes(p.freund) ? p.freund : f.length ? pick(f) : null;
+      if (q) { p.freund = q; if (!q.freund) q.freund = p; p.sucht = q; p.chatCd = 0; p.goal = { k: 'walk', s: q.s }; turn(p); return; } k = 'home'; }
     if (k === 'watch') { cross(p, true); }
     else {
       const q = k === 'home' ? (p.home && !p.home.by ? p.home : null) : k === 'shop' ? (P.shop || []).filter((v) => !v.by)[0] || null : near(P[k] || [], p, k === 'site' ? 9 : 5);
@@ -166,7 +171,7 @@ export function createLife(X) {
       if (p.act === 'sit') { if (big && d < 20) p.leave = true; continue; } if (p.act && !big) continue;   // Tätigkeiten laufen weiter
       const calm = Math.random() < p.hab * (big ? 0.4 : 1);
       if (calm && d > 14) continue;
-      const k = big && d < 34 ? (p.temp === 1 && Math.random() < 0.5 ? 'cheer' : 'run') : p.temp === 1 ? 'cheer' : p.temp === 3 ? 'fist' : p.temp === 2 ? (d < 14 ? 'duck' : null) : d < 20 ? pick(['duck', 'run']) : 'jump';
+      const k = big && d < 34 ? (p.temp === 1 && Math.random() < 0.5 ? 'cheer' : 'run') : p.temp === 1 ? 'cheer' : p.temp === 3 ? 'fist' : p.temp === 2 ? (d < 14 ? 'duck' : null) : d < 11 ? 'duck' : d < 20 ? 'run' : 'jump';
       if (k) { p.pre = null; react(p, k, k === 'run' ? 2.4 + Math.random() * 2 : k === 'jump' ? 0.6 : 1.7 + Math.random(), at); p.cd = 16 + Math.random() * 18; p.hab = Math.min(0.8, p.hab + 0.15); }
       if (spoke < (big ? 2 : 1) && Math.random() < 0.3 && say(p, big && Math.random() < 0.6 ? pick(T.big) : pick(T.boom[p.temp]), big ? 2 : 1)) spoke++;
     }
@@ -180,29 +185,28 @@ export function createLife(X) {
     for (const m of CITY.lamps || []) { const dx = m.x - p.x, dz = m.z - p.z; if (Math.hypot(dx, dz) < 1.6) { const s = dz * fx - dx * fz; if (Math.abs(s) < 0.65) z += (s > 0 ? -1 : 1) * (0.75 - Math.abs(s)) * 1.7; } }
     p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
   }
-  function geste(p, dt) {   // kleine Gesten beim Stehen: strecken, kratzen, Schuh binden, gähnen, auf die Uhr schauen
-    p.gT = (p.gT === undefined ? 1 + Math.random() * 6 : p.gT) - dt; if (p.gT <= 0) { if (p.ges) { p.ges = null; p.gT = 5 + Math.random() * 12; } else { p.ges = p.sub ? null : pick(X.spaet && X.spaet() ? ['gaehn', 'gaehn', 'streck', 'uhr'] : ['streck', 'kratz', 'schuh', 'uhr', 'wippt', 'wippt']); p.gT = { streck: 2.2, kratz: 1.9, schuh: 3.4, gaehn: 2.1, uhr: 1.8, wippt: 4 }[p.ges] || 2; } } return p.ges;
-  }
   function simPed(p, dt) {
-    if (p.weg || p.fest) return;
+    if (p.weg || p.fest) return; if (p.st !== 'act' && p.sub === 'lesen') p.sub = null;   // Zeitung nur im Sitzen
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
-    const [W, D] = X.size(); let face = null, tv = 0;
+    if (X.klatsch) X.klatsch().brauche(p, dt); const [W, D] = X.size(); let face = null, tv = 0;
+    if (p.sucht) { const q = p.sucht, d = Math.hypot(q.x - p.x, q.z - p.z); if (q.hid || q.st !== 'ring' || p.st !== 'ring' || d > 60) p.sucht = null; else if (d < 1.9 && !p.chat && !q.chat && !p.re && !q.re && !CITY.net.road(p.x, p.z) && !CITY.net.road(q.x, q.z) && rede(p, q, thema(p, q), { gruss: true })) { p.sucht = null; p.chat = { q }; q.chat = { q: p }; } else if (p.goal) { p.goal.s = q.s; if (Math.random() < dt) turn(p); } }
     if (p.pre && (p.pre.t -= dt) <= 0) { react(p, p.pre.k, p.pre.k === 'run' ? 2.2 + Math.random() : 1.9 + Math.random() * 0.6, p.pre.at); p.pre = null; }
     if (p.re && (p.re.t += dt) > p.re.dur) { p.re = null; if (p.st === 'ring') turn(p); }
     // Kleine Tätigkeiten nebenbei: telefonieren, trinken, auf der Bank Zeitung lesen – mit langen Pausen
     if (p.re || p.pre || p.chat || p.sn > 0) { if (p.sub) { p.sub = null; p.subT = 6; } }
     else if ((p.subT -= dt) <= 0) {
       if (p.sub) { p.sub = null; p.subT = p.act === 'sit' ? 3 + Math.random() * 6 : 14 + Math.random() * 40; }
-      else if (p.act === 'sit' && !p.up) { p.sub = pick(['lesen', 'lesen', 'tel2', 'trinken', 'tel']); p.subT = 8 + Math.random() * 12; }
-      else if (p.st === 'ring' && !p.dog && (p.role === 'std' || p.role === 'block' || p.role === 'gaff')) { p.sub = pick(['tel', 'tel2', 'trinken']); p.subT = 7 + Math.random() * 10; } else p.subT = 10;
+      else if (p.act === 'sit' && !p.up) { p.sub = X.V().sitzen(p); p.subT = p.sub ? 12 + Math.random() * 14 : 8; }
+      else if (p.st === 'ring' && !p.dog && !CITY.net.road(p.x, p.z) && (p.role === 'std' || p.role === 'block' || p.role === 'gaff')) { X.V().wer(p); p.sub = p.durst > R.time ? 'trinken' : p.gewohnt === 'tel2' && !p.bag && X.V().nahe(p, 2.5) === 0 ? 'tel' : null; p.subT = p.sub ? 7 + Math.random() * 10 : 12; } else p.subT = 10;
     }
     if (p.act === 'sit' && p.poi && p.poi.mate) {   // Bankgespräch: reden, antworten, schweigen
       const q = p.poi.mate.by; if (q && q.act === 'sit' && !q.up && !p.up && p.t > 1.5 && q.t > 1.5 && !p.rd && !q.rd && p.poi === p.poi.mate.mate && p.s < q.s && (p.poi.cvT = (p.poi.cvT || 2) - dt) <= 0) { p.poi.cvT = 7 + Math.random() * 14; rede(p, q, thema(p, q, 'bank'), { sitz: p.poi.side, gut: () => p.act === 'sit' && q.act === 'sit' && !p.up && !q.up }); }
     }
-    const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (onR) p.chat = null; const re = p.re;   // auf der Straße bleibt niemand stehen
+    const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (!onR && p.sub && p.st !== 'act' && CITY.net.road(p.x + Math.sin(p.yaw) * 1.1, p.z + Math.cos(p.yaw) * 1.1)) { p.sub = null; p.subT = 8; }   // vor der Straße Handy weg
+    if (onR) { p.chat = null; if (p.sub) { p.sub = null; p.subT = 8; } } const re = p.re;   // auf der Straße bleibt niemand stehen
     if (p.st === 'ring') {
       if (p.chat) {
-        const q = p.chat.q; face = Math.atan2(q.x - p.x, q.z - p.z); p.v *= Math.exp(-dt * 9); if (p.rd) p.pose = RPOSE[p.rd.k];
+        const q = p.chat.q; face = Math.atan2(q.x - p.x, q.z - p.z); p.v *= Math.exp(-dt * 9); if (p.rd) p.pose = RPOSE[p.rd.k] || p.rd.k;
         if (!p.rd || re || p.pre || q.re) { p.chat = null; p.pose = null; p.chatCd = 35 + Math.random() * 40; }
       } else if (!re || re.k === 'run') {
         const L = ringLen(p.o); tv = re ? 3.6 : p.sp;
@@ -227,7 +231,7 @@ export function createLife(X) {
       }
     } else if (p.st === 'leg') {
       const g = p.goal, pts = g.pts;
-      if (road && p.i === 1 && !p.go) { p.pose = geste(p, dt); face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.net.mayWalk((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)) p.go = true; }   // am Zebrastreifen gucken und warten
+      if (road && p.i === 1 && !p.go) { X.V().warte(p, dt, { warten: 1 }); face = Math.atan2(pts[1][0] - p.x, pts[1][1] - p.z); p.look = Math.sin(p.t * 3) * 1.0; if (CITY.net.mayWalk((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2)) { p.go = true; X.V().fertig(p); } }   // am Zebrastreifen gucken und warten
       else if (!re || re.k === 'run' || road) {
         tv = re ? 2.8 : road ? 2.1 : p.sp;
         const q = p.back ? (p.i >= 0 ? pts[p.i] : null) : pts[p.i];
@@ -238,14 +242,14 @@ export function createLife(X) {
     } else if (p.st === 'act') {
       const g = p.goal;
       if (g.yaw !== undefined) face = g.yaw;
-      if (p.act === 'watch') { face = Math.atan2(W / 2 - p.x, D / 2 - p.z); p.pose = geste(p, dt); if (!re) p.look = Math.sin(p.t * 0.9) * 0.6; }
+      if (p.act === 'watch') { face = Math.atan2(W / 2 - p.x, D / 2 - p.z); if (!re) X.V().warte(p, dt, { zuschauen: true }); }
       if (p.act === 'browse') { p.pose = Math.sin(p.t * 0.8) > 0.75 ? 'point' : null; if (!re) p.look = Math.sin(p.t * 0.6) * 0.5; }
       if (p.act === 'hammer' && Math.random() < dt * 0.015) say(p, pick(T.work));
       if (p.leave) { p.leave = false; g.dur = 0; }
-      if (p.t > (g.dur || 6) && !re && p.act === 'sit' && !(p.up <= 0)) { if (p.up === undefined) p.up = 1.1; p.pose = null; p.up -= dt; }   // erst aufstehen, dann losgehen
+      if (p.t > (g.dur || 6) && !re && p.act === 'sit' && !(p.up <= 0)) { if (p.up === undefined) p.up = 1.1; p.pose = null; p.sub = null; p.subT = 9; p.up -= dt; }   // erst aufstehen, dann losgehen
       else if (p.t > (g.dur || 6) && !re) { p.up = undefined;
         if (p.peek) { p.peek = false; p.hid = false; p.act = 'watch'; p.t = 0; g.dur = 4; say(p, pick(T.out), 1); return; }
-        p.hid = false; p.pose = null; p.act = null;
+        if (p.act === 'eat' && p.lat > 0.42) p.durst = R.time + 80; p.hid = false; p.pose = null; p.act = null;   // nach dem Imbiss nimmt mancher ein Getränk mit
         if (g.pts) { p.st = 'leg'; p.back = true; p.i = g.pts.length - 2; p.rp = null; } else next(p);
       }
     }
@@ -270,7 +274,7 @@ export function createLife(X) {
   function sim(dt, acts = []) {
     stepRoads(CITY.net, CITY.cars, [...CITY.peds, ...CITY.walk, ...acts], dt);
     for (const b of R.bombs) if (!b.seen && !b.sub && b.type !== 'shard' && b.type !== 'mini') { b.seen = 1; if (b.y > CITY.G + 5) incoming(b); }
-    ALLE = [...CITY.peds, ...acts, ...CITY.walk].filter((q) => !q.hid && !q.veh && !q.room && !q.plat); for (const p of CITY.peds) simPed(p, dt);
+    X.V().pflege(CITY.peds); X.V().pflege(acts); ALLE = [...CITY.peds, ...acts, ...CITY.walk].filter((q) => !q.hid && !q.veh && !q.room && !q.plat); for (const p of CITY.peds) simPed(p, dt);
     if ((nachtT += dt) > 0.9) { nachtT = 0; const n = X.spaet ? X.spaet() : 0; if (n > 1) { const l = CITY.peds.filter((p, i) => i % 6 && !p.nachtruhe && !p.hid), p = l.length && pick(l); if (p && heim(p, X.bisMorgen() + Math.random() * 60)) { p.nachtruhe = true; if (Math.random() < 0.25) say(p, pick(T.bett)); } }
       for (const p of CITY.peds) if (p.o >= 1000 || p.role === 'jog') { if (n > 1 && !p.weg && !seen(p) && p.t % 3 < 2.2) { p.weg = true; p.hid = true; } else if (n < 2 && p.weg && !seen({ x: p.x, z: p.z })) { p.weg = false; p.hid = false; } } }
     drawBubs(dt);

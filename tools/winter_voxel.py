@@ -90,7 +90,7 @@ M('wi_geschenke', (-.8, 0, -.8, 1.1, .95, .6), geschenke)
 def stand(name, c1, wn):   # Marktbude
   u = .125; v = V(u, -2, 0, -1.4, 2, 3.7, 1.5)
   v.box(-1.75, 0, -1.25, 1.75, 2.5, -1, '8a5d38'); v.box(-1.75, 0, -1.25, -1.5, 2.5, .75, '7a5030'); v.box(1.5, 0, -1.25, 1.75, 2.5, .75, '7a5030'); v.box(-1.75, 0, .5, 1.75, 1, .75, '9a6b42'); v.box(-1.875, 1, .375, 1.875, 1.125, 1, 'b98252')
-  for i in range(7): z = -1.375 + i * .375; h = 2.5 + (1.05 - abs(i - 3) * .33); v.box(-2, h, z, 2, h + .16, z + .375, WEISS)
+  for i in range(7): z = -1.375 + i * .375; h = 2.5 + (1.05 - abs(i - 3) * .33); [v.box(-2 + q * .5, h - .25, z, -1.5 + q * .5, h + .125, z + .375, c1 if q % 2 else 'f6f2ea') for q in range(8)]; [v.box(sx, 2.375, z, sx + .25, h - .125, z + .375, '7a5030') for sx in (-1.75, 1.5)] if -1.25 <= z < .9 else 0
   for i in range(16): v.box(-2 + i * .25, 2.25, 1.0, -1.75 + i * .25, 2.5, 1.125, c1 if i % 2 else 'f6f2ea')
   for i in range(8): v.box(-1.75 + i * .5, 2.125, 1.125, -1.625 + i * .5, 2.25, 1.25, LICHT[i % 5] if wn else LICHT[0])
   for i in range(9): v.box(-1.5 + i * .34, 1.125, .5, -1.27 + i * .34, 1.34 + (i % 3) * .12, .75, [ROT, GOLD, 'a86a3a', '4f8fd0', GRUEN][(i + wn) % 5])
@@ -121,6 +121,35 @@ def muetze(v):   # Zipfelmütze (gleicher Bezug wie p_cap)
 M('x_muetze', (-.5, .3, -.5, .5, 1.1, .5), muetze, bottom=True)
 def rakete(v): v.box(-.03, 0, -.03, .03, .8, .03, 'b98252'); v.box(-.07, .45, -.07, .07, .85, .07, ROT); v.box(-.07, .6, -.07, .07, .66, .07, GOLD); v.box(-.04, .85, -.04, .04, .95, .04, GOLD)
 M('x_rakete', (-.1, 0, -.1, .1, 1, .1), rakete); M('wi_kiste', (-.4, 0, -.3, .4, 1.0, .3), lambda v: [v.box(-.35, 0, -.25, .35, .4, .25, '8a5d38'), v.box(-.3, .1, -.2, .3, .42, .2, '3a2618')] + [v.box(x, .3, z, x + .06, .95, z + .06, c) for x, z, c in ((-.2, -.1, ROT), (0, .05, '2f7fd0'), (.16, -.08, GOLD))])
+# ---------- 6.19: Schneeräumen und Stimmung ----------
+def schippe(v):   # Bezug wie p_schaufel: Griff oben, Blatt unten
+  v.box(-.03, -.98, 0, .03, .16, .06, 'b98252'); v.box(-.12, .12, 0, .12, .2, .06, '3a4149'); v.box(-.28, -1.42, 0, .28, -.98, .06, 'e06a2a'); v.box(-.28, -1.42, .06, .28, -1.36, .14, 'aab2bc'); v.box(-.28, -1.4, .06, -.22, -1.0, .14, 'c4571e'); v.box(.22, -1.4, .06, .28, -1.0, .14, 'c4571e')
+M('x_schippe', (-.35, -1.5, -.1, .35, .25, .2), schippe, bottom=True)
+def schieber(v):   # Bezug: Boden zwischen den Füßen, Blatt vorn (+z)
+  for x in (-.3, .24): [v.box(x, .3 + k * .095, 1.12 - k * .072, x + .06, .42 + k * .095, 1.24 - k * .072, '3a4149') for k in range(10)]
+  v.box(-.3, 1.22, .36, .3, 1.3, .44, '3a4149'); v.box(-.62, .02, 1.16, .62, .5, 1.24, '2f6fb0'); v.box(-.62, .02, 1.24, .62, .1, 1.34, 'aab2bc'); v.box(-.62, .42, 1.24, .62, .5, 1.3, '27598c')
+M('x_schieber', (-.7, 0, .3, .7, 1.4, 1.4), schieber, bottom=True)
+def haufen(v): v.fn(-.6, 0, -.5, .6, .5, .5, lambda x, y, z: (WEISS if (int(x * 8 + 40) * 7 + int(z * 8 + 40) * 3) % 5 else WS) if (x / .58) ** 2 + (z / .48) ** 2 + (y / .46) ** 1.4 < 1 - .16 * abs(math.sin(x * 9 + z * 13)) else None)
+M('x_haufen', (-.7, 0, -.6, .7, .6, .6), haufen, u=1 / 8)
+def pflug(v):   # Schneepflug vor dem Lkw, leicht nach rechts gestellt
+  for k in range(20): x = -1.25 + k * .125; z = .55 - k * .025; v.box(x, .06, z, x + .125, .95, z + .125, 'f2a51e' if (k // 3) % 2 else 'd8432e'); v.box(x, .06, z + .125, x + .125, .2, z + .25, 'aab2bc'); v.box(x, .82, z + .125, x + .125, .95, z + .25, 'e8e2d2')
+  for x in (-.5, .375): v.box(x, .3, -.2, x + .125, .5, .5, '3a4149')
+M('x_pflug', (-1.4, 0, -.3, 1.4, 1.1, .9), pflug, u=1 / 16, bottom=True)
+M('x_rundum', (-.2, 0, -.2, .2, .3, .2), lambda v: [v.box(-.12, 0, -.12, .12, .06, .12, '30343c'), v.box(-.09, .06, -.09, .09, .22, .09, 'e:ffb02e')])
+for n_, a_, b_ in (('a', ROT, WEISS), ('b', GRUEN, GOLD), ('c', '2f6fb0', WEISS)):   # Schal und Bommelmütze (Bezug: Kopf)
+  M('x_schal_' + n_, (-.4, -.5, -.4, .4, .2, .5), lambda v: [v.box(-.3, -.06, -.26, .3, .08, .28, a_), v.box(.06, -.4, .26, .2, .02, .34, a_), v.box(.06, -.4, .26, .2, -.34, .34, b_), v.box(.06, -.2, .26, .2, -.14, .34, b_)], bottom=True)
+  M('x_bommel_' + n_, (-.5, .3, -.5, .5, 1.1, .5), lambda v: [v.box(-.33, .44, -.33, .33, .56, .33, b_), v.box(-.31, .56, -.31, .31, .74, .31, a_), v.box(-.24, .74, -.24, .24, .82, .24, a_), v.box(-.09, .82, -.09, .09, 1.0, .09, WEISS)], bottom=True)
+def akk(v):
+  v.box(-.36, 0, 0, -.14, .42, .2, 'a8262e'); v.box(.14, 0, 0, .36, .42, .2, 'a8262e'); [v.box(-.14 + k * .07, .02, .02, -.1 + k * .07, .4, .18, '22252b' if k % 2 else 'ece6d8') for k in range(4)]; v.box(.3, .04, .2, .36, .38, .24, 'f4f1ea'); [v.box(-.3, .06 + k * .08, .2, -.2, .1 + k * .08, .22, GOLD) for k in range(4)]
+M('x_akkordeon', (-.4, -.1, -.1, .4, .5, .3), akk, bottom=True)
+def box_(v): v.box(-.2, 0, -.16, .2, .62, .16, '2a2d33'); v.box(-.14, .32, .16, .14, .56, .18, '4a5058'); v.box(-.1, .08, .16, .1, .26, .18, '4a5058'); v.box(-.2, .62, -.16, .2, .68, .16, WEISS)
+M('wi_box', (-.3, 0, -.2, .3, .8, .2), box_)
+M('wi_hut', (-.3, 0, -.3, .3, .3, .3), lambda v: [v.box(-.24, 0, -.24, .24, .04, .24, '3a2f28'), v.box(-.16, .04, -.16, .16, .2, .16, '3a2f28'), v.box(-.1, .16, -.1, .1, .22, .1, GOLD)])
+# ---------- 6.19: Demo-Schilder (Bezug: Hand) ----------
+FONT.setdefault('Ö', '10001 01110 10001 10001 01110'); FONT.setdefault('!', '1 1 1 0 1'); FONT.setdefault('?', '01110 10001 00110 00000 00100'); FONT.setdefault('0', '01110 10011 10101 11001 01110')
+for n_, t_, bg_, c_ in (('ruhe', 'RUHE!', 'f4f1ea', 'c8323a'), ('leiser', 'LEISER!', 'ffd25a', '2a2d33'), ('schlaf', 'GÄHN', '2f4f86', 'f4f1ea'), ('busse', 'MEHR BUS', 'f4f1ea', '2f6fb0'), ('zufuss', 'PLATZ DA', '4f9a50', 'f4f1ea'), ('platz', 'STAU? NEIN', 'ffd25a', 'a8262e'), ('park', 'MEHR PARK', '4f9a50', 'f4f1ea'), ('pause', 'PAUSE!', 'f4f1ea', '2a2d33'), ('baum', 'BAUM BLEIB', 'f4f1ea', '2f7a3f'), ('gras', 'MEHR GRÜN', '2f7a3f', 'ffd25a'), ('papier', 'ZU VIEL A4', 'f4f1ea', 'c8323a')):
+  w_ = max(.62, len(t_) * 6 / 34 / 2 + .06)
+  st_ = V(1 / 16, -.1, -.5, -.1, .1, .9, .1); st_.box(0, -.45, -.0625, .0625, .85, 0, 'b98252'); br_ = V(1 / 34, -w_ - .1, .6, -.02, w_ + .1, 1.25, .1); br_.box(-w_, .66, 0, w_, 1.12, .03, bg_); put('x_pl_' + n_, st_, br_, text(t_, 0, .82, .03, c_, u=1 / 34), bottom=True)
 index, blob_, off = {}, bytearray(), 0
 for k, vs in ASSETS.items():
   a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}; off += len(vs)

@@ -1,7 +1,7 @@
 // Erzbomber – Grasbüschel (ab 4.0): ein Zeichenaufruf, Halme entstehen im Shader aus der Eckennummer. Wind und Ausweichen rechnet die Grafikkarte.
 export const grasProg = (gl, prog, sh) => prog(gl, `#version 300 es
 layout(location=0) in vec4 aB; layout(location=1) in vec4 aF; uniform mat4 uVP; uniform float uTime; uniform vec2 uP[12]; uniform sampler2D uGh; uniform vec4 uGr; out vec3 vC; out vec3 vW;
-void main(){ int b=gl_VertexID/3, k=gl_VertexID%3; float r=aB.w*6.283+float(b)*2.4, q=fract(aB.w*17.+float(b)*.37), gh=textureLod(uGh,(aB.xz-uGr.xy)*uGr.zw,0.).r, h=aF.w*(.6+.6*q)*(.22+1.35*gh); vec2 d=vec2(cos(r),sin(r));
+void main(){ int b=gl_VertexID/3, k=gl_VertexID%3; float r=aB.w*6.283+float(b)*2.4, q=fract(aB.w*17.+float(b)*.37), gh=textureLod(uGh,(aB.xz-uGr.xy)*uGr.zw,0.).r, h=aF.w*(.6+.6*q)*(.22+1.35*gh)*step(.002,gh); vec2 d=vec2(cos(r),sin(r));
  vec3 p=vec3(aB.x,aB.y,aB.z)+vec3(d.x,0.,d.y)*(.05+.13*q); float y=k==2?1.:0.; p.xz+=vec2(-d.y,d.x)*(k==0?-.05:k==1?.05:0.); p.y+=y*h;
  float bo=max(0.,sin(uTime*.23+aB.x*.02))*.8+.2, w=(sin(uTime*1.9+aB.x*.35+aB.z*.22)+.4*sin(uTime*4.1+aB.w*30.))*.09*bo; p.x+=y*(w+d.x*.1); p.z+=y*(w*.6+d.y*.1);
  for(int i=0;i<12;i++){ vec2 v=aB.xz-uP[i]; float l=length(v); if(l<1.1) { float f=(1.1-l)/1.1; p.xz+=y*v/max(l,.05)*f*.42; p.y-=y*h*f*.55; } }

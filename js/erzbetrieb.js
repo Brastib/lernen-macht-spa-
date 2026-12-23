@@ -4,21 +4,9 @@
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), cl = (x) => Math.max(0, Math.min(1, x));
 
-// Bahn: fester Fahrplan über die Spielzeit. Kommt aus dem Tunnel, hält, fährt weiter; die Richtung wechselt jedes Mal.
-export const ZUG = { per: 78, run: 17, stop: 15, y: 0.25, len: 15.25 };
-export function zugAt(t, far) {
-  const n = Math.floor(t / ZUG.per), u = t - n * ZUG.per, dir = n % 2 ? -1 : 1, T = ZUG.run, v = far / (T - 4), a = v / 8;   // 8 s bremsen
-  const pos = (q) => (q < T - 8 ? far - v * q : 0.5 * a * (T - q) * (T - q));   // Abstand zum Halt, q = 0…T
-  if (u < T) return { n, dir, x: -dir * pos(u), v: u < T - 8 ? v : a * (T - u), door: 0, on: true, st: 'an' };
-  if (u < T + ZUG.stop) { const q = u - T; return { n, dir, x: 0, v: 0, door: cl(q - 0.8) * cl(ZUG.stop - 0.8 - q), left: ZUG.stop - 1.8 - q, on: true, st: 'halt' }; }
-  if (u < 2 * T + ZUG.stop) return { n, dir, x: dir * pos(2 * T + ZUG.stop - u), v, door: 0, on: true, st: 'ab' };
-  return { n, dir, x: 1e4, v: 0, door: 0, on: false, st: 'weg' };
-}
-
 export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say, size() }
   const { CITY, R, MOBILE, ringLen, ringPos, ringS } = X; let acts = [], buses = [], players = [], ball = null;
   let muell = [], tabletts = [];
-  const zug = { x: 1e4, on: false, door: 0 };
 
   // ---------- Grundbewegungen ----------
   function actor(o, script) {
@@ -35,14 +23,9 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     const L = ringLen(o); let s = ringS(o, p.x, p.z), d = ((s1 - s) % L + L) % L; const dir = d < L / 2 ? 1 : -1; if (dir < 0) d = L - d;
     while (d > 0.3) { const k = Math.min(1.2, d); s += k * dir; d -= k; const [x, z, tx, tz] = ringPos(o, s), gx = x + tz * p.lat * dir * 0.6, gz = z - tx * p.lat * dir * 0.6; if (CITY.net.road(gx, gz) && !CITY.net.road(p.x, p.z)) { let t = 0; while (!CITY.net.mayWalk(gx, gz) && t < 40) { const dt = yield; t += dt; p.v = 0; turn(p, Math.atan2(gx - p.x, gz - p.z), dt); p.look = Math.sin(p.t * 1.7) * 0.7; } p.look = 0; } yield* go(p, gx, gz, CITY.net.road(gx, gz) ? Math.max(sp || p.sp, 2) : sp, d > 0.3); } p.v = 0;   // 5.2: am Zebrastreifen warten, statt vor den Bus zu laufen
   }
-  function* sit(p, s) { p.pose = 'sit'; p.sub = pick([null, 'tel2', 'lesen', null]); yield* wait(p, s); p.sub = null; p.pose = null; yield* wait(p, 0.9); }
-  const GESTE = ['uhr', 'streck', 'kratz', 'schuh', 'gaehn', 'wippt'];
-  function idle(p, dt) {   // Zeitvertreib beim Warten: umsehen, Uhr, Handy, trinken – mit Pausen dazwischen
-    p.idT = (p.idT === undefined ? rnd(1, 6) : p.idT) - dt;
-    if (p.idT <= 0) { if (p.sub || GESTE.includes(p.pose)) { p.sub = null; p.pose = null; p.idT = rnd(3, 9); } else { const k = pick(['uhr', 'tel', 'tel2', 'trinken', 'um', 'streck', 'kratz', 'schuh', 'wippt', X.spaet() ? 'gaehn' : 'um']); if (GESTE.includes(k)) p.pose = k; else p.sub = k; p.idT = k === 'schuh' ? 3.4 : GESTE.includes(k) ? 2.1 : rnd(4, 9); } }
-    p.look += ((p.sub === 'um' || !p.sub ? Math.sin(p.t * 0.7 + p.lat * 9) * (p.sub === 'um' ? 0.9 : 0.3) : 0) - p.look) * Math.min(1, dt * 4);
-  }
-  const calm = (p) => { p.sub = null; if (GESTE.includes(p.pose)) p.pose = null; p.look = 0; };
+  function* sit(p, s) { p.pose = 'sit'; p.sub = X.V().sitzen(p); yield* wait(p, s); p.sub = null; p.pose = null; yield* wait(p, 0.9); }
+  const idle = (p, dt, o) => X.V().warte(p, dt, o);   // Zeitvertreib beim Warten, passend zur Lage (js/erzverhalten.js)
+  const calm = (p) => { X.V().fertig(p); p.sub = null; };
   function* local(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, a = Math.atan2(lx - x0, lz - z0); let t = 0; v.ry = a; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 1.1; } p.v = 0; }
   function* steig(p, lx, lz, y, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, y0 = v.y; let t = 0; v.ry = Math.atan2(lx - x0, lz - z0); while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; v.y = y0 + (y - y0) * cl(k * 1.8); p.v = 1.5; } p.v = 0; }
   function* local2(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz; let t = 0; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 0.7; } p.v = 0; }   // seitlich in die Sitzreihe, ohne sich zu drehen
@@ -68,11 +51,11 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     for (;;) { while (X.spaet() > 1 && Math.random() < 0.8) { p.hid = true; yield* wait(p, 9); }   // nachts fährt kaum noch jemand
       yield* out(p, h); yield* ring(p, 12.5, st.s);
       const n = st.wait.findIndex((q) => !q.by), w = st.wait[Math.max(0, n)]; w.by = p; yield* go(p, w.x, w.z); let bus;
-      while (!(bus = busAt(st)) || bus.bus.free.length === 0) { const dt = yield; p.v = 0; turn(p, st.yaw + p.lat - 0.4, dt, 3); idle(p, dt); }
+      while (!(bus = busAt(st)) || bus.bus.free.length === 0) { const dt = yield; p.v = 0; turn(p, st.yaw + p.lat - 0.4, dt, 3); idle(p, dt, { blick: Math.atan2(-st.e.dx, -st.e.dz) }); }
       calm(p); w.by = null; const B = bus.bus, seat = B.free.splice(Math.floor(Math.random() * B.free.length), 1)[0], dz = DOORZ[Math.abs(world(bus, 0, DOORZ[0])[0] - p.x) + Math.abs(world(bus, 0, DOORZ[0])[1] - p.z) < Math.abs(world(bus, 0, DOORZ[1])[0] - p.x) + Math.abs(world(bus, 0, DOORZ[1])[1] - p.z) ? 0 : 1]; B.pend++;
       const di = DOORZ.indexOf(dz); let e = world(bus, -2.35, dz); yield* go(p, e[0], e[1], 1.6); while (B.lock[di] && B.lock[di] !== p) { const dt = yield; p.v = 0; turn(p, bus.yaw + Math.PI / 2, dt); } B.lock[di] = p;   // einer nach dem anderen
       yield* wait(p, 0.25, bus.yaw + Math.PI / 2); p.veh = { v: bus, lx: -2.35, lz: dz, y: 0.1, ry: Math.PI / 2 }; yield* steig(p, -1.25, dz, 0.36, 0.55); yield* steig(p, -0.2, dz, 0.62, 0.6); B.lock[di] = null; B.pend--;   // Stufe hoch, dann in den Gang
-      yield* local(p, -0.2, SEATS[seat][1] + 0.5, Math.max(0.5, Math.abs(dz - SEATS[seat][1]) * 0.42)); yield* dreh(p, 0, 0.35); yield* local2(p, SEATS[seat][0], SEATS[seat][1] + 0.1, 0.55); p.pose = 'sit'; yield* sinkt(p, 0.44, 0.8); p.sub = pick([null, 'tel2', 'lesen', null]);
+      yield* local(p, -0.2, SEATS[seat][1] + 0.5, Math.max(0.5, Math.abs(dz - SEATS[seat][1]) * 0.42)); yield* dreh(p, 0, 0.35); yield* local2(p, SEATS[seat][0], SEATS[seat][1] + 0.1, 0.55); p.pose = 'sit'; yield* sinkt(p, 0.44, 0.8); p.sub = X.V().sitzen(p, { licht: true, fahrt: true });
       const to = pick(CITY.stops.filter((q) => q !== st)); while (!(B.at === to && B.t < 12)) { const dt = yield; p.v = 0; p.look = Math.sin(p.t * 0.35 + p.lat * 7) * 0.7; void dt; }
       B.pend++; p.sub = null; p.look = 0; p.pose = null; yield* sinkt(p, 0.62, 0.8); yield* local2(p, -0.2, SEATS[seat][1] + 0.45, 0.6); B.free.push(seat); yield* local(p, -0.2, DOORZ[0], Math.max(0.5, Math.abs(DOORZ[0] - SEATS[seat][1]) * 0.42));
       while (B.lock[0] && B.lock[0] !== p) { p.v = 0; yield; } B.lock[0] = p; yield* dreh(p, -Math.PI / 2, 0.25); yield* steig(p, -1.25, DOORZ[0], 0.36, 0.5); yield* steig(p, -2.3, DOORZ[0], 0.1, 0.55); B.lock[0] = null;
@@ -80,27 +63,6 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       yield* ring(p, 12.5, h.s); yield* inn(p, h); yield* wait(p, rnd(6, 30));
     }
   }
-
-  // ---------- Bahn ----------
-  const TSEAT = []; for (const w of [-1, 0, 1]) for (const z of [-6.25, -2.25, 0.75, 2.25, 5.75]) for (const x of [-0.75, 0.75]) TSEAT.push([w, x, z]);
-  function zugPos(p) { const v = p.veh; p.x = CITY.bhf.x + zug.x + v.w * ZUG.len + v.lx; p.z = CITY.bhf.zt + v.lz; p.gy = v.y; p.yaw = v.ry; p.hid = !zug.on; }
-  function* reisend(p, B) {
-    yield* wait(p, rnd(0, 40)); let home = pick(B.homes);
-    for (;;) {
-      yield* out(p, home); yield* ring(p, 12.5, B.s); yield* path(p, B.down); p.hid = true; yield* wait(p, rnd(4, 7));   // Unterführung unter der Stadt
-      p.x = B.up[0][0]; p.z = B.up[0][1]; p.plat = true; p.gy = B.h; p.hid = false; yield* path(p, B.up.slice(1));
-      const wx = B.x + pick([-1, 0, 1]) * ZUG.len + pick([-3.9, 3.9]), w = [wx + rnd(-1.3, 1.3), B.z0 + rnd(1.1, 2)]; yield* go(p, w[0], w[1]);
-      while (!(zug.st === 'halt' && zug.door > 0.9 && zug.left > 5)) { const dt = yield; p.v = 0; turn(p, rnd(-0.1, 0.1) + p.lat - 0.4, dt, 2); idle(p, dt); }
-      calm(p); const s = pick(TSEAT); yield* go(p, wx, B.z1 - 0.15, 1.9);
-      const lx = wx - B.x - s[0] * ZUG.len, w0 = Math.round((wx - B.x) / ZUG.len); p.veh = { zug: true, w: w0, lx: wx - B.x - w0 * ZUG.len, lz: -1.2, y: 1.38, ry: 0 }; void lx;
-      yield* zlocal(p, p.veh.lx, 0, 0.8); yield* zlocal(p, s[2], 0, 1.4); yield* zlocal(p, s[2], s[1], 0.5); p.pose = 'sit'; p.veh.y = 1.2; p.veh.ry = Math.PI / 2; p.sub = pick([null, 'lesen', 'tel2', null]);
-      while (zug.on) yield; const back = zug.n + 1 + Math.floor(rnd(0, 2)); while (!(zug.n > back && zug.st === 'halt' && zug.door > 0.9)) { p.v = 0; yield; }
-      p.pose = null; p.sub = null; p.veh.y = 1.38; const dz = p.veh.lx < 0 ? -3.9 : 3.9; yield* wait(p, 0.7); yield* zlocal(p, p.veh.lx, 0, 0.5); yield* zlocal(p, dz, 0, 1.2); yield* zlocal(p, dz, -1.5, 0.7); p.veh = null; p.gy = B.h;
-      yield* go(p, p.x, B.z0 + 1.6); yield* path(p, B.up.slice().reverse()); p.hid = true; p.plat = false; p.gy = 0.1; yield* wait(p, rnd(4, 7));
-      const e = B.down[B.down.length - 1]; p.x = e[0]; p.z = e[1]; p.hid = false; yield* path(p, B.down.slice().reverse()); home = pick(B.homes); yield* ring(p, 12.5, home.s); yield* inn(p, home); yield* wait(p, rnd(15, 50));
-    }
-  }
-  function* zlocal(p, x, z, s) { const v = p.veh, x0 = v.lx, z0 = v.lz; let t = 0; v.ry = Math.atan2(x - x0, z - z0); while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (x - x0) * k; v.lz = z0 + (z - z0) * k; p.v = 1.1; } p.v = 0; }
 
   // ---------- Innenräume: Laden, Post, Wohnhaus ----------
   const inRoom = (k, lx, lz) => { const r = CITY.rooms[k]; return world(r, lx, lz); }, roomYaw = (k, a) => CITY.rooms[k].yaw + a;
@@ -175,7 +137,8 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       if (X.zu(g.k) && !acts.some((q) => q.drin === g && !q.hid)) { p.hid = true; p.pose = null; yield* wait(p, 3); continue; } p.hid = false;   // Feierabend
       const i = g.th.findIndex((q) => q && Math.hypot(q.x - world(r, ...C.th[g.th.indexOf(q)])[0], q.z - world(r, ...C.th[g.th.indexOf(q)])[1]) < 0.6);
       if (i >= 0) { const q = world(r, C.th[i][0], C.bed[0][1]); yield* go(p, q[0], q[1], 1.5); let t = 1.2; while (t > 0 && !g.order) { t -= yield; } p.pose = 'talk'; yield* wait(p, 1.4, r.yaw); p.pose = null; if (g.order) { const k = world(r, ...C.kochen); yield* go(p, k[0], k[1], 1.6); p.pose = 'hammer0'; yield* wait(p, 1.6, r.yaw + Math.PI); p.pose = null; yield* go(p, q[0], q[1], 1.6); p.pose = 'griff2'; yield* wait(p, 0.6, r.yaw); p.pose = null; } }
-      else { const b = pick(C.bed), q = world(r, b[0], b[1]); yield* go(p, q[0], q[1], 1); p.pose = Math.random() < 0.5 ? 'hammer0' : null; yield* wait(p, rnd(2, 4), r.yaw + (p.pose ? Math.PI : 0)); p.pose = null; }
+      else { const b = pick(C.bed), q = world(r, b[0], b[1]); yield* go(p, q[0], q[1], 1); p.voll = !p.voll; p.pose = p.voll ? 'hammer0' : null; yield* wait(p, rnd(2, 4), r.yaw + (p.pose ? Math.PI : 0));   // abwechselnd vorbereiten und nach Kunden schauen
+        p.pose = null; }
     }
   }
   function* reiniger(p, n) {   // Stadtreinigung: sucht Müll am Gehweg, hebt ihn mit der Zange auf, leert den Sack am Eimer
@@ -267,7 +230,6 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       const l = CITY.stops.filter((q) => q.homes.length); if (l.length && buses.length) for (let i = 0; i < n(9, 5); i++) actor({ role: 'gast' }, (p) => rider(p, l[i % l.length]));
     }
     for (const c of CITY.cars) if (c.k === 'car_post' || c.k === 'car_post2') { c.post = { cd: rnd(2, 10), t: null, busy: false, e: null }; c.hook = postHook; }
-    if (CITY.bhf && CITY.bhf.homes.length) for (let i = 0; i < n(6, 3); i++) actor({ role: 'reisend', bag: Math.random() < 0.6 }, (p) => reisend(p, CITY.bhf));
     if (CITY.rooms.shop) actor({ ...keep, role: 'haendler', sp: 1 }, (p) => keeper(p, 'shop', [[0.6, -6.6], [2.4, -6.7], [0.2, -7.6, Math.PI], [2.2, -7.6, Math.PI]], () => X.shopTalk()));
     if (CITY.rooms.b_post) { for (const x of n([-1.5, 3.2], [-1.5])) actor({ ...post(), role: 'schalter', sp: 1 }, (p) => keeper(p, 'b_post', [[x, -6.5], [x + 0.7, -6.5], [x, -7.3, Math.PI]], () => CITY.post && CITY.post.spots.some((q) => q.by && Math.hypot(q.by.x - p.x, q.by.z - p.z) < 3.2))); if (CITY.post && CITY.post.homes.length) for (let i = 0; i < Math.min(n(4, 2), CITY.post.homes.length * 2); i++) actor({ role: 'kunde', bag: false }, (p) => kunde(p, CITY.post)); }
     muell = X.loadMuell().map(([x, z, k, r, y]) => ({ x, z, k, r, y, t: 20 })); tabletts = [];
@@ -277,13 +239,12 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     spielBau(CITY.corn && CITY.corn[1]);
   }
   function sim(dt) {
-    if (CITY.bhf) Object.assign(zug, zugAt(R.time + 40, CITY.bhf.far));
     for (const m of muell) m.t += dt;
     for (const p of acts) {
       p.t += dt; p.gen.next(dt); p.ph += p.v * 4.2 * dt; const v = p.veh;
-      if (v) { if (v.zug) zugPos(p); else { const [x, z] = world(v.v, v.lx, v.lz); p.x = x; p.z = z; p.yaw = v.v.yaw + v.ry; p.gy = v.y; } }
+      if (v) { if (v.wagen) X.bahnSitz(p); else { const [x, z] = world(v.v, v.lx, v.lz); p.x = x; p.z = z; p.yaw = v.v.yaw + v.ry; p.gy = v.y; } }
     }
-    for (const p of acts) if (!p.hid && !p.veh && !p.room && p.spieler === undefined && p.v > 0.3) for (const q of [...acts, ...CITY.peds]) {   // Platz machen: wer sich zu nahe kommt, weicht zur Seite
+    for (const p of acts) if (!p.hid && !p.veh && !p.room && !p.unt && p.spieler === undefined && p.v > 0.3) for (const q of [...acts, ...CITY.peds]) {   // Platz machen: wer sich zu nahe kommt, weicht zur Seite
       if (q === p || q.hid || q.veh) continue; const dx = p.x - q.x, dz = p.z - q.z, d = dx * dx + dz * dz; if (d > 0.4 || d < 1e-6) continue; const sx = Math.cos(p.yaw), sz = -Math.sin(p.yaw), k = (dx * sx + dz * sz >= 0 ? 1 : -1) * dt * 0.9; p.x += sx * k; p.z += sz * k;
     }
     spiel(dt); if (acts.some((p) => p.dead)) acts = CITY.act = acts.filter((p) => !p.dead);
@@ -291,6 +252,6 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       const r = CITY.rooms[k], [x, z] = world(r, r.dx, 0), near = (q) => !q.hid && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9 && Math.hypot(q.x - x, q.z - z) < 1.7; const on = acts.some(near) || CITY.peds.some(near) || CITY.walk.some(near); r.open = Math.max(0, Math.min(1, (r.open || 0) + (on ? dt : -dt * 0.8) * 2.4));
     }
   }
-  return { werk: { actor, go, path, ring, wait, turn }, build, sim, zug, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
+  return { werk: { actor, go, path, ring, wait, turn }, build, sim, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
 }
 const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'], putz: ['Schon wieder Döner-Papier.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'], post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'], schluss: ['Es wird dunkel. Morgen Revanche!', 'Letzter Korb zählt! … Zu spät.', 'Ich muss heim, Abendessen!'], korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'] };

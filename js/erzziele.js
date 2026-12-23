@@ -1,17 +1,17 @@
 // Erzbomber – Meilensteine (ab 6.18): die einzige Liste für alle dauerhaften Ziele. Ersetzt die alten Erfolge und die Aufgaben.
 // Jeder Meilenstein rechnet nur mit vorhandenen Zählern aus S.st (nichts wird doppelt gezählt) und wird genau einmal in S.ziel[id] eingetragen.
-// [Gruppe, id, Name, Beschreibung, (S, H) => [aktuell, Ziel], Belohnung { m Münzen, p Prestigepunkte, pw Power-ups, t Titel, look Look }]
+// [Gruppe, id, Name, Beschreibung, (S, H) => [aktuell, Ziel], Belohnung { m Münzen, p Prestigepunkte, t Titel, look Look }]
 export const MGRP = [['zer', 'Zerstörung', 'blast', '#ff5a3c'], ['geld', 'Wirtschaft', 'coin', '#ffd84a'], ['bom', 'Bomben', 'stack', '#a66bff'], ['pre', 'Prestige', 'trophy', '#ff8fc0'], ['ent', 'Entdeckungen', 'find', '#4fb3ff']];
 const st = (k, z) => (S) => [S.st[k] || 0, z];
 export const ZIELE = [
   ['zer', 'blk100', 'Erster Schaden', 'Sprenge 100 Blöcke.', st('blocks', 100), { m: 25 }],
   ['zer', 'blk1k', 'Warmgelaufen', 'Sprenge 1.000 Blöcke.', st('blocks', 1000), { m: 60 }],
-  ['zer', 'blk10k', 'Abrissbirne', 'Sprenge 10.000 Blöcke.', st('blocks', 1e4), { pw: 2 }],
+  ['zer', 'blk10k', 'Abrissbirne', 'Sprenge 10.000 Blöcke.', st('blocks', 1e4), { m: 900 }],
   ['zer', 'blk100k', 'Stadtzerstörer', 'Sprenge 100.000 Blöcke.', st('blocks', 1e5), { p: 1, t: 'Stadtzerstörer' }],
   ['zer', 'blk1m', 'Eine Million Blöcke', 'Sprenge 1.000.000 Blöcke.', st('blocks', 1e6), { p: 4, look: 'stern' }],
   ['zer', 'blk10m', 'Absolutes Chaos', 'Sprenge 10.000.000 Blöcke.', st('blocks', 1e7), { p: 15, t: 'Absolutes Chaos' }],
-  ['geld', 'geld1k', 'Taschengeld', 'Verdiene insgesamt 1.000 Münzen.', (S) => [S.earned, 1e3], { pw: 1 }],
-  ['geld', 'geld10k', 'Kleinunternehmer', 'Verdiene insgesamt 10.000 Münzen.', (S) => [S.earned, 1e4], { pw: 2 }],
+  ['geld', 'geld1k', 'Taschengeld', 'Verdiene insgesamt 1.000 Münzen.', (S) => [S.earned, 1e3], { m: 150 }],
+  ['geld', 'geld10k', 'Kleinunternehmer', 'Verdiene insgesamt 10.000 Münzen.', (S) => [S.earned, 1e4], { m: 600 }],
   ['geld', 'geld100k', 'Großhändler', 'Verdiene insgesamt 100.000 Münzen.', (S) => [S.earned, 1e5], { p: 1 }],
   ['geld', 'mio', 'Millionär', 'Verdiene insgesamt 1.000.000 Münzen.', (S) => [S.earned, 1e6], { p: 2, t: 'Millionär' }],
   ['geld', 'geld10m', 'Erz-Tycoon', 'Verdiene insgesamt 10.000.000 Münzen.', (S) => [S.earned, 1e7], { p: 4, t: 'Erz-Tycoon' }],
@@ -29,16 +29,16 @@ export const ZIELE = [
   ['pre', 'pre10', 'Legende', 'Erreiche Prestige 10.', (S) => [S.prest.lv, 10], { p: 8, look: 'frost', t: 'Legende' }],
   ['pre', 'pre25', 'Unaufhaltsam', 'Erreiche Prestige 25.', (S) => [S.prest.lv, 25], { p: 15, t: 'Unaufhaltsam' }],
   ['pre', 'pre50', 'Ewigkeit', 'Erreiche Prestige 50.', (S) => [S.prest.lv, 50], { p: 30, t: 'Ewiger Bomber' }],
-  ['ent', 'ore1k', 'Erzhändler', 'Sammle 1.000 Erze.', st('ores', 1000), { pw: 1 }],
+  ['ent', 'ore1k', 'Erzhändler', 'Sammle 1.000 Erze.', st('ores', 1000), { m: 400 }],
   ['ent', 'ore10k', 'Erzbaron', 'Sammle 10.000 Erze.', st('ores', 1e4), { p: 1 }],
   ['ent', 'all13', 'Edelsteinsammler', 'Sammle jede der 13 Erzsorten.', (S) => [Object.keys(S.st.ok || {}).length, 13], { p: 3 }],
   ['ent', 'chest5', 'Schatzsucher', 'Öffne 5 Schatztruhen.', st('chests', 5), { m: 100 }],
-  ['ent', 'hit30', 'Goldader', 'Sammle 30 Erze mit einer einzigen Bombe.', st('bestHit', 30), { pw: 1 }],
-  ['ent', 'bottom', 'Bis zum Grund', 'Sprenge einen Block direkt über dem Grundfels.', st('bottom', 1), { pw: 1 }],
+  ['ent', 'hit30', 'Goldader', 'Sammle 30 Erze mit einer einzigen Bombe.', st('bestHit', 30), { m: 300 }],
+  ['ent', 'bottom', 'Bis zum Grund', 'Sprenge einen Block direkt über dem Grundfels.', st('bottom', 1), { m: 500 }],
   ['ent', 'done1', 'Gründlich', 'Baue eine Mine zu 100 % ab.', st('mDone', 1), { p: 1 }],
   ['ent', 'mine8', 'Am Ende der Welt', 'Schalte in einem Durchgang alle 8 Minen frei.', (S) => [S.unl.length, 8], { p: 3 }],
   ['ent', 'skin1', 'Goldjunge', 'Verdiene einen goldenen Bomben-Skin.', (S) => [Object.keys(S.skins || {}).length, 1], { p: 1 }],
-  ['ent', 'skin9', 'Goldene Sammlung', 'Verdiene alle 9 goldenen Bomben-Skins.', (S) => [Object.keys(S.skins || {}).length, 9], { p: 6, t: 'Goldfinger' }],
+  ['ent', 'skin9', 'Goldene Sammlung', 'Verdiene 9 goldene Bomben-Skins.', (S) => [Object.keys(S.skins || {}).length, 9], { p: 6, t: 'Goldfinger' }],
   ['ent', 'story', 'Steuersturz', 'Beende die Story.', (S) => [S.kamp.rel, 8], { p: 5, t: 'Held der Stadt' }],
-  ['ent', 'silv', 'Frohes neues Jahr', 'Erlebe das Silvester-Feuerwerk in der Stadt.', st('silv', 1), { pw: 3 }],
+  ['ent', 'silv', 'Frohes neues Jahr', 'Erlebe das Silvester-Feuerwerk in der Stadt.', st('silv', 1), { m: 1500 }],
 ];

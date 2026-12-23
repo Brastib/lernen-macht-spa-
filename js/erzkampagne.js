@@ -12,7 +12,7 @@ const HART = new Set([KERN, ROT, BLAU, GRUEN, GOLD]);   // Blöcke, die für ein
 export const KAPITEL = [
   { n: 'Die Box', ic: 'box', mis: 'Stahlkammer', ziel: 'Sprenge die Stahlkammer auf', d: 'Ein Fremder im schwarzen Anzug lässt eine Box bei dir. Unter deiner Wiese liegt etwas, das dazugehört.', rel: ['Rostiger Schlüssel', 'Schatztruhen bringen 50 % mehr Münzen.'] },
   { n: 'Das Archiv im Sand', ic: 'find', mis: 'Aktenschrank', ziel: 'Finde die Aktenschränke', d: 'Auf der Akte aus der Kammer steht dein Name. Die fehlende Seite liegt irgendwo unter den Dünen.', rel: ['Geheimakte', 'Alle Erze bringen 5 % mehr Münzen.'] },
-  { n: 'Funkstille', ic: 'radar', mis: 'Sender', ziel: 'Sprenge alle Sender', d: 'Das Finanzamt besetzt die Stadt und spricht sich über Funk ab. Drei Sender halten sich gegenseitig am Leben.', rel: ['Abgehörtes Funkgerät', 'Power-ups laden 15 % schneller.'] },
+  { n: 'Funkstille', ic: 'radar', mis: 'Sender', ziel: 'Sprenge alle Sender', d: 'Das Finanzamt besetzt die Stadt und spricht sich über Funk ab. Drei Sender halten sich gegenseitig am Leben.', rel: ['Abgehörtes Funkgerät', 'Alle Bomben laden 5 % schneller nach.'] },
   { n: 'Die Maschine', ic: 'wrench', mis: 'Maschinenkern', ziel: 'Zerstöre die Kerne der Grabmaschine', d: 'Im Glutkrater gräbt sich eine Maschine nach unten. Sie repariert sich selbst. Zögern hilft ihr.', rel: ['Panzerplatte', 'Alle Bomben machen 10 % mehr Schaden.'] },
   { n: 'Der Zwerg ist weg', ic: 'user', mis: 'Käfig', ziel: 'Befreie Joel aus dem Käfig', d: 'Joel wurde verhaftet. Er sitzt tief in der Kristallmine. Sprenge das Gitter weg, aber triff möglichst nicht ihn.', rel: ['Joels Hammer', 'Alle Bomben laden 10 % schneller nach.'] },
   { n: 'Wer hört da mit?', ic: 'snd', mis: 'Wanze', ziel: 'Finde die Wanzen', d: 'Das Finanzamt weiß alles, bevor es passiert. In der Pilzgrotte sind Wanzen versteckt. Und jemand hat sie hingebracht.', rel: ['Klöppels Helm', 'Dein Rucksack fasst 20 % mehr.'] },
@@ -137,7 +137,7 @@ export function createKampagne(X) {
   function answer(id, a) {
     const q = Q(); let nx = null;
     if (id === 'k0a') { S.story.box = true; nx = a === 'ja' ? 'k0b' : 'k0c'; } else if (id === 'k1z') nx = a === 'nein' ? 'k1n' : 'k1r';
-    else if (id === 'k2z') { q.fl.kloe = a; nx = a === 'ja' ? 'k2v' : 'k2m'; } else if (id === 'k5z') { q.fl.tipp = a; nx = { x: 'k5x', bau: 'k5b', hut: 'k5h' }[a]; if (a === 'hut') { X.gift(); X.gift(); X.gift(); X.toast('Richtig kombiniert! 3 Power-ups als Dank.', 'trophy'); } }
+    else if (id === 'k2z') { q.fl.kloe = a; nx = a === 'ja' ? 'k2v' : 'k2m'; } else if (id === 'k5z') { q.fl.tipp = a; nx = { x: 'k5x', bau: 'k5b', hut: 'k5h' }[a]; if (a === 'hut') { X.gift(); X.gift(); X.gift(); X.toast('Richtig kombiniert! Münzen als Dank.', 'trophy'); } }
     else if (id === 'k7z') { q.fl.ende = a; if (a === 'behalten') X.punkte(5); nx = a === 'teilen' ? 'k7t' : 'k7m'; }
     if (nx) q.sz = nx; X.save(); return nx;
   }
