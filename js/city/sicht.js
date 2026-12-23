@@ -2,12 +2,12 @@
 // weggeschnittenem Dach, alles Bewegliche als Würfel-Instanzen. Ablauf je Bild: Schatten → Szene in einen HDR-Puffer → Leuchten → fertiges Bild.
 // Die Shader stehen in shader.js, Farben von Himmel, Licht und Wind in wetter.js.
 import { MAT, M } from './material.js';
-import { P, BLOCK, G0, von, bis, mod, hash, slotVon, kX, kZ, ampel, nachbarn, knoten, fussGruen } from './raster.js';
+import { P, BLOCK, G0, von, bis, mod, hash, slotVon } from './raster.js';
 import { ARTEN, TIEF } from './bauplan.js';
-import { TYP } from './verkehr.js';
 import { hoehe } from './welt.js';
 import { Wetterbild } from './wetter.js';
 import * as G from './shader.js';
+import { Szene } from './szene.js';
 const REG = 128;
 // ---------- Matrizen (spaltenweise) ----------
 export const mul = (a, b, o = new Float32Array(16)) => { for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3]; return o; };
@@ -26,7 +26,7 @@ const STUFEN = [[1, true], [0.86, true], [0.74, true], [0.74, false], [0.62, fal
 
 export class Sicht {
   constructor(cv, { stufe = 'ipad' } = {}) {
-    this.cv = cv; this.st = { ...(GERAETE[stufe] || GERAETE.ipad) }; this.gut = true; this.wetter = new Wetterbild();
+    this.cv = cv; this.st = { ...(GERAETE[stufe] || GERAETE.ipad) }; this.klasse = stufe; this.gut = true; this.wetter = new Wetterbild();
     const gl = this.gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('kein WebGL2');
     this.skala = 1; this.wahl('auto'); this.reg = new Map(); this.info = { draws: 0, quads: 0 }; this.kam = { x: 16, z: 16, d: 95, yaw: 0.72, pitch: 0.86 }; this.cut = null; this.bild = 0; this.zeit = 0; this.kx = []; this.partikel = []; this.start();
   }
@@ -42,7 +42,7 @@ export class Sicht {
     // Würfel für Instanzen: Ursprung in der Mitte unten
     const w = []; for (let a = 0; a < 3; a++) for (const s of [0, 1]) { const u = (a + 1) % 3, v = (a + 2) % 3, e = [[0, 0], [1, 0], [1, 1], [0, 1]], q = s ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; for (const i of q) { const p = [0, 0, 0], n = [0, 0, 0]; p[a] = s; p[u] = e[i][0]; p[v] = e[i][1]; n[a] = s ? 1 : -1; w.push(p[0] - 0.5, p[1], p[2] - 0.5, ...n); } }
     this.wb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.wb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(w), gl.STATIC_DRAW);
-    this.fest = this.instanz(4096); this.blend = this.instanz(1500); this.statisch = this.instanz(1200); this.luft = this.instanz(700); this.statR = -1;
+    this.startSzene(this.klasse); this.blend = this.instanz(1500); this.luft = this.instanz(700);
     const n = this.st.sch; this.schT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.schT); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, n, n); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.schT, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.SM = new Float32Array(16);
   }
@@ -110,68 +110,6 @@ export class Sicht {
   setCut(Pg) { const gl = this.gl, u = Pg.u, c = this.cut; if (!c) { gl.uniform2f(u.uCutY, 0, -1); return; } const sx = this.dir[0] > 0 ? 1 : -1, sz = this.dir[2] > 0 ? 1 : -1; gl.uniform4f(u.uCut, c.x0, c.z0, c.x0 + 16, c.z0 + 16); gl.uniform4f(u.uCutW, sx > 0 ? c.w[1] : c.w[0], sz > 0 ? c.w[3] : c.w[2], sx, sz); gl.uniform2f(u.uCutY, G0 + c.f * 4, G0 + c.f * 4 + 3); }
   ausgeblendet(x, y, z) { const c = this.cut; if (!c || x < c.x0 || z < c.z0 || x >= c.x0 + 16 || z >= c.z0 + 16) return false; if (y >= G0 + c.f * 4 + 3) return true; const sx = this.dir[0] > 0 ? 1 : -1, sz = this.dir[2] > 0 ? 1 : -1; return y > G0 + c.f * 4 && ((x - (sx > 0 ? c.w[1] : c.w[0])) * sx >= 0 || (z - (sz > 0 ? c.w[3] : c.w[2])) * sz >= 0); }
 
-  // ---------- Bewegliches ----------
-  person(I, x, y, z, d, look, geht, t, Z, o = {}) {
-    const H = (k) => hash(look, k, 21), hemd = FARB[Math.floor(H(1) * FARB.length)], hose = HOSE[Math.floor(H(2) * HOSE.length)], haut = HAUT[Math.floor(H(3) * HAUT.length)], haar = HAAR[Math.floor(H(4) * HAAR.length)], g = 0.92 + H(5) * 0.16, s = Math.sin(d), c = Math.cos(d), sw = geht ? Math.sin(t * 9 + look) * 0.6 : 0, q = (a, b) => [x + a * c + b * s, z - a * s + b * c];
-    if (o.liegt) { this.box(I, x, y + 0.05, z, 0.5, 0.3, 1.7, d, 0, hemd); this.box(I, ...[q(0, 1)[0], y + 0.05, q(0, 1)[1]], 0.36, 0.36, 0.36, d, 0, haut); return; }
-    for (const e of [-1, 1]) { const [a, b] = q(e * 0.14, 0); this.box(I, a, y + 0.72 * g, b, 0.2, -0.72 * g, 0.22, d, sw * e, hose); } this.box(I, x, y + 0.7 * g, z, 0.52, 0.62 * g, 0.3, d, 0, hemd);
-    if (o.fern) { this.box(I, x, y + 1.33 * g, z, 0.36, 0.4, 0.36, d, 0, haut); return; }
-    for (const e of [-1, 1]) { const [a, b] = q(e * 0.35, 0); this.box(I, a, y + 1.3 * g, b, 0.15, -0.58 * g, 0.18, d, e > 0 && o.schirm ? -2.4 : -sw * e, hemd); } this.box(I, x, y + 1.34 * g, z, 0.38, 0.36, 0.38, d, 0, haut); this.box(I, x, y + 1.62 * g, z, 0.42, 0.16, 0.42, d, 0, haar); const [hx, hz] = q(0, -0.12); this.box(I, hx, y + 1.42 * g, hz, 0.42, 0.24, 0.2, d, 0, haar);
-    if (o.schirm) { const [a, b] = q(0.3, 0.15); this.box(I, a, y + 1.3, b, 0.05, 1, 0.05, d, 0, GRAU); this.box(I, a, y + 2.25, b, 1.25, 0.12, 1.25, d, 0, FARB[(look >>> 2) % FARB.length]); this.box(I, a, y + 2.36, b, 0.7, 0.12, 0.7, d, 0, FARB[(look >>> 2) % FARB.length]); }
-  }
-  auto(I, f, t, n) {
-    const T = TYP[f.typ], s = Math.sin(f.d), c = Math.cos(f.d), y = G0, l = T.l, B = (a, h, b, sx, sy, sz, col, e = 1) => this.box(I, f.x + a * c + b * s, y + h, f.z - a * s + b * c, sx, sy, sz, f.d, 0, col, e), w = 1.8, lk = f.typ === 'lkw', fw = f.typ === 'feuer', rw = f.typ === 'rettung', col = lk ? [[0.93, 0.6, 0.16], [0.3, 0.55, 0.85], [0.35, 0.68, 0.42], [0.88, 0.86, 0.8]][f.farbe & 3] : fw ? [0.82, 0.13, 0.1] : rw ? [0.95, 0.95, 0.93] : AUTO[(f.farbe >>> 0) % AUTO.length];
-    for (const a of [-1, 1]) for (const b of [-1, 1]) B(a * 0.82, 0, b * l * 0.31, 0.3, 0.66, 0.68, SCHW);
-    if (lk || fw) { B(0, 0.4, l / 2 - 0.95, w, 1.7, 1.8, col); B(0, 1.2, l / 2 - 0.08, w - 0.2, 0.7, 0.1, GLAS); B(0, 0.4, -0.95, w + 0.1, 0.25, l - 2.1, GRAU); if (fw) { B(0, 0.6, -0.95, w + 0.05, 1.5, l - 2.2, col); B(0, 1.2, -0.95, w + 0.1, 0.22, l - 2.4, WEISS); B(0, 2.15, -0.8, 0.7, 0.2, l - 2, [0.8, 0.82, 0.85]); } else if (f.last && f.last.mat != null) { B(0, 0.65, -0.95, w, 0.5, l - 2.3, col); B(0, 0.9, -0.95, w - 0.3, 0.7, l - 2.7, MAT[[M.beton, M.ziegel, M.stahl, M.holz, M.glas][f.last.mat]].c); } else { B(0, 0.65, -0.95, w + 0.08, 1.9, l - 2.3, f.last ? WEISS : [0.82, 0.83, 0.85]); if (f.last) B(0, 1.2, -0.95, w + 0.14, 0.5, l - 3.4, MAT[M.ware].c); } }
-    else if (rw) { B(0, 0.35, 0, w, 0.9, l, col); B(0, 1.25, -0.5, w, 0.9, l - 1.2, col); B(0, 1.25, l / 2 - 0.95, w - 0.15, 0.7, 0.8, GLAS); B(0, 0.95, 0, w + 0.05, 0.25, l - 0.2, [0.85, 0.15, 0.12]); }
-    else { const k = (f.farbe >>> 3) % 3; B(0, 0.32, 0, w, 0.62, l, col); B(0, 0.94, k === 1 ? -0.5 : -0.2, w - 0.2, 0.6, k === 1 ? l * 0.62 : l * 0.46, GLAS); B(0, 1.5, k === 1 ? -0.5 : -0.2, w - 0.25, 0.1, k === 1 ? l * 0.58 : l * 0.4, col); }
-    const an = t * 3 % 1 < 0.5, v = lk || fw ? 0.75 : 0.62; for (const a of [-1, 1]) { B(a * 0.62, v, l / 2 + 0.02, 0.36, 0.2, 0.08, [1, 0.96, 0.8], n > 0.3 ? 2 : 1.2); B(a * 0.62, v, -l / 2 - 0.02, 0.36, 0.2, 0.08, f.brems ? [1, 0.12, 0.08] : [0.5, 0.05, 0.05], f.brems ? 2 : 1 + n * 0.5); if (an && (f.warn || f.blink === (a < 0 ? 1 : -1))) { for (const e of [1, -1]) B(a * 0.86, v, e * (l / 2 - 0.05), 0.16, 0.2, 0.2, [1, 0.6, 0.05], 2); } }
-    if (f.sirene) { const q = t * 5 % 1 < 0.5; for (const a of [-1, 1]) B(a * 0.45, lk || fw ? 2.35 : 2.15, l / 2 - 1.1, 0.5, 0.28, 0.4, [0.15, 0.4, 1], (a > 0) === q ? 2 : 1); }
-    if (n > 0.3 && f.v > -1) { const A = 0.5 * n; this.box(this.blend, f.x + s * (l / 2 + 3.4), y + 0.06, f.z + c * (l / 2 + 3.4), 2.3, 0.02, 6.4, f.d, 0, [1, 0.92, 0.66], 1 + A); }
-  }
-  kran(I, b, s, t) {   // Baukran: dreht sich nur, wenn wirklich gebaut wird
-    const h = G0 + ARTEN[b.art].st * 4 + 9, x = s.x0 + 14.5, z = s.z0 + (s.pz ? 1.5 : 14.5), G = [0.95, 0.72, 0.12], w = b.kran = (b.kran || 0) + (b.pause ? 0 : 0.006), n = Math.sin(w) * 0.9 + (s.pz ? 0.75 : 2.4) + Math.PI, sx = Math.sin(n), sz = Math.cos(n);
-    this.box(I, x, G0, z, 1, h - G0, 1, 0, 0, G); for (let y = G0 + 1; y < h; y += 2) this.box(I, x, y, z, 1.08, 0.25, 1.08, 0, 0, [0.6, 0.42, 0.06]); this.box(I, x + sx * 5, h, z + sz * 5, 0.7, 0.7, 15, n, 0, G); this.box(I, x - sx * 3.4, h - 0.9, z - sz * 3.4, 1.4, 1.5, 1.6, n, 0, GRAU); this.box(I, x, h + 0.6, z, 0.8, 1.6, 0.8, n, 0, G);
-    const k = 7 + Math.sin(w * 1.7) * 3.5, tief = 4 + Math.sin(w * 2.6) * 3; this.box(I, x + sx * k, h - tief, z + sz * k, 0.08, tief, 0.08, 0, 0, SCHW); this.box(I, x + sx * k, h - tief - 0.7, z + sz * k, 1.6, 0.7, 0.8, n, 0, MAT[b.ph === 5 ? M.ziegel : b.ph === 6 ? M.holz : M.stahl].c);
-  }
-  fest_(r) {   // Laternen und Ampelmasten: ändern sich nur mit der Stadtgröße
-    const I = this.statisch; if (this.statR === r) return; this.statR = r; if (I.max < (2 * r + 1) ** 2 * 12) { this.statisch = this.instanz((2 * r + 1) ** 2 * 12); } const J = this.statisch; J.n = 0;
-    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const [x, z, dx, dz] of [[16, -1.8, 0, -1], [16, 33.8, 0, 1], [-1.8, 16, -1, 0], [33.8, 16, 1, 0]]) { const X = i * P + x, Z = j * P + z; this.box(J, X, G0, Z, 0.24, 5.4, 0.24, 0, 0, [0.2, 0.23, 0.28]); this.box(J, X + dx * 0.7, G0 + 5.2, Z + dz * 0.7, dx ? 1.7 : 0.3, 0.2, dz ? 1.7 : 0.3, 0, 0, [0.2, 0.23, 0.28]); this.box(J, X + dx * 1.2, G0 + 5.02, Z + dz * 1.2, dx ? 0.8 : 0.4, 0.18, dz ? 0.8 : 0.4, 0, 0, [1, 0.88, 0.6], 1.9); }
-    const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, J.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, J.d.subarray(0, J.n * 12));
-  }
-  sammle(Z, welt, koerper, ui) {
-    const I = this.fest, B = this.blend, k = this.kam, S = Z.S, t = this.zeit, n = this.L.n, r = S.r, weit = Math.min(230, 60 + k.d * 1.1), nah = 26 + k.d * 0.5; I.n = 0; B.n = 0; this.fest_(r);
-    const da = (x, z, w) => { const dx = x - k.x, dz = z - k.z; return dx * dx + dz * dz < w * w; };
-    for (const f of S.fz) if (da(f.x, f.z, weit)) this.auto(I, f, t, n);
-    // Personen draußen, dazu die im angeschauten Stockwerk
-    const N = S.npc, cut = this.cut; let zahl = 0; this.leuteBild = []; for (let i = 0; i < N.n && zahl < this.st.fig; i++) { if (!N.an[i]) continue; if (N.wo[i] === 0) { if (!da(N.x[i], N.z[i], weit)) continue; const g = N.pf[i] && (N.pi[i] + 1) * 3 < N.pf[i].length; this.person(I, N.x[i], G0, N.z[i], N.d[i], N.look[i], g, t, Z, { schirm: S.wx.regen > 0.25 && hash(N.look[i], 9) < 0.8, fern: !da(N.x[i], N.z[i], nah) }); this.leuteBild.push([i, N.x[i], G0 + 1, N.z[i]]); zahl++; }
-      else if (cut && N.haus[i] === cut.id && N.wo[i] !== 4) { const q = this.innen(Z, i, cut); if (!q || q[3] !== cut.f) continue; this.person(I, q[0], q[1], q[2], q[4], N.look[i], q[5], t, Z, { liegt: N.wo[i] === 5 || (N.st[i] === 7 && N.wo[i] === 1) }); this.leuteBild.push([i, q[0], q[1] + 1, q[2]]); zahl++; } }
-    this.bildLeute = zahl;
-    for (const key in S.haeuser) {
-      const b = S.haeuser[key], s = slotVon(key), mx = s.x0 + 8, mz = s.z0 + 8; if (!da(mx, mz, weit + 20)) continue; const vz = s.pz ? s.z0 + 15.4 : s.z0 + 0.6;
-      if (b.ph >= 3 && b.ph < 7 && ARTEN[b.art].st) this.kran(I, b, s, t);
-      if (b.ph === 2) { const a = Math.sin(t * 0.8) * 0.7; this.box(I, s.x0 + 12.5, G0, vz + (s.pz ? -2 : 2), 1.8, 0.6, 2.6, 0, 0, SCHW); this.box(I, s.x0 + 12.5, G0 + 0.6, vz + (s.pz ? -2 : 2), 1.7, 1.2, 1.8, b.pause ? 0 : a, 0, [0.95, 0.7, 0.1]); this.box(I, s.x0 + 11, G0 + 1, vz + (s.pz ? -3.2 : 3.2), 0.4, 0.4, 3.2, b.pause ? 0.6 : a + 0.6, 0.35, [0.95, 0.7, 0.1]); }
-      if (b.ph > 0 && b.ph < 8 && !b.pause) for (let i = 0; i < 3; i++) { const u = t * 0.35 + i * 2.1 + b.id, a = 2 + 11 * Math.abs((u * 0.3 + i * 0.37) % 2 - 1); this.person(I, s.x0 + a, G0 + (b.ph > 3 ? 0 : 0), i < 2 ? vz + (s.pz ? -1 : 1) : s.z0 + 14, i & 1 ? 1.57 : -1.57, 4000 + i + b.id * 7, true, t * 0.7, Z); this.box(I, s.x0 + a, G0 + 1.66, i < 2 ? vz + (s.pz ? -1 : 1) : s.z0 + 14, 0.5, 0.2, 0.5, 0, 0, [1, 0.82, 0.1]); }
-      if (b.ph === 8 && (b.verkauf || (b.besitz === 'du' && ARTEN[b.art].wohn && !b.miete))) { const c = b.verkauf ? [0.16, 0.68, 0.36] : [0.18, 0.46, 0.92]; this.box(I, s.x0 + 3.2, G0, vz, 0.18, 2.6, 0.18, 0, 0, [0.35, 0.25, 0.16]); this.box(I, s.x0 + 3.2, G0 + 1.5, vz, 2.6, 1.3, 0.24, 0, 0, c, 1.25); this.box(I, s.x0 + 3.2, G0 + 1.9, vz, 1.8, 0.2, 0.3, 0, 0, WEISS); this.box(I, s.x0 + 3.2, G0 + 2.3, vz, 1.8, 0.2, 0.3, 0, 0, WEISS); }
-      if (b.feuer > 0) { const h = ARTEN[b.art].st * 4 + 2, m = Math.floor(24 + b.feuer * 60); for (let i = 0; i < m; i++) { const u = hash(i, b.id), v = (t * (0.5 + u * 0.5) + u * 9) % 1, x = s.x0 + 1.5 + hash(i, b.id, 2) * 13, z = s.z0 + 1.5 + hash(i, b.id, 3) * 13, g = (1 - v) * (0.9 + u * 1.3); this.box(I, x, G0 + hash(i, b.id, 4) * h + v * 3, z, g, g, g, u * 6, 0, v < 0.4 ? [1, 0.8, 0.25] : [1, 0.42, 0.08], 2); } for (let i = 0; i < 14; i++) { const v = (t * 0.16 + i / 14) % 1, g = 1 + v * 4; this.box(B, s.x0 + 8 + Math.sin(i * 2 + t * 0.5) * 2 + v * 7, G0 + h + v * 24, s.z0 + 8 + Math.cos(i * 3) * 2, g, g, g, i, 0, [0.16, 0.15, 0.16], 0.55 * (1 - v)); } }
-      if ((b.art === 'fabrik' || b.art === 'werk') && b.ph === 8 && b.dienst) { const X = s.x0 + 2, zz = s.pz ? s.z0 + 3 : s.z0 + 12; for (const x of [X + 1, X + 4]) for (let i = 0; i < 5; i++) { const v = (t * 0.13 + i / 5 + x) % 1, g = 0.9 + v * 2.4; this.box(B, x + v * 6, G0 + 17 + v * 12, zz, g, g, g, i, 0, n > 0.5 ? [0.3, 0.31, 0.36] : [0.86, 0.87, 0.9], 0.4 * (1 - v)); } }
-    }
-    for (const f of S.fz) if (f.loescht) { const b = S.haeuser[f.ziel]; if (!b) continue; const s = slotVon(b.key); for (let i = 0; i < 22; i++) { const v = (t * 1.5 + i / 22) % 1, x = f.x + (s.x0 + 8 - f.x) * v, z = f.z + (s.z0 + 8 - f.z) * v; this.box(B, x, G0 + 2.4 + Math.sin(v * Math.PI) * 6 + v * 3, z, 0.35, 0.35, 0.35, i, 0, [0.7, 0.88, 1], 0.7); } }
-    if (cut) { const b = Z.haus(cut.id); if (b && b.lift) { const s = slotVon(b.key), x = s.x0 + 11, z = s.pz ? s.z0 + 4 : s.z0 + 12; if (Math.abs(b.lift.h - cut.f) < 0.9) this.box(I, x, G0 + b.lift.h * 4 - 0.1, z, 1.7, 0.16, 1.7, 0, 0, [0.95, 0.8, 0.35], 1.4); } }
-    // Ampeln in der Nähe
-    const ai = Math.round((k.x - 38) / P), aj = Math.round((k.z - 38) / P), w = Math.ceil(Math.min(weit, 130) / P); for (let i = Math.max(-r - 1, ai - w); i <= Math.min(r, ai + w); i++) for (let j = Math.max(-r - 1, aj - w); j <= Math.min(r, aj + w); j++) { const kn = knoten(i, j), x = kX(kn, r), z = kZ(kn), nb = nachbarn(kn, r); for (let d = 0; d < 4; d++) { const dx = [1, 0, -1, 0][d], dz = [0, 1, 0, -1][d]; if (!nb.some((q) => Math.sign(Math.round(kX(q, r) - x)) === -dx && Math.sign(Math.round(kZ(q) - z)) === -dz)) continue; const px = x - dx * 6.6 - dz * 4.4, pz = z - dz * 6.6 + dx * 4.4, a = ampel(kn, S.t, d); this.box(I, px, G0, pz, 0.2, 3.4, 0.2, 0, 0, SCHW); this.box(I, px, G0 + 3, pz, 0.5, 1.4, 0.5, 0, 0, SCHW); const Y = [4, 3.55, 3.1][a], c = [[1, 0.15, 0.1], [1, 0.75, 0.1], [0.2, 1, 0.4]][a]; this.box(I, px - dx * 0.24, G0 + Y, pz - dz * 0.24, 0.34, 0.34, 0.34, 0, 0, c, 2); if (d === 0) this.box(I, px, G0 + 2.2, pz, 0.44, 0.5, 0.44, 0, 0, fussGruen(kn, S.t) ? [0.2, 1, 0.4] : [0.9, 0.15, 0.1], 2); } }
-    for (let i = 0; i < koerper.n; i++) { const g = koerper.g[i]; this.box(I, koerper.x[i], koerper.y[i], koerper.z[i], g, g, g, i, 0, (MAT[koerper.m[i]] || MAT[M.beton]).c); }
-    if (ui.wahl) { const s = slotVon(ui.wahl), c = ui.farbe || [1, 0.85, 0.25], a = 0.5 + 0.2 * Math.sin(t * 4); for (const [x, z, sx, sz] of [[8, 0, 16.4, 0.4], [8, 16, 16.4, 0.4], [0, 8, 0.4, 16.4], [16, 8, 0.4, 16.4]]) this.box(B, s.x0 + x, G0 + 0.05, s.z0 + z, sx, 0.5, sz, 0, 0, c, a + 0.2); if (ui.flaeche) this.box(B, s.x0 + 8, G0 + 0.05, s.z0 + 8, 16, 0.1, 16, 0, 0, c, 0.3); }
-    if (ui.frei) for (const key of ui.frei) { const s = slotVon(key); if (da(s.x0 + 8, s.z0 + 8, weit)) this.box(B, s.x0 + 8, G0 + 0.05, s.z0 + 8, 15, 0.12, 15, 0, 0, [0.35, 1, 0.5], 0.26 + 0.08 * Math.sin(t * 3)); }
-    const gl = this.gl; for (const Q of [I, B]) if (Q.n) { gl.bindBuffer(gl.ARRAY_BUFFER, Q.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, Q.d.subarray(0, Q.n * 12)); }
-  }
-  innen(Z, i, cut) {   // Standort einer Person im Haus: [x, y, z, Stock, Drehung, geht]
-    const N = Z.S.npc, b = Z.haus(cut.id), s = slotVon(b.key); if (!b) return null; const zf = (v) => (s.pz ? s.z0 + 16 - v : s.z0 + v), l = N.look[i];
-    if (N.wo[i] === 3) { const e = b.lift.drin.findIndex((q) => q[0] === i); return [s.x0 + 10.7 + (e & 1) * 0.6, G0 + b.lift.h * 4 + 0.06, zf(11.7 + (e >> 1) * 0.6), Math.round(b.lift.h), Math.PI, false]; }
-    if (N.wo[i] === 2) { const e = b.lift.warte.findIndex((q) => q[0] === i), f = Math.round(N.fl[i]); return [s.x0 + 10.6 + (e % 3) * 0.7, G0 + f * 4, zf(9.2 - Math.floor(e / 3) * 0.8), f, s.pz ? Math.PI : 0, false]; }
-    const t = this.zeit * 0.12 + l, f = Math.round(N.fl[i]), a = Math.floor(t), u = Math.min(1, (t - a) * 6), p = (k, q) => 3.5 + hash(l, k, q) * (q ? 5 : 7), x = p(a, 0) + (p(a + 1, 0) - p(a, 0)) * u, z = p(a, 1) + (p(a + 1, 1) - p(a, 1)) * u; return [s.x0 + x, G0 + f * 4, zf(z), f, Math.atan2(p(a + 1, 0) - p(a, 0), (p(a + 1, 1) - p(a, 1)) * (s.pz ? -1 : 1)), u < 1 && N.st[i] !== 7];
-  }
-  // ---------- Was der Wind bewegt: Gras, Fahnen, Vögel, Blitze ----------
   wiese(Z, welt) {   // Halme nur nahe der Kamera; neu verteilt, wenn sie sich weit genug bewegt hat oder sich die Stadt geändert haben kann
     const H = this.halme, k = this.kam, R = H.r = Math.min(46, 20 + k.d * 0.42); if (!this.gut || k.d > 95 || this.cut) { H.n = 0; H.x = 1e9; return; }
     if (Math.hypot(k.x - H.x, k.z - H.z) < 5 && this.zeit - H.t < 2.5) return; H.x = k.x; H.z = k.z; H.t = this.zeit; H.n = 0; const max = this.st.gras, dicht = Math.min(0.9, max / (R * R * 3.14) * 1.5), a = von(Z.S.r), b = bis(Z.S.r);
@@ -233,8 +171,9 @@ export class Sicht {
   }
   ende() { const e = this.gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }
 }
+Object.assign(Sicht.prototype, Szene);   // Figuren, Fahrzeuge, Möbel und alles je Bild: szene.js, figuren.js, ausstattung.js
 const c3 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const FARB = ['#d8433b', '#2f6fc4', '#34a05b', '#f0b429', '#8a55c9', '#ef7d2a', '#f4f1ea', '#2b2f3a', '#4fb3c9', '#e87fa5'].map(c3), HOSE = ['#2b3a5c', '#3a3a40', '#6b5b45', '#26262b', '#506a86'].map(c3), HAUT = ['#f5d1b3', '#dba982', '#a97550', '#734b30'].map(c3), HAAR = ['#3b2618', '#17130f', '#a8743a', '#6b6b70', '#8c3b20', '#e0c070'].map(c3), AUTO = ['#d8433b', '#2f6fc4', '#f4f4f2', '#2b2f3a', '#f0b429', '#34a05b', '#9aa3ad', '#7a3fa8', '#ef7d2a'].map(c3), SCHW = c3('#22252c'), GRAU = c3('#6d7683'), WEISS = c3('#f4f4f2'), GLAS = c3('#31465c');
+const SCHW = c3('#22252c'), GRAU = c3('#6d7683'), WEISS = c3('#f4f4f2');
 const FAHNEN = { schule: [c3('#2f62c4'), WEISS], feuer: [c3('#d8362f'), WEISS], klinik: [WEISS, c3('#d8362f')], buero: [c3('#34a05b'), c3('#f0b429')] };
 function inverse(m) { const o = new Float32Array(16), a = Array.from(m), b = []; b[0] = a[0] * a[5] - a[1] * a[4]; b[1] = a[0] * a[6] - a[2] * a[4]; b[2] = a[0] * a[7] - a[3] * a[4]; b[3] = a[1] * a[6] - a[2] * a[5]; b[4] = a[1] * a[7] - a[3] * a[5]; b[5] = a[2] * a[7] - a[3] * a[6]; b[6] = a[8] * a[13] - a[9] * a[12]; b[7] = a[8] * a[14] - a[10] * a[12]; b[8] = a[8] * a[15] - a[11] * a[12]; b[9] = a[9] * a[14] - a[10] * a[13]; b[10] = a[9] * a[15] - a[11] * a[13]; b[11] = a[10] * a[15] - a[11] * a[14]; const d = 1 / (b[0] * b[11] - b[1] * b[10] + b[2] * b[9] + b[3] * b[8] - b[4] * b[7] + b[5] * b[6]);
   o[0] = (a[5] * b[11] - a[6] * b[10] + a[7] * b[9]) * d; o[1] = (a[2] * b[10] - a[1] * b[11] - a[3] * b[9]) * d; o[2] = (a[13] * b[5] - a[14] * b[4] + a[15] * b[3]) * d; o[3] = (a[10] * b[4] - a[9] * b[5] - a[11] * b[3]) * d; o[4] = (a[6] * b[8] - a[4] * b[11] - a[7] * b[7]) * d; o[5] = (a[0] * b[11] - a[2] * b[8] + a[3] * b[7]) * d; o[6] = (a[14] * b[2] - a[12] * b[5] - a[15] * b[1]) * d; o[7] = (a[8] * b[5] - a[10] * b[2] + a[11] * b[1]) * d; o[8] = (a[4] * b[10] - a[5] * b[8] + a[7] * b[6]) * d; o[9] = (a[1] * b[8] - a[0] * b[10] - a[3] * b[6]) * d; o[10] = (a[12] * b[4] - a[13] * b[2] + a[15] * b[0]) * d; o[11] = (a[9] * b[2] - a[8] * b[4] - a[11] * b[0]) * d; o[12] = (a[5] * b[7] - a[4] * b[9] - a[6] * b[6]) * d; o[13] = (a[0] * b[9] - a[1] * b[7] + a[2] * b[6]) * d; o[14] = (a[13] * b[1] - a[12] * b[3] - a[14] * b[0]) * d; o[15] = (a[8] * b[3] - a[9] * b[1] + a[10] * b[0]) * d; return o; }
