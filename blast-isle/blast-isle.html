@@ -79,10 +79,10 @@ const BOMBS=[],ORDER=[0,4,6,7,8,10,9];
 BOMBS[0]={n:'Bombe',pow:[6,11,16,22,30,40],cd:1,cost:0};
 BOMBS[4]={n:'Streubombe',cap:4,pow:[12,14,16,18,21,24],cd:1.2,cost:1500};
 BOMBS[6]={n:'Flummi-Bombe',cap:3,pow:[40,44,48,53,58,64],cd:1.2,cost:3000};
-BOMBS[7]={n:'Säurebombe',cap:3,pow:[75,82,90,98,108,118],cd:1.4,cost:6000};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[7]={n:'Säurebombe',cap:3,pow:[90,100,110,122,136,150],cd:1.4,cost:6000};   // kleine Explosion, der Rest kommt von der Säure
 BOMBS[8]={n:'Weihnachtsbombe',cap:2,pow:[320,345,370,395,420,450],cd:2.6,cost:12500};   // Stärke eines einzelnen Geschenks (mehr Geschenke: je GIFTM davon)
 BOMBS[10]={n:'Feuerwerk',cap:2,pow:[360,385,410,435,460,485],cd:3,cost:20000};   // Stärke der Box; die Funken jeder Rakete kommen dazu
-BOMBS[9]={n:'Komet',cap:1,pow:[900,960,1020,1080,1150,1220],cd:3/Math.pow(.9,5),cost:30000};   // kein Vorrat, voll genau 3 s Ladezeit; bis zu 4 Brocken
+BOMBS[9]={n:'Komet',cap:1,pow:[810,864,918,972,1035,1098],cd:3/Math.pow(.9,5),cost:30000};   // kein Vorrat, voll genau 3 s Ladezeit; bis zu 4 Brocken
 const ISLES=[{n:'Weihnachten',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const MININ=[8,10,12];   // Blöcke je Teilbombe der Streubombe (wächst mit „Explosionsgröße“ mit)
@@ -556,13 +556,8 @@ function santa(x,y,z,gold){
 function present(q,y,sled){
   const gold=sled.gold;
   const o=new THREE.Group(),[c,stripe]=q.look;
-  part(o,0,-.07,0,.72,.54,.72,c);part(o,0,.25,0,.84,.17,.84,c);                     // Kiste und überstehender Deckel
-  part(o,0,-.07,0,.75,.55,.15,stripe);part(o,0,-.07,0,.15,.55,.75,stripe);          // Kreuzband
-  part(o,0,.26,0,.87,.18,.15,stripe);part(o,0,.26,0,.15,.18,.87,stripe);
-  for(const k of[-1,1]){part(o,k*.17,.43,0,.22,.1,.18,stripe);part(o,k*.27,.5,0,.1,.14,.18,stripe);part(o,k*.14,.53,0,.16,.08,.18,stripe);part(o,k*.13,.36,.3,.09,.04,.34,stripe)}
-  part(o,0,.43,0,.14,.16,.2,stripe);
-  part(o,.24,.02,.39,.2,.22,.03,0xffffff);part(o,.24,.07,.41,.05,.05,.02,0xd92b2b);  // Anhänger
-  for(const [x,z] of[[-.22,-.22],[.23,.2],[-.2,.24]])part(o,x,.345,z,.07,.03,.07,0xffffff);   // Schnee auf dem Deckel
+  part(o,0,0,0,.75,.65,.75,c);part(o,0,0,0,.79,.69,.17,stripe);part(o,0,0,0,.17,.69,.79,stripe);
+  part(o,-.14,.43,0,.22,.18,.16,stripe);part(o,.14,.43,0,.22,.18,.16,stripe);
   o.position.set(q.x,y,q.z);o.scale.setScalar(1.35);scene.add(o);
   sled.air++;live.push({o,type:'gift',r:power(8),idx:8,gold,sled,v:new THREE.Vector3(),left:0});
 }
@@ -616,12 +611,12 @@ let works=[];
 function workClear(){for(const w of works){scene.remove(w.g);for(const r of w.rockets)scene.remove(r.o);for(const q of w.parts)scene.remove(q.o)}works=[]}
 function crate(gold){
   const g=new THREE.Group(),body=gold?0xffc61a:0xc0392b,edge=gold?0xd99500:0x8a5a32,band=gold?0xffe57a:0xffd21f;
-  part(g,0,0,0,1.9,1.2,1.9,body);
-  for(const x of[-.94,.94])for(const z of[-.94,.94])part(g,x,0,z,.22,1.32,.22,edge);
-  for(const y of[-.62,.62])for(const k of[-.95,.95]){part(g,0,y,k,1.9,.14,.14,edge);part(g,k,y,0,.14,.14,1.9,edge)}
-  for(const k of[-.97,.97]){part(g,0,0,k,1.66,.34,.04,band);part(g,k,0,0,.04,.34,1.66,band)}
-  part(g,0,0,1,.4,.4,.04,gold?0xfff0a8:0xffffff,true);
-  [[-.5,.3,0x2f8bff],[0,-.35,0x35d45a],[.5,.2,0xb455ff]].forEach(([x,z,c])=>{part(g,x,.82,z,.2,.42,.2,gold?0xffd84a:c);part(g,x,1.07,z,.27,.1,.27,gold?0xffd84a:c);part(g,x,1.17,z,.14,.1,.14,gold?0xffd84a:c);part(g,x,1.26,z,.07,.07,.07,0xffffff,true);part(g,x,.81,z,.22,.09,.22,0xffffff)});
+  part(g,0,0,0,.92,.9,.92,body);
+  for(const x of[-.45,.45])for(const z of[-.45,.45])part(g,x,0,z,.13,1.04,.13,edge);
+  for(const y of[-.47,.47])for(const k of[-.46,.46]){part(g,0,y,k,.92,.09,.09,edge);part(g,k,y,0,.09,.09,.92,edge)}
+  for(const k of[-.47,.47]){part(g,0,0,k,.8,.24,.03,band);part(g,k,0,0,.03,.24,.8,band)}
+  part(g,0,0,.49,.22,.22,.03,gold?0xfff0a8:0xffffff,true);
+  [[-.24,.15,0x2f8bff],[0,-.18,0x35d45a],[.24,.1,0xb455ff]].forEach(([x,z,c])=>{part(g,x,.6,z,.1,.24,.1,gold?0xffd84a:c);part(g,x,.74,z,.14,.06,.14,gold?0xffd84a:c);part(g,x,.8,z,.07,.06,.07,gold?0xffd84a:c);part(g,x,.85,z,.04,.04,.04,0xffffff,true);part(g,x,.6,z,.11,.05,.11,0xffffff)});
   scene.add(g);return g;
 }
 function rocket(c,gold){
@@ -633,7 +628,7 @@ function rocket(c,gold){
   part(g,0,1.2,0,.46,.2,.46,cap);part(g,0,1.39,0,.3,.2,.3,cap);part(g,0,1.56,0,.16,.16,.16,cap);part(g,0,1.69,0,.08,.1,.08,0xffffff,true);
   part(g,.27,-.15,0,.09,1.1,.09,0x9a6b3f);part(g,.24,.3,0,.14,.1,.16,dark);
   part(g,0,-.28,0,.07,.18,.07,0x26333f);part(g,0,-.4,0,.12,.1,.12,0xffa21f,true);
-  g.scale.setScalar(.75);scene.add(g);return g;
+  g.scale.setScalar(.55);scene.add(g);return g;
 }
 function firework(x,z,gold){
   const g=crate(gold);g.position.set(x,H/2+8,z);
@@ -650,16 +645,16 @@ function workStep(dt){
     const p=w.g.position;w.t+=dt;
     if(w.phase!='done'){   // die Kiste liegt immer auf dem Boden (oder fällt dorthin), auch wenn ihr etwas den Boden wegsprengt
       const top=ground(w.x,w.z,p.y);
-      if(top==null||p.y>top+.66){w.vy-=28*dt;p.y+=w.vy*dt;const t=ground(w.x,w.z,p.y-w.vy*dt);if(t!=null&&p.y<=t+.66){p.y=t+.66;w.vy=0}}
+      if(top==null||p.y>top+.52){w.vy-=28*dt;p.y+=w.vy*dt;const t=ground(w.x,w.z,p.y-w.vy*dt);if(t!=null&&p.y<=t+.52){p.y=t+.52;w.vy=0}}
       if(p.y<-H){scene.remove(w.g);for(const r of w.rockets)scene.remove(r.o);for(const q of w.parts)scene.remove(q.o);return false}
     }
     if(w.phase=='fall'){
-      if(w.vy==0&&ground(w.x,w.z,p.y)!=null&&p.y<=ground(w.x,w.z,p.y)+.67){
+      if(w.vy==0&&ground(w.x,w.z,p.y)!=null&&p.y<=ground(w.x,w.z,p.y)+.53){
         const n=1+U(10).rak,hx=Math.sin(yaw),hz=Math.cos(yaw),
           spots=[[[0,0]],[[-1,0],[1,0]],[[0,1],[-.85,-.55],[.85,-.55]]][n-1],far=n>1?2.5:0,first=rnd(5),   // [rechts, vorn] aus Sicht der Kamera
           clamp=v=>Math.max(-half,Math.min(half,v));
-        spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),dx=r*hz+f*hx,dz=-r*hx+f*hz,x0=w.x+dx*.6,z0=w.z+dz*.6;o.position.set(x0,p.y+.9,z0);o.visible=false;
-          w.rockets.push({o,c,x0,z0,x1:clamp(w.x+dx*far),z1:clamp(w.z+dz*far),y0:p.y+.9,wait:.3+i*.12,up:0})});
+        spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),dx=r*hz+f*hx,dz=-r*hx+f*hz,x0=w.x+dx*.6,z0=w.z+dz*.6;o.position.set(x0,p.y+.7,z0);o.visible=false;
+          w.rockets.push({o,c,x0,z0,x1:clamp(w.x+dx*far),z1:clamp(w.z+dz*far),y0:p.y+.7,wait:.3+i*.12,up:0})});
         w.phase='launch';w.t=0;bump(10,'extra',n);
       }
     }else if(w.phase=='launch'){
@@ -691,7 +686,7 @@ function workStep(dt){
       }
       if(w.t>.4&&(w.parts.every(q=>q.rest)&&w.t>1||w.t>3)){
         w.phase='done';
-        const c=new THREE.Vector3(w.x,p.y-.66+.35,w.z);
+        const c=new THREE.Vector3(w.x,p.y-.52+.35,w.z);
         explode(c,power(10),w.gold,10);
         for(const q of w.parts){const o=q.o.position;explode(o,q.n,w.gold,10,0,'spark');for(let i=0;i<4;i++)spark(o.x,o.y+.2,o.z,q.c,.4,7,.6,true);scene.remove(q.o)}
         scene.remove(w.g);return false;
@@ -748,8 +743,8 @@ function icon(k,paint){
 function pic(i,gold){
   return icon(i+(gold?'g':''),R=>{
     const c=gold?(i==7?'#f0a000':'#ffc61a'):'#17171b',f=gold?'#e02a2a':'#c9a26b';
-    if(i==10){const k=gold?'#ffc61a':'#c0392b',e=gold?'#d99500':'#8a5a32',b=gold?'#ffe57a':'#ffd21f';R(1,6,12,7,k);R(1,6,1,7,e);R(12,6,1,7,e);R(1,6,12,1,e);R(1,12,12,1,e);R(2,8,10,3,b);R(6,8,2,3,'#fff');
-      [[3,3,gold?'#ffc61a':'#2f8bff'],[6,2,gold?'#ffc61a':'#35d45a'],[9,3,gold?'#ffc61a':'#b455ff']].forEach(([x,y,c])=>{R(x,y+1,2,5-y,c);R(x,4,2,1,'#fff');R(x,y,2,1,gold?'#fff':'#26333f')});return}
+    if(i==10){const k=gold?'#ffc61a':'#c0392b',e=gold?'#d99500':'#8a5a32',b=gold?'#ffe57a':'#ffd21f';R(3,6,8,7,k);R(3,6,1,7,e);R(10,6,1,7,e);R(3,6,8,1,e);R(3,12,8,1,e);R(4,8,6,3,b);R(6,8,2,3,'#fff');
+      [[4,4,gold?'#ffc61a':'#2f8bff'],[6,3,gold?'#ffc61a':'#35d45a'],[8,4,gold?'#ffc61a':'#b455ff']].forEach(([x,y,c])=>{R(x,y+1,2,5-y,c);R(x,4,2,1,'#fff');R(x,y,2,1,gold?'#fff':'#26333f')});return}
     if(i==8){const k=gold?'#ffc61a':'#d92b2b',t=gold?'#d7dde3':'#2aa84a';R(2,6,9,7,k);R(6,6,1,7,t);R(2,9,9,1,t);R(4,4,2,2,t);R(7,4,2,2,t);return}
     if(i==9){   // Komet: rissiger Brocken unten links, Schweif nach oben rechts
       const a=gold?'#ffc61a':'#7a6a5e',d=gold?'#d99500':'#4e423a',l=gold?'#ffe57a':'#a39184',k=gold?'#ff4a12':'#1d1714',h=gold?'#fff0a8':'#ffd21f',o=gold?'#ffc61a':'#ff7a00';
