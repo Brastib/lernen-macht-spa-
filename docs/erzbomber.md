@@ -232,7 +232,7 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 
 **Passendes Verhalten** (`js/erzverhalten.js`): `geste()` wählt nach Regeln mit Grund (Kälte, Wartezeit, Müdigkeit, Musik, Knall, Arbeit), jede Geste hat eine Pause je Person, sonst steht die Figur ruhig. `warte()` beim Warten jede Runde aufrufen, `fertig()` beendet, `pflege()` räumt vergessene Gesten auf. `sitzen()` = feste Gewohnheit je Person. `sprich()`/`hoer()` geben beim Reden Haltung für Sprecher und Zuhörer. `p.warum` nennt den Grund. Neue Haltungen: Winkel in `drawPerson`, Handpunkte in `HAENDE`. Neue Regel statt `pick([...])` für Haltungen verwenden.
 
-## 6.20 Schnee und Schatten
+## 6.21 Schnee und Schatten
 - Zwei Schattenkarten: `SH` (Welt, nur bei Sonnenwechsel neu) und `SD` (`dynPass`, jedes Bild: Leute, Tiere, Autos, Bomben, Wichtel). `shadowAt` multipliziert beide. `flatDraw` und die Platte `under` gibt es nicht mehr, unter Autos liegt `kontakt()`.
 - Spurkarte (`erzwinter.js`): 0–115 festgetretener Schnee, 116–243 freier Boden, 244–255 Salz. `winter.am(x, z)` liest sie, daran hängt das Ausrutschen (`rutschSim`).
 - `go()` in `erzbetrieb.js` bricht ab, wenn der Platz besetzt ist (vorher endloses Kreisen).

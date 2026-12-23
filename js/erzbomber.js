@@ -190,7 +190,7 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
-  { id: 'schnee-620', ver: '6.20', title: 'SCHNEE UND SCHATTEN', sub: 'Viele Fehler behoben, Schneemänner und glatte Wege', hero: { ic: 'gem', tag: 'Neu', d: 'Kinder rollen Schneekugeln, stapeln sie und setzen dem Schneemann den Hut auf. Auf glatten Wegen kann jemand ausrutschen. Wo Salz liegt, passiert das fast nie.' },
+  { id: 'schnee-621', ver: '6.21', title: 'SCHNEE UND SCHATTEN', sub: 'Viele Fehler behoben, Schneemänner und glatte Wege', hero: { ic: 'gem', tag: 'Neu', d: 'Kinder rollen Schneekugeln, stapeln sie und setzen dem Schneemann den Hut auf. Auf glatten Wegen kann jemand ausrutschen. Wo Salz liegt, passiert das fast nie.' },
     items: [
       { ic: 'ok', n: 'Echte Schatten', d: 'Leute, Tiere und Autos werfen jetzt Schatten, die sich richtig über Bordsteine, Stufen und Mauern legen. Die schwarzen Platten unter den Autos sind weg.' },
       { ic: 'pick', n: 'Winterdienst', d: 'Gestreut wird mit einem richtigen Streuwagen. Das Salz bleibt etwa zehn Minuten sichtbar liegen. Die Schaufel ruht beim Gehen auf der Schulter.' },
