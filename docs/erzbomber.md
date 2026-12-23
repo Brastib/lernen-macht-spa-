@@ -245,7 +245,7 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - Eigene Autos stehen in `CITY.eigen` und laufen in allen Schleifen neben `cars` und `jagd` mit. Geparkte Autos wandern beim Einsteigen dorthin. `c.mit` = Mitfahrt im Verkehrsauto.
 - Bus: Figur in Buskoordinaten (`P.lx`, `P.lz`), solange `P.bus` gesetzt ist.
 - Schnee im Auto: `uSnI` ist der Innenraum (aus dem Glasmodell `_g`), dort liegt keiner. Kränze hängen am Türblatt (`t.kranz`).
-- Offen aus dem Auftrag: Finanzamt, Bauamt (je 3 Etagen), Klinik (4 Etagen, Dach, Hubschrauber), Kran, U-Bahn und Züge als Fahrgast, Häuser von innen, Treppen und Aufzüge, Autotüren die aufgehen, Armaturenbrett.
+- Offen aus dem Auftrag: Finanzamt, Bauamt (je 3 Etagen), Klinik (4 Etagen, Dach, Hubschrauber), Kran, Häuser von innen, Treppen und Aufzüge, Autotüren die aufgehen, Armaturenbrett.
 
 ## Feinschliff (Version 705)
 
@@ -262,3 +262,9 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - **Third Person:** Die Kamera bleibt vor hohen Autos stehen (`vorAuto`) und geht an Wänden etwas nach oben.
 - **Tasten:** Strg- und Alt-Kürzel des Browsers werden beim Laufen abgefangen. Strg+W kann eine Seite nicht sperren: im Vollbild hilft die Tastensperre (Chrome/Edge), sonst fragt der Browser vor dem Schließen nach. Die Windows-Einrastfunktion (mehrfach Umschalt) lässt sich nur in Windows abschalten.
 - **Schnee:** Die Fahrbahn ist grauer Matsch (`fahrbahn()` in `js/erzwinter.js`), Markierungen schimmern durch.
+
+## U-Bahn zu Fuß, Bäume (Version 707)
+
+- **U-Bahn:** `begehbar()` in `js/erzbahn.js` beschreibt Treppen, Halle, Bahnsteige und den Gang zu Station b als Flächen in Seitenkoordinaten; `flaeche`, `frei`, `eingangBei`, `decke`, `zugTuer` nutzen sie. In `js/erzspieler.js` gilt `P.u` (zu Fuß unten) oder `P.zug` (im Wagen).
+- **Bäume:** `tree_*` und `wi_baum*` blockieren nur am Stamm; die Kamera nutzt weiter die Krone.
+- **Offen:** Züge der Oberfläche als Fahrgast. Haltestangen in den U-Bahn-Wagen haben keine Kollision. Am Stadtrand kann man aus der Welt hinauslaufen.
