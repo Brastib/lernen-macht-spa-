@@ -465,13 +465,13 @@ function comet(x,z,top,gold,aim){   // aim: verdeckter Block, dann fliegt er auf
   for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])part(mark,i*.85,0,j*.85,i?.9:.25,.1,j?.9:.25,c,true);
   part(mark,0,0,0,.35,.1,.35,gold?0xb36b00:0x7d0f0f,true);mark.position.set(x,top-H/2+.6,z);scene.add(mark);
   const to=new THREE.Vector3(x,top-H/2+.5+HITR.main,z),from=to.clone().addScaledVector(h,30);from.y=H/2+42;   // Zielhöhe: hier berührt die Unterseite den Block
-  if(aim){to.copy(aim.point);from.copy(to).addScaledVector(aim.dir,55);mark.position.copy(to).addScaledVector(aim.dir,.3);mark.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),aim.dir)}   // die Sichtlinie ist frei
-  const big=rock(gold,5);if(aim)big.scale.setScalar(.17);   // in engen Lücken kleiner, damit er durch keinen Block ragt
+  if(aim){to.copy(aim.point);from.copy(to).addScaledVector(aim.dir,55);mark.position.copy(to).addScaledVector(aim.dir,.3);mark.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),aim.dir)}   // er kommt entlang der Sichtlinie; was er dabei streift, bringt ihn zur Explosion
+  const big=rock(gold,5);
   comets.push({o:big,mark,from,to,off:new THREE.Vector3(),t:0,dur:1.5,r,gold,main:true,aim});
   const n=U(9).rocks,turn=Math.random()*6.283;
   for(let i=0;i<n;i++){   // Brocken fliegen als Schweif auf derselben Bahn hinterher und fächern erst kurz vor dem Einschlag auf
     const a=turn+i/n*6.2832,c=v=>Math.max(-half,Math.min(half,v)),off=aim?new THREE.Vector3():new THREE.Vector3(c(x+Math.cos(a)*wide*.9)-x,0,c(z+Math.sin(a)*wide*.9)-z);   // nie neben die Insel
-    const small=rock(gold,2);if(aim)small.scale.setScalar(.17);
+    const small=rock(gold,2);
     comets.push({o:small,mark:new THREE.Group(),from:from.clone(),to:aim?to.clone():new THREE.Vector3(x,top-H/2+.5+HITR.chunk,z),off,t:-.11*(i+1),dur:1.5,r:r*CHUNKF,gold,main:false});   // Brocken: 0,55 vom Radius des Kometen
   }
   sfx('comet');
@@ -494,9 +494,9 @@ function cometStep(dt){
     const p=c.o.position,R=c.main?HITR.main:HITR.chunk,n=Math.max(1,Math.ceil(c.from.distanceTo(c.to)*1.45*dt/c.dur/.3));let hit=null;
     for(let i=0;i<n&&!hit;i++){
       c.t+=dt/c.dur/n;p.lerpVectors(c.from,c.to,c.t*(.55+.45*c.t)).addScaledVector(c.off,Math.min(1,Math.max(0,c.t))**5);
-      const b=c.aim&&c.aim.block;
-      if(b&&blocks.has(key(b.x,b.y,b.z)))hit=c.t>=1?{p:new THREE.Vector3(b.x-half,b.y-H/2+.85,b.z-half),lower:0}:null;   // genau der angetippte Block
-      else hit=rockHit(p,R);
+      hit=rockHit(p,R);
+      const b=c.aim&&c.aim.block;   // streift er dabei den angetippten Block selbst, sitzt die Explosion genau dort
+      if(hit&&b&&blocks.has(key(b.x,b.y,b.z))&&p.distanceTo(c.aim.point)<R+.6)hit={p:new THREE.Vector3(b.x-half,b.y-H/2+.85,b.z-half),lower:0};
       if(p.y<-H){scene.remove(c.o,c.mark);return false}   // nichts getroffen: fällt unter die Insel und ist weg, ohne Explosion
     }
     if(!hit){
@@ -644,7 +644,7 @@ function workStep(dt){
     if(w.phase=='fall'){
       if(w.vy==0&&ground(w.x,w.z,p.y)!=null&&p.y<=ground(w.x,w.z,p.y)+.91){
         const n=1+U(10).rak,hx=Math.sin(yaw),hz=Math.cos(yaw),
-          spots=[[[0,0]],[[-1,0],[1,0]],[[0,1],[-.85,-.55],[.85,-.55]]][n-1],far=2.5*(n-1),first=rnd(5),   // [rechts, vorn] aus Sicht der Kamera
+          spots=[[[0,1]],[[-1,0],[1,0]],[[0,1],[-.85,-.55],[.85,-.55]]][n-1],far=2.5,first=rnd(5),   // [rechts, vorn] aus Sicht der Kamera
           clamp=v=>Math.max(-half,Math.min(half,v));
         spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),dx=r*hz+f*hx,dz=-r*hx+f*hz,x0=w.x+dx*.6,z0=w.z+dz*.6;o.position.set(x0,p.y+1.1,z0);o.visible=false;
           w.rockets.push({o,c,x0,z0,x1:clamp(w.x+dx*far),z1:clamp(w.z+dz*far),y0:p.y+1.1,wait:.3+i*.12,up:0})});
