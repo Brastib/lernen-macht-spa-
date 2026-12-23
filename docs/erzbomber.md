@@ -214,3 +214,11 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 **Gespräche** (`js/erzklatsch.js`): `merke(art, daten)` sammelt Ereignisse, `lage()` liefert Dauerzustände. `gespraech(p, q)` wägt Themen ab (Aktualität, Gedächtnis `p.hoerte`) und baut Rede und Gegenrede aus Meinungen (`p.mein`, abhängig vom Wesen). `wahl()` entscheidet nach Bedürfnissen, wohin jemand geht. Neues Thema = ein Eintrag in `THEMEN`.
 
 **Demos** (`js/erzdemo.js`): `mehr(anlass, wert)` erhöht den Unmut, ab 1 startet tagsüber eine Demo, danach 25–40 min Pause. Nicht während Verfolgungsjagd, Besuch oder Silvester. Schilder: `x_pl_…` in `tools/winter_voxel.py`.
+
+**U-Bahn** (`js/erzbahn.js`, Ansicht `js/erzbahnkarte.js`, Modelle `tools/bahn_voxel.py` → `img/erz/bahn.bin.gz`): zwei geschlossene Schleifen. `schleife()` liefert zu jedem Weg s Ort und Richtung, `u2.y(s)` die Höhe (Rampe 11,5 %, Tunnelmund bei `PORTAL`). Daraus entstehen Gleise, Tunnel, Züge und Türen. Die alten Tunnelberge gibt es nicht mehr.
+- Fahrplan fest über die Zeit (`zugSim`), je Linie zwei Züge im halben Abstand, sanftes Anfahren und Bremsen in `fahrt()`.
+- Bauteile örtlich in (u, o, y): u am Grundstück entlang in Fahrtrichtung, o nach außen, y ab Straße. `lok()` rechnet in die Welt um. Höhen: Halle `MF`, Bahnsteig `P`, Gleis `-TIEF`.
+- Löcher im Boden: Schablonenpuffer in `oberwelt()`. Erst die Öffnung markieren, dort die Tiefe zurücksetzen, dann das Innere zeichnen. Der Boden der Stadt bleibt unverändert.
+- Ansicht unten: `R.unten` oder ein verfolgter Fahrgast unter der Erde → `untenDraw()`. Wände sind einseitig, dadurch schaut man von außen hinein.
+- Fahrgäste: `fahrgast()` = Haustür, Treppe, Automat, Sperre, Bahnsteig, Fahrt, Umstieg, Ausgang. Verbindungen in `wege()`. Namen der Stationen stehen in `STATIONEN` und als Schilder in `tools/bahn_voxel.py`.
+- Test: 20 Minuten Betrieb in Chromium, 92 Fahrten, 21 mit Umstieg, kein Sprung, niemand hängen geblieben.

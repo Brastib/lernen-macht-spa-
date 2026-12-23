@@ -39,9 +39,9 @@ export function createWinter(X) {
   function stand() { const auf = deko(), a = ((S.winter.dk - 1.02) + 2) % 1 * 6.2832, [W, D] = X.size(); return { auf, arbeitet: !!gebaut && (auf ? S.winter.dk < 1 : S.winter.dk > 0), ort: [W / 2 + Math.sin(a) * W * 1.2, D / 2 + Math.cos(a) * D * 1.2] }; }
 
   // ---------- Modelle ----------
-  async function modelle(idx, raw) {   // hängt die Winter-Modelle an die Stadt-Datei an
+  async function modelle(idx, raw, datei = 'winter') {   // hängt weitere Modelle (Winter, U-Bahn) an die Stadt-Datei an
     try {
-      const res = await fetch('img/erz/winter.bin.gz'); if (!res.ok) return raw; const ab = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), dv = new DataView(ab), jl = dv.getUint32(4, true), I = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl))), neu = new Uint8Array(ab, 8 + jl);
+      const res = await fetch(`img/erz/${datei}.bin.gz`); if (!res.ok) return raw; const ab = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), dv = new DataView(ab), jl = dv.getUint32(4, true), I = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl))), neu = new Uint8Array(ab, 8 + jl);
       const all = new Uint8Array(raw.length + neu.length); all.set(raw); all.set(neu, raw.length); for (const k in I) { I[k].o += raw.length / 16; idx[k] = I[k]; } return all;
     } catch (e) { return raw; }   // ohne Winter-Datei läuft die Stadt normal weiter
   }

@@ -3,6 +3,7 @@
 const PAL = { k: '#1b1f2a', w: '#ffffff', g: '#c3ccd8', G: '#8591a3', d: '#4d5768', r: '#ff5148', R: '#b8283a', o: '#ff9a2e', O: '#c9611a', y: '#ffd84a', Y: '#d99a1c', l: '#fff3b0', n: '#4fd672', N: '#259650',
   b: '#4fb3ff', B: '#2563c9', c: '#8ff0ff', C: '#2bb8c9', p: '#c39bff', P: '#7a4fd0', m: '#b0703e', M: '#6f4425', t: '#efcf9a', q: '#ff8fc0' };
 const A = {
+  bahn: '..rrrrrrrrrr..|.rrrrrrrrrrrr.|.rkkkkkkkkkkr.|.rkbbbkkbbbkr.|.rkbcbkkbcbkr.|.rkbbbkkbbbkr.|.rkkkkkkkkkkr.|.rrrrrrrrrrrr.|.ryyrrwwrryyr.|.rrrrrrrrrrrr.|.RRRRRRRRRRRR.|..GG......GG..|.GGGGGGGGGGGG.|GG..........GG',
   crown: '......yy......|......yy......|.yy..yyyy..yy.|.yy..ylly..yy.|..y..yyyy..y..|..yy.yyyy.yy..|..yyyylyyyyy..|..ylyyyyyyyY..|..ylyyrryyyY..|..ylyrrRRyyY..|..yyyyrRyyyY..|..YYYYYYYYYY..|..yyyyyyyyyy..|..YYYYYYYYYY..',
   sun: '......y.......|......y....y..|..y.......y...|...y.yyyy.....|....yllllY....|...yllllllY...|...yllllllYyy.|.yyyllllllY...|...yllllllY...|....yllllY....|.....YYYY.y...|...y.......y..|..y....y......|.......y......',
   moon: '....gwww......|..gwwwg.......|.gwwwg........|.wwwg.....y...|gwwwg....yly..|wwwwg.....y...|wwgwg.........|wwwwwg........|wwwwwwg.....g.|gwwgwwwgggwww.|.wwwwwwwwwwwg.|.gwwwwgwwwwg..|..gwwwwwwwg...|....gwwwg.....',
