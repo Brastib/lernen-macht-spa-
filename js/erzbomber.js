@@ -198,6 +198,7 @@ const UPDATES = [
       { ic: 'ok', n: 'Lebensbalken', d: 'Ist er leer, wirst du festgenommen. Ohne Treffer füllt er sich wieder.' },
       { ic: 'wrench', n: 'Verletzte', d: 'Wen eine Rohbombe trifft, dem bricht ein Bein oder Arm ab (Würfel, kein Blut). Er ruft um Hilfe, und alle Uniformierten gehen auf dich los. Helfer bringen ihn wieder auf die Beine.' },
       { ic: 'wrench', n: 'Rüstung und Sturmgewehr', d: 'Soldaten halten durch ihre Rüstung viel mehr aus. Ist einer ausgeschaltet, liegt sein Sturmgewehr da: einsammeln und mit „Feuern“ (Taste G) auf Uniformierte schießen.' },
+      { ic: 'pick', n: 'Mehr Wumms', d: 'Die Druckwelle schleudert Figuren durch die Luft, Helme fliegen davon. Das Gewehr hat Mündungsfeuer und Rückstoß und reißt Stücke aus den Wänden.' },
       { ic: 'pick', n: 'Voxel brechen heraus', d: 'Rohbomben reißen echte Löcher in Häuser und Dinge. Die Würfel fliegen herum und bleiben liegen, bis die Bauarbeiter da waren.' }] },
   { id: 'bauamt-720', ver: '7.2', title: 'DAS BAUAMT IST OFFEN', sub: 'Drei Etagen mit Treppenhaus und Aufzug', hero: { ic: 'layers', tag: 'Neu', d: 'Lauf ins Bauamt hinein: unten Empfang und Wartebereich, darüber Büros und Zeichensaal, ganz oben Besprechung, Amtsleitung und Modellarchiv.' },
     items: [

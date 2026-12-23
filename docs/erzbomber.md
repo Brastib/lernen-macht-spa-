@@ -290,3 +290,4 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 - **Verletzte:** Bein/Arm über `p.ab` in `drawPerson` ausgeblendet, kein Blut. Danach Stufe 3 und alle Uniformierten. Helfer: Zivilisten 5 %, Beamte 90 %, höchstens zwei je Person; nach 60 s holt der Rettungsdienst ab.
 - **Rüstung:** Soldaten (`panzer`, 100 Punkte) verlieren kein Glied, Bombe 20–60, Kugel 17; Polizisten Kugel 34.
 - **Sturmgewehr:** ausgeschaltete Soldaten lassen es liegen (90 s), +30 Schuss, höchstens 120; Knopf oder Taste G. Trifft nur Uniformierte, nie Zivilisten. Weg nach Festnahme oder Verlassen.
+- **Wumms:** `wirf`/`flieg` (Figuren fliegen, `plat` + `gy`), `zeug` (Helme, Ausrüstung), `einschlag` (Radius 0,45, höchstens alle 0,25 s, Teil der normalen Reparatur).
