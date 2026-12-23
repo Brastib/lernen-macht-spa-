@@ -283,3 +283,7 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 - Aufzug: `lifteSim` in `erzspieler.js`, Zustand über `spieler.lift(k)`. Türen gehen nur auf der Etage auf, auf der die Kabine steht.
 - Mitarbeiter: Tabelle `AMT` in `erzbetrieb.js`.
 - `CITY.innen` hat für Häuser mit `etagen` ein fünftes Feld (hoch). Lichtkarte: Alpha 170 = ein Stockwerk, 255 = bis 9,3 Blöcke Höhe. Ohne das liegt oben Schnee.
+
+## 7.3 Finanzamt
+- `finanzamt()` in `tools/city_voxel.py`, gleiche Hülle wie das Bauamt. `ROOMK.b_fin` erbt Aufzug, Scheiben und Etagen vom Bauamt, eigene `sitze` und `tafeln`. Grüße der Beamten: `GRUSS` in `erzbetrieb.js`.
+- Offen: Klinik (4 Etagen, Dach, Hubschrauber), Kran.
