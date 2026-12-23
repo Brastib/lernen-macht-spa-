@@ -191,7 +191,7 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
-  { id: 'spieler-700', ver: '7.0', title: 'DU SELBST IN ERZSTADT', sub: 'Laufen, Autofahren und Busfahren', hero: { ic: 'cam', tag: 'Neu', d: 'Im Menü oben rechts gibt es „Selbst durch die Stadt laufen“. Deine Figur läuft, sprintet und springt. Mit V wechselst du zwischen Ich-Sicht und Kamera von hinten.' },
+  { id: 'spieler-700', ver: '7.0', title: 'DU SELBST IN ERZSTADT', sub: 'Laufen, Autofahren und Busfahren', hero: { ic: 'cam', tag: 'Neu', d: 'Im Menü oben rechts gibt es „Selbst durch die Stadt laufen“. Deine Figur läuft, sprintet, springt und klettert in der Mine Wände hoch (Springen halten). Mit V wechselst du zwischen Ich-Sicht und Kamera von hinten.' },
     items: [
       { ic: 'ok', n: 'Läden zum Hineingehen', d: 'Erzhandel, Post, Café, Burger-Laden, Döner-Laden, Apotheke und ein Wohnhaus sind offen. Die Türen gehen von allein auf.' },
       { ic: 'pick', n: 'Autos fahren', d: 'Steig in geparkte Autos ein oder hol dir mit T ein eigenes, zum Beispiel den Sportwagen. An der Ampel kannst du bei anderen mitfahren.' },
@@ -4096,6 +4096,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'rutscht') { const u = Math.sin(Math.min(1, t / 1.2) * Math.PI); a1 = -1.9 * u + S1(t * 19) * 0.5 * u; a2 = -1.9 * u - S1(t * 19) * 0.5 * u; l1 = -0.55 * u; l2 = 0.4 * u; lean = -0.3 * u + S1(t * 13) * 0.1 * u; dy = -0.05 * u; }   // rudert mit den Armen und fängt sich
     else if (po === 'faellt') { const u = Math.min(1, t / 0.4), h = t < 2.1 ? 0 : Math.min(1, (t - 2.1) / 0.9), f = u * u * (1 - h * h * (3 - 2 * h)); dy = -0.66 * f; l1 = -1.45 * f; l2 = -1.3 * f; lean = -0.32 * f + (h > 0 && h < 1 ? 0.5 * Math.sin(h * Math.PI) : 0); a1 = t < 0.5 ? -2.4 * u : 0.55 * f; a2 = t < 0.5 ? -2.1 * u : 0.6 * f; tilt = t > 0.6 && t < 1.9 ? 0.3 * S1(t * 3) : 0; if (h >= 1) { a2 = -0.35 + S1(t * 11) * 0.3; a1 = 0.1; tilt = 0.3; } }   // landet auf dem Hosenboden, steht auf, klopft sich ab
     else if (po === 'bauch') { a1 = a2 = t < 1.7 ? -2.5 : -0.5; tilt = t < 1.7 ? -0.5 : 0.2; if (t > 2.7) { a2 = -0.35 + S1(t * 11) * 0.3; a1 = -0.3 - S1(t * 11) * 0.3; } }
+    else if (po === 'klettert') { const q = Math.sin(R.time * 9); a1 = -2.5 + q * 0.4; a2 = -2.5 - q * 0.4; l1 = -0.55 - q * 0.4; l2 = -0.55 + q * 0.4; }
     else if (po === 'luft') { l1 = -0.75; l2 = 0.35; a1 = -0.9; a2 = -0.5; lean = 0.08; }
     else if (po === 'rollt') { a1 = a2 = -1.25; lean = 0.55; tilt = -0.2; }
     else if (po === 'liegestuetz') { const u = 0.5 + 0.5 * S1(t * 3.6); dy = 0.1 + u * 0.2; a1 = a2 = -1.42 - (1 - u) * 0.25; tilt = -0.55; }

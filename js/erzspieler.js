@@ -2,7 +2,7 @@
 // Kollision kommt direkt aus den Gebäudemodellen: Aus jeder Seitenfläche wird eine dünne Wand, aus jeder Oberseite ein Boden. So passt sie immer zu dem, was man sieht.
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), wi = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a);
 const TILE = 8, R0 = 0.27, HOCH = 1.62, STUFE = 0.56;   // Körperradius, Kopfhöhe für Wände, höchste Stufe ohne Sprung
-export const TASTEN = { vor: ['w', 'Vorwärts'], zurueck: ['s', 'Rückwärts'], links: ['a', 'Links'], rechts: ['d', 'Rechts'], sprint: ['shift', 'Sprinten'], langsam: ['c', 'Langsam gehen'], sprung: [' ', 'Springen, Handbremse'], sicht: ['v', 'Ich-Sicht oder von hinten'], tun: ['e', 'Benutzen, Einsteigen'], auto: ['t', 'Eigenes Auto holen'], platz: ['q', 'Sitzplatz wechseln'] };
+export const TASTEN = { vor: ['w', 'Vorwärts'], zurueck: ['s', 'Rückwärts'], links: ['a', 'Links'], rechts: ['d', 'Rechts'], sprint: ['shift', 'Sprinten'], langsam: ['c', 'Langsam gehen'], sprung: [' ', 'Springen, Klettern, Handbremse'], sicht: ['v', 'Ich-Sicht oder von hinten'], tun: ['e', 'Benutzen, Einsteigen'], auto: ['t', 'Eigenes Auto holen'], platz: ['q', 'Sitzplatz wechseln'] };
 const WAGEN = [['car_sport', 'Sportwagen', 24, 8.5], ['car_x', 'Schwarzer Flitzer', 26, 9], ['car_sedan', 'Limousine', 17, 5.5], ['car_suv', 'SUV', 16, 5], ['car_hatch', 'Kleinwagen', 14, 5], ['car_kombi', 'Kombi', 15.5, 4.8], ['car_pickup', 'Pick-up', 14, 4.4], ['car_van', 'Transporter', 13, 3.8]];
 const LACK = [[0.86, 0.13, 0.13], [0.12, 0.3, 0.75], [0.95, 0.75, 0.12], [0.94, 0.94, 0.95], [0.13, 0.14, 0.17], [0.12, 0.5, 0.28]];
 
@@ -34,6 +34,7 @@ export function createSpieler(X) {   // X: Zugriff auf Stadt, Mine, Eingabe und 
     let weg = 0; for (let n = 0; n < 4; n++) { let bx = 0, bz = 0, m = 0; const pruef = (x0, z0, x1, z1) => { const nx = cl(p.x, x0, x1), nz = cl(p.z, z0, z1), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d < r && r - d > m) { if (d < 1e-5) return; m = r - d; bx = dx / d * m; bz = dz / d * m; } };
       const L = new Set(); for (const a of [-r, r]) for (const b of [-r, r]) for (const q of liste(p.x + a, p.z + b)) L.add(q); for (const q of L) if (q[0] !== 1 && q[6] > y0 && q[3] < y1) pruef(q[2], q[4], q[5], q[7]);
       for (let a = Math.floor(p.x - r); a <= Math.floor(p.x + r); a++) for (let b = Math.floor(p.z - r); b <= Math.floor(p.z + r); b++) if (inMine(a + 0.5, b + 0.5)) for (let y = Math.floor(y0); y <= Math.floor(y1); y++) if (X.solid(a, y, b) && y + 1 > y0 && y < y1) { if (p.x > a && p.x < a + 1 && p.z > b && p.z < b + 1) { const e = [p.x - a, a + 1 - p.x, p.z - b, b + 1 - p.z], i = e.indexOf(Math.min(...e)); m = 0.3; bx = i === 0 ? -0.1 : i === 1 ? 0.1 : 0; bz = i === 2 ? -0.1 : i === 3 ? 0.1 : 0; } else pruef(a, b, a + 1, b + 1); }
+      if (y0 < CITY.G - 0.05 && inMine(p.x, p.z)) { const W = X.welt(), qx = cl(p.x, r, W.W - r), qz = cl(p.z, r, W.D - r), d = Math.hypot(qx - p.x, qz - p.z); if (d > m) { m = d; bx = qx - p.x; bz = qz - p.z; } }   // unter der Stadt ist Erde
       for (const [x0, z0, x1, z1] of tueren()) pruef(x0, z0, x1, z1);
       if (!m) break; p.x += bx; p.z += bz; weg += m; } return weg;
   }
@@ -85,13 +86,14 @@ export function createSpieler(X) {   // X: Zugriff auf Stadt, Mine, Eingabe und 
     if (P.sitzt) { P.v = 0; return; }
     if ((ist('sprung') || el.knopf.sprung) && !P.luft && !P.sprungAlt) { P.vy = 6.7; P.luft = true; } P.sprungAlt = ist('sprung') || el.knopf.sprung;
     const x0 = P.x, z0 = P.z, n = Math.max(1, Math.ceil(Math.hypot(P.vx, P.vz) * dt / 0.12)); for (let i = 0; i < n; i++) { P.x += P.vx * dt / n; P.z += P.vz * dt / n; schiebe(P, R0, P.y + STUFE, P.y + HOCH); hindernis(); if (P.bus) return; }
+    P.klettert = false; if (vz && (ist('sprung') || el.knopf.sprung) && inMine(P.x, P.z) && Math.hypot(P.x - x0, P.z - z0) < vz * dt * 0.45) { P.vy = 3.2 + 19 * dt; P.luft = P.klettert = true; }   // in der Mine: an der Wand hochklettern
     const b = boden(P.x, P.z, P.y); P.vy -= 19 * dt; let y = P.y + P.vy * dt; if (P.vy > 0) { const d = decke(P.x, P.z, P.y); if (y + 1.75 > d) { y = Math.max(P.y, d - 1.75); P.vy = 0; } }
     if (y <= b || (!P.luft && b > P.y - 0.55)) { if (P.luft && P.vy < -4) { X.ton(110, 0.07, 'triangle', 0.06); P.lande = 0.18; } y = !P.luft ? P.y + (b - P.y) * Math.min(1, dt * 16) : b; if (Math.abs(y - b) < 0.012) y = b; P.vy = 0; P.luft = false; } else P.luft = true; P.y = y; P.lande = Math.max(0, (P.lande || 0) - dt);
     const v = Math.hypot(P.x - x0, P.z - z0) / dt; gang(dt, v > 9 ? 0 : v); if (P.y < CITY.G - 30 && P.y < 1) heim();
     P.raumK = null; for (const r in CITY.rooms) { const q = CITY.rooms[r], [lx, lz] = X.lokal(q, P.x, P.z), e = q.b; if (lx > e[0] && lx < e[3] && lz > e[2] && lz < -0.1) P.raumK = r; }
   }
   function gang(dt, v) {
-    P.v += (v - P.v) * Math.min(1, dt * 14); if (P.v > 0.25) P.yaw += wi(Math.atan2(P.vx, P.vz) - P.yaw) * Math.min(1, dt * 11); else if (P.fp) P.yaw += wi(P.gier - P.yaw) * Math.min(1, dt * 8); const l = cl((P.v - 1.7) / 1.4); const alt = Math.floor(P.ph / Math.PI); P.ph += P.v * (4.2 - l * 1.15 - cl((P.v - 3.4) / 2.2) * 0.75) * dt; P.pose = P.luft ? 'luft' : null;
+    P.v += (v - P.v) * Math.min(1, dt * 14); if (P.v > 0.25) P.yaw += wi(Math.atan2(P.vx, P.vz) - P.yaw) * Math.min(1, dt * 11); else if (P.fp) P.yaw += wi(P.gier - P.yaw) * Math.min(1, dt * 8); const l = cl((P.v - 1.7) / 1.4); const alt = Math.floor(P.ph / Math.PI); P.ph += P.v * (4.2 - l * 1.15 - cl((P.v - 3.4) / 2.2) * 0.75) * dt; P.pose = P.klettert ? 'klettert' : P.luft ? 'luft' : null;
     if (Math.floor(P.ph / Math.PI) !== alt && P.v > 0.5 && !P.luft) { X.schrittTon(P.v, !P.raumK && !P.bus && X.schnee() > 0.1 && !CITY.net.road(P.x, P.z)); if (!P.raumK && !P.bus && Math.abs(P.y - CITY.G) < 0.4) { P.fs = -(P.fs || 1); X.abdruck(P.x + Math.cos(P.yaw) * 0.13 * P.fs, P.z - Math.sin(P.yaw) * 0.13 * P.fs); } } }
   function hindernis() {   // Autos und Leute
     for (const c of alle()) { if (c.hid) continue; const [lx, lz] = lok(c, P.x, P.z), [w, l] = mass(c), ex = w + R0 - Math.abs(lx), ez = l + R0 - Math.abs(lz); if (ex <= 0 || ez <= 0 || P.y > CITY.G + 1.3) continue;
