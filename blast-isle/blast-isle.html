@@ -224,7 +224,7 @@ let sleds=[],blocks=new Map(),list=[],bits=[],live=[],A={},lastDrop=0,dirty=fals
 const key=(x,y,z)=>x+','+y+','+z,half=(W-1)/2;
 
 function generate(){
-  blocks.clear();acidClear();cometClear();workClear();sleds.forEach(q=>scene.remove(q.g,q.mark));sleds=[];if(trees)trees.forEach(t=>t.dead=false);live.forEach(b=>scene.remove(b.o));live=[];
+  blocks.clear();acidClear();cometClear();workClear();sleds.forEach(q=>scene.remove(q.g,q.mark));sleds=[];fuses.forEach(q=>scene.remove(q.mark));fuses=[];if(trees)trees.forEach(t=>t.dead=false);live.forEach(b=>scene.remove(b.o));live=[];
   for(let x=0;x<W;x++)for(let z=0;z<W;z++){
     
     
@@ -533,7 +533,7 @@ function star(x,y,z,wait,size){   // großer Glitzerstern: wächst kurz, leuchte
   o.position.set(x,y,z);o.visible=false;scene.add(o);stars.push({o,t:0,wait,size});
 }
 function part(g,x,y,z,w,h,d,c,glow){const o=cube(1,c,glow,g);o.position.set(x,y,z);o.scale.set(w,h,d)}
-const GIFTR=4.5;   // die äußeren Geschenke liegen in den 4 Ecken um das mittlere, je so weit in x und z
+const GIFTR=3.5;   // die äußeren Geschenke liegen in den 4 Ecken um das mittlere, je so weit in x und z
 function santa(x,y,z,gold){
   const g=new THREE.Group(),mark=new THREE.Group();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)part(mark,i*.3,0,j*.3,.28,.08,.28,(i+j)%2?0xffffff:0xe02a2a,true);
@@ -556,12 +556,18 @@ function santa(x,y,z,gold){
 function present(q,y,sled){
   const gold=sled.gold;
   const o=new THREE.Group(),[c,stripe]=q.look;
-  part(o,0,0,0,.75,.65,.75,c);part(o,0,0,0,.79,.69,.17,stripe);part(o,0,0,0,.17,.69,.79,stripe);
-  part(o,-.14,.43,0,.22,.18,.16,stripe);part(o,.14,.43,0,.22,.18,.16,stripe);
+  part(o,0,-.07,0,.72,.54,.72,c);part(o,0,.25,0,.84,.17,.84,c);                     // Kiste und überstehender Deckel
+  part(o,0,-.07,0,.75,.55,.15,stripe);part(o,0,-.07,0,.15,.55,.75,stripe);          // Kreuzband
+  part(o,0,.26,0,.87,.18,.15,stripe);part(o,0,.26,0,.15,.18,.87,stripe);
+  for(const k of[-1,1]){part(o,k*.17,.43,0,.22,.1,.18,stripe);part(o,k*.27,.5,0,.1,.14,.18,stripe);part(o,k*.14,.53,0,.16,.08,.18,stripe);part(o,k*.13,.36,.3,.09,.04,.34,stripe)}
+  part(o,0,.43,0,.14,.16,.2,stripe);
+  part(o,.24,.02,.39,.2,.22,.03,0xffffff);part(o,.24,.07,.41,.05,.05,.02,0xd92b2b);  // Anhänger
+  for(const [x,z] of[[-.22,-.22],[.23,.2],[-.2,.24]])part(o,x,.345,z,.07,.03,.07,0xffffff);   // Schnee auf dem Deckel
   o.position.set(q.x,y,q.z);o.scale.setScalar(1.35);scene.add(o);
   sled.air++;live.push({o,type:'gift',r:power(8),idx:8,gold,sled,v:new THREE.Vector3(),left:0});
 }
 function fly(dt){
+  fuseStep(dt);
   sleds=sleds.filter(q=>{
     const p=q.g.position;p.x+=13*dt;p.y=H/2+8.5+Math.sin(p.x*.5)*.3;
     q.todo=q.todo.filter(t=>{if(p.x<t.x)return true;present(t,H/2+8,q);return false});
@@ -581,7 +587,14 @@ function bounce(b){   // Flummi: springt zu einem Platz, auf dem noch Blöcke si
 }
 function boomGifts(q){   // erst wenn alle Geschenke liegen, knallen sie zusammen – sonst fallen die späteren in den Krater der ersten
   if(q.todo.length||q.air||!q.rest.length)return;
-  scene.remove(q.mark);for(const g of q.rest){const p=g.o.position;explode(p,g.r,g.gold,8,g.lower);bump(8,'extra',1);g.done=true;scene.remove(g.o)}q.rest=[];
+  if(q.fuse==null){q.fuse=.25;fuses.push(q)}
+}
+let fuses=[];
+function fuseStep(dt){
+  fuses=fuses.filter(q=>{
+    if((q.fuse-=dt)>0)return true;
+    scene.remove(q.mark);for(const g of q.rest){const p=g.o.position;explode(p,g.r,g.gold,8,g.lower);bump(8,'extra',1);g.done=true;scene.remove(g.o)}q.rest=[];return false;
+  });
 }
 function land(b){
   if(b.type=='gift'){b.rest=true;b.sled.air--;b.sled.rest.push(b);boomGifts(b.sled);return !b.done}
@@ -603,15 +616,14 @@ let works=[];
 function workClear(){for(const w of works){scene.remove(w.g);for(const r of w.rockets)scene.remove(r.o);for(const q of w.parts)scene.remove(q.o)}works=[]}
 function crate(gold){
   const g=new THREE.Group(),body=gold?0xffc61a:0xc0392b,edge=gold?0xd99500:0x8a5a32,band=gold?0xffe57a:0xffd21f;
-  part(g,0,0,0,1.8,1,1.4,body);
-  for(const x of[-.9,.9])for(const z of[-.7,.7])part(g,x,0,z,.22,1.12,.22,edge);
-  for(const y of[-.52,.52]){part(g,0,y,.7,1.8,.14,.14,edge);part(g,0,y,-.7,1.8,.14,.14,edge)}
-  part(g,0,0,.72,1.6,.3,.04,band);part(g,0,0,-.72,1.6,.3,.04,band);
-  part(g,0,0,.75,.34,.34,.04,gold?0xfff0a8:0xffffff,true);
-  [[-.5,.15,0x2f8bff],[0,-.2,0x35d45a],[.5,.1,0xb455ff]].forEach(([x,z,c])=>{part(g,x,.75,z,.22,.5,.22,gold?0xffd84a:c);part(g,x,1.06,z,.3,.12,.3,gold?0xffd84a:c);part(g,x,1.18,z,.16,.12,.16,gold?0xffd84a:c);part(g,x,1.28,z,.08,.08,.08,0xffffff,true);part(g,x,.72,z,.24,.1,.24,0xffffff)});
-  g.scale.setScalar(1.6);scene.add(g);return g;
+  part(g,0,0,0,1.9,1.2,1.9,body);
+  for(const x of[-.94,.94])for(const z of[-.94,.94])part(g,x,0,z,.22,1.32,.22,edge);
+  for(const y of[-.62,.62])for(const k of[-.95,.95]){part(g,0,y,k,1.9,.14,.14,edge);part(g,k,y,0,.14,.14,1.9,edge)}
+  for(const k of[-.97,.97]){part(g,0,0,k,1.66,.34,.04,band);part(g,k,0,0,.04,.34,1.66,band)}
+  part(g,0,0,1,.4,.4,.04,gold?0xfff0a8:0xffffff,true);
+  [[-.5,.3,0x2f8bff],[0,-.35,0x35d45a],[.5,.2,0xb455ff]].forEach(([x,z,c])=>{part(g,x,.82,z,.2,.42,.2,gold?0xffd84a:c);part(g,x,1.07,z,.27,.1,.27,gold?0xffd84a:c);part(g,x,1.17,z,.14,.1,.14,gold?0xffd84a:c);part(g,x,1.26,z,.07,.07,.07,0xffffff,true);part(g,x,.81,z,.22,.09,.22,0xffffff)});
+  scene.add(g);return g;
 }
-// Papierrakete: kantige Hülse mit umlaufender Wickelbinde, Stufenspitze, Leitstab und glühender Zündschnur
 function rocket(c,gold){
   const g=new THREE.Group(),paper=gold?0xffc61a:0xf4efe2,wrap=gold?0xffffff:c,cap=gold?0xffd84a:c,dark=gold?0xd99500:0x3a4654;
   part(g,0,.45,0,.44,1.1,.44,paper);
@@ -619,9 +631,9 @@ function rocket(c,gold){
   [[0,.225,1,0],[.225,0,0,1],[0,-.225,1,0],[-.225,0,0,1]].forEach(([x,z,fx,fz],n)=>{for(const y of[.05,.6])part(g,x,y+n*.11,z,fx?.45:.04,.16,fz?.45:.04,wrap)});
   part(g,0,-.14,0,.52,.12,.52,dark);part(g,0,1.04,0,.54,.14,.54,dark);
   part(g,0,1.2,0,.46,.2,.46,cap);part(g,0,1.39,0,.3,.2,.3,cap);part(g,0,1.56,0,.16,.16,.16,cap);part(g,0,1.69,0,.08,.1,.08,0xffffff,true);
-  part(g,.27,-.35,0,.09,1.5,.09,0x9a6b3f);part(g,.24,.3,0,.14,.1,.16,dark);
+  part(g,.27,-.15,0,.09,1.1,.09,0x9a6b3f);part(g,.24,.3,0,.14,.1,.16,dark);
   part(g,0,-.28,0,.07,.18,.07,0x26333f);part(g,0,-.4,0,.12,.1,.12,0xffa21f,true);
-  g.scale.setScalar(1.5);scene.add(g);return g;
+  g.scale.setScalar(.75);scene.add(g);return g;
 }
 function firework(x,z,gold){
   const g=crate(gold);g.position.set(x,H/2+8,z);
@@ -638,16 +650,16 @@ function workStep(dt){
     const p=w.g.position;w.t+=dt;
     if(w.phase!='done'){   // die Kiste liegt immer auf dem Boden (oder fällt dorthin), auch wenn ihr etwas den Boden wegsprengt
       const top=ground(w.x,w.z,p.y);
-      if(top==null||p.y>top+.9){w.vy-=28*dt;p.y+=w.vy*dt;const t=ground(w.x,w.z,p.y-w.vy*dt);if(t!=null&&p.y<=t+.9){p.y=t+.9;w.vy=0}}
+      if(top==null||p.y>top+.66){w.vy-=28*dt;p.y+=w.vy*dt;const t=ground(w.x,w.z,p.y-w.vy*dt);if(t!=null&&p.y<=t+.66){p.y=t+.66;w.vy=0}}
       if(p.y<-H){scene.remove(w.g);for(const r of w.rockets)scene.remove(r.o);for(const q of w.parts)scene.remove(q.o);return false}
     }
     if(w.phase=='fall'){
-      if(w.vy==0&&ground(w.x,w.z,p.y)!=null&&p.y<=ground(w.x,w.z,p.y)+.91){
+      if(w.vy==0&&ground(w.x,w.z,p.y)!=null&&p.y<=ground(w.x,w.z,p.y)+.67){
         const n=1+U(10).rak,hx=Math.sin(yaw),hz=Math.cos(yaw),
-          spots=[[[0,1]],[[-1,0],[1,0]],[[0,1],[-.85,-.55],[.85,-.55]]][n-1],far=2.5,first=rnd(5),   // [rechts, vorn] aus Sicht der Kamera
+          spots=[[[0,0]],[[-1,0],[1,0]],[[0,1],[-.85,-.55],[.85,-.55]]][n-1],far=n>1?2.5:0,first=rnd(5),   // [rechts, vorn] aus Sicht der Kamera
           clamp=v=>Math.max(-half,Math.min(half,v));
-        spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),dx=r*hz+f*hx,dz=-r*hx+f*hz,x0=w.x+dx*.6,z0=w.z+dz*.6;o.position.set(x0,p.y+1.1,z0);o.visible=false;
-          w.rockets.push({o,c,x0,z0,x1:clamp(w.x+dx*far),z1:clamp(w.z+dz*far),y0:p.y+1.1,wait:.3+i*.12,up:0})});
+        spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),dx=r*hz+f*hx,dz=-r*hx+f*hz,x0=w.x+dx*.6,z0=w.z+dz*.6;o.position.set(x0,p.y+.9,z0);o.visible=false;
+          w.rockets.push({o,c,x0,z0,x1:clamp(w.x+dx*far),z1:clamp(w.z+dz*far),y0:p.y+.9,wait:.3+i*.12,up:0})});
         w.phase='launch';w.t=0;bump(10,'extra',n);
       }
     }else if(w.phase=='launch'){
@@ -679,7 +691,7 @@ function workStep(dt){
       }
       if(w.t>.4&&(w.parts.every(q=>q.rest)&&w.t>1||w.t>3)){
         w.phase='done';
-        const c=new THREE.Vector3(w.x,p.y-.9+.35,w.z);
+        const c=new THREE.Vector3(w.x,p.y-.66+.35,w.z);
         explode(c,power(10),w.gold,10);
         for(const q of w.parts){const o=q.o.position;explode(o,q.n,w.gold,10,0,'spark');for(let i=0;i<4;i++)spark(o.x,o.y+.2,o.z,q.c,.4,7,.6,true);scene.remove(q.o)}
         scene.remove(w.g);return false;
@@ -736,8 +748,8 @@ function icon(k,paint){
 function pic(i,gold){
   return icon(i+(gold?'g':''),R=>{
     const c=gold?(i==7?'#f0a000':'#ffc61a'):'#17171b',f=gold?'#e02a2a':'#c9a26b';
-    if(i==10){const k=gold?'#ffc61a':'#c0392b',e=gold?'#d99500':'#8a5a32',b=gold?'#ffe57a':'#ffd21f';R(2,7,10,6,k);R(2,7,1,6,e);R(11,7,1,6,e);R(2,7,10,1,e);R(2,12,10,1,e);R(3,9,8,2,b);R(6,9,2,2,'#fff');
-      [[3,3,gold?'#ffc61a':'#2f8bff'],[6,1,gold?'#ffc61a':'#35d45a'],[9,4,gold?'#ffc61a':'#b455ff']].forEach(([x,y,c])=>{R(x,y+1,2,6-y,c);R(x,y+2,2,1,'#fff');R(x,y,2,1,gold?'#fff':'#26333f')});return}
+    if(i==10){const k=gold?'#ffc61a':'#c0392b',e=gold?'#d99500':'#8a5a32',b=gold?'#ffe57a':'#ffd21f';R(1,6,12,7,k);R(1,6,1,7,e);R(12,6,1,7,e);R(1,6,12,1,e);R(1,12,12,1,e);R(2,8,10,3,b);R(6,8,2,3,'#fff');
+      [[3,3,gold?'#ffc61a':'#2f8bff'],[6,2,gold?'#ffc61a':'#35d45a'],[9,3,gold?'#ffc61a':'#b455ff']].forEach(([x,y,c])=>{R(x,y+1,2,5-y,c);R(x,4,2,1,'#fff');R(x,y,2,1,gold?'#fff':'#26333f')});return}
     if(i==8){const k=gold?'#ffc61a':'#d92b2b',t=gold?'#d7dde3':'#2aa84a';R(2,6,9,7,k);R(6,6,1,7,t);R(2,9,9,1,t);R(4,4,2,2,t);R(7,4,2,2,t);return}
     if(i==9){   // Komet: rissiger Brocken unten links, Schweif nach oben rechts
       const a=gold?'#ffc61a':'#7a6a5e',d=gold?'#d99500':'#4e423a',l=gold?'#ffe57a':'#a39184',k=gold?'#ff4a12':'#1d1714',h=gold?'#fff0a8':'#ffd21f',o=gold?'#ffc61a':'#ff7a00';
