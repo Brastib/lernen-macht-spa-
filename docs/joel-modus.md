@@ -28,3 +28,4 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Ab 612 (gilt vor älteren Angaben):** jede Rakete landet ihre Explosion 2,5 Blöcke neben der Kiste (auch die einzelne, nach vorn). Komet bleibt auch beim Zielen in Lücken normal groß und explodiert an allem, was er unterwegs streift.
 - **Danach:** `GIFTR` 3,5; Geschenke liegen 0,25 s (`fuseStep`); Feuerwerkskiste 2×2 Blöcke, Raketen kleiner; ohne „Mehr Raketen“ explodiert die Rakete direkt über der Kiste.
 - **Danach:** Feuerwerkskiste 1×1, Raketen Maßstab .55; altes Geschenk-Design; Komet −10 %, Säure etwa +10 %.
+- **Ladezeit voll aufgerüstet:** Weihnacht 2 s, Feuerwerk 3 s, Komet 3 s (`cd` = Ziel / 0,9^5).
