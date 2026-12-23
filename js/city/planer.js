@@ -51,7 +51,7 @@ export function planer(X) {   // X: { Z(), ic, geld, knopf, zeile, balken, schal
   // ---------- Effekte ----------
   const BUNT = ['rot', 'blau', 'gelb', 'neonG', 'lila', 'orange', 'weiss'];
   function rakete(x, z, y = G0 + 34) { const m = [M[BUNT[Math.floor(Math.random() * 7)]], M[BUNT[Math.floor(Math.random() * 7)]]]; for (let i = 0; i < 44; i++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, q = Math.sqrt(1 - u * u), v = 13 + Math.random() * 5; X.koerper.neu(x, y, z, Math.cos(a) * q * v, u * v + 7, Math.sin(a) * q * v, 1.1 + Math.random() * 0.9, m[i & 1], 0.5); } }
-  function feuerwerk(n) { for (let i = 0; i < n; i++) setTimeout(() => { if (!X.zu()) { rakete(X.sicht.kam.x + (Math.random() - 0.5) * 60, X.sicht.kam.z + (Math.random() - 0.5) * 60, G0 + 26 + Math.random() * 22); X.ton.sfx('fertig', 0.35); } }, i * 420); }
+  function feuerwerk(n) { for (let i = 0; i < n; i++) setTimeout(() => { if (!X.zu()) { rakete(X.sicht.kam.x + (Math.random() - 0.5) * 60, X.sicht.kam.z + (Math.random() - 0.5) * 60, G0 + 26 + Math.random() * 22); } }, i * 420); }
   function funkeln(b) { const s = slotVon(b.key), y = G0 + X.hoehe(b); for (let i = 0; i < 18; i++) X.koerper.neu(s.x0 + 2 + Math.random() * 12, y, s.z0 + 2 + Math.random() * 12, (Math.random() - 0.5) * 6, 5 + Math.random() * 6, (Math.random() - 0.5) * 6, 0.8 + Math.random() * 0.6, M.gelb, 0.4); }
   function pin(b) { if (b.ph < 8 || b.zust <= 0 || b.besitz !== 'du' && !b.zone) return null; const f = X.Z().plan.info.get(b.key); if (!f) return null; if (!f.strom && zoneOderDu(b)) return ['bolt', 'gelb']; if (!f.wasser && zoneOderDu(b)) return ['tropfen', 'gelb']; return b.leer ? ['x', 'rot'] : null; }
   const zoneOderDu = (b) => ARTEN[b.art].wohn || zoneVon(b.art) || ARTEN[b.art].jobs;

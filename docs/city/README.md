@@ -18,7 +18,11 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | `zusatzbau.js` | Windrad, Kraftwerk, Wasserturm, Polizeiwache |
 | `bewohner.js`, `verkehr.js`, `aufzug.js` | Leute, Fahrzeuge, Aufzüge |
 | `geld.js`, `kommando.js`, `speicher.js` | ganze Cent, geprüfte Befehle, Spielstände mit Sicherungskopie |
-| `ton.js` | alle Geräusche und Musik live berechnet |
+| `klang.js` | Klang-Werkstatt: berechnet jedes Geräusch als fertige Aufnahme, in mehreren Fassungen |
+| `musik.js` | eigene Musikstücke als Noten, Instrumente, Aufbau in Teilen von 8 Takten |
+| `klang-worker.js` | rechnet Geräusche und Musik im Hintergrund |
+| `ton.js` | Mischpult: Busse, 32 Stimmen, Raumklang, Schleifen, Überblendung |
+| `regie.js` | entscheidet, was wann klingt (Verkehr, Wetter, Leute, Baustellen, Musiklage) |
 
 ## Regeln
 - `sim.js` und alles darunter kennt keine Grafik und läuft auch in Node. Alles Gespeicherte liegt in `Stadt.S`.
@@ -34,7 +38,15 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - Alles Gespeicherte liegt in `S.plan`. Alte Stände bekommen es beim Laden, Gebäude der Stadt werden dabei zu Gebieten.
 - **Fehlt gegenüber Cities: Skylines:** Straßen selbst legen, Buslinien mit Haltestellen, Müll, Bezirke, mehr als 324 Grundstücke.
 
+## Klang
+- Neues Geräusch: Eintrag in `K` (`klang.js`), in `regie.js` benutzen, in `AUDIO_LICENSES.md` nennen. Der Zielpegel im Eintrag gleicht die Lautstärke an.
+- Neues Stück: Eintrag in `STUECKE` und `LAGEN` (`musik.js`). Jeder Takt braucht 4 Schläge, der Test meldet Fehler und schiefe Töne.
+- Klang mit Ort: `ton.ort(id, x, z)`. Klang ohne Ort: `ton.sfx(id)`. Dauerklang: `ton.dauer(name, id, laut)`.
+- Die Regie liest `wx.wind`, `wx.schnee`, `wx.nebel`, `Z.jahr` und das Ereignis `blitz`, falls vorhanden.
+
 ## Prüfen
+`node --test tests/city/klang.test.mjs` · Klang in der App messen: `node tests/city/klang-browser.mjs`
+
 `node --test tests/city/city.test.mjs` · in der App: `python3 -m http.server 8123`, dann `node tests/city/browser.mjs` · Bericht: `node tests/city/bericht.mjs`
 
 ## Was gegenüber der MASTER.md fehlt oder anders ist
@@ -42,7 +54,7 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - **Online zu zweit:** noch nicht gebaut. Fertig ist nur der Kern, der Befehle prüft und getrennt speichert.
 - **Grafikkarten-Meshing (20 µs):** geht in WebGL2 nicht. Ersatz: Hintergrund-Worker.
 - **Mikro-Voxel (2,5 cm):** nicht gebaut.
-- **110+ Tondateien (CC0):** ersetzt durch berechnete Klänge, daher keine fremden Lizenzen.
+- **110+ Tondateien (CC0):** ersetzt durch rund 100 berechnete Klänge in über 200 Fassungen und 10 eigene Stücke, daher keine fremden Lizenzen (`AUDIO_LICENSES.md`). Echte Aufnahmen klingen bei Stimmen und Tieren natürlicher.
 - **Weiche Überblendung der Detailstufen:** fehlt, Nebel verdeckt den Wechsel.
 - **Agenten, Wellen, Sperrdateien (K1 bis K13):** nicht als Dateien angelegt. Ein Worker hat alles gebaut, nie mehr als zwei.
 - **Grenzen:** etwa 1.100 Einwohner, 324 Grundstücke, etwa 70 Fahrzeuge.
