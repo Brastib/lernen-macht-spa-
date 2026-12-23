@@ -1066,15 +1066,18 @@ async function pdfExportFlow(list, title) {
 $('fileBackup').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  const ok = await confirmSheet('Sicherung laden?', `„${f.name}“ wird eingespielt. Gleiche Seiten werden überschrieben, alles andere bleibt erhalten.`, 'Laden', false);
+  const ok = await confirmSheet('Sicherung laden?', `„${f.name}“ wird eingespielt. Gleiche Seiten werden überschrieben, alles andere bleibt erhalten. Spielstände, Rekorde und Einstellungen aus der Sicherung ersetzen die jetzigen.`, 'Laden', false);
   if (!ok) return;
   busy(true, 'Sicherung wird geladen …');
   try {
     const r = await db.importAll(JSON.parse(await f.text()));
     for (const id of [...thumbUrls.keys()]) dropThumb(id);
     busy(false);
-    toast(`Geladen: ${plural(r.subjects, 'Fach', 'Fächer')}, ${plural(r.pages, 'Seite', 'Seiten')}, ${plural(r.cards, 'Karte', 'Karten')}`, 4000);
+    const voll = r.local.fehlt ? ` Achtung: ${r.local.fehlt} Spielstand-Einträge passten nicht in den Speicher.` : '';
+    toast(`Geladen: ${plural(r.subjects, 'Fach', 'Fächer')}, ${plural(r.pages, 'Seite', 'Seiten')}, ${plural(r.cards, 'Karte', 'Karten')}.${voll}`, 4000);
     go({ view: 'library' });
+    // Neu starten, damit Spielstände und Einstellungen aus der Sicherung gelten
+    if (r.local.ok) setTimeout(() => location.reload(), voll ? 4000 : 1500);
   } catch (err) {
     busy(false);
     toast('Laden fehlgeschlagen: ' + err.message, 5000);

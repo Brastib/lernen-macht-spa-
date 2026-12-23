@@ -360,11 +360,33 @@ function b64ToBlob(b64, type) {
   return new Blob([arr], { type });
 }
 
+// localStorage: Spielstände, Rekorde, Profile, Einstellungen. Nicht mit dabei: was nur zu diesem Gerät gehört.
+const NUR_HIER = new Set(['backupCfg', 'zIce', 'ppPeerHost']);
+function leseLocal() {
+  const o = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!NUR_HIER.has(k)) o[k] = localStorage.getItem(k);
+    }
+  } catch (e) { throw new Error('Spielstände sind nicht lesbar'); }
+  return o;
+}
+// Gibt zurück, wie viele Einträge geschrieben wurden und wie viele nicht (Speicher voll)
+function schreibeLocal(o) {
+  let ok = 0, fehlt = 0;
+  for (const [k, v] of Object.entries(o || {})) {
+    if (NUR_HIER.has(k) || typeof v !== 'string') continue;
+    try { localStorage.setItem(k, v); ok++; } catch (e) { fehlt++; }
+  }
+  return { ok, fehlt };
+}
+
 // Alles in ein Objekt (Bilder als Base64). onProgress(fertig, gesamt)
 export async function exportAll(onProgress = () => {}) {
   const [subjects, books, pages] = await Promise.all([listSubjects(), listAllBooks(), listAllPages()]);
   const [homework, decks, cards, code, reminders, meta, exams, grades] = await Promise.all([listHomework(), listDecks(), listCards(), listCode(), listReminders(), listMeta(), listExams(), listGrades()]);
-  const out = { app: 'lernapp', version: 6, created: new Date().toISOString(), subjects, books, pages, homework, decks, cards, code, reminders, meta, exams, grades, images: {}, thumbs: {}, ink: {} };
+  const out = { app: 'lernapp', version: 6, created: new Date().toISOString(), subjects, books, pages, homework, decks, cards, code, reminders, meta, exams, grades, images: {}, thumbs: {}, ink: {}, local: leseLocal() };
   let i = 0;
   for (const p of pages) {
     const [img, th, ink] = await Promise.all([getImage(p.id), getThumb(p.id), getInk(p.id)]);
@@ -391,5 +413,6 @@ export async function importAll(data) {
     tx.objectStore('ink').put((data.ink && data.ink[p.id]) || [], p.id);
   }
   await done(tx);
-  return { subjects: (data.subjects || []).length, books: (data.books || []).length, pages: data.pages.length, cards: (data.cards || []).length };
+  const local = schreibeLocal(data.local);   // ältere Sicherungen haben das noch nicht
+  return { subjects: (data.subjects || []).length, books: (data.books || []).length, pages: data.pages.length, cards: (data.cards || []).length, local };
 }
