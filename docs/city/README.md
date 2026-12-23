@@ -6,7 +6,9 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | Datei | Aufgabe |
 |---|---|
 | `spiel.js`, `stadt.css` | Oberfläche, Fingergesten, Hauptschleife, Aufruf `city(fx, player)` |
-| `sicht.js` | Grafik: Voxel, Schatten, Licht, Regen, Nacht, Leute, Fahrzeuge, Blick ins Haus |
+| `sicht.js` | Grafik-Ablauf: Schatten, Szene in HDR-Puffer, Leuchten, fertiges Bild; Leute, Fahrzeuge, Gras, Fahnen, Blick ins Haus |
+| `shader.js` | alle Shader (Muster je Material, Fensterräume, Pfützen, Schnee, Wasser, Himmel, Niederschlag, Nachbearbeitung) |
+| `wetter.js` | Farben von Sonne, Mond und Himmel, Wind, Blitze, Regenbogen, Jahreszeiten fürs Bild |
 | `welt.js` | Chunks 32³, Nachladen, zwei Detailstufen, Strahl zum Antippen, Trümmer |
 | `netz.js`, `netz-worker.js` | Flächen zusammenfassen (Greedy Meshing) im Hintergrund |
 | `dag.js` | Verdichtung ruhender Chunks (SVO-DAG), Lauflängen für Spielstände |
@@ -23,6 +25,15 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - Schritte höchstens 0,05 s. Zufall nur über `Stadt.zufall()`.
 - Neue Datei: in `sw.js` eintragen. Spielstand-Format ändern: `VERSION` in `sim.js` hoch, `migriere` ergänzen.
 - Neues Gebäude: Eintrag in `ARTEN` und Form in `bauplan.js`, Karte in `KAT` (`spiel.js`).
+
+## Licht, Wetter, Wind
+- `S.wx`: `regen`, `schnee`, `nebel`, `wind`, `wolken`, `nass`, `decke` (liegender Schnee), alle 0 bis 1 und immer weich. `Stadt.jahr` 0 bis 4 (Frühling, Sommer, Herbst, Winter), je `JAHRTAGE` Spieltage. Schnee fällt nur im Winter.
+- Jeder sichtbare Blitz meldet `Z.melde('blitz', { x, z })`.
+- Materialien haben eine Art (`material.js`, Kopfzeile). Die Art bestimmt Muster und Verhalten im Shader. Neue Materialien nur hinten anhängen.
+- Laternen rechnet der Shader aus dem Straßenraster (`laterne`). Wer die Masten in `fest_` verschiebt, muss die vier Punkte dort anpassen.
+- Mischpuffer `blend`: Deckkraft über 1 heißt weicher Lichtkegel am Boden.
+- Grafik-Schalter (Mehr): Automatisch, Schön, Sparsam. `Sicht.regle` senkt erst Schärfe, dann Effekte (`STUFEN`), und nimmt das zurück, wenn es nichts bringt.
+- Ohne HDR-Puffer läuft alles mit 8 Bit weiter (`hdr`), nur mit schwächerem Leuchten.
 
 ## Prüfen
 `node --test tests/city/city.test.mjs` · in der App: `python3 -m http.server 8123`, dann `node tests/city/browser.mjs` · Bericht: `node tests/city/bericht.mjs`

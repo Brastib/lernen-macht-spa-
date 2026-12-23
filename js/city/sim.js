@@ -10,8 +10,18 @@ import { neuerAufzug, fahre } from './aufzug.js';
 
 export const VERSION = '6.1.0', SCHRITT = 0.05, MONAT = TAG;
 export const MATP = [1800, 900, 3200, 1400, 2600];   // Cent je Stück
-export const WETTERN = { Sunny: 'Sonnig', Overcast: 'Bewölkt', LightRain: 'Nieselregen', HeavyRain: 'Starkregen', Storm: 'Gewitter', Night: 'Nacht' };
-const ZIEL = { Sunny: [0, 0, 0], Overcast: [0, 0, 0.7], LightRain: [0.6, 0.4, 0.8], HeavyRain: [1, 1, 1], Storm: [1, 1, 1] };   // Nässe, Regen, Wolken
+export const WETTERN = { Sunny: 'Sonnig', Overcast: 'Bewölkt', LightRain: 'Nieselregen', HeavyRain: 'Starkregen', Storm: 'Gewitter', Night: 'Nacht', Snow: 'Schnee', Fog: 'Nebel', Windy: 'Windig' };
+const ZIEL = {   // Nässe, Regen, Wolken, Schnee, Nebel, Wind
+  Sunny: [0, 0, 0.1, 0, 0, 0.18], Overcast: [0, 0, 0.7, 0, 0.12, 0.3], LightRain: [0.6, 0.4, 0.8, 0, 0.15, 0.35], HeavyRain: [1, 1, 1, 0, 0.2, 0.6], Storm: [1, 1, 1, 0, 0.1, 1],
+  Snow: [0.25, 0, 0.85, 1, 0.2, 0.3], Fog: [0.2, 0, 0.55, 0, 1, 0.06], Windy: [0, 0, 0.35, 0, 0, 0.85],
+};
+// Wie oft welches Wetter kommt, je Jahreszeit (Summe 1): Frühling, Sommer, Herbst, Winter
+const WETTERPLAN = [
+  { Sunny: 0.42, Overcast: 0.18, LightRain: 0.2, Windy: 0.1, HeavyRain: 0.05, Fog: 0.05 }, { Sunny: 0.56, Overcast: 0.14, LightRain: 0.08, Windy: 0.06, HeavyRain: 0.06, Storm: 0.1 },
+  { Sunny: 0.26, Overcast: 0.18, LightRain: 0.16, Windy: 0.18, Fog: 0.12, HeavyRain: 0.07, Storm: 0.03 }, { Snow: 0.4, Sunny: 0.28, Overcast: 0.16, Fog: 0.1, Windy: 0.06 },
+];
+const WX0 = { st: 'Sunny', nass: 0, regen: 0, wolken: 0, schnee: 0, nebel: 0, wind: 0.18, decke: 0, bis: 260 };   // decke = liegender Schnee
+export const JAHRTAGE = 2;   // so viele Spieltage dauert eine Jahreszeit
 export const AUSBAU = [0, 0, 15000000, 60000000, 200000000];   // Cent für Stadtgröße 2, 3, 4
 // Materialanteil je Bauphase
 const ANTEIL = { 3: [0.6, 0, 0, 0, 0], 4: [0.4, 0.3, 1, 0.3, 0], 5: [0, 0.7, 0, 0, 1], 6: [0, 0, 0, 0.7, 0] };
@@ -41,7 +51,8 @@ export const ZIELE = [
 export class Stadt {
   constructor({ seed = 1, melde = null, zeichne = null, S = null, leer = false } = {}) {
     this.melde = melde || (() => {}); this.zeichne = zeichne || (() => {}); this.warnungen = []; this.sperren = new Map(); this.gesperrt = null; this.idx = new Map(); this.rest = 0; this.handicap = null; this.sekunde = 0;
-    this.S = S || { v: VERSION, modus: 'SP', seed, rng: seed >>> 0 || 1, nr: 1, t: TAG * 0.31, geld: 25000000, r: 1, haeuser: {}, mat: [120, 120, 40, 90, 45], npc: neueFelder(), fz: [], einsatz: [], wx: { st: 'Sunny', nass: 0, regen: 0, wolken: 0, bis: 260 }, kredit: { rest: 0, minus: 0 }, wz: { prod: 0, import: 0, verkauft: 0, verloren: 0 }, auto: { mat: true, miete: true }, ziel: {}, weggezogen: 0, monat: 0, kasse: [], stat: { gebaut: 0, gekauft: 0, renoviert: 0, braende: 0, kunden: 0, best: 0 } };
+    this.S = S || { v: VERSION, modus: 'SP', seed, rng: seed >>> 0 || 1, nr: 1, t: TAG * 0.31, geld: 25000000, r: 1, haeuser: {}, mat: [120, 120, 40, 90, 45], npc: neueFelder(), fz: [], einsatz: [], wx: { ...WX0 }, kredit: { rest: 0, minus: 0 }, wz: { prod: 0, import: 0, verkauft: 0, verloren: 0 }, auto: { mat: true, miete: true }, ziel: {}, weggezogen: 0, monat: 0, kasse: [], stat: { gebaut: 0, gekauft: 0, renoviert: 0, braende: 0, kunden: 0, best: 0 } };
+    this.S.wx = { ...WX0, ...this.S.wx };   // ältere Spielstände kennen Schnee, Nebel und Wind noch nicht
     this.index(); this.verkehr = new Verkehr(this); this.leute = new Bewohner(this); if (!S && !leer) this.start();
   }
   zufall() { let a = (this.S.rng = (this.S.rng + 0x6D2B79F5) >>> 0), t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -214,8 +225,12 @@ export class Stadt {
   wetter(ziel) { if (!ZIEL[ziel]) return false; this.S.wx.st = ziel; this.S.wx.bis = this.S.t + 90 + this.zufall() * 200; this.melde('wetter', ziel); return true; }
   wetterTick(dt) {   // höchstens die Hälfte je Sekunde: jeder Wechsel dauert mindestens 2 s
     const w = this.S.wx, z = ZIEL[w.st], g = (a, b, v) => a + Math.max(-v * dt, Math.min(v * dt, b - a)); w.regen = g(w.regen, z[1], 0.4); w.wolken = g(w.wolken, z[2], 0.3); w.nass = g(w.nass, z[0], z[0] > w.nass ? 0.12 : 0.03);
-    if (this.S.t > w.bis) { const q = this.zufall(); this.wetter(q < 0.45 ? 'Sunny' : q < 0.7 ? 'Overcast' : q < 0.86 ? 'LightRain' : q < 0.96 ? 'HeavyRain' : 'Storm'); }
+    const t = this.S.t, boe = 0.8 + 0.13 * Math.sin(t * 0.21) + 0.1 * Math.sin(t * 0.53 + 1); w.schnee = g(w.schnee, z[3], 0.3); w.nebel = g(w.nebel, z[4], 0.1); w.wind = Math.min(1, g(w.wind, z[5] * boe, 0.15));
+    w.decke = w.schnee > 0.3 ? g(w.decke, 1, 0.022) : g(w.decke, 0, w.regen > 0.2 ? 0.05 : Math.floor(this.jahr) === 3 ? 0.003 : 0.025);
+    if (t > w.bis) { let q = this.zufall(), neu = 'Sunny'; for (const [k, p] of Object.entries(WETTERPLAN[Math.floor(this.jahr)])) { neu = k; if ((q -= p) < 0) break; } this.wetter(neu); }
   }
+  get jahr() { return (this.S.t / TAG / JAHRTAGE + (this.S.wx.versatz || 0)) % 4; }   // 0 Frühling, 1 Sommer, 2 Herbst, 3 Winter
+  get windRichtung() { const t = this.S.t; return 0.8 + 0.7 * Math.sin(t * 0.004) + 0.3 * Math.sin(t * 0.013); }   // Bogenmaß, wohin der Wind weht
   get stunde() { return (this.S.t % TAG) / STD; } get tag() { return Math.floor(this.S.t / TAG) + 1; }
   get nacht() { const h = this.stunde; return h < 5 || h > 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 19 ? (h - 19) / 2 : 0; }
   get wetterLage() { return this.nacht > 0.8 && this.S.wx.st === 'Sunny' ? 'Night' : this.S.wx.st; }
