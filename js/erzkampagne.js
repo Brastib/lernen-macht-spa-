@@ -193,7 +193,7 @@ export function createKampagne(X) {
     const q = Q(), k = kap(); if (!k) return null; const ort = MINES[q.ch].n, kopf = `Kapitel ${q.ch + 1} · ${k.n}`;
     if (!offen()) return { kopf, t: `Schalte „${ort}“ frei`, art: 'mine' };
     if (q.ph === 'warten') return { kopf, t: q.ch === 0 ? 'Wirf ein paar Bomben. Bald kommt Besuch.' : 'Gleich geht es weiter …', art: 'warten' };
-    if (q.ph === 'auftakt' || q.ph === 'ende') { const id = S.story.q[0] || q.sz; return { kopf, t: `Rede mit ${X.name(WIRT[id] || 'x')}`, art: 'reden' }; }
+    if (q.ph === 'auftakt' || q.ph === 'ende') { const id = S.story.q[0] || q.sz; return { kopf, t: `${X.name(WIRT[id] || 'x')} wartet im Laden`, art: 'reden' }; }
     if (q.ph === 'jagd') return { kopf, t: 'Verfolgungsjagd!', art: 'warten' };
     if (S.mine !== q.ch) return { kopf, t: `Reise nach „${ort}“`, art: 'reise' };
     const P = q.o ? q.o.p : [], n = P.filter((o) => o.ok).length; let t = k.ziel + (P.length > 1 ? ` (${n}/${P.length})` : '');

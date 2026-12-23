@@ -1127,8 +1127,8 @@ export function erzbomber(fx, player) {
   S.drillE = Math.max(0, Math.min(1, +S.drillE || 0));
   S.mast = S.mast || {};
   // 6.11: Aufgaben, Steuern, Bauamt und Erfolge entfallen. Gezahlte Gebühren und Steuern gibt es zurück, die Story beginnt als Kampagne neu.
-  if (S.run === undefined || !S.kamp) {
-    if (S.run === undefined) S.run = S.earned || 0;
+  if (!fresh0 && (saved.run === undefined || !S.kamp)) {
+    if (saved.run === undefined) S.run = S.earned || 0;
     if (S.amt && S.amt.paid > 0) S.money += Math.round(S.amt.paid);
     if (!S.st.spent) S.st.spent = Math.max(0, Math.round((S.earned || 0) - S.money));
     if (!S.st.used) { S.st.used = {}; for (const b of BOMBS) if (S.bombs[b.k] && (b.k === 'std' ? S.st.bombs : S.mast[b.k])) S.st.used[b.k] = 1; }
