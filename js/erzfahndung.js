@@ -1,6 +1,6 @@
 // Erzbomber – Fahndung (ab 7.1): Rohbomben, begrenzte Schäden, Briefkästen, Militär-Fahndungsamt, Flucht, U-Bahn und Reparatur.
 // Läuft nur, solange man selbst durch die Stadt läuft (js/erzspieler.js). Beim Verlassen wird alles zurückgesetzt, der Bomben-Modus bleibt unberührt.
-// Ab 7.2 jagt jede Polizei der Stadt den Spieler, auch ohne Fahndungsstufe, und Rohbomben brechen Würfel heraus (js/erzbruch.js).
+// Ab 7.5 braucht die Polizei einen Anlass (F.schuld) und muss den Spieler wirklich sehen. Rohbomben brechen Würfel heraus (js/erzbruch.js).
 // Alle Einheiten teilen sich EINEN Funk (F.funk): Wer den Spieler sieht, meldet es dorthin, alle anderen fahren und laufen nach diesem Stand.
 import { createBruch } from './erzbruch.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -21,7 +21,7 @@ export function createFahndung(X) {
   const { CITY, R, gl, m4 } = X;
   const F = { heat: 0, stufe: 0, funk: { x: 0, z: 0, t: -99, wer: '' }, ungesehen: 0, ruhe: 0 };
   let bomben = [], autos = [], soldaten = [], sperren = [], heli = null, schuesse = [], fluecht = [], orte = new Map(), teileMarke = null, arbeiter = [];
-  let kasten = [], kastenMarke = null, el = null, tBombe = 0, tFunk = 0, tFlucht = 0, tSperre = 0, tSirene = 0, tKomm = 0, tHeli = 0, tAbbau = 0, tFest = 0, abzug = false, warUnten = false;
+  let kasten = [], kastenMarke = null, el = null, tBombe = 0, tFunk = 0, tFlucht = 0, tSperre = 0, tSirene = 0, tKomm = 0, warRaum = null, tAbbau = 0, tFest = 0, abzug = false, warUnten = false;
   const P = () => R.ich, G = () => CITY.G;
   const say = (p, t, prio = 1) => X.say(p, t, prio, 2.6);
 
@@ -89,7 +89,7 @@ export function createFahndung(X) {
     }
     if (L.length) zorn();
   }
-  function zorn() {   // jemand ist verletzt: jetzt sind wirklich alle Uniformierten hinter dem Spieler her
+  function zorn() { F.schuld = R.time;   // jemand ist verletzt: jetzt sind wirklich alle Uniformierten hinter dem Spieler her
     const erst = !wut; wut = true; schonen = 0; F.heat = Math.max(F.heat, STUFE_AB[3]); if (F.stufe < 3) stufeAn(3); if (!jagd) jagdAn(); tPol = 0; if (erst) X.toast('Du hast jemanden verletzt. Jetzt jagen dich alle!', 'news');
   }
   let beute = [], gefallene = [], spuren = [], feuert = false, tSchuss = 0;
@@ -113,10 +113,10 @@ export function createFahndung(X) {
     for (const e of gefallene) { e.v.t += dt; if (!flieg(e.v, dt)) e.v.pose = 'liegt'; } zeugSim(dt);
     const frei2 = !(p.u || p.zug || p.auto || p.bus || p.raumK || p.sitzt || p.weg);
     if (p.rueck) p.rueck = Math.max(0, p.rueck - dt * 8);
-    if (frei2) for (const b of [...beute]) if (Math.hypot(b.x - p.x, b.z - p.z) < 1.3) { beute.splice(beute.indexOf(b), 1); p.ammo = Math.min(120, (p.ammo || 0) + 30); X.ton(520, 0.1, 'square', 0.1, 0, 780); X.toast('Sturmgewehr eingesammelt! Halte „Feuern“ oder die Taste G.', 'news'); }
+    if (frei2) for (const b of [...beute]) if (Math.hypot(b.x - p.x, b.z - p.z) < 1.3) { beute.splice(beute.indexOf(b), 1); p.ammo = Math.min(120, (p.ammo || 0) + 30); X.klang.spiel('autotuer_auf', { v: 0.4, rate: 1.4 }); X.toast('Sturmgewehr eingesammelt! Halte „Feuern“ oder die Taste G.', 'news'); }
     if (p.ammo > 0 && frei2) { if (!p.pose || p.pose === 'waffe' || p.pose === 'anlegen') p.pose = feuert ? 'anlegen' : 'waffe'; } else { feuert = false; if (p.pose === 'waffe' || p.pose === 'anlegen') p.pose = null; }
     if (!feuert || !(p.ammo > 0) || tSchuss > 0) return;
-    tSchuss = 0.14; p.ammo--; p.yaw = p.gier; p.rueck = 1; p.nick = cl(p.nick - 0.014, -1, 1.2); p.vx -= Math.sin(p.gier) * 0.6; p.vz -= Math.cos(p.gier) * 0.6; R.shake = Math.max(R.shake, 0.08); X.ton(170, 0.07, 'square', 0.14, 0, 60);
+    tSchuss = 0.14; p.ammo--; p.yaw = p.gier; p.rueck = 1; p.nick = cl(p.nick - 0.014, -1, 1.2); p.vx -= Math.sin(p.gier) * 0.6; p.vz -= Math.cos(p.gier) * 0.6; R.shake = Math.max(R.shake, 0.08); X.klang.spiel('schuss', { v: 0.32 });
     const von = [p.x + Math.sin(p.gier) * 0.95 - Math.cos(p.gier) * 0.34, p.y + 1.4, p.z + Math.cos(p.gier) * 0.95 + Math.sin(p.gier) * 0.34];   // an der Mündung, rechts neben der Figur
     let ziel = null, m = 35; for (const q of soldaten) { const d = dist(q, p); if (d < m && !q.hid && Math.abs(wi(Math.atan2(q.x - p.x, q.z - p.z) - p.gier)) < 0.09 + 0.45 / Math.max(1, d) && frei(von, [q.x, G() + 1.3, q.z])) { ziel = q; m = d; } }   // nur auf Uniformierte, nie auf Zivilisten
     let nach; if (ziel) { nach = [ziel.x, G() + 1.3, ziel.z]; ziel.leben -= ziel.panzer ? 17 : 34; zorn(); if (ziel.leben <= 0) faellt(ziel); }
@@ -158,18 +158,18 @@ export function createFahndung(X) {
   function werfen() {
     const p = P(); if (!p || p.u || p.zug || p.auto || p.bus || tBombe > 0 || bomben.length >= 3 || p.raumK) return;
     tBombe = 1.4; const s = Math.sin(p.gier), k = Math.cos(p.gier), up = cl(-p.nick, -0.3, 0.8);
-    bomben.push({ x: p.x + s * 0.5, y: p.y + 1.4, z: p.z + k * 0.5, vx: s * 9 + p.vx, vy: 4.5 + up * 7, vz: k * 9 + p.vz, t: 0 }); p.yaw = p.gier; X.ton(420, 0.12, 'triangle', 0.08, 0, 180);
+    bomben.push({ x: p.x + s * 0.5, y: p.y + 1.4, z: p.z + k * 0.5, vx: s * 9 + p.vx, vy: 4.5 + up * 7, vz: k * 9 + p.vz, t: 0 }); p.yaw = p.gier;
   }
   function knall(b) {
     const { x, y, z } = b; kaputt(x, y, z); treffe(x, z);
     X.part({ k: 1, x, y: y + 0.4, z, vx: 0, vy: 1, vz: 0, s: 1, c: [1, 0.7, 0.2], e: 1, life: 0.45, t: 0, rot: 0, rs: 2 });
     for (let i = 0; i < 9; i++) X.part({ k: 1, x, y: y + 0.3, z, vx: rnd(-6, 6), vy: rnd(0, 6), vz: rnd(-6, 6), s: rnd(0.3, 0.7), c: [1, 0.6, 0.15], e: 1, life: rnd(0.25, 0.55), t: 0, rot: rnd(0, 6), rs: 3 });
-    rauch(x, y, z, 12, 0.36); X.ton(78, 0.55, 'sawtooth', 0.26, 0, 28); X.ton(210, 0.22, 'square', 0.1, 0, 40);
+    rauch(x, y, z, 12, 0.36); { const nah = Math.hypot(P().x - x, P().z - z) < 28; X.klang.spiel(nah ? 'knall' : 'knall_fern', { v: 0.95, x, z, weit: 110 }); X.klang.spiel('stein', { v: 0.7, x, z, nach: 0.18 }); if (nah) X.klang.spiel('glas', { v: 0.5, x, z, nach: 0.1 }); }
     const p = P(), d = Math.hypot(p.x - x, p.z - z); R.shake = Math.max(R.shake, cl(0.55 - d / 30));
     X.alarm(x, z, 3, 'roh');
     for (const q of CITY.peds) if (!q.hid && !q.fest && !q.flieht && Math.hypot(q.x - x, q.z - z) < 15) X.schreck(q, { x, z });
     F.heat = Math.max(F.heat, Math.min(9, F.heat + 1)); F.ruhe = 0; abzug = false;
-    melde(x + rnd(-2, 2), z + rnd(-2, 2), 'Anwohner');
+    F.schuld = R.time; melde(x + rnd(-3, 3), z + rnd(-3, 3), 'Anwohner', 2.5);   // Anwohner rufen an: Die Polizei kennt den Ort des Knalls, nicht den Werfer
     const neu = stufeFuer(F.heat); if (neu > F.stufe) stufeAn(neu); else if (F.heat === 1) X.toast('Die Nachbarschaft schaut schon. Noch so ein Knall, und die Polizei kommt.', 'news');
     flucht(x, z, 16);
   }
@@ -177,14 +177,52 @@ export function createFahndung(X) {
   function stufeAn(n) {
     F.stufe = n; F.ungesehen = 0; abzug = false;
     X.toast(n === 1 ? 'Fahndung: Die Polizei ist unterwegs.' : n === 2 ? 'Militär-Fahndungsamt: Einsatzkräfte und Hubschrauber rücken aus!' : 'Großeinsatz: Panzer fahren in die Stadt ein!', 'news');
-    X.ton(520, 0.3, 'square', 0.07); X.ton(390, 0.4, 'square', 0.07, 0.3);
+    X.klang.spiel('funk', { v: 0.4 });
   }
 
-  // ---------- Funk und Sicht ----------
-  function melde(x, z, wer) { F.funk.x = x; F.funk.z = z; F.funk.t = R.time; F.funk.wer = wer; }
+  // ---------- Funk und Sicht (7.5: fair) ----------
+  // Niemand weiß einfach so, wo der Spieler ist. Jede Einheit hat ein Sichtfeld und braucht einen Moment, um ihn zu erkennen (q.merk 0…1).
+  // Wer ihn sicher sieht, funkt den Ort. Bei den anderen kommt er mit etwas Verzögerung an (F.post).
+  Object.assign(F, { schuld: -999, sichtT: -99, merk: 0, post: [], such: null, tor: null, warn: 0, vx: 0, vz: 0 });
+  function melde(x, z, wer, nach = 0) { if (nach > 0) { F.post.push({ x, z, wer, t: R.time + nach }); return; } F.funk.x = x; F.funk.z = z; F.funk.t = R.time; F.funk.wer = wer; }
+  function funkSim() { for (const q of [...F.post]) if (R.time >= q.t) { F.post.splice(F.post.indexOf(q), 1); if (q.wer !== 'Anwohner' || R.time - F.sichtT > 3) { melde(q.x, q.z, q.wer); if (q.wer === 'Anwohner') { F.such = null; F.suchR = 0; } } } }
   const frei = (a, b) => X.strahl(a, b, 0) >= 0.97;
   const versteckt = (p) => !!(p.u || p.zug || p.raumK);
-  function sieht(x, y, z, weit) { const p = P(); if (!p || versteckt(p) || Math.hypot(p.x - x, p.z - z) > weit) return false; return frei([x, y, z], [p.x, p.y + 1.2, p.z]); }
+  function auffaellig(p) { let f = p.v > 4 ? 1.2 : p.v > 0.2 && p.v < 1.4 ? 0.75 : 1; if (p.auto) f *= R.time - F.sichtT < 25 ? 1.2 : 0.7; else if (p.v < 3.2 && !(p.ammo > 0)) { let n = 0; for (const q of CITY.peds) if (!q.hid && Math.hypot(q.x - p.x, q.z - p.z) < 3) n++; if (n >= 2) f *= 0.65; } return f; }   // Rennen fällt auf, langsam gehen oder in einer Gruppe stehen nicht
+  function kann(q, hoch, weit, winkel) {   // 0 = sieht ihn nicht, sonst wie deutlich
+    const p = P(); if (!p || versteckt(p)) return 0; const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), w = weit * (1 - 0.35 * cl(X.dunkel())) * auffaellig(p); if (d > w) return 0;
+    if (d > 2.2 && Math.abs(wi(Math.atan2(dx, dz) - q.yaw)) > winkel) return 0; return frei([q.x, G() + (q.hoehe || 0) + hoch, q.z], [p.x, p.y + 1.2, p.z]) ? 1 - 0.75 * d / w : 0;
+  }
+  function erkennt(q, dt, hoch, weit, winkel, wer) {
+    if ((q.auge = (q.auge || 0) - dt) <= 0) { q.auge = 0.22 + Math.random() * 0.08; q.klar = kann(q, hoch, weit, winkel); }
+    q.merk = cl((q.merk || 0) + (q.klar > 0 ? dt * q.klar * (R.time - F.sichtT < 6 ? 5 : 1.5) : -dt * 0.5)); F.merk = Math.max(F.merk, q.merk); if (q.merk < 1 || !(q.klar > 0)) return false;
+    const p = P(); F.sichtT = R.time; F.vx = p.auto ? Math.sin(p.auto.yaw) * p.auto.v : p.vx; F.vz = p.auto ? Math.cos(p.auto.yaw) * p.auto.v : p.vz; F.such = null; if (R.time - (q.funkT || 0) > 0.7) { q.funkT = R.time; melde(p.x, p.z, wer, 0.7); } return true;
+  }
+  // Wegsuche auf einem 1-Block-Raster: Häuser, Bänke und Mauern werden umgangen, Stufen in der Mine bis einen Block hoch genommen
+  const zellen = new Map(); let zellMarke = null, neueKacheln = 0, wegeFrei = 0;
+  function zelle(i, j) {
+    if (zellMarke !== CITY.teile) { zellMarke = CITY.teile; zellen.clear(); kanten.clear(); } const k = i * 4096 + j; let c = zellen.get(k); if (c !== undefined) return c;
+    const x = i + 0.5, z = j + 0.5; if (!X.bereit(x, z) && neueKacheln-- <= 0) return 0; const mine = X.mine(x, z), h = X.boden(x, z, G() + 0.7) - G(), q = { x, z };
+    if ((CITY.innen || []).some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) { zellen.set(k, null); return null; }   // in Häuser gehen sie nicht, sie warten an der Tür
+    c = (mine ? h > -14 : h < 0.4 && h > -0.5) && X.schiebe(q, 0.27, G() + h + 0.6, G() + h + 1.6) < 0.04 ? h : null; if (!mine) zellen.set(k, c); return c;
+  }
+  const kanten = new Map(), passt = (x, z, h) => X.schiebe({ x, z }, 0.25, G() + h + 0.6, G() + h + 1.6) < 0.04;
+  function kante(i, j, u, v, h) {   // dünne Geländer liegen genau zwischen zwei Feldern
+    if (!X.bereit(i + 0.5 + u / 2, j + 0.5 + v / 2)) return true; const k = (i * 2 + u) * 8192 + j * 2 + v, m = X.mine(i + 0.5, j + 0.5); let c = m ? undefined : kanten.get(k); if (c === undefined) { c = passt(i + 0.5 + u / 2, j + 0.5 + v / 2, h); if (!m) kanten.set(k, c); } return c;
+  }
+  function pfad(von, nach) {
+    const a0 = Math.floor(von.x), b0 = Math.floor(von.z), a1 = Math.floor(nach.x), b1 = Math.floor(nach.z), key = (i, j) => i * 4096 + j, auf = [], g = new Map(), her = new Map(), zu2 = new Set(); let best = null, bestH = 1e9;
+    const H = (i, j) => { const u = Math.abs(i - a1), v = Math.abs(j - b1); return Math.max(u, v) + 0.41 * Math.min(u, v); }, rein = (f, i, j) => { let n = auf.push([f, i, j]) - 1; while (n > 0) { const m = (n - 1) >> 1; if (auf[m][0] <= f) break; [auf[m], auf[n]] = [auf[n], auf[m]]; n = m; } };
+    const raus = () => { const o = auf[0], l = auf.pop(); if (auf.length) { auf[0] = l; let n = 0; for (;;) { let c = n * 2 + 1; if (c >= auf.length) break; if (c + 1 < auf.length && auf[c + 1][0] < auf[c][0]) c++; if (auf[c][0] >= auf[n][0]) break; [auf[c], auf[n]] = [auf[n], auf[c]]; n = c; } } return o; };
+    g.set(key(a0, b0), 0); rein(H(a0, b0), a0, b0); let n = 0;
+    while (auf.length && n++ < 700) {
+      const [, i, j] = raus(), k = key(i, j); if (zu2.has(k)) continue; zu2.add(k); const h = H(i, j); if (h < bestH) { bestH = h; best = [i, j]; } if (h < 1.1) break; const hier = zelle(i, j) || 0, gk = g.get(k);
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { if (!u && !v) continue; const c = zelle(i + u, j + v); if (c === null || c - hier > 1.1) continue; if (u && v && (zelle(i + u, j) === null || zelle(i, j + v) === null)) continue; if (!kante(i, j, u, v, Math.max(hier, c))) continue; const q = key(i + u, j + v), w = gk + (u && v ? 1.41 : 1); if (w < (g.get(q) ?? 1e9)) { g.set(q, w); her.set(q, [i, j]); rein(w + H(i + u, j + v), i + u, j + v); } }
+    }
+    if (!best) return null; const W = []; let c = best; while (c && !(c[0] === a0 && c[1] === b0)) { W.push([c[0] + 0.5, c[1] + 0.5]); c = her.get(key(c[0], c[1])); } W.reverse(); if (bestH < 1.5) W.push([nach.x, nach.z]);
+    const gerade = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.ceil(l * 2.5)); let alt = null; for (let t = 0; t <= m; t++) { const x = p[0] + (q[0] - p[0]) * t / m, z = p[1] + (q[1] - p[1]) * t / m, c2 = zelle(Math.floor(x), Math.floor(z)); if (c2 === null || (alt !== null && c2 - alt > 1.1)) return false; if (t && X.bereit(x, z) && !passt(x, z, c2)) return false; alt = c2; } return true; };
+    const E = []; let vor = [von.x, von.z], i = 0; while (i < W.length) { let j = Math.min(W.length - 1, i + 14); while (j > i && !gerade(vor, W[j])) j--; E.push(W[j]); vor = W[j]; i = j + 1; } return E;   // unnötige Knicke weglassen
+  }
 
   // ---------- Fahrzeuge: fahren im normalen Straßennetz mit ----------
   function zielWahl(c) {
@@ -205,26 +243,26 @@ export function createFahndung(X) {
   function autoSim(c, dt) {
     c.t += dt; const p = P(), d = Math.hypot(c.x - F.funk.x, c.z - F.funk.z);
     if (abzug) { c.halt = false; if (dist(c, p) > 34 || c.t > 40) autoWeg(c); return; }
-    if (sieht(c.x, G() + 2.2, c.z, 30) && R.time - (c.gesehen || 0) > 0.6) { c.gesehen = R.time; melde(p.x, p.z, c.panzer ? 'Panzer' : 'Streife'); }
+    c.sehe = erkennt(c, dt, 2.2, 25, 1.15, c.panzer ? 'Panzer' : 'Streife');
     if (!c.panzer) {
       c.halt = c.leute > 0 ? d < 13 && !c.T : d < 9 && !c.T;
       if (c.leute > 0 && !c.T && (d < 13 || c.t > 30) && milZahl() < 12) { c.halt = true; while (c.leute > 0 && milZahl() < 12) { c.leute--; const s = Math.cos(c.yaw), k = Math.sin(c.yaw), q = (c.leute % 2 ? 1 : -1) * 1.7; if (c.art === 'truck') soldat(c.x + s * q + rnd(-0.4, 0.4), c.z - k * q + rnd(-0.4, 0.4), true); else beamter(c.x + s * q, c.z - k * q); } }
       return;
     }
-    c.halt = d < 10 && !c.T; if (c.v > 0.2) { c.roll += c.v * dt; if (R.time - (c.brumm || 0) > 0.28) { c.brumm = R.time; const v = cl(1 - dist(c, p) / 45); if (v > 0.05) X.ton(46 + rnd(0, 6), 0.3, 'sawtooth', 0.09 * v); } }
-    const ziel = sieht(c.x, G() + 2.4, c.z, 34) ? Math.atan2(p.x - c.x, p.z - c.z) : null; c.turm += wi((ziel === null ? Math.sin(c.t * 0.5) * 0.8 : ziel - c.yaw) - c.turm) * Math.min(1, dt * 1.6);
+    c.halt = d < 10 && !c.T; if (c.v > 0.2) { c.roll += c.v * dt; }
+    const ziel = c.sehe && R.time > F.warn ? Math.atan2(p.x - c.x, p.z - c.z) : null; c.turm += wi((ziel === null ? Math.sin(c.t * 0.5) * 0.8 : ziel - c.yaw) - c.turm) * Math.min(1, dt * 1.6);
     c.nachlade -= dt; if (ziel !== null && c.nachlade <= 0 && dist(c, p) > 7 && Math.abs(wi(ziel - c.yaw - c.turm)) < 0.12) schiess(c);
   }
   // Der Panzer schießt nur Blend-Geschosse auf den Spieler und nur bei freier Bahn. Sie richten nie Schaden an (kein Aufruf von kaputt()).
   function schiess(c) {
     const p = P(), von = [c.x + Math.sin(c.yaw + c.turm) * 2.6, G() + 2.2, c.z + Math.cos(c.yaw + c.turm) * 2.6], nach = [p.x + rnd(-1.6, 1.6), p.y + 0.15, p.z + rnd(-1.6, 1.6)];
-    if (!frei(von, nach)) return; c.nachlade = rnd(6, 9); schuesse.push({ von, nach, t: 0, d: 0.45 }); rauch(von[0], von[1], von[2], 5, 0.45); X.ton(65, 0.4, 'sawtooth', 0.18 * cl(1 - dist(c, p) / 60), 0, 30); say(c, 'Panzer: Warnschuss!', 2);
+    if (!frei(von, nach)) return; c.nachlade = rnd(6, 9); schuesse.push({ von, nach, t: 0, d: 0.45 }); rauch(von[0], von[1], von[2], 5, 0.45); X.klang.spiel('knall_fern', { v: 0.6, rate: 1.25, x: c.x, z: c.z, weit: 80 }); say(c, 'Panzer: Warnschuss!', 2);
   }
 
   // ---------- Einsatzkräfte zu Fuß ----------
   const milZahl = () => soldaten.filter((s) => !s.polizei).length;   // Polizisten belegen keine Soldaten-Plätze
   function soldat(x, z, militaer) {
-    const s = X.newLook(); Object.assign(s, { x, z, gy: 0.1, yaw: 0, v: 0, ph: rnd(0, 6), pose: null, sub: null, re: null, hid: false, t: 0, lat: 0.3, body: 'p_torso_broad', hair: null, hat: militaer ? 'p_helm_fin' : 'p_muetze_fin', acc: ['p_einsatz'], panzer: !!militaer, leben: 100, bag: false, h: 1.04, w: 1.05, tint: militaer ? [[0.24, 0.34, 0.18], [0.18, 0.22, 0.14], [0.9, 0.72, 0.6], [0.2, 0.14, 0.1]] : [[0.13, 0.22, 0.45], [0.1, 0.12, 0.2], [0.9, 0.72, 0.6], [0.2, 0.14, 0.1]], weg: [], neu: 0, fest: 0, vers: rnd(-1.6, 1.6), sp: rnd(4.3, 4.9) }); soldaten.push(s);
+    const s = X.newLook(); Object.assign(s, { x, z, gy: 0.1, yaw: 0, v: 0, ph: rnd(0, 6), pose: null, sub: null, re: null, hid: false, t: 0, lat: 0.3, body: 'p_torso_broad', hair: null, hat: militaer ? 'p_helm_fin' : 'p_muetze_fin', acc: ['p_einsatz'], panzer: !!militaer, leben: 100, bag: false, h: 1.04, w: 1.05, tint: militaer ? [[0.24, 0.34, 0.18], [0.18, 0.22, 0.14], [0.9, 0.72, 0.6], [0.2, 0.14, 0.1]] : [[0.13, 0.22, 0.45], [0.1, 0.12, 0.2], [0.9, 0.72, 0.6], [0.2, 0.14, 0.1]], weg: [], neu: 0, fest: 0, vers: rnd(-1.6, 1.6), sp: rnd(4.1, 4.6) }); soldaten.push(s);
   }
   function route(von, nach) {   // direkt, wenn die Bahn frei ist – sonst über die Kreuzungen (die Häuser stehen nie auf der Straße)
     const y = G() + 1; if (frei([von.x, y, von.z], [nach.x, y, nach.z])) return [[nach.x, nach.z]];
@@ -234,23 +272,46 @@ export function createFahndung(X) {
   function geh(q, x, z, sp, dt) {   // ein Schritt Richtung Ziel, Wände schieben ab; hängt jemand fest, weicht er seitlich aus
     const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d < 0.25) { q.v = 0; return true; }
     let w = Math.atan2(dx, dz); if (q.quer > 0) { q.quer -= dt; w += q.seite * 1.5; }
-    const s = Math.min(d, sp * dt), x0 = q.x, z0 = q.z; q.x += Math.sin(w) * s; q.z += Math.cos(w) * s; X.schiebe(q, 0.25, G() + 0.6, G() + 1.6); q.yaw += wi(w - q.yaw) * Math.min(1, dt * 10); q.v = sp; q.ph += sp * 3.2 * dt;
+    const s = Math.min(d, sp * dt), x0 = q.x, z0 = q.z; q.x += Math.sin(w) * s; q.z += Math.cos(w) * s; X.schiebe(q, 0.25, G() + (q.hoehe || 0) + (q.tief ? 1.1 : 0.6), G() + (q.hoehe || 0) + 1.6); q.yaw += wi(w - q.yaw) * Math.min(1, dt * 10); q.v = sp; q.ph += sp * 3.2 * dt;
     q.klemm = Math.hypot(q.x - x0, q.z - z0) < s * 0.35 ? (q.klemm || 0) + dt : 0; if (q.klemm > 0.6) { q.klemm = 0; q.quer = 0.7; q.seite = Math.random() < 0.5 ? -1 : 1; } return false;
+  }
+  // Aufgaben: Zwei laufen hinterher, die anderen schneiden links und rechts den Weg ab. Ist er weg, bekommt jeder eine eigene Stelle zum Absuchen.
+  function neueSuche() {
+    const f = F.funk, alter = Math.min(3, R.time - F.sichtT), v = Math.hypot(F.vx, F.vz), mx = f.x + F.vx * alter, mz = f.z + F.vz * alter, r0 = F.suchR || 0, L = [], w0 = v > 0.4 ? Math.atan2(F.vx, F.vz) : rnd(0, 6.28);
+    for (const c of [...(CITY.parked || []), ...CITY.eigen]) { const d = Math.hypot(c.x - mx, c.z - mz); if (d < 18 + r0) { const a = Math.atan2(c.x - f.x, c.z - f.z); L.push([c.x + Math.sin(a) * 2, c.z + Math.cos(a) * 2, d - 5]); } }   // hinter geparkten Autos schaut man zuerst nach
+    for (let i = 0; i < 18; i++) { const a = w0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5 + rnd(-0.2, 0.2), r = r0 + 4 + i * 1.3; L.push([mx + Math.sin(a) * r, mz + Math.cos(a) * r, r]); }
+    F.such = { t: R.time, L: L.filter((q) => zelle(Math.floor(q[0]), Math.floor(q[1])) !== null).sort((a, b) => a[2] - b[2]).slice(0, 16).map(([x, z]) => ({ x, z, by: null, da: false })) }; F.suchR = Math.min(26, r0 + 7);
+  }
+  let tPlan = 0; function planen(dt) {
+    if ((tPlan -= dt) > 0) return; tPlan = 0.5; const p = P(), frisch = !versteckt(p) && R.time - F.sichtT < 2.2, L = soldaten.filter((s) => !s.hilft && !s.flug && !(abzug && !(s.polizei && jagd)));
+    if (frisch) { F.suchR = 0; F.tor = null; L.sort((a, b) => dist(a, p) - dist(b, p)).forEach((s, i) => { s.rolle = i < 2 ? 0 : i % 2 ? 1 : -1; s.stelle = null; }); return; }
+    if (F.tor && R.time > F.tor.t) { F.tor = null; X.toast('Funk: „Hier kommt keiner raus. Umgebung absuchen.“', 'news'); }
+    if (F.tor) { L.forEach((s, i) => { s.stelle = null; s.wache = F.tor.pl[i % F.tor.pl.length]; }); return; } for (const s of L) s.wache = null;
+    if (!F.such || F.such.L.every((q) => q.da) || R.time - F.such.t > 16) neueSuche();
+    for (const s of L) if (!s.stelle || s.stelle.da) { let b = null, m = 1e9; for (const q of F.such.L) if (!q.da && (!q.by || !soldaten.includes(q.by))) { const w = dist(q, s) + 0.4 * dist(q, F.funk); if (w < m) { m = w; b = q; } } if (b) b.by = s; s.stelle = b; s.neu = 0; }
   }
   function soldatSim(s, dt) {
     if (s.hilft || flieg(s, dt)) return; s.t += dt; s.neu -= dt; const p = P();
-    if (abzug && !(s.polizei && jagd)) { if (s.neu <= 0) { s.neu = 99; const a = Math.atan2(s.x - p.x, s.z - p.z); s.weg = [[s.x + Math.sin(a) * 30, s.z + Math.cos(a) * 30]]; s.t = 0; } if (s.weg.length) geh(s, ...s.weg[0], 2.4, dt); if (s.t > 7 || (s.t > 2 && dist(s, p) > 28)) soldaten.splice(soldaten.indexOf(s), 1); return; }
-    const sehe = R.time - (s.blick || 0) > 0.3 ? (s.blick = R.time, s.sehe = sieht(s.x, G() + 1.6, s.z, 24)) : s.sehe;
-    if (sehe && !versteckt(p)) { melde(p.x, p.z, 'Trupp'); if (R.time - tFunk > 6) { tFunk = R.time; say(s, pick(['Zentrale, Sichtkontakt!', 'Stehen bleiben!', 'Er läuft hier lang!']), 2); } }
-    const ziel = sehe ? { x: p.x, z: p.z } : { x: F.funk.x + s.vers * 2.5, z: F.funk.z + s.vers };
-    if (s.neu <= 0) { s.neu = sehe ? 0.35 : 1.6; s.weg = route(s, ziel); }
-    if (!s.weg.length) { s.v = 0; s.yaw += dt * 1.4 * (s.vers > 0 ? 1 : -1); s.pose = null; } else if (geh(s, ...s.weg[0], s.sp, dt)) s.weg.shift();
-    for (const o of soldaten) if (o !== s && dist(o, s) < 0.7) { const d = dist(o, s) || 1; s.x += (s.x - o.x) / d * dt * 2; s.z += (s.z - o.z) / d * dt * 2; }
+    { const h = X.boden(s.x, s.z, G() + (s.hoehe || 0) + 0.7) - G(); s.hoehe = (s.hoehe || 0) + (h - (s.hoehe || 0)) * Math.min(1, dt * 10); const tief = Math.abs(s.hoehe) > 0.3; if (tief) { s.plat = true; s.gy = s.hoehe; s.tief = true; } else if (s.tief) { s.plat = false; s.tief = false; } }
+    if (abzug && !(s.polizei && jagd)) { if (s.neu <= 0) { s.neu = 99; const a = Math.atan2(s.x - p.x, s.z - p.z); s.weg = pfad(s, { x: s.x + Math.sin(a) * 22, z: s.z + Math.cos(a) * 22 }) || []; s.t = 0; } if (s.weg.length) { if (geh(s, ...s.weg[0], 2.2, dt)) s.weg.shift(); } if (s.t > 14 || (s.t > 2 && dist(s, p) > 28)) soldaten.splice(soldaten.indexOf(s), 1); return; }
+    const sehe = s.sehe = erkennt(s, dt, 1.6, 15 + F.stufe * 2, 1.1, 'Trupp'); if (sehe && R.time - tFunk > 7) { tFunk = R.time; say(s, pick(['Da ist er! Stehen bleiben!', 'Polizei! Bleiben Sie stehen!', 'Sichtkontakt! Er läuft weiter!', 'Schneidet ihm den Weg ab!']), 2); X.klang.spiel('funk', { v: 0.3, x: s.x, z: s.z, weit: 25 }); }
+    const frisch = !versteckt(p) && R.time - F.sichtT < 2.2, d = dist(s, p); let ziel, sp;
+    if (sehe && (s.rolle === 0 || d < 6)) ziel = { x: p.x + p.vx * Math.min(0.5, d * 0.06), z: p.z + p.vz * Math.min(0.5, d * 0.06) };
+    else if (frisch) { const v = Math.hypot(F.vx, F.vz), q = v > 0.8 ? 1 : 0; ziel = { x: F.funk.x + F.vx * 2 * q + (s.rolle || 0) * (q ? -F.vz / v : 0) * 5, z: F.funk.z + F.vz * 2 * q + (s.rolle || 0) * (q ? F.vx / v : 0) * 5 }; }
+    else ziel = s.wache || s.stelle || F.funk;
+    if (frisch || sehe) { s.puste = (s.puste === undefined ? rnd(7, 11) : s.puste) - dt; if (s.puste < -4) s.puste = rnd(7, 11); sp = s.puste > 0 ? s.sp : 3.1; } else { s.puste = Math.min(10, (s.puste || 0) + dt * 2); sp = R.time - F.sichtT < 7 ? 3.6 : 2.2; }   // auch Beamte kommen außer Atem
+    if (s.neu <= 0) { if (sehe && d < 5 && frei([s.x, G() + s.hoehe + 0.9, s.z], [p.x, p.y + 0.9, p.z])) { s.weg = [[ziel.x, ziel.z]]; s.neu = 0.2; } else if (wegeFrei > 0) { wegeFrei--; s.weg = Math.hypot(ziel.x - s.x, ziel.z - s.z) < 1.3 ? [] : pfad(s, ziel) || route(s, ziel); s.neu = frisch ? rnd(0.6, 0.9) : rnd(2.5, 4); } else s.neu = 0.05; }
+    if (sehe && d < 1.05) { s.weg = []; s.v = 0; s.yaw += wi(Math.atan2(p.x - s.x, p.z - s.z) - s.yaw) * Math.min(1, dt * 10); }   // steht vor ihm: nicht auf der Stelle laufen
+    else if (s.weg.length) { s.schaut = 0; if (geh(s, ...s.weg[0], sp, dt) || (s.klemm > 0.25 && Math.hypot(s.weg[0][0] - s.x, s.weg[0][1] - s.z) < 1.4)) { s.weg.shift(); s.klemm = 0; if (!s.weg.length) s.neu = Math.max(s.neu, 0.6); } if (!frisch) s.yaw += Math.sin(s.t * 2.2) * dt * 0.9; }
+    else { s.v = 0; if (s.wache && !frisch) s.yaw += wi(Math.atan2(F.tor ? F.tor.x - s.x : 0, F.tor ? F.tor.z - s.z : 1) - s.yaw) * Math.min(1, dt * 4); else { s.schaut = (s.schaut || 0) + dt; s.yaw += Math.cos(s.schaut * 2.4) * dt * 2.6; if (s.stelle && s.schaut > 2) { s.stelle.da = true; if (Math.random() < 0.12) say(s, pick(['Hier ist er nicht.', 'Nichts zu sehen.', 'Weiter, nächste Ecke.']), 1); } } }
+    for (const o of soldaten) if (o !== s && dist(o, s) < 0.8) { const e = dist(o, s) || 1; s.x += (s.x - o.x) / e * dt * 2; s.z += (s.z - o.z) / e * dt * 2; }
   }
   // ---------- Die ganze Polizei der Stadt: Streifenwagen aus dem Verkehr und Beamte zu Fuß jagen den Spieler, auch ohne Fahndungsstufe ----------
+  const STAERKE = [3, 5, 7, 8], WAGEN = [1, 2, 3, 3];   // je Stufe höchstens so viele Beamte und Streifenwagen
+  const SUCHE = 16; let tHieb = 0, tTaser = 0;   // so lange sucht die Polizei ohne Sichtkontakt weiter
   let jagd = false, schonen = 5, neu = true, tPol = 0, tWeg = 0, leihen = [], beamte = [];   // leihen: Wagen aus dem Verkehr · beamte: versteckte Originalfiguren
   function beamter(x, z, quelle) {
-    soldat(x, z, false); const s = soldaten[soldaten.length - 1]; s.polizei = true; s.sp = rnd(4.5, 5.1);
+    soldat(x, z, false); const s = soldaten[soldaten.length - 1]; s.polizei = true; s.sp = rnd(4.3, 4.8);
     if (quelle) { for (const k of ['tint', 'h', 'w', 'hat', 'body', 'acc']) if (quelle[k] !== undefined) s[k] = quelle[k]; s.quelle = quelle; beamte.push(quelle); quelle.hid = true; }
     return s;
   }
@@ -264,8 +325,7 @@ export function createFahndung(X) {
     leihen = [];
   }
   function jagdAn() {
-    jagd = true; tWeg = 0; const p = P(); melde(p.x, p.z, 'Zentrale');
-    X.toast('Polizeifunk: „Alle Einheiten – zugreifen!“', 'news'); X.ton(660, 0.25, 'square', 0.08); X.ton(495, 0.3, 'square', 0.08, 0.28); X.ton(660, 0.25, 'square', 0.08, 0.6);
+    jagd = true; tWeg = 0; F.warn = R.time + 2.5; X.toast('Polizei: „Stehen bleiben!“ Wer stehen bleibt, wird ohne Gewalt festgenommen.', 'news'); X.klang.spiel('funk', { v: 0.4 });
   }
   function jagdEnde(mitWagen) {
     jagd = false; wut = false; for (const o of verletzte) o.helfer = o.helfer.filter((h) => !h.soldat); if (mitWagen) gibZurueck(); else leihen = [];
@@ -275,51 +335,53 @@ export function createFahndung(X) {
   function polizeiSim(dt) {
     const p = P(); schonen -= dt; for (const q of beamte) q.hid = true;
     if (!jagd) {
-      if (schonen > 0 || versteckt(p)) return;
-      if ((tPol -= dt) > 0) return; tPol = 0.4;
-      // Beim Betreten weiß die Zentrale sofort Bescheid, danach reicht ein Blick einer Streife
-      if (neu || akteure().some((q) => !q.hid && sieht(q.x, G() + 1.6, q.z, 24)) || CITY.cars.some((c) => c.k === 'car_police' && sieht(c.x, G() + 1.8, c.z, 32))) { neu = false; jagdAn(); }
-      return;
+      if (schonen > 0 || versteckt(p) || (R.time - F.schuld > 75 && !F.stufe)) return;   // ohne Anlass lässt die Polizei einen in Ruhe
+      for (const q of akteure()) if (!q.hid && dist(q, p) < 30 && erkennt(q, dt, 1.6, 24, 1.1, 'Streife')) { jagdAn(); return; }
+      for (const c of CITY.cars) if (c.k === 'car_police' && dist(c, p) < 36 && erkennt(c, dt, 1.8, 24, 1.15, 'Streife')) { jagdAn(); return; }
+      if (F.stufe) jagdAn(); return;
     }
-    tWeg = R.time - F.funk.t < 4 ? 0 : tWeg + dt;
-    if (tWeg > 30 && !F.stufe) { jagdEnde(true); schonen = 12; X.toast('Du hast die Polizei abgeschüttelt. Vorerst.', 'news'); return; }
+    tWeg = R.time - F.sichtT < 1 ? 0 : tWeg + dt;
+    if (tWeg > SUCHE && !F.stufe) { jagdEnde(true); schonen = 6; F.schuld = -999; F.tor = F.such = null; X.toast('Die Polizei hat dich verloren und bricht die Suche ab.', 'news'); return; }
     if ((tPol -= dt) > 0) return; tPol = 1.2;
-    for (const q of akteure()) if (!q.hid && !beamte.includes(q) && soldaten.filter((s) => s.polizei).length < (wut ? 14 : 8)) beamter(q.x, q.z, q);
-    for (const c of CITY.cars.filter((q) => q.k === 'car_police' && !q.mil && !q.T)) if (leihen.length < 4) uebernimm(c);
+    for (const q of akteure()) if (!q.hid && !beamte.includes(q) && soldaten.filter((s) => s.polizei).length < (wut ? 10 : STAERKE[F.stufe])) beamter(q.x, q.z, q);
+    for (const c of CITY.cars.filter((q) => q.k === 'car_police' && !q.mil && !q.T)) if (leihen.length < WAGEN[F.stufe]) uebernimm(c);
     const wagen = leihen.length + autos.filter((c) => c.polizei).length;
-    if (wagen < 3) { const c = fahrzeug('streife'); if (c) c.polizei = true; }
-    if (autos.some((c) => c.polizei) || leihen.length) for (const c of [...autos, ...leihen.map((q) => q.c)]) if (c.blau && dist(c, p) < 40) { const v = 0.04 * cl(1 - dist(c, p) / 40); X.ton(660, 0.5, 'square', v); X.ton(495, 0.5, 'square', v, 0.55); break; }
+    if (wagen < WAGEN[F.stufe]) { const c = fahrzeug('streife'); if (c) c.polizei = true; }
   }
   function hetzSim(c, dt) {   // frei fahrender Streifenwagen: hinterher, notfalls rammen, dann steigen die Beamten aus
     const p = P(), h = c.hetz, d = dist(c, p); h.neu -= dt; h.ramm -= dt;
-    const sehe = sieht(c.x, G() + 1.8, c.z, 34); if (sehe && R.time - (c.gesehen || 0) > 0.6) { c.gesehen = R.time; melde(p.x, p.z, 'Streife'); }
+    const sehe = erkennt(c, dt, 1.8, 17 + F.stufe * 2.5, 1.0, 'Streife');
     if (h.neu <= 0) { h.neu = sehe ? 0.3 : 1.5; h.weg = route(c, sehe ? p : F.funk); }
     const ziel = h.weg[0]; let soll = 0;
-    if (ziel) { const zx = ziel[0] - c.x, zz = ziel[1] - c.z; if (Math.hypot(zx, zz) < 2.5 && h.weg.length > 1) h.weg.shift(); const w = wi(Math.atan2(zx, zz) - c.yaw); soll = Math.hypot(zx, zz) < 2 ? 0 : Math.abs(w) > 1.2 ? 2.5 : 8.5; if (h.zurueck <= 0) c.yaw += cl(w, -2.6 * dt, 2.6 * dt); }
+    if (ziel) { const zx = ziel[0] - c.x, zz = ziel[1] - c.z; if (Math.hypot(zx, zz) < 2.5 && h.weg.length > 1) h.weg.shift(); const w = wi(Math.atan2(zx, zz) - c.yaw); soll = Math.hypot(zx, zz) < 2 ? 0 : Math.abs(w) > 1.2 ? 2.5 : p.auto ? 9.5 : 4.6 + F.stufe * 0.55; if (h.zurueck <= 0) c.yaw += cl(w, -2.6 * dt, 2.6 * dt); }
+    if (!p.auto && !versteckt(p) && d < 9) { const w = wi(Math.atan2(p.x - c.x, p.z - c.z) - c.yaw); if (Math.abs(w) < 0.9 || d < 4) soll = 0; }   // vor Fußgängern wird gebremst, nicht gerammt
     if (h.zurueck > 0) { h.zurueck -= dt; soll = -3; c.yaw += dt * 1.6; }
-    c.v += cl(soll - c.v, -12 * dt, 6 * dt); const s = Math.sin(c.yaw), k = Math.cos(c.yaw), x0 = c.x, z0 = c.z; c.x += s * c.v * dt; c.z += k * c.v * dt;
+    c.v += cl(soll - c.v, -16 * dt, 6 * dt); const s = Math.sin(c.yaw), k = Math.cos(c.yaw), x0 = c.x, z0 = c.z; c.x += s * c.v * dt; c.z += k * c.v * dt;
     const nase = { x: c.x + s * 1.3, z: c.z + k * 1.3 }, n0 = nase.x, n1 = nase.z; X.schiebe(nase, 0.9, G() + 0.5, G() + 1.5); c.x += nase.x - n0; c.z += nase.z - n1;
     h.klemm = Math.abs(c.v) > 1.5 && Math.hypot(c.x - x0, c.z - z0) < Math.abs(c.v) * dt * 0.3 ? (h.klemm || 0) + dt : 0; if (h.klemm > 0.5) { h.klemm = 0; h.zurueck = 1; }
-    if (!versteckt(p) && !p.auto && d < 2.2 && c.v > 3 && h.ramm <= 0 && Math.abs(p.y - G()) < 1.5) { h.ramm = 2.5; schaden(28, c.x, c.z, 9, 'Vom Streifenwagen erwischt!'); c.v *= 0.2; }
-    if (h.leute > 0 && sehe && d < 9 && Math.abs(c.v) < 4 && soldaten.filter((q) => q.polizei).length < 8) { h.leute--; const q = h.leute ? 1.7 : -1.7; beamter(c.x + k * q, c.z - s * q); }
+    if (h.leute > 0 && sehe && d < 9 && Math.abs(c.v) < 4 && soldaten.filter((q) => q.polizei).length < STAERKE[F.stufe]) { h.leute--; const q = h.leute ? 1.7 : -1.7; beamter(c.x + k * q, c.z - s * q); }
   }
   function schaden(n, vx, vz, stoss, text) {
     const p = P(); if (!p || p.weg) return; p.hp -= n; p.schmerz = R.time; const a = Math.atan2(p.x - vx, p.z - vz); if (!p.auto) { p.vx = Math.sin(a) * stoss; p.vz = Math.cos(a) * stoss; if (stoss > 6 && !p.luft) { p.vy = 3.5; p.luft = true; } }
-    R.shake = Math.max(R.shake, 0.25 + n / 80); X.ton(120, 0.14, 'square', 0.16, 0, 50); if (text) X.toast(text, 'news');
+    R.shake = Math.max(R.shake, 0.25 + n / 80); X.klang.eins('schlag', 2, { v: 0.5 }); if (text) X.toast(text, 'news');
     if (p.hp <= 0) festnahme();
   }
-  function angriff(dt) {
-    const p = P(); if (abzug && !jagd) return;
+  function angriff(dt) {   // Wer stehen bleibt, wird ruhig festgenommen. Wer flieht, muss mit einem Griff oder dem Taser rechnen, aber nie mit allen gleichzeitig.
+    const p = P(); if (abzug && !jagd) { tFest = 0; return; } tHieb -= dt; tTaser -= dt; const steht = !p.auto && Math.hypot(p.vx, p.vz) < 0.6 && !feuert && !(p.benommen > 0) && !p.luft; let bei = null;
     for (const s of soldaten) {
-      if (s.hilft || s.flug) continue; s.hieb = (s.hieb || 0) - dt; s.taser = (s.taser === undefined ? rnd(2, 5) : s.taser) - dt; if (s.hieb > 0.7) s.pose = 'hammer';
-      if (versteckt(p) || (abzug && !s.polizei)) continue; const d = dist(s, p); if (Math.abs(p.y - G()) > 1.8) continue;
-      if (d < 1.35 && s.hieb <= 0 && (!p.auto || Math.abs(p.auto.v) < 1.5)) { s.hieb = 1.1; s.yaw = Math.atan2(p.x - s.x, p.z - s.z); schaden(12, s.x, s.z, 4.5); if (R.time - tFunk > 3) { tFunk = R.time; say(s, pick(['Auf den Boden!', 'Hab ich dich!', 'Keine Bewegung!']), 2); } }
-      else if (s.sehe && d > 3 && d < 12 && s.taser <= 0 && !p.auto) { s.taser = rnd(4, 7); const von = [s.x, G() + 1.5, s.z], nach = [p.x + p.vx * 0.25, p.y + 1, p.z + p.vz * 0.25]; if (frei(von, nach)) { schuesse.push({ von, nach, t: 0, d: 0.38, taser: true }); X.ton(900, 0.12, 'sawtooth', 0.06, 0, 400); say(s, 'Taser!', 1); } }
+      if (s.hilft || s.flug) continue; s.hieb = (s.hieb || 0) - dt; if (s.hieb > 0.7) s.pose = 'hammer'; else if (s.pose === 'hammer') s.pose = null;
+      if (versteckt(p) || (abzug && !s.polizei) || Math.abs(p.y - G() - (s.hoehe || 0)) > 1.5) { s.zielt = 0; continue; } const d = dist(s, p);
+      if (d < 1.9 && s.sehe) bei = s;
+      if (s.zielt > 0) { s.zielt -= dt; s.v = 0; s.yaw = Math.atan2(s.zx - s.x, s.zz - s.z); if (s.zielt <= 0) { const von = [s.x, G() + (s.hoehe || 0) + 1.5, s.z], nach = [s.zx, p.y + 1, s.zz]; schuesse.push({ von, nach, t: 0, d: 0.25, taser: true }); X.klang.spiel('taser', { v: 0.45, x: s.x, z: s.z }); } continue; }
+      if (R.time < F.warn || steht) continue;
+      if (d < 1.35 && tHieb <= 0 && s.hieb <= 0 && s.sehe && (!p.auto || Math.abs(p.auto.v) < 1.5)) { tHieb = 1.6; s.hieb = 1.2; s.yaw = Math.atan2(p.x - s.x, p.z - s.z); schaden(9, s.x, s.z, 2.6); if (R.time - tFunk > 3) { tFunk = R.time; say(s, pick(['Auf den Boden!', 'Hab ich dich!', 'Keine Bewegung!']), 2); } }
+      else if (s.sehe && d > 3.5 && d < 10 && tTaser <= 0 && !p.auto && R.time > F.warn + 4 && frei([s.x, G() + (s.hoehe || 0) + 1.5, s.z], [p.x, p.y + 1, p.z])) { tTaser = rnd(5, 7); s.zielt = 0.65; s.zx = p.x; s.zz = p.z; say(s, 'Achtung, Taser!', 3); }   // zielt auf die jetzige Stelle: Zur Seite laufen hilft
     }
+    tFest = bei && steht ? tFest + dt : Math.max(0, tFest - dt * 2); if (tFest > 2) { festnahme(true); return; }
     if (p.hp < 100 && R.time - (p.schmerz || 0) > 5) p.hp = Math.min(100, p.hp + 9 * dt);
   }
-  function festnahme() {
-    const p = P(); X.toast('Festgenommen! Nach einer ernsten Belehrung darfst du wieder gehen.', 'news'); ruhig(); jagdEnde(true); p.ammo = 0; feuert = false; schonen = 10; neu = true; schuesse = []; X.heim(); p.hp = 100; p.benommen = 0;
+  function festnahme(ruhigB) {
+    const p = P(); tFest = 0; F.schuld = -999; F.sichtT = -99; F.post = []; F.tor = F.such = null; X.toast(ruhigB ? 'Du hast dich gestellt. Personalien aufgenommen, du darfst gehen.' : 'Festgenommen! Nach einer ernsten Belehrung darfst du wieder gehen.', 'news'); ruhig(); jagdEnde(true); p.ammo = 0; feuert = false; schonen = 10; neu = true; schuesse = []; X.heim(); p.hp = 100; p.benommen = 0;
   }
   function ruhig() { F.heat = 0; F.stufe = 0; abzug = true; F.ruhe = 0; for (const c of autos) { c.t = 0; c.leute = 0; c.halt = false; } for (const s of soldaten) { s.neu = 0; s.weg = []; } for (const s of sperren) s.t = Math.min(s.t, 2); }
 
@@ -336,14 +398,14 @@ export function createFahndung(X) {
 
   // ---------- Hubschrauber ----------
   function heliSim(dt) {
-    const p = P(), h = heli; h.rot += dt * 34; const sehe = !abzug && Math.hypot(p.x - h.x, p.z - h.z) < 24 && !versteckt(p) && frei([h.x, G() + h.y, h.z], [p.x, p.y + 1.4, p.z]); h.sehe = sehe;
-    if (sehe) { F.ungesehen = 0; if ((h.meld -= dt) <= 0) { h.meld = 2.4; melde(p.x + rnd(-2.5, 2.5), p.z + rnd(-2.5, 2.5), 'Hubschrauber'); const s = soldaten.length && pick(soldaten); if (s && Math.random() < 0.7) say(s, 'Verstanden, Adler. Wir rücken vor.', 1); else X.toast('Funk „Adler“: Zielperson gesichtet, gebe Standort an die Bodentrupps.', 'news'); } }
+    const p = P(), h = heli; h.rot += dt * 34; const imLicht = !abzug && !versteckt(p) && Math.hypot(p.x - h.lx, p.z - h.lz) < 3.4 && frei([h.x, G() + h.y, h.z], [p.x, p.y + 1.6, p.z]); h.merk = cl((h.merk || 0) + (imLicht ? dt * 2.2 : -dt * 1.5)); F.merk = Math.max(F.merk, h.merk); const sehe = h.sehe = imLicht && h.merk >= 1; if (sehe) { F.sichtT = R.time; F.vx = p.vx; F.vz = p.vz; F.such = null; }
+    if (sehe) { F.ungesehen = 0; if ((h.meld -= dt) <= 0) { h.meld = 1.2; melde(p.x + rnd(-1.5, 1.5), p.z + rnd(-1.5, 1.5), 'Hubschrauber', 0.8); const s = soldaten.length && pick(soldaten); if (s && Math.random() < 0.7) say(s, 'Verstanden, Adler. Wir rücken vor.', 1); else if (R.time - (h.toast || -99) > 20) { h.toast = R.time; X.toast('Funk „Adler“: Zielperson im Lichtkegel!', 'news'); } } }
     const a = R.time * 0.45, tx = abzug ? h.x + 40 : F.funk.x + Math.sin(a) * 7, tz = abzug ? h.z + 40 : F.funk.z + Math.cos(a) * 7, ax = cl((tx - h.x) * 0.9 - h.vx * 1.3, -7, 7), az = cl((tz - h.z) * 0.9 - h.vz * 1.3, -7, 7);
     h.vx += ax * dt; h.vz += az * dt; h.x += h.vx * dt; h.z += h.vz * dt; h.y += ((abzug ? 34 : 15 + Math.sin(R.time * 0.8) * 0.7) - h.y) * Math.min(1, dt * 0.6);
     const v = Math.hypot(h.vx, h.vz); if (v > 0.6) h.yaw += wi(Math.atan2(h.vx, h.vz) - h.yaw) * Math.min(1, dt * 2); h.nick = cl(v * 0.025, 0, 0.25);
-    const lx = sehe ? p.x : F.funk.x + Math.sin(R.time * 0.9) * 5, lz = sehe ? p.z : F.funk.z + Math.cos(R.time * 0.7) * 5; h.lx += (lx - h.lx) * Math.min(1, dt * 2.5); h.lz += (lz - h.lz) * Math.min(1, dt * 2.5);
-    if ((tHeli -= dt) <= 0) { tHeli = 0.11; const l = cl(1 - Math.hypot(p.x - h.x, p.z - h.z) / 50); if (l > 0.05 && !p.u && !p.zug) X.ton(72, 0.07, 'square', 0.05 * l, 0, 46); }
-    if (abzug && (h.y > 30 || Math.hypot(p.x - h.x, p.z - h.z) > 70)) heli = null;
+    const wr = Math.min(18, 4 + (R.time - F.sichtT) * 0.8), lx = imLicht ? p.x : F.funk.x + Math.sin(R.time * 0.9) * wr, lz = imLicht ? p.z : F.funk.z + Math.cos(R.time * 0.63) * wr, ld = Math.hypot(lx - h.lx, lz - h.lz), lw = Math.min(ld, 5 * dt); if (ld > 0.01) { h.lx += (lx - h.lx) / ld * lw; h.lz += (lz - h.lz) / ld * lw; }   // der Kegel wandert mit 5 Blöcken je Sekunde: Sprinten ist schneller
+    if (!p.u && !p.zug) X.klang.dauer('heli', 'heli', 0.34, 1, h.x, h.z, 75); else X.klang.dauer('heli', 'heli', 0);
+    if (abzug && (h.y > 30 || Math.hypot(p.x - h.x, p.z - h.z) > 70)) { heli = null; X.klang.dauer('heli', 'heli', 0); }
   }
 
   // ---------- Bevölkerung: Flucht in Häuser oder hinter Deckung, danach zurück in den Alltag ----------
@@ -386,7 +448,7 @@ export function createFahndung(X) {
       if (w.sch === 'hol') { if (lauf(w.lager[0], w.lager[1])) { s.pose = 'griff2'; if ((w.zeit += dt) > 1.6) { w.zeit = 0; s.carry = 'p_box'; w.sch = 'hin'; w.alter = 0; w.ziel = o.teile[0] || null; } } }
       else if (w.sch === 'hin') { const t = w.ziel, f = t && t.f, x = f ? cl(o.x, f.x0 - 0.5, f.x1 + 0.5) : o.x, z = f ? cl(o.z, f.z0 - 0.5, f.z1 + 0.5) : o.z; if (lauf(x, z) || Math.hypot(s.x - x, s.z - z) < 1.3 || w.alter > 14) { s.carry = null; w.sch = 'bau'; w.zeit = 0; s.v = 0; s.yaw = Math.atan2((t ? t.x : o.x) - s.x, (t ? t.z : o.z) - s.z); s.t = 0; } }
       else if (w.sch === 'bau') {
-        const t = w.ziel, q = t && teilDa.get(t); s.pose = t ? 'hammer' : 'hammer0'; w.zeit += dt; if (Math.random() < dt * 5) splitter(s.x + Math.sin(s.yaw) * 0.7, s.gy + G() + 0.9, s.z + Math.cos(s.yaw) * 0.7, [0.9, 0.8, 0.55]); if (R.time - (w.klopf || 0) > 0.74 && dist(s, p) < 22) { w.klopf = R.time; X.ton(260, 0.05, 'square', 0.05 * cl(1 - dist(s, p) / 22)); }
+        const t = w.ziel, q = t && teilDa.get(t); s.pose = t ? 'hammer' : 'hammer0'; w.zeit += dt; if (Math.random() < dt * 5) splitter(s.x + Math.sin(s.yaw) * 0.7, s.gy + G() + 0.9, s.z + Math.cos(s.yaw) * 0.7, [0.9, 0.8, 0.55]); if (R.time - (w.klopf || 0) > 0.74 && dist(s, p) < 22) { w.klopf = R.time; X.klang.spiel('stein', { v: 0.16, rate: 1.7, x: s.x, z: s.z, weit: 22 }); }
         if (q && q.kipp) q.kipp.ziel = w.zeit > 1 ? 0 : 1.45;
         if (w.zeit > (t ? 3.4 : 4)) { w.zeit = 0; if (t) { heile(t); rauch(t.x, t.y + 1, t.z, 2, 0.3); } if (!t) { o.truemmer.length = 0; o.scherben = 0; } w.ziel = o.teile[0] || null; w.alter = 0; if (w.ziel) { w.sch = 'hol'; } else if (!o.truemmer.length && !o.scherben) { w.sch = 'weg'; const a = Math.atan2(s.x - o.x, s.z - o.z); w.lager = [s.x + Math.sin(a) * 12, s.z + Math.cos(a) * 12]; orte.delete(o.id); } }
       } else if (lauf(w.lager[0], w.lager[1]) || w.alter > 9) { arbeiter.splice(arbeiter.indexOf(w), 1); if (!orte.size && !arbeiter.length) X.toast('Alles repariert – die Stadt ist wieder im Alltag.', 'news'); }
@@ -401,7 +463,7 @@ export function createFahndung(X) {
     return kasten;
   }
   function einwerfen(q) {
-    X.ton(180, 0.08, 'square', 0.08); X.ton(120, 0.12, 'triangle', 0.1, 0.08); const p = P(); p.yaw = Math.atan2(q.x - p.x, q.z - p.z); p.zeigT = R.time;
+    X.klang.spiel('autotuer_zu', { v: 0.3, rate: 1.5 }); const p = P(); p.yaw = Math.atan2(q.x - p.x, q.z - p.z); p.zeigT = R.time;
     if (q.k === 'b_fin') { if (F.stufe > 0) { F.heat = STUFE_AB[F.stufe] - 1; F.stufe = stufeFuer(F.heat); if (!F.stufe) ruhig(); X.toast('Selbstanzeige beim Finanzamt: Die Fahndung wird eine Stufe zurückgefahren.', 'news'); q.zu = R.time + 90; } else X.toast('Steuererklärung eingeworfen. Das Finanzamt dankt – und prüft.', 'news'); return; }
     if (q.k === 'b_bau') { if (orte.size) { F.ruhe = Math.max(F.ruhe, 10); X.toast(`Schadensmeldung beim Bauamt: ${orte.size} Baustelle(n) vorgemerkt.`, 'news'); } else X.toast('Beim Bauamt liegt kein Schaden vor.', 'news'); return; }
     X.toast(q.k === 'b_post' ? 'Brief eingeworfen. Er wird mit der nächsten Leerung abgeholt.' : 'Genesungskarte eingeworfen.', 'news');
@@ -420,7 +482,7 @@ export function createFahndung(X) {
   // ---------- Takt ----------
   function hud() {
     if (!el) { el = document.createElement('div'); el.className = 'eb-fahnd'; el.style.cssText = 'position:absolute;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 64px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:6;pointer-events:none;font-weight:700;text-align:center'; el.st = document.createElement('div'); el.st.style.cssText = 'background:rgba(20,22,30,.72);color:#fff;border-radius:12px;padding:4px 12px;font-size:13px;white-space:nowrap'; el.btn = document.createElement('button'); el.btn.type = 'button'; el.btn.textContent = '💣 Rohbombe'; el.btn.style.cssText = 'pointer-events:auto;border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;background:#c0392b;color:#fff'; el.btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); werfen(); }); el.feuer = document.createElement('button'); el.feuer.type = 'button'; el.feuer.style.cssText = 'pointer-events:auto;border:0;border-radius:12px;padding:10px 18px;font:inherit;font-size:15px;background:#2c3e50;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none'; el.feuer.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); feuert = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.feuer.addEventListener(n, () => { feuert = false; }); el.hp = document.createElement('div'); el.hp.style.cssText = 'width:130px;height:10px;border-radius:6px;background:rgba(20,22,30,.72);overflow:hidden'; el.bar = document.createElement('div'); el.bar.style.cssText = 'height:100%;background:#2ecc71'; el.hp.append(el.bar); el.append(el.st, el.hp, el.btn); X.root.append(el); }
-    const p = P(), s = F.stufe ? `${'★'.repeat(F.stufe)}${'☆'.repeat(3 - F.stufe)} ${F.ungesehen > 14 ? 'Sie suchen dich' : 'Du wirst verfolgt'}` : jagd ? '🚓 Die Polizei jagt dich' : arbeiter.length || orte.size ? `🚧 ${orte.size} Baustelle(n)` : '';
+    const p = P(), st = F.stufe ? `${'★'.repeat(F.stufe)}${'☆'.repeat(3 - F.stufe)} ` : '', rest = Math.max(1, Math.ceil(SUCHE - (F.stufe ? F.ungesehen : tWeg))), s = tFest > 0.2 ? `Festnahme ${'▮'.repeat(Math.ceil(tFest * 2.5))}${'▯'.repeat(Math.max(0, 5 - Math.ceil(tFest * 2.5)))}` : F.stufe || jagd ? st + (R.time - F.sichtT < 1.5 ? 'Gesehen! Lauf oder bleib stehen' : F.tor ? 'Der Eingang wird bewacht' : F.merk > 0.25 ? 'Jemand schaut zu dir' : `Sie suchen dich noch ${rest} s`) : R.time - F.schuld < 75 && F.merk > 0.1 ? `Verdacht ${'▮'.repeat(Math.ceil(F.merk * 5))}${'▯'.repeat(5 - Math.ceil(F.merk * 5))}` : arbeiter.length || orte.size ? `🚧 ${orte.size} Baustelle(n)` : '';
     el.hp.style.display = jagd || F.stufe || p.hp < 100 ? '' : 'none'; el.bar.style.width = `${Math.max(0, p.hp)}%`; el.bar.style.background = p.hp > 55 ? '#2ecc71' : p.hp > 25 ? '#f39c12' : '#e74c3c';
     el.feuer.style.display = p.ammo > 0 && !(p.u || p.zug || p.auto || p.bus || p.raumK) ? '' : 'none'; const ft = `🔫 Feuern (${p.ammo || 0})`; if (el.feuer.textContent !== ft) el.feuer.textContent = ft; if (el.feuer.parentNode !== el) el.appendChild(el.feuer);
     if (el.st.textContent !== s) el.st.textContent = s; el.st.style.display = s ? '' : 'none'; el.btn.style.display = p.u || p.zug || p.auto || p.bus || p.raumK ? 'none' : ''; el.btn.style.opacity = tBombe > 0 ? '0.5' : '1';
@@ -433,20 +495,23 @@ export function createFahndung(X) {
     F.ruhe += dt;
     if (p.u && !warUnten && F.stufe && R.time - F.funk.t < 3) X.toast('Funk: „Zielperson geht in die U-Bahn!“', 'news'); warUnten = !!(p.u || p.zug);
     if (F.stufe) {
-      F.ruhe = 0; F.ungesehen = R.time - F.funk.t < 3 && F.funk.wer !== 'Anwohner' ? 0 : F.ungesehen + dt;
-      if (F.ungesehen > 26 && !p.zug) { if ((tAbbau += dt) > 8) { tAbbau = 0; F.stufe--; F.heat = STUFE_AB[F.stufe]; if (!F.stufe) { ruhig(); X.toast('Die Fahndung wird eingestellt. Langsam wird es wieder ruhig.', 'news'); } } } else tAbbau = 0;
+      F.ruhe = 0; F.ungesehen = R.time - F.sichtT < 1 ? 0 : F.ungesehen + dt;
+      if (F.ungesehen > SUCHE) { if ((tAbbau += dt) > 6) { tAbbau = 0; F.stufe--; F.heat = STUFE_AB[F.stufe]; if (!F.stufe) { ruhig(); X.toast('Die Fahndung wird eingestellt. Langsam wird es wieder ruhig.', 'news'); } } } else tAbbau = 0;
     }
     if (F.stufe) {
       const n = (a) => autos.filter((c) => c.art === a).length;
-      if ((tSirene -= dt) <= 0) { tSirene = 2.5; if (F.stufe >= 2 && !n('truck') && milZahl() < 4) fahrzeug('truck'); if (F.stufe >= 3 && n('panzer') < 2) fahrzeug('panzer'); for (const c of autos) if (c.blau && dist(c, p) < 40) { const v = 0.04 * cl(1 - dist(c, p) / 40); X.ton(660, 0.5, 'square', v); X.ton(495, 0.5, 'square', v, 0.55); break; } }
+      if ((tSirene -= dt) <= 0) { tSirene = 2.5; if (F.stufe >= 2 && !n('truck') && milZahl() < 4) fahrzeug('truck'); if (F.stufe >= 3 && n('panzer') < 2) fahrzeug('panzer'); }
       if (F.stufe >= 2 && !heli) { heli = { x: F.funk.x - 45, z: F.funk.z - 30, y: 30, vx: 6, vz: 4, yaw: 0, rot: 0, nick: 0, meld: 1, lx: F.funk.x, lz: F.funk.z }; }
       if (F.stufe >= 2 && (tSperre -= dt) <= 0) { tSperre = 11; if (sperren.length < F.stufe - 1) sperre(); }
       if (F.stufe >= 2 && (tFlucht -= dt) <= 0) { tFlucht = 1.5; for (const q of [...autos, ...soldaten]) flucht(q.x, q.z, 10); }
     }
-    polizeiSim(dt); for (const q of leihen) hetzSim(q.c, dt);
+    F.merk = Math.max(0, F.merk - dt * 0.8); funkSim(); neueKacheln = 1; wegeFrei = 1;
+    if (p.raumK && !warRaum && (jagd || F.stufe) && R.time - F.sichtT < 2.5) { const r = CITY.rooms[p.raumK], e = r && X.raum(p.raumK); if (e) { const [x, z] = X.welt2(r, e.dx, 0.2); F.tor = { x, z, t: R.time + 20, pl: [[-2.6, 3.2], [2.6, 3.2], [-1, 5], [1.4, 5.2], [-4.4, 4.2], [4.4, 4.2]].map(([a, b]) => { const [u, v] = X.welt2(r, e.dx + a, b); return { x: u, z: v }; }) }; X.toast('Sie haben gesehen, wo du hineingegangen bist. Der Eingang wird bewacht.', 'news'); } } warRaum = p.raumK || null;
+    planen(dt); polizeiSim(dt); for (const q of leihen) hetzSim(q.c, dt);
+    { const c = [...autos, ...leihen.map((q) => q.c)].filter((q) => Math.abs(q.v) > 0.5).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (c && !p.u && !p.zug) X.klang.dauer('streife', 'motor', c.panzer ? 0.5 : 0.3, c.panzer ? 0.45 : 0.75 + Math.abs(c.v) * 0.05, c.x, c.z, 38); else X.klang.dauer('streife', 'motor', 0); }
     for (const c of [...autos]) if (c.polizei && jagd) c.t = Math.min(c.t, 25);
     for (const c of [...autos]) autoSim(c, dt); for (const s of [...soldaten]) soldatSim(s, dt); if (heli) heliSim(dt); for (const s of [...sperren]) if ((s.t -= dt) <= 0) sperreWeg(s);
-    for (const q of [...schuesse]) if ((q.t += dt) >= q.d) { schuesse.splice(schuesse.indexOf(q), 1); const [x, y, z] = q.nach; rauch(x, y, z, 8, 0.28); X.ton(160, 0.2, 'square', 0.08, 0, 60); if (Math.hypot(p.x - x, p.z - z) < (q.taser ? 0.9 : 1.8) && !versteckt(p)) { p.benommen = q.taser ? 0.9 : 1.6; p.vx *= 0.2; p.vz *= 0.2; schaden(q.taser ? 8 : 18, q.von[0], q.von[2], 0, q.taser ? 'Taser! Du bist kurz gelähmt.' : 'Blendgranate! Du bist kurz benommen.'); if (!schuesse.length) break; } }
+    for (const q of [...schuesse]) if ((q.t += dt) >= q.d) { schuesse.splice(schuesse.indexOf(q), 1); const [x, y, z] = q.nach; rauch(x, y, z, 8, 0.28); if (!q.taser) X.klang.spiel('knall_fern', { v: 0.4, rate: 1.5, x, z }); if (Math.hypot(p.x - x, p.z - z) < (q.taser ? 0.7 : 1.6) && !versteckt(p)) { p.benommen = q.taser ? 0.9 : 1.6; p.vx *= 0.2; p.vz *= 0.2; schaden(q.taser ? 8 : 18, q.von[0], q.von[2], 0, q.taser ? 'Taser! Du bist kurz gelähmt.' : 'Blendgranate! Du bist kurz benommen.'); if (!schuesse.length) break; } }
     if (p.benommen > 0) { p.benommen -= dt; p.vx *= 1 - Math.min(1, dt * 6); p.vz *= 1 - Math.min(1, dt * 6); }
     angriff(dt); verletzteSim(dt); gewehr(dt); brockenSim(dt); fluchtSim(dt); bauSim(dt);
     for (const q of teilDa.values()) if (q.kipp) q.kipp.w += (q.kipp.ziel - q.kipp.w) * Math.min(1, dt * 4);
@@ -458,6 +523,7 @@ export function createFahndung(X) {
     jagdEnde(true); brocken = []; schonen = 5; neu = true;
     if (teileMarke === CITY.teile && CITY.st) for (const t of [...teilDa.keys()]) heile(t);
     for (const c of [...autos]) autoWeg(c); for (const s of [...sperren]) sperreWeg(s); for (const e of fluecht) { e.p.flieht = false; e.p.hid = false; e.p.pose = null; if (e.tuer) { const [x, z] = X.ringPos(12.5, e.tuer.s); e.p.x = x; e.p.z = z; e.p.s = e.tuer.s; } }
+    X.klang.still(); F.schuld = -999; F.sichtT = -99; F.merk = 0; F.post = []; F.tor = F.such = null; tFest = 0;
     bomben = []; soldaten = []; arbeiter = []; fluecht = []; schuesse = []; heli = null; orte = new Map(); teilDa.clear(); F.heat = F.stufe = 0; F.funk.t = -99; abzug = false; if (el) { el.remove(); el = null; }
   }
 
@@ -501,6 +567,6 @@ export function createFahndung(X) {
     sim, draw, licht, werfen, feuer: (an) => { feuert = !!an; }, angebot, aus, bruch: () => bruch.zeichne(),
     zu,
     // nur zum Prüfen im Test
-    test: { F, knall, orte: () => orte, teilDa, autos: () => autos, soldaten: () => soldaten, sperren: () => sperren, heli: () => heli, fluecht: () => fluecht, arbeiter: () => arbeiter, kaesten, stufeAn, ruhig, bruch, jagd: () => jagd, leihen: () => leihen, beamte: () => beamte, brocken: () => brocken, verletzte: () => verletzte, treffe, beute: () => beute, gefallene: () => gefallene, zeug: () => zeug },
+    test: { F, knall, orte: () => orte, teilDa, autos: () => autos, soldaten: () => soldaten, jagd: () => jagd, pfad, zelle, leihen: () => leihen, sperren: () => sperren, heli: () => heli, fluecht: () => fluecht, arbeiter: () => arbeiter, kaesten, stufeAn, ruhig, bruch, jagd: () => jagd, leihen: () => leihen, beamte: () => beamte, brocken: () => brocken, verletzte: () => verletzte, treffe, beute: () => beute, gefallene: () => gefallene, zeug: () => zeug },
   };
 }

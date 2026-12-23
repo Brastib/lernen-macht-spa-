@@ -295,3 +295,10 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 ## 7.4 Finanzamt
 - `finanzamt()` in `tools/city_voxel.py`, gleiche Hülle wie das Bauamt. `ROOMK.b_fin` erbt Aufzug, Scheiben und Etagen vom Bauamt, eigene `sitze` und `tafeln`. Grüße der Beamten: `GRUSS` in `erzbetrieb.js`.
 - Offen: Klinik (4 Etagen, Dach, Hubschrauber), Kran.
+
+## 7.5 Faire Polizei, echte Töne
+- **Anlass:** `F.schuld` (Zeitpunkt der letzten Tat). Ohne Tat in den letzten 75 s und ohne Stufe gibt es keine Jagd. Vorher (7.3) jagte jede Polizei immer; auf Wunsch vom 23.12. („nicht fair“) geändert.
+- **Sehen:** `kann()` = Reichweite (nachts 35 % kürzer), Sichtfeld, freie Sicht, Auffälligkeit (rennen, langsam gehen, Gruppe). `erkennt()` füllt `q.merk` 0…1. Erst bei 1 gilt er als gesehen (`F.sichtT`), der Ort erreicht die anderen 0,7 s später (`F.post`).
+- **Denken:** `planen()` verteilt Aufgaben (zwei jagen, Rest schneidet ab), ohne Sicht bekommt jeder eine eigene Suchstelle (`neueSuche`), nach dem Betreten eines Hauses wird der Eingang bewacht (`F.tor`). `pfad()` = A* auf 1-Block-Raster (`zelle`), höchstens ein Weg je Takt.
+- **Zugriff:** stehen bleiben = Festnahme ohne Schaden nach 2 s. Sonst ein Griff alle 1,6 s für alle zusammen, Taser mit 0,65 s Vorwarnung auf die alte Stelle. Streifenwagen bremsen vor Fußgängern. Suche endet nach `SUCHE` = 16 s ohne Sicht.
+- **Töne:** `js/erzklang.js`, Dateien und Herkunft (alles CC0) in `snd/erz/`. `klang.spiel(name, {v, rate, x, z, weit})`, `klang.dauer(id, name, laut, tempo, x, z)`. Gilt nur für das Herumlaufen, der Bomben-Modus hat seine alten Töne.
