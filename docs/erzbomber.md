@@ -255,3 +255,10 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - **U-Bahn-Eingänge:** Steinpflaster rundherum (`js/erzbahn.js`); die Grundfläche `pflaster` in `CITY.foot` verhindert, dass dort Pflanzen wachsen.
 - **Kisten:** offene Erzkisten als Paar, nicht bei den Stehplätzen der Imbisse.
 - **Balancing:** Recyclingbombe markiert mehr Blöcke (75 + 65 je Stufe) und zahlt mehr sofort aus (30 % + 3 % je Stufe).
+
+## Laufen, Kamera, Schnee (Version 706)
+
+- **Autos:** keine durchgehenden Kästen mehr. `dach()` in `js/erzspieler.js` liest je Stelle die Höhe aus dem Modell; man kann auf Haube und Dach springen und auf fahrenden Autos mitfahren (`P.auf`).
+- **Third Person:** Die Kamera bleibt vor hohen Autos stehen (`vorAuto`) und geht an Wänden etwas nach oben.
+- **Tasten:** Strg- und Alt-Kürzel des Browsers werden beim Laufen abgefangen. Strg+W kann eine Seite nicht sperren: im Vollbild hilft die Tastensperre (Chrome/Edge), sonst fragt der Browser vor dem Schließen nach. Die Windows-Einrastfunktion (mehrfach Umschalt) lässt sich nur in Windows abschalten.
+- **Schnee:** Die Fahrbahn ist grauer Matsch (`fahrbahn()` in `js/erzwinter.js`), Markierungen schimmern durch.
