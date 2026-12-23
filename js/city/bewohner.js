@@ -1,6 +1,6 @@
 // Voxel City – Bewohner (INpcSimulation): Tagesablauf, Bedürfnisse, Wege, Aufzug. Zahlenfelder statt Objekte (Struct of Arrays).
 // Zustände: Idle, Commuting, Working, Break, Shopping, Leisure, GoingHome, Sleeping, Unemployed, Homeless
-import { fussweg, fussGruen, slotVon, tuer, hash, inStadt, slotKey, P } from './raster.js';
+import { fussweg, fussGruen, slotVon, tuer, hash, inStadt, slotKey, flaeche, GEHWEG, P } from './raster.js';
 import { ARTEN, hatAufzug } from './bauplan.js';
 import { rufen, entferne, neuerAufzug } from './aufzug.js';
 export const ST = { Idle: 0, Commuting: 1, Working: 2, Break: 3, Shopping: 4, Leisure: 5, GoingHome: 6, Sleeping: 7, Unemployed: 8, Homeless: 9 };
@@ -14,8 +14,13 @@ export const neueFelder = () => { const N = { n: 0, pf: new Array(MAXN).fill(nul
 export function packe(N) { const o = { n: N.n, pf: N.pf.slice(0, N.n) }; for (const k of F32) o[k] = Array.from(N[k].subarray(0, N.n), (v) => Math.round(v * 1e4) / 1e4); for (const k of [...I32, ...U8]) o[k] = Array.from(N[k].subarray(0, N.n)); return o; }
 export function entpacke(o) { const N = neueFelder(); N.n = Math.min(MAXN, o.n); for (const k of [...F32, ...I32, ...U8]) if (o[k]) N[k].set(o[k].slice(0, N.n)); (o.pf || []).slice(0, N.n).forEach((p, i) => { N.pf[i] = p; }); return N; }
 
+// Hund oder Kind an der Seite: nur Bild, braucht aber Platz auf dem Gehweg. 0 allein, 1 Hund, 2 Kind
+export const begleitung = (look) => { const u = hash(look, 41); return u < 0.09 ? 1 : u < 0.16 ? 2 : 0; };
+const ZG = 1.5, ZN = 4096, zelleVon = (x, z) => (Math.imul(Math.floor(x / ZG), 73) + Math.imul(Math.floor(z / ZG), 1361)) & (ZN - 1);
+const RAND = 0.85, BORD = 9.1;   // so weit darf man von der Mitte des Gehwegs weg; so weit vor der anderen Ecke hält man an der roten Ampel
+
 export class Bewohner {
-  constructor(St) { this.St = St; this.zelle = new Map(); this.anfragen = 0; this.timeouts = 0; }
+  constructor(St) { this.St = St; this.kopf = new Int32Array(ZN); this.nach = new Int32Array(MAXN); this.dr = []; for (const k of ['mx', 'mz', 'rad']) this[k] = new Float32Array(MAXN); this.anfragen = 0; this.timeouts = 0; }
   get N() { return this.St.S.npc; }
   neu(home) {
     const N = this.N, S = this.St.S; let i = 0; while (i < N.n && N.an[i]) i++; if (i >= MAXN) return -1; if (i === N.n) N.n++;
@@ -53,6 +58,7 @@ export class Bewohner {
   stock(i, b) { const st = Math.max(1, ARTEN[b.art].st); return ['laden', 'markt', 'park', 'fabrik', 'lager', 'werk', 'feuer', 'eigen'].includes(b.art) ? 0 : Math.floor(hash(this.N.look[i], b.id) * st); }
   raus(i) {
     const N = this.N, a = this.St.haus(N.haus[i]), b = this.St.haus(N.ziel[i]); if (!a || !b) { N.wo[i] = N.haus[i] >= 0 && a ? 1 : 0; N.ziel[i] = -1; return; }
+    if (this.St.S.t - (a.raus ?? -9) < 0.4) { N.wo[i] = 1; return; } a.raus = this.St.S.t;   // einer nach dem anderen durch die Tür, `tick` versucht es wieder
     this.setzAn(i, a); N.wo[i] = 0; this.suche(i, N.ziel[i]); N.haus[i] = -1;
     const p = N.pf[i]; let l = 0; for (let q = 3; q < p.length; q += 3) l += Math.abs(p[q] - p[q - 3]) + Math.abs(p[q + 1] - p[q - 2]);
     if (l > 95 && this.St.S.fz.length < 70 && hash(N.look[i], 8) < (this.St.S.plan && this.St.S.plan.regeln.bus ? 0.36 : 0.62)) { const f = this.St.verkehr.neu('auto', a.key, b.key, { npc: i, farbe: N.look[i] }); if (f) N.wo[i] = 4; }
@@ -80,28 +86,48 @@ export class Bewohner {
     if (daheim) N.st[i] = job ? ST.Idle : ST.Unemployed; else if (!heim && N.wo[i] === 0 && !N.pf[i]) { const p = Z.parkFuer(i); if (p) { this.gehe(i, p.id, ST.Leisure); N.st[i] = ST.Homeless; } }
   }
   tick(dt) {
-    const N = this.N, S = this.St.S, st = dt / STD, z = this.zelle; z.clear();
-    for (let i = 0; i < N.n; i++) if (N.an[i] && N.wo[i] === 0) { const k = (Math.floor(N.x[i] / 2) + 2048) * 4096 + Math.floor(N.z[i] / 2) + 2048; z.set(k, z.has(k) ? -2 : i); }
+    const N = this.N, S = this.St.S, st = dt / STD, dr = this.dr; dr.length = 0; this.kopf.fill(-1);
+    for (let i = 0; i < N.n; i++) if (N.an[i] && N.wo[i] === 0) { dr.push(i); this.mitte(i); const k = zelleVon(this.mx[i], this.mz[i]); this.nach[i] = this.kopf[k]; this.kopf[k] = i; }
     for (let i = 0; i < N.n; i++) {
       if (!N.an[i]) continue; const s = N.st[i], im = N.wo[i] === 1; N.seit[i] += dt;
       N.hunger[i] = Math.max(5, N.hunger[i] - 4.6 * st * (s === ST.Sleeping ? 0.4 : 1)); N.energie[i] = Math.min(100, Math.max(5, N.energie[i] + (s === ST.Sleeping ? 11 : -3.6) * st)); N.spass[i] = Math.min(100, Math.max(5, N.spass[i] + (s === ST.Leisure && im ? 60 : s === ST.Sleeping ? 0 : im && N.haus[i] === N.home[i] ? 5 : -2.4) * st));
       if (im && N.haus[i] === N.home[i] && N.hunger[i] < 35) N.hunger[i] += 30 * st;   // Notvorrat daheim
       if ((N.takt[i] -= dt) <= 0) { N.takt[i] = 2 + (i % 5) * 0.2; this.entscheide(i); if (!N.an[i]) continue; }
-      if (N.wo[i] === 0 && N.pf[i]) this.laufe(i, dt, S);
+      if (N.wo[i] === 0 && N.pf[i]) this.laufe(i, dt, S); else if (N.wo[i] === 1 && N.ziel[i] >= 0) this.raus(i);
     }
+    this.trenne(S);
   }
+  // Platzbedarf: allein ein Kreis um die Person, mit Hund oder Kind ein größerer Kreis zwischen beiden (die gehen rechts)
+  mitte(i) { const N = this.N, g = begleitung(N.look[i]) ? 0.31 : 0, d = N.d[i]; this.rad[i] = g ? 0.46 : 0.33; this.mx[i] = N.x[i] - Math.cos(d) * g; this.mz[i] = N.z[i] + Math.sin(d) * g; }
+  nachbarn(i, fn) { const x = this.mx[i], z = this.mz[i]; for (let q = 0; q < 9; q++) { const k = zelleVon(x + (q % 3 - 1) * ZG, z + (Math.floor(q / 3) - 1) * ZG); for (let j = this.kopf[k]; j >= 0; j = this.nach[j]) if (j !== i && this.N.wo[j] === 0) fn(j, this.mx[j] - x, this.mz[j] - z); } }
+  // Wer hintereinander geht, hält Abstand; wer sich entgegenkommt, geht rechts vorbei; um Stehende geht man herum.
   laufe(i, dt, S) {
     const N = this.N, p = N.pf[i], q = N.pi[i] * 3;
     if (q + 3 >= p.length) { const b = this.St.haus(N.ziel[i]); if (b && b.ph === 8) this.rein(i, b); else { N.pf[i] = null; N.ziel[i] = -1; } return; }
-    const tx = p[q + 3], tz = p[q + 4], kr = p[q + 5], dx = tx - N.x[i], dz = tz - N.z[i], d = Math.hypot(dx, dz);
-    if (kr >= 0 && d > 9 && !fussGruen(kr, S.t)) { N.d[i] = Math.atan2(dx, dz); return; }   // am Zebrastreifen auf Grün warten
-    let v = 4.2 * (S.wx.regen > 0.3 ? 1.2 : 1); const ux = dx / (d || 1), uz = dz / (d || 1);
-    // Ausweichen: steht jemand direkt davor, langsamer; nach 3 s kurz durchlässig (höchstens 1 s, ERR-INT-02)
-    if (N.geist[i] > 0) N.geist[i] -= dt; else {
-      const ax = N.x[i] + ux * 1.1, az = N.z[i] + uz * 1.1, o = this.zelle.get((Math.floor(ax / 2) + 2048) * 4096 + Math.floor(az / 2) + 2048);
-      if (o >= 0 && o !== i && N.an[o] && N.wo[o] === 0) { const ex = N.x[o] - N.x[i], ez = N.z[o] - N.z[i]; if (ex * ux + ez * uz > 0 && Math.abs(ex * uz - ez * ux) < 0.45 && ex * ex + ez * ez < 1.4) { v *= 0.25; N.stau[i] += dt; if (N.stau[i] >= 3) { N.stau[i] = 0; N.geist[i] = 1; this.St.warne('ERR-INT-02', 'Medium', 'Gedränge aufgelöst'); } } } else N.stau[i] = Math.max(0, N.stau[i] - dt);
-    }
-    const s = Math.min(v * dt, d); N.x[i] += ux * s; N.z[i] += uz * s; if (d > 0.01) N.d[i] = Math.atan2(dx, dz); if (d - s < 0.02) { N.x[i] = tx; N.z[i] = tz; N.pi[i]++; }
+    const tx = p[q + 3], tz = p[q + 4], kr = p[q + 5], lx = tx - p[q], lz = tz - p[q + 1], l = Math.hypot(lx, lz), letzte = q + 6 >= p.length;
+    if (l < 0.02) { N.pi[i]++; return; }
+    const ux = lx / l, uz = lz / l, d = (tx - N.x[i]) * ux + (tz - N.z[i]) * uz, e = (N.x[i] - p[q]) * -uz + (N.z[i] - p[q + 1]) * ux, rot = kr >= 0 && d >= BORD - 0.05 && !fussGruen(kr, S.t), zwei = this.rad[i] > 0.4;
+    if (d < (letzte ? 0.25 : 0.55)) { N.pi[i]++; return; }
+    let spur = zwei ? 0.12 : kr >= 0 ? 0.3 + hash(N.look[i], 5) * 0.55 : 0.42 + hash(N.look[i], 5) * 0.2, v = 4.2 * (S.wx.regen > 0.3 ? 1.2 : 1), eng = false;
+    if (letzte && d < 1.2) spur *= 0.5;
+    if (N.geist[i] > 0) N.geist[i] -= dt; else this.nachbarn(i, (j, x, z) => {
+      const f = x * ux + z * uz, s = x * -uz + z * ux, R = this.rad[i] + this.rad[j]; if (f <= 0.05 || f > 2.4) return;
+      const mit = N.pf[j] && Math.sin(N.d[j]) * ux + Math.cos(N.d[j]) * uz > 0.5, steht = !N.pf[j] || this.wartet(j, S);
+      if (!mit || (steht && !rot)) { if (Math.abs(s) < R + 0.12) spur += (mit || (steht && s > 0) ? -1 : 1) * (R + 0.2 - Math.abs(s)) * Math.min(1, 2.6 - f); }
+      if (Math.abs(s) < R * 0.86 && f < R + 0.55) { v = Math.min(v, 4.2 * Math.max(mit ? 0 : 0.2, (f - R) / 0.55)); if (!mit && f < R + 0.2) eng = true; }
+    });
+    if (eng) { N.stau[i] += dt; if (N.stau[i] >= 3) { N.stau[i] = 0; N.geist[i] = 1; this.St.warne('ERR-INT-02', 'Medium', 'Gedränge aufgelöst'); } } else N.stau[i] = Math.max(0, N.stau[i] - dt);
+    const rand = kr >= 0 ? 1.3 : zwei ? 0.6 : RAND, w = Math.max(-RAND, Math.min(rand, spur)) - e, quer = Math.max(-2.4 * dt, Math.min(2.4 * dt, w * 6 * dt)), vor = Math.min(v * dt, rot ? Math.max(0, d - BORD) : d);
+    N.x[i] += ux * vor - uz * quer; N.z[i] += uz * vor + ux * quer; N.d[i] = Math.atan2(ux, uz); this.mitte(i);
   }
+  wartet(i, S) { const N = this.N, p = N.pf[i], q = N.pi[i] * 3; return !!p && q + 5 < p.length && p[q + 5] >= 0 && Math.abs(p[q + 3] - N.x[i]) + Math.abs(p[q + 4] - N.z[i]) > BORD - 0.05 && !fussGruen(p[q + 5], S.t); }
+  // Letzte Sicherung: wer sich trotzdem berührt, wird auseinandergeschoben, aber nie auf die Fahrbahn
+  trenne(S) {
+    const N = this.N; for (const i of this.dr) { if (N.wo[i] !== 0 || N.geist[i] > 0) continue; this.nachbarn(i, (j, x, z) => {
+      if (j < i || N.geist[j] > 0) return; const R = this.rad[i] + this.rad[j], d2 = x * x + z * z; if (d2 >= R * R) return; let d = Math.sqrt(d2); if (d < 0.01) { const w = hash(N.look[i], N.look[j]) * 6.283; x = Math.cos(w) * 0.01; z = Math.sin(w) * 0.01; d = 0.01; }
+      const k = Math.min(0.12, (R - d) * 0.5) / d; this.schiebe(i, -x * k, -z * k, S); this.schiebe(j, x * k, z * k, S);
+    }); }
+  }
+  schiebe(i, x, z, S) { const N = this.N, a = N.x[i] + x, b = N.z[i] + z, jetzt = flaeche(N.x[i], N.z[i], S.r) === GEHWEG; if (jetzt && flaeche(a, b, S.r) !== GEHWEG) { if (flaeche(a, N.z[i], S.r) === GEHWEG) N.x[i] = a; else if (flaeche(N.x[i], b, S.r) === GEHWEG) N.z[i] = b; } else { N.x[i] = a; N.z[i] = b; } this.mitte(i); }
   zahl() { let a = 0; for (let i = 0; i < this.N.n; i++) a += this.N.an[i]; return a; }
 }

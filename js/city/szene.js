@@ -3,10 +3,11 @@
 import { MAT, M } from './material.js';
 import { P, G0, hash, slotVon, kX, kZ, ampel, nachbarn, knoten, fussGruen } from './raster.js';
 import { ARTEN, STOCK, breite, plan } from './bauplan.js';
+import { MAXN, begleitung } from './bewohner.js';
 import { Figuren, ROLLEN, stab, c3, ROT, SCHW, WEISS, CHROM, GELB, HOLZ } from './figuren.js';
 import { aussen, baustelle, schild, strasse, ampelmast, einrichtung, plaetze, moebel, PARKBANK } from './ausstattung.js';
 
-const MAXL = 600, PI = Math.PI, dreh = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f, RICHT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const MAXL = MAXN, PI = Math.PI, dreh = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f, RICHT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const TEILE = { handy: 5200, ipad: 9000, pc: 14000 }, plaene = new Map();
 function raum(art, f, seed) { const k = art + ':' + f + ':' + seed; let r = plaene.get(k); if (!r) { const l = einrichtung(art, f, seed); if (plaene.size > 60) plaene.clear(); plaene.set(k, r = { l, p: plaetze(l) }); } return r; }
 
@@ -14,7 +15,7 @@ export const Szene = {
   ...Figuren,
   startSzene(stufe) {
     this.maxTeile = TEILE[stufe] || TEILE.ipad; for (const k of ['fest', 'statisch']) { const I = this[k]; if (I) { this.gl.deleteBuffer(I.vb); this.gl.deleteVertexArray(I.vao); } } this.fest = this.instanz(stufe === 'handy' ? 7000 : 12000); this.statisch = this.instanz(this.maxTeile); this.fein = stufe === 'handy' ? 0.8 : stufe === 'pc' ? 1.3 : 1;
-    this.fzBild = new WeakMap(); this.gaenge = []; for (const k of ['lx', 'lz', 'lp', 'la', 'ld']) this[k] = new Float32Array(MAXL); this.lw = new Uint8Array(MAXL); this.ll = new Int32Array(MAXL).fill(-1); this.letzteT = -1; this.raumK = ''; this.sig = '';
+    this.fzBild = new WeakMap(); this.gaenge = []; for (const k of ['lx', 'lz', 'lp', 'la', 'ld']) this[k] = new Float32Array(MAXL); this.lw = new Uint8Array(MAXL); this.ll = new Int32Array(MAXL).fill(-1); this.parkP = new Map(); this.letzteT = -1; this.raumK = ''; this.sig = '';
   },
   // ---------- Stehende Dinge ----------
   stehend(Z) {
@@ -35,20 +36,22 @@ export const Szene = {
     const dx = x - this.lx[i], dz = z - this.lz[i], l = Math.hypot(dx, dz), s = Math.min(l, step); if (l > 0.0005) { this.lx[i] += dx / l * s; this.lz[i] += dz / l * s; } this.lp[i] = (this.lp[i] + s * 3.65) % (PI * 200);
     const v = dt > 0 ? s / dt : 0; this.la[i] += (Math.min(1, v / 2.6) - this.la[i]) * Math.min(1, dt * 9); if (this.la[i] < 0.02) this.la[i] = 0; this.ld[i] = dreh(this.ld[i], s > 0.004 && l > 0.05 ? Math.atan2(dx, dz) : d, Math.min(1, dt * 11)); return l - s;
   },
+  // In Räumen und Parks: wer unterwegs ist, weicht denen aus, die schon da sind (`da` = Liste der bereits gestellten Leute)
+  abstand(i, da, rest) { if (rest > 0.3) for (const j of da) { const x = this.lx[i] - this.lx[j], z = this.lz[i] - this.lz[j], d = Math.hypot(x, z); if (d < 0.62) { const k = (0.62 - d) * 0.5, w = d < 0.02 ? hash(i, j) * 6.28 : Math.atan2(x, z) + 0.5; this.lx[i] += Math.sin(w) * k; this.lz[i] += Math.cos(w) * k; } } da.push(i); },
   stelle(i, x, z, d, look, w) { this.lx[i] = x; this.lz[i] = z; this.ld[i] = d; this.la[i] = 0; this.lw[i] = w; this.ll[i] = look; },
   stufe(x, z, nah, mittel) { const e = this.eye, d = Math.hypot(x - e[0], z - e[2], e[1] - G0) / this.fein; return d < nah ? 0 : d < mittel ? 1 : 2; },
-  tuerInnen(b) { const s = slotVon(b.key), z0 = ARTEN[b.art].frei ? 3 : breite(b.art)[2]; return [s.x0 + 8, s.pz ? s.z0 + 15.2 - z0 : s.z0 + z0 + 0.8]; },
+  tuerInnen(b, seite = 0) { const s = slotVon(b.key), z0 = ARTEN[b.art].frei ? 3 : breite(b.art)[2]; return [s.x0 + 8 + seite * (s.pz ? -0.42 : 0.42), s.pz ? s.z0 + 15.2 - z0 : s.z0 + z0 + 0.8]; },
   leute(Z, I, t, da, weit) {
     const S = Z.S, N = S.npc, dt = Math.min(0.1, this.dt), gd = Math.max(0, Math.min(0.8, S.t - this.letzteT)), neu = this.letzteT < 0 || S.t < this.letzteT; this.letzteT = S.t; let zahl = 0; this.leuteBild = []; const park = new Map(), cut = this.cut, imRaum = [];
     for (let i = 0; i < N.n; i++) {
       const w = N.an[i] ? N.wo[i] : 4, look = N.look[i], alt = this.ll[i] === look && !neu ? this.lw[i] : 255; this.ll[i] = look; if (!N.an[i]) { this.lw[i] = 4; continue; }
       if (w === 0) {
-        if (alt === 1) { const b = this.lh && Z.haus(this.lh[i]); if (b && !ARTEN[b.art].frei) { const q = this.tuerInnen(b); this.stelle(i, q[0], q[1], b.key.endsWith('1') ? 0 : PI, look, 2); } else this.lw[i] = ARTEN[b && b.art] ? 2 : 0; } else if (alt !== 0 && alt !== 2) this.stelle(i, N.x[i], N.z[i], N.d[i], look, 0);
+        if (alt === 1) { const b = this.lh && Z.haus(this.lh[i]); if (b && !ARTEN[b.art].frei) { const q = this.tuerInnen(b, 1); this.stelle(i, q[0], q[1], b.key.endsWith('1') ? 0 : PI, look, 2); } else this.lw[i] = ARTEN[b && b.art] ? 2 : 0; } else if (alt !== 0 && alt !== 2) this.stelle(i, N.x[i], N.z[i], N.d[i], look, 0);
         const weg = Math.hypot(this.lx[i] - N.x[i], this.lz[i] - N.z[i]); if (weg > 14) this.stelle(i, N.x[i], N.z[i], N.d[i], look, 0);
         if (this.lw[i] === 2) { if (this.schritt(i, N.x[i], N.z[i], N.d[i], 6.8 * gd, dt) < 0.5) this.lw[i] = 0; } else this.schritt(i, N.x[i], N.z[i], N.d[i], weg * Math.min(1, dt * 12), dt);
         const x = this.lx[i], z = this.lz[i]; if (zahl >= this.st.fig || !da(x, z, weit)) continue; zahl++; this.draussen(I, i, x, z, look, t, S, Z); continue;
       }
-      if ((alt === 0 || alt === 2 || alt === 4) && w <= 3 && this.gaenge.length < 40) { const b = Z.haus(N.haus[i]); if (b && !ARTEN[b.art].frei) { const q = this.tuerInnen(b), s = slotVon(b.key), x = alt === 4 ? s.x0 + 8 : this.lx[i], z = alt === 4 ? (s.pz ? s.z0 + 17.5 : s.z0 - 1.5) : this.lz[i]; if (da(x, z, weit) && Math.hypot(x - q[0], z - q[1]) < 12) this.gaenge.push({ i, look, x, z, q, ph: this.lp[i], st: N.st[i] }); } }
+      if ((alt === 0 || alt === 2 || alt === 4) && w <= 3 && this.gaenge.length < 40) { const b = Z.haus(N.haus[i]); if (b && !ARTEN[b.art].frei) { const q = this.tuerInnen(b, -1), s = slotVon(b.key), x = alt === 4 ? s.x0 + 8 : this.lx[i], z = alt === 4 ? (s.pz ? s.z0 + 17.5 : s.z0 - 1.5) : this.lz[i]; if (da(x, z, weit) && Math.hypot(x - q[0], z - q[1]) < 12) this.gaenge.push({ i, look, x, z, q, ph: this.lp[i], st: N.st[i] }); } }
       if (w >= 1 && w <= 3) { this.lh = this.lh || new Int32Array(MAXL).fill(-1); this.lh[i] = N.haus[i]; const b = Z.haus(N.haus[i]); if (b && b.art === 'park' && w === 1) { let l = park.get(b.id); if (!l) park.set(b.id, l = []); l.push(i); this.lw[i] = alt === 255 ? 1 : alt === 0 ? 3 : alt; if (this.lw[i] !== 3) this.lw[i] = 1; continue; } }
       if (cut && N.haus[i] === cut.id && w !== 4) imRaum.push(i); this.lw[i] = w === 4 ? 4 : 1;
     }
@@ -59,19 +62,21 @@ export const Szene = {
   rolle(Z, i, streng) { const N = Z.S.npc, b = Z.haus(N.job[i]); if (!b) return undefined; const r = ROLLEN[b.art]; return streng || (N.st[i] === 1 && r !== 'feuer' && hash(N.look[i], 31) < 0.5) ? r : undefined; },
   draussen(I, i, x, z, look, t, S, Z) {
     const st = this.stufe(x, z, 42, 90), d = this.ld[i], a = this.la[i], ph = this.lp[i], regen = S.wx.regen > 0.25, rolle = this.rolle(Z, i), schirm = regen && hash(look, 9) < 0.8; this.person(I, x, G0, z, d, look, t, { amp: a, ph, stufe: st, schirm, rolle }); this.leuteBild.push([i, x, G0 + 1, z]);
-    if (st === 2 || rolle || schirm) return; const u = hash(look, 41), s = Math.sin(d), c = Math.cos(d);
-    if (u < 0.09) { const hx = x - c * 0.62 + s * 0.55, hz = z + s * 0.62 + c * 0.55; this.hund(I, hx, hz, d, look, t, ph, a); stab(I, x - c * 0.36, G0 + 0.85, z + s * 0.36, hx + s * 0.2, G0 + 0.5, hz + c * 0.2, 0.03, SCHW); }
-    else if (u < 0.16) this.person(I, x - c * 0.62, G0, z + s * 0.62, d, look * 3 + 1, t, { amp: a, ph: ph * 1.5, stufe: st, klein: 0.64 });
+    const bg = begleitung(look); if (st === 2 || rolle || schirm || !bg) return; const s = Math.sin(d), c = Math.cos(d);
+    if (bg === 1) { const hx = x - c * 0.62 + s * 0.55, hz = z + s * 0.62 + c * 0.55; this.hund(I, hx, hz, d, look, t, ph, a); stab(I, x - c * 0.36, G0 + 0.85, z + s * 0.36, hx + s * 0.2, G0 + 0.5, hz + c * 0.2, 0.03, SCHW); }
+    else this.person(I, x - c * 0.62, G0, z + s * 0.62, d, look * 3 + 1, t, { amp: a, ph: ph * 1.5, stufe: st, klein: 0.64 });
   },
   imPark(Z, b, l, I, t, da, weit, zahl, dt) {
-    const s = slotVon(b.key); if (!da(s.x0 + 8, s.z0 + 8, weit)) return zahl; const N = Z.S.npc, f = (v) => s.z0 + (s.pz ? 16 - v : v);
-    l.forEach((i, n) => {
-      if (zahl >= this.st.fig) return; const look = N.look[i]; let x, z, d, pose = 'steh'; if (n < 8 && hash(look, 51) < 0.65) { const q = PARKBANK[n & 3], e = n > 3 ? 0.5 : -0.5; x = s.x0 + q[0] + e; z = f(q[1] + Math.cos(q[2]) * 0.05); d = s.pz ? PI - q[2] : q[2]; pose = 'sitz'; } else { const w = t * 0.16 + look; x = s.x0 + 8 + Math.sin(w) * 5.9; z = s.z0 + 8 + Math.cos(w) * 5.9; d = w + PI / 2; }
-      if (this.lw[i] === 1 && Math.hypot(this.lx[i] - x, this.lz[i] - z) > 20) this.stelle(i, x, z, d, look, 1); const rest = this.schritt(i, x, z, d, 2.6 * dt, dt); if (rest > 0.25) pose = 'steh'; zahl++; this.person(I, this.lx[i], G0, this.lz[i], this.ld[i], look, t, { amp: this.la[i], ph: this.lp[i], pose, h: 0.55, stufe: this.stufe(x, z, 42, 90) }); this.leuteBild.push([i, this.lx[i], G0 + 1, this.lz[i]]);
+    const s = slotVon(b.key); if (!da(s.x0 + 8, s.z0 + 8, weit)) return zahl; const da2 = []; let PL = this.parkP.get(b.id); if (!PL) this.parkP.set(b.id, PL = new Map()); for (const i of PL.keys()) if (!l.includes(i)) PL.delete(i); const N = Z.S.npc, f = (v) => s.z0 + (s.pz ? 16 - v : v);
+    // Jeder behält seinen Platz: 0 bis 7 auf den Bänken, danach 26 Plätze auf dem Rundweg und 18 innen
+    const platz = (i, look) => { let n = PL.get(i); if (n === undefined) { const weg = new Set(PL.values()), a = hash(look, 51) < 0.65 ? 0 : 8; for (n = a; weg.has(n); n++); PL.set(i, n); } return n; };
+    l.forEach((i) => {
+      if (zahl >= this.st.fig) return; const look = N.look[i], n = platz(i, look); let x, z, d, pose = 'steh'; if (n < 8) { const q = PARKBANK[n & 3], e = n > 3 ? 0.5 : -0.5; x = s.x0 + q[0] + e; z = f(q[1] + Math.cos(q[2]) * 0.05); d = s.pz ? PI - q[2] : q[2]; pose = 'sitz'; } else { const k = n - 8, au = k % 44 < 26, w = au ? t * 0.16 + (k * 7 % 26) / 26 * 2 * PI : t * 0.16 + (k % 44 - 26) / 18 * 2 * PI, ra = au ? 5.9 : 4.7; x = s.x0 + 8 + Math.sin(w) * ra; z = s.z0 + 8 + Math.cos(w) * ra; d = w + PI / 2; }
+      if (this.lw[i] === 1 && Math.hypot(this.lx[i] - x, this.lz[i] - z) > 20) this.stelle(i, x, z, d, look, 1); const rest = this.schritt(i, x, z, d, 2.6 * dt, dt); this.abstand(i, da2, rest); if (rest > 0.25) pose = 'steh'; zahl++; this.person(I, this.lx[i], G0, this.lz[i], this.ld[i], look, t, { amp: this.la[i], ph: this.lp[i], pose, h: 0.55, stufe: this.stufe(x, z, 42, 90) }); this.leuteBild.push([i, this.lx[i], G0 + 1, this.lz[i]]);
     }); return zahl;
   },
   drinnen(Z, cut, l, I, t, dt, zahl) {   // angeschautes Stockwerk: jeder bekommt einen passenden Platz und geht dorthin
-    const b = Z.haus(cut.id); if (!b) return zahl; const s = slotVon(b.key), N = Z.S.npc, A = ARTEN[b.art], R = raum(b.art, cut.f, b.seed), zf = (v) => (s.pz ? s.z0 + 16 - v : s.z0 + v), df = (d) => (s.pz ? PI - d : d), belegt = new Set(), voll = new Set(), key = cut.id + ':' + cut.f, neu = key !== this.raumK, y0 = G0 + cut.f * STOCK; this.raumK = key;
+    const b = Z.haus(cut.id); if (!b) return zahl; const s = slotVon(b.key), N = Z.S.npc, A = ARTEN[b.art], R = raum(b.art, cut.f, b.seed), zf = (v) => (s.pz ? s.z0 + 16 - v : s.z0 + v), df = (d) => (s.pz ? PI - d : d), belegt = new Set(), voll = new Set(), da2 = [], frei = new Set(), key = cut.id + ':' + cut.f, neu = key !== this.raumK, y0 = G0 + cut.f * STOCK; this.raumK = key;
     for (const i of l) {
       const w = N.wo[i], look = N.look[i], f = Math.round(w === 3 ? b.lift.h : N.fl[i]); if (f !== cut.f) { this.lw[i] = 3; continue; } const kommt = this.lw[i] === 3 && !neu; let x, z, d, pose = 'steh', h = 0, e = -1, y = y0;
       if (w === 3) { const q = b.lift.drin.findIndex((v) => v[0] === i); x = s.x0 + breite(b.art)[1] - 1.3 + (q & 1) * 0.6; z = zf(breite(b.art)[3] - 1.3 + (q >> 1) * 0.6); d = df(PI); y = G0 + b.lift.h * STOCK + 0.08; this.stelle(i, x, z, d, look, 1); }
@@ -80,10 +85,10 @@ export const Szene = {
       else {
         const st = N.st[i], arbeit = N.job[i] === b.id && (st === 2 || st === 3), art = st === 7 ? ['schlaf', 'sitz'] : arbeit && st === 2 ? ['arbeit', 'steh', 'sitz'] : st === 4 ? ['kunde', 'steh'] : ['sitz', 'steh', 'arbeit', 'kunde'], start = Math.floor(hash(look, arbeit || st === 7 ? 0 : Math.floor(t / 16 + hash(look, 61)), 62) * R.p.length);
         for (const a of art) { for (let q = 0; q < R.p.length && e < 0; q++) { const j = (start + q) % R.p.length; if (!belegt.has(j) && R.p[j].art === a) e = j; } if (e >= 0) break; }
-        if (e >= 0) { belegt.add(e); const p = R.p[e]; x = s.x0 + p.x; z = zf(p.z); d = df(p.d); pose = p.pose; h = p.h; } else { const p = (q) => 4.5 + hash(look, Math.floor(t * 0.1 + look), q) * 6; x = s.x0 + p(1); z = zf(p(2)); d = look; }
+        if (e >= 0) { belegt.add(e); const p = R.p[e]; x = s.x0 + p.x; z = zf(p.z); d = df(p.d); pose = p.pose; h = p.h; } else { let k = Math.floor(hash(look, Math.floor(t * 0.1 + look), 1) * 49); for (let q = 0; q < 49 && frei.has(k); q++) k = (k + 1) % 49; frei.add(k); x = s.x0 + 4.5 + k % 7; z = zf(4.5 + Math.floor(k / 7)); d = look; }
       }
       if (neu || this.lw[i] === 0 || Math.hypot(this.lx[i] - x, this.lz[i] - z) > 22) this.stelle(i, x, z, d, look, 1); else if (kommt) { this.stelle(i, s.x0 + breite(b.art)[1] - 1, zf(breite(b.art)[3] - 3.6), d, look, 1); if (!b.lift) this.stelle(i, s.x0 + 8, zf(breite(b.art)[2] + 1), d, look, 1); } this.lw[i] = 1;
-      const rest = this.schritt(i, x, z, d, 3.2 * dt, dt); if (rest > 0.12) pose = 'steh'; else if (e >= 0) voll.add(R.p[e].e); if (pose === 'sitz' && b.art === 'buero') pose = 'tipp'; const lieg = pose === 'bett';
+      const rest = this.schritt(i, x, z, d, 3.2 * dt, dt); if (w !== 3) this.abstand(i, da2, rest); if (rest > 0.12) pose = 'steh'; else if (e >= 0) voll.add(R.p[e].e); if (pose === 'sitz' && b.art === 'buero') pose = 'tipp'; const lieg = pose === 'bett';
       this.person(I, this.lx[i], y + (lieg ? h : 0), this.lz[i], this.ld[i], look, t, { amp: lieg || pose === 'liegt' ? 0 : this.la[i], ph: this.lp[i], pose: pose === 'tipp0' ? 'schiebt' : pose, h, rolle: this.rolle(Z, i, N.job[i] === b.id && N.st[i] !== 5) }); this.leuteBild.push([i, this.lx[i], y + 1, this.lz[i]]); zahl++;
     }
     // Schulkinder und Patienten gehören zum Haus, sie sind keine Einwohner
