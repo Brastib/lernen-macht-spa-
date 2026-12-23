@@ -75,16 +75,6 @@ export const FS_GLOW = `#version 300 es
 precision mediump float; in vec2 vQ; in vec3 vC; flat in float vK; out vec4 o;
 void main(){ float k; if(vK>1.5){ float r=length(vQ); k=smoothstep(1.,.72,r)*(.75+.25*r); } else if(vK<.5){ float r=max(0.,1.-length(vQ)); k=r*r; } else { float x=1.-vQ.x*vQ.x; k=x*x*(1.-vQ.y)*(1.-vQ.y)*smoothstep(0.,.06,vQ.y); } o=vec4(vC*k,0.); }`;
 
-// Schatten von Menschen, Hunden und Autos: das Modell selbst wird entlang der Lichtrichtung flach auf den Boden gedrückt.
-// Farbe = genau das Verhältnis Schatten/Sonne der übrigen Welt; wo schon Hausschatten liegt, passiert nichts.
-export const vsFlat = `#version 300 es
-layout(location=0) in vec3 aP; uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSd; out vec3 vW;
-void main(){ vec4 w=uM*vec4(aP/64.,1.); float h=max(w.y-uSd.y,0.); w.xz-=uSd.xz*h; w.y=uSd.y; vW=w.xyz; gl_Position=uVP*w; }`;
-export const fsFlat = (sh) => `#version 300 es
-precision highp float; in vec3 vW; ${sh}
-uniform vec3 uEye; uniform vec2 uFogR; out vec4 o;
-void main(){ vec3 r=mix(uSC,uLC,mix(.5,.32,uSt))/mix(uSC,uLC,mix(.5,1.,uSt)); float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(vec3(1.),r,shadowAt(vW)*(1.-f*f)),1.); }`;
-
 // Lichtkarte von oben: Laternen und Schaufenster einmal eingerechnet, dann kostet Laternenlicht nur einen Texturzugriff je Pixel
 export function lightMap(size, x0, z0, span, spots, innen = []) {   // innen = Rechtecke mit Raumlicht, stehen im Alpha-Wert
   const F = new Float32Array(size * size * 3), k = size / span;

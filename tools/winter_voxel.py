@@ -129,8 +129,36 @@ def schieber(v):   # Bezug: Boden zwischen den Füßen, Blatt vorn (+z)
   for x in (-.3, .24): [v.box(x, .3 + k * .095, 1.12 - k * .072, x + .06, .42 + k * .095, 1.24 - k * .072, '3a4149') for k in range(10)]
   v.box(-.3, 1.22, .36, .3, 1.3, .44, '3a4149'); v.box(-.62, .02, 1.16, .62, .5, 1.24, '2f6fb0'); v.box(-.62, .02, 1.24, .62, .1, 1.34, 'aab2bc'); v.box(-.62, .42, 1.24, .62, .5, 1.3, '27598c')
 M('x_schieber', (-.7, 0, .3, .7, 1.4, 1.4), schieber, bottom=True)
-def haufen(v): v.fn(-.6, 0, -.5, .6, .5, .5, lambda x, y, z: (WEISS if (int(x * 8 + 40) * 7 + int(z * 8 + 40) * 3) % 5 else WS) if (x / .58) ** 2 + (z / .48) ** 2 + (y / .46) ** 1.4 < 1 - .16 * abs(math.sin(x * 9 + z * 13)) else None)
-M('x_haufen', (-.7, 0, -.6, .7, .6, .6), haufen, u=1 / 8)
+def haufen(name, B, seed):   # geschobener Schnee: mehrere weiche Kuppen, am Rand flach auslaufend, ein paar Brocken
+  rs = random.Random(seed); u = 1 / 16; R = 1.25; v = V(u, -R, 0, -R, R, .8, R); K = [(rs.uniform(-1, 1), rs.uniform(-1, 1)) for _ in range(6)]
+  def hoehe(x, z):
+    h = 0
+    for cx, cz, r, hh in B: d = ((x - cx) ** 2 + (z - cz) ** 2) / (r * r); h = max(h, hh * max(0, 1 - d) ** 1.35) + (.25 * min(h, hh * max(0, 1 - d) ** 1.35))
+    return h + (.035 * math.sin(x * 11 + seed) * math.sin(z * 9 + seed * 2) if h > .08 else 0)
+  v.fn(-R, 0, -R, R, .8, R, lambda x, y, z: (WEISS if (int(x * 5 + 40) * 7 + int(z * 5 + 40) * 3 + int(y * 9)) % 6 else WS) if y < hoehe(x, z) else None)
+  for kx, kz in K: x, z = kx * .8, kz * .8; y = max(0, hoehe(x, z) - .03); s_ = rs.choice((.06, .09, .12)); v.box(x, y, z, x + s_, y + s_, z + s_, WEISS)
+  put(name, v)
+haufen('x_haufen_a', [(0, 0, .85, .42), (.45, .15, .55, .26)], 1); haufen('x_haufen_b', [(-.35, 0, .75, .36), (.4, .1, .7, .44), (.05, -.3, .6, .2)], 2)
+haufen('x_haufen_c', [(0, 0, 1.05, .3), (-.3, .25, .5, .34)], 3); haufen('x_haufen_d', [(-.55, .05, .55, .3), (0, -.05, .6, .38), (.6, .05, .5, .26)], 4)
+def ball(v): v.fn(-1, -1, -1, 1, 1, 1, lambda x, y, z: (WEISS if (int((x + 2) * 6) * 7 + int((y + 2) * 6) * 5 + int((z + 2) * 6) * 3) % 7 else WS) if x * x + y * y + z * z < .97 else None)
+M('x_ball', (-1.1, -1.1, -1.1, 1.1, 1.1, 1.1), ball, u=1 / 8, bottom=True)
+def mann(v):   # Gesicht, Knöpfe, Schal, Arme (Kugeln: 0,40 / 1,02 / 1,50 hoch)
+  for x in (-.11, .05): v.box(x, 1.55, .19, x + .06, 1.61, .25, '1c1e24')
+  for k in range(4): v.box(-.03, 1.46, .22 + k * .06, .03 if k < 3 else 0, 1.52 if k < 2 else 1.5, .28 + k * .06, 'e8792a')
+  for y in (1.18, 1.02, .86): v.box(-.03, y, .3 if y != 1.02 else .32, .03, y + .06, .36 if y != 1.02 else .38, '1c1e24')
+  v.fn(-.26, 1.27, -.26, .26, 1.37, .26, lambda x, y, z: (ROT if int((x + 1) * 8) % 2 else ROT2) if .02 < x * x + z * z < .066 else None); v.box(.08, 1.02, .22, .19, 1.3, .32, ROT)
+  for s_ in (-1, 1):
+    for k in range(7): x = s_ * (.3 + k * .06); v.box(min(x, x + s_ * .06), 1.06 + k * .045, -.03, max(x, x + s_ * .06), 1.11 + k * .045, .03, '6b4a30')
+    x = s_ * .6; v.box(min(x, x + s_ * .06), 1.36, .03, max(x, x + s_ * .06), 1.42, .1, '6b4a30')
+M('x_mann', (-.9, .7, -.4, .9, 1.8, .6), mann, bottom=True); M('x_zyl', (-.3, 0, -.3, .3, .5, .3), lambda v: [v.box(-.25, 0, -.25, .25, .06, .25, '22252b'), v.box(-.16, .06, -.16, .16, .36, .16, '22252b'), v.box(-.17, .06, -.17, .17, .12, .17, ROT)], bottom=True)
+def streuer(v):   # Streuwagen: Griff wie beim Schieber, gelber Behälter mit Salz, zwei Räder, Streuteller
+  for x in (-.3, .24): [v.box(x, .62 + k * .085, .86 - k * .066, x + .06, .74 + k * .085, .96 - k * .066, '3a4149') for k in range(8)]
+  v.box(-.3, 1.22, .36, .3, 1.3, .44, '2a2d33')
+  for k in range(7): w = .2 + k * .028; v.box(-w, .36 + k * .07, .86 - w, w, .43 + k * .07, .86 + w, 'f2b01e' if k != 5 else 'd8921a')
+  v.box(-.32, .84, .54, .32, .88, 1.18, '3a4149'); v.box(-.29, .84, .57, .29, .93, 1.15, 'f4f8ff'); v.box(-.16, .9, .7, .14, .97, 1.0, 'ffffff')
+  v.box(-.34, .17, .83, .34, .22, .89, '3a4149'); v.box(-.05, .2, .8, .05, .4, .92, '3a4149'); v.box(-.16, .12, .98, .16, .16, 1.26, 'aab2bc')
+  for x in (-.4, .32): v.fn(x, 0, .62, x + .08, .4, 1.1, lambda X, Y, Z: ('aab2bc' if (Y - .19) ** 2 + (Z - .86) ** 2 < .008 else '22252b') if (Y - .19) ** 2 + (Z - .86) ** 2 < .036 else None)
+M('x_streuer', (-.5, 0, .3, .5, 1.4, 1.4), streuer, bottom=True)
 def pflug(v):   # Schneepflug vor dem Lkw, leicht nach rechts gestellt
   for k in range(20): x = -1.25 + k * .125; z = .55 - k * .025; v.box(x, .06, z, x + .125, .95, z + .125, 'f2a51e' if (k // 3) % 2 else 'd8432e'); v.box(x, .06, z + .125, x + .125, .2, z + .25, 'aab2bc'); v.box(x, .82, z + .125, x + .125, .95, z + .25, 'e8e2d2')
   for x in (-.5, .375): v.box(x, .3, -.2, x + .125, .5, .5, '3a4149')
