@@ -125,8 +125,12 @@ export class Welt {
 }
 export function baum(setz, x, y, z, w, tanne) {
   if (tanne || w > 0.62) { const h = 6 + Math.floor(w * 4); for (let i = 0; i < 2; i++) setz(x, y + i, z, M.stamm); for (let i = 2; i < h; i++) { const q = i === h - 1 ? 0 : Math.max(1, Math.round((h - i) / 2.6) - (i & 1 ? 0 : 1)); for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) if (Math.abs(a) + Math.abs(b) <= q + 1) setz(x + a, y + i, z + b, M.tanne); } return; }
-  const h = 3 + Math.floor(w * 4), l = w < 0.06 ? M.herbst : w < 0.35 ? M.laub : M.laubD; for (let i = 0; i < h; i++) setz(x, y + i, z, M.stamm);
-  for (let b = 0; b < 4; b++) { const q = b === 3 ? 1 : 2; for (let a = -q; a <= q; a++) for (let c = -q; c <= q; c++) if (!(Math.abs(a) === q && Math.abs(c) === q && (b !== 1 || q === 1))) if (a || c || b > 0) setz(x + a, y + h - 1 + b, z + c, l); }
+  const hw = hash(Math.floor(w * 9973), 7, 3);
+  if (w > 0.1 && w < 0.26) {   // Birke: heller, schlanker Stamm und schmale, hohe Krone
+    const h = 4 + Math.floor(hw * 2); for (let i = 0; i < h + 2; i++) setz(x, y + i, z, M.birke); for (let b = 0; b < 6; b++) { const q = [1, 2, 2, 1, 1, 0][b]; for (let a = -q; a <= q; a++) for (let c = -q; c <= q; c++) if ((a || c || b > 3) && Math.abs(a) + Math.abs(c) <= q + (b === 1 ? 0 : b === 3 ? 1 : q === 1 ? 0 : 1)) setz(x + a, y + h - 2 + b, z + c, M.laubH); } return;
+  }
+  const h = 3 + Math.floor(w * 4), l = w < 0.06 ? M.herbst : w < 0.34 ? M.bluete : w < 0.48 ? M.laub : M.laubD; for (let i = 0; i < h; i++) setz(x, y + i, z, M.stamm); if (h > 3) setz(x + (hw < 0.5 ? 1 : -1), y + h - 2, z, M.stamm);   // ein Ast unter der Krone
+  for (let b = 0; b < 5; b++) { const q = b === 4 ? 1 : 2; for (let a = -q; a <= q; a++) for (let c = -q; c <= q; c++) { const ecke = Math.abs(a) === q && Math.abs(c) === q, rand = Math.abs(a) === 2 || Math.abs(c) === 2; if (ecke && (b !== 2 || hash(a + 9 * c, b, h) < 0.6)) continue; if (b === 4 && hash(a, c, h + 5) < 0.3) continue; if ((b === 0 || b === 3) && rand && hash(a + 5 * c, b, h) < 0.45) continue; if (a || c || b > 0) setz(x + a, y + h - 1 + b, z + c, l); } }
 }
 // Körper mit Voxel-Kollision (Trümmer, Funken): flache Zahlenfelder statt Objekte, dadurch keine Speicherbereinigung beim Spielen
 export class Koerper {

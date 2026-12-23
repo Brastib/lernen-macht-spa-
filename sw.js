@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v603';
+const VERSION = 'v606';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -39,7 +39,7 @@ const FILES = [
   './js/reader.js',
   './js/tools.js',
   './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/deutschcourse.js', './js/stildeck.js', './js/fehler.js', './js/wortjagd.js', './js/groesse.js', './js/notenwurf.js', './js/erzbomber.js', './js/erzbomben.js', './js/erzicons.js', './js/erzstadt.js', './js/erzgespraech.js', './js/erztag.js', './js/erzbetrieb.js', './js/erzsturz.js', './js/erzgras.js', './js/erzalltag.js', './js/erzbasis.js', './js/erztiere.js', './js/erzbaustelle.js', './js/erzled.js', './js/geraet.js', './js/joel.js', './js/grubenfest.js', './joel.html', './vendor/three-r128.min.js', './vendor/pixelify-sans-latin-500-normal.woff2', './vendor/pixelify-sans-latin-700-normal.woff2', './js/erzberge.js', './js/erzstrassen.js', './vendor/fonts/jersey-15-latin-400-normal.woff2', './js/keks.js', './js/ftool.js', './js/duo1.js', './js/duo2.js', './js/tinte.js', './js/koop.js', './js/duo4.js', './js/duo5.js', './js/duo6.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
-  './js/city/aufzug.js', './js/city/bauplan.js', './js/city/bewohner.js', './js/city/dag.js', './js/city/geld.js', './js/city/klang-worker.js', './js/city/klang.js', './js/city/kommando.js', './js/city/material.js', './js/city/musik.js', './js/city/netz-worker.js', './js/city/netz.js', './js/city/raster.js', './js/city/regie.js', './js/city/shader.js', './js/city/sicht.js', './js/city/sim.js', './js/city/speicher.js', './js/city/spiel.js', './js/city/stadt.css', './js/city/ton.js', './js/city/verkehr.js', './js/city/welt.js', './js/city/wetter.js',
+  './js/city/aufzug.js', './js/city/ausstattung.js', './js/city/figuren.js', './js/city/szene.js', './js/city/bauplan.js', './js/city/bewohner.js', './js/city/dag.js', './js/city/geld.js', './js/city/klang-worker.js', './js/city/klang.js', './js/city/kommando.js', './js/city/material.js', './js/city/musik.js', './js/city/netz-worker.js', './js/city/netz.js', './js/city/planer.js', './js/city/planung.js', './js/city/raster.js', './js/city/regie.js', './js/city/shader.js', './js/city/sicht.js', './js/city/sim.js', './js/city/speicher.js', './js/city/spiel.js', './js/city/stadt.css', './js/city/ton.js', './js/city/verkehr.js', './js/city/welt.js', './js/city/wetter.js', './js/city/zusatzbau.js',
   './js/homework.js',
   './js/pdfio.js',
   './js/mathfn.js',
