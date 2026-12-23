@@ -276,96 +276,11 @@ export function createLife(X) {
     drawBubs(dt);
   }
   let nachtT = 0;
-  const cheer = () => { for (const p of CITY.peds) if (!p.hid && p.act !== 'sit' && !CITY.net.road(p.x, p.z)) { p.pre = null; react(p, 'cheer', 4 + Math.random() * 2, { x: p.x, z: p.z + 1 }); } };
-  return { rede, redeSim, texte: () => GT, heim, react, cheer, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; for (const g of reden) redeEnde(g); reden = []; } };
+  return { rede, redeSim, texte: () => GT, heim, react, spawn, sim, alarm, say, clear: () => { bubs.forEach((b) => b.el.remove()); bubs = []; for (const g of reden) redeEnde(g); reden = []; } };
 }
 
-// ---------- Ämter: Bauamt (Genehmigung je Mine) und Finanzamt (Steuern auf Verkäufe) ----------
-// Alles läuft über Spielzeit (S.st.play): Wer nicht spielt, verpasst keine Frist. Nichts sperrt das Spiel, Beträge sind gedeckelt.
-export const AMT0 = () => ({ ok: {}, m: -1, b0: 0, next: 0, finAt: 0, rev: 0, bau: null, fin: null, last: null, paid: 0, permits: 0 });
-export const PERMIT = 1.05;
-const RATE = 0.08, DUE = 600, CAP = 0.2;
+// ---------- Figuren der Ämter für die Story ----------
 export const AMT_WHO = {
   bau: { n: 'Frau Klöppel', sub: 'Bauamt · Abteilung Löcher', face: { skin: '#e0ac85', hair: '#6b4426', shirt: '#ff7a1a', bg: '#4a3410', helm: 1 } },
   fin: { n: 'Herr Pfennig', sub: 'Finanzamt · Zimmer 3', face: { skin: '#f2d0b1', hair: '#9aa0a8', shirt: '#46546e', bg: '#1c2740', glasses: 1, suit: 1 } },
 };
-const RIGHT = [['Bomben', 'Bomben für die Arbeit? Das zählt.'], ['Einen Schutzhelm', 'Sicherheit zuerst. Das zählt.'], ['Bohrer-Öl', 'Ein gut geölter Bohrer. Das zählt.'], ['Einen neuen Rucksack', 'Für das Erz? Das zählt.']];
-const WRONG = [['40 Pizzen', 'Vierzig? Netter Versuch.'], ['Einen goldenen Sessel', 'Zum Sprengen im Sitzen? Nein.'], ['Eine Hüpfburg', 'Nein. Aber schicken Sie mir ein Foto.'], ['Urlaub am Meer', 'Dort gibt es kein Erz. Nein.'], ['Ein Pony', 'Wie heißt es? Egal. Nein.'], ['Joel, den Zwerg', 'Zwerge kann man nicht absetzen. Er war beleidigt, als ich fragte.']];
-
-// Y: { S, MINES, fmtN, pend(id), busy(), arrive(who, cb), notify(title, sub, who), toast, save, money(), gift() }
-export function createAmt(Y) {
-  const { S, MINES, fmtN } = Y, A = () => S.amt, play = () => S.st.play || 0;
-  const feeOf = (m) => Math.max(120, Math.round(MINES[m].cost * 0.03));
-  const cap = (v, f = CAP) => Math.max(0, Math.min(Math.round(v), Math.floor(S.money * f)));
-  const drop = (k) => { S.story.q = S.story.q.filter((q) => !q.startsWith(k)); };
-  const left = (c) => Math.max(1, Math.ceil((c.due - play()) / 60));
-  function take(v) { v = Math.min(v, S.money); S.money -= v; A().paid += v; Y.money(); return v; }
-  function permit(m) { A().ok[m] = 1; A().permits++; A().bau = null; }
-
-  function tick() {
-    const a = A(), P = play();
-    if (a.m !== S.mine) { a.m = S.mine; a.b0 = S.st.bombs; }
-    if (!a.next) { a.next = P + 150; a.finAt = P + 420; }
-    // Fristen
-    if (a.bau && P > a.bau.due) { const v = take(cap(a.bau.fee * 1.5)); a.last = { v, m: a.bau.m }; permit(a.last.m); drop('bau'); Y.pend('bau_fine'); Y.save(); Y.arrive('bau', () => Y.notify('Post vom Bauamt', 'Die Frist ist abgelaufen', 'bau')); return; }
-    if (a.fin && P > a.fin.due) { const v = take(cap(a.fin.tax * 1.25)); a.last = { v }; a.fin = null; drop('fin'); Y.pend('fin_fine'); Y.save(); Y.arrive('fin', () => Y.notify('Mahnung vom Finanzamt', 'Die Frist ist abgelaufen', 'fin')); return; }
-    // Neuer Besuch
-    if (P < a.next || S.story.q.length || Y.busy()) return;
-    if (!a.bau && !a.ok[S.mine] && S.st.bombs - a.b0 >= 15) {
-      a.bau = { m: S.mine, fee: feeOf(S.mine), due: P + DUE * 1.5 }; a.next = P + 420; Y.pend('bau_ask'); Y.save();
-      Y.arrive('bau', () => Y.notify('Das Bauamt ist da!', 'Frau Klöppel hat Fragen zu deinem Loch.', 'bau'));
-    } else if (!a.fin && a.rev >= 1000 && P >= a.finAt && S.money >= 100) {
-      const full = Math.round(a.rev * RATE), tax = Math.max(10, cap(full));
-      a.fin = { rev: a.rev, tax, full, due: P + DUE * 1.5, abs: false }; a.rev = 0; a.next = P + 420; a.finAt = P + 1200; Y.pend('fin_ask'); Y.save();
-      Y.arrive('fin', () => Y.notify('Das Finanzamt ist da!', 'Herr Pfennig möchte über Steuern reden.', 'fin'));
-    }
-  }
-  const sold = (v) => { A().rev += v; };
-
-  // Bezahlen (aus dem Gespräch oder im Shop unter „Aufgaben“)
-  function pay(k) {
-    const a = A(), c = a[k]; if (!c) return null;
-    const v = k === 'bau' ? c.fee : c.tax; if (S.money < v) return k + '_arm';
-    take(v); drop(k);
-    if (k === 'bau') { a.last = { v, m: c.m }; permit(c.m); } else { a.last = { v, g: Y.gift() }; a.fin = null; S.st.tax = (S.st.tax || 0) + 1; }
-    S.st.permits = a.permits; Y.save(); return k + '_ok';
-  }
-  function scenes(id) {
-    const a = A(), k = id.slice(0, 3), s = (t, x) => Object.assign({ who: k, t }, x), n = (t) => s(t, { note: true });
-    const b = a.bau || { fee: 0, m: S.mine, due: 0 }, f = a.fin || { rev: 0, tax: 0, full: 0, due: 0 }, L = a.last || { v: 0, m: S.mine };
-    const payB = { ask: true, choices: [[`${fmtN(b.fee)} Münzen bezahlen`, 'pay'], ['„Ich bezahle später.“', 'later']] };
-    const payF = { ask: true, choices: [[`${fmtN(f.tax)} Münzen bezahlen`, 'pay'], ...(f.abs ? [] : [['„Kann ich etwas absetzen?“', 'abs']]), ['„Ich bezahle später.“', 'later']] };
-    switch (id) {
-      case 'bau_ask': return [s('Guten Tag! Klöppel, Bauamt. Uns wurde ein Loch gemeldet. Ein sehr großes Loch.'), s(`Haben Sie für die Mine „${MINES[b.m].n}“ überhaupt eine Baugenehmigung?`, { ask: true, choices: [['„Klar! Hier, bitte.“', 'bluff'], ['„Nein. Ich hätte gern eine.“', 'nein'], ['„Das ist kein Bau. Das ist ein Loch.“', 'loch']] })];
-      case 'bau_bluff': return [s('Das ist die Speisekarte vom Döner-Laden.'), s(`Formular 47-B kostet ${fmtN(b.fee)} Münzen. Damit dürfen Sie hier für immer graben. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
-      case 'bau_nein': return [s('Oh. Das sagt sonst nie jemand. Ich bin ganz gerührt.'), s(`Formular 47-B, ${fmtN(b.fee)} Münzen, gilt für immer. Und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
-      case 'bau_loch': return [s('Ein Loch ist ein Hochhaus nach unten. Paragraf 7, Absatz Tief.'), s(`Also: Formular 47-B für ${fmtN(b.fee)} Münzen. Gilt für immer, und genehmigtes Erz verkauft sich 5 % teurer.`, payB)];
-      case 'bau_ok': return [s('Stempel hier, Stempel da, Stempel auf der Hand … fertig! Weitersprengen.'), n(`Baugenehmigung für „${MINES[L.m].n}“ erhalten: Erz bringt hier ab jetzt 5 % mehr.`)];
-      case 'bau_later': return [s('Gut. Ich warte. Aber nicht ewig, um vier ist Feierabend.'), n(`Du hast noch ${left(b)} Minuten Spielzeit. Bezahlen kannst du im Shop unter „Aufgaben“.`)];
-      case 'bau_arm': return [s('Das reicht leider nicht. Verkaufen Sie erst mal etwas Erz.'), n(`Du hast noch ${left(b)} Minuten Spielzeit. Bezahlen kannst du im Shop unter „Aufgaben“.`)];
-      case 'bau_fine': return [s('Die Frist ist um. Ich habe das jetzt selbst ausgefüllt. In Ihrer Handschrift.'), n(`${fmtN(L.v)} Münzen Gebühr mit Zuschlag bezahlt. Dafür ist „${MINES[L.m].n}“ jetzt genehmigt: 5 % mehr für Erz.`)];
-      case 'fin_ask': return [s(`Pfennig, Finanzamt. Sie haben Erz für ${fmtN(f.rev)} Münzen verkauft. Fleißig, fleißig.`), s(f.tax < f.full ? `Eigentlich wären das ${fmtN(f.full)} Münzen Steuern. Aber Ihr Geldbeutel sieht traurig aus. Sagen wir ${fmtN(f.tax)}.` : `Davon hätte die Stadt gern 8 %. Das macht ${fmtN(f.tax)} Münzen.`, payF)];
-      case 'fin_abs': {
-        const w = WRONG.slice().sort(() => Math.random() - 0.5).slice(0, 2), r = pick(RIGHT), o = [r, ...w].sort(() => Math.random() - 0.5); f.pickR = r[0];
-        return [s('Ausgaben für die Arbeit senken die Steuer. Was haben Sie denn gekauft?', { ask: true, choices: o.map(([t]) => [`„${t}.“`, 'x' + t]) })];
-      }
-      case 'fin_gut': return [s(((RIGHT.find((r) => r[0] === f.said) || RIGHT[0])[1])), s(`Dann sind es nur noch ${fmtN(f.tax)} Münzen.`, payF)];
-      case 'fin_nein': return [s(((WRONG.find((r) => r[0] === f.said) || WRONG[0])[1])), s(`Es bleibt bei ${fmtN(f.tax)} Münzen.`, payF)];
-      case 'fin_ok': return [s('Pünktlich bezahlt! Das muss ich meiner Mutter erzählen.'), n(`${fmtN(L.v)} Münzen Steuern bezahlt. Als Dank gibt es: ${L.g || 'einen Händedruck'}.`)];
-      case 'fin_later': return [s('Wie Sie meinen. Ich zähle solange Ihre Fenster.'), n(`Du hast noch ${left(f)} Minuten Spielzeit. Danach kommt ein Zuschlag dazu.`)];
-      case 'fin_arm': return [s('Das reicht nicht ganz. Ich komme wieder. Ich komme immer wieder.'), n(`Du hast noch ${left(f)} Minuten Spielzeit. Bezahlen kannst du im Shop unter „Aufgaben“.`)];
-      case 'fin_fine': return [s('Zu spät! Ich habe mir das Geld samt Zuschlag schon geholt.'), n(`${fmtN(L.v)} Münzen wurden abgezogen. Wer pünktlich zahlt, bekommt stattdessen ein Power-up.`)];
-      default: return [];
-    }
-  }
-  function answer(id, x) {
-    const k = id.slice(0, 3), c = A()[k]; if (!c) return null;
-    if (x === 'pay') return pay(k); if (x === 'later') return k + '_later';
-    if (k === 'bau') return 'bau_' + x;
-    if (x === 'abs') return 'fin_abs';
-    if (x[0] === 'x' && !c.abs) { c.abs = true; c.said = x.slice(1); const ok = c.said === c.pickR; if (ok) c.tax = Math.max(5, Math.round(c.tax * 0.6)); Y.save(); return ok ? 'fin_gut' : 'fin_nein'; }
-    return null;
-  }
-  const last = (id) => /_(ok|later|arm|fine)$/.test(id);
-  return { tick, sold, pay, scenes, answer, last, left };
-}
