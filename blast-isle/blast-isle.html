@@ -86,7 +86,7 @@ BOMBS[9]={n:'Komet',cap:1,pow:[810,864,918,972,1035,1098],cd:3/Math.pow(.9,5),co
 const ISLES=[{n:'Weihnachten',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const MININ=[8,10,12];   // Blöcke je Teilbombe der Streubombe (wächst mit „Explosionsgröße“ mit)
-const UPS=[{k:'pow',n:'Explosionsgröße',max:5},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'num',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:2,only:4},{k:'hops',n:'Mehr Sprünge',max:2,only:6},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:2,only:7},{k:'gifts',n:'Mehr Geschenke',max:2,only:8},{k:'rak',n:'Mehr Raketen',max:2,only:10},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
+const UPS=[{k:'pow',n:'Explosionsgröße',max:5},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'num',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:2,only:4},{k:'hops',n:'Mehr Sprünge',max:2,only:6},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:2,only:7},{k:'gifts',n:'Mehr Geschenke',max:2,only:8},{k:'rak',n:'Mehr Raketen',max:2,only:10},{k:'funk',n:'Mehr Funkenregen',max:2,only:10},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
 // Erfolge: 5 Aufgaben je Bombe, alle geschafft = goldener Skin. k = Zähler in S.st[Bombe]; 'best' = meiste Blöcke mit einem Wurf
 const AWARDS=[];
 {
@@ -162,7 +162,7 @@ let S,real=null;
   }catch(e){}
   S=clean(d);
 }
-const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks','num','rak'])u[k]=u[k]||0;return u};
+const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks','num','rak','funk'])u[k]=u[k]||0;return u};
 let saveOk=true;
 const save=()=>{try{S.t=Date.now();localStorage.setItem('blastisle',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note('Speichern geht hier nicht. Privater Modus?',6)}return false}};
 const GIFTM=[1,.44,.3],CHUNKF=.1,power=i=>BOMBS[i].pow[U(i).pow]*(i==8?GIFTM[U(8).gifts]:1),   // GIFTM: Stärke je Geschenk bei 1, 3 und 5 Geschenken; CHUNKF: ein Komet-Brocken
@@ -667,8 +667,9 @@ function workStep(dt){
         const b=spark(q.x-dir.x*.8,q.y-dir.y*.8-.3,q.z-dir.z*.8,w.gold?(Math.random()<.5?0xffffff:0xffe566):(Math.random()<.5?0xffd21f:0xff7a00),.3,1.5,.35,true);
         if(r.up<1)continue;
         r.gone=true;scene.remove(r.o);burst(q,r.c,w.gold);sfx('crack');
-        for(let i=0;i<FPARTS;i++){
-          const a=i/FPARTS*6.283+Math.random()*.5,v=1.5+Math.random()*4,c=w.gold?(i%2?0xffc61a:0xffffff):r.c,o=cube(.48,c,true);o.position.copy(q);
+        const m=FPARTS-4+2*U(10).funk;   // Funkenregen: 8, 10 oder 12 Funken je Rakete, jeder gleich stark
+        for(let i=0;i<m;i++){
+          const a=i/m*6.283+Math.random()*.5,v=1.5+Math.random()*4,c=w.gold?(i%2?0xffc61a:0xffffff):r.c,o=cube(.48,c,true);o.position.copy(q);
           w.parts.push({o,c,v:new THREE.Vector3(Math.cos(a)*v,2+Math.random()*4,Math.sin(a)*v),rest:false,n:RAKN[w.rockets.length-1]*(1+.06*U(10).pow)/FPARTS});
         }
       }
