@@ -29,3 +29,4 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Danach:** `GIFTR` 3,5; Geschenke liegen 0,25 s (`fuseStep`); Feuerwerkskiste 2×2 Blöcke, Raketen kleiner; ohne „Mehr Raketen“ explodiert die Rakete direkt über der Kiste.
 - **Danach:** Feuerwerkskiste 1×1, Raketen Maßstab .55; altes Geschenk-Design; Komet −10 %, Säure etwa +10 %.
 - **Ladezeit voll aufgerüstet:** Weihnacht 2 s, Feuerwerk 3 s, Komet 3 s (`cd` = Ziel / 0,9^5).
+- **Funkenregen (`funk`, 0–2):** 8/10/12 fallende Funken je Rakete bei gleicher Stärke je Funke; voll aufgerüstet wie zuvor.
