@@ -276,3 +276,10 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 - **Flucht**: Passanten tragen `p.flieht` (andere Systeme müssen das wie `p.fest` überspringen). U-Bahn (System aus 707): unten (`P.u`) und im Wagen (`P.zug`) sieht dich niemand, in der fahrenden Bahn sinkt die Stufe nicht.
 - **Danach**: höchstens zwei Bautrupps, je Schaden einer. Briefkästen: Finanzamt (Selbstanzeige: eine Stufe weniger), Bauamt (Schaden melden), Post, Klinik.
 - Testzugang: `__eb.fahndung.test`.
+
+## 7.2 Bauamt mit drei Etagen
+- Modell: `amt_huelle()` in `tools/city_voxel.py` baut Hülle, Decken, Treppenhaus, Schacht, Vorderwand (`_f`) und Dach (`_d`). `bauamt()` richtet ein. Das Finanzamt kann dieselbe Hülle nehmen. Böden bei 0,25 / 3,25 / 6,25.
+- `ROOMK.b_bau`: `gl` = weitere Scheiben [x0, x1, y, Höhe], `etagen`, `namen`, `lift` = Mitte des Schachts, `sitze` [x, y, z, Vierteldrehung], `tafeln` [x, y, z, Aufschrift, Titel, Absätze].
+- Aufzug: `lifteSim` in `erzspieler.js`, Zustand über `spieler.lift(k)`. Türen gehen nur auf der Etage auf, auf der die Kabine steht.
+- Mitarbeiter: Tabelle `AMT` in `erzbetrieb.js`.
+- `CITY.innen` hat für Häuser mit `etagen` ein fünftes Feld (hoch). Lichtkarte: Alpha 170 = ein Stockwerk, 255 = bis 9,3 Blöcke Höhe. Ohne das liegt oben Schnee.

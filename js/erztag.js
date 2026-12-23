@@ -76,7 +76,7 @@ precision mediump float; in vec2 vQ; in vec3 vC; flat in float vK; out vec4 o;
 void main(){ float k; if(vK>1.5){ float r=length(vQ); k=smoothstep(1.,.72,r)*(.75+.25*r); } else if(vK<.5){ float r=max(0.,1.-length(vQ)); k=r*r; } else { float x=1.-vQ.x*vQ.x; k=x*x*(1.-vQ.y)*(1.-vQ.y)*smoothstep(0.,.06,vQ.y); } o=vec4(vC*k,0.); }`;
 
 // Lichtkarte von oben: Laternen und Schaufenster einmal eingerechnet, dann kostet Laternenlicht nur einen Texturzugriff je Pixel
-export function lightMap(size, x0, z0, span, spots, innen = []) {   // innen = Rechtecke mit Raumlicht, stehen im Alpha-Wert
+export function lightMap(size, x0, z0, span, spots, innen = []) {   // innen = Rechtecke mit Raumlicht, stehen im Alpha-Wert (170 = ein Stockwerk, 255 = Amt mit drei Etagen)
   const F = new Float32Array(size * size * 3), k = size / span;
   for (const s of spots) {
     const cx = (s.x - x0) * k, cz = (s.z - z0) * k, r = s.r * k;
@@ -86,6 +86,6 @@ export function lightMap(size, x0, z0, span, spots, innen = []) {   // innen = R
     }
   }
   const U = new Uint8Array(size * size * 4); for (let i = 0; i < size * size; i++) { for (let c = 0; c < 3; c++) U[i * 4 + c] = Math.min(255, F[i * 3 + c] * 127.5); U[i * 4 + 3] = 0; }
-  for (const [a, b, c, d] of innen) for (let j = Math.max(0, Math.round((b - z0) * k)); j < Math.min(size, Math.round((d - z0) * k)); j++) for (let i = Math.max(0, Math.round((a - x0) * k)); i < Math.min(size, Math.round((c - x0) * k)); i++) U[(j * size + i) * 4 + 3] = 255;
+  for (const [a, b, c, d, hoch] of innen) for (let j = Math.max(0, Math.round((b - z0) * k)); j < Math.min(size, Math.round((d - z0) * k)); j++) for (let i = Math.max(0, Math.round((a - x0) * k)); i < Math.min(size, Math.round((c - x0) * k)); i++) U[(j * size + i) * 4 + 3] = hoch ? 255 : 170;
   return U;
 }

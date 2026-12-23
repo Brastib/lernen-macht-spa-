@@ -192,6 +192,11 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'bauamt-720', ver: '7.2', title: 'DAS BAUAMT IST OFFEN', sub: 'Drei Etagen mit Treppenhaus und Aufzug', hero: { ic: 'layers', tag: 'Neu', d: 'Lauf ins Bauamt hinein: unten Empfang und Wartebereich, darüber Büros und Zeichensaal, ganz oben Besprechung, Amtsleitung und Modellarchiv.' },
+    items: [
+      { ic: 'ok', n: 'Treppe und Aufzug', d: 'Beides liegt hinten rechts. Den Aufzug rufst du mit E, innen wählst du die Etage.' },
+      { ic: 'pick', n: 'Hier wird gearbeitet', d: 'Im Amt sitzen Leute an ihren Plätzen, zeichnen Pläne, holen Akten und halten Besprechungen. Am Empfang wirst du begrüßt.' },
+      { ic: 'find', n: 'Hinsetzen und ansehen', d: 'Freie Stühle kannst du benutzen, Infotafel, Stadtmodell und Neubauplan ansehen.' }], foot: 'Als Nächstes kommen das Finanzamt und die Klinik.' },
   { id: 'fahndung-710', ver: '7.1', title: 'FAHNDUNG IN ERZSTADT', sub: 'Rohbomben, Militär, Flucht und Reparatur', hero: { ic: 'cam', tag: 'Neu', d: 'Nur beim Herumlaufen: Mit B oder dem roten Knopf wirfst du Rohbomben. Die Stadt reagiert – und repariert sich danach wieder.' },
     items: [
       { ic: 'pick', n: 'Rohbomben', d: 'Fenster gehen zu Bruch, Fassaden werden rußig, Bänke und Schilder kippen um. Kein Krater, kein Haus stürzt ein.' },
@@ -208,7 +213,7 @@ const UPDATES = [
       { ic: 'ok', n: 'Läden zum Hineingehen', d: 'Erzhandel, Post, Café, Burger-Laden, Döner-Laden, Apotheke und ein Wohnhaus sind offen. Die Türen gehen von allein auf.' },
       { ic: 'pick', n: 'Autos fahren', d: 'Steig in geparkte Autos ein oder hol dir mit T ein eigenes, zum Beispiel den Sportwagen. An der Ampel kannst du bei anderen mitfahren.' },
       { ic: 'layers', n: 'Bus fahren', d: 'Steig durch die offene Tür ein, lauf während der Fahrt herum oder setz dich hin. An der nächsten Haltestelle geht es wieder hinaus.' },
-      { ic: 'wrench', n: 'Eigene Tasten', d: 'Esc öffnet das Menü. Dort kannst du jede Taste ändern. Am Handy gibt es links einen Stick und rechts Knöpfe.' }], foot: 'Finanzamt, Bauamt und Klinik von innen, U-Bahn, Hubschrauber und Kran sind noch nicht dabei. Sie kommen als Nächstes.' },
+      { ic: 'wrench', n: 'Eigene Tasten', d: 'Esc öffnet das Menü. Dort kannst du jede Taste ändern. Am Handy gibt es links einen Stick und rechts Knöpfe.' }], foot: 'Finanzamt und Klinik von innen, U-Bahn, Hubschrauber und Kran sind noch nicht dabei.' },
   { id: 'schnee-621', ver: '6.21', title: 'SCHNEE UND SCHATTEN', sub: 'Viele Fehler behoben, Schneemänner und glatte Wege', hero: { ic: 'gem', tag: 'Neu', d: 'Kinder rollen Schneekugeln, stapeln sie und setzen dem Schneemann den Hut auf. Auf glatten Wegen kann jemand ausrutschen. Wo Salz liegt, passiert das fast nie.' },
     items: [
       { ic: 'ok', n: 'Echte Schatten', d: 'Leute, Tiere und Autos werfen jetzt Schatten, die sich richtig über Bordsteine, Stufen und Mauern legen. Die schwarzen Platten unter den Autos sind weg.' },
@@ -3460,7 +3465,7 @@ ${GLSL_SH}
 ${GLSL_WINTER}
 uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform float uGla; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
- vec3 c=mix(vC,vC*uTint,.35); vec3 n0=normalize(vN); float sn=uX<-.5||uGla>0.?0.:(uSnA>.5?schneeAuto(vP,n0):schnee(vW,n0,uLr))*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+3.4) sn*=1.-step(.5,texture(uLm,(vW.xz-uLr.xy)*uLr.z).a); vec2 tr=uX<-.5||uGla>0.||uSnA>.5?vec2(0.):tritt(vW,uLr)*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+.16&&vW.y>uLr.w-.2) n0=normalize(mix(n0,vec3(0.,1.,0.),sn*(vW.y<uLr.w+.06?1.:.72)));   // Bordstein, Rillen und Markierungen verschwinden unter der Schneedecke, statt als Kanten durchzuscheinen
+ vec3 c=mix(vC,vC*uTint,.35); vec3 n0=normalize(vN); float sn=uX<-.5||uGla>0.?0.:(uSnA>.5?schneeAuto(vP,n0):schnee(vW,n0,uLr))*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+9.3){ float ia=texture(uLm,(vW.xz-uLr.xy)*uLr.z).a; sn*=1.-step(vW.y<uLr.w+3.4?.4:.85,ia); } vec2 tr=uX<-.5||uGla>0.||uSnA>.5?vec2(0.):tritt(vW,uLr)*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+.16&&vW.y>uLr.w-.2) n0=normalize(mix(n0,vec3(0.,1.,0.),sn*(vW.y<uLr.w+.06?1.:.72)));   // Bordstein, Rillen und Markierungen verschwinden unter der Schneedecke, statt als Kanten durchzuscheinen
  if(sn>0.) c=mix(c,vec3(.86,.9,.97)*(.96+.06*H(floor((uSnA>.5?vP:vW)*8.)))*(.78+.26*mix(.45,max(dot(n0,uSun),0.),uSt))*(1.-tr.x*vec3(.27,.23,.16)),sn);
  if(sn<.5&&tr.x+tr.y>0.) c*=1.-.1*tr.x; if(tr.y>0.) c=mix(c*.86,vec3(.93,.95,.98),step(.86,H(floor(vW*20.)))*.75*tr.y*(1.-sn));   // nasser Boden mit Salzkörnern
  if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } if(uUnt>.5){ vec3 q=floor(vP*4.+.01); c*=1.+(floor(H(q)*4.)/3.-.5)*.05*(1.-vE); float dU=distance(vW,uEye);   // unter der Erde: Fliesen mit Fugen, Lichtinseln der Lampen, weiche Schatten an Kanten
@@ -3468,7 +3473,7 @@ void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec
    if(n0.y>.6){ vec2 l=vec2(cos(vW.x*.785),cos(vW.z*.785)); c*=1.+.05*l.x*l.y; vec3 V=normalize(uEye-vW); float sp=pow(1.-max(V.y,0.),3.); c+=vec3(1.,.95,.85)*sp*.1*(.6+.4*sin(vW.x*1.57)*sin(vW.z*1.57)); } }
   vec3 L=vec3(1.1,1.05,.97)*(.9+.13*n0.y+.05*abs(n0.x)); float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(mix(c*L,vC,vE),vec3(.05,.065,.1),f*f*.8),1.); return; }
  float nd=dot(n0,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+n0*.06):0.;
- vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(.5,lm.a)*step(vW.y,uLr.w+3.4); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
+ vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(vW.y<uLr.w+3.4?.4:.85,lm.a)*step(vW.y,uLr.w+9.3); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
  c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
  if(sn>.5) c+=vec3(.9,.95,1.)*step(.988,H(floor(vW*14.)+floor(uEye*.6)))*(.12+.45*sh*uSt)*uLC;   // Schnee glitzert
  c+=vC*feuerlicht(vW,n0)*(1.-vE);
@@ -3549,9 +3554,12 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   const hsh = (n) => { const x = Math.sin(n * 127.1 + S.mine * 311.7) * 43758.5453; return x - Math.floor(x); };
   // Statische Stadt für die aktuelle Mine bauen (Boden, Straßen, Gebäude, Stadtmöbel)
-  const EINB = { f_h09: 1, f_h10: 1, f_h13: 1, b_hosp: 1, b_bau: 1, b_fin: 1 };   // Häuser mit eingerichtetem Schaufenster oder Büro hinter Glas
+  const EINB = { f_h09: 1, f_h10: 1, f_h13: 1, b_hosp: 1, b_fin: 1 };   // Häuser mit eingerichtetem Schaufenster oder Büro hinter Glas
   const ROOMK = { shop: { n: 'Erzhandel', dx: -4, dw: 1.75, t: 'tuer_shop', w: [-2, 5.5] }, b_post: { n: 'Post', dx: -3.5, dw: 1.75, t: 'tuer_post', w: [-1.5, 5.25] }, b_wohn: { n: 'Wohnhaus', dx: -3, dw: 1.5, t: 'tuer_wohn', w: [-0.75, 3.75] },
-    b_burger: { n: 'Burger-Laden', dx: -3.5, dw: 1.75, t: 'tuer_burger', w: [-1.5, 4.5] }, b_fries: { n: 'Döner-Laden', dx: -3.5, dw: 1.75, t: 'tuer_fries', w: [-1.5, 4.5] }, b_drug: { n: 'Apotheke', dx: -3.5, dw: 1.75, t: 'tuer_drug', w: [-1.5, 4.5] }, b_cafe: { n: 'Café', dx: 3.75, dw: 1.5, t: 'tuer_cafe', w: [-4.75, 2.25] } };
+    b_burger: { n: 'Burger-Laden', dx: -3.5, dw: 1.75, t: 'tuer_burger', w: [-1.5, 4.5] }, b_fries: { n: 'Döner-Laden', dx: -3.5, dw: 1.75, t: 'tuer_fries', w: [-1.5, 4.5] }, b_drug: { n: 'Apotheke', dx: -3.5, dw: 1.75, t: 'tuer_drug', w: [-1.5, 4.5] }, b_cafe: { n: 'Café', dx: 3.75, dw: 1.5, t: 'tuer_cafe', w: [-4.75, 2.25] },
+    b_bau: { n: 'Bauamt', dx: 0, dw: 1.75, t: 'tuer_bau', w: [-6, -3], gl: [[3.25, 6, 0.75, 2], ...[4, 7].flatMap((y) => [-5, -2.5, 0, 2.5, 5].map((x) => [x - 0.625, x + 0.625, y, 1.5]))], etagen: [0.25, 3.25, 6.25], namen: ['Erdgeschoss: Empfang', '1. Etage: Büros und Zeichensaal', '2. Etage: Besprechung und Amtsleitung'], lift: [2.5, -7.875],
+      sitze: [...[-7, -6, -5, -4, -3].map((z) => [-5.75, 0.25, z, 1]), ...[-4.75, -2.4].map((x) => [x, 3.25, -6.35, 2]), [3, 3.25, -2.15, 2], [5.1, 3.25, -2.15, 2], [-4.4, 6.25, -2.5, 0], ...[-4.75, -3.75, -2.75].flatMap((x) => [[x, 6.25, -7.7, 0], [x, 6.25, -6.05, 2]])],
+      tafeln: [[-2.45, 0.25, -1.7, 'Infotafel lesen', 'Bauamt Erzstadt', ['Erdgeschoss: Empfang und Wartebereich', '1. Etage: Büros und Zeichensaal', '2. Etage: Besprechung, Amtsleitung und Modellarchiv', 'Mit der Treppe oder dem Aufzug hinten rechts kommst du nach oben.']], [4.5, 0.25, -1.35, 'Stadtmodell ansehen', 'Stadtmodell', ['So soll Erzstadt einmal aussehen. Die Mine fehlt auf dem Modell. Angeblich aus Platzgründen.']], [-3.75, 6.25, -5.6, 'Plan ansehen', 'Neubau am Minenrand', ['Stand der Planung: genehmigt.', 'Bedenken der Statik: Der Bauplatz ist seit gestern drei Meter tiefer.']]] } };
   const SHOPL = { shop: [1, 0.8, 0.45], b_cafe: [1, 0.78, 0.45], b_burger: [1, 0.62, 0.34], b_fries: [1, 0.66, 0.34], b_drug: [0.45, 1, 0.66], b_hosp: [0.75, 0.9, 1] };
   function cityBuild() {
     if (!CITY.ok) return;
@@ -3614,8 +3622,8 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         const al = dst[v * 16 + 15]; if (al > 9 && al < 250) dst[v * 16 + 15] = 10 + (al - 10 + winN) % 240; else if (al === 252) { const c = PUTZ[putzI]; for (let q = 0; q < 3; q++) dst[v * 16 + 12 + q] = Math.round(dst[v * 16 + 12 + q] * c[q]); dst[v * 16 + 15] = 255; } else if (al === 254 && lampA) dst[v * 16 + 15] = lampA;   // jedes Haus hat andere erleuchtete Fenster
       }
       if (ROOMK[k]) { const T = CITY.rooms[k] = { k, x, y, z, yaw, dx: ROOMK[k].dx, b: CITY.idx[k + '_d'].b }; void T; for (const e of ['_d', '_f']) if (CITY.idx[k + e]) place(k + e, x, y, z, yaw); CITY.spots.push({ x: x - 1 * Math.cos(yaw) - 4.5 * Math.sin(yaw), z: z + 1 * Math.sin(yaw) - 4.5 * Math.cos(yaw), r: 9, i: 0.7, c: [1, 0.82, 0.56] }); }
-      if (/^(shop|b_post|b_wohn|b_burger|b_fries|b_drug|b_cafe)_[df]$/.test(k)) { shade.push([dst, ft]); nsh += n; if (k !== 'b_cafe_f') CITY.foot.pop(); nv += n; return; }
-      if (ROOMK[k] || EINB[k]) { const b = CITY.idx[k].b, T = ROOMK[k] ? -b[2] - 0.3 : 3.7, q = ROOMK[k] ? 0.45 : 0.7, c0 = Math.cos(yaw), s0 = Math.sin(yaw), p = [[b[0] + q, -T], [b[3] - q, -0.35]].map(([a, e]) => [a * c0 + e * s0 + x, -a * s0 + e * c0 + z]); CITY.innen.push([Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1])]); if (EINB[k]) CITY.einb.push({ x, z, yaw, k }); }
+      if (/^(shop|b_post|b_wohn|b_burger|b_fries|b_drug|b_cafe|b_bau)_[df]$/.test(k)) { shade.push([dst, ft]); nsh += n; if (k !== 'b_cafe_f') CITY.foot.pop(); nv += n; return; }
+      if (ROOMK[k] || EINB[k]) { const b = CITY.idx[k].b, T = ROOMK[k] ? -b[2] - 0.3 : 3.7, q = ROOMK[k] ? (ROOMK[k].etagen ? 0.2 : 0.45) : 0.7, c0 = Math.cos(yaw), s0 = Math.sin(yaw), p = [[b[0] + q, -T], [b[3] - q, ROOMK[k] && ROOMK[k].etagen ? -0.2 : -0.35]].map(([a, e]) => [a * c0 + e * s0 + x, -a * s0 + e * c0 + z]); CITY.innen.push([Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1]), !!(ROOMK[k] && ROOMK[k].etagen)]); if (EINB[k]) CITY.einb.push({ x, z, yaw, k }); }
       if (k === 'bin') CITY.bins.push({ x, z });
       if (ft.x1 > -56 && ft.x0 < W + 56 && ft.z1 > -56 && ft.z0 < D + 56) { cast.push([dst, ft]); ns += n; } else out.push([dst, ft]); nv += n;
     };
@@ -4342,7 +4350,7 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
     gl.useProgram(PMg.p); gl.bindVertexArray(CITY.vao); gl.uniform1f(u.uGla, 1); gl.uniform1f(u.uSpec, 0.8); gl.uniform1f(u.uPx, 0); gl.uniform1f(u.uX, 0); gl.uniform3fv(u.uRimC, [0.75, 0.88, 1]); gl.uniform3fv(u.uT, wT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
     for (const c of [...CITY.cars, ...CITY.jagd, ...CITY.eigen, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
     const sch = (o, y, a, b, z) => cityPart('glas', m4.mul(m4.mul(m4.tr(o.x, y, o.z), m4.ry(o.yaw)), m4.mul(m4.tr((a + b) / 2, 0.75, z), m4.sc(b - a, 2.1, 0.4))));
-    for (const k in CITY.rooms) { const o = CITY.rooms[k]; if (d(o, 60) && seen(o.x, CITY.G + 2, o.z, 7)) sch(o, o.y, ROOMK[k].w[0], ROOMK[k].w[1], -0.16); } for (const b of CITY.einb) if (FENSTER[b.k] && d(b, 60) && seen(b.x, CITY.G + 2, b.z, 7)) sch(b, CITY.G, ...FENSTER[b.k], -0.2);
+    for (const k in CITY.rooms) { const o = CITY.rooms[k]; if (d(o, 60) && seen(o.x, CITY.G + 2, o.z, 7)) sch(o, o.y, ROOMK[k].w[0], ROOMK[k].w[1], -0.16); if (ROOMK[k].gl && d(o, 60)) for (const [a, b, y, hh] of ROOMK[k].gl) cityPart('glas', m4.mul(m4.mul(m4.tr(o.x, o.y, o.z), m4.ry(o.yaw)), m4.mul(m4.tr((a + b) / 2, y, -0.16), m4.sc(b - a, hh, 0.4)))); } for (const b of CITY.einb) if (FENSTER[b.k] && d(b, 60) && seen(b.x, CITY.G + 2, b.z, 7)) sch(b, CITY.G, ...FENSTER[b.k], -0.2);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
   }
   function glowDraw(fogR) {
@@ -4421,6 +4429,7 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
     for (const k in CITY.rooms) {   // Häuser mit Innenraum: Dach und Vorderwand verschwinden beim Hineinschauen, die Tür schwingt auf
       const r = CITY.rooms[k], M = m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), e = ROOMK[k]; if (!seen(r.x, CITY.G + 3, r.z, 14)) continue;
       gl.uniform1f(PMg.u.uSnK, 1); cityPart(k + '_d', M); gl.uniform1f(PMg.u.uSnK, 0); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
+      if (e.lift && Math.hypot(r.x - cam.eye[0], r.z - cam.eye[2]) < 40) { const L = spieler.lift(k); cityPart('aufz_kab', m4.mul(M, m4.tr(e.lift[0], L.y, e.lift[1]))); for (const y of e.etagen) { const o = Math.abs(L.y - y) < 0.05 ? L.auf : 0, q = 1 - o * 0.9; cityPart('aufz_tuer', m4.mul(M, m4.mul(m4.tr(e.lift[0] - 0.5, y, e.lift[1] + 0.82), m4.sc(q * 1.1, 1, 1)))); cityPart('aufz_tuer', m4.mul(M, m4.mul(m4.tr(e.lift[0] + 0.625, y, e.lift[1] + 0.82), m4.mul(m4.ry(Math.PI), m4.sc(q * 1.0, 1, 1))))); } }
     }
     if (bahn.bereit()) bahn.zuege({ cityPart }, false);
     { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (winter.menge() < 0.3 && Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
