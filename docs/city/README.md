@@ -6,7 +6,9 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | Datei | Aufgabe |
 |---|---|
 | `spiel.js`, `stadt.css` | Oberfläche, Fingergesten, Hauptschleife, Aufruf `city(fx, player)` |
-| `sicht.js` | Grafik: Voxel, Schatten, Licht, Regen, Nacht, Leute, Fahrzeuge, Blick ins Haus |
+| `sicht.js` | Grafik-Ablauf: Schatten, Szene in HDR-Puffer, Leuchten, fertiges Bild; Leute, Fahrzeuge, Gras, Fahnen, Blick ins Haus |
+| `shader.js` | alle Shader (Muster je Material, Fensterräume, Pfützen, Schnee, Wasser, Himmel, Niederschlag, Nachbearbeitung) |
+| `wetter.js` | Farben von Sonne, Mond und Himmel, Wind, Blitze, Regenbogen, Jahreszeiten fürs Bild |
 | `welt.js` | Chunks 32³, Nachladen, zwei Detailstufen, Strahl zum Antippen, Trümmer |
 | `netz.js`, `netz-worker.js` | Flächen zusammenfassen (Greedy Meshing) im Hintergrund |
 | `dag.js` | Verdichtung ruhender Chunks (SVO-DAG), Lauflängen für Spielstände |
@@ -15,7 +17,11 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | `sim.js` | Spielkern: Bau, Material, Lieferkette, Immobilien, Kredit, Feuer, Wetter, Zeit |
 | `bewohner.js`, `verkehr.js`, `aufzug.js` | Leute, Fahrzeuge, Aufzüge |
 | `geld.js`, `kommando.js`, `speicher.js` | ganze Cent, geprüfte Befehle, Spielstände mit Sicherungskopie |
-| `ton.js` | alle Geräusche und Musik live berechnet |
+| `klang.js` | Klang-Werkstatt: berechnet jedes Geräusch als fertige Aufnahme, in mehreren Fassungen |
+| `musik.js` | eigene Musikstücke als Noten, Instrumente, Aufbau in Teilen von 8 Takten |
+| `klang-worker.js` | rechnet Geräusche und Musik im Hintergrund |
+| `ton.js` | Mischpult: Busse, 32 Stimmen, Raumklang, Schleifen, Überblendung |
+| `regie.js` | entscheidet, was wann klingt (Verkehr, Wetter, Leute, Baustellen, Musiklage) |
 
 ## Regeln
 - `sim.js` und alles darunter kennt keine Grafik und läuft auch in Node. Alles Gespeicherte liegt in `Stadt.S`.
@@ -24,7 +30,24 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - Neue Datei: in `sw.js` eintragen. Spielstand-Format ändern: `VERSION` in `sim.js` hoch, `migriere` ergänzen.
 - Neues Gebäude: Eintrag in `ARTEN` und Form in `bauplan.js`, Karte in `KAT` (`spiel.js`).
 
+## Licht, Wetter, Wind
+- `S.wx`: `regen`, `schnee`, `nebel`, `wind`, `wolken`, `nass`, `decke` (liegender Schnee), alle 0 bis 1 und immer weich. `Stadt.jahr` 0 bis 4 (Frühling, Sommer, Herbst, Winter), je `JAHRTAGE` Spieltage. Schnee fällt nur im Winter.
+- Jeder sichtbare Blitz meldet `Z.melde('blitz', { x, z })`.
+- Materialien haben eine Art (`material.js`, Kopfzeile). Die Art bestimmt Muster und Verhalten im Shader. Neue Materialien nur hinten anhängen.
+- Laternen rechnet der Shader aus dem Straßenraster (`laterne`). Wer die Masten in `fest_` verschiebt, muss die vier Punkte dort anpassen.
+- Mischpuffer `blend`: Deckkraft über 1 heißt weicher Lichtkegel am Boden.
+- Grafik-Schalter (Mehr): Automatisch, Schön, Sparsam. `Sicht.regle` senkt erst Schärfe, dann Effekte (`STUFEN`), und nimmt das zurück, wenn es nichts bringt.
+- Ohne HDR-Puffer läuft alles mit 8 Bit weiter (`hdr`), nur mit schwächerem Leuchten.
+
+## Klang
+- Neues Geräusch: Eintrag in `K` (`klang.js`), in `regie.js` benutzen, in `AUDIO_LICENSES.md` nennen. Der Zielpegel im Eintrag gleicht die Lautstärke an.
+- Neues Stück: Eintrag in `STUECKE` und `LAGEN` (`musik.js`). Jeder Takt braucht 4 Schläge, der Test meldet Fehler und schiefe Töne.
+- Klang mit Ort: `ton.ort(id, x, z)`. Klang ohne Ort: `ton.sfx(id)`. Dauerklang: `ton.dauer(name, id, laut)`.
+- Die Regie liest `wx.wind`, `wx.schnee`, `wx.nebel`, `Z.jahr` und das Ereignis `blitz`, falls vorhanden.
+
 ## Prüfen
+`node --test tests/city/klang.test.mjs` · Klang in der App messen: `node tests/city/klang-browser.mjs`
+
 `node --test tests/city/city.test.mjs` · in der App: `python3 -m http.server 8123`, dann `node tests/city/browser.mjs` · Bericht: `node tests/city/bericht.mjs`
 
 ## Was gegenüber der MASTER.md fehlt oder anders ist
@@ -32,7 +55,7 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - **Online zu zweit:** noch nicht gebaut. Fertig ist nur der Kern, der Befehle prüft und getrennt speichert.
 - **Grafikkarten-Meshing (20 µs):** geht in WebGL2 nicht. Ersatz: Hintergrund-Worker.
 - **Mikro-Voxel (2,5 cm):** nicht gebaut.
-- **110+ Tondateien (CC0):** ersetzt durch berechnete Klänge, daher keine fremden Lizenzen.
+- **110+ Tondateien (CC0):** ersetzt durch rund 100 berechnete Klänge in über 200 Fassungen und 10 eigene Stücke, daher keine fremden Lizenzen (`AUDIO_LICENSES.md`). Echte Aufnahmen klingen bei Stimmen und Tieren natürlicher.
 - **Weiche Überblendung der Detailstufen:** fehlt, Nebel verdeckt den Wechsel.
 - **Agenten, Wellen, Sperrdateien (K1 bis K13):** nicht als Dateien angelegt. Ein Worker hat alles gebaut, nie mehr als zwei.
 - **Grenzen:** 560 Einwohner, 324 Grundstücke, etwa 70 Fahrzeuge.

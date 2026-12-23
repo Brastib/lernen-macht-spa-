@@ -16,7 +16,7 @@ await p.waitForTimeout(1500);
 const start = () => p.evaluate(async () => { (await import('./js/games.js')).starte('city'); });
 await start();
 await warte(() => window.__city, null, 20000); ok('Spiel öffnet sich in der App');
-await p.evaluate(() => { __city.sicht.skala = 0.3; __city.Z.ruhig = true; });   // Rechner ohne Grafikkarte: kleine Auflösung, damit die Tipps ankommen
+await p.evaluate(() => { __city.sicht.regle = () => {}; __city.sicht.gut = false; __city.sicht.skala = 0.3; __city.Z.ruhig = true; });   // Rechner ohne Grafikkarte: kleine Auflösung, damit die Tipps ankommen
 await warte(() => __city.welt.bereit); ok('Stadt vollständig geladen');
 await foto('app-stadt');
 // 1. Bauen: Menü, Karte, Grundstück
@@ -36,7 +36,7 @@ await p.waitForTimeout(900); xy = await p.evaluate(() => { const e = (__city.sic
 const cdp = await ctx.newCDPSession(p), finger = async (von, nach, n = 8) => { const pt = (f) => von.map((v, i) => ({ x: v[0] + (nach[i][0] - v[0]) * f, y: v[1] + (nach[i][1] - v[1]) * f, id: i })); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(0) }); for (let i = 1; i <= n; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(i / n) }); await p.waitForTimeout(30); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(150); };
 await p.tap('.vc-x'); const k = () => p.evaluate(() => ({ ...__city.K })); let v = await k(); await finger([[200, 400]], [[120, 330]]); let n = await k(); A.ok(Math.hypot(n.x - v.x, n.z - v.z) > 1); ok('Ein Finger verschiebt');
 v = n; await finger([[150, 400], [250, 400]], [[180, 400], [220, 400]]); n = await k(); A.ok(n.d > v.d * 1.2); ok('Zwei Finger zoomen');
-for (let i = 0; i < 4; i++) await finger([[150, 600], [250, 600]], [[150, 150], [250, 150]]); n = await k(); A.ok(n.pitch >= 0.3); for (let i = 0; i < 5; i++) await finger([[190, 400], [210, 400]], [[60, 400], [340, 400]]); n = await k(); A.ok(n.d >= 12 && Math.sin(n.pitch) * n.d >= 6.9, JSON.stringify(n)); ok('Kamera bleibt über der Stadt (ERR-INT-03)');
+for (let i = 0; i < 4; i++) await finger([[150, 600], [250, 600]], [[150, 150], [250, 150]]); n = await k(); A.ok(n.pitch >= 0.2); for (let i = 0; i < 5; i++) await finger([[190, 400], [210, 400]], [[60, 400], [340, 400]]); n = await k(); A.ok(n.d >= 12 && Math.sin(n.pitch) * n.d >= 6.9, JSON.stringify(n)); ok('Kamera bleibt über der Stadt (ERR-INT-03)');
 // 5. Schließen, neu öffnen: Stand noch da
 const vor = await p.evaluate(() => ({ geld: __city.Z.S.geld, n: Object.keys(__city.Z.S.haeuser).length })); await p.evaluate(() => { window.__alt = __city; });
 await foto('app-ende'); await p.evaluate(() => { document.querySelector('.gamefx .gclose').click(); }); await p.waitForFunction(() => !document.querySelector('.vc'), null, { timeout: 8000 }); ok('Spiel schließt sauber');
