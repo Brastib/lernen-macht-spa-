@@ -68,7 +68,7 @@ export function createLife(X) {
   function redeEnde(g) { for (const p of [g.a, g.b]) if (p.rd && p.rd.g === g) p.rd = null; g.aus = true; }
   function redeSim(dt) {
     for (const g of reden) {
-      const { a, b, o } = g; g.t += dt; if ([a, b].some((p) => p.hid || p.re || p.pre || p.fest) || Math.hypot(a.x - b.x, a.z - b.z) > 4.5 || (o.gut && !o.gut())) { redeEnde(g); continue; }
+      const { a, b, o } = g; g.t += dt; if ([a, b].some((p) => p.hid || p.re || p.pre || p.fest || p.flieht) || Math.hypot(a.x - b.x, a.z - b.z) > 4.5 || (o.gut && !o.gut())) { redeEnde(g); continue; }
       if (g.t < g.d) continue; g.t = 0; g.i++; const letzte = g.i === g.l.length - 1;
       if (g.i > g.l.length) { redeEnde(g); continue; }
       if (g.i === g.l.length) { if (g.l.boese) { a.rd.k = b.rd.k = 'armeZu'; g.d = 0.7; continue; } const k = g.l.thema ? (g.l.ende === 'frieden' ? 'nickt' : o.gruss ? 'winkt' : 'nickt') : GT.leise.includes(g.l) ? 'hoert' : 'lacht'; a.rd.k = b.rd.k = k;   // Scherz → lachen, Abschied → winken, Streit → abwenden, geflüstert → still
@@ -122,7 +122,7 @@ export function createLife(X) {
     if (spaet && p.home && !p.home.by && Math.random() < (spaet > 1 ? (p.role === 'gaff' ? 0.5 : 0.94) : 0.4)) { p.goal = { k: 'home', s: p.home.s, pts: p.home.pts, yaw: p.home.yaw, dur: X.bisMorgen() + Math.random() * 60 }; p.nachtruhe = true; turn(p); if (Math.random() < 0.3) say(p, pick(spaet > 1 ? T.bett : T.go.home)); return; }
     p.nachtruhe = false; let k = X.klatsch ? X.klatsch().wahl(p, p.role) : p.role === 'work' ? ['site', 'site', 'site', 'food'][p.step++ % 4] : p.role === 'gaff' ? ['watch', 'food', 'watch', 'bench'][p.step++ % 4] : p.role === 'old' ? ['bench', 'food', 'bench', 'home', 'watch'][p.step++ % 5] : ['work', 'food', 'bench', 'shop', 'home', 'watch'][p.step++ % 6]; if (k === 'food' && X.essenZu && X.essenZu()) k = 'home'; if (spaet > 1 && (k === 'site' || k === 'work' || k === 'bench')) k = 'home';
     if (k === 'freund') {   // jemanden besuchen, der gerade draußen ist: hingehen und reden
-      const f = CITY.peds.filter((q) => q !== p && !q.hid && q.o === OUT && q.st === 'ring' && !q.chat && q.role !== 'jog' && !q.fest).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 5), q = p.freund && f.includes(p.freund) ? p.freund : f.length ? pick(f) : null;
+      const f = CITY.peds.filter((q) => q !== p && !q.hid && q.o === OUT && q.st === 'ring' && !q.chat && q.role !== 'jog' && !q.fest && !q.flieht).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 5), q = p.freund && f.includes(p.freund) ? p.freund : f.length ? pick(f) : null;
       if (q) { p.freund = q; if (!q.freund) q.freund = p; p.sucht = q; p.chatCd = 0; p.goal = { k: 'walk', s: q.s }; turn(p); return; } k = 'home'; }
     if (k === 'watch') { cross(p, true); }
     else {
@@ -186,7 +186,7 @@ export function createLife(X) {
     p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
   }
   function simPed(p, dt) {
-    if (p.weg || p.fest) return; if (p.st !== 'act' && p.sub === 'lesen') p.sub = null;   // Zeitung nur im Sitzen
+    if (p.weg || p.fest || p.flieht) return; if (p.st !== 'act' && p.sub === 'lesen') p.sub = null;   // Zeitung nur im Sitzen
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
     if (X.klatsch) X.klatsch().brauche(p, dt); const [W, D] = X.size(); let face = null, tv = 0;
     if (p.sucht) { const q = p.sucht, d = Math.hypot(q.x - p.x, q.z - p.z); if (q.hid || q.st !== 'ring' || p.st !== 'ring' || d > 60 || (p.goal && p.goal.pts)) p.sucht = null;   // neues Ziel (Heimweg, Laden) geht vor

@@ -262,3 +262,11 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - **Third Person:** Die Kamera bleibt vor hohen Autos stehen (`vorAuto`) und geht an Wänden etwas nach oben.
 - **Tasten:** Strg- und Alt-Kürzel des Browsers werden beim Laufen abgefangen. Strg+W kann eine Seite nicht sperren: im Vollbild hilft die Tastensperre (Chrome/Edge), sonst fragt der Browser vor dem Schließen nach. Die Windows-Einrastfunktion (mehrfach Umschalt) lässt sich nur in Windows abschalten.
 - **Schnee:** Die Fahrbahn ist grauer Matsch (`fahrbahn()` in `js/erzwinter.js`), Markierungen schimmern durch.
+
+## 7.1 Fahndung in Erzstadt (`js/erzfahndung.js`)
+Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des Modus setzt `aus()` alles zurück. Der Bomben-Modus ist unberührt.
+- **Rohbombe** (B oder Knopf „💣 Rohbombe“): Schäden nur durch Umschreiben der betroffenen Dreiecke im Stadt-Puffer (Fenster, kleine Fassadenteile, umkippende Kleinteile), höchstens 10 Schadensorte. Jedes Teil merkt sich `T.o`/`T.n`; die Reparatur schreibt die Originalbytes zurück.
+- **Stufen** ab 2/4/6 Knallern: Polizei → Militär, Hubschrauber, Sperren → Panzer. Alle Einheiten teilen sich einen Funk (`F.funk`). Panzer schießen nur Blendgranaten auf den Spieler bei freier Bahn und rufen nie `kaputt()` auf.
+- **Flucht**: Passanten tragen `p.flieht` (andere Systeme müssen das wie `p.fest` überspringen). U-Bahn: in der Bahn sinkt die Stufe nicht; an „Erzstadt Süd“ kommt man am Eingang Erzhandel heraus.
+- **Danach**: höchstens zwei Bautrupps, je Schaden einer. Briefkästen: Finanzamt (Selbstanzeige: eine Stufe weniger), Bauamt (Schaden melden), Post, Klinik.
+- Testzugang: `__eb.fahndung.test`.
