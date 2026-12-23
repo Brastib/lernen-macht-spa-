@@ -129,7 +129,7 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **HUD-Stil**: CSS-Block „3.0 – Voxel-HUD“ am Ende von `css()`; Pixel-Kanten über `--pix`/`--u`.
 - **Bomben**: Grundform `block()` = Design der ersten Version 2.80. **Grafik-Schalter** (Hilfe): Ruhig (Standard) / Viele Details, `gErzDetail`, Uniform `uDet`.
 
-## 6.0 – nur noch Deutsch
+## Lern-App 1.0 (23.12.2026) – nur noch Deutsch
 - Englisch, `erzlang.js` und `gamelang.js` sind weg (Wunsch 23.12.2026). Neue Texte einfach auf Deutsch in den Code schreiben, ohne `$t`.
 
 ## 3.2 – Stadtleben, Ämter, Ruhig-Modus

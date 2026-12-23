@@ -5,8 +5,8 @@ import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
 const APP_VERSION = '600';   // gleich wie VERSION in sw.js
-// Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
-const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
+// Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
+const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
 import { renderPage, PAPERS } from './paper.js';
 import { detectPage, defaultCorners } from './scanner.js';
