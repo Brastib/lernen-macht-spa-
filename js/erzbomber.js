@@ -149,50 +149,57 @@ const PWALT = { regen: 250, radar: 170, rush: 420, find: 150, moles: 480 };
 // Arsenal: Bombentypen zum Freischalten (Münzen + Mine erreicht) und Aufwerten (Stufe 1–5)
 const BOMBS = [
   // mag = Ladungen, rel = Sekunden je Ladung (nur die ausgerüstete Bombe lädt nach), sp = eigenes Spezial-Upgrade
-  { k: 'std', n: 'Standardbombe', rolle: 'Allrounder', d: 'Zuverlässige Grundbombe: zündet sofort und lädt am schnellsten nach. Ohne Spezialeffekt, dafür immer brauchbar.', unlock: 0, mine: 0, r: 1, rg: 0.7, dm: 1, mag: 3, rel: 2.4, col: '#ff5a3c',
+  { k: 'std', n: 'Standardbombe', rolle: 'Allrounder', d: 'Zuverlässige Grundbombe: zündet sofort und lädt am schnellsten nach. Ohne Spezialeffekt, dafür immer brauchbar.', unlock: 0, mine: 0, r: 1.35, rg: 0.7, kraft: 1.4, dm: 1, mag: 3, rel: 1.8, col: '#ff5a3c',
     sp: { n: 'Zündverstärker', d: 'Chance, dass eine Ladung beim Werfen nicht verbraucht wird.', ic: 'clover', max: 5, val: (l) => l * 0.06, fmt: (v) => Math.round(v * 100) + ' %' } },
-  { k: 'scatter', n: 'Streubombe', rolle: 'Viele Ziele auf der Fläche', d: 'Teilt sich kurz über dem Boden in viele kleine Bomben. Jede ist schwächer, zusammen treffen sie viele Ziele auf einer großen Fläche.', unlock: 75, mine: 0, r: 1, rg: 0.72, dm: 1, mag: 1, rel: 4.2, col: '#a66bff',
+  { k: 'scatter', n: 'Streubombe', rolle: 'Viele Ziele auf der Fläche', d: 'Teilt sich kurz über dem Boden in viele kleine Bomben. Jede ist schwächer, zusammen treffen sie viele Ziele auf einer großen Fläche.', unlock: 250, mine: 1, r: 1, rg: 0.72, kraft: 5, dm: 1, mag: 1, rel: 2.4, col: '#a66bff',
     sp: { n: 'Teilbomben', d: 'Mehr Teilbomben. Je mehr es sind, desto schwächer wird jede einzelne.', ic: 'chain', max: 5, val: (l) => 5 + l, fmt: (v) => v + ' Stück' } },
-  { k: 'drill', n: 'Joel’s Po Piekser', rolle: 'Tiefe Erze', d: 'Bohrt sich durch viele Schichten, jagt danach Erzadern und explodiert am Ende. Ist das Gestein zu hart für den Bohrkopf, bleibt er stecken und explodiert dort. Mehr Sprengkraft bringt ihn weiter.', unlock: 125, mine: 0, r: 1.3, rg: 1, dm: 1.5, mag: 2, rel: 12, col: '#ff8a3c',
-    sp: { n: 'Bohrtiefe', d: 'Tieferer Schacht, bevor die Erzjagd beginnt.', ic: 'depth', max: 5, val: (l) => 12 + l * 2, fmt: (v) => v + ' Blöcke' } },
-  { k: 'napalm', n: 'Feuerbombe', rolle: 'Dauerschaden nach unten', d: 'Hinterlässt eine brennende Fläche, die mehrere Sekunden Schaden macht und sich nach unten frisst. Mehrere Feuer an derselben Stelle brennen nicht stärker, nur länger.', unlock: 150, mine: 0, r: 1.3, rg: 1.2, dm: 0.6, mag: 1, rel: 8, col: '#ff7a1a',
+  { k: 'drill', n: 'Joel’s Po Piekser', rolle: 'Tiefe Erze', d: 'Bohrt sich durch viele Schichten, jagt danach Erzadern und explodiert am Ende. Ist das Gestein zu hart für den Bohrkopf, bleibt er stecken und explodiert dort. Mehr Sprengkraft bringt ihn weiter.', unlock: 5000, mine: 3, r: 2.2, rg: 1, kraft: 20, dm: 1.5, mag: 2, rel: 4, col: '#ff8a3c',
+    sp: { n: 'Bohrtiefe', d: 'Tieferer Schacht, bevor die Erzjagd beginnt.', ic: 'depth', max: 5, val: (l) => 18 + l * 2, fmt: (v) => v + ' Blöcke' } },
+  { k: 'napalm', n: 'Feuerbombe', rolle: 'Dauerschaden nach unten', d: 'Hinterlässt eine brennende Fläche, die mehrere Sekunden Schaden macht und sich nach unten frisst. Mehrere Feuer an derselben Stelle brennen nicht stärker, nur länger.', unlock: 1200, mine: 2, r: 1.7, rg: 1.2, kraft: 16, dm: 0.6, mag: 1, rel: 4, col: '#ff7a1a',
     sp: { n: 'Brenndauer', d: 'Das Feuer brennt länger und kommt tiefer.', ic: 'flame', max: 5, val: (l) => 4 + l, fmt: (v) => v + ' s' } },
-  { k: 'mega', n: 'Große Bombe', rolle: 'Harter Fels, ein großer Krater', d: 'Zündet erst nach einer kurzen Lunte. Dann ein riesiger Krater mit enormem Schaden in der Mitte, der zum Rand hin stark abnimmt.', unlock: 250, mine: 0, r: 1.9, rg: 1.35, dm: 2.2, mag: 1, rel: 10, col: '#ffd23a',
+  { k: 'mega', n: 'Große Bombe', rolle: 'Harter Fels, ein großer Krater', d: 'Zündet erst nach einer kurzen Lunte. Dann ein riesiger Krater mit enormem Schaden in der Mitte, der zum Rand hin stark abnimmt.', unlock: 18000, mine: 4, r: 2.1, rg: 1.35, kraft: 28, dm: 2.2, mag: 1, rel: 5, col: '#ffd23a',
     sp: { n: 'Felsbrecher', d: 'Mehr Schaden gegen hartes Gestein.', ic: 'pick', max: 5, val: (l) => 1.3 + l * 0.2, fmt: (v) => '×' + v.toFixed(1).replace('.', ',') } },
   // ab 2.93: Spezialbomben ohne normale Explosion – eigene Mechanik (R.fx) und eigene Upgrade-Bäume (ups). dm = Grundkraft gegen hartes Gestein.
-  { k: 'quake', n: 'Seismische Bombe', rolle: 'Fläche und Vorarbeit', d: 'Eine Bodenwelle trägt flach eine große Fläche ab, wirft Bäume um und macht das Gestein darunter brüchig. Die nächste Bombe hat es dort leichter.', unlock: 200, mine: 0, dm: 1.5, mag: 1, rel: 8, col: '#e0a050', hagel: 3, mech: true,
+  { k: 'quake', n: 'Seismische Bombe', rolle: 'Fläche und Vorarbeit', d: 'Eine Bodenwelle trägt flach eine große Fläche ab, wirft Bäume um und macht das Gestein darunter brüchig. Die nächste Bombe hat es dort leichter.', unlock: 30000, mine: 4, kraft: 36, dm: 1.5, mag: 1, rel: 5, col: '#e0a050', hagel: 3, mech: true,
     ups: [
       { k: 'range', s: 'Reichweite', n: 'Wellenreichweite', d: 'Wie weit die Welle läuft.', ic: 'wave', max: 6, val: (l) => 10 + l * 3, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
       { k: 'width', s: 'Breite', n: 'Wellenbreite', d: 'Wie viele Ebenen die Welle auf einmal abträgt.', ic: 'layers', max: 4, val: (l) => 2 + l, fmt: (v) => v + ' Ebenen' },
       { k: 'speed', s: 'Tempo', n: 'Ausbreitungsgeschwindigkeit', d: 'Wie schnell sich die Welle ausbreitet.', ic: 'up', max: 5, val: (l) => 6 + l * 2.5, fmt: (v) => v + ' Blöcke/s' },
-      { k: 'cap', s: 'Kapazität', n: 'Abbaukapazität', d: 'Wie viele Blöcke eine Welle höchstens abbaut.', ic: 'stack', max: 6, val: (l) => 170 + l * 200, fmt: (v) => v + ' Blöcke' }] },
-  { k: 'laser', n: 'Laserschneidbombe', rolle: 'Präzise durch harten Fels', d: 'Ein starker, schmaler Strahl in Blickrichtung der Kamera. Schneidet auch durch hartes Gestein, trifft aber nur, was genau auf der Linie liegt.', unlock: 300, mine: 0, dm: 2.4, mag: 1, rel: 4.6, col: '#ff3b5c', hagel: 3, mech: true,
+      { k: 'cap', s: 'Kapazität', n: 'Abbaukapazität', d: 'Wie viele Blöcke eine Welle höchstens abbaut.', ic: 'stack', max: 6, val: (l) => 300 + l * 200, fmt: (v) => v + ' Blöcke' }] },
+  { k: 'laser', n: 'Laserschneidbombe', rolle: 'Präzise durch harten Fels', d: 'Ein starker, schmaler Strahl in Blickrichtung der Kamera. Schneidet auch durch hartes Gestein, trifft aber nur, was genau auf der Linie liegt.', unlock: 250000, mine: 6, kraft: 75, dm: 2.4, mag: 1, rel: 4, col: '#ff3b5c', hagel: 3, mech: true,
     ups: [
-      { k: 'cnt', s: 'Laser', n: 'Anzahl der Laser', d: 'Mehr Laserlinien pro Bombe (erst quer dazu, dann parallele Schnitte).', ic: 'target', max: 5, val: (l) => 1 + l, fmt: (v) => v + ' Laser' },
-      { k: 'len', s: 'Länge', n: 'Schnittlänge', d: 'Wie weit jeder Laser in beide Richtungen schneidet.', ic: 'ring', max: 6, val: (l) => 14 + l * 2.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
-      { k: 'extra', s: 'Extra', n: 'Zusätzliche Schnitte', d: 'Jeder Laser schneidet danach noch einmal zwei Ebenen tiefer.', ic: 'layers', max: 3, val: (l) => l, fmt: (v) => '+' + v + (v === 1 ? ' Schnitt' : ' Schnitte') },
+      { k: 'cnt', s: 'Laser', n: 'Anzahl der Laser', d: 'Mehr Laserlinien pro Bombe (erst quer dazu, dann parallele Schnitte).', ic: 'target', max: 5, val: (l) => 3 + l, fmt: (v) => v + ' Laser' },
+      { k: 'len', s: 'Länge', n: 'Schnittlänge', d: 'Wie weit jeder Laser in beide Richtungen schneidet.', ic: 'ring', max: 6, val: (l) => 22 + l * 3, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
+      { k: 'extra', s: 'Extra', n: 'Zusätzliche Schnitte', d: 'Jeder Laser schneidet danach noch einmal zwei Ebenen tiefer.', ic: 'layers', max: 3, val: (l) => 1 + l, fmt: (v) => '+' + v + (v === 1 ? ' Schnitt' : ' Schnitte') },
       { k: 'speed', s: 'Tempo', n: 'Schnittgeschwindigkeit', d: 'Wie schnell die Laser schneiden.', ic: 'up', max: 5, val: (l) => 7 + l * 4, fmt: (v) => v + ' Blöcke/s' }] },
-  { k: 'recy', n: 'Recyclingbombe', rolle: 'Sofort Münzen', d: 'Zerlegt Blöcke rund um den Einschlag, Erze zuerst. Zusätzlich zum Erz im Rucksack gibt es sofort Münzen: einen Anteil vom Wert des zerlegten Materials. Dafür wenig Kraft gegen hartes Gestein.', unlock: 175, mine: 0, dm: 0.9, mag: 1, rel: 8, col: '#2ee6c8', hagel: 2, mech: true,
+  { k: 'recy', n: 'Recyclingbombe', rolle: 'Sofort Münzen', d: 'Zerlegt Blöcke rund um den Einschlag, Erze zuerst. Zusätzlich zum Erz im Rucksack gibt es sofort Münzen: einen Anteil vom Wert des zerlegten Materials. Dafür wenig Kraft gegen hartes Gestein.', unlock: 90000, mine: 5, kraft: 55, dm: 0.9, mag: 1, rel: 5, col: '#2ee6c8', hagel: 2, mech: true,
     ups: [
-      { k: 'cnt', s: 'Markiert', n: 'Markierte Blöcke', d: 'Wie viele Blöcke pro Bombe markiert werden.', ic: 'stack', max: 6, val: (l) => 75 + l * 65, fmt: (v) => v + ' Blöcke' },
+      { k: 'cnt', s: 'Markiert', n: 'Markierte Blöcke', d: 'Wie viele Blöcke pro Bombe markiert werden.', ic: 'stack', max: 6, val: (l) => 190 + l * 65, fmt: (v) => v + ' Blöcke' },
       { k: 'speed', s: 'Tempo', n: 'Abbaugeschwindigkeit', d: 'Wie schnell die Nanopartikel zerlegen.', ic: 'reload', max: 5, val: (l) => 16 + l * 14, fmt: (v) => v + ' Blöcke/s' },
       { k: 'rad', s: 'Radius', n: 'Markierungsradius', d: 'Wie weit um den Einschlag markiert wird.', ic: 'ring', max: 5, val: (l) => 4 + l * 0.9, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
       { k: 'cap', s: 'Härte', n: 'Maximale Abbaukapazität', d: 'Wie hartes Gestein die Nanopartikel noch zerlegen können.', ic: 'pick', max: 6, val: (l) => 1 + l * 0.35, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
-      { k: 'share', s: 'Anteil', n: 'Recycling-Anteil', d: 'Wie viel vom Wert des zerlegten Materials sofort als Münzen ausgezahlt wird.', ic: 'coin', max: 5, val: (l) => 0.3 + l * 0.03, fmt: (v) => Math.round(v * 100) + ' %' }] },
-  { k: 'gift', n: 'Geschenk: Santas Rache', rolle: 'Wichtel auf der Fläche, Finale in der Mitte', d: 'Das Paket wackelt, der Deckel fliegt weg und Wichtel springen heraus. Jeder rennt auf eigene Faust durch die Mine, manche jagen deinem Ziel nach. Sie knallen einer nach dem anderen, zum Schluss folgt am Paket eine große goldene Explosion.', unlock: 350, mine: 0, dm: 1.7, mag: 1, rel: 13, col: '#ff4a5c', hagel: 2, mech: true,
+      { k: 'share', s: 'Anteil', n: 'Recycling-Anteil', d: 'Wie viel vom Wert des zerlegten Materials sofort als Münzen ausgezahlt wird.', ic: 'coin', max: 5, val: (l) => 0.25 + l * 0.025, fmt: (v) => Math.round(v * 100) + ' %' }] },
+  { k: 'gift', n: 'Geschenk: Santas Rache', rolle: 'Wichtel auf der Fläche, Finale in der Mitte', d: 'Das Paket wackelt, der Deckel fliegt weg und Wichtel springen heraus. Jeder rennt auf eigene Faust durch die Mine, manche jagen deinem Ziel nach. Sie knallen einer nach dem anderen, zum Schluss folgt am Paket eine große goldene Explosion.', unlock: 400000, mine: 6, kraft: 100, dm: 1.7, mag: 1, rel: 5, col: '#ff4a5c', hagel: 2, mech: true,
     ups: [
-      { k: 'anz', s: 'Wichtel', n: 'Mehr Wichtel', d: 'Wie viele Wichtel aus dem Paket springen.', ic: 'chain', max: 4, val: (l) => 6 + l, fmt: (v) => v + ' Wichtel' },
-      { k: 'rad', s: 'Radius', n: 'Explosionsradius', d: 'Wie groß die Explosion jedes Wichtels ist. Das Finale wächst mit.', ic: 'ring', max: 6, val: (l) => 2.2 + l * 0.2, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+      { k: 'anz', s: 'Wichtel', n: 'Mehr Wichtel', d: 'Wie viele Wichtel aus dem Paket springen.', ic: 'chain', max: 4, val: (l) => 13 + l, fmt: (v) => v + ' Wichtel' },
+      { k: 'rad', s: 'Radius', n: 'Explosionsradius', d: 'Wie groß die Explosion jedes Wichtels ist. Das Finale wächst mit.', ic: 'ring', max: 6, val: (l) => 3.9 + l * 0.3, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
       { k: 'fin', s: 'Finale', n: 'Großes Finale', d: 'Radius der goldenen Explosion am Ende, gemessen am Radius der Wichtel.', ic: 'blast', max: 5, val: (l) => 1.7 + l * 0.12, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') }] },
-  { k: 'bh', n: 'Black Hole', rolle: 'Alles in einem Umkreis', d: 'Saugt Blöcke in einem begrenzten Umkreis an, verschlingt alles, was nicht zu hart ist, und fällt am Ende mit einem Knall in sich zusammen. Sehr stark, braucht aber am längsten zum Nachladen. Goldener Skin: das White Hole, das alles wegstößt.', unlock: 500, mine: 0, dm: 4, mag: 1, rel: 14, col: '#b26bff', hagel: 2, mech: true,
+  { k: 'bh', n: 'Black Hole', rolle: 'Alles in einem Umkreis', d: 'Saugt Blöcke in einem begrenzten Umkreis an, verschlingt alles, was nicht zu hart ist, und fällt am Ende mit einem Knall in sich zusammen. Sehr stark, braucht aber am längsten zum Nachladen. Goldener Skin: das White Hole, das alles wegstößt.', unlock: 1200000, mine: 7, kraft: 50, dm: 4, mag: 1, rel: 7, col: '#b26bff', hagel: 2, mech: true,
     ups: [
-      { k: 'rad', s: 'Radius', n: 'Gravitationsradius', d: 'Wie weit das schwarze Loch Blöcke ansaugt.', ic: 'ring', max: 5, val: (l) => 6 + l * 0.9, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+      { k: 'rad', s: 'Radius', n: 'Gravitationsradius', d: 'Wie weit das schwarze Loch Blöcke ansaugt.', ic: 'ring', max: 5, val: (l) => 7 + l * 0.9, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
       { k: 'pull', s: 'Sog', n: 'Anziehungskraft', d: 'Saugt schneller und reißt auch härteres Gestein heraus.', ic: 'blast', max: 6, val: (l) => 1.5 + l * 0.35, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
       { k: 'dur', s: 'Dauer', n: 'Dauer des schwarzen Lochs', d: 'Wie lange das schwarze Loch bestehen bleibt.', ic: 'reload', max: 5, val: (l) => 3.5 + l * 0.8, fmt: (v) => v.toFixed(1).replace('.', ',') + ' s' },
-      { k: 'max', s: 'Maximum', n: 'Maximal eingesogene Blöcke', d: 'Wie viele Blöcke ein schwarzes Loch höchstens verschlingt.', ic: 'stack', max: 6, val: (l) => 280 + l * 420, fmt: (v) => v + ' Blöcke' }] },
+      { k: 'max', s: 'Maximum', n: 'Maximal eingesogene Blöcke', d: 'Wie viele Blöcke ein schwarzes Loch höchstens verschlingt.', ic: 'stack', max: 6, val: (l) => 700 + l * 420, fmt: (v) => v + ' Blöcke' }] },
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'bomben-760', ver: '7.6', title: 'BOMBEN-BALANCE', sub: 'Jede Mine bringt neue, stärkere Bomben', hero: { bomb: 'bh', tag: 'Neu', d: 'Neue Bomben schaltest du jetzt Mine für Mine frei. Jede ist spürbar stärker als die alten – die Standardbombe reicht für den Anfang, aber nicht für die Tiefe.' },
+    items: [
+      { ic: 'pick', n: 'Guter Start', d: 'Die Standardbombe lädt schneller (1,8 s), macht größere Krater und ihre ersten Upgrades kosten nur ein paar Münzen.' },
+      { ic: 'layers', n: 'Neue Bomben je Mine', d: 'Sonnenwüste: Streubombe · Frostgipfel: Feuerbombe · Glutkrater: Po Piekser · Kristalltiefe: Große und Seismische Bombe · Pilzgrotte: Recycling · Meteoritenfeld: Laser und Geschenk · Drachenschlund: Black Hole.' },
+      { ic: 'blast', n: 'Schneller nachladen', d: 'Alle Spezialbomben laden deutlich kürzer nach, viele haben mehr Reichweite oder mehr Ladung.' },
+      { ic: 'up', n: 'Faire Upgrades', d: 'Upgrade-Preise richten sich nach der Bombe und steigen viel sanfter. Sprengkraft bringt jetzt +15 % je Stufe.' }],
+    foot: 'Deine gekauften Bomben und Upgrade-Stufen bleiben. Weil die Sprengkraft neu berechnet wird, wirkt eine hochgerüstete Standardbombe in tiefen Minen jetzt deutlich schwächer.' },
   { id: 'polizei-750', ver: '7.5', title: 'FAIRE POLIZEI, ECHTE TÖNE', sub: 'Schlauer, aber mit Augen statt Hellsehen', hero: { ic: 'find', tag: 'Neu', d: 'Die Polizei lässt dich in Ruhe, solange du nichts anstellst. Danach muss sie dich wirklich sehen. Hinter Häusern, in einer Gruppe oder beim langsamen Gehen fällst du weniger auf.' },
     items: [
       { ic: 'pick', n: 'Sie denken mit', d: 'Zwei laufen hinterher, die anderen schneiden dir den Weg ab. Verlieren sie dich, sucht jeder an einer anderen Stelle, auch hinter geparkten Autos.' },
@@ -416,18 +423,18 @@ const UPDATES = [
 const BOMBK = Object.fromEntries(BOMBS.map((b) => [b.k, b]));
 const OLDB = { cluster: 'scatter', dyn: 'mega', atom: 'mega', seeker: 'drill' };   // ab 2.91 zusammengelegt
 const OLDU = { cluster: 400, dyn: 3500, seeker: 110000, atom: 400000 };   // Freischaltpreise der alten Bomben
-// Sprengkraft je Bombe: jede startet mit derselben Grundkraft (mal dm) und wird mit eigenen Upgrades stärker. Höchstens 10 Stufen.
-const DMG_TOP = 36;
-const dmgIn = (k, l) => l * DMG_TOP / 10;
+// Sprengkraft je Bombe (ab 7.6): jede Bombe hat eine eigene Grundkraft (kraft), passend zur Härte ihrer Mine.
+// Upgrades bringen je Stufe +15 % (höchstens ×2,5). So wird die Standardbombe in tiefen Minen schwach und jede neue Bombe lohnt sich.
+const DMG_TOP = 36;   // nur noch zum Umrechnen alter Spielstände
+const bDmg = (k, l) => 5 * BOMBK[k].kraft * (1 + 0.15 * l);
 const oldBase = (k) => ({ drill: 4, napalm: 8, mega: 12, quake: 12, laser: 16, recy: 20, bh: 24 }[k] || 0);   // Grundkraft bis 6.10 – nur noch zum Umrechnen alter Spielstände
-// Upgrade-Preise je Bombe: hängen nicht am (jetzt niedrigen) Kaufpreis, sonst wären späte Stufen fast geschenkt. Jede Stufe ×2,9.
-const UPB = { std: 25, scatter: 28, drill: 34, napalm: 34, recy: 36, quake: 36, mega: 40, laser: 42, gift: 46, bh: 60 };
+// Upgrade-Preise je Bombe (ab 7.6): 4 % vom Kaufpreis für die erste Stufe (mindestens 20), danach je Stufe ×1,4.
 const TRF = { dmg: 1, rad: 1.4, rel: 1.2, mag: 2, sp: 1.6, x: 1.3, dx: 1.5 };
-const bUpCost = (k, tr, l) => nice((UPB[k] || 25) * (TRF[tr] || 1.3) * Math.pow(2.9, l) * LATE(l));
+const bUpCost = (k, tr, l) => nice(Math.max(20, BOMBK[k].unlock * 0.04) * (TRF[tr] || 1.3) * Math.pow(1.4, l));
 // Bohrrausch (2.98): eigene Upgrades der Bohrbombe
 const DRILLX = [
-  { k: 'dhunt', n: 'Erzjagd', d: 'So viele Erzadern steuert der Bohrer nach dem Schacht selbst an.', ic: 'hunt', max: 5, val: (l) => 1 + l, fmt: (v) => v + (v === 1 ? ' Ader' : ' Adern') },
-  { k: 'dmag', n: 'Erzmagnet', d: 'Zieht Erze im Umkreis direkt aus dem Gestein.', ic: 'magnet', max: 5, val: (l) => 1 + l * 0.25, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+  { k: 'dhunt', n: 'Erzjagd', d: 'So viele Erzadern steuert der Bohrer nach dem Schacht selbst an.', ic: 'hunt', max: 5, val: (l) => 3 + l, fmt: (v) => v + ' Adern' },
+  { k: 'dmag', n: 'Erzmagnet', d: 'Zieht Erze im Umkreis direkt aus dem Gestein.', ic: 'magnet', max: 5, val: (l) => 3 + l * 0.3, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
   { k: 'dspd', n: 'Bohrgeschwindigkeit', d: 'Der Bohrer frisst sich schneller durchs Gestein.', ic: 'drill', max: 5, val: (l) => 1 + l * 0.18, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
   { k: 'dchg', n: 'Energieaufladung', d: 'Der Bohrrausch lädt sich schneller auf (Energie pro abgebautem Block).', ic: 'bolt', max: 5, val: (l) => 1 + l * 0.25, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
   { k: 'dbon', n: 'Bonus-Erz-Chance', d: 'Während des Bohrrauschs: Chance auf ein zusätzliches Erz pro Erzblock.', ic: 'clover', max: 5, val: (l) => 0.15 + l * 0.05, fmt: (v) => Math.round(v * 100) + ' %' },
@@ -1255,13 +1262,14 @@ export function erzbomber(fx, player) {
   const kraftF = () => (1 + PV('kraft')) * (RL(3) ? 1.1 : 1);
   const rab = (v) => { const q = PV('rabatt'); return q ? nice(v * (1 - q)) : v; };   // Mengenrabatt: gilt für Bomben und Upgrades
   const bCost = (bd) => rab(bd.unlock);
+  const bOpen = (bd) => S.unl.includes(bd.mine);   // neue Bomben gibt es erst, wenn ihre Mine freigeschaltet ist
   const bagCap = () => Math.round(U('bag') * (RL(5) ? 1.2 : 1));
   const lookF = () => (S.prest.look && LOOKS_P[S.prest.look]) || null;
   if (!BOMBK[S.sel] || !S.bombs[S.sel]) S.sel = 'std';
   const U = (k) => UPK[k].val(S.up[k] || 0);
   const bKey = (t) => (BOMBK[t] ? t : t === 'shard' ? 'scatter' : 'std');
   const bLv = (k, u) => (S.bup[bKey(k)] || {})[u] || 0;
-  const UB = (k, u) => (u === 'dmg' ? UPK.dmg.val(dmgIn(bKey(k), bLv(k, 'dmg'))) * kraftF() : UPK[u].val(bLv(k, u)));   // Wert eines Bomben-Upgrades für Bombe k
+  const UB = (k, u) => (u === 'dmg' ? bDmg(bKey(k), bLv(k, 'dmg')) * kraftF() : UPK[u].val(bLv(k, u)));   // Wert eines Bomben-Upgrades für Bombe k
   const DX = (id) => DRILLX.find((q) => q.k === id).val(bLv('drill', id));
   const SP = (k) => BOMBK[k].sp.val(bLv(k, 'sp'));   // Wert des Spezial-Upgrades (Teilbomben, Bohrtiefe, …)
   const magOf = (k) => BTR.mag.val(bLv(k, 'mag'), BOMBK[k]) + PV('lager');
@@ -2840,7 +2848,7 @@ precision mediump float; void main(){}`);
       },
       hotShake: () => { const el = slotEls[S.sel] && slotEls[S.sel].el; if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); },
       shopDot: () => {
-        const any = upBuyable() > 0 || BOMBS.some((b) => !S.bombs[b.k] && bCost(b) <= S.money) || pReady();
+        const any = upBuyable() > 0 || BOMBS.some((b) => !S.bombs[b.k] && bOpen(b) && bCost(b) <= S.money) || pReady();
         shopB.classList.toggle('new', any);
       },
       badges: () => {
@@ -2877,7 +2885,7 @@ precision mediump float; void main(){}`);
     const k = S.sel, bd = BOMBK[k], out = [];
     const tr = (id, o) => { const l = bLv(k, id), it = o(l); return Object.assign({ id, grp: 'b', l, open: true, buy: () => { if (bLv(k, id) >= Math.min(10, it.max)) return; S.bup[k] = S.bup[k] || {}; S.bup[k][id] = l + 1; if (id === 'mag') R.ammo[k] = Math.min(magOf(k), ammoOf(k) + 1); } }, it); };
     const rv = (l) => R0 * bd.r + (UPK.rad.val(l) - R0) * (bd.rg || 1);   // echter Kraterradius dieser Bombe
-    const dm = (l) => UPK.dmg.fmt(UPK.dmg.val(dmgIn(k, l)) * kraftF() * (bd.dm || 1));
+    const dm = (l) => UPK.dmg.fmt(bDmg(k, l) * kraftF() * (bd.dm || 1));
     // Die drei wichtigsten Upgrades zuerst – für jede Bombe: Sprengkraft, Explosionsradius (bzw. Reichweite), Cooldown
     out.push(tr('dmg', (l) => ({ n: 'Sprengkraft', d: bd.mech ? 'Mehr Kraft gegen hartes Gestein.' : UPK.dmg.d, ic: 'blast', c: '#ff5a3c', max: 10, cost: rab(bUpCost(k, 'dmg', l)), cur: dm(l), nxt: dm(l + 1) })));
     if (!bd.ups) out.push(tr('rad', (l) => ({ n: UPK.rad.n, d: UPK.rad.d, ic: 'ring', c: UPK.rad.c, max: 10, cost: rab(bUpCost(k, 'rad', l)), cur: UPK.rad.fmt(rv(l)), nxt: UPK.rad.fmt(rv(l + 1)) })));
@@ -2893,7 +2901,7 @@ precision mediump float; void main(){}`);
   }
   const upBuyable = (grp) => upgradeItems().filter((q) => (grp ? grp.includes(q.grp) : true) && q.open && q.l < q.max && q.cost <= S.money).length;
   const canBuy = {
-    bombs: () => BOMBS.filter((b) => !S.bombs[b.k] && bCost(b) <= S.money).length,
+    bombs: () => BOMBS.filter((b) => !S.bombs[b.k] && bOpen(b) && bCost(b) <= S.money).length,
     up: () => upBuyable('b'),
     work: () => upBuyable('gz'),
     pre: () => (pReady() ? 1 : 0) + PUPS.filter((u) => (S.prest.up[u.k] || 0) < u.max && u.cost(S.prest.up[u.k] || 0) <= S.prest.pts).length,
@@ -2922,7 +2930,7 @@ precision mediump float; void main(){}`);
     const head = (iconEl, col, title, sub, solid) => h('div.eb-ih', null, h('div.bi' + (solid ? '.s' : ''), { style: { '--c': col } }, iconEl), h('div', null, h('h4', { text: title }), sub ? h('small', { text: sub }) : null));
     const card = (col, kids, cls = '') => h('div.eb-item' + cls, { style: { '--c': col } }, ...kids);
     const mastBar = (k) => { const m = Math.min(MAST, Math.floor(S.mast[k] || 0)); return [h('div.eb-want', null, h('span.eb-sw2', null, svgEl(bombSvg(k, true))), h('b', { text: `${fmtN(m)} / ${fmtN(MAST)}` }), h('span', { text: 'Meisterschaft' })), h('div.eb-bar.gold', null, h('i', { style: { width: (m / MAST * 100).toFixed(1) + '%' } }))]; };
-    if (tab === 'bombs') return BOMBS.map((bd) => {
+    if (tab === 'bombs') return [...BOMBS].sort((a, c) => a.mine - c.mine || a.unlock - c.unlock).map((bd) => {
       const own = !!S.bombs[bd.k], cur = S.sel === bd.k, pr = bCost(bd);
       const [rr, dd, sy] = bd.mech ? [0, 0, 1] : bombParams(bd.k), rt = relOf(bd.k), mg = magOf(bd.k);
       const sub = own ? (cur ? 'Ausgerüstet' : 'Im Besitz') + (bd.mech ? ` · ${bd.ups.reduce((a, u) => a + bLv(bd.k, u.k), 0)} Upgrade-Stufen` : (bLv(bd.k, 'dmg') || bLv(bd.k, 'rad') ? ` · Sprengkraft Stufe ${bLv(bd.k, 'dmg')} · Radius Stufe ${bLv(bd.k, 'rad')}` : ' · noch nicht verbessert')) : bd.rolle;
@@ -2932,7 +2940,8 @@ precision mediump float; void main(){}`);
         h('div', null, h('small', { text: 'Krater' }), (bd.k === 'scatter' ? `${SP('scatter')}× ` + (UB('scatter', 'rad') * 0.8).toFixed(1) : rr.toFixed(1)).replace('.', ',') + (sy < 1 ? ' flach' : '')),
         h('div', null, h('small', { text: 'Nachladen' }), rt.toFixed(1).replace('.', ',') + ' s' + (mg > 1 ? ` · ${mg}×` : '')));
       let act;
-      if (!own) act = buyBtn(pr, S.money >= pr, () => { S.bombs[bd.k] = 1; S.bup[bd.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[bd.k]); R.ammo[bd.k] = magOf(bd.k); equip(bd.k); toast(`${bd.n} gekauft und ausgerüstet!`, 'bomb'); }, 'Kaufen');
+      if (!own && !bOpen(bd)) act = h('button.eb-btn', { disabled: true, style: { whiteSpace: 'normal', height: 'auto', lineHeight: '1.3' } }, ic('lock'), h('span', { text: `Ab ${MINES[bd.mine].n} ·` }), h('i.eb-coin.s'), h('span', { text: fmtN(pr) }));
+      else if (!own) act = buyBtn(pr, S.money >= pr, () => { S.bombs[bd.k] = 1; S.bup[bd.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[bd.k]); R.ammo[bd.k] = magOf(bd.k); equip(bd.k); toast(`${bd.n} gekauft und ausgerüstet!`, 'bomb'); }, 'Kaufen');
       else {
         const selB = cur ? h('button.eb-btn.line', { disabled: true }, ic('ok'), h('span', { text: 'Ausgerüstet' })) : h('button.eb-btn.green', { text: 'Ausrüsten', on: { click: () => { equip(bd.k); re(); } } });
         const upB = h('button.eb-btn.line', { on: { click: () => { equip(bd.k); openShop('up'); } } }, ic('up'), h('span', { text: 'Upgrades' }));
@@ -3109,7 +3118,7 @@ precision mediump float; void main(){}`);
   // ---------- Update-Ankündigungen (wiederverwendbar: neuer Eintrag in UPDATES genügt) ----------
   function updCard(it, hero) {
     const bd = it.bomb ? BOMBK[it.bomb] : null, n = it.n || (bd && bd.n), d = it.d || (bd && bd.d);
-    const where = bd && !it.n ? `${fmtN(bd.unlock)} Münzen` : '';
+    const where = bd && !it.n ? `Mine ${MINES[bd.mine].n} · ${fmtN(bd.unlock)} Münzen` : '';
     const icon = bd ? svgEl(bombSvg(bd.k)) : ic(it.ic || 'news');
     if (hero) return h('div.eb-uphero', null, it.bomb === 'bh' ? h('div.eb-upviz') : h('div.eb-upb', null, icon), h('div', null, h('span.eb-chipx', { text: it.tag || 'Neu' }), h('h3', { text: n }), h('p', { text: d }), where ? h('small.m', { text: where }) : null));
     return h('div.eb-upit', { style: { '--c': bd ? bd.col : '#9fb0c4' } }, icon, h('h4', { text: n }), h('p', { text: d }), where ? h('small', { text: where }) : null);

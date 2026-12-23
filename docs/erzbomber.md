@@ -302,3 +302,11 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 - **Denken:** `planen()` verteilt Aufgaben (zwei jagen, Rest schneidet ab), ohne Sicht bekommt jeder eine eigene Suchstelle (`neueSuche`), nach dem Betreten eines Hauses wird der Eingang bewacht (`F.tor`). `pfad()` = A* auf 1-Block-Raster (`zelle`), höchstens ein Weg je Takt.
 - **Zugriff:** stehen bleiben = Festnahme ohne Schaden nach 2 s. Sonst ein Griff alle 1,6 s für alle zusammen, Taser mit 0,65 s Vorwarnung auf die alte Stelle. Streifenwagen bremsen vor Fußgängern. Suche endet nach `SUCHE` = 16 s ohne Sicht.
 - **Töne:** `js/erzklang.js`, Dateien und Herkunft (alles CC0) in `snd/erz/`. `klang.spiel(name, {v, rate, x, z, weit})`, `klang.dauer(id, name, laut, tempo, x, z)`. Gilt nur für das Herumlaufen, der Bomben-Modus hat seine alten Töne.
+
+## Bomben-Balance je Mine (Version 760)
+
+- **Freischalten:** jede Bombe hat `mine` (Index in `MINES`); kaufbar erst, wenn diese Mine offen ist (`bOpen`). Gekaufte Bomben bleiben.
+- **Sprengkraft:** `bDmg(k, l) = 5 · kraft · (1 + 0,15 · l)`. `kraft` steigt mit der Mine, dadurch verliert die Standardbombe in tiefen Minen.
+- **Upgrade-Preise:** `max(20, 4 % vom Kaufpreis) · Spur-Faktor · 1,4^l`.
+- **Messung:** headless in Chromium, je Bombe ~50 Würfe auf feste Stellen, Stufe 0 und 5, Erzwert je Wurf. Die neue Bombe einer Mine liegt vor den älteren; in Mine 7 liegen Recycling, Laser und Geschenk auf Stufe 5 nah beieinander. Werte schwanken um grob ±30 %. Nicht mit echten Spielern oder auf Geräten geprüft.
+
