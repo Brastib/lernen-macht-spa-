@@ -31,7 +31,6 @@ export const inStadt = (s, r) => Math.abs(s.bi) <= r && Math.abs(s.bj) <= r;
 export function alleSlots(r) { const o = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let px = 0; px < 2; px++) for (let pz = 0; pz < 2; pz++) o.push(slotKey(i, j, px, pz)); return o; }
 // Haustür: Punkt auf dem Gehweg vor dem Haus. pz = 0 schaut nach Norden, pz = 1 nach Süden.
 export function tuer(s) { return { x: s.x0 + 8, z: s.pz ? s.z0 + PLOT + 1 : s.z0 - 1 }; }
-export const eingang = (s) => ({ x: s.x0 + 8, z: s.pz ? s.z0 + PLOT - 3 : s.z0 + 3 });
 
 // ---------- Straßennetz: Knoten = Kreuzungen ----------
 export const knoten = (i, j) => (i + 32) * 64 + (j + 32), kI = (k) => (k >> 6) - 32, kJ = (k) => (k & 63) - 32;
@@ -68,14 +67,13 @@ export function route(von_, ziel, r, zufall = Math.random) {
 }
 
 // ---------- Ampeln ----------
-// Fünf Phasen, überall gleich: Jede Zufahrt fährt einmal allein (so kreuzt sich nie etwas), danach haben alle Fußgänger Grün.
-export const GRUEN = 5, GELB = 1.5, FUSS = 7.5, UMLAUF = 4 * (GRUEN + GELB) + FUSS;
+// Drei Phasen, überall gleich: Ost und West zusammen, Nord und Süd zusammen (Linksabbieger warten auf Gegenverkehr), dann haben alle Fußgänger Grün.
+const GRUEN = 8, GELB = 1.5, RAEUM = 1, FUSS = 7.5, TAKT = GRUEN + GELB + RAEUM, UMLAUF = 2 * TAKT + FUSS;
+const versatz = (k) => (k === TOR ? 0 : ((kI(k) + kJ(k)) & 1) * TAKT);
 export function ampel(k, t, dir) {   // dir: 0 = Osten, 1 = Süden, 2 = Westen, 3 = Norden (Fahrtrichtung). 0 rot, 1 gelb, 2 grün
-  const off = k === TOR ? 0 : ((kI(k) + kJ(k)) & 1) * (GRUEN + GELB) * 2;
-  const p = mod(t + off, UMLAUF), n = Math.floor(p / (GRUEN + GELB)); if (n !== dir || n > 3) return 0;
-  return p - n * (GRUEN + GELB) < GRUEN ? 2 : 1;
+  const p = mod(t + versatz(k), UMLAUF) - (dir & 1) * TAKT; return p < 0 || p >= GRUEN + GELB ? 0 : p < GRUEN ? 2 : 1;
 }
-export function fussGruen(k, t) { const off = ((kI(k) + kJ(k)) & 1) * (GRUEN + GELB) * 2, p = mod(t + off, UMLAUF) - 4 * (GRUEN + GELB); return p >= 0.6 && p < FUSS - 4.2; }
+export function fussGruen(k, t) { const p = mod(t + versatz(k), UMLAUF) - 2 * TAKT; return p >= 0.6 && p < FUSS - 4.2; }
 
 // ---------- Fußwege ----------
 // Ecken eines Blocks laufen im Kreis (0 NW, 1 NO, 2 SO, 3 SW); Zebrastreifen verbinden gegenüberliegende Ecken.

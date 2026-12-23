@@ -136,7 +136,7 @@ export class Koerper {
   schritt(dt, welt) {
     for (let i = this.n - 1; i >= 0; i--) {
       if ((this.t[i] -= dt) <= 0) { this.weg(i); continue; }
-      if (this.vx[i] === 0 && this.vy[i] === 0 && this.vz[i] === 0) continue;
+      if (this.vx[i] === 0 && this.vy[i] === 0 && this.vz[i] === 0 && (this.y[i] < G0 + 0.4 || welt.fest(this.x[i], this.y[i] - 0.4, this.z[i]))) continue;   // liegt auf
       this.vy[i] -= 22 * dt; const nx = this.x[i] + this.vx[i] * dt, ny = this.y[i] + this.vy[i] * dt, nz = this.z[i] + this.vz[i] * dt;
       if (ny < G0 || (ny < HB && welt.fest(this.x[i], ny, this.z[i]))) { if (Math.abs(this.vy[i]) < 2.5) { this.vx[i] = this.vy[i] = this.vz[i] = 0; continue; } this.vy[i] *= -0.35; this.vx[i] *= 0.6; this.vz[i] *= 0.6; } else this.y[i] = ny;
       if (this.y[i] < HB && welt.fest(nx, this.y[i], this.z[i])) this.vx[i] *= -0.4; else this.x[i] = nx;

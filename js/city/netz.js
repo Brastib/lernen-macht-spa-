@@ -62,7 +62,7 @@ export function vernetze(p, N = CS, skala = 1, ox = 0, oy = 0, oz = 0) {
               let g = (e + dreh) & 3; if (!seite) g = (4 - g + 2 * dreh) & 3;
               const uu = g === 1 || g === 2 ? u1 : i, vv = g > 1 ? v1 : j, ao = g === 0 ? a00 : g === 1 ? a10 : g === 2 ? a11 : a01;
               buf[n + d] = t * skala; buf[n + u] = uu * skala; buf[n + v] = vv * skala;
-              buf[n] += ox; buf[n + 1] += oy; buf[n + 2] += oz; buf[n + 3] = dir | ao << 3; buf[n + 4] = mat; buf[n + 5] = 0; buf[n + 6] = 0; buf[n + 7] = 0; n += 8;
+              buf[n] += ox; buf[n + 1] += oy; buf[n + 2] += oz; buf[n + 3] = dir | ao << 3; buf[n + 4] = mat; buf[n + 5] = (uu === u1 ? 1 << u : 0) | (vv === v1 ? 1 << v : 0); buf[n + 6] = 0; buf[n + 7] = 0; n += 8;
             }
           }
         }

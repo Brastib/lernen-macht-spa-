@@ -26,7 +26,7 @@ export class Verkehr {
   neu(typ, start, ziel, extra = {}) {
     const r = this.St.S.r, S = this.St.S; let e;
     if (start === 'tor') e = { a: TOR, b: nachbarn(TOR, r)[0], s: 4 + (this.L.filter((f) => f.a === TOR && f.s < 40).length ? -9 * this.L.filter((f) => f.a === TOR && f.s < 40).length : 0), lat: 0 };
-    else { const h = halt(slotVon(start), r); e = { a: h.a, b: h.b, s: h.s, lat: BORD }; }
+    else { const h = halt(slotVon(start), r); if (typ !== 'feuer' && typ !== 'rettung' && this.L.some((f) => f.a === h.a && f.b === h.b && f.lat > 2 && Math.abs(f.s - h.s) < 7)) return null; e = { a: h.a, b: h.b, s: h.s, lat: BORD }; }
     const f = { id: S.nr++, typ, a: e.a, b: e.b, c: null, s: e.s, v: 0, lat: e.lat, w: [], ziel, zust: start === 'tor' ? 'fahrt' : 'raus', t: 0, still: 0, weg: 0, x: 0, z: 0, d: 0, ...extra };
     if (!this.plane(f)) return null; [f.x, f.z, f.d] = ort(f, r); this.L.push(f); return f;
   }
@@ -50,7 +50,8 @@ export class Verkehr {
       for (let j = i - 1; j >= 0; j--) { const g = liste[j]; if (sir && ((g.lat || 0) > 1.4 || f.durch > 0)) continue; if (((g.lat || 0) > 2) !== gl) continue; frei = g.s - TYP[g.typ].l / 2 - f.s - T.l / 2 - 1.4; break; }
       if (f.zust === 'raus') {   // vom Bordstein in den Verkehr einfädeln
         const eng = liste.some((g) => g !== f && (g.lat || 0) < 2 && g.s > f.s - (sir ? 7 : 14) && g.s < f.s + 8); f.blink = -1;
-        if (eng && f.still < 25) { f.v = 0; f.still += dt; this.setz(f, r, dt); continue; } f.zust = 'fahrt'; frei = 1e9;
+        const beruehrt = liste.some((g) => g !== f && (g.lat || 0) < 2 && Math.abs(g.s - f.s) < (TYP[g.typ].l + T.l) / 2 + 1), voll = !sir && liste.filter((g) => (g.lat || 0) < 2).length > 3;
+        if (beruehrt || voll || (eng && f.still < 25)) { f.v = 0; f.still += dt; this.setz(f, r, dt); continue; } f.zust = 'fahrt'; frei = 1e9;
       }
       if (letzte) {
         if (f.ziel === 'tor') { if (f.s > z.s - 4) { this.St.angekommen(f); weg.push(f); continue; } }
@@ -66,6 +67,7 @@ export class Verkehr {
         if (dd && rest < 9) soll = Math.min(soll, 6);
         const gr = sir || f.b === TOR || ampel(f.b, S.t, d0) === 2 || (ampel(f.b, S.t, d0) === 1 && rest < 1);
         const nl = this.kanten.get(kk(f.b, n)); let platz = true; if (nl) for (const g of nl) if ((g.lat || 0) < 2 && g.s < EIN + T.l + TYP[g.typ].l / 2 + 2 && !(sir && (g.lat > 1.4 || f.durch > 0))) { platz = false; break; }
+        if (platz && dd === 3 && !sir && rest < 2 && this.gegen(f, d0, r)) platz = false;   // links abbiegen: Gegenverkehr zuerst
         if (rest > -0.5 && (!gr || !platz)) frei = Math.min(frei, rest);
         if (f.s >= L - EIN) {   // in die Kurve: ab jetzt auf der nächsten Kante
           const K = kurve(f.a, f.b, n, r), rest2 = f.s - (L - EIN); f.c = f.a; f.a = f.b; f.b = n; f.w.shift(); f.s = EIN - K.len + rest2; f.lat = 0; this.setz(f, r, dt); continue;
@@ -77,10 +79,23 @@ export class Verkehr {
       f.v = ziel > f.v ? Math.min(ziel, f.v + (sir ? 9 : 5) * dt) : Math.max(ziel, f.v - 22 * dt); f.s += Math.min(f.v * dt, Math.max(0, frei)); f.weg += f.v * dt;
       f.lat += Math.max(-4 * dt, Math.min(4 * dt, latZ - f.lat)) * (f.s < EIN ? 0 : 1);
       if (f.durch > 0) f.durch -= dt;
-      if (f.v < 0.15) { f.still += dt; if (sir && f.still > 15) { f.durch = 6; f.still = 0; f.v = 3; this.St.warne('ERR-SAFE-02', 'Medium', 'Blaulicht fährt vorsichtig am Stau vorbei'); } else if (f.still > 60) { f.still = 0; this.plane(f); this.St.warne('TC-TRAF-01', 'Low', 'Fahrzeug stand 60 s, neue Route'); } } else f.still = 0;
+      if (f.v < 0.15) { f.still += dt; if (sir && f.still > 15) { f.durch = 6; f.still = 0; f.v = 3; this.St.warne('ERR-SAFE-02', 'Medium', 'Blaulicht fährt vorsichtig am Stau vorbei'); } else if (!sir && Math.abs(f.still - 25) < dt && !letzte) this.umweg(f, r); else if (f.still > 60 && f.zust !== 'raus') { f.still = 0; this.umweg(f, r) || this.plane(f); this.St.warne('TC-TRAF-01', 'Low', 'Fahrzeug stand 60 s, neue Route'); } } else f.still = 0;
       this.setz(f, r, dt);
     }
     if (weg.length) { const w = new Set(weg); S.fz = S.fz.filter((f) => !w.has(f)); }
+  }
+  umweg(f, r) {   // nächste Straße ist voll: über eine freie Nachbarstraße fahren
+    if (f.b === TOR) return false; const alt = f.w; let best = null, bn = 3;
+    for (const n of nachbarn(f.b, r)) { if (n === f.a || n === alt[0] || n === TOR) continue; const l = (this.kanten.get(kk(f.b, n)) || []).filter((g) => (g.lat || 0) < 2).length; if (l < bn) { const p = { a: f.b, b: n, s: EIN, ziel: f.ziel, w: [] }; if (this.plane(p)) { bn = l; best = [n, ...p.w]; } } }
+    if (best) f.w = best; return !!best;
+  }
+  gegen(f, d0, r) {   // kommt jemand entgegen, der die Kreuzung gerade nutzt oder gleich nutzt?
+    for (const n of nachbarn(f.b, r)) {
+      if (richtung(f.b, n, r) !== d0) continue; const L = laenge(n, f.b, r);
+      for (const g of this.kanten.get(kk(n, f.b)) || []) { if (L - g.s > 24 || g.lat > 2 || !g.w.length || g.v < 1 && L - g.s > LINIE + 1) continue; if ((richtung(f.b, g.w[0], r) - richtung(n, f.b, r) + 4) % 4 !== 3 && (g.sirene || ampel(f.b, this.St.S.t, richtung(n, f.b, r)))) return true; }
+      for (const e of nachbarn(f.b, r)) for (const g of this.kanten.get(kk(f.b, e)) || []) if (g.c === n && g.s < EIN && (richtung(f.b, e, r) - richtung(n, f.b, r) + 4) % 4 !== 3) return true;
+    }
+    return false;
   }
   setz(f, r) { const o = ort(f, r); let q = Math.atan2(Math.sin(o[2] - f.d), Math.cos(o[2] - f.d)); f.x = o[0]; f.z = o[1]; f.d += q * 0.5; }
   umplanen() { const r = this.St.S.r; this.St.S.fz = this.L.filter((f) => { if (f.a === TOR) f.b = nachbarn(TOR, r)[0]; else if (f.b === TOR) f.a = nachbarn(TOR, r)[0]; else if (!gibts(f.a, r) || !gibts(f.b, r)) return false; f.c = null; f.s = Math.max(EIN, f.s); if (f.zust !== 'dock' && !this.plane(f)) { this.St.verloren(f); return false; } [f.x, f.z, f.d] = ort(f, r); return true; }); }

@@ -10,7 +10,7 @@ import { neuerAufzug, fahre } from './aufzug.js';
 
 export const VERSION = '6.1.0', SCHRITT = 0.05, MONAT = TAG;
 export const MATP = [1800, 900, 3200, 1400, 2600];   // Cent je Stück
-export const WETTER = ['Sunny', 'Overcast', 'LightRain', 'HeavyRain', 'Storm'], WETTERN = { Sunny: 'Sonnig', Overcast: 'Bewölkt', LightRain: 'Nieselregen', HeavyRain: 'Starkregen', Storm: 'Gewitter', Night: 'Nacht' };
+export const WETTERN = { Sunny: 'Sonnig', Overcast: 'Bewölkt', LightRain: 'Nieselregen', HeavyRain: 'Starkregen', Storm: 'Gewitter', Night: 'Nacht' };
 const ZIEL = { Sunny: [0, 0, 0], Overcast: [0, 0, 0.7], LightRain: [0.6, 0.4, 0.8], HeavyRain: [1, 1, 1], Storm: [1, 1, 1] };   // Nässe, Regen, Wolken
 export const AUSBAU = [0, 0, 15000000, 60000000, 200000000];   // Cent für Stadtgröße 2, 3, 4
 // Materialanteil je Bauphase

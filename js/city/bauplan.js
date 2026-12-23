@@ -110,7 +110,6 @@ export function plan(art, seed) {   // sortiert nach Phase, Höhe
   for (let n = 8; n >= 0; n--) if (p.von[n] === l.length || p.von[n] > p.von[n + 1]) p.von[n] = p.von[n + 1];
   if (cache.size > 400) cache.clear(); cache.set(k, p); return p;
 }
-export const hoeheVon = (art, seed) => plan(art, seed).h;
 const boden = (y) => (y === TIEF - 1 ? M.gras : y < TIEF ? M.erde : 0);
 // Fertiges 16 × H × 16-Feld ab Welthöhe G0 − TIEF. b: { art, seed, ph, fort (0–1), schaden (0–1), ruine, eigen }
 export function male(b, slot, hh) {

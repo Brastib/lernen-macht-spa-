@@ -24,11 +24,11 @@ bool weg(vec3 v){ if(uCutY.y<0.||v.x<uCut.x||v.x>=uCut.z||v.z<uCut.y||v.z>=uCut.
 const NORM = `const vec3 N6[6]=vec3[6](vec3(-1,0,0),vec3(1,0,0),vec3(0,-1,0),vec3(0,1,0),vec3(0,0,-1),vec3(0,0,1));`;
 const VS_VOX = `#version 300 es
 layout(location=0) in uvec4 aA; layout(location=1) in uvec4 aB; uniform mat4 uVP; uniform vec3 uO; out vec3 vW; out float vAO; flat out int vN; flat out int vM;
-void main(){ vec3 p=vec3(aA.xyz)+uO; vW=p; vN=int(aA.w&7u); vAO=float((aA.w>>3)&3u)/3.; vM=int(aB.x); gl_Position=uVP*vec4(p,1.); }`;
+void main(){ vec3 p=vec3(aA.xyz)+uO; vW=p; vN=int(aA.w&7u); vAO=float((aA.w>>3)&3u)/3.; vM=int(aB.x); vec3 r=vec3(aB.y&1u,(aB.y>>1)&1u,(aB.y>>2)&1u)*2.-1.; r[vN>>1]=0.; float z=(uVP*vec4(p,1.)).w; gl_Position=uVP*vec4(p+r*(.002+abs(z)*.00035),1.); }`;
 const FS_VOX = `#version 300 es
 precision highp float; precision highp int; in vec3 vW; in float vAO; flat in int vN; flat in int vM; uniform vec4 uPal[96]; uniform float uZeit; uniform float uFein; out vec4 o; ${NORM} ${LICHT} ${SCHNITT}
 float H(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
-void main(){ vec3 n=N6[vN], v=floor(vW-n*.5); if(weg(v)) discard; if(!gl_FrontFacing){ if(uCutY.y<0.) discard; o=vec4(vec3(.2,.21,.25)*(1.-.5*uNacht),1.); return; }
+void main(){ vec3 n=N6[vN], v=floor(vW-n*.5); if(weg(v)) discard; if(!gl_FrontFacing){ if(uCutY.y<0.||abs(uPal[vM].g-uPal[vM].r)>.12&&uPal[vM].g>uPal[vM].r) discard; o=vec4(vec3(.2,.21,.25)*(1.-.5*uNacht),1.); return; }
  vec4 pal=uPal[vM]; vec3 c=pal.rgb; int art=int(pal.a+.5); float dist=distance(vW,uEye);
  vec2 f=abs(n.y)>.5?vW.xz:abs(n.x)>.5?vW.zy:vW.xy; float fein=uFein*clamp(1.3-dist/150.,0.,1.);
  float k=H(floor(vec3(f*4.,float(vN)*7.)+v.y*13.*step(abs(n.y),.5)))-.5, kv=H(v+3.)-.5; c*=1.+k*.13*fein+kv*.07;
