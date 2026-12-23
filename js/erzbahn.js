@@ -203,6 +203,7 @@ export function createBahn(X) {   // X: { CITY, R, S, MOBILE, gl, betrieb, ringS
   function zuege(D, unten) {
     for (const k in NETZ) for (const z of NETZ[k].zuege) z.wagen.forEach((c, i) => {
       if (!unten && c.y < -7.5) return; if (!X.seen(c.x, CITY.G + c.y + 2, c.z, 9)) return; const f = LINIEN[k].art, M = m4.mul(m4.mul(m4.tr(c.x, CITY.G + c.y, c.z), m4.ry(c.yaw)), m4.rx(-c.p)), dreh = i === 2 ? m4.mul(M, m4.ry(PI)) : M; D.cityPart(i === 1 ? 'u_mitte_' + f : 'u_kopf_' + f, dreh);
+      if (Math.hypot(c.x - X.eye()[0], c.z - X.eye()[2]) < 90) for (const sx of [-1, 1]) D.cityPart('u_ziel_' + f, m4.mul(M, m4.mul(m4.tr(sx * 1.5, 3.17, 0.125), m4.ry(sx * PI / 2))));
       const h = z.halt; for (const sx of [-1, 1]) for (const lz of [-4.5, 3.25]) { const d = h && h.seite === sx ? z.tuer : 0; for (const o of [0, 1]) D.cityPart('u_tuer_' + f, m4.mul(M, m4.tr(sx * (1.33 + d * 0.1), 1, lz + o * 0.625 + (o ? 1 : -1) * d * 0.6))); }
     });
   }
