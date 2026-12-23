@@ -245,7 +245,7 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - Eigene Autos stehen in `CITY.eigen` und laufen in allen Schleifen neben `cars` und `jagd` mit. Geparkte Autos wandern beim Einsteigen dorthin. `c.mit` = Mitfahrt im Verkehrsauto.
 - Bus: Figur in Buskoordinaten (`P.lx`, `P.lz`), solange `P.bus` gesetzt ist.
 - Schnee im Auto: `uSnI` ist der Innenraum (aus dem Glasmodell `_g`), dort liegt keiner. Kränze hängen am Türblatt (`t.kranz`).
-- Offen aus dem Auftrag: Finanzamt, Bauamt (je 3 Etagen), Klinik (4 Etagen, Dach, Hubschrauber), Kran, U-Bahn und Züge als Fahrgast, Häuser von innen, Treppen und Aufzüge, Autotüren die aufgehen, Armaturenbrett.
+- Offen aus dem Auftrag: Finanzamt, Bauamt (je 3 Etagen), Klinik (4 Etagen, Dach, Hubschrauber), Kran, Häuser von innen, Treppen und Aufzüge, Autotüren die aufgehen, Armaturenbrett.
 
 ## Feinschliff (Version 705)
 
@@ -256,7 +256,28 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - **Kisten:** offene Erzkisten als Paar, nicht bei den Stehplätzen der Imbisse.
 - **Balancing:** Recyclingbombe markiert mehr Blöcke (75 + 65 je Stufe) und zahlt mehr sofort aus (30 % + 3 % je Stufe).
 
-## 7.1 Bauamt mit drei Etagen
+## Laufen, Kamera, Schnee (Version 706)
+
+- **Autos:** keine durchgehenden Kästen mehr. `dach()` in `js/erzspieler.js` liest je Stelle die Höhe aus dem Modell; man kann auf Haube und Dach springen und auf fahrenden Autos mitfahren (`P.auf`).
+- **Third Person:** Die Kamera bleibt vor hohen Autos stehen (`vorAuto`) und geht an Wänden etwas nach oben.
+- **Tasten:** Strg- und Alt-Kürzel des Browsers werden beim Laufen abgefangen. Strg+W kann eine Seite nicht sperren: im Vollbild hilft die Tastensperre (Chrome/Edge), sonst fragt der Browser vor dem Schließen nach. Die Windows-Einrastfunktion (mehrfach Umschalt) lässt sich nur in Windows abschalten.
+- **Schnee:** Die Fahrbahn ist grauer Matsch (`fahrbahn()` in `js/erzwinter.js`), Markierungen schimmern durch.
+
+## U-Bahn zu Fuß, Bäume (Version 707)
+
+- **U-Bahn:** `begehbar()` in `js/erzbahn.js` beschreibt Treppen, Halle, Bahnsteige und den Gang zu Station b als Flächen in Seitenkoordinaten; `flaeche`, `frei`, `eingangBei`, `decke`, `zugTuer` nutzen sie. In `js/erzspieler.js` gilt `P.u` (zu Fuß unten) oder `P.zug` (im Wagen).
+- **Bäume:** `tree_*` und `wi_baum*` blockieren nur am Stamm; die Kamera nutzt weiter die Krone.
+- **Offen:** Züge der Oberfläche als Fahrgast. Haltestangen in den U-Bahn-Wagen haben keine Kollision. Am Stadtrand kann man aus der Welt hinauslaufen.
+
+## 7.1 Fahndung in Erzstadt (`js/erzfahndung.js`)
+Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des Modus setzt `aus()` alles zurück. Der Bomben-Modus ist unberührt.
+- **Rohbombe** (B oder Knopf „💣 Rohbombe“): Schäden nur durch Umschreiben der betroffenen Dreiecke im Stadt-Puffer (Fenster, kleine Fassadenteile, umkippende Kleinteile), höchstens 10 Schadensorte. Jedes Teil merkt sich `T.o`/`T.n`; die Reparatur schreibt die Originalbytes zurück.
+- **Stufen** ab 2/4/6 Knallern: Polizei → Militär, Hubschrauber, Sperren → Panzer. Alle Einheiten teilen sich einen Funk (`F.funk`). Panzer schießen nur Blendgranaten auf den Spieler bei freier Bahn und rufen nie `kaputt()` auf.
+- **Flucht**: Passanten tragen `p.flieht` (andere Systeme müssen das wie `p.fest` überspringen). U-Bahn (System aus 707): unten (`P.u`) und im Wagen (`P.zug`) sieht dich niemand, in der fahrenden Bahn sinkt die Stufe nicht.
+- **Danach**: höchstens zwei Bautrupps, je Schaden einer. Briefkästen: Finanzamt (Selbstanzeige: eine Stufe weniger), Bauamt (Schaden melden), Post, Klinik.
+- Testzugang: `__eb.fahndung.test`.
+
+## 7.2 Bauamt mit drei Etagen
 - Modell: `amt_huelle()` in `tools/city_voxel.py` baut Hülle, Decken, Treppenhaus, Schacht, Vorderwand (`_f`) und Dach (`_d`). `bauamt()` richtet ein. Das Finanzamt kann dieselbe Hülle nehmen. Böden bei 0,25 / 3,25 / 6,25.
 - `ROOMK.b_bau`: `gl` = weitere Scheiben [x0, x1, y, Höhe], `etagen`, `namen`, `lift` = Mitte des Schachts, `sitze` [x, y, z, Vierteldrehung], `tafeln` [x, y, z, Aufschrift, Titel, Absätze].
 - Aufzug: `lifteSim` in `erzspieler.js`, Zustand über `spieler.lift(k)`. Türen gehen nur auf der Etage auf, auf der die Kabine steht.

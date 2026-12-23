@@ -124,7 +124,7 @@ export function createSturz(X) {
   }
 
   // ---------- Wie die Leute auf Durchsagen, Trupps und Plakate reagieren ----------
-  let echo = [], trT = 0; const ansprech = (p, laut) => !p.hid && !p.re && !p.pre && (p.st === 'ring' || laut && p.st === 'leg') && !p.dog && !CITY.net.road(p.x, p.z) && R.time > (laut ? p.lcd || 0 : p.tcd || 0);
+  let echo = [], trT = 0; const ansprech = (p, laut) => !p.hid && !p.flieht && !p.re && !p.pre && (p.st === 'ring' || laut && p.st === 'leg') && !p.dog && !CITY.net.road(p.x, p.z) && R.time > (laut ? p.lcd || 0 : p.tcd || 0);
   function ruf(p, t, s) {   // Durchsage mit Megafon; wer in Hörweite ist, reagiert nach seinem Wesen
     p.pose = 'mega'; p.ruft = s; if (say(p, t, 2, s)) for (let k = 0; k < 9; k++) X.sTone(rnd(170, 330), 0.12, 'sawtooth', 0.022 * nah(p), k * 0.17);
     const l = CITY.peds.filter((q) => ansprech(q, true) && Math.hypot(q.x - p.x, q.z - p.z) < 16).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, MOBILE ? 4 : 8);
