@@ -1,10 +1,10 @@
 // Online-Spielezentrale: Lobby mit Hauptprofil in der Mitte, Freunden links und Spielen rechts.
 // Online-Teil: js/online.js (Freunde, Räume, Spielersuche), Spiegel: js/mirror.js.
-import { $, h, icon, sheet, toast, menu, confirmSheet } from './ui.js';
+import { $, h, icon, toast, menu, sheet, confirmSheet } from './ui.js';
 import { listProfiles, avatar, editProfile, pickPlayers, getProfile } from './profiles.js';
 import { GAMES, CPU_GAMES, zentraleApi, openFx } from './games.js';
 import * as on from './online.js';
-import { hasTurn } from './ice.js';
+import { hasTurn, loadIce, testRelay } from './ice.js';
 import { PARTY } from './p8.js';
 
 // Alle Spiele der Lobby: Duell-Spiele + Partyspiele (Schlüssel p_…)
@@ -97,6 +97,32 @@ function panzerGuest(code) {
   document.body.append(root);
 }
 
+// ---------- Verbindung prüfen: Was geht, was fehlt? ----------
+function pruefSheet() {
+  return sheet('Verbindung prüfen', (body, close) => {
+    const liste = h('div.zpruef'), fazit = h('p.dlgtext', { role: 'status', text: 'Einen Moment, ich teste alles einmal durch …' });
+    const zeile = (titel) => { const s = h('small', { text: 'wird geprüft …' }), z = h('div.zpr', null, h('i'), h('span', null, h('b', { text: titel }), s)); liste.append(z); return (art, text) => { z.className = 'zpr ' + art; s.textContent = text; }; };
+    const lauf = async () => {
+      liste.replaceChildren(); nochmal.disabled = true;
+      const a = zeile('Vermittlung'), b = zeile('Eigener Server'), c = zeile('Verbindungshilfe');
+      on.goOffline();
+      const an = !!(await on.goOnline());
+      a(an ? 'ok' : 'nein', an ? 'Freunde können dich finden.' : on.status() === 'twice' ? 'Du bist schon auf einem anderen Gerät oder in einem anderen Tab online.' : 'Nicht erreichbar. Kein Internet, oder das Netz sperrt den Dienst (z. B. Schul-WLAN).');
+      const url = on.serverUrl(); let ping = null;
+      try { ping = url ? await (await fetch(url + '/ping', { cache: 'no-store', signal: AbortSignal.timeout(6000) })).json() : null; } catch (e) { /* nicht erreichbar */ }
+      b(ping && ping.ok ? 'ok' : 'nein', ping && ping.ok ? 'Läuft. Die Weltrangliste geht.' : 'Nicht erreichbar. Die Weltrangliste geht gerade nicht.');
+      if (ping && ping.turn) await loadIce(url);
+      const r = await testRelay(), hilfe = r.eigene || r.notloesung;
+      c(r.eigene ? 'ok' : hilfe ? 'mittel' : 'nein', r.eigene ? 'Läuft. Auch verschiedene Netze gehen.' : hilfe ? 'Nur die freie Notlösung. Klappt oft, aber nicht immer.' : ping && ping.turn ? 'Eingerichtet, aber dieses Netz blockiert sie.' : 'Fehlt noch auf dem Server (TURN-Schlüssel).');
+      fazit.textContent = !an ? 'Online spielen geht gerade nicht.' : r.eigene ? 'Alles bereit: Du kannst mit Freunden an anderen Orten spielen.' : hilfe ? 'Im selben WLAN geht es. Von anderen Orten klappt es meistens.' : 'Im selben WLAN geht es. Von anderen Orten klappt es nur manchmal, solange die Verbindungshilfe fehlt.';
+      nochmal.disabled = false;
+    };
+    const nochmal = h('button.btn', { text: 'Nochmal prüfen', on: { click: lauf } });
+    body.append(fazit, liste, h('div.dlgactions', null, nochmal, h('button.btn.primary', { text: 'Fertig', on: { click: () => close(true) } })));
+    lauf();
+  });
+}
+
 // ---------- Lobby ----------
 let selGame = store.get('zGame', 'ttt');
 if (!ALL[selGame]) selGame = 'ttt';
@@ -110,8 +136,8 @@ export async function renderZentrale(ctx, opts = {}) {
     eyebrow: 'Online', title: 'Spielezentrale',
     meta: '',
     actions: [ctx.iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
-      { label: 'Alle Spiele (klassisch)', icon: 'game', onClick: () => ctx.go({ view: 'games' }) },
       { label: 'Neues Profil', icon: 'plus', onClick: async () => { if (await editProfile()) again(); } },
+      { label: 'Verbindung prüfen', icon: 'check', onClick: () => pruefSheet() },
       { label: 'Server für Weltrangliste', icon: 'trophy', onClick: async () => { const { promptSheet } = await import('./ui.js'); const v = await promptSheet('Server für Weltrangliste', { label: 'Adresse (…workers.dev)', value: on.serverUrl(), placeholder: 'https://spiele.name.workers.dev', ok: 'Sichern' }); if (v == null) return; if (!on.setServer(v)) toast('Die Adresse muss auf .workers.dev enden.'); else { toast(v ? 'Gesichert.' : 'Entfernt.'); on.uploadScore(true); } } },
       { label: on.status() === 'off' ? 'Online gehen' : 'Offline gehen', icon: 'user', onClick: () => { if (on.status() === 'off') on.goOnline(); else on.goOffline(); } },
     ]))],

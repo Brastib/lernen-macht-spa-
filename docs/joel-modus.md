@@ -3,7 +3,7 @@
 Joels eigenes Spiel „Blast Isle“ (`joel.html`, aus seiner Datei übernommen) läuft im Vollbild-iframe (`js/joel.js`).
 Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 
-- **Start:** Profil „Jöhl“ (auch Joehl) → sofort nur dieser Modus: beim Tippen auf Erzbomber, nach dem Anlegen des Profils, und beim App-Start, wenn nur Jöhl ein Profil hat. Sonst Hilfe/Menü → „Joel-Modus“. Zurück: Menu → „Back to the app“.
+- **Start:** Profil „Jöhl“ (auch Joehl) → sofort nur dieser Modus: beim Tippen auf Erzbomber, nach dem Anlegen des Profils, und beim App-Start, wenn nur Jöhl ein Profil hat. Sonst Hilfe/Menü → „Joel-Modus“. Zurück: Menü → „Zurück zur App“.
 - **Spielstand:** localStorage `blast`, pro Gerät und Browser, ohne Konto. Der Speichercode ist seit 5.8 weg (Wunsch). `clean()` rechnet alte Stände um (`v: 3`) und erstattet, was entfallen ist (`back`): Ödland 2.500, Weihnachtsinsel 8.000, gekürzte Upgrade-Stufen zum alten Preis.
 - **Insel:** nur noch Weihnachten (Index 0, x1, von Anfang an). Wiese und Ödland sind gelöscht.
 - **Erze (seit 5.84):** Kohle 2, Eisen 4, Gold 7, Diamant 17.
@@ -19,4 +19,5 @@ Oberfläche und Look sind seine Version; nichts vom Erzbomber-HUD hineinmischen.
 - **Icons:** Bomben-Bilder aus Version 1 (Wunsch 22.12., nicht neu zeichnen). `icon()` malt sie im 14×14-Raster samt Hintergrund als PNG (kein SVG, damit Handy-Browser im Dunkelmodus keine Farben umdrehen); nur in Vielfachen von 14 px zeigen (42, 56, 70). Golden nur bei freigeschaltetem bzw. aktivem Skin, sonst schwarz.
 - Three.js r128 und Pixelify Sans liegen in `vendor/`, damit es offline geht.
 - Tests (nicht im Repo): `/home/claude/test/jtest.py`, `jeco.py`, `japp.py`.
-- **Eigenständige Version:** `blast-isle/index.html` ist die installierbare App und lädt immer die aktuelle `joel.html` (eigener Spielstand `blastisle`, offline aus dem Speicher). Ersetzt werden dabei: die Schlüssel `'blast'`, die Spracherkennung, der Zurück-Knopf und `vendor/`-Pfade; diese Stellen in `joel.html` so lassen. Einzeldatei zum Verschicken: `python3 tools/blast-isle-bauen.py`.
+- **Sprache (seit Lern-App 1.0, 23.12.2026):** nur Deutsch, die Texte stehen direkt im Code (keine Tabelle mehr).
+- **Eigenständige Version:** `blast-isle/index.html` ist die installierbare App und lädt immer die aktuelle `joel.html` (eigener Spielstand `blastisle`, offline aus dem Speicher). Ersetzt werden dabei: die Schlüssel `'blast'`, der Zurück-Knopf und `vendor/`-Pfade; diese Stellen in `joel.html` so lassen. Einzeldatei zum Verschicken: `python3 tools/blast-isle-bauen.py`.

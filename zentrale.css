@@ -183,7 +183,6 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 .zpzclose { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 8px; }
 
 /* Einstieg auf der Spiele-Seite */
-.ghero.zhero { background: radial-gradient(90% 140% at 0% 0%, var(--accent-soft), transparent 60%), var(--surface); }
 
 /* schmal: untereinander, Profil zuerst */
 @media (max-width: 980px) {
@@ -247,3 +246,10 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 .zrgw { display: inline-flex; align-items: center; gap: 4px; }
 .zaddf { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; min-height: 32px; font-size: 13px; white-space: nowrap; }
 .zaddf svg { width: 14px; height: 14px; }
+
+/* Verbindung prüfen */
+.zpruef { display: grid; gap: 8px; margin-top: 12px; }
+.zpr { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line); }
+.zpr i { flex: none; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: var(--muted); }
+.zpr.ok i { background: #2f9e5b; } .zpr.mittel i { background: #e0a106; } .zpr.nein i { background: var(--danger); }
+.zpr b, .zpr small { display: block; } .zpr small { font-size: 14.5px; color: var(--muted); }

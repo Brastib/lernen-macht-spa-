@@ -81,7 +81,6 @@ async function refresh() { try { if (!document.getElementById('editor') || docum
 // ---------- Gedächtnis ----------
 async function memList() { return ((await db.getMeta('bbmem')) || { id: 'bbmem', notes: [] }).notes; }
 async function memSave(notes) { await db.putItems('meta', { id: 'bbmem', notes }); }
-export async function memNotes() { return memList(); }
 
 // ---------- Zusammenfassung für die Text-KI (damit sie „alles weiß“) ----------
 export async function contextSummary() {

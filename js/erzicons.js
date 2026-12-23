@@ -72,7 +72,6 @@ const mix = (c, t, f) => '#' + hx(c).map((q, i) => Math.round(q + (hx(t)[i] - q)
 // Erz-Brocken in der Farbe des Erzes: Gestein mit Kristallen
 const ORE = '..............|.....hh.......|....hccc..hh..|....cccs.hccs.|..hhcccs.cccs.|.hccscss.cccs.|.cccscsshcssG.|.cccsGGccsGGG.|.GcsGGGGcGGGd.|GGGGhhGGGGGGdd|GGGhccsGGGGddd|dGGcccsGGddddd|.dddcsddddddd.|..dddddddddd..';
 export function oreURL(c) { const id = 'ore' + c; return cache[id] || (cache[id] = bake(rows(ORE, { G: '#7d8492', d: '#555c6a', c, h: mix(c, '#ffffff', 0.55), s: mix(c, '#000000', 0.32) }), 14, 14)); }
-export const oreIcon = (c, cls = 'eb-ui') => wrap(oreURL(c), cls);
 // Gesichter der Figuren: gleiche Pixel-Köpfe wie in der Stadt. o: { skin, hair, shirt, bg, cap, glasses, beard, hood, fedora, mean }
 export function faceSvg(o) {
   const px = {}, R = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) px[i + ',' + j] = c; };

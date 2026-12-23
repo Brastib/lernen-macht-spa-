@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v594';
+const VERSION = 'v600';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -17,6 +17,10 @@ const FILES = [
   './style.css',
   './design.css',
   './ordnung.css',
+  './app.css',
+  './vendor/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2',
+  './img/spiele/erzbomber.webp', './img/spiele/panzer.webp', './img/spiele/grubenfest.webp', './img/spiele/kruemelreich.webp', './img/spiele/chessforge.webp',
+  './js/katalog.js', './js/spiele.js', './js/spieler.js', './js/tankfx.js',
   './manifest.webmanifest',
   './js/app.js',
   './js/db.js',
@@ -34,7 +38,7 @@ const FILES = [
   './serial.css',
   './js/reader.js',
   './js/tools.js',
-  './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/deutschcourse.js', './js/stildeck.js', './js/fehler.js', './js/wortjagd.js', './js/groesse.js', './js/notenwurf.js', './js/erzbomber.js', './js/erzlang.js', './js/gamelang.js', './js/erzbomben.js', './js/erzicons.js', './js/erzstadt.js', './js/erzgespraech.js', './js/erztag.js', './js/erzbetrieb.js', './js/erzsturz.js', './js/erzgras.js', './js/erzalltag.js', './js/erzbasis.js', './js/erztiere.js', './js/erzbaustelle.js', './js/erzled.js', './js/geraet.js', './js/joel.js', './js/grubenfest.js', './joel.html', './vendor/three-r128.min.js', './vendor/pixelify-sans-latin-500-normal.woff2', './vendor/pixelify-sans-latin-700-normal.woff2', './js/erzberge.js', './js/erzstrassen.js', './vendor/fonts/jersey-15-latin-400-normal.woff2', './js/keks.js', './js/ftool.js', './js/duo1.js', './js/duo2.js', './js/tinte.js', './js/koop.js', './js/duo4.js', './js/duo5.js', './js/duo6.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
+  './js/cards.js', './js/chemdeck.js', './js/chemcourse.js', './js/course.js', './js/coursekit.js', './js/courses.js', './js/deutschcourse.js', './js/stildeck.js', './js/fehler.js', './js/wortjagd.js', './js/groesse.js', './js/notenwurf.js', './js/erzbomber.js', './js/erzbomben.js', './js/erzicons.js', './js/erzstadt.js', './js/erzgespraech.js', './js/erztag.js', './js/erzbetrieb.js', './js/erzsturz.js', './js/erzgras.js', './js/erzalltag.js', './js/erzbasis.js', './js/erztiere.js', './js/erzbaustelle.js', './js/erzled.js', './js/geraet.js', './js/joel.js', './js/grubenfest.js', './joel.html', './vendor/three-r128.min.js', './vendor/pixelify-sans-latin-500-normal.woff2', './vendor/pixelify-sans-latin-700-normal.woff2', './js/erzberge.js', './js/erzstrassen.js', './vendor/fonts/jersey-15-latin-400-normal.woff2', './js/keks.js', './js/ftool.js', './js/duo1.js', './js/duo2.js', './js/tinte.js', './js/koop.js', './js/duo4.js', './js/duo5.js', './js/duo6.js', './js/duo3.js', './js/wortliste.js', './js/mathcourse.js', './js/relicourse.js', './js/physcourse.js', './js/engcourse.js', './js/checkin.js', './js/chemcourse2.js', './js/chemcourse3.js', './js/chemsvg.js',
   './js/homework.js',
   './js/pdfio.js',
   './js/mathfn.js',

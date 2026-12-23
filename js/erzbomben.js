@@ -4,7 +4,6 @@
 export const VOX = 0.125;   // Kantenlänge eines Pixels in Blöcken (vor der Vergrößerung im Spiel)
 
 const DARK = [34, 36, 44], WHITE = [236, 240, 248], FIRE = [255, 132, 26], FIRE2 = [255, 218, 92];
-const TAU = Math.PI * 2;
 
 function model(build) {
   const M = new Map(), key = (x, y, z) => (x + 64) + (y + 64) * 128 + (z + 64) * 16384;

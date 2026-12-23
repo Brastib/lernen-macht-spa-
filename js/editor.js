@@ -1,11 +1,11 @@
 // Schreib-Ansicht: mit Apple Pencil (oder Finger) auf Blätter und Scans schreiben.
 import * as db from './db.js';
 import { fillHit } from './paper.js';
-import { SHEET_GAP, SHEET_P, isSheets, sheetsHeight, sheetCountOf, sheetIndex, sheetTop, drawPageBg, flowLines } from './paper.js';
-import { PAGE_W, A4_H, drawPaper, drawStroke, drawStrokes, drawMarkerLayer, renderPage, pageHeight, blobToImage, paperLines, fitText, lhOf, lineHeight, textWidthMax, FONT } from './paper.js';
+import { SHEET_GAP, SHEET_P, isSheets, sheetsHeight, sheetCountOf, sheetIndex, sheetTop, drawPageBg } from './paper.js';
+import { PAGE_W, A4_H, drawStroke, drawStrokes, drawMarkerLayer, renderPage, pageHeight, blobToImage, paperLines, fitText, lhOf, lineHeight, textWidthMax, FONT } from './paper.js';
 import { makeTool, drawTool, hitTool, findEdge, snapPoint, niceAngle, niceRadius, magnetTool, TOOL_NAMES, KNOB_OFF, MM } from './tools.js';
 import { menu, sheet, h as el, toast, busy, promptSheet, shareReady, zoomBar } from './ui.js';
-import { compile, mathify, expoInput, supify } from './mathfn.js';
+import { compile, mathify, expoInput } from './mathfn.js';
 import { axesBox, axesFrame } from './paper.js';
 import { detectGaps, textForGap, baselineShift, gapAt } from './gaps.js';
 

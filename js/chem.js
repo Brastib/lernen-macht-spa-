@@ -1,5 +1,5 @@
 // Chemie: Atommodell, Übersichten (Bindungen, Organik, Säuren/Basen, Metalle), Molmasse-Rechner. Alles offline.
-import { h, icon, toast, sheet } from './ui.js';
+import { h, toast, sheet } from './ui.js';
 import { ELEMENTS, CATS, pseWidget } from './kit.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';

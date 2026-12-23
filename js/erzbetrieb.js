@@ -1,7 +1,6 @@
 // Erzbomber – Stadtbetrieb (ab 4.0): Busse, Bahn, Post, Basketball, Leute in Innenräumen.
 // Jede Figur folgt einem kleinen Drehbuch (Generator): `yield` wartet ein Bild und liefert dt. So ist jeder Ablauf von oben nach unten lesbar
 // und bricht nie mittendrin ab. Gezeichnet wird in erzbomber.js (drawPerson liest pose, sub, veh, gy).
-import { $t } from './erzlang.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), cl = (x) => Math.max(0, Math.min(1, x));
 
@@ -294,4 +293,4 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   }
   return { werk: { actor, go, path, ring, wait, turn }, build, sim, zug, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };
 }
-const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'].map((t) => $t(t)), putz: ['Schon wieder Döner-Papier.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'].map((t) => $t(t)), post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'].map((t) => $t(t)), schluss: ['Es wird dunkel. Morgen Revanche!', 'Letzter Korb zählt! … Zu spät.', 'Ich muss heim, Abendessen!'].map((t) => $t(t)), korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'].map((t) => $t(t)) };
+const T = { muell: ['Hey! Da vorn ist ein Eimer!', 'Na toll. Und wer räumt das weg?', 'Unmöglich, so was.', 'Das hab ich gesehen!'], putz: ['Schon wieder Döner-Papier.', 'Einer muss es ja machen.', 'Die Eimer stehen doch überall!', 'So. Sauber.'], post: ['Paket für Sie!', 'Einmal unterschreiben, bitte.', 'Ist schwer. Sind da Steine drin?', 'Post ist da!'], schluss: ['Es wird dunkel. Morgen Revanche!', 'Letzter Korb zählt! … Zu spät.', 'Ich muss heim, Abendessen!'], korb: ['Drin!', 'Ha, zwei Punkte!', 'Nichts als Netz!', 'Zu einfach!'] };

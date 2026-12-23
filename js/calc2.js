@@ -1,5 +1,5 @@
 // Rechner, Teil 2: Gleichungen lösen (mit Lösungsweg) und Statistik. Alles offline, ohne eval.
-import { h, icon, toast } from './ui.js';
+import { h } from './ui.js';
 import { compile, expoInput, supify } from './mathfn.js';
 import { toFrac, fracEl, de } from './kit.js';
 

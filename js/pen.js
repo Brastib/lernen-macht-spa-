@@ -11,7 +11,6 @@ window.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'pen' && !penSeen) { penSeen = true; try { sessionStorage.setItem('penSeen', '1'); } catch (er) { /* egal */ } }
 }, { capture: true, passive: true });
 
-export const usesPencil = () => penSeen;
 
 // true = dieser Kontakt soll NICHT malen (Handballen oder großer Fingerabdruck, während es einen Pencil gibt)
 export function isPalm(e) {

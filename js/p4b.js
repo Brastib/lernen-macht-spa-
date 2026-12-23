@@ -1,7 +1,7 @@
 // Papier-Spiele, Paket 4 (Teil 2): Kritzelgolf (Bahn selbst malen, dann putten) und Malraten (einer malt, der andere rät).
 import { h, icon, toast } from './ui.js';
 import { attachPen, smoothPath, isPalm } from './pen.js';
-import { FONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard } from './sketch.js';
+import { FONT, isDark, inkOf, paper, prect, pcirc, canvasBox, chip, store, rng, turnCard } from './sketch.js';
 
 // ======================================================================
 // Kritzelgolf

@@ -370,7 +370,6 @@ export function saveGarage(name, g) {
   if (pr) { setProfileData(pr.id, 'tanks', g); return; }
   const all = store.get('tkGarage', {}); all[gkey(name)] = g; store.set('tkGarage', all);
 }
-export function addBolts(name, n) { const g = garage(name); g.bolts += n; saveGarage(name, g); return g.bolts; }
 
 // ---------- Gesamt-Rangliste (Wertung) ----------
 // rating startet bei 1000, nach jedem Spiel +/- je nach Platz. hist = letzte Ränge in der Rangliste.

@@ -334,4 +334,3 @@ export function groesseShow(fx) {
 }
 export const groesseHL = (fx) => { css(); return higherLower(fx); };
 export const groesseEst = (fx) => { css(); return estimateSolo(fx); };
-export const _groesseData = O;

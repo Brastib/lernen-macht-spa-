@@ -12,7 +12,6 @@ const HEAD='<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" hr
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 fetch('../joel.html',{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.text()}).then(s=>{
   s=s.replace(/'blast(-accounts)?'/g,"'blastisle$1'")
-    .replace("german=JSON.parse(localStorage.getItem('gLang'))==='de'","german=/^de/i.test(navigator.language)")
     .replace('if(parent!=window){','if(false){')
     .replace(/vendor\//g,'../vendor/')
     .replace('<link rel="icon" href="icons/icon-192.png">',()=>HEAD);

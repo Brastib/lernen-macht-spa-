@@ -353,7 +353,6 @@ recEvents.addEventListener('duel', (e) => {
 // Wer zuerst sucht, belegt einen Warteplatz (PeerJS-ID pro Spiel). Wer danach sucht, verbindet sich dorthin.
 // Kommt niemand, geht es mit einem Bot los.
 let mm = null;
-export const searching = () => !!mm;
 export function cancelSearch() { if (!mm) return; mm.stop(); mm = null; emit('mm'); }
 export async function search(game, { wait = 25, onTick } = {}) {
   if (mm) cancelSearch();
@@ -414,7 +413,7 @@ export async function search(game, { wait = 25, onTick } = {}) {
 // ---------- Weltrangliste (Cloudflare Worker: worker/spiele-worker.js, D1-Datenbank „spiele“) ----------
 const SERVER = 'https://lernen.bastian-buchmann39.workers.dev';   // Worker „lernen“ (Code aus worker/spiele-worker.js, D1 spiele)
 const okSrv = (u) => typeof u === 'string' && (/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(u) || (/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(u) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)));   // lokal nur zum Testen
-export const serverUrl = () => { const u = store.get('zSrv', ''); return okSrv(u) ? u : SERVER; };
+export const serverUrl = () => { const u = store.get('zSrv', ''); return okSrv(u) ? u : /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '' : SERVER; };   // beim lokalen Testen nie in die echte Weltrangliste schreiben
 export function setServer(u) { u = String(u || '').trim().replace(/\/+$/, ''); if (u && !/^https?:/.test(u)) u = 'https://' + u; if (u && !okSrv(u)) return false; store.set('zSrv', u); emit('srv'); return true; }
 let findP = null;
 export function findServer() {

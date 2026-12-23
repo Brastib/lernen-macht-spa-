@@ -5,7 +5,6 @@ import { h, icon, toast, sheet } from './ui.js';
 
 export const canSpeak = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 const Rec = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
-export const canDictate = () => !!Rec();
 
 const ABBR = /^(z|B|d|h|u|a|S|Nr|bzw|ca|vgl|usw|etc|Dr|Hr|Fr|St|Abb|Kap|Aufg|bspw|evtl|ggf|inkl|Mio|Mrd)\.$/i;
 // Text in Sätze teilen (Abkürzungen wie „z. B.“, „S. 12“ und Zahlen wie „3.5“ nicht trennen)

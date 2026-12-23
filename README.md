@@ -13,7 +13,7 @@ Offline-Web-App (PWA) fürs iPad mit Apple Pencil. Kein App Store, keine Cloud: 
 - **Erinnerungen**: für Hausaufgaben, Lernen und Eigenes, auch als Termin für den iPad-Kalender.
 - **Hausaufgaben** pro Fach, Übersicht „Heute“ auf der Startseite.
 - **PDF**: Arbeitsblätter als PDF importieren und beschriftete Seiten als PDF speichern.
-- **Chessforge**: Schach als Abenteuer in 3D, unter Games (Technik: `docs/chessforge.md`).
+- **Chessforge**: Schach als Abenteuer in 3D, unter Spiele (Technik: `docs/chessforge.md`).
 - **Programmieren**: eigene Projekte in HTML/CSS/JavaScript (mit Live-Vorschau, gut für kleine Spiele), Python und Lua. Mit Beispielspielen, Tastenleiste fürs iPad und Schutz gegen Endlosschleifen.
 - **Suche** (auch Wörter auf Scans durch Texterkennung, nur Druckschrift) und **Sicherung** (eine .json-Datei mit allem).
 
@@ -22,6 +22,7 @@ Offline-Web-App (PWA) fürs iPad mit Apple Pencil. Kein App Store, keine Cloud: 
 2. Teilen → „Zum Home-Bildschirm“. Danach startet die App wie eine normale App und läuft offline.
 
 ## Technik
+- Aufbau und Regeln für neue Teile: `docs/aufbau.md`.
 - Reines HTML/CSS/JavaScript (ES-Module), kein Build-Schritt.
 - Daten in IndexedDB (Datenbank `lernapp`).
 - `sw.js` speichert die App für den Offline-Betrieb. Bei jeder Änderung `VERSION` erhöhen.

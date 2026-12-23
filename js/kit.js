@@ -1,5 +1,5 @@
 // Werkzeuge für die Schule: Taschenrechner, Fokus-Timer, Einheiten, Periodensystem, Formelsammlung. Alles offline.
-import { $, h, icon, toast, sheet } from './ui.js';
+import { $, h, icon, toast } from './ui.js';
 import { sciCalc, numText } from './scicalc.js';
 export { de };
 
@@ -69,9 +69,6 @@ function calcModes(root) {
   for (const [k, l] of modes) seg.append(h('button', { 'data-k': k, text: l, on: { click: () => { cur = k; store.set('calcMode', k); draw(); } } }));
   root.append(seg, box);
   draw();
-}
-export function calcSheet() {
-  return sheet('Taschenrechner', (body) => calcWidget(body, { compact: true }), { wide: true });
 }
 
 // ================= Fokus-Timer =================

@@ -115,11 +115,9 @@ h2.section {
 .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--hair), 0 2px 6px rgba(16, 20, 40, .10); }
 
 /* Chips */
-.chip, .gcat { transition: background var(--t-med) var(--ease), color var(--t-med) var(--ease), transform var(--t-fast) var(--ease); }
-.chip:active, .gcat:active { transform: scale(.95); }
+.chip{ transition: background var(--t-med) var(--ease), color var(--t-med) var(--ease), transform var(--t-fast) var(--ease); }
+.chip:active{ transform: scale(.95); }
 .chips .chip, .empty .chip { background: var(--surface); box-shadow: var(--hair), var(--e1); color: var(--ink-2); }
-.gcat { box-shadow: var(--hair); font-weight: 600; }
-.gcat.on { background: var(--ink); color: var(--bg); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .35); }
 
 /* Eingaben */
 .field { border-radius: var(--r-md); background: var(--surface-2); box-shadow: inset 0 0 0 0.5px var(--line); transition: box-shadow var(--t-med) var(--ease), background var(--t-med) var(--ease); }
@@ -131,34 +129,19 @@ h2.section {
 .homehead .actions { gap: 8px; }
 
 /* Bereichs-Leiste: ruhiger Segment-Schalter */
-.areabar { padding-bottom: 14px; }
-.areaseg {
-  position: relative; gap: 2px; padding: 4px; border-radius: 16px;
-  background: var(--surface-2); box-shadow: inset 0 0 0 0.5px var(--line);
-}
-.areaseg button {
-  min-height: 46px; border-radius: 13px; font: 600 15px/1.1 var(--font); letter-spacing: -0.01em;
-  transition: color var(--t-med) var(--ease), background var(--t-med) var(--ease), transform var(--t-fast) var(--ease);
-}
-@media (hover: hover) { .areaseg button:not(.on):hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); } }
-.areaseg button.on {
-  background: var(--surface); color: var(--ink);
-  box-shadow: var(--hair), 0 2px 6px rgba(16, 20, 40, .10);
-}
-.areaseg button.on .ic { stroke-width: 2; }
-.areabadge { box-shadow: 0 0 0 2px var(--surface); }
+
 @keyframes segin { from { transform: scale(.92); opacity: .6; } }
 
 /* Karten-Grundform (Kacheln, Dashboard, Banner) */
-.qtile, .ptile, .dash, .gbanner, .subject {
+.qtile, .ptile, .dash, .subject {
   background: var(--surface);
   box-shadow: var(--hair), var(--e1);
   transition: transform var(--t-med) var(--spring), box-shadow var(--t-med) var(--ease), background var(--t-med) var(--ease);
 }
 @media (hover: hover) {
-  .qtile:hover, .ptile:hover, .gbanner:hover, .subject:hover { box-shadow: var(--hair), var(--e2); }
+  .qtile:hover, .ptile:hover, .subject:hover { box-shadow: var(--hair), var(--e2); }
 }
-.qtile:active, .ptile:active, .gbanner:active, .subject:active { transform: scale(.97); transition-duration: var(--t-fast); }
+.qtile:active, .ptile:active, .subject:active { transform: scale(.97); transition-duration: var(--t-fast); }
 
 /* Schnellzugriff */
 .qgrid { gap: 12px; }
@@ -166,22 +149,19 @@ h2.section {
 .qname { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Symbol-Kacheln: ruhig und einheitlich (Nutzerwunsch 2026-11-25: nicht zu bunt) */
-.qic, .ptileic, .gbanner .ptileic, .dashic {
+.qic, .ptileic, .dashic {
   background: var(--surface-2); color: var(--ink-2); box-shadow: none;
 }
 .qic { width: 44px; height: 44px; border-radius: 12px; }
 .ptileic { width: 40px; height: 40px; border-radius: 11px; margin-bottom: 10px; }
 .qic .ic, .ptileic .ic { width: 22px; height: 22px; stroke-width: 1.8; }
 .ptile:hover .ptileic, .ptile:focus-visible .ptileic { background: var(--accent-soft); color: var(--accent); }
-.ptile.glast .ptileic { background: #e5484d; color: #fff; }
 
 /* Kacheln */
 .ptiles { gap: 14px; }
 .ptile { padding: 18px; border-radius: var(--r-lg); min-width: 0; }
 .ptile b { font: 650 16px/1.25 var(--font-display); letter-spacing: -0.012em; }
 .ptile small { font-size: 13px; line-height: 1.35; }
-.gbanner { padding: 16px 18px; border-radius: var(--r-lg); }
-.gbanner b { font: 650 17px/1.25 var(--font-display); }
 
 /* Wochenleiste */
 .todaycol { border-radius: var(--r-lg); box-shadow: var(--hair), var(--e1); }
@@ -212,13 +192,11 @@ h2.section {
 .emptyart span { border-radius: 4px; box-shadow: var(--e2), var(--hair); }
 
 /* Versions-Zeile */
-.appversion { margin-top: 44px; font-size: 12px; letter-spacing: .02em; opacity: .8; }
 
 /* ---------- Übergänge ---------- */
 #view.enter > * { animation: dsrise .28s var(--ease) both; }
 #view.enter > * { animation-delay: 0s !important; }
 @keyframes dsrise { from { opacity: 0; transform: translateY(4px); } }
-#view.enter > .areabar { animation: none; }
 
 /* ---------- Dialoge, Menüs, Hinweise ---------- */
 .dlgscrim {
@@ -233,7 +211,7 @@ h2.section {
 .dlgbody { padding: 6px 24px 24px; }
 @keyframes dlgin { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 
-.menu, .popover {
+.menu{
   border-radius: 16px; background: var(--glass-strong); 
   box-shadow: var(--hair), var(--e3);
 }
@@ -260,8 +238,6 @@ h2.section {
   position: relative; z-index: 2;
 }
 .back { font-weight: 600; }
-
-
 
 /* ---------- Paket 2: Bibliothek, Fach, Buch, Editor, Leser ---------- */
 /* Buch-Umschläge wie echte Bücher: Rücken mit Falz, leichter Glanz, Tiefe */
@@ -299,12 +275,11 @@ h2.section {
 .ck.sci { box-shadow: inset 0 0 0 0.5px var(--line); font-weight: 550; }
 .ck:active { transform: scale(.94); }
 .ck.eq { background: var(--accent-grad); color: #fff; box-shadow: none; }
-.calcscreen { border-radius: var(--r-lg); }
-.calcout { color: var(--accent); }
+
 .ttcell { border-radius: 12px; transition: transform var(--t-fast) var(--ease), box-shadow var(--t-med) var(--ease); }
 .ttcell:active { transform: scale(.97); }
 .ttnum { border-radius: 12px; }
-.examrow, .gradecard, .msgrow { border-radius: var(--r-lg); }
+.examrow, .msgrow { border-radius: var(--r-lg); }
 .examcount { border-radius: 16px; }
 .gradepick button { border-radius: 12px; }
 
@@ -312,10 +287,10 @@ h2.section {
 .glist { border-radius: var(--r-lg); }
 .grow { transition: background var(--t-fast); }
 .grow:active { background: var(--surface-2); }
-.gcats { gap: 8px; padding-block: 4px 8px; }
+
 .ghero, .nghero { border-radius: var(--r-xl); }
-.hubcard, .ngcard, .ngtile, .pfcard, .tkmode, .tkmap { border-radius: var(--r-lg); transition: transform var(--t-med) var(--spring), box-shadow var(--t-med) var(--ease); }
-.hubcard:active, .ngcard:active, .ngtile:active, .pfcard:active, .tkmode:active, .tkmap:active { transform: scale(.97); }
+.hubcard, .ngcard, .ngtile, .tkmode, .tkmap { border-radius: var(--r-lg); transition: transform var(--t-med) var(--spring), box-shadow var(--t-med) var(--ease); }
+.hubcard:active, .ngcard:active, .ngtile:active, .tkmode:active, .tkmap:active { transform: scale(.97); }
 
 /* ---------- Paket 2-4: alle Karten in allen Bereichen gleich ---------- */
 /* Gleiche Kante, gleicher Schatten wie die Startseite. Spielfelder selbst bleiben unberührt. */
@@ -331,7 +306,7 @@ h2.section {
   h2.section { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen, .dlg, .menu, .toast, #view.enter > *, .areaseg button.on { animation: none !important; }
+  .screen, .dlg, .menu, .toast, #view.enter > *{ animation: none !important; }
 }
 
 /* =====================================================================
@@ -444,13 +419,7 @@ h2.section {
 .fcb[hidden] { display: none; }
 .fcbody { min-width: 0; }
 .fcalc .calc { gap: 8px; }
-.fcalc .calcscreen { padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-2); box-shadow: none; }
-.fcalc .calctop { gap: 4px; margin-bottom: 2px; }
-.fcalc .calctop small { display: none; }
-.fcalc .calcmode { height: 28px; min-width: 40px; padding: 0 8px; font-size: 12px; background: var(--surface); }
-.fcalc .calcin { font-size: 21px; padding: 2px 0; }
-.fcalc .calcout { min-height: 26px; font-size: 19px; }
-.fcalc .calcout.err { font-size: 12.5px; text-align: right; }
+
 .fcalc .calcvars { min-height: 0; margin-top: 6px; padding-top: 6px; gap: 4px; }
 .fcalc .calcvars > small { display: none; }
 .fcalc .calcvars:not(:has(.vchip)) { display: none; }
@@ -458,7 +427,7 @@ h2.section {
 .fcalc .ck { min-height: 40px; border-radius: 11px; font-size: 17px; }
 .fcalc .ck.sci { min-height: 32px; font-size: 13px; border-radius: 9px; }
 .fcalc .calchist { display: none; }
-.fcalc.small .ck.sci, .fcalc.small .calcvars, .fcalc.small .calcmode:not(:first-child), .fcalc.fitsmall .ck.sci, .fcalc.fitsmall .calcvars { display: none; }
+.fcalc.small .ck.sci, .fcalc.small .calcvars, .fcalc.fitsmall .ck.sci, .fcalc.fitsmall .calcvars { display: none; }
 .fcalc.min .calcpad, .fcalc.min .calcvars, .fcalc.fitmin .calcpad, .fcalc.fitmin .calcvars { display: none; }
 .fcmin .ic { transition: transform var(--t-fast, .15s) ease; transform: rotate(180deg); }
 .fcalc.min .fcmin .ic { transform: none; }

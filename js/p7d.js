@@ -2,7 +2,7 @@
 // Die Wagen fahren von selbst, man lenkt mit zwei Knöpfen. Tintenfässer einsammeln und dann
 // Hindernisse quer auf die Strecke malen. Sand bremst, im Teich muss man neu starten.
 import { h, icon } from './ui.js';
-import { FONT, isDark, inkOf, paper, pline, pcirc, prect, hatch, shade, canvasBox, chip, rng, store } from './sketch.js';
+import { FONT, isDark, inkOf, paper, pline, pcirc, prect, hatch, shade, canvasBox, chip, rng } from './sketch.js';
 import { banner, fit, toWorld, drawTrackSheet } from './p6a.js';
 
 const RW = 1000, RH = 640, ROAD = 96, LAPS = 3, MAXINK = 2, LINE_T = 8, LINE_LEN = 170;

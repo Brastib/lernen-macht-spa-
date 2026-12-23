@@ -2,7 +2,7 @@
 // Stirnraten („Wer bin ich?“), Wort-Verbot (erklären ohne verbotene Wörter), Kritzel-Würfel (malen, erklären oder vormachen)
 // und Kritzel-Stille-Post. Begriffe aus der App, aus einer eigenen Liste oder aus Lernkarten.
 import { h, icon, sheet, toast } from './ui.js';
-import { FONT, isDark, inkOf, paper, chip, turnCard, store } from './sketch.js';
+import { isDark, inkOf, paper, chip, turnCard, store } from './sketch.js';
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clean = (w) => String(w || '').replace(/\s+/g, ' ').trim();

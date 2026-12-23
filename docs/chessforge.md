@@ -1,6 +1,6 @@
 # Chessforge in der Lern-App (5.94, 23.12.2026)
 
-Schach-Roguelike in 3D. Liegt fertig gebaut als eine Datei in `chessforge/index.html` und läuft im Spielfenster als iframe (`openForge` in `js/games.js`). Einstieg: Startseite, Reiter Games, große Kachel „Chessforge“, oder Alle Spiele, „Allein spielen“. Geht auch allein unter `/chessforge/`.
+Schach-Roguelike in 3D. Liegt fertig gebaut als eine Datei in `chessforge/index.html` und läuft im Spielfenster als iframe (`openForge` in `js/games.js`). Einstieg: Spiele, großes Bild „Chessforge“. Geht auch allein unter `/chessforge/`.
 
 - **Quellcode:** nicht hier, sondern im eigenen Projekt (TypeScript, Three.js). `chessforge/index.html` nie von Hand ändern.
 - **Aktualisieren:** im Quellprojekt `npm run build`, `Chessforge.html` hierher als `chessforge/index.html` kopieren, Version hochzählen (`js/app.js` und `sw.js`).

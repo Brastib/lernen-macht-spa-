@@ -152,7 +152,6 @@ const sumOf = (d, n) => d.filter((v) => v === n).length * n;
 const counts = (d) => { const c = [0, 0, 0, 0, 0, 0, 0]; d.forEach((v) => c[v]++); return c; };
 const maxSame = (d) => Math.max(...counts(d));
 const straight = (d) => { const s = new Set(d); let best = 0, run = 0; for (let v = 1; v <= 6; v++) { run = s.has(v) ? run + 1 : 0; best = Math.max(best, run); } return best; };
-export const kniffelScore = (key, d) => CATS.find((c) => c[0] === key)[2](d);
 const upper = (sc) => ['1', '2', '3', '4', '5', '6'].reduce((a, k) => a + (sc[k] ?? 0), 0);
 const total = (sc) => Object.values(sc).reduce((a, b) => a + b, 0) + (upper(sc) >= 63 ? 35 : 0);
 

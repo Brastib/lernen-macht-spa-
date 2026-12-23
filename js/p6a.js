@@ -3,7 +3,7 @@
 // Rennen und Kissenschlacht brauchen eine Tastatur (WASD = Spieler 1, Pfeiltasten = Spieler 2). Ohne Tastatur: Schloss.
 import { h, icon } from './ui.js';
 import { isPalm } from './pen.js';
-import { FONT, UIFONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, turnCard, netIdx, netCode } from './sketch.js';
+import { FONT, isDark, inkOf, paper, pline, prect, pcirc, hatch, shade, canvasBox, chip, store, rng, netIdx, netCode } from './sketch.js';
 
 export function banner(x, cw, ch, dark, txt, y = null) {
   const ink = inkOf(dark);

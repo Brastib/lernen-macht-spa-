@@ -1,8 +1,7 @@
 // Erzbomber 5.5: Tierwelt. Weiden mit Kühen, Schafen und Pferden samt Bauern und Spaziergängern, Rehe am Waldrand,
 // Katzen und Ratten in der Stadt, Schmetterlinge an den Blumen. Leute und Tiere reagieren aufeinander.
-import { $t } from './erzlang.js';
 
-const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], cl = (v) => Math.max(0, Math.min(1, v)), ang = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), L = (a) => a.map((t) => $t(t));
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], cl = (v) => Math.max(0, Math.min(1, v)), ang = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), L = (a) => a;
 const T = {
   kuh: L(['Muh!', 'Muuuh.', 'Muh?']), schaf: L(['Mäh!', 'Määäh.', 'Mäh?']), pferd: L(['Wiehiehie!', 'Prrrt.', 'Schnaub.']), katze: L(['Miau!', 'Mrrrau.', 'Schnurr …']), ratte: L(['Fiep!', 'Quiek!']),
   futter: L(['Essen ist fertig!', 'Frisches Heu, bitte anstellen!', 'Nicht drängeln, reicht für alle.']), wasser: L(['So, frisches Wasser.', 'Trinken nicht vergessen!']),

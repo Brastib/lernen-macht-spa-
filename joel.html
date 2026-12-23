@@ -1,11 +1,10 @@
 <!doctype html>
 <!-- Joel-Modus: „Blast Isle“, Joels eigene Version mit seiner Oberfläche. Läuft in der Lern-App im Vollbild (js/joel.js), geht auch allein.
      Spielstand: localStorage „blast“ auf diesem Gerät, ohne Konto. Technik: docs/joel-modus.md -->
-<html lang="en"><head><meta charset="utf-8">
+<html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Blast Isle</title>
 <link rel="icon" href="icons/icon-192.png">
-<meta name="claude:search" content="A 3D voxel mining game. Tap a floating island to drop bombs, break ores for coins, then buy upgrades and stronger bombs, and finish quests for golden skins.">
 <style>
 @font-face{font-family:'Pixelify Sans';font-weight:500;font-display:swap;src:url(vendor/pixelify-sans-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Pixelify Sans';font-weight:700;font-display:swap;src:url(vendor/pixelify-sans-latin-700-normal.woff2) format('woff2')}
@@ -59,46 +58,35 @@ button:disabled{opacity:.45}
 
 </style></head><body>
 <div id="menu"><h1>Blast Isle</h1>
-<div id="home"><button id="play" class="on">Play</button><button data-go="settings">Settings</button><button data-go="credits">Credits</button><button id="exit" hidden>Back to the app</button></div>
-<div id="settings" hidden><button id="calm"></button><button id="mute"></button><button id="wipe">Reset all progress</button><button data-go="home">Back</button></div>
-<div id="credits" hidden><p>All made by Claude</p><p>Ideas by the game owner</p><button data-go="home">Back</button></div></div>
-<header><span id="coins"></span><span><button id="tomenu">Menu</button> <button id="reset">Regrow island</button> <button id="open">Shop</button></span></header>
-<div id="view"><div id="msg">Tap the island to drop a bomb. Drag to spin.</div><button id="gold" hidden></button><div id="hud"><div id="icon"><div id="art"></div><div id="sweep"></div></div><div id="ammo"></div></div></div>
+<div id="home"><button id="play" class="on">Spielen</button><button data-go="settings">Einstellungen</button><button data-go="credits">Mitwirkende</button><button id="exit" hidden>Zurück zur App</button></div>
+<div id="settings" hidden><button id="calm"></button><button id="mute"></button><button id="wipe">Fortschritt löschen</button><button data-go="home">Zurück</button></div>
+<div id="credits" hidden><p>Alles von Claude gemacht</p><p>Ideen von Joel</p><button data-go="home">Zurück</button></div></div>
+<header><span id="coins"></span><span><button id="tomenu">Menü</button> <button id="reset">Insel erneuern</button> <button id="open">Shop</button></span></header>
+<div id="view"><div id="msg">Tippe auf die Insel, um eine Bombe abzuwerfen. Ziehen dreht.</div><button id="gold" hidden></button><div id="hud"><div id="icon"><div id="art"></div><div id="sweep"></div></div><div id="ammo"></div></div></div>
 <div id="shop" hidden><nav></nav><div class="list"></div></div>
 <script src="vendor/three-r128.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-// Texte: Englisch ist die Grundsprache, Deutsch kommt aus der Tabelle (Einstellung der Lern-App: gLang)
-const DE={'Play':'Spielen','Settings':'Einstellungen','Credits':'Mitwirkende','Back to the app':'Zurück zur App','Back':'Zurück','Menu':'Menü','Shop':'Shop','Regrow island':'Insel erneuern','All made by Claude':'Alles von Claude gemacht','Ideas by the game owner':'Ideen von Joel','Tap the island to drop a bomb. Drag to spin.':'Tippe auf die Insel, um eine Bombe abzuwerfen. Ziehen dreht.',
-'Reset all progress':'Fortschritt löschen','Tap again to erase':'Nochmal tippen zum Löschen','Progress erased':'Fortschritt gelöscht',
-'Screen shake':'Wackeln','Sound':'Ton','on':'an','off':'aus','Upgrades':'Upgrades','Bombs':'Bomben','Islands':'Inseln','upgrades':'– Upgrades','Maxed':'Voll','coins':'Münzen','In use':'Aktiv','Use':'Nehmen','ore':'Erz','Fresh island!':'Frische Insel!','Island cleared! Tap Regrow island.':'Insel leer! Tippe auf „Insel erneuern“.',
-'Bomb':'Bombe','Cluster bomb':'Streubombe','Acid bomb':'Säurebombe','Comet':'Komet','Comet chunks':'Brocken um den Kometen','Shooting star':'Sternschnuppe','Hit the island with # comets and chunks':'Triff die Insel mit # Kometen und Brocken','Bouncing bomb':'Flummi-Bombe','Christmas bomb':'Weihnachtsbombe','Christmas':'Weihnachten',
-'Blast size':'Explosionsgröße','Shorter cooldown':'Schneller nachladen','Bombs held':'Bomben im Vorrat','More clusters':'Mehr Teilbomben','Additional bounces':'Mehr Sprünge','Additional presents':'Mehr Geschenke','Stronger clusters':'Stärkere Teilbomben','More acid':'Mehr Säure','Deeper acid':'Säure ätzt tiefer','Quests':'Quests','Finish a quest to unlock its golden skin.':'Schaffe eine Quest und du bekommst ihren goldenen Skin.','Buy the bomb first':'Erst die Bombe kaufen',
-'Done! Golden skin unlocked.':'Geschafft! Goldener Skin freigeschaltet.','Old school':'Alte Schule','Blast # blocks with the normal bomb':'Sprenge # Blöcke mit der normalen Bombe','Ore rain':'Erzregen','Dig up # ores with the cluster bomb':'Hole # Erze mit der Streubombe','Rubber fever':'Gummifieber','Make # bounces with the bouncing bomb':'Schaffe # Aufpraller mit der Flummi-Bombe','Alchemist':'Alchemist','Dissolve # blocks with acid':'Löse # Blöcke mit Säure auf','Santa\'s helper':'Weihnachtshelfer','Deliver # presents':'Liefere # Geschenke aus','Update: you got coins back:':'Update: Du bekommst Münzen zurück:',
-'Golden':'Goldene','skin unlocked!':'freigeschaltet!','Golden skin on':'Goldener Skin an','Golden skin off':'Goldener Skin aus','Cannot save here. Private mode?':'Speichern geht hier nicht. Privater Modus?'};
-let german=false;try{german=JSON.parse(localStorage.getItem('gLang'))==='de'}catch(e){}
-const T=t=>german&&DE[t]||t;
-if(german){document.documentElement.lang='de';document.querySelectorAll('button,p,#msg').forEach(e=>{if(!e.children.length)e.textContent=T(e.textContent)})}
 // Bomben: r = Radius, cd = Ladezeit je Bombe, up = Grundpreis je Upgrade (steigt je Stufe um das 1,7-Fache). Reihenfolge = Reihenfolge im Shop.
 const BOMBS=[];
-BOMBS[0]={n:'Bomb',r:1.2,cd:1,cost:0,up:{pow:25,fast:18,hold:31}};
-BOMBS[4]={n:'Cluster bomb',cap:4,r:1.8,cd:1.2,cost:2500,up:{pow:225,mini:50,fast:38,hold:75}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
-BOMBS[6]={n:'Bouncing bomb',cap:3,r:2.65,step:.07,cd:1.2,cost:4400,up:{pow:88,fast:63,hold:125,hops:500}};
-BOMBS[7]={n:'Acid bomb',cap:3,r:2.2,step:.06,cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
-BOMBS[8]={n:'Christmas bomb',cap:2,r:3.27,step:.03,cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
-BOMBS[9]={n:'Comet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
-const ISLES=[{n:'Christmas',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
+BOMBS[0]={n:'Bombe',r:1.2,cd:1,cost:0,up:{pow:25,fast:18,hold:31}};
+BOMBS[4]={n:'Streubombe',cap:4,r:1.8,cd:1.2,cost:2500,up:{pow:225,mini:50,fast:38,hold:75}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
+BOMBS[6]={n:'Flummi-Bombe',cap:3,r:2.65,step:.07,cd:1.2,cost:4400,up:{pow:88,fast:63,hold:125,hops:500}};
+BOMBS[7]={n:'Säurebombe',cap:3,r:2.2,step:.06,cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[8]={n:'Weihnachtsbombe',cap:2,r:3.27,step:.03,cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
+BOMBS[9]={n:'Komet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
+const ISLES=[{n:'Weihnachten',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const GROW=1.7,POW=.12,MINI=1.25,MINIUP=.04;   // Teilbomben der Streubombe: 1,25 bis 1,45
-const UPS=[{k:'pow',n:'Blast size',max:5,not:4},{k:'pow',n:'More clusters',max:2,only:4},{k:'mini',n:'Stronger clusters',max:5,only:4},{k:'fast',n:'Shorter cooldown',max:5},{k:'hold',n:'Bombs held',max:4},{k:'hops',n:'Additional bounces',max:3,only:6},{k:'gifts',n:'Additional presents',max:3,only:8},{k:'acid',n:'More acid',max:4,only:7},{k:'deep',n:'Deeper acid',max:3,only:7},{k:'rocks',n:'Comet chunks',max:4,only:9}];
+const UPS=[{k:'pow',n:'Explosionsgröße',max:5,not:4},{k:'pow',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:5,only:4},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'hops',n:'Mehr Sprünge',max:3,only:6},{k:'gifts',n:'Mehr Geschenke',max:3,only:8},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:3,only:7},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
-QUESTS[0]={n:'Old school',d:'Blast # blocks with the normal bomb',max:21000};
-QUESTS[4]={n:'Ore rain',d:'Dig up # ores with the cluster bomb',max:5000};
-QUESTS[6]={n:'Rubber fever',d:'Make # bounces with the bouncing bomb',max:3200};
-QUESTS[7]={n:'Alchemist',d:'Dissolve # blocks with acid',max:63000};
-QUESTS[8]={n:'Santa\'s helper',d:'Deliver # presents',max:1100};
-QUESTS[9]={n:'Shooting star',d:'Hit the island with # comets and chunks',max:850};
+QUESTS[0]={n:'Alte Schule',d:'Sprenge # Blöcke mit der normalen Bombe',max:21000};
+QUESTS[4]={n:'Erzregen',d:'Hole # Erze mit der Streubombe',max:5000};
+QUESTS[6]={n:'Gummifieber',d:'Schaffe # Aufpraller mit der Flummi-Bombe',max:3200};
+QUESTS[7]={n:'Alchemist',d:'Löse # Blöcke mit Säure auf',max:63000};
+QUESTS[8]={n:'Weihnachtshelfer',d:'Liefere # Geschenke aus',max:1100};
+QUESTS[9]={n:'Sternschnuppe',d:'Triff die Insel mit # Kometen und Brocken',max:850};
 const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
 const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
 
@@ -148,7 +136,7 @@ let S,real=null;
 }
 const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks'])u[k]=u[k]||0;return u};
 let saveOk=true;
-const save=()=>{try{S.t=Date.now();localStorage.setItem('blast',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note(T('Cannot save here. Private mode?'),6)}return false}};
+const save=()=>{try{S.t=Date.now();localStorage.setItem('blast',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note('Speichern geht hier nicht. Privater Modus?',6)}return false}};
 const GIFTB=.35,radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW))+(i==8?GIFTB*(1-U(8).gifts/3):0),   // GIFTB: ohne Geschenk-Upgrades ist jedes Geschenk etwas größer
   clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
 let noteT=0;
@@ -309,7 +297,7 @@ function drop(x,z){
 function count(i,n){   // Quest-Fortschritt; geschafft = goldener Skin
   const q=QUESTS[i];if(!q||!n||S.gold.includes(i))return;
   S.q[i]=Math.min(q.max,(S.q[i]||0)+n);if(S.q[i]<q.max)return;
-  S.gold.push(i);sfx('win');note(T('Golden')+' '+T(BOMBS[i].n)+' '+T('skin unlocked!'),6);save();dirty=true;
+  S.gold.push(i);sfx('win');note('Goldene'+' '+(BOMBS[i].n)+' '+'freigeschaltet!',6);save();dirty=true;
 }
 function spark(x,y,z,color,size,speed,life,glow){
   if(bits.length>420)return;
@@ -338,7 +326,7 @@ function explode(p,r,gold,idx,lower=0,hop=false){   // hop: Aufprall beim Spring
     fell(t);
   }
   sfx(hop?'boing':gold?'gold':'boom');if(earned)sfx('coin');shake=S.calm?0:Math.max(shake,Math.min(.6,r*(hop?.04:.12)));dirty=true;S.coins+=earned;
-  note(!blocks.size?T('Island cleared! Tap Regrow island.'):earned?'+'+earned+' '+T('coins'):'');
+  note(!blocks.size?'Insel leer! Tippe auf „Insel erneuern“.':earned?'+'+earned+' '+'Münzen':'');
 }
 function fell(t){const q=t.g.position;t.dead=true;t.g.visible=false;for(const c of t.g.children)spark(q.x+c.position.x,q.y+c.position.y,q.z+c.position.z,c.material.color.getHex(),.4,11,1.2)}
 // ---------- Säure: jedes Säurefeld ist ein Kreuz aus 5 Säulen; jede Säule ätzt Block für Block nach unten ----------
@@ -400,7 +388,7 @@ function acidStep(dt){
   }
   if(!n)return;
   count(7,n);S.coins+=earned;if(earned)sfx('coin');
-  if(!blocks.size||earned)note(!blocks.size?T('Island cleared! Tap Regrow island.'):'+'+earned+' '+T('coins'));
+  if(!blocks.size||earned)note(!blocks.size?'Insel leer! Tippe auf „Insel erneuern“.':'+'+earned+' '+'Münzen');
 }
 // ---------- Komet: kommt von hoch oben aus der Blickrichtung der Kamera und schlägt an der Markierung ein ----------
 let comets=[],stars=[];
@@ -620,18 +608,18 @@ function islePic(it){   // kleine Insel im selben Pixelstil wie die Bomben
 function look(){
   const gold=S.skin.includes(S.bomb);
   $('#art').innerHTML=pic(S.bomb,gold);
-  const b=$('#gold');b.hidden=!S.gold.includes(S.bomb);b.className=gold?'on':'';b.setAttribute('aria-label',T(gold?'Golden skin on':'Golden skin off'));b.setAttribute('aria-pressed',gold);
+  const b=$('#gold');b.hidden=!S.gold.includes(S.bomb);b.className=gold?'on':'';b.setAttribute('aria-label',gold?'Goldener Skin an':'Goldener Skin aus');b.setAttribute('aria-pressed',gold);
   b.innerHTML=pic(S.bomb,gold);   // zeigt, wie die Bombe gerade aussieht: schwarz oder golden
 }
 $('#gold').onclick=()=>{S.skin=S.skin.includes(S.bomb)?S.skin.filter(i=>i!=S.bomb):S.skin.concat(S.bomb);save();look()};
 $('#open').onclick=()=>{$('#shop').hidden=!$('#shop').hidden};
-$('#play').onclick=()=>{$('#menu').hidden=true;document.body.classList.remove('menu');if(real!=null){S.isle=real;real=null;generate()}shop();if(back){note(T('Update: you got coins back:')+' '+back.toLocaleString(german?'de':'en'),8);back=0}};
+$('#play').onclick=()=>{$('#menu').hidden=true;document.body.classList.remove('menu');if(real!=null){S.isle=real;real=null;generate()}shop();if(back){note('Update: Du bekommst Münzen zurück:'+' '+back.toLocaleString('de'),8);back=0}};
 $('#tomenu').onclick=()=>{save();$('#shop').hidden=true;$('#menu').hidden=false;document.body.classList.add('menu')};   // die Insel bleibt, wie sie ist
 if(parent!=window){$('#exit').hidden=false;$('#exit').onclick=()=>{save();parent.postMessage({joel:'exit'},location.origin)}}
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>['home','settings','credits'].forEach(id=>$('#'+id).hidden=id!=b.dataset.go));
-const calm=()=>$('#calm').textContent=T('Screen shake')+': '+T(S.calm?'off':'on');
+const calm=()=>$('#calm').textContent='Wackeln: '+(S.calm?'aus':'an');
 $('#calm').onclick=()=>{S.calm=!S.calm;save();calm()};calm();
-const snd=()=>$('#mute').textContent=T('Sound')+': '+T(S.mute?'off':'on');
+const snd=()=>$('#mute').textContent='Ton: '+(S.mute?'aus':'an');
 $('#mute').onclick=()=>{S.mute=!S.mute;save();snd()};snd();
 function use(d){S=clean(d);A={};const menu=document.body.classList.contains('menu');if(menu){real=S.isle;S.isle=0}save();generate();shop();calm();snd()}
 // Zweiter Tab oder anderer Link auf demselben Gerät: der neuere Stand gilt
@@ -642,7 +630,7 @@ addEventListener('pagehide',()=>save());
 if(save())try{localStorage.removeItem('blast-accounts')}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 let sure=false;
-$('#wipe').onclick=()=>{if(!sure){sure=true;$('#wipe').textContent=T('Tap again to erase');return}sure=false;use({...fresh(),calm:S.calm,mute:S.mute});$('#wipe').textContent=T('Progress erased')};
+$('#wipe').onclick=()=>{if(!sure){sure=true;$('#wipe').textContent='Nochmal tippen zum Löschen';return}sure=false;use({...fresh(),calm:S.calm,mute:S.mute});$('#wipe').textContent='Fortschritt gelöscht'};
 function buy(cost){if(S.coins<cost)return false;S.coins-=cost;sfx('coin');return true}
 function row(label,right,on,off,fn){
   const b=document.createElement('button');b.className=on?'on':'';b.disabled=off;
@@ -650,21 +638,21 @@ function row(label,right,on,off,fn){
   b.onclick=()=>{fn();save();shop()};$('.list').appendChild(b);
 }
 function shop(){
-  $('#coins').textContent=(S.coins<1000?S.coins:new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(S.coins))+' '+T('coins');look();
+  $('#coins').textContent=(S.coins<1000?S.coins:new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(S.coins))+' '+'Münzen';look();
   $('nav').innerHTML='';$('.list').innerHTML='';
-  ['Upgrades','Bombs','Islands','Quests'].forEach((n,i)=>{
-    const b=document.createElement('button');b.textContent=T(n);b.className=i==tab?'on':'';
+  ['Upgrades','Bomben','Inseln','Quests'].forEach((n,i)=>{
+    const b=document.createElement('button');b.textContent=n;b.className=i==tab?'on':'';
     b.onclick=()=>{tab=i;shop()};$('nav').appendChild(b);
   });
-  if(tab==0)$('.list').insertAdjacentHTML('beforeend',`<div class="head"><i class="ic">${pic(S.bomb)}</i>${T(BOMBS[S.bomb].n)} ${T('upgrades')}</div>`),UPS.filter(u=>(u.only==null||u.only==S.bomb)&&u.not!=S.bomb&&maxOf(u,S.bomb)>0).forEach(u=>{
+  if(tab==0)$('.list').insertAdjacentHTML('beforeend',`<div class="head"><i class="ic">${pic(S.bomb)}</i>${(BOMBS[S.bomb].n)} ${'– Upgrades'}</div>`),UPS.filter(u=>(u.only==null||u.only==S.bomb)&&u.not!=S.bomb&&maxOf(u,S.bomb)>0).forEach(u=>{
     const L=U(S.bomb),l=L[u.k]||0,top=maxOf(u,S.bomb),max=l>=top,c=price(S.bomb,u.k,l);
-    row(T(u.n)+' '+l+'/'+top,max?T('Maxed'):c.toLocaleString(german?'de':'en')+' '+T('coins'),false,max||S.coins<c,()=>{if(buy(c)){const v=stock(S.bomb);L[u.k]=l+1;if(u.k=='hold')v.n=Math.min(v.n+1,1+L.hold)}});
+    row(u.n+' '+l+'/'+top,max?'Voll':c.toLocaleString('de')+' '+'Münzen',false,max||S.coins<c,()=>{if(buy(c)){const v=stock(S.bomb);L[u.k]=l+1;if(u.k=='hold')v.n=Math.min(v.n+1,1+L.hold)}});
   });
   else if(tab==3){
-    $('.list').insertAdjacentHTML('beforeend',`<div>${T('Finish a quest to unlock its golden skin.')}</div>`);const fmt=x=>x.toLocaleString(german?'de':'en');
+    $('.list').insertAdjacentHTML('beforeend',`<div>${'Schaffe eine Quest und du bekommst ihren goldenen Skin.'}</div>`);const fmt=x=>x.toLocaleString('de');
     QUESTS.forEach((q,i)=>{
       const done=S.gold.includes(i),n=S.q[i]||0,d=document.createElement('div');d.className='q'+(done?'':' lock');
-      d.innerHTML=`<i class="ic">${pic(i,done)}</i><span><b>${T(q.n)}</b><small>${T(q.d).replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${done?T('Done! Golden skin unlocked.'):S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):T('Buy the bomb first')}</small></span>`;
+      d.innerHTML=`<i class="ic">${pic(i,done)}</i><span><b>${q.n}</b><small>${q.d.replace('#',fmt(q.max))}</small><span class="bar"><i style="width:${(n/q.max*100).toFixed(1)}%"></i></span><small>${done?'Geschafft! Goldener Skin freigeschaltet.':S.bombs.includes(i)?fmt(n)+' / '+fmt(q.max):'Erst die Bombe kaufen'}</small></span>`;
       $('.list').appendChild(d);
     });
   }
@@ -672,7 +660,7 @@ function shop(){
     const items=tab==1?BOMBS:ISLES,own=tab==1?S.bombs:S.isles,sel=tab==1?'bomb':'isle';
     items.forEach((it,i)=>{
       const has=own.includes(i),used=S[sel]==i;
-      row((tab==1?`<i class="ic">${pic(i)}</i>`:`<i class="ic">${islePic(it)}</i>`)+T(it.n)+(tab==1?'':` (${T('ore')} x${it.mult})`),used?T('In use'):has?T('Use'):it.cost.toLocaleString(german?'de':'en')+' '+T('coins'),used,!has&&S.coins<it.cost,()=>{
+      row((tab==1?`<i class="ic">${pic(i)}</i>`:`<i class="ic">${islePic(it)}</i>`)+it.n+(tab==1?'':` (${'Erz'} x${it.mult})`),used?'Aktiv':has?'Nehmen':it.cost.toLocaleString('de')+' '+'Münzen',used,!has&&S.coins<it.cost,()=>{
         if(!has){if(!buy(it.cost))return;own.push(i)}
         if(!used){S[sel]=i;if(tab==2)generate()}
       });
@@ -682,7 +670,7 @@ function shop(){
 // Solange jemand im Shop drückt, wird die Liste nicht neu gebaut (die Säure bringt laufend Münzen, sonst gingen Klicks verloren)
 let held=false;$('#shop').addEventListener('pointerdown',()=>held=true);
 for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{if(held)setTimeout(()=>{held=false;shop()},0)});
-$('#reset').onclick=()=>{generate();sfx('grow');note(T('Fresh island!'))};
+$('#reset').onclick=()=>{generate();sfx('grow');note('Frische Insel!')};
 
 let yaw=.8,pitch=.65,down=null;
 const ray=new THREE.Raycaster(),el=gl.domElement;
@@ -735,7 +723,7 @@ function step(dt){
   if(dirty){dirty=false;draw();save();if(!held)shop()}
   for(const i of S.bombs){const s=stock(i);if(s.n<1+U(i).hold){s.c+=dt;if(s.c>=wait(i)){s.n++;s.c=0}}else s.c=0}
   const L=U(S.bomb),ammo=stock(S.bomb).n,charge=stock(S.bomb).c,cd=wait(S.bomb),cap=1+L.hold;
-  $('#ammo').textContent=T(BOMBS[S.bomb].n)+' '+ammo+'/'+cap;
+  $('#ammo').textContent=(BOMBS[S.bomb].n)+' '+ammo+'/'+cap;
   $('#sweep').style.background=`conic-gradient(transparent ${ammo<cap?charge/cd*360:360}deg,rgba(0,0,0,.55) 0)`;
   bits=bits.filter(p=>{
     p.v.y-=p.still?0:18*dt;p.o.position.addScaledVector(p.v,dt);p.life-=dt;

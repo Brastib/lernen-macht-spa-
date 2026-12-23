@@ -7,7 +7,6 @@
 //   profileData(id, ns, def) / setProfileData(id, ns, data)  -> eigener Speicher pro Profil und Spiel (z. B. Garage)
 // Gäste ({ guest: true, id: null }) und der Computer werden nie gespeichert.
 import { h, icon, sheet, toast, confirmSheet } from './ui.js';
-import { M } from './gamelang.js';
 import { isJoel, openJoel } from './joel.js';
 
 const store = {
@@ -159,7 +158,7 @@ export function registerGames(info) { GAMEINFO = info; }
 
 // ---------- Profil anlegen / bearbeiten ----------
 export function editProfile(p = null) {
-  return sheet(p ? M('Profil bearbeiten') : M('Neues Profil'), (body, close) => {
+  return sheet(p ? 'Profil bearbeiten' : 'Neues Profil', (body, close) => {
     const cur = { name: p ? p.name : '', color: p ? p.color : freeColor(), av: p ? p.av || '' : '' };
     const prev = h('div.pfprev');
     const input = h('input.field', { type: 'text', value: cur.name, placeholder: 'Name', maxlength: 18, autocomplete: 'off', on: { input: (e) => { cur.name = e.target.value; drawPrev(); } } });
@@ -167,7 +166,7 @@ export function editProfile(p = null) {
     const drawPrev = () => prev.replaceChildren(avatar({ ...cur, name: cur.name.trim() || '?' }, 'big'), h('b', { text: cur.name.trim() || 'Neuer Spieler' }));
     const draw = () => {
       drawPrev();
-      sw.replaceChildren(...PCOLORS.map((c) => h('button.pfsw' + (c === cur.color ? '.on' : ''), { style: { '--pc': c }, 'aria-label': M('Farbe'), on: { click: () => { cur.color = c; draw(); } } })));
+      sw.replaceChildren(...PCOLORS.map((c) => h('button.pfsw' + (c === cur.color ? '.on' : ''), { style: { '--pc': c }, 'aria-label': 'Farbe', on: { click: () => { cur.color = c; draw(); } } })));
       avs.replaceChildren(h('button.pfavopt' + (!cur.av ? '.on' : ''), { title: 'Anfangsbuchstabe', on: { click: () => { cur.av = ''; draw(); } } }, h('b', { text: (cur.name.trim() || 'A').slice(0, 1).toUpperCase() })),
         ...AVATARS.map((a) => h('button.pfavopt' + (a === cur.av ? '.on' : ''), { on: { click: () => { cur.av = a; draw(); } } }, h('span', { text: a }))));
     };
@@ -179,8 +178,8 @@ export function editProfile(p = null) {
       if (r) { close(r); if (isJoel(r.name) && !(p && isJoel(p.name))) openJoel(); }   // „Jöhl“ landet direkt in seinem Modus
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-    body.append(prev, h('p.glabel', { text: 'Name' }), input, h('p.glabel', { text: M('Farbe') }), sw, h('p.glabel', { text: M('Bild') }), avs,
-      h('div.dlgactions', null, h('button.btn', { text: M('Abbrechen'), on: { click: () => close(null) } }), h('button.btn.primary', { text: p ? M('Sichern') : M('Profil anlegen'), on: { click: save } })));
+    body.append(prev, h('p.glabel', { text: 'Name' }), input, h('p.glabel', { text: 'Farbe' }), sw, h('p.glabel', { text: 'Bild' }), avs,
+      h('div.dlgactions', null, h('button.btn', { text: 'Abbrechen', on: { click: () => close(null) } }), h('button.btn.primary', { text: p ? 'Sichern' : 'Profil anlegen', on: { click: save } })));
     draw();
   });
 }
@@ -230,7 +229,7 @@ export function pickerGrid({ min = 2, max = 2, key = '', onChange, onPick, guest
   const ids = () => [...listProfiles().map((p) => p.id), ...guests.map((g) => g.id)];
   let sel = (store.get('gPick_' + (key || max), []) || []).filter((id) => ids().includes(id)).slice(0, max);
   // Gäste aus „Wer spielt?“ gleich mit auswählen
-  for (let i = 0; i < g0 && sel.length < max; i++) { const n = guests.length + 1; const g = { id: 'guest' + n, name: n === 1 ? M('Gast') : M`Gast ${n}`, color: '#8a8f98', guest: true }; guests.push(g); sel.push(g.id); }
+  for (let i = 0; i < g0 && sel.length < max; i++) { const n = guests.length + 1; const g = { id: 'guest' + n, name: n === 1 ? 'Gast' : `Gast ${n}`, color: '#8a8f98', guest: true }; guests.push(g); sel.push(g.id); }
   const el = h('div.pfpick');
   const all = () => [...listProfiles().map(pub), ...guests];
   const result = () => {
@@ -254,8 +253,8 @@ export function pickerGrid({ min = 2, max = 2, key = '', onChange, onPick, guest
       return h('button.pfpk' + (k >= 0 ? '.on' : '') + (p.guest ? '.guest' : ''), { style: { '--pc': p.color }, on: { click: () => toggle(p.id) } },
         avatar(p), h('b', { text: p.name }), max > 1 && k >= 0 ? h('span.pfno', { text: String(k + 1) }) : null);
     }),
-    listProfiles().length < MAX ? h('button.pfpk.add', { on: { click: async () => { const r = await editProfile(); if (r) { if (sel.length >= max) sel.shift(); sel.push(r.id); if (max === 1 && onPick) { remember(); onPick(result()); return; } draw(); } } } }, h('span.pfav.plus', null, icon('plus')), h('b', { text: M('Neues Profil') })) : null,
-    h('button.pfpk.add', { on: { click: () => { const n = guests.length + 1; const g = { id: 'guest' + n, name: n === 1 ? M('Gast') : M`Gast ${n}`, color: '#8a8f98', guest: true }; guests.push(g); toggle(g.id); } } }, h('span.pfav.plus', null, icon('user')), h('b', { text: M('Gast') }))].filter(Boolean));
+    listProfiles().length < MAX ? h('button.pfpk.add', { on: { click: async () => { const r = await editProfile(); if (r) { if (sel.length >= max) sel.shift(); sel.push(r.id); if (max === 1 && onPick) { remember(); onPick(result()); return; } draw(); } } } }, h('span.pfav.plus', null, icon('plus')), h('b', { text: 'Neues Profil' })) : null,
+    h('button.pfpk.add', { on: { click: () => { const n = guests.length + 1; const g = { id: 'guest' + n, name: n === 1 ? 'Gast' : `Gast ${n}`, color: '#8a8f98', guest: true }; guests.push(g); toggle(g.id); } } }, h('span.pfav.plus', null, icon('user')), h('b', { text: 'Gast' }))].filter(Boolean));
     if (onChange) onChange(sel.length);
   };
   draw();
@@ -263,11 +262,11 @@ export function pickerGrid({ min = 2, max = 2, key = '', onChange, onPick, guest
 }
 
 // Fragt, wer spielt. min/max Spieler; key = eigener Merkplatz für die letzte Auswahl.
-export function pickPlayers({ title = M('Wer spielt?'), min = 2, max = 2, key = '', hint, guests = 0 } = {}) {
+export function pickPlayers({ title = 'Wer spielt?', min = 2, max = 2, key = '', hint, guests = 0 } = {}) {
   return sheet(title, (body, close) => {
-    const go = h('button.btn.primary', { text: M('Los geht’s'), on: { click: () => { if (grid.count() < min) return; grid.remember(); close(grid.result()); } } });
+    const go = h('button.btn.primary', { text: 'Los geht’s', on: { click: () => { if (grid.count() < min) return; grid.remember(); close(grid.result()); } } });
     const grid = pickerGrid({ min, max, key, guests, onPick: (r) => close(r), onChange: (n) => { go.disabled = n < min; } });
-    const txt = hint || (max === 1 ? M('Tippe an, wer spielt.') : min === max ? M`Tippe ${min} Spieler an. Nummer 1 fängt an.` : M`Tippe ${min} bis ${max} Spieler an.`);
-    body.append(h('p.glabel', { text: txt }), grid.el, h('div.dlgactions', null, h('button.btn', { text: M('Abbrechen'), on: { click: () => close(null) } }), max === 1 ? null : go));
+    const txt = hint || (max === 1 ? 'Tippe an, wer spielt.' : min === max ? `Tippe ${min} Spieler an. Nummer 1 fängt an.` : `Tippe ${min} bis ${max} Spieler an.`);
+    body.append(h('p.glabel', { text: txt }), grid.el, h('div.dlgactions', null, h('button.btn', { text: 'Abbrechen', on: { click: () => close(null) } }), max === 1 ? null : go));
   }, { wide: true });
 }

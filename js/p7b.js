@@ -1,7 +1,7 @@
 // Paket 7 (Teil 2): Kritzel-Parkour. Ein Strichmännchen läuft einen festen Hindernis-Kurs:
 // springen, unter Linealen durchrutschen, an Wänden hochspringen, Federn, Stacheln. Schnellste Zeit gewinnt.
 import { h, icon } from './ui.js';
-import { FONT, isDark, inkOf, paper, pline, prect, hatch, shade, canvasBox, chip, turnCard, store } from './sketch.js';
+import { FONT, isDark, inkOf, paper, pline, prect, hatch, canvasBox, chip, turnCard, store } from './sketch.js';
 
 const T = 40, ROWS = 15, G = 13;          // Kästchengröße, Zeilen, Boden-Zeile
 const GRAV = 2300, RUN = 330, ACC = 2600, JUMP = 790, WALLJ = 760, SPRING = 1220, STAND = 64, LOW = 30, PW = 24;

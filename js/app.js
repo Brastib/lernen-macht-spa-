@@ -1,14 +1,12 @@
 // Hauptteil: Bibliothek mit Fächern, Büchern und Seiten.
-import { M, gameLang, switchLang } from './gamelang.js';
-import { frageGeraet, geraetSheet, geraetName } from './geraet.js';
+import { geraetSheet, geraetName } from './geraet.js';
 import { joelStart } from './joel.js';
-import { openGrubenfest } from './grubenfest.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '594';   // gleich wie VERSION in sw.js
-// Anzeige: bis 99 wie bisher, ab 100 als 1.0 … 1.99, dann 2.0 … (interne Nummer zählt weiter)
-const SHOW_VERSION = +APP_VERSION >= 100 ? Math.floor(+APP_VERSION / 100) + '.' + (+APP_VERSION % 100) : APP_VERSION;
+const APP_VERSION = '600';   // gleich wie VERSION in sw.js
+// Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
+const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
 import { renderPage, PAPERS } from './paper.js';
 import { detectPage, defaultCorners } from './scanner.js';
@@ -20,7 +18,7 @@ let labelFilter = null, labelFilterBook = null;
 import { renderDeck, newDeckFlow, startStudy, dueCount, addCardsFlow } from './cards.js';
 import { playerCard, profileSheet } from './game.js';
 import { renderKit, TABS as KIT_TABS, focusWatch } from './kit.js';
-import { backupBanner, backupSheet, backupNow } from './backup.js';
+import { backupBanner, backupSheet } from './backup.js';
 import { greeting, applyTheme, themeSheet, focusPill, weekCard } from './dash.js';
 import { renderGrades, renderGradeSubject } from './grades.js';
 import { renderTalks, renderTalk } from './talk.js';
@@ -31,8 +29,8 @@ import { renderSorter, dateGroup, fmtDay } from './organize.js';
 import { importPdf, exportPdf } from './pdfio.js';
 import { ocrPages, needsOcr, snippet, needsInk, hasInk, readInk, fuzzyFind } from './ocr.js';
 import { renderCodeList } from './code.js';
-import { renderReminders, dueBanner, startReminderWatch, editReminder } from './reminders.js';
-import { AREAS, areaBar, homeTab, features, matchFeatures, quickRow, gameHome } from './nav.js';
+import { renderReminders, dueBanner, startReminderWatch } from './reminders.js';
+import { drawNav, navBadge, viewArea, areaName, homeTab, setHomeTab, features, matchFeatures, quickRow } from './nav.js';
 import { initAutocorrect } from './autocorrect.js';
 import { langTools, subjLang, prefetchDicts } from './dict.js';
 import { COURSES, courseFor } from './courses.js';
@@ -81,12 +79,11 @@ function setThumb(img, id) { thumbUrl(id).then((u) => { if (u) img.src = u; }); 
 // ---------- Kopfbereich ----------
 function setHeader({ back, eyebrow, title, meta = '', actions = [] }) {
   $('navBack').hidden = !back;
-  if (back) { $('navBackLabel').textContent = back.label === 'Bibliothek' ? (AREAS.find((a) => a[0] === homeTab())?.[1] || back.label) : back.label; $('navBack').onclick = back.go; }
+  if (back) { $('navBackLabel').textContent = back.label === 'Bibliothek' ? areaName() : back.label; $('navBack').onclick = back.go; }
   $('navEyebrow').textContent = eyebrow || '';
   $('navEyebrow').hidden = !eyebrow;
   $('navTitle').textContent = title;
   $('count').textContent = meta;
-  $('storage').textContent = '';
   const a = $('navActions');
   a.textContent = '';
   a.append(...actions);
@@ -104,23 +101,34 @@ const spotKey = (el) => (el.querySelector('b, .sname, .qname, span')?.textConten
 $('view').addEventListener('click', (e) => {
   if (shownView !== 'library') return;
   const b = e.target.closest('button');
-  if (!b || b.closest('.areabar')) return;
+  if (!b) return;
   homeSpot.key = spotKey(b); homeSpot.tab = homeTab();
 }, true);
+let renderNr = 0;   // jede Ansicht bekommt eine Nummer: tippt man schnell weiter, gewinnt immer die letzte
+const NAV = {
+  onArea: (k) => { if (nav.view === 'library' && homeTab() === k) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } setHomeTab(k); go({ view: 'library' }); },
+  onSearch: () => searchFlow(),
+  onSettings: () => go({ view: 'settings' }),
+};
 async function render() {
+  const nr = ++renderNr;
   if (shownView === 'library' && nav.view !== 'library') homeSpot.scroll[homeTab()] = window.scrollY;
   shownView = nav.view;
+  // „Zurück“ führt in den Bereich, zu dem die Ansicht gehört
+  if (nav.view !== 'library' && nav.view !== 'settings') setHomeTab(viewArea(nav.view));
+  drawNav(nav.view, NAV);
+  document.body.dataset.area = viewArea(nav.view);
   if (nav.view !== 'library') lastView = nav.view;
   setSelecting(false);
   window.scrollTo(0, 0);
   // Sprache für die Autokorrektur: Fach Deutsch -> deutsch, Fach Englisch -> englisch
   document.documentElement.dataset.subjlang = subjLang(nav.subject?.name) || '';
   if (!nav.subject && nav.book?.subjectId) db.listSubjects().then((ss) => { const s = ss.find((x) => x.id === nav.book?.subjectId); if (s) document.documentElement.dataset.subjlang = subjLang(s.name) || ''; }).catch(() => {});
-  if (nav.view === 'library') return renderLibrary();
+  if (nav.view === 'library') return renderLibrary(nr);
   if (nav.view === 'subject') return renderSubject();
   if (nav.view === 'code') return renderCodeList({ setHeader, btn, go });
   if (nav.view === 'reminders') return renderReminders({ setHeader, btn, go, saveFile });
-  if (nav.view === 'games') { const launch = nav.launch; delete nav.launch; return import('./games.js').then((m) => m.renderGames({ setHeader, btn, iconBtn, go, launch })); }
+  if (nav.view === 'settings') return renderSettings();
   if (nav.view === 'zentrale') { const addFriend = nav.addFriend, srv = nav.srv; delete nav.addFriend; delete nav.srv; return (srv ? import('./online.js').then((o) => o.serverFromLink(srv)) : Promise.resolve()).then(() => import('./zentrale.js')).then((m) => m.renderZentrale({ setHeader, btn, iconBtn, go }, { addFriend })); }
   if (nav.view === 'kit') return renderKit({ setHeader, btn, iconBtn, go }, nav.tab);
   if (nav.view === 'timetable') return renderTimetable({ setHeader, btn, iconBtn, go });
@@ -138,52 +146,43 @@ async function render() {
 function go(n) { nav = n; render(); }
 
 // ---------- Bibliothek ----------
-async function renderLibrary() {
+async function renderLibrary(nr) {
   const [subjects, books, all] = await Promise.all([db.listSubjects(), db.listAllBooks(), db.listAllPages()]);
   const inbox = all.filter((p) => p.bookId === INBOX).sort((a, b) => a.index - b.index);
-  const greet = greeting();
-  setHeader({
-    eyebrow: greet.eyebrow, title: greet.title,
-    meta: `${plural(subjects.length, 'Fach', 'Fächer')} · ${plural(all.length, 'Seite', 'Seiten')}`,
-    actions: [
-      iconBtn('search', 'Suchen', () => searchFlow()),
-      iconBtn('more', 'Mehr', (e) => menu(e.currentTarget, [
-        { label: 'Sicherung …', icon: 'save', onClick: () => backupSheet({ saveFile, onLoad: () => $('fileBackup').click(), after: render }) },
-        { label: 'Sicherung laden', icon: 'restore', onClick: () => $('fileBackup').click() },
-        'sep',
-        { label: 'Text in allen Scans erkennen', icon: 'search', onClick: async () => ocrFlow(await db.listAllPages()) },
-        { label: 'Meine Schrift trainieren …', icon: 'pen', onClick: async () => (await import('./myhand.js')).trainSheet() },
-        { label: 'Lokale KI (für Lernkarten) …', icon: 'bolt', onClick: async () => (await import('./autocards.js')).aiSettingsSheet() },
-        'sep',
-        { label: 'Darstellung (hell/dunkel)', icon: 'moon', onClick: () => themeSheet() },
-      ])),
-      btn('Neu', 'plus', (e) => menu(e.currentTarget, [
-        { label: 'Notiz (leeres Blatt)', icon: 'pen', onClick: () => quickNote() },
-        { label: 'Arbeitsblatt scannen und ausfüllen', icon: 'page', onClick: () => worksheetScan() },
-        { label: 'Serien-Scan (ganzes Kapitel)', icon: 'camera', onClick: () => serialFromLibrary() },
-        'sep',
-        { label: 'Fach anlegen', icon: 'plus', onClick: () => addSubjectFlow() },
-      ]), '.newbtn'),
-      btn('Scannen', 'camera', () => startScan(INBOX, 'camera'), '.primary'),
-    ],
+  if (nr !== renderNr) return;
+  const tab = homeTab(), greet = greeting();
+  const suchen = iconBtn('search', 'Suchen', () => searchFlow()), einst = iconBtn('sliders', 'Einstellungen', () => go({ view: 'settings' }));
+  suchen.classList.add('onlyphone'); einst.classList.add('onlyphone');
+  const neuMenu = btn('Neu', 'plus', (e) => menu(e.currentTarget, [
+    { label: 'Notiz (leeres Blatt)', icon: 'pen', onClick: () => quickNote() },
+    { label: 'Arbeitsblatt scannen und ausfüllen', icon: 'page', onClick: () => worksheetScan() },
+    { label: 'Serien-Scan (ganzes Kapitel)', icon: 'camera', onClick: () => serialFromLibrary() },
+    'sep',
+    { label: 'Fach anlegen', icon: 'plus', onClick: () => addSubjectFlow() },
+  ]), '.newbtn');
+  const scannen = btn('Scannen', 'camera', () => startScan(INBOX, 'camera'), '.primary');
+  const lernen = tab === 'heute' || tab === 'faecher';
+  const kopf = (mehr = []) => setHeader({
+    eyebrow: tab === 'heute' ? greet.eyebrow : '', title: tab === 'heute' ? greet.title : areaName(tab),
+    meta: tab === 'faecher' && subjects.length ? `${plural(subjects.length, 'Fach', 'Fächer')} · ${plural(all.length, 'Seite', 'Seiten')}` : '',
+    actions: [suchen, einst, ...(lernen ? [neuMenu, scannen] : []), ...mehr],
   });
-  db.storageInfo().then((est) => { if (est && est.usage != null && nav.view === 'library') $('storage').textContent = `${fmtBytes(est.usage)} belegt`; });
+  kopf();
 
-  const view = $('view');
-  view.textContent = '';
-  const tab = homeTab();
+  const seite = $('view'), view = h('div');   // erst fertig bauen, dann auf einmal zeigen
   const cameBack = lastView !== 'library' && lastTab === tab;
-  view.classList.toggle('enter', lastView !== 'library' || lastTab !== tab);
-  lastView = 'library'; lastTab = tab;
+  const frisch = lastView !== 'library' || lastTab !== tab;
   const sphOn = !!((await vplanCfg()) || {}).url, unread = sphOn ? await unreadCount() : 0;
   const feats = features(featureActs(sphOn));
-  view.append(areaBar(tab, () => render(), { faecher: inbox.length, planer: unread }));
+  navBadge('faecher', inbox.length); navBadge('planer', unread);
 
   const emptyStart = () => h('section.empty', null,
     h('div.emptyart', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
     h('h2', { text: 'Leg dein erstes Fach an' }),
     h('p', { text: 'In jedes Fach kommen deine Bücher, Hefte und Mappen. Tipp ein Fach an, um es anzulegen.' }),
     presetChips([], () => render()));
+
+  const tile = (cls, ic, title, sub, onClick) => h('button.ptile' + cls, { on: { click: onClick } }, h('span.ptileic', null, icon(ic)), h('b', { text: title }), h('small', { text: sub }));
 
   if (tab === 'heute') {
     const banner = await dueBanner({ go });
@@ -195,8 +194,8 @@ async function renderLibrary() {
     view.append(quickRow(feats, render));
     if (subjects.length) {
       view.append(h('section.dashrow', null, await nowCard({ go, subjects }), await examCard({ go, subjects })));
-      view.append(await weekCard({ go, subjects, after: render }));
       await todaySection(view, subjects);
+      view.append(await weekCard({ go, subjects, after: render }));
     } else view.append(emptyStart());
     if (inbox.length) view.append(inboxCard(inbox));
   }
@@ -219,16 +218,20 @@ async function renderLibrary() {
           h('span.smeta', { text: `${plural(sb.length, 'Buch', 'Bücher')} · ${plural(n, 'Seite', 'Seiten')}` })));
       }
       grid.append(h('button.subject.add', { on: { click: () => addSubjectFlow() } }, icon('plus'), h('span.sname', { text: 'Fach hinzufügen' })));
+      if (inbox.length) view.append(inboxCard(inbox));
       view.append(h('h2.section', { text: 'Fächer' }), grid);
     }
-    if (inbox.length) view.append(inboxCard(inbox));
+    if (!subjects.length && inbox.length) view.append(inboxCard(inbox));
+    view.append(h('h2.section', { text: 'Kurse' }), h('div.ptiles.rowtiles', null,
+      ...COURSES.map((c) => tile('', c.ic, c.short, c.sub, () => c.open())),
+      tile('', 'pen', 'Fehler aus Arbeiten', 'Einrahmen, wiederholen, ähnliche Aufgaben', () => import('./fehler.js').then((m) => m.openFehler()))));
   }
 
-  const tile = (cls, ic, title, sub, onClick) => h('button.ptile' + cls, { on: { click: onClick } }, h('span.ptileic', null, icon(ic)), h('b', { text: title }), h('small', { text: sub }));
   if (tab === 'planer') {
     const [rems, exams, grades] = await Promise.all([db.listReminders(), db.listExams(), db.listGrades()]);
     const openRems = rems.filter((r) => !r.done).length;
-    view.append(h('h2.section', { text: 'Planer' }), h('div.ptiles.rowtiles', null,
+    if (subjects.length) view.append(await weekCard({ go, subjects, after: render }));
+    view.append(h('h2.section', { text: 'Planen und nachsehen' }), h('div.ptiles.rowtiles', null,
       tile('', 'check', 'Kurz-Check', 'Was steht an? Tasche packen', () => openCheckin('manual')),
       tile('', 'grid', 'Stundenplan', 'Fächer, Räume, Zeiten', () => go({ view: 'timetable' })),
       tile('', 'bookmark', 'Arbeiten', exams.length ? plural(exams.filter((x) => x.date >= new Date().toISOString().slice(0, 10)).length, 'geplant', 'geplant') : 'Arbeiten und Präsentationen', () => go({ view: 'exams' })),
@@ -236,12 +239,11 @@ async function renderLibrary() {
       tile('', 'homework', 'Noten', grades.length ? plural(grades.length, 'Note', 'Noten') : 'Schnitt pro Fach', () => go({ view: 'grades' })),
       tile('.rementry', 'clock', 'Erinnerungen', openRems ? `${openRems} offen` : 'Für alles, was du nicht vergessen willst', () => go({ view: 'reminders' })),
       sphOn ? tile('', 'inbox', 'Nachrichten', unread ? `${unread} ungelesen` : 'Schulportal', () => go({ view: 'messages' })) : null));
-    if (subjects.length) view.append(await weekCard({ go, subjects, after: render }));
   }
 
   if (tab === 'werkzeuge') {
     const nCode = (await db.listCode()).length;
-    // Werkzeuge in Gruppen. Neue Werkzeuge aus kit.js landen automatisch in „Lernen & Sprache“.
+    // Werkzeuge in Gruppen. Neue Werkzeuge aus kit.js landen automatisch in „Sprache, Zeit und Code“.
     const GROUPS = [['Mathe', ['calc', 'plot', 'units', 'formulas']], ['Naturwissenschaften', ['phys', 'chem']]];
     const used = new Set(GROUPS.flatMap((g) => g[1]));
     const kitTile = ([k, l, ic, sub]) => tile('', ic, l, sub, () => go({ view: 'kit', tab: k }));
@@ -252,43 +254,55 @@ async function renderLibrary() {
       }
       view.append(h('h2.section', { text: title }), h('div.ptiles.rowtiles', null, ...tl));
     }
-    view.append(h('h2.section', { text: 'Kurse – Schritt für Schritt' }), h('div.ptiles.rowtiles', null,
-      ...COURSES.map((c) => tile('', c.ic, c.short, c.sub, () => c.open())),
-      tile('', 'pen', 'Fehler aus Arbeiten', 'Fehler einrahmen, wiederholen, ähnliche Aufgaben', () => import('./fehler.js').then((m) => m.openFehler()))));
-    view.append(h('h2.section', { text: 'Lernen & Sprache' }), h('div.ptiles.rowtiles', null,
+    view.append(h('h2.section', { text: 'Sprache, Zeit und Code' }), h('div.ptiles.rowtiles', null,
       ...KIT_TABS.filter((t) => !used.has(t[0])).map(kitTile),
       tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Web, Python, Lua', () => go({ view: 'code' }))));
-    view.append(h('h2.section', { text: 'Einstellungen' }), h('div.ptiles.rowtiles.small', null,
-      tile('', 'save', 'Sicherung', 'Alles sichern oder laden', () => backupSheet({ saveFile, onLoad: () => $('fileBackup').click(), after: render })),
-      tile('', 'abc', 'Spiele-Sprache', gameLang === 'en' ? 'Englisch · auf Deutsch umschalten' : 'Deutsch · switch to English', () => switchLang(gameLang === 'en' ? 'de' : 'en')),
-      tile('', 'game', 'Gerät für Spiele', geraetName(), async () => { await geraetSheet(); render(); }),
-      tile('', 'moon', 'Darstellung', 'Hell oder dunkel', () => themeSheet()),
-      tile('', 'bolt', 'Lokale KI', 'Für Lernkarten aus Text', async () => (await import('./autocards.js')).aiSettingsSheet()),
-      tile('', 'search', 'Texterkennung', 'Text in allen Scans erkennen', async () => ocrFlow(await db.listAllPages())),
-      tile('', 'pen', 'Meine Schrift', 'Handschrift-Erkennung trainieren', async () => (await import('./myhand.js')).trainSheet()),
-      tile('', 'check', 'Autokorrektur', 'Ein, aus, eigene Fehlerliste', () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } go({ view: 'kit', tab: 'dict' }); })));
   }
 
   if (tab === 'spiele') {
-    view.append(h('div.ghubhome', null,
-      h('button.gbanner.zbanner', { on: { click: () => go({ view: 'zentrale' }) } }, h('span.ptileic', null, icon('user')), h('span.gbantx', null, h('b', { text: M('Spielezentrale online') }), h('small', { text: M('Profil, Freunde, Spielersuche, Rangliste') })), icon('right')),
-      h('button.gbanner', { on: { click: () => { try { localStorage.setItem('gCat', '"alle"'); } catch (e) { /* egal */ } go({ view: 'games' }); } } }, h('span.ptileic', null, icon('game')), h('span.gbantx', null, h('b', { text: M('Alle Spiele') }), h('small', { text: M('Allein, zu zweit, Party, Turnier, Quiz') })), icon('right')),
-      h('button.gbanner', { on: { click: () => openGrubenfest() } }, h('span.ptileic', null, icon('dice')), h('span.gbantx', null, h('b', { text: 'Grubenfest' }), h('small', { text: M('Spieleabend mit 17 Spielen: Brettspiel, Königsweg, Casino, Turnier') })), icon('right')),
-      h('button.gbanner', { on: { click: () => import('./games.js').then((m) => m.openForge()) } }, h('span.ptileic', null, icon('rook')), h('span.gbantx', null, h('b', { text: 'Chessforge' }), h('small', { text: M('Schach als Abenteuer: Kämpfe, Laden, Bosse') })), icon('right'))));
-    view.append(...gameHome(go));
-    setTimeout(() => { if (!document.querySelector('.dlgscrim, .joelfx')) frageGeraet(); }, 350);   // einmal fragen: Handy, iPad oder PC?
+    const start = nav.spiel; delete nav.spiel;
+    const m = await import('./spiele.js');
+    if (nr !== renderNr) return;
+    const spiele = m.renderSpiele(view, { go, iconBtn, kopf });
+    if (start) setTimeout(() => spiele.starten(start), 30);
   }
 
-  view.append(h('p.appversion', { text: 'Version ' + SHOW_VERSION }));
+  if (nr !== renderNr) return;
+  lastView = 'library'; lastTab = tab;
+  seite.classList.toggle('enter', frisch);
+  seite.replaceChildren(...view.childNodes);
   if (cameBack && homeSpot.tab === tab) {
     const y = homeSpot.scroll[tab] || 0;
     requestAnimationFrame(() => window.scrollTo(0, y));
-    const hit = homeSpot.key && [...view.querySelectorAll('button')].find((b) => !b.closest('.areabar') && spotKey(b) === homeSpot.key);
+    const hit = homeSpot.key && [...seite.querySelectorAll('button')].find((b) => spotKey(b) === homeSpot.key);
     if (hit) { hit.classList.remove('cameback'); void hit.offsetWidth; hit.classList.add('cameback'); }
   }
 }
 
 let lastTab = null;
+
+// ---------- Einstellungen ----------
+function renderSettings() {
+  setHeader({ title: 'Einstellungen', meta: `Version ${SHOW_VERSION}` });
+  const view = $('view'), nochmal = () => { if (nav.view === 'settings') renderSettings(); };
+  const zeile = (ic, titel, sub, fn) => h('button.setrow', { on: { click: fn } }, h('span.ptileic', null, icon(ic)), h('span', null, h('b', { text: titel }), h('small', { text: sub })), icon('right'));
+  const gruppe = (titel, ...z) => h('section.setgroup', null, h('h2.section', { text: titel }), h('div.setlist', null, ...z));
+  const thema = { light: 'Immer hell', dark: 'Immer dunkel' }[document.documentElement.dataset.theme] || 'Wie am Gerät eingestellt';
+  const belegt = h('p.calm');
+  view.replaceChildren(h('div.settings', null,
+    gruppe('Aussehen', zeile('moon', 'Darstellung', thema, async () => { await themeSheet(); nochmal(); })),
+    gruppe('Deine Daten',
+      zeile('save', 'Sicherung', 'Alles in eine Datei speichern', () => backupSheet({ saveFile, onLoad: () => $('fileBackup').click(), after: nochmal })),
+      zeile('restore', 'Sicherung laden', 'Aus einer Datei wiederherstellen', () => $('fileBackup').click())),
+    gruppe('Schreiben und Erkennen',
+      zeile('check', 'Autokorrektur', 'Ein, aus, eigene Fehlerliste', () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } go({ view: 'kit', tab: 'dict' }); }),
+      zeile('search', 'Texterkennung', 'Text in allen Scans erkennen', async () => ocrFlow(await db.listAllPages())),
+      zeile('pen', 'Meine Schrift', 'Handschrift-Erkennung trainieren', async () => (await import('./myhand.js')).trainSheet()),
+      zeile('bolt', 'Lokale KI', 'Lernkarten aus Text erstellen', async () => (await import('./autocards.js')).aiSettingsSheet())),
+    gruppe('Spiele', zeile('game', 'Gerät für Spiele', geraetName(), async () => { await geraetSheet(); nochmal(); })),
+    belegt));
+  db.storageInfo().then((est) => { if (est && est.usage != null) belegt.textContent = `${fmtBytes(est.usage)} auf diesem Gerät belegt`; });
+}
 // Eingang: Seiten, die noch keinem Buch zugeordnet sind
 function inboxCard(inbox) {
   const strip = h('div.strip');
@@ -309,7 +323,8 @@ function inboxCard(inbox) {
 function featureActs(sphOn) {
   return {
     go, sphOn,
-    tab: (k) => { try { localStorage.setItem('homeTab', JSON.stringify(k)); } catch (e) { /* egal */ } go({ view: 'library' }); },
+    tab: (k) => { setHomeTab(k); go({ view: 'library' }); },
+    spiel: (id) => { setHomeTab('spiele'); go({ view: 'library', spiel: id }); },
     scan: () => startScan(INBOX, 'camera'),
     note: () => quickNote(),
     worksheet: () => worksheetScan(),
@@ -1048,7 +1063,6 @@ async function pdfExportFlow(list, title) {
 }
 
 // ---------- Sicherung ----------
-async function backupFlow() { return backupNow({ saveFile }); }
 $('fileBackup').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
@@ -1096,6 +1110,14 @@ setOnSaved(async (bookId) => {
   }
   if (nav.view === 'book' && nav.book.id === bookId) await render();
   else if (nav.view === 'library') await render();
+});
+
+// Tastatur: / oder Strg+K öffnet die Suche
+document.addEventListener('keydown', (e) => {
+  const kurz = (e.key === '/' && !e.ctrlKey && !e.metaKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey));
+  if (!kurz || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
+  if (document.querySelector('.dlgscrim, .gamefx, .planefx, .grubenfx, .joelfx, .screen:not([hidden]), .bbpanel.on')) return;
+  e.preventDefault(); searchFlow();
 });
 
 // ---------- Start ----------

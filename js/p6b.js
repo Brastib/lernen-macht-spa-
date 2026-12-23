@@ -1,7 +1,7 @@
 // Brettspiele, Paket 6 (Teil 2): Dame (mit Schlagpflicht, fliegenden Damen) und Mühle (setzen, ziehen, springen).
 // Beide zu zweit oder gegen den Computer. Alles auf Karopapier mit Bleistift-Strichen.
 import { h } from './ui.js';
-import { FONT, isDark, inkOf, paper, pline, pcirc, hatch, shade, canvasBox } from './sketch.js';
+import { isDark, inkOf, paper, pline, pcirc, hatch, shade, canvasBox } from './sketch.js';
 import { banner, fit, toWorld } from './p6a.js';
 
 // ---------- gemeinsame Teile ----------

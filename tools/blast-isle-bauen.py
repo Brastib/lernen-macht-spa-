@@ -17,9 +17,8 @@ def base():   # eigener Spielstand, keine Verbindung zur Lern-App
     s = rep(s, "getItem('blast')", "getItem('blastisle')")
     s = rep(s, "setItem('blast',", "setItem('blastisle',")
     s = rep(s, "e.key=='blast'", "e.key=='blastisle'")
-    s = rep(s, "german=JSON.parse(localStorage.getItem('gLang'))==='de'", "german=/^de/i.test(navigator.language)")
     s = rep(s, "if(parent!=window){", "if(false){")   # kein „Zurück zur App“
-    s = re.sub(r'<!-- Joel-Modus:.*?-->', '<!-- Blast Isle. Ein Spiel in einer Datei: Bomben stehen bei „BOMBS“, Erze bei „ORES“, Gold-Quests bei „QUESTS“, deutsche Texte bei „DE“. -->', s, flags=re.S)
+    s = re.sub(r'<!-- Joel-Modus:.*?-->', '<!-- Blast Isle. Ein Spiel in einer Datei: Bomben stehen bei „BOMBS“, Erze bei „ORES“, Gold-Quests bei „QUESTS“. -->', s, flags=re.S)
     return s
 
 s = base()

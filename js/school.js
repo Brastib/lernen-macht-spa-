@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { micButton } from './speech.js';
 import { editHomework } from './homework.js';
 import { syncTutoringReminder, tutoringReminderOf, toCalendar } from './reminders.js';
-import { $, h, icon, toast, plural, sheet, menu, confirmSheet, saveFile } from './ui.js';
+import { $, h, icon, toast, plural, sheet, menu, saveFile } from './ui.js';
 import { vplanBox, vplanCfg, vplanCached, vplanSetup, entriesByDate, weekMarks, periodsOf, kindOf, shortText, showEntries, refreshIfOld, isoDate as vpIso } from './vplan.js';
 
 const DAY = 86400000;

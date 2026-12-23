@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Lern-App</title>
-<meta name="theme-color" content="#f5f5f7">
+<meta name="theme-color" content="#f3f5fa">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="scicalc.css">
 <link rel="stylesheet" href="zentrale.css">
 <link rel="stylesheet" href="ordnung.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 <!-- Symbole (Linien-Icons) -->
@@ -185,13 +186,14 @@
   </defs>
 </svg>
 
+<nav id="nav" class="nav6" aria-label="Bereiche"></nav>
 <main id="home" class="home">
   <header class="homehead">
     <div class="titles">
       <button id="navBack" class="back" hidden><svg class="ic"><use href="#i-left"/></svg><span id="navBackLabel">Bibliothek</span></button>
       <p id="navEyebrow" class="eyebrow">Lern-App</p>
-      <h1 id="navTitle">Bibliothek</h1>
-      <p class="meta"><span id="count"></span><span id="storage"></span></p>
+      <h1 id="navTitle">Lern-App</h1>
+      <p class="meta"><span id="count"></span></p>
     </div>
     <div id="navActions" class="actions"></div>
   </header>
