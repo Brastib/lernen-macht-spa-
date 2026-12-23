@@ -412,7 +412,7 @@ export function createFahndung(X) {
     const p = P(); if (!p) return null;
     if (p.u || p.zug) return null;
     if (p.auto || p.bus || p.sitzt || p.weg) return null;
-    for (const q of kaesten()) if (Math.hypot(q.x - p.x, q.z - p.z) < 1.5) return (q.zu || 0) > R.time && F.stufe ? { t: `${q.art.n}: Kasten ist voll`, f: () => {} } : { t: `${q.art.n}: ${q.k === 'b_fin' ? (F.stufe ? 'Selbstanzeige einwerfen' : 'Steuererklärung einwerfen') : q.k === 'b_bau' ? 'Schaden melden' : 'Brief einwerfen'}`, f: () => einwerfen(q) };
+    if (!p.raumK) for (const q of kaesten()) if (Math.hypot(q.x - p.x, q.z - p.z) < 1.5) return (q.zu || 0) > R.time && F.stufe ? { t: `${q.art.n}: Kasten ist voll`, f: () => {} } : { t: `${q.art.n}: ${q.k === 'b_fin' ? (F.stufe ? 'Selbstanzeige einwerfen' : 'Steuererklärung einwerfen') : q.k === 'b_bau' ? 'Schaden melden' : 'Brief einwerfen'}`, f: () => einwerfen(q) };
     if (zu() && p.raumK === 'shop') return { t: 'Laden wegen Einsatz geschlossen', f: () => {} };
     return null;
   }

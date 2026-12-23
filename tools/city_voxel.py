@@ -688,7 +688,7 @@ def life():
       b(-3, 9, 5, -2, 13, 7, 't1:b0'); b(3, 9, 5, 4, 13, 7, 't1:b0'); b(-2, 6, 4, 3, 7, 5, 'd8443a'); b(0, 7, -8, 1, 11, -5, 't1:c8')
       for k, (x, z) in enumerate(((-2, 3), (1, 3), (-2, -5), (1, -5))): d = (1 if (k in (0, 3)) == bool(n) else -1); b(x, 0, z + d, x + 2, 4, z + d + 2, 't1:d8')
     P('hund%d' % (n + 1), -4, 0, -9, 4, 13, 12, dog)
-office('b_fin', 'FINANZAMT', 'c9ced6', '46546e', 'fin'); life()
+life()
 
 # ---------- 4.0: Häuser mit eigenem Gesicht ----------
 # Jedes Haus ist einzeln beschrieben (Baustil, Achsen, Dach, Anbauten). Putzwände sind 'a:' und bekommen im Spiel je Standort eine eigene Farbe.
@@ -2362,6 +2362,64 @@ def bauamt():
   for yy in (1, 1.75): i.box(5.625, y + yy, -3.375, 6.125, y + yy + .125, -2.375, '8a5a36'); [e.box(5.75, y + yy + .125, -3.3125 + k * .5, 6.0, y + yy + .125 + h, -3.0 + k * .5, c) for k, (h, c) in enumerate(((.375, 'e9dcc0'), (.5, 'd98a6a')) if yy == 1 else ((.25, '9fb4c8'), (.5, 'c98a3a')))]
   put('b_bau', v, i, e); put('b_bau_f', o, q, sch, bottom=True); put('b_bau_d', d, lp, bottom=True); DOORS['b_bau'] = 0
 bauamt(); tuer('tuer_bau', 1.75, '2b2e36')
+def tuerloch(i, a, b, t, y, quer=False, c='6b4629'):   # Durchgang mit Zarge in einer Innenwand; quer = Wand entlang z
+  if quer: i.box(t - .125, y, a - .125, t + .25, y + 2.375, b + .125, c); i.box(t - .25, y, a, t + .375, y + 2.25, b, None)
+  else: i.box(a - .125, y, t - .125, b + .125, y + 2.375, t + .25, c); i.box(a, y, t - .25, b, y + 2.25, t + .375, None)
+def finanzamt():
+  inn = ('e4e6dc', 'dfe6da', 'e9e2d0'); v, i, o, q, d, lp, sch = amt_huelle('b_fin', 'c9ced6', '46546e', inn, ('a9aa9c', '7f9486', '8a5f3e'), 'FINANZAMT', '26304a'); H = 9.5
+  d.box(-.5, H, -2.75, .5, H + .75, -1.75, '5b616a')   # große Münze
+  def coin(x, y, z):
+    r = math.hypot(x, y - H - 3); e = abs(z + 2.25) > .25
+    if r > 2.3: return None
+    if r > 1.9: return 'ffd35a'
+    if abs(z + 2.25) > .5: return None
+    return 'fff0b0' if e and (abs(y - H - 3.3) < .13 or abs(y - H - 2.7) < .13) and -1.2 < x < .4 or e and abs(math.hypot(x - .2, y - H - 3) - 1.1) < .2 and x < .8 else 'e2a024'
+  d.fn(-2.5, H + .5, -3, 2.5, H + 5.5, -1.5, coin)
+  e = V(.0625, -6.5, 0, -9, 6.5, H, 0); T = []; holz, gruen = '8a5f3e', '3f6b5a'
+  schild = lambda s, x, y, z, bg='26304a', c='f4f1ea', u=.0625: T.append(text(s, x, y, z, c, bg, u=u, pad=1))
+  # Erdgeschoss: Schalterhalle
+  y = .25; i.box(-1, y - .125, -2.5, 1, y, -.25, '46546e')
+  i.box(-6.125, y, -5.25, .5, y + 1, -4.75, holz); i.box(-6.125, y + 1, -5.375, .625, y + 1.125, -4.625, 'f4f1ea'); [i.box(-5.875 + k * 1.125, y + .25, -4.75, -5.0 + k * 1.125, y + .875, -4.625, gruen) for k in range(6)]
+  for x in (-4, -1.75): i.box(x, y + 1.125, -5.25, x + .125, y + 1.875, -4.75, 'b9c4cc')
+  for k, x in enumerate((-5.1, -2.9, -.6)):
+    e.box(x - .5, y + 1.125, -5.1875, x + .0625, y + 1.5625, -5.0625, '20242c'); e.box(x - .4375, y + 1.1875, -5.25, x, y + 1.5, -5.1875, 'e:8fc8ff'); e.box(x + .25, y + 1.125, -5.125, x + .5, y + 1.1875, -4.75, 'fbfaf4'); schild(str(k + 1), x, y + 2.2, -4.75, 'c8483c')
+    e.box(x - .0625, y + 2.4375, -4.8125, x, y + 2.75, -4.75, '3a4049')
+  schild('INFORMATION', -2.9, y + 1.8, -8.625, u=.09375); akten(i, -6, -1.25, y, -8.625, h=1); akten(i, -.875, 1.375, y, -8.625, h=.5); topf(e, 1.0, y + .5, -8.375)
+  for z in (-3.75, -2.95, -2.15): stuhl(e, -5.75, y, z, 1, gruen)
+  for x in (-4.6, -3.8, -3.0, -2.2): stuhl(e, x, y, -.85, 2, gruen)
+  topf(e, -5.7, y, -.9); topf(e, 5.7, y, -4.8)
+  e.box(1.25, y, -2.25, 1.75, y + 1.125, -1.875, 'c8483c'); e.box(1.3125, y + .75, -1.875, 1.6875, y + 1.0, -1.8125, '20242c'); e.box(1.4375, y + .8125, -1.8125, 1.5625, y + .9375, -1.75, 'e:8fe8a8'); e.box(1.375, y + .5, -1.875, 1.625, y + .5625, -1.75, 'fbfaf4')   # Nummernautomat
+  i.box(5.625, y, -3.5, 6.125, y + 1.875, -2.25, holz); [i.box(5.5, y + .25 + a * .5, -3.375 + b * .375, 5.75, y + .625 + a * .5, -3.125 + b * .375, c) for a in range(3) for b, c in enumerate((('f4f1ea', 'dfeaf6', 'f6e7b0'), ('dfeaf6', 'f6e7b0', 'f4d0c8'), ('f4d0c8', 'f4f1ea', 'dfeaf6'))[a])]   # Formularregal
+  e.box(3.5, y + 1, -3.25, 4.75, y + 1.0625, -2.5, holz); e.box(4.0625, y, -2.9375, 4.1875, y + 1, -2.8125, '3a4049'); e.box(3.875, y, -3.125, 4.375, y + .0625, -2.625, '3a4049'); e.box(3.75, y + 1.0625, -3.0, 4.125, y + 1.125, -2.625, 'fbfaf4'); e.box(4.3125, y + 1.0625, -2.9375, 4.375, y + 1.25, -2.875, '2f5f9e')   # Stehtisch
+  for k, c in enumerate(('e2b52e', 'c8323a', '20242c')): i.box(-6.125 + .25, y + .875 + k * .375, -4.375, -5.0, y + 1.25 + k * .375, -4.25, None); e.box(2.625, y + 1 + k * .3125, -.625, 3.0625, y + 1.3125 + k * .3125, -.5625, c)
+  e.box(2.5625, y, -.625, 2.625, y + 2.0625, -.5625, 'c9ced4'); e.box(2.4375, y, -.75, 2.75, y + .0625, -.4375, '3a4049')   # Fahne
+  # 1. Etage: Flur, zwei Büros, Besprechung
+  y = 3.25; w2 = 'eef0ea'
+  for a, b, c, f in ((-6.125, -5.125, -1, -5), (-1.125, -8.625, -1, -5), (-6.125, -4, -1, -3.875), (-1.125, -4, -1, -.375), (1.5, -4, 6.125, -3.875), (1.5, -4, 1.625, -.375)): i.box(a, y, b, c, y + 2.75, f, w2)
+  tuerloch(i, -2.5, -1.375, -5.125, y); tuerloch(i, -2.5, -1.375, -4, y); tuerloch(i, -2.25, -1.125, 1.5, y, True); schild('101', -3.2, y + 1.7, -5, 'f4f1ea', '26304a'); i.box(-6.125, y - .125, -8.625, -1.125, y, -5.125, '9a8f78'); i.box(1.625, y - .125, -3.875, 6.125, y, -.375, '9a8f78')
+  for x in (-4.9, -2.3): arbeitsplatz(e, x, y, -6.9, -1, 'c9a878', 1.9); stuhl(e, x, y, -6.05, 2, gruen)
+  akten(i, -3.125, -.875 - .25, y, -8.625, .375, 2.5); akten(i, -6.125, -5.125, y, -8.625, .375, 2.5)
+  i.box(-5.25, y + .75, -2.5, -2.25, y + .875, -1.75, 'c9a878'); [i.box(x, y, -2.25, x + .25, y + .75, -2, '3a4049') for x in (-4.75, -3)]
+  for x in (-4.75, -3.75, -2.75): stuhl(e, x, y, -2.95, 0, gruen); stuhl(e, x, y, -1.3, 2, gruen); e.box(x - .1875, y + .875, -2.375, x + .125, y + .9375, -2.125, 'fbfaf4')
+  i.box(-1.25, y + 1, -2.75, -1.125, y + 2.375, -1.125, 'fbfaf4'); [i.box(-1.375, y + 1.125, -2.5 + k * .375, -1.25, y + 1.375 + k * .25, -2.25 + k * .375, c) for k, c in enumerate(('3f7a5a', '2f5f9e', 'd9a83a', 'c8483c'))]   # Einnahmen steigen
+  arbeitsplatz(e, 3.4, y, -2.9, 1, 'c9a878'); arbeitsplatz(e, 5.2, y, -2.9, 1, 'c9a878', 1.7); akten(i, 5.75 - .5, 6.125, y, -.875, .5, 1, -1)
+  topf(e, .9, y, -.8); [stuhl(e, x, y, -.85, 2, gruen) for x in (-.55, .15)]; akten(i, -.875, 1.375, y, -8.625, .5, .5); e.box(-.8, y, -6.6, -.175, y + 1, -6.0, 'dfe3e8'); e.box(-.8, y + 1, -6.6, -.175, y + 1.125, -6.0, '4a525c')
+  # 2. Etage: Archiv, zwei Einzelbüros, großes Besprechungszimmer
+  y = 6.25
+  for a, b, c, f in ((-6.125, -5.125, -1, -5), (-1.125, -8.625, -1, -5), (-6.125, -4, -1, -3.875), (-1.125, -4, -1, -.375), (-3.75, -4, -3.625, -.375), (1.5, -4, 6.125, -3.875), (1.5, -4, 1.625, -.375)): i.box(a, y, b, c, y + 2.75, f, 'efe6d2')
+  for a, b, c, f in ((-6.125, -5, -1, -4.875), (-6.125, -4.125, -1, -4)): i.box(a, y, b, c, y + 1, f, holz)
+  tuerloch(i, -2.5, -1.375, -5.125, y); i.box(-2.5, y, -5.25, -1.375, y + 1, -4.75, None); i.box(-2.5, y, -4.25, -1.375, y + 1, -3.75, None); i.box(-5.5, y, -4.25, -4.375, y + 1, -3.75, None); tuerloch(i, -2.5, -1.375, -4, y); tuerloch(i, -5.5, -4.375, -4, y); tuerloch(i, -2.25, -1.125, 1.5, y, True); schild('ARCHIV', -3.9, y + 1.7, -5)
+  akten(i, -6.125, -2.75, y, -8.625, .5, 2.5); akten(i, -6.125, -3.25, y, -7.0, .375, 2.5); akten(i, -6.125, -3.25, y, -6.625, .375, 2.5, -1); akten(i, -2.5, -1.125, y, -8.625, .5, 2.5)
+  for k in range(3): e.box(-2.6, y + k * .3125, -6.9 + k * .03, -1.9, y + .3125 + k * .3125, -6.4, ('b98a5a', 'a87a4c', 'c79a66')[k]); e.box(-2.35, y + .125 + k * .3125, -6.4, -2.15, y + .1875 + k * .3125, -6.35, 'fbfaf4')
+  i.box(-6.125, y - .125, -3.875, -3.75, y, -.375, '7a2f2a'); arbeitsplatz(e, -4.95, y, -1.8, 1, '5a3a24', 2.0); akten(i, -6, -5.25, y, -3.75 + .0, .375, 1.5) if False else None   # Amtsleitung
+  i.box(-4.5, y, -.875, -3.875, y + .875, -.375, '4a525c'); i.box(-4.25, y + .375, -1, -4.125, y + .5, -.875, 'ffd25a')   # Tresor
+  arbeitsplatz(e, -2.35, y, -1.8, 1, 'c9a878', 1.7); topf(e, -3.3, y, -.7)
+  i.box(2.75, y + .75, -2.5, 5.25, y + .875, -1.625, '6b4629'); [i.box(x, y, -2.25, x + .25, y + .75, -1.875, '3a4049') for x in (3.125, 4.625)]
+  for x in (3.25, 4, 4.75): stuhl(e, x, y, -2.95, 0, '7a2f2a'); stuhl(e, x, y, -1.15, 2, '7a2f2a'); e.box(x - .1875, y + .875, -2.375, x + .125, y + .9375, -2.125, 'fbfaf4')
+  i.box(6.0, y + 1, -3.375, 6.125, y + 2.25, -2.375, '26304a'); [i.box(5.875, y + 1.125, -3.25 + k * .25, 6.0, y + 1.25 + k * .25, -3.125 + k * .25, 'e:8fe8a8') for k in range(4)]
+  akten(i, -.875, 1.375, y, -8.625, .5, .5); topf(e, .9, y, -.8); topf(e, -.6, y, -.8); [stuhl(e, .15, y, -.85, 2, '7a2f2a')]
+  put('b_fin', v, i, e, *T); put('b_fin_f', o, q, sch, bottom=True); put('b_fin_d', d, lp, bottom=True); DOORS['b_fin'] = 0
+finanzamt(); tuer('tuer_fin', 1.75, '46546e')
 def aufzug():
   k = V(.125, -.75, -.25, -.75, .75, 2.75, .75); k.box(-.75, -.125, -.75, .75, 0, .75, '5b616a'); k.box(-.75, 0, -.75, .75, 2.375, -.625, 'b98a5a'); k.box(-.75, 0, -.75, -.625, 2.375, .625, 'c3a070'); k.box(.625, 0, -.75, .75, 2.375, .625, 'c3a070'); k.box(-.75, 2.375, -.75, .75, 2.5, .75, 'dfe3e8'); k.box(-.375, 2.25, -.375, .375, 2.375, .375, 'e:fff3d2'); k.box(-.625, .875, -.625, .625, 1, -.5, 'dfe3e8'); k.box(.5, 1, .125, .625, 1.625, .375, 'dfe3e8')
   for n in range(3): k.box(.375, 1.0 + n * .25, .125, .5, 1.125 + n * .25, .25, 'e:ffc24a')

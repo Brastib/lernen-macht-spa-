@@ -192,6 +192,11 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'finanzamt-740', ver: '7.4', title: 'DAS FINANZAMT IST OFFEN', sub: 'Schalterhalle, Flure, Archiv', hero: { ic: 'coin', tag: 'Neu', d: 'Auch das Finanzamt hat jetzt drei Etagen: unten die Schalterhalle, darüber Büros und Besprechung, oben Archiv und Amtsleitung. Treppe und Aufzug liegen wie im Bauamt hinten rechts.' },
+    items: [
+      { ic: 'help', n: 'Nummer ziehen', d: 'Am roten Automaten bekommst du eine Wartenummer. Es kann dauern.' },
+      { ic: 'pick', n: 'Beamte bei der Arbeit', d: 'An den Schaltern, in den Büros und im Archiv ist etwas los. Wer dir begegnet, grüßt.' },
+      { ic: 'find', n: 'Etwas zu entdecken', d: 'Formulare, das Einnahmen-Diagramm und der Tresor der Amtsleitung.' }], foot: 'Als Nächstes kommt die Klinik mit vier Etagen und Dach.' },
   { id: 'jagd-730', ver: '7.3', title: 'JAGD UND BRUCH', sub: 'Die ganze Polizei jagt dich, und Sachen gehen wirklich kaputt', hero: { ic: 'cam', tag: 'Neu', d: 'Sobald du herumläufst, hat dich die Polizei auf dem Schirm. Renn (Sprint), flüchte in die U-Bahn oder ins Haus.' },
     items: [
       { ic: 'help', n: 'Alle Streifen jagen dich', d: 'Streifenwagen verlassen ihre Spur und rammen dich, Beamte rennen hinterher, schlagen zu und schießen mit dem Taser.' },
@@ -204,7 +209,7 @@ const UPDATES = [
     items: [
       { ic: 'ok', n: 'Treppe und Aufzug', d: 'Beides liegt hinten rechts. Den Aufzug rufst du mit E, innen wählst du die Etage.' },
       { ic: 'pick', n: 'Hier wird gearbeitet', d: 'Im Amt sitzen Leute an ihren Plätzen, zeichnen Pläne, holen Akten und halten Besprechungen. Am Empfang wirst du begrüßt.' },
-      { ic: 'find', n: 'Hinsetzen und ansehen', d: 'Freie Stühle kannst du benutzen, Infotafel, Stadtmodell und Neubauplan ansehen.' }], foot: 'Als Nächstes kommen das Finanzamt und die Klinik.' },
+      { ic: 'find', n: 'Hinsetzen und ansehen', d: 'Freie Stühle kannst du benutzen, Infotafel, Stadtmodell und Neubauplan ansehen.' }], foot: 'Das Finanzamt ist inzwischen auch offen.' },
   { id: 'fahndung-710', ver: '7.1', title: 'FAHNDUNG IN ERZSTADT', sub: 'Rohbomben, Militär, Flucht und Reparatur', hero: { ic: 'cam', tag: 'Neu', d: 'Nur beim Herumlaufen: Mit B oder dem roten Knopf wirfst du Rohbomben. Die Stadt reagiert – und repariert sich danach wieder.' },
     items: [
       { ic: 'pick', n: 'Rohbomben', d: 'Fenster gehen zu Bruch, Fassaden werden rußig, Bänke und Schilder kippen um. Kein Krater, kein Haus stürzt ein.' },
@@ -3563,12 +3568,15 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   const hsh = (n) => { const x = Math.sin(n * 127.1 + S.mine * 311.7) * 43758.5453; return x - Math.floor(x); };
   // Statische Stadt für die aktuelle Mine bauen (Boden, Straßen, Gebäude, Stadtmöbel)
-  const EINB = { f_h09: 1, f_h10: 1, f_h13: 1, b_hosp: 1, b_fin: 1 };   // Häuser mit eingerichtetem Schaufenster oder Büro hinter Glas
+  const EINB = { f_h09: 1, f_h10: 1, f_h13: 1, b_hosp: 1 };   // Häuser mit eingerichtetem Schaufenster oder Büro hinter Glas
   const ROOMK = { shop: { n: 'Erzhandel', dx: -4, dw: 1.75, t: 'tuer_shop', w: [-2, 5.5] }, b_post: { n: 'Post', dx: -3.5, dw: 1.75, t: 'tuer_post', w: [-1.5, 5.25] }, b_wohn: { n: 'Wohnhaus', dx: -3, dw: 1.5, t: 'tuer_wohn', w: [-0.75, 3.75] },
     b_burger: { n: 'Burger-Laden', dx: -3.5, dw: 1.75, t: 'tuer_burger', w: [-1.5, 4.5] }, b_fries: { n: 'Döner-Laden', dx: -3.5, dw: 1.75, t: 'tuer_fries', w: [-1.5, 4.5] }, b_drug: { n: 'Apotheke', dx: -3.5, dw: 1.75, t: 'tuer_drug', w: [-1.5, 4.5] }, b_cafe: { n: 'Café', dx: 3.75, dw: 1.5, t: 'tuer_cafe', w: [-4.75, 2.25] },
     b_bau: { n: 'Bauamt', dx: 0, dw: 1.75, t: 'tuer_bau', w: [-6, -3], gl: [[3.25, 6, 0.75, 2], ...[4, 7].flatMap((y) => [-5, -2.5, 0, 2.5, 5].map((x) => [x - 0.625, x + 0.625, y, 1.5]))], etagen: [0.25, 3.25, 6.25], namen: ['Erdgeschoss: Empfang', '1. Etage: Büros und Zeichensaal', '2. Etage: Besprechung und Amtsleitung'], lift: [2.5, -7.875],
       sitze: [...[-7, -6, -5, -4, -3].map((z) => [-5.75, 0.25, z, 1]), ...[-4.75, -2.4].map((x) => [x, 3.25, -6.35, 2]), [3, 3.25, -2.15, 2], [5.1, 3.25, -2.15, 2], [-4.4, 6.25, -2.5, 0], ...[-4.75, -3.75, -2.75].flatMap((x) => [[x, 6.25, -7.7, 0], [x, 6.25, -6.05, 2]])],
       tafeln: [[-2.45, 0.25, -1.7, 'Infotafel lesen', 'Bauamt Erzstadt', ['Erdgeschoss: Empfang und Wartebereich', '1. Etage: Büros und Zeichensaal', '2. Etage: Besprechung, Amtsleitung und Modellarchiv', 'Mit der Treppe oder dem Aufzug hinten rechts kommst du nach oben.']], [4.5, 0.25, -1.35, 'Stadtmodell ansehen', 'Stadtmodell', ['So soll Erzstadt einmal aussehen. Die Mine fehlt auf dem Modell. Angeblich aus Platzgründen.']], [-3.75, 6.25, -5.6, 'Plan ansehen', 'Neubau am Minenrand', ['Stand der Planung: genehmigt.', 'Bedenken der Statik: Der Bauplatz ist seit gestern drei Meter tiefer.']]] } };
+  ROOMK.b_fin = { ...ROOMK.b_bau, n: 'Finanzamt', t: 'tuer_fin', namen: ['Erdgeschoss: Schalterhalle', '1. Etage: Büros und Besprechung', '2. Etage: Archiv und Amtsleitung'],
+    sitze: [...[-3.75, -2.95, -2.15].map((z) => [-5.75, 0.25, z, 1]), ...[-4.6, -3.8, -3, -2.2].map((x) => [x, 0.25, -0.85, 2]), ...[-4.9, -2.3].flatMap((x) => [[x, 3.25, -7.65, 0], [x, 3.25, -6.05, 2]]), ...[-4.75, -3.75, -2.75].flatMap((x) => [[x, 3.25, -2.95, 0], [x, 3.25, -1.3, 2]]), [3.4, 3.25, -2.15, 2], [5.2, 3.25, -2.15, 2], [-0.55, 3.25, -0.85, 2], [0.15, 3.25, -0.85, 2], [-4.95, 6.25, -1.05, 2], [-2.35, 6.25, -1.05, 2], [0.15, 6.25, -0.85, 2], ...[3.25, 4, 4.75].flatMap((x) => [[x, 6.25, -2.95, 0], [x, 6.25, -1.15, 2]])],
+    tafeln: [[1.5, 0.25, -1.35, 'Nummer ziehen', 'Ihre Nummer: 147', ['Zurzeit an der Reihe: 12.', 'Bitte nehmen Sie Platz und halten Sie Ihre Unterlagen in dreifacher Ausfertigung bereit.']], [5.2, 0.25, -2.6, 'Formulare ansehen', 'Formularregal', ['Anlage B: Bomben, gewerblich genutzt.', 'Anlage K: Krater, selbst ausgehoben.', 'Anlage G: Gutscheine für Gold. Vergriffen.']], [-1.7, 3.25, -1.9, 'Diagramm ansehen', 'Einnahmen aus der Mine', ['Alle vier Balken steigen. Der rote ist die Erzsteuer.']], [-4.2, 6.25, -1.3, 'Tresor ansehen', 'Tresor der Amtsleitung', ['Verschlossen. Auf einem Zettel steht: „Nicht anfassen. Pf.“']]] };
   const SHOPL = { shop: [1, 0.8, 0.45], b_cafe: [1, 0.78, 0.45], b_burger: [1, 0.62, 0.34], b_fries: [1, 0.66, 0.34], b_drug: [0.45, 1, 0.66], b_hosp: [0.75, 0.9, 1] };
   function cityBuild() {
     if (!CITY.ok) return;
@@ -3631,7 +3639,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
         const al = dst[v * 16 + 15]; if (al > 9 && al < 250) dst[v * 16 + 15] = 10 + (al - 10 + winN) % 240; else if (al === 252) { const c = PUTZ[putzI]; for (let q = 0; q < 3; q++) dst[v * 16 + 12 + q] = Math.round(dst[v * 16 + 12 + q] * c[q]); dst[v * 16 + 15] = 255; } else if (al === 254 && lampA) dst[v * 16 + 15] = lampA;   // jedes Haus hat andere erleuchtete Fenster
       }
       if (ROOMK[k]) { const T = CITY.rooms[k] = { k, x, y, z, yaw, dx: ROOMK[k].dx, b: CITY.idx[k + '_d'].b }; void T; for (const e of ['_d', '_f']) if (CITY.idx[k + e]) place(k + e, x, y, z, yaw); CITY.spots.push({ x: x - 1 * Math.cos(yaw) - 4.5 * Math.sin(yaw), z: z + 1 * Math.sin(yaw) - 4.5 * Math.cos(yaw), r: 9, i: 0.7, c: [1, 0.82, 0.56] }); }
-      if (/^(shop|b_post|b_wohn|b_burger|b_fries|b_drug|b_cafe|b_bau)_[df]$/.test(k)) { shade.push([dst, ft]); nsh += n; if (k !== 'b_cafe_f') CITY.foot.pop(); nv += n; return; }
+      if (/^(shop|b_post|b_wohn|b_burger|b_fries|b_drug|b_cafe|b_bau|b_fin)_[df]$/.test(k)) { shade.push([dst, ft]); nsh += n; if (k !== 'b_cafe_f') CITY.foot.pop(); nv += n; return; }
       if (ROOMK[k] || EINB[k]) { const b = CITY.idx[k].b, T = ROOMK[k] ? -b[2] - 0.3 : 3.7, q = ROOMK[k] ? (ROOMK[k].etagen ? 0.2 : 0.45) : 0.7, c0 = Math.cos(yaw), s0 = Math.sin(yaw), p = [[b[0] + q, -T], [b[3] - q, ROOMK[k] && ROOMK[k].etagen ? -0.2 : -0.35]].map(([a, e]) => [a * c0 + e * s0 + x, -a * s0 + e * c0 + z]); CITY.innen.push([Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1]), !!(ROOMK[k] && ROOMK[k].etagen)]); if (EINB[k]) CITY.einb.push({ x, z, yaw, k }); }
       if (k === 'bin') CITY.bins.push({ x, z });
       if (ft.x1 > -56 && ft.x0 < W + 56 && ft.z1 > -56 && ft.z0 < D + 56) { cast.push([dst, ft]); ns += n; } else out.push([dst, ft]); nv += n;
