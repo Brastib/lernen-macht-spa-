@@ -1038,6 +1038,7 @@ function css() {
   @media (max-width:640px) { .eb-kheld, .eb-phero { flex-direction:column; align-items:flex-start; gap:14px; padding:16px; } .eb-phero { align-items:center; } .eb-pinfo { width:100%; } .eb-pring { width:124px; height:124px; } .eb-pring > div { width:98px; height:98px; } .eb-pring b { font-size:44px; } .eb-pvor { grid-template-columns:1fr; } .eb-kic { width:60px; height:60px; } .eb-kic .eb-ui { width:40px; height:40px; } .eb-dlg { gap:11px; padding:14px; } .eb-dlga, .eb-dlga > svg, .eb-dlga > * { width:60px !important; height:60px !important; } .eb-dlgh span { display:none; } .eb-dlgh b { flex:1; } .eb-dlgt, .eb-dlg .eb-stn { font-size:15.5px !important; } }
   @media (max-height:480px) { .eb.mobile .eb-zn { display:none; } .eb-funk { bottom:90px; } }
   .eb-vers { align-self:center; border:0; background:none; color:inherit; opacity:.5; font:500 12.5px var(--bf); padding:8px 16px; }
+  .eb:has(> .eb-ov) > .eb-updt, .eb:has(> .eb-ov) > .eb-cnew { visibility:hidden; }   /* Hinweise nie über einem offenen Fenster */
   @media (max-width:860px) { .eb:not(.mobile) .eb-lvl { bottom:346px; } }
   @media (orientation:landscape) { .eb.mobile .eb-lvl { top:122px; left:8px; right:auto; transform:none; } }
   @media (prefers-reduced-motion:reduce) { .eb-dlg, .eb-funk, .eb-kap { animation:none; } }

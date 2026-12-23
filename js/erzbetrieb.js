@@ -137,7 +137,8 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
       if (X.zu(g.k) && !acts.some((q) => q.drin === g && !q.hid)) { p.hid = true; p.pose = null; yield* wait(p, 3); continue; } p.hid = false;   // Feierabend
       const i = g.th.findIndex((q) => q && Math.hypot(q.x - world(r, ...C.th[g.th.indexOf(q)])[0], q.z - world(r, ...C.th[g.th.indexOf(q)])[1]) < 0.6);
       if (i >= 0) { const q = world(r, C.th[i][0], C.bed[0][1]); yield* go(p, q[0], q[1], 1.5); let t = 1.2; while (t > 0 && !g.order) { t -= yield; } p.pose = 'talk'; yield* wait(p, 1.4, r.yaw); p.pose = null; if (g.order) { const k = world(r, ...C.kochen); yield* go(p, k[0], k[1], 1.6); p.pose = 'hammer0'; yield* wait(p, 1.6, r.yaw + Math.PI); p.pose = null; yield* go(p, q[0], q[1], 1.6); p.pose = 'griff2'; yield* wait(p, 0.6, r.yaw); p.pose = null; } }
-      else { const b = pick(C.bed), q = world(r, b[0], b[1]); yield* go(p, q[0], q[1], 1); p.pose = Math.random() < 0.5 ? 'hammer0' : null; yield* wait(p, rnd(2, 4), r.yaw + (p.pose ? Math.PI : 0)); p.pose = null; }
+      else { const b = pick(C.bed), q = world(r, b[0], b[1]); yield* go(p, q[0], q[1], 1); p.voll = !p.voll; p.pose = p.voll ? 'hammer0' : null; yield* wait(p, rnd(2, 4), r.yaw + (p.pose ? Math.PI : 0));   // abwechselnd vorbereiten und nach Kunden schauen
+        p.pose = null; }
     }
   }
   function* reiniger(p, n) {   // Stadtreinigung: sucht Müll am Gehweg, hebt ihn mit der Zange auf, leert den Sack am Eimer
