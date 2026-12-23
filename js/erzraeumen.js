@@ -29,7 +29,7 @@ export function createRaeumen(X) {   // X: { CITY, R, S, MOBILE, betrieb, winter
         yield* W().go(p, tuer[0] + dx * (d - 0.55), tuer[1] + dz * (d - 0.55), 0.9); p.pose = 'schaufel'; p.t = 0; yield* W().wait(p, 1.25, a);
         for (const s of [-0.5, 0, 0.5]) winter.raeum(tuer[0] + dx * (d + 0.4) - dz * s, tuer[1] + dz * (d + 0.4) + dx * s, 0.42); if (n++ % 2 === 0) { const sg = n % 4 < 2 ? 1 : -1; haeufen(tuer[0] + dx * d - dz * 1.5 * sg, tuer[1] + dz * d + dx * 1.5 * sg, 0.24); } yield* W().wait(p, 0.57, a); stat.schipp++; p.pose = null;
       }
-      if (Math.random() < 0.6) X.say(p, pick(T.schipp), 0, 3); p.pose = pick(['streck', 'uhr', 'wippt']); yield* W().wait(p, 2.4, a); p.pose = null; yield* W().go(p, g[0], g[1]);
+      if (Math.random() < 0.6) X.say(p, pick(T.schipp), 0, 3); { const g = X.V().geste(p, { nach: 'arbeit' }); p.pose = g && g.art === 'p' ? g.k : null; yield* W().wait(p, g ? g.dur : 1.5, a); } p.pose = null; yield* W().go(p, g[0], g[1]);
     }
   }
   function* schieber(p) {   // schiebt den Gehweg in Bahnen frei, am Ende kippt er den Schnee an den Bordstein
@@ -45,12 +45,13 @@ export function createRaeumen(X) {   // X: { CITY, R, S, MOBILE, betrieb, winter
     for (;;) {
       const st = winter.stand(); if (!st.arbeitet || nacht()) { p.hid = true; yield* W().wait(p, 2); continue; }
       const s = X.ringS(13, ...st.ort) + i * 1.5; if (p.hid) { [p.x, p.z] = ringPos(13, s); if (!CITY.net.road(p.x, p.z)) p.hid = false; else { yield* W().wait(p, 1); continue; } } else yield* W().ring(p, 12.7, s, 1.8);
-      const [x, z, tx, tz] = ringPos(13, s); p.pose = pick(['griff2', 'hammer', 'griff', 'point']); if (Math.random() < 0.25) X.say(p, pick(st.auf ? T.deko : T.ab), 0, 2.6); yield* W().wait(p, rnd(2.5, 4.5), Math.atan2(tz, -tx) || 0); p.pose = null; void x; void z;
+      const [x, z, tx, tz] = ringPos(13, s); const zu = Math.atan2(tz, -tx) || 0; for (const [q, d] of st.auf ? [['griff2', 1.8], ['hammer', 2.6], ['point', 1.5]] : [['griff', 1.6], ['griff2', 2]]) { p.pose = q; p.t = 0; if (q === 'point' && Math.random() < 0.6 || !st.auf && q === 'griff' && Math.random() < 0.25) X.say(p, pick(st.auf ? T.deko : T.ab), 0, 2.6); yield* W().wait(p, d, zu); } p.pose = null;   // anhalten, festmachen, prüfen ob es gerade hängt void x; void z;
     }
   }
   function musikant(b) {   // spielt Akkordeon am Brunnen, solange Weihnachten ist und es nicht mitten in der Nacht ist
     let o = null; for (let k = 0; k < 16 && !o; k++) { const a = 0.4 + k * 0.7, r = 4.6 + (k % 3) * 0.6, x = b[0] + Math.cos(a) * r, z = b[1] + Math.sin(a) * r; if (frei(x, z, 0.45)) o = [x, z]; } if (!o) return null; const yaw = Math.atan2(o[0] - b[0], o[1] - b[1]);
-    const q = { x: o[0], z: o[1], yaw, spielt: false }; q.p = W().actor({ ...weste({ acc: ['x_schal_a'], hat: 'x_bommel_b' }), role: 'musiker', plat: true, gy: 0.1 }, function* (p) { [p.x, p.z] = o; p.yaw = yaw; for (;;) { const an = winter.deko() && !nacht(); p.hid = !an; p.akk = an; q.spielt = an; yield* W().wait(p, 1, yaw); if (an && Math.random() < 0.02) X.say(p, pick(T.musik), 0, 2.6); } });
+    const q = { x: o[0], z: o[1], yaw, spielt: false, aus: -99 }; q.p = W().actor({ ...weste({ acc: ['x_schal_a'], hat: 'x_bommel_b' }), role: 'musiker', plat: true, gy: 0.1 }, function* (p) { [p.x, p.z] = o; p.yaw = yaw; for (;;) { const an = winter.deko() && !nacht(); p.hid = !an; p.akk = an; if (!an) { q.spielt = false; yield* W().wait(p, 2, yaw); continue; }
+      q.spielt = true; yield* W().wait(p, rnd(36, 48), yaw); q.spielt = false; q.aus = R.time; p.akk = false; p.pose = 'winkt'; if (Math.random() < 0.7) X.say(p, pick(T.musik), 0, 2.6); yield* W().wait(p, 2.2, yaw); p.pose = 'haucht'; yield* W().wait(p, 2.4, yaw); p.pose = null; yield* W().wait(p, 2.5, yaw); } });
     return q;
   }
   function schlacht(b) {   // drei Kinder bewerfen sich am Brunnen mit Schneebällen
@@ -71,8 +72,8 @@ export function createRaeumen(X) {   // X: { CITY, R, S, MOBILE, betrieb, winter
   function sim(dt) {
     const m = winter.menge();
     for (const c of CITY.cars) if (c.k === 'car_truck') {   // Räumfahrzeug
-      c.raeum = m > 0.1 && !c.hid; if (!c.raeum || c.v < 0.3) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); c.rw = (c.rw || 0) + c.v * dt; if (c.rw < 0.35) continue; const n = Math.min(6, Math.floor(c.rw / 0.35)); c.rw = 0; stat.strasse++;
-      for (let j = 0; j < n; j++) for (let e = -1.15; e <= 1.2; e += 0.38) { const l = c.hl + 0.5 - j * 0.35; winter.raeum(c.x + e * k + s * l, c.z - e * s + k * l, 0.24); } }
+      c.raeum = m > 0.1 && !c.hid; if (!c.raeum || c.v < 0.3) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); c.rw = (c.rw || 0) + c.v * dt; if (c.rw < 0.35) continue; const n = Math.min(6, Math.floor(c.rw / 0.35)); c.rw -= n * 0.35; if (c.rw > 1) c.rw = 0; stat.strasse++;
+      for (let j = 0; j < n; j++) for (let e = -1.15; e <= 1.2; e += 0.38) { const l = c.hl + 0.5 - j * 0.35; winter.raeum(c.x + e * k + s * l, c.z - e * s + k * l, 0.36); } }
     for (const p of X.betrieb.acts) if (p.schieb && p.arbeitet && p.v > 0.2 && !p.hid && !CITY.net.road(p.x, p.z)) { const s = Math.sin(p.yaw), k = Math.cos(p.yaw); for (const e of [-0.45, 0, 0.45]) winter.raeum(p.x + s * 1.2 + k * e, p.z + k * 1.2 - s * e, 0.3); }
     for (const h of haufen) h.n -= dt * (m < 0.08 ? 0.012 : 0.0012); if (haufen.some((h) => h.n <= 0.02)) haufen = haufen.filter((h) => h.n > 0.02);
     for (const f of flug) { f.t += dt; if (f.t >= f.d) { f.aus = true; const [x, z] = f.trifft ? [f.z.x, f.z.z] : f.b; if (f.trifft) { X.life.react(f.z, 'duck', 0.7, f.p); if (Math.random() < 0.4) X.say(f.p, pick(T.ball), 0, 1.4); f.p.jubel = Math.random() < 0.4; } for (let i = 0; i < 5; i++) X.part({ k: 0, x, y: CITY.G + (f.trifft ? 0.9 : 0.15), z, vx: rnd(-1.5, 1.5), vy: rnd(0.5, 2), vz: rnd(-1.5, 1.5), s: 0.06, c: [0.95, 0.97, 1], e: 0, life: 0.5, t: 0, rot: 0, rs: 3 }); } } if (flug.length) flug = flug.filter((f) => !f.aus);

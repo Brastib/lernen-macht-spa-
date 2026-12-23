@@ -23,14 +23,9 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     const L = ringLen(o); let s = ringS(o, p.x, p.z), d = ((s1 - s) % L + L) % L; const dir = d < L / 2 ? 1 : -1; if (dir < 0) d = L - d;
     while (d > 0.3) { const k = Math.min(1.2, d); s += k * dir; d -= k; const [x, z, tx, tz] = ringPos(o, s), gx = x + tz * p.lat * dir * 0.6, gz = z - tx * p.lat * dir * 0.6; if (CITY.net.road(gx, gz) && !CITY.net.road(p.x, p.z)) { let t = 0; while (!CITY.net.mayWalk(gx, gz) && t < 40) { const dt = yield; t += dt; p.v = 0; turn(p, Math.atan2(gx - p.x, gz - p.z), dt); p.look = Math.sin(p.t * 1.7) * 0.7; } p.look = 0; } yield* go(p, gx, gz, CITY.net.road(gx, gz) ? Math.max(sp || p.sp, 2) : sp, d > 0.3); } p.v = 0;   // 5.2: am Zebrastreifen warten, statt vor den Bus zu laufen
   }
-  function* sit(p, s) { p.pose = 'sit'; p.sub = pick([null, 'tel2', 'lesen', null]); yield* wait(p, s); p.sub = null; p.pose = null; yield* wait(p, 0.9); }
-  const GESTE = ['uhr', 'streck', 'kratz', 'schuh', 'gaehn', 'wippt'];
-  function idle(p, dt) {   // Zeitvertreib beim Warten: umsehen, Uhr, Handy, trinken – mit Pausen dazwischen
-    p.idT = (p.idT === undefined ? rnd(1, 6) : p.idT) - dt;
-    if (p.idT <= 0) { if (p.sub || GESTE.includes(p.pose)) { p.sub = null; p.pose = null; p.idT = rnd(3, 9); } else { const k = pick(['uhr', 'tel', 'tel2', 'trinken', 'um', 'streck', 'kratz', 'schuh', 'wippt', X.spaet() ? 'gaehn' : 'um']); if (GESTE.includes(k)) p.pose = k; else p.sub = k; p.idT = k === 'schuh' ? 3.4 : GESTE.includes(k) ? 2.1 : rnd(4, 9); } }
-    p.look += ((p.sub === 'um' || !p.sub ? Math.sin(p.t * 0.7 + p.lat * 9) * (p.sub === 'um' ? 0.9 : 0.3) : 0) - p.look) * Math.min(1, dt * 4);
-  }
-  const calm = (p) => { p.sub = null; if (GESTE.includes(p.pose)) p.pose = null; p.look = 0; };
+  function* sit(p, s) { p.pose = 'sit'; p.sub = X.V().sitzen(p); yield* wait(p, s); p.sub = null; p.pose = null; yield* wait(p, 0.9); }
+  const idle = (p, dt, o) => X.V().warte(p, dt, o);   // Zeitvertreib beim Warten, passend zur Lage (js/erzverhalten.js)
+  const calm = (p) => { X.V().fertig(p); p.sub = null; };
   function* local(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, a = Math.atan2(lx - x0, lz - z0); let t = 0; v.ry = a; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 1.1; } p.v = 0; }
   function* steig(p, lx, lz, y, s) { const v = p.veh, x0 = v.lx, z0 = v.lz, y0 = v.y; let t = 0; v.ry = Math.atan2(lx - x0, lz - z0); while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; v.y = y0 + (y - y0) * cl(k * 1.8); p.v = 1.5; } p.v = 0; }
   function* local2(p, lx, lz, s) { const v = p.veh, x0 = v.lx, z0 = v.lz; let t = 0; while (t < s) { t += yield; const k = Math.min(1, t / s); v.lx = x0 + (lx - x0) * k; v.lz = z0 + (lz - z0) * k; p.v = 0.7; } p.v = 0; }   // seitlich in die Sitzreihe, ohne sich zu drehen
@@ -56,11 +51,11 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     for (;;) { while (X.spaet() > 1 && Math.random() < 0.8) { p.hid = true; yield* wait(p, 9); }   // nachts fährt kaum noch jemand
       yield* out(p, h); yield* ring(p, 12.5, st.s);
       const n = st.wait.findIndex((q) => !q.by), w = st.wait[Math.max(0, n)]; w.by = p; yield* go(p, w.x, w.z); let bus;
-      while (!(bus = busAt(st)) || bus.bus.free.length === 0) { const dt = yield; p.v = 0; turn(p, st.yaw + p.lat - 0.4, dt, 3); idle(p, dt); }
+      while (!(bus = busAt(st)) || bus.bus.free.length === 0) { const dt = yield; p.v = 0; turn(p, st.yaw + p.lat - 0.4, dt, 3); idle(p, dt, { blick: Math.atan2(-st.e.dx, -st.e.dz) }); }
       calm(p); w.by = null; const B = bus.bus, seat = B.free.splice(Math.floor(Math.random() * B.free.length), 1)[0], dz = DOORZ[Math.abs(world(bus, 0, DOORZ[0])[0] - p.x) + Math.abs(world(bus, 0, DOORZ[0])[1] - p.z) < Math.abs(world(bus, 0, DOORZ[1])[0] - p.x) + Math.abs(world(bus, 0, DOORZ[1])[1] - p.z) ? 0 : 1]; B.pend++;
       const di = DOORZ.indexOf(dz); let e = world(bus, -2.35, dz); yield* go(p, e[0], e[1], 1.6); while (B.lock[di] && B.lock[di] !== p) { const dt = yield; p.v = 0; turn(p, bus.yaw + Math.PI / 2, dt); } B.lock[di] = p;   // einer nach dem anderen
       yield* wait(p, 0.25, bus.yaw + Math.PI / 2); p.veh = { v: bus, lx: -2.35, lz: dz, y: 0.1, ry: Math.PI / 2 }; yield* steig(p, -1.25, dz, 0.36, 0.55); yield* steig(p, -0.2, dz, 0.62, 0.6); B.lock[di] = null; B.pend--;   // Stufe hoch, dann in den Gang
-      yield* local(p, -0.2, SEATS[seat][1] + 0.5, Math.max(0.5, Math.abs(dz - SEATS[seat][1]) * 0.42)); yield* dreh(p, 0, 0.35); yield* local2(p, SEATS[seat][0], SEATS[seat][1] + 0.1, 0.55); p.pose = 'sit'; yield* sinkt(p, 0.44, 0.8); p.sub = pick([null, 'tel2', 'lesen', null]);
+      yield* local(p, -0.2, SEATS[seat][1] + 0.5, Math.max(0.5, Math.abs(dz - SEATS[seat][1]) * 0.42)); yield* dreh(p, 0, 0.35); yield* local2(p, SEATS[seat][0], SEATS[seat][1] + 0.1, 0.55); p.pose = 'sit'; yield* sinkt(p, 0.44, 0.8); p.sub = X.V().sitzen(p, { licht: true, fahrt: true });
       const to = pick(CITY.stops.filter((q) => q !== st)); while (!(B.at === to && B.t < 12)) { const dt = yield; p.v = 0; p.look = Math.sin(p.t * 0.35 + p.lat * 7) * 0.7; void dt; }
       B.pend++; p.sub = null; p.look = 0; p.pose = null; yield* sinkt(p, 0.62, 0.8); yield* local2(p, -0.2, SEATS[seat][1] + 0.45, 0.6); B.free.push(seat); yield* local(p, -0.2, DOORZ[0], Math.max(0.5, Math.abs(DOORZ[0] - SEATS[seat][1]) * 0.42));
       while (B.lock[0] && B.lock[0] !== p) { p.v = 0; yield; } B.lock[0] = p; yield* dreh(p, -Math.PI / 2, 0.25); yield* steig(p, -1.25, DOORZ[0], 0.36, 0.5); yield* steig(p, -2.3, DOORZ[0], 0.1, 0.55); B.lock[0] = null;

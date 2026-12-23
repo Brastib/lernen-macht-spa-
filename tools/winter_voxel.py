@@ -90,7 +90,7 @@ M('wi_geschenke', (-.8, 0, -.8, 1.1, .95, .6), geschenke)
 def stand(name, c1, wn):   # Marktbude
   u = .125; v = V(u, -2, 0, -1.4, 2, 3.7, 1.5)
   v.box(-1.75, 0, -1.25, 1.75, 2.5, -1, '8a5d38'); v.box(-1.75, 0, -1.25, -1.5, 2.5, .75, '7a5030'); v.box(1.5, 0, -1.25, 1.75, 2.5, .75, '7a5030'); v.box(-1.75, 0, .5, 1.75, 1, .75, '9a6b42'); v.box(-1.875, 1, .375, 1.875, 1.125, 1, 'b98252')
-  for i in range(7): z = -1.375 + i * .375; h = 2.5 + (1.05 - abs(i - 3) * .33); v.box(-2, h, z, 2, h + .16, z + .375, WEISS)
+  for i in range(7): z = -1.375 + i * .375; h = 2.5 + (1.05 - abs(i - 3) * .33); [v.box(-2 + q * .5, h - .25, z, -1.5 + q * .5, h + .125, z + .375, c1 if q % 2 else 'f6f2ea') for q in range(8)]; [v.box(sx, 2.375, z, sx + .25, h - .125, z + .375, '7a5030') for sx in (-1.75, 1.5)] if -1.25 <= z < .9 else 0
   for i in range(16): v.box(-2 + i * .25, 2.25, 1.0, -1.75 + i * .25, 2.5, 1.125, c1 if i % 2 else 'f6f2ea')
   for i in range(8): v.box(-1.75 + i * .5, 2.125, 1.125, -1.625 + i * .5, 2.25, 1.25, LICHT[i % 5] if wn else LICHT[0])
   for i in range(9): v.box(-1.5 + i * .34, 1.125, .5, -1.27 + i * .34, 1.34 + (i % 3) * .12, .75, [ROT, GOLD, 'a86a3a', '4f8fd0', GRUEN][(i + wn) % 5])

@@ -222,3 +222,5 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - Ansicht unten: `R.unten` oder ein verfolgter Fahrgast unter der Erde → `untenDraw()`. Wände sind einseitig, dadurch schaut man von außen hinein.
 - Fahrgäste: `fahrgast()` = Haustür, Treppe, Automat, Sperre, Bahnsteig, Fahrt, Umstieg, Ausgang. Verbindungen in `wege()`. Namen der Stationen stehen in `STATIONEN` und als Schilder in `tools/bahn_voxel.py`.
 - Test: 20 Minuten Betrieb in Chromium, 92 Fahrten, 21 mit Umstieg, kein Sprung, niemand hängen geblieben.
+
+**Passendes Verhalten** (`js/erzverhalten.js`): `geste()` wählt nach Regeln mit Grund (Kälte, Wartezeit, Müdigkeit, Musik, Knall, Arbeit), jede Geste hat eine Pause je Person, sonst steht die Figur ruhig. `warte()` beim Warten jede Runde aufrufen, `fertig()` beendet, `pflege()` räumt vergessene Gesten auf. `sitzen()` = feste Gewohnheit je Person. `sprich()`/`hoer()` geben beim Reden Haltung für Sprecher und Zuhörer. `p.warum` nennt den Grund. Neue Haltungen: Winkel in `drawPerson`, Handpunkte in `HAENDE`. Neue Regel statt `pick([...])` für Haltungen verwenden.

@@ -40,7 +40,7 @@ export function createKlatsch(X) {   // X: { CITY, R, S, lage() → [{k, …}], 
     const e = W.e, T = THEMEN[e.k], a = meinung(p, e.k), b = meinung(q, e.k), f = (t) => t && t.replace(/\{(\w)\}/g, (_, c) => e[c] || 'das'), l1 = f(frisch(T[a > 0 ? 'j' : 'n'])), l2 = f(frisch(T[(a > 0 ? 'j' : 'n') + (b > 0 ? 'j' : 'n')])); if (!l1 || !l2) return null;
     p.hoerte[e.k] = q.hoerte[e.k] = R.time; const Z = [l1[0].toUpperCase() + l1.slice(1), l2]; let ende = 'gut'; const hitzig = (w) => ({ muffel: 0.5, sorge: 0.3, neugier: 0.25, froh: 0.12, ruhe: 0.04 }[w]);
     if (a !== b) { if (Math.random() < hitzig(p.wesen) + hitzig(q.wesen)) { const S = pick(STREIT); Z.push(...S); ende = Math.random() < 0.5 ? 'frieden' : 'boese'; stat.streit++; if (ende === 'frieden') q.mein[e.k] = Math.random() < 0.5 ? a : b; else Z.boese = true; } else ende = 'frieden'; }
-    if (Math.random() < 0.6 || Z.length > 2) { const s2 = frisch(ENDE[ende]); if (s2) Z.push(s2); } stat.gespraeche++; stat.themen[e.k] = (stat.themen[e.k] || 0) + 1; Z.thema = e.k; return Z;
+    if (Math.random() < 0.6 || Z.length > 2) { const s2 = frisch(ENDE[ende]); if (s2) Z.push(s2); } stat.gespraeche++; stat.themen[e.k] = (stat.themen[e.k] || 0) + 1; Z.thema = e.k; Z.zu = a === b; Z.streit = Z.length > 3 && a !== b; Z.ende = ende; return Z;
   }
   // Bedürfnisse steigen mit der Zeit; das drängendste entscheidet, wohin jemand geht (Nutzen = Bedürfnis + Lage + etwas Zufall)
   function brauche(p, dt) { const n = person(p).not, m = X.kalt(); n.hunger = cl(n.hunger + dt / 230); n.ruhe = cl(n.ruhe + dt / (p.role === 'old' ? 150 : 320)); n.leute = cl(n.leute + dt / 260); n.einkauf = cl(n.einkauf + dt / 420); n.neu = cl(n.neu + dt / (p.wesen === 'neugier' ? 180 : 420)); void m; }

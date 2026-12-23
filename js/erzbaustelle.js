@@ -44,7 +44,7 @@ export function createBaustelle(X) {   // X: { CITY, R, S, MOBILE, betrieb, say,
       }
     });
     if (!MOBILE) W.actor({ ...helm, role: 'bau', plat: true, sp: 1.1 }, function* (p) {   // schaufelt Sand in den Mischer
-      p.gy = 0.04; const [x, z] = P(7.0, 0.35), [mx, mz] = P(8.1, -0.4), a = Math.atan2(mx - x, mz - z); for (;;) { p.x = x; p.z = z; p.hid = nacht() || Q().st > 8; p.schaufel = true; p.pose = 'schaufel'; yield* W.wait(p, rnd(9, 16), a); p.pose = pick(['streck', 'gaehn', 'kratz']); p.schaufel = false; yield* W.wait(p, 2.2, a); }
+      p.gy = 0.04; const [x, z] = P(7.0, 0.35), [mx, mz] = P(8.1, -0.4), a = Math.atan2(mx - x, mz - z); for (;;) { p.x = x; p.z = z; p.hid = nacht() || Q().st > 8; p.schaufel = true; p.pose = 'schaufel'; yield* W.wait(p, rnd(9, 16), a); p.schaufel = false; { const g = X.V().geste(p, { nach: 'arbeit' }); p.pose = g && g.art === 'p' ? g.k : null; yield* W.wait(p, g ? g.dur : 2, a); p.pose = null; } }
     });
     W.actor({ ...helm, hat: 'p_helm', role: 'bau', plat: true, sp: 1.2 }, function* (p) {   // Einweiser: winkt, solange etwas am Haken hängt
       p.gy = 0.04; [p.x, p.z] = P(5.9, 1.4); p.hid = false; for (;;) { const dt = yield; p.v = 0; if (nacht() || Q().st > 8) { p.hid = true; continue; } p.hid = false; const h = haken(), a = Math.atan2(h[0] - p.x, h[2] - p.z); W.turn(p, a, dt, 3); p.tilt = -0.35; const an = K.last && K.ph !== 'dreh'; p.pose = an ? 'fist' : K.ph === 'dreh' ? 'point' : null; if (an && Math.random() < dt * 0.06) X.say(p, pick(T.hoch), 0, 2.6); }
