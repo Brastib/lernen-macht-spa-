@@ -2,6 +2,8 @@
 // Damit ist der Kern für ein späteres Mehrspieler-Spiel vorbereitet: Ein Gast schickt nur Wünsche, der Gastgeber entscheidet.
 import { pruefsumme, kanonisch } from './speicher.js';
 const T = {
+  zone: { p: ['keys', 'art'], f: (Z, c) => Z.plan.male(c.keys, c.art) }, steuer: { p: ['was', 'wert'], f: (Z, c) => Z.plan.setzeSteuer(c.was, c.wert) }, regel: { p: ['was', 'an'], f: (Z, c) => Z.plan.setzeRegel(c.was, c.an) }, fest: { p: [], f: (Z) => Z.plan.feiere() },
+  sofort: { p: ['key'], mein: true, f: (Z, c, b) => Z.plan.sofort(b) }, platz: { p: ['key'], f: (Z, c, b) => Z.plan.raeume(b) },
   bauen: { p: ['key', 'art'], f: (Z, c) => Z.bauen(c.key, c.art), leer: true }, abbrechen: { p: ['key'], f: (Z, c, b) => Z.abbrechen(b), mein: true }, abreissen: { p: ['key'], f: (Z, c, b) => Z.abreissen(b), mein: true },
   pause: { p: ['key'], mein: true, f: (Z, c, b) => { if (b.ph >= 8) return { ok: false, grund: 'InvalidState', text: 'Schon fertig.' }; b.pause = b.pause === 'PlayerPaused' ? null : 'PlayerPaused'; return { ok: true }; } },
   kaufen: { p: ['key'], f: (Z, c, b) => Z.kaufen(b) }, renovieren: { p: ['key'], mein: true, f: (Z, c, b) => Z.renovieren(b) }, vermieten: { p: ['key'], mein: true, f: (Z, c, b) => Z.vermieten(b) }, raeumen: { p: ['key'], mein: true, f: (Z, c, b) => Z.raeumen(b) },

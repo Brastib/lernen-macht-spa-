@@ -13,6 +13,9 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | `raster.js` | Straßenraster, Grundstücke, Ampeln, Wege |
 | `bauplan.js`, `material.js` | Gebäudearten, Bauphasen, Voxel-Baupläne, Farben |
 | `sim.js` | Spielkern: Bau, Material, Lieferkette, Immobilien, Kredit, Feuer, Wetter, Zeit |
+| `planung.js` | Stadtplanung: Gebiete, Nachfrage, Wachstum, Zufriedenheit, Strom, Wasser, Dienste, Steuern, Regeln, Ränge, Stadtfunk, farbige Karten |
+| `planer.js` | Bedienung dazu: Gebiete malen, Karten, Steuern, Verlauf, Feuerwerk |
+| `zusatzbau.js` | Windrad, Kraftwerk, Wasserturm, Polizeiwache |
 | `bewohner.js`, `verkehr.js`, `aufzug.js` | Leute, Fahrzeuge, Aufzüge |
 | `geld.js`, `kommando.js`, `speicher.js` | ganze Cent, geprüfte Befehle, Spielstände mit Sicherungskopie |
 | `ton.js` | alle Geräusche und Musik live berechnet |
@@ -23,6 +26,13 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - Schritte höchstens 0,05 s. Zufall nur über `Stadt.zufall()`.
 - Neue Datei: in `sw.js` eintragen. Spielstand-Format ändern: `VERSION` in `sim.js` hoch, `migriere` ergänzen.
 - Neues Gebäude: Eintrag in `ARTEN` und Form in `bauplan.js`, Karte in `KAT` (`spiel.js`).
+
+## Spielgefühl (Stadtplanung)
+- **Kreislauf:** Gebiet malen, Häuser entstehen von selbst (kostenlos, ohne Material), Leute ziehen ein, zahlen Steuern, brauchen Strom, Wasser, Arbeit, Läden und Dienste. Zufriedene Häuser wachsen: Einfamilienhaus, Mietshaus, Hochhaus und Laden, Supermarkt, Bürohaus. Bei schlechter Laune ziehen alle aus.
+- **Zeit:** Ein Monat (Abrechnung) = 60 s Spielzeit (`MONAT`), ein Tag bleibt 600 s. Bauzeit mal 0,55. Fehlt Material länger als 10 s, kommt es per Eilkauf.
+- **Stellschrauben:** `RAENGE`, `RANGGELD`, `DIENSTE`, `LEITER`, `REGELN` und die Formel in `rechne()`. Ziel ist ein neuer Rang nach etwa 2, 4, 8 und 20 Minuten bei 1-fachem Tempo.
+- Alles Gespeicherte liegt in `S.plan`. Alte Stände bekommen es beim Laden, Gebäude der Stadt werden dabei zu Gebieten.
+- **Fehlt gegenüber Cities: Skylines:** Straßen selbst legen, Buslinien mit Haltestellen, Müll, Bezirke, mehr als 324 Grundstücke.
 
 ## Prüfen
 `node --test tests/city/city.test.mjs` · in der App: `python3 -m http.server 8123`, dann `node tests/city/browser.mjs` · Bericht: `node tests/city/bericht.mjs`
@@ -35,4 +45,4 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - **110+ Tondateien (CC0):** ersetzt durch berechnete Klänge, daher keine fremden Lizenzen.
 - **Weiche Überblendung der Detailstufen:** fehlt, Nebel verdeckt den Wechsel.
 - **Agenten, Wellen, Sperrdateien (K1 bis K13):** nicht als Dateien angelegt. Ein Worker hat alles gebaut, nie mehr als zwei.
-- **Grenzen:** 560 Einwohner, 324 Grundstücke, etwa 70 Fahrzeuge.
+- **Grenzen:** etwa 1.100 Einwohner, 324 Grundstücke, etwa 70 Fahrzeuge.

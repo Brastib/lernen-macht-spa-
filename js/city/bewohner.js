@@ -5,7 +5,7 @@ import { ARTEN, hatAufzug } from './bauplan.js';
 import { rufen, entferne, neuerAufzug } from './aufzug.js';
 export const ST = { Idle: 0, Commuting: 1, Working: 2, Break: 3, Shopping: 4, Leisure: 5, GoingHome: 6, Sleeping: 7, Unemployed: 8, Homeless: 9 };
 export const STN = ['Hat gerade nichts vor', 'Auf dem Weg zur Arbeit', 'Arbeitet', 'Macht Pause', 'Geht einkaufen', 'Freizeit', 'Auf dem Heimweg', 'Schläft', 'Sucht Arbeit', 'Sucht eine Wohnung'];
-export const MAXN = 600, TAG = 600, STD = TAG / 24;   // ein Tag = 600 s Spielzeit, eine Stunde = 25 s
+export const MAXN = 1200, TAG = 600, STD = TAG / 24;   // ein Tag = 600 s Spielzeit, eine Stunde = 25 s
 const VOR = ['Mia', 'Ben', 'Emma', 'Finn', 'Lina', 'Paul', 'Lea', 'Jonas', 'Ida', 'Emil', 'Nora', 'Theo', 'Ella', 'Max', 'Zoe', 'Ali', 'Sara', 'Can', 'Mara', 'Tom', 'Yara', 'Leon', 'Ayla', 'Oskar'], NACH = ['Keller', 'Yilmaz', 'Wagner', 'Nowak', 'Schulz', 'Haddad', 'Becker', 'Rossi', 'Krüger', 'Petrov', 'Lange', 'Demir', 'Vogel', 'Hansen'];
 export const nameVon = (i, s) => VOR[Math.floor(hash(i, s, 1) * VOR.length)] + ' ' + NACH[Math.floor(hash(i, s, 2) * NACH.length)];
 // wo: 0 draußen, 1 im Haus, 2 wartet auf den Aufzug, 3 im Aufzug, 4 fährt Auto, 5 zusammengebrochen (Rettung)
@@ -55,7 +55,7 @@ export class Bewohner {
     const N = this.N, a = this.St.haus(N.haus[i]), b = this.St.haus(N.ziel[i]); if (!a || !b) { N.wo[i] = N.haus[i] >= 0 && a ? 1 : 0; N.ziel[i] = -1; return; }
     this.setzAn(i, a); N.wo[i] = 0; this.suche(i, N.ziel[i]); N.haus[i] = -1;
     const p = N.pf[i]; let l = 0; for (let q = 3; q < p.length; q += 3) l += Math.abs(p[q] - p[q - 3]) + Math.abs(p[q + 1] - p[q - 2]);
-    if (l > 95 && this.St.S.fz.length < 70 && hash(N.look[i], 8) < 0.62) { const f = this.St.verkehr.neu('auto', a.key, b.key, { npc: i, farbe: N.look[i] }); if (f) N.wo[i] = 4; }
+    if (l > 95 && this.St.S.fz.length < 70 && hash(N.look[i], 8) < (this.St.S.plan && this.St.S.plan.regeln.bus ? 0.36 : 0.62)) { const f = this.St.verkehr.neu('auto', a.key, b.key, { npc: i, farbe: N.look[i] }); if (f) N.wo[i] = 4; }
   }
   rein(i, b) {
     const N = this.N; N.haus[i] = b.id; N.ziel[i] = -1; N.pf[i] = null; N.fl[i] = 0; N.seit[i] = 0; N.warte[i] = 0;
