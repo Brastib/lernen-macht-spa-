@@ -19,7 +19,7 @@ export function createFahndung(X) {
   const { CITY, R, gl, m4 } = X;
   const F = { heat: 0, stufe: 0, funk: { x: 0, z: 0, t: -99, wer: '' }, ungesehen: 0, ruhe: 0 };
   let bomben = [], autos = [], soldaten = [], sperren = [], heli = null, schuesse = [], fluecht = [], orte = new Map(), teileMarke = null, arbeiter = [];
-  let kasten = [], kastenMarke = null, el = null, tBombe = 0, tFunk = 0, tFlucht = 0, tSperre = 0, tSirene = 0, tKomm = 0, tHeli = 0, tAbbau = 0, tFest = 0, abzug = false;
+  let kasten = [], kastenMarke = null, el = null, tBombe = 0, tFunk = 0, tFlucht = 0, tSperre = 0, tSirene = 0, tKomm = 0, tHeli = 0, tAbbau = 0, tFest = 0, abzug = false, warUnten = false;
   const P = () => R.ich, G = () => CITY.G;
   const say = (p, t, prio = 1) => X.say(p, t, prio, 2.6);
 
@@ -55,7 +55,7 @@ export function createFahndung(X) {
 
   // ---------- Rohbombe ----------
   function werfen() {
-    const p = P(); if (!p || p.zug || p.auto || p.bus || tBombe > 0 || bomben.length >= 3 || p.raumK) return;
+    const p = P(); if (!p || p.u || p.zug || p.auto || p.bus || tBombe > 0 || bomben.length >= 3 || p.raumK) return;
     tBombe = 1.4; const s = Math.sin(p.gier), k = Math.cos(p.gier), up = cl(-p.nick, -0.3, 0.8);
     bomben.push({ x: p.x + s * 0.5, y: p.y + 1.4, z: p.z + k * 0.5, vx: s * 9 + p.vx, vy: 4.5 + up * 7, vz: k * 9 + p.vz, t: 0 }); p.yaw = p.gier; X.ton(420, 0.12, 'triangle', 0.08, 0, 180);
   }
@@ -82,7 +82,7 @@ export function createFahndung(X) {
   // ---------- Funk und Sicht ----------
   function melde(x, z, wer) { F.funk.x = x; F.funk.z = z; F.funk.t = R.time; F.funk.wer = wer; }
   const frei = (a, b) => X.strahl(a, b, 0) >= 0.97;
-  const versteckt = (p) => !!(p.zug || p.raumK);
+  const versteckt = (p) => !!(p.u || p.zug || p.raumK);
   function sieht(x, y, z, weit) { const p = P(); if (!p || versteckt(p) || Math.hypot(p.x - x, p.z - z) > weit) return false; return frei([x, y, z], [p.x, p.y + 1.2, p.z]); }
 
   // ---------- Fahrzeuge: fahren im normalen Straßennetz mit ----------
@@ -171,7 +171,7 @@ export function createFahndung(X) {
     h.vx += ax * dt; h.vz += az * dt; h.x += h.vx * dt; h.z += h.vz * dt; h.y += ((abzug ? 34 : 15 + Math.sin(R.time * 0.8) * 0.7) - h.y) * Math.min(1, dt * 0.6);
     const v = Math.hypot(h.vx, h.vz); if (v > 0.6) h.yaw += wi(Math.atan2(h.vx, h.vz) - h.yaw) * Math.min(1, dt * 2); h.nick = cl(v * 0.025, 0, 0.25);
     const lx = sehe ? p.x : F.funk.x + Math.sin(R.time * 0.9) * 5, lz = sehe ? p.z : F.funk.z + Math.cos(R.time * 0.7) * 5; h.lx += (lx - h.lx) * Math.min(1, dt * 2.5); h.lz += (lz - h.lz) * Math.min(1, dt * 2.5);
-    if ((tHeli -= dt) <= 0) { tHeli = 0.11; const l = cl(1 - Math.hypot(p.x - h.x, p.z - h.z) / 50); if (l > 0.05 && !p.zug) X.ton(72, 0.07, 'square', 0.05 * l, 0, 46); }
+    if ((tHeli -= dt) <= 0) { tHeli = 0.11; const l = cl(1 - Math.hypot(p.x - h.x, p.z - h.z) / 50); if (l > 0.05 && !p.u && !p.zug) X.ton(72, 0.07, 'square', 0.05 * l, 0, 46); }
     if (abzug && (h.y > 30 || Math.hypot(p.x - h.x, p.z - h.z) > 70)) heli = null;
   }
 
@@ -236,36 +236,12 @@ export function createFahndung(X) {
     X.toast(q.k === 'b_post' ? 'Brief eingeworfen. Er wird mit der nächsten Leerung abgeholt.' : 'Genesungskarte eingeworfen.', 'news');
   }
 
-  // ---------- U-Bahn als Fluchtweg ----------
-  const B = () => X.bahn();
-  const oben = (st) => B().lok(st.i, st.ue, 15.7);
-  function einsteigen(st) { const p = P(), [x, z] = oben(st); p.zug = { ph: 'runter', st, t: 0, von: [p.x, p.z], nach: [x, z] }; p.vx = p.vz = p.v = 0; if (F.stufe && R.time - F.funk.t < 2) say(soldaten[0] || p, 'Er geht in die U-Bahn!', 2); }
-  function halt(st) { const N = B().NETZ; for (const l in N) for (const z of N[l].zuege) if (z.halt && z.halt.k === st && z.tuer > 0.9) return z; return null; }
-  function aussteigen(st) { const p = P(), [x, z] = oben(st); Object.assign(p, { veh: null, unt: false, zugUnten: false, x, z }); p.zug = { ph: 'hoch', st, t: 0, nach: [x, z] }; }
-  function zugSim(p, dt) {
-    const Z = p.zug; Z.t += dt;
-    if (Z.ph === 'runter') { const k = cl(Z.t / 1.6); p.x = Z.von[0] + (Z.nach[0] - Z.von[0]) * k; p.z = Z.von[1] + (Z.nach[1] - Z.von[1]) * k; p.y = G() + 0.1 - Math.max(0, k - 0.45) * 4.4; p.yaw = Math.atan2(Z.nach[0] - Z.von[0], Z.nach[1] - Z.von[1]); p.ph += dt * 9; p.v = 2; if (k >= 1) { Z.ph = 'warten'; Z.t = 0; p.v = 0; X.toast('Du wartest am Bahnsteig auf den nächsten Zug.', 'news'); } }
-    else if (Z.ph === 'warten') { const z = halt(Z.st.k); if (z && Z.t > 0.5) { const w = z.wagen[1]; p.veh = { wagen: w, bahn: true, lx: 0.55, lz: rnd(-2, 2), y: 0.55, ry: 0 }; Z.ph = 'fahrt'; Z.zug = z; Z.t = 0; p.pose = 'sit'; X.toast('Eingestiegen. An jeder Station kannst du aussteigen.', 'news'); } }
-    else if (Z.ph === 'fahrt') { B().platzNehmen(p); p.y = G() + p.gy; p.zugUnten = p.veh.wagen.y < -2.6; p.pose = 'sit'; if (Z.zug.halt) Z.station = Z.zug.halt.k; }
-    else { const k = cl(Z.t / 1.5); p.y = G() - 2.6 + 2.7 * k; p.gy = p.y - G(); p.pose = null; p.ph += dt * 9; p.v = 2; if (k >= 1) { p.zug = null; p.v = 0; p.y = G() + 0.3; X.toast(`Ausgestiegen: ${Z.st.n}.`, 'news'); } }
-  }
-  function kamera(cam, dt) {
-    const p = P(), Z = p && p.zug; if (!Z) return false;
-    if (Z.ph === 'fahrt') {   // Du sitzt IM Wagen und schaust dich frei um: draußen zieht der Tunnel bzw. die Stadt vorbei
-      const w = p.veh.wagen; if (Z.blick === undefined) p.gier = w.yaw + (Z.blick = 0.9); const s = Math.sin(w.yaw), c = Math.cos(w.yaw), eye = [w.x + c * 0.45 + s * p.veh.lz, G() + w.y + 2.05, w.z - s * 0.45 + c * p.veh.lz], cp = Math.cos(p.nick);
-      cam.eye = eye; cam.tg = [eye[0] + Math.sin(p.gier) * cp * 8, eye[1] - Math.sin(p.nick) * 8, eye[2] + Math.cos(p.gier) * cp * 8]; cam.pitch = p.nick; cam.fov += (1.05 - cam.fov) * Math.min(1, dt * 4); cam.yaw = p.gier + Math.PI; cam.dist = 40; return true;
-    }
-    else { const [x, z] = Z.nach, a = p.gier; cam.eye = [x - Math.sin(a) * 6, G() + 4.2, z - Math.cos(a) * 6]; cam.tg = [x, G() + 0.6, z]; }
-    cam.yaw = p.gier + Math.PI; cam.dist = 40; cam.fov += (0.9 - cam.fov) * Math.min(1, dt * 4); return true;
-  }
-
   // ---------- Was kann man hier tun? ----------
   function angebot() {
     const p = P(); if (!p) return null;
-    if (p.zug) { const Z = p.zug; if (Z.ph === 'warten') return { t: 'Doch wieder nach oben', f: () => aussteigen(Z.st) }; if (Z.ph === 'fahrt' && Z.zug.halt && Z.zug.tuer > 0.9) { const sued = Z.zug.halt.k === 'b', st = B().ein.find((q) => q.k === (sued ? 's' : Z.zug.halt.k)); if (st) return { t: sued ? `Aussteigen: Erzstadt Süd (Ausgang ${st.n})` : `Aussteigen: ${st.n}`, f: () => aussteigen(st) }; } return { t: null }; }
+    if (p.u || p.zug) return null;
     if (p.auto || p.bus || p.sitzt || p.weg) return null;
     for (const q of kaesten()) if (Math.hypot(q.x - p.x, q.z - p.z) < 1.5) return (q.zu || 0) > R.time && F.stufe ? { t: `${q.art.n}: Kasten ist voll`, f: () => {} } : { t: `${q.art.n}: ${q.k === 'b_fin' ? (F.stufe ? 'Selbstanzeige einwerfen' : 'Steuererklärung einwerfen') : q.k === 'b_bau' ? 'Schaden melden' : 'Brief einwerfen'}`, f: () => einwerfen(q) };
-    if (B() && B().bereit()) for (const st of B().ein) { const [x, z] = st.schild; const [a, b] = oben(st); if (Math.min(Math.hypot(x - p.x, z - p.z), Math.hypot(a - p.x, b - p.z)) < 2.8) return { t: `In die U-Bahn (${st.n})`, f: () => einsteigen(st) }; }
     if (zu() && p.raumK === 'shop') return { t: 'Laden wegen Einsatz geschlossen', f: () => {} };
     return null;
   }
@@ -274,7 +250,7 @@ export function createFahndung(X) {
   function hud() {
     if (!el) { el = document.createElement('div'); el.className = 'eb-fahnd'; el.style.cssText = 'position:absolute;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 64px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:6;pointer-events:none;font-weight:700;text-align:center'; el.st = document.createElement('div'); el.st.style.cssText = 'background:rgba(20,22,30,.72);color:#fff;border-radius:12px;padding:4px 12px;font-size:13px;white-space:nowrap'; el.btn = document.createElement('button'); el.btn.type = 'button'; el.btn.textContent = '💣 Rohbombe'; el.btn.style.cssText = 'pointer-events:auto;border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;background:#c0392b;color:#fff'; el.btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); werfen(); }); el.append(el.st, el.btn); X.root.append(el); }
     const p = P(), s = F.stufe ? `${'★'.repeat(F.stufe)}${'☆'.repeat(3 - F.stufe)} ${F.ungesehen > 14 ? 'Sie suchen dich' : 'Du wirst verfolgt'}` : arbeiter.length || orte.size ? `🚧 ${orte.size} Baustelle(n)` : '';
-    if (el.st.textContent !== s) el.st.textContent = s; el.st.style.display = s ? '' : 'none'; el.btn.style.display = p.zug || p.auto || p.bus || p.raumK ? 'none' : ''; el.btn.style.opacity = tBombe > 0 ? '0.5' : '1';
+    if (el.st.textContent !== s) el.st.textContent = s; el.st.style.display = s ? '' : 'none'; el.btn.style.display = p.u || p.zug || p.auto || p.bus || p.raumK ? 'none' : ''; el.btn.style.opacity = tBombe > 0 ? '0.5' : '1';
   }
   function sim(dt) {
     const p = P(); if (!p) return;
@@ -282,6 +258,7 @@ export function createFahndung(X) {
     hud(); tBombe -= dt;
     for (const b of [...bomben]) { b.t += dt; b.vy -= 17 * dt; const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt; if (X.strahl([b.x, b.y, b.z], [nx, ny, nz], 0) < 1) { b.vx *= -0.3; b.vz *= -0.3; b.vy *= 0.4; } else { b.x = nx; b.z = nz; b.y = ny; } const g = X.boden(b.x, b.z, b.y + 0.2) + 0.18; if (b.y < g) { b.y = g; b.vy = Math.abs(b.vy) > 2 ? -b.vy * 0.35 : 0; b.vx *= 0.6; b.vz *= 0.6; } if (Math.random() < dt * 20) splitter(b.x, b.y + 0.25, b.z, [1, 0.7, 0.2]); if (b.t > 1.7) { bomben.splice(bomben.indexOf(b), 1); knall(b); } }
     F.ruhe += dt;
+    if (p.u && !warUnten && F.stufe && R.time - F.funk.t < 3) X.toast('Funk: „Zielperson geht in die U-Bahn!“', 'news'); warUnten = !!(p.u || p.zug);
     if (F.stufe) {
       F.ruhe = 0; F.ungesehen = R.time - F.funk.t < 3 && F.funk.wer !== 'Anwohner' ? 0 : F.ungesehen + dt;
       if (F.ungesehen > 26 && !p.zug) { if ((tAbbau += dt) > 8) { tAbbau = 0; F.stufe--; F.heat = STUFE_AB[F.stufe]; if (!F.stufe) { ruhig(); X.toast('Die Fahndung wird eingestellt. Langsam wird es wieder ruhig.', 'news'); } } } else tAbbau = 0;
@@ -298,7 +275,7 @@ export function createFahndung(X) {
     if (p.benommen > 0) { p.benommen -= dt; p.vx *= 1 - Math.min(1, dt * 6); p.vz *= 1 - Math.min(1, dt * 6); }
     festnahme(dt); fluchtSim(dt); bauSim(dt);
     for (const q of teilDa.values()) if (q.kipp) q.kipp.w += (q.kipp.ziel - q.kipp.w) * Math.min(1, dt * 4);
-    for (const q of kaesten()) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (!p.auto && !p.zug && d < 0.5 && d > 1e-3) { p.x = q.x + (p.x - q.x) / d * 0.5; p.z = q.z + (p.z - q.z) / d * 0.5; } }
+    for (const q of kaesten()) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (!p.auto && !p.u && !p.zug && d < 0.5 && d > 1e-3) { p.x = q.x + (p.x - q.x) / d * 0.5; p.z = q.z + (p.z - q.z) / d * 0.5; } }
   }
   function aus() {   // Modus verlassen: alles restlos zurücksetzen
     if (teileMarke === CITY.teile && CITY.st) for (const t of [...teilDa.keys()]) heile(t);
@@ -334,10 +311,9 @@ export function createFahndung(X) {
     for (const b of bomben) glow(b.x, b.y + 0.3, b.z, 0.8, 0, 0, 0, [1, 0.6, 0.15], 0.8);
   }
   return {
-    sim, draw, licht, werfen, angebot, kamera, aus,
-    faehrt: (dt) => { const p = P(); if (!p || !p.zug) return false; zugSim(p, dt); return true; },
+    sim, draw, licht, werfen, angebot, aus,
     zu,
     // nur zum Prüfen im Test
-    test: { F, knall, orte: () => orte, teilDa, autos: () => autos, soldaten: () => soldaten, sperren: () => sperren, heli: () => heli, fluecht: () => fluecht, arbeiter: () => arbeiter, kaesten, stufeAn, einsteigen, aussteigen, ruhig },
+    test: { F, knall, orte: () => orte, teilDa, autos: () => autos, soldaten: () => soldaten, sperren: () => sperren, heli: () => heli, fluecht: () => fluecht, arbeiter: () => arbeiter, kaesten, stufeAn, ruhig },
   };
 }

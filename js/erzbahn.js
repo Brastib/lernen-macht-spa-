@@ -4,7 +4,7 @@
 // Örtliche Koordinaten einer Seite: u = am Grundstück entlang (Fahrtrichtung), o = Abstand nach außen, y = Höhe über der Straße.
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const angTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), PI = Math.PI;
-const TIEF = 13.2, P = -11.9, HC = -6, MF = -5.6, MC = -2.3, O1 = 24.9, O2 = 28.7, KANTE = 23.4, LEN = 15.25, HALL = 24, STEIG = 0.115, PORTAL = 81, OB = 65.5;
+const A0 = 17.5, TIEF = 13.2, P = -11.9, HC = -6, MF = -5.6, MC = -2.3, O1 = 24.9, O2 = 28.7, KANTE = 23.4, LEN = 15.25, HALL = 24, STEIG = 0.115, PORTAL = 81, OB = 65.5;
 export const LINIEN = { u1: { n: 'U1', farbe: '#d2383f', c: [200, 50, 58], art: 'r', ziel: 'Ringlinie', vmax: 13, a: 1.25, halt: 9, zuege: 2 }, u2: { n: 'U2', farbe: '#2f78c4', c: [47, 111, 176], art: 'b', ziel: 'Berglinie', vmax: 17, a: 1.25, halt: 12, zuege: 2 } };
 export const STATIONEN = { n: { n: 'Klinik', i: 0, l: ['u1', 'u2'] }, e: { n: 'Hochhaus', i: 3, l: ['u1'] }, s: { n: 'Erzhandel', i: 1, l: ['u1'] }, w: { n: 'Apotheke', i: 2, l: ['u1'] }, b: { n: 'Erzstadt Süd', i: 1, l: ['u2'] } };
 const T = { warte: ['Kommt gleich.', 'Noch einmal umsteigen.', 'Schön warm hier unten.', 'Hoffentlich ist noch ein Platz frei.'], ticket: ['Einmal Ring, bitte.', 'Der nimmt keine Scheine …', 'Wo steckt mein Kleingeld?'], raus: ['Endlich wieder frische Luft.', 'Hier war es. Glaub ich.'] };
@@ -107,8 +107,9 @@ export function createBahn(X) {   // X: { CITY, R, S, MOBILE, gl, betrieb, ringS
         plan('oben', i, u0, u1, 14.7, 18.4, 0.104, 1, [196, 190, 178], loch);
         for (let a = 0; a < n; a++) for (let b = 0; b < 4; b++) plan('oben', i, u0 + a * du + 0.03, u0 + (a + 1) * du - 0.03, 14.7 + b * dO + 0.03, 14.7 + (b + 1) * dO - 0.03, 0.112, 1, (a + b * 3) % 5 < 2 ? [237, 230, 215] : (a * 2 + b) % 3 ? [247, 240, 226] : [229, 222, 208], loch); }
       // oben: Brüstung, Leuchtkante, U-Schild, Stationsname, Netzplan
-      for (const [a, b, d, e] of [[ue, ue + r * 5.5, sO[0] - 0.22, sO[0]], [ue, ue + r * 5.5, sO[1], sO[1] + 0.22], [ue + r * 5.2, ue + r * 5.5, sO[0], sO[1]]]) { kasten('oben', i, a, b, d, e, 0, 0.95, [126, 134, 142]); kasten('oben', i, a, b, d, e, 0.95, 1.05, LICHT, 251); } K.modell('u_schild', ...((q) => [q[0], G + 0.1, q[1]])(lok(i, ue - r * 0.25, 17.2)), YB[i]); K.modell('u_schild', ...((q) => [q[0], G + 0.1, q[1]])(lok(i, ue - r * 0.25, 17.2)), YB[i] + PI);
-      mod('u_name_' + k, i, ue + r * 2.7, sO[0] - 0.24, 0.24); mod('u_linie_r', i, ue + r * 4.9, sO[0] - 0.25, 1.15); if (zw) mod('u_linie_b', i, ue + r * 4.1, sO[0] - 0.25, 1.15); if (k === 's') mod('u_linie_b', i, ue + r * 4.1, sO[0] - 0.25, 1.15); mod('u_karte', i, ue + r * 6.2, 14.5, 0.6);
+      for (const [a, b, d, e] of [[ue, ue + r * 5.5, sO[0] - 0.22, sO[0]], [ue, ue + r * 5.5, sO[1], sO[1] + 0.22], [ue + r * 5.2, ue + r * 5.5, sO[0], sO[1]]]) { kasten('oben', i, a, b, d, e, 0, 0.95, [126, 134, 142]); kasten('oben', i, a, b, d, e, 0.95, 1.05, LICHT, 251); } K.modell('u_schild', ...((q) => [q[0], G + 0.1, q[1]])(lok(i, ue - r * 0.25, 14.6)), YB[i]); K.modell('u_schild', ...((q) => [q[0], G + 0.1, q[1]])(lok(i, ue - r * 0.25, 14.6)), YB[i] + PI);
+      mod('u_name_' + k, i, ue + r * 2.7, sO[0] - 0.24, 0.24); mod('u_linie_r', i, ue + r * 4.9, sO[0] - 0.25, 1.15); if (zw) mod('u_linie_b', i, ue + r * 4.1, sO[0] - 0.25, 1.15); if (k === 's') mod('u_linie_b', i, ue + r * 4.1, sO[0] - 0.25, 1.15); mod('u_karte', i, ue + r * 6.8, 14.5, 0.62); for (const q of [-0.85, 0.85]) kasten('oben', i, ue + r * 6.8 + q - 0.06, ue + r * 6.8 + q + 0.06, 14.46, 14.56, 0, 0.64, [110, 116, 124]);
+      for (const [a, b, d, e, hh] of [[ue, ue + r * 5.5, sO[0] - 0.22, sO[0], 1.05], [ue, ue + r * 5.5, sO[1], sO[1] + 0.22, 1.05], [ue + r * 5.2, ue + r * 5.5, sO[0], sO[1], 1.05], [ue - r * 0.31, ue - r * 0.19, 14.54, 14.66, 2.6], [ue + r * 6.8 - 0.95, ue + r * 6.8 + 0.95, 14.45, 14.58, 2.1]]) { const p0 = lok(i, a, d), p1 = lok(i, b, e); CITY.teile.push({ f: { x0: Math.min(p0[0], p1[0]), x1: Math.max(p0[0], p1[0]), z0: Math.min(p0[1], p1[1]), z1: Math.max(p0[1], p1[1]), y0: G, y1: G + hh } }); }
       const [cx, cz] = lok(i, ue + r * 2.2, 15.9); CITY.spots.push({ x: cx, z: cz, r: 5.5, i: 0.6, c: [1, 0.93, 0.8] }); st.schild = lok(i, ue + r * 2.4, 15.9);
     }
     // --- Verbindungsgang Erzhandel → Bahnsteig der U2 oben ---
@@ -144,6 +145,40 @@ export function createBahn(X) {   // X: { CITY, R, S, MOBILE, gl, betrieb, ringS
     if (!buf) buf = { vao: gl.createVertexArray(), vbo: gl.createBuffer() }; gl.bindVertexArray(buf.vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf.vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); X.attribs(); gl.bindVertexArray(null); Object.assign(buf, teil, { ges: n });
   }
   const bereit = () => !!(buf && NETZ && CITY.idx.u_kopf_r);
+
+  // ---------- Begehbar für die eigene Figur (7.1): dieselben Maße wie oben beim Bauen ----------
+  let wege7 = null, wegeVon = null;
+  function begehbar() {   // Flächen je Seite in (u, o); Höhe = Zahl oder Treppe entlang u. Hindernisse sind eigene Kästen
+    if (wege7 && wegeVon === buf) return wege7; const F = [0, 1, 2, 3].map(() => []), H = [0, 1, 2, 3].map(() => []); wegeVon = buf;
+    const f = (i, u0, u1, o0, o1, y, e) => F[i].push({ u0: Math.min(u0, u1), u1: Math.max(u0, u1), o0, o1, y, ...e }), st = (ua, ub, ya, yb) => (u) => ya + (yb - ya) * cl((u - ua) / (ub - ua)), h = (i, u0, u1, o0, o1, y) => H[i].push([u0, u1, o0, o1, y]);
+    for (const k of ['n', 'e', 's', 'w']) {
+      const s = ST[k], i = s.i, zw = s.zwei, mo = zw ? 35.4 : 23.2, OA = zw ? 35.9 : 27.2;
+      if (s.ue !== undefined) { const r = s.r, ue = s.ue, ub = s.ub; f(i, ue - r * 0.7, ub + r * 0.5, 15, 16.9, st(ue, ub, 0.1, MF), { mund: s }); f(i, Math.min(ub, -3), Math.max(ub, 3), 14.9, A0, MF); f(i, -3, 3, 17, 18, MF); }
+      f(i, -8, 8, A0, mo, MF); for (const [o0, o1] of zw ? [[18.2, 20.2], [20.72, 21.98], [31.52, 32.78], [33.2, 35.2]] : [[18.2, 20.2], [20.72, 21.98]]) { const roll = o1 - o0 < 1.5; f(i, 7.4, 18.8, o0, o1, st(8, 18.2, MF, P), { roll }); h(i, 8.3, 17.2, o0, o1, P); }
+      f(i, -23.6, 23.6, A0, 23.25, P); if (zw) f(i, -23.6, 23.6, 30.35, OA, P);
+      for (const [o0, o1] of [[17.4, 18.62], [19.42, 20.07], [20.87, 21.52], [22.32, mo]]) h(i, 3.3, 3.7, o0, o1, MF);
+      h(i, -8, -7.1, 18.5, 20.8, MF); h(i, -0.4, 1.4, mo - 0.8, mo, MF);
+      for (const u of [-16, -4]) { h(i, u - 0.3, u + 0.3, 20.9, 21.5, P); if (zw) h(i, u - 0.3, u + 0.3, 32.1, 32.7, P); }
+      for (const u of [-19.5, -10, 0]) { h(i, u - 0.9, u + 0.9, A0, A0 + 0.75, P); if (zw) h(i, u - 0.9, u + 0.9, OA - 0.75, OA, P); }
+    }
+    f(1, 4.6, 7.2, 22.6, 59.5, MF, {}); f(1, 4.6, 8.4, 57.65, 59.45, MF); f(1, 7.6, 19.4, 57.65, 59.45, st(8, 19, MF, 1.22)); f(1, 18.6, 22.2, 57.65, 61.4, 1.22); f(1, -23, 23, 60.9, 63.85, 1.22, { oben: true });
+    return (wege7 = { F, H });
+  }
+  const oertlich = (i, x, z) => { const [W, D] = X.size(); return i === 0 ? [x - W / 2, -z] : i === 1 ? [W / 2 - x, z - D] : i === 3 ? [z - D / 2, x - W] : [D / 2 - z, -x]; };
+  function flaeche(x, z, hoch, stufe = 0.6) {   // höchste begehbare Fläche bei (x, z), die höchstens eine Stufe über 'hoch' liegt
+    const L = begehbar(); let b = null; for (let i = 0; i < 4; i++) { if (!L.F[i].length) continue; const [u, o] = oertlich(i, x, z); if (o < 12) continue; for (const q of L.F[i]) { if (u < q.u0 || u > q.u1 || o < q.o0 || o > q.o1) continue; const y = typeof q.y === 'number' ? q.y : q.y(u); if (y <= hoch + stufe && (!b || y > b.y)) b = { y, q, i, u, o }; } } return b;
+  }
+  function frei(x, z, hoch, r = 0.2) {   // darf die Figur hier stehen? Alle Randpunkte müssen auf derselben Ebene Boden haben
+    const L = begehbar(); for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const c = flaeche(x + dx, z + dz, hoch); if (!c || c.y < hoch - 0.75) return false; for (const [u0, u1, o0, o1, y] of L.H[c.i]) if (c.u > u0 && c.u < u1 && c.o > o0 && c.o < o1 && Math.abs(c.y - y) < 0.5) return false; } return true;
+  }
+  function eingangBei(x, z, y) {   // von der Straße aus: steht die Figur in einer Treppenöffnung (oder auf dem oberen Bahnsteig)?
+    if (!ST) return null; for (const k in ST) { const s = ST[k]; if (s.ue === undefined) continue; const [u, o] = oertlich(s.i, x, z), q = s.r * (u - s.ue); if (o > 15.05 && o < 16.85 && q > 0.05 && q < 5.2 && y < 0.7) return flaeche(x, z, Math.min(y, 0.1 - q * 0.6 + 0.3)); }
+    const [u, o] = oertlich(1, x, z); return Math.abs(u) < 23 && o > 61.1 && o < 63.8 && y > 1 && y < 1.6 ? flaeche(x, z, 1.22) : null;
+  }
+  function decke(c) { return c.y < P + 0.5 ? HC : c.y < MF - 0.1 ? Math.min(c.y + 4, MC + 0.2) : c.q.mund && c.y > MF + 2 ? 99 : Math.abs(c.y - MF) < 0.1 ? MC : c.y + 3.4; }
+  function zugTuer(x, z, y) {   // haltender Zug mit offener Tür in Reichweite
+    for (const k in NETZ) for (const zg of NETZ[k].zuege) { if (!zg.halt || zg.tuer < 0.9 || zg.rest < 1) continue; for (let w = 0; w < 3; w++) { const c = zg.wagen[w]; if (Math.abs(c.y + 1.13 - y) > 1) continue; const s = Math.sin(c.yaw), cs = Math.cos(c.yaw), sx = zg.halt.seite; for (const lz of [-3.875, 3.875]) if (Math.hypot(c.x + sx * 1.7 * cs + lz * s - x, c.z - sx * 1.7 * s + lz * cs - z) < 1.35) return { zug: zg, w, lx: sx * 1.45, lz }; } } return null;
+  }
 
   // ---------- Fahrgäste ----------
   function* geh(p, i, u, o, y, sp, still) {   // gerade Strecke mit Höhe; still = auf der Rolltreppe stehen
@@ -234,5 +269,5 @@ export function createBahn(X) {   // X: { CITY, R, S, MOBILE, gl, betrieb, ringS
   }
   const texte = () => { const o = {}; if (NETZ) for (const [l, k] of [['u1', 'n'], ['u1', 'e'], ['u1', 's'], ['u1', 'w'], ['u2', 'n'], ['u2', 'b']]) { const t = ankunft(l, k), N = NETZ[l], j = N.halte.findIndex((h) => h.k === k); o[l + k] = LINIEN[l].n + ' ' + STATIONEN[N.halte[(j + 1) % N.halte.length].k].n.toUpperCase() + (t < 1 ? ' JETZT' : ' ' + Math.ceil(t / 5) * 5 + ' S'); } return o; };
   function platzNehmen(p) { const v = p.veh, c = v.wagen, s = Math.sin(c.yaw), k = Math.cos(c.yaw); p.x = c.x + v.lx * k + v.lz * s; p.z = c.z - v.lx * s + v.lz * k; p.gy = c.y + v.y + Math.sin(c.p) * v.lz; p.yaw = c.yaw + v.ry; p.bh = p.gy + 2.6; p.unt = true; }
-  return { vorplatz, netz, stationen, eingang, bau, start, sim, oberwelt, unterwelt, zuege, anzeigen, texte, platzNehmen, ankunft, bereit, da, lok, stat, get ST() { return ST; }, get NETZ() { return NETZ; }, get ein() { return ein; }, get leute() { return leute; }, get buf() { return buf; }, neu: () => { ein = []; }, mass: { P, MF, TIEF, O1, O2, HALL, PORTAL } };
+  return { begehbar, flaeche, frei, eingangBei, decke, zugTuer, SITZ, vorplatz, netz, stationen, eingang, bau, start, sim, oberwelt, unterwelt, zuege, anzeigen, texte, platzNehmen, ankunft, bereit, da, lok, stat, get ST() { return ST; }, get NETZ() { return NETZ; }, get ein() { return ein; }, get leute() { return leute; }, get buf() { return buf; }, neu: () => { ein = []; }, mass: { P, MF, TIEF, O1, O2, HALL, PORTAL } };
 }
