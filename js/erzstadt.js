@@ -202,7 +202,8 @@ export function createLife(X) {
     if (p.act === 'sit' && p.poi && p.poi.mate) {   // Bankgespräch: reden, antworten, schweigen
       const q = p.poi.mate.by; if (q && q.act === 'sit' && !q.up && !p.up && p.t > 1.5 && q.t > 1.5 && !p.rd && !q.rd && p.poi === p.poi.mate.mate && p.s < q.s && (p.poi.cvT = (p.poi.cvT || 2) - dt) <= 0) { p.poi.cvT = 7 + Math.random() * 14; rede(p, q, thema(p, q, 'bank'), { sitz: p.poi.side, gut: () => p.act === 'sit' && q.act === 'sit' && !p.up && !q.up }); }
     }
-    const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (onR) { p.chat = null; if (p.sub) { p.sub = null; p.subT = 8; } } const re = p.re;   // auf der Straße bleibt niemand stehen
+    const onR = CITY.net.road(p.x, p.z), road = p.st === 'leg' && p.goal && p.goal.k === 'cross'; if (onR && p.re && p.re.k !== 'run') p.re = null; if (!onR && p.sub && p.st !== 'act' && CITY.net.road(p.x + Math.sin(p.yaw) * 1.1, p.z + Math.cos(p.yaw) * 1.1)) { p.sub = null; p.subT = 8; }   // vor der Straße Handy weg
+    if (onR) { p.chat = null; if (p.sub) { p.sub = null; p.subT = 8; } } const re = p.re;   // auf der Straße bleibt niemand stehen
     if (p.st === 'ring') {
       if (p.chat) {
         const q = p.chat.q; face = Math.atan2(q.x - p.x, q.z - p.z); p.v *= Math.exp(-dt * 9); if (p.rd) p.pose = RPOSE[p.rd.k] || p.rd.k;
