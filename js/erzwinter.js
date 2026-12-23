@@ -32,6 +32,11 @@ export function createWinter(X) {
   const saison = () => { const m = heute().m; return m === 11 || m < 2; };
   const silvTag = () => { const h = heute(); return h.m === 11 && h.t === 31 ? h.j + 1 : h.m === 0 && h.t === 1 ? h.j : 0; };   // Jahr, das begrüßt wird
   const menge = () => (X.isle() ? 0 : S.winter.m);
+  // Deko-Fortschritt S.winter.dk (0…1): der Trupp hängt sie Stück für Stück auf und später wieder ab. War man tagelang nicht da, hat er inzwischen weitergearbeitet.
+  const STUFEN = 120, nachKalender = () => { const h = heute(); return h.m === 11 ? cl((h.t - 1) / 5) : h.m === 0 ? (h.t <= 6 ? 1 : cl(1 - (h.t - 6) / 5)) : 0; };
+  if (S.winter.dk === undefined) S.winter.dk = nachKalender(); else if (deko()) S.winter.dk = Math.max(S.winter.dk, nachKalender()); else S.winter.dk = Math.min(S.winter.dk, nachKalender());
+  const stufe = () => S.winter.dk * STUFEN, winkel = (x, z) => { const [W, D] = X.size(); return ((Math.atan2(x - W / 2, z - D / 2) / 6.2832) + 1.02) % 1; }, stufeBei = (x, z) => 1 + Math.floor(winkel(x, z) * (STUFEN - 1)); let dkAlt = -1, lichtAlt = -1;
+  function stand() { const auf = deko(), a = ((S.winter.dk - 1.02) + 2) % 1 * 6.2832, [W, D] = X.size(); return { auf, arbeitet: !!gebaut && (auf ? S.winter.dk < 1 : S.winter.dk > 0), ort: [W / 2 + Math.sin(a) * W * 1.2, D / 2 + Math.cos(a) * D * 1.2] }; }
 
   // ---------- Modelle ----------
   async function modelle(idx, raw) {   // hängt die Winter-Modelle an die Stadt-Datei an
@@ -51,7 +56,7 @@ export function createWinter(X) {
 
   // ---------- Dekoration beim Bau der Stadt ----------
   function bau(K) {
-    gebaut = deko(); if (!gebaut || !CITY.idx.wi_baum) return; const { place, placeFree, sides, gy } = K, ket = ['x_kette_w', 'x_kette_e', 'x_kette_b', 'x_kette_r'], kr = ['a', 'b', 'c'];
+    gebaut = deko() || S.winter.dk > 0; CITY.xmas = []; if (!gebaut || !CITY.idx.wi_baum) return; const { sides, gy } = K, mit = (f) => (k, x, y, z, ...r) => { CITY.stufe = stufeBei(x, z); const q = f(k, x, y, z, ...r); CITY.stufe = 0; return q; }, place = mit(K.place), placeFree = mit(K.placeFree), n0 = CITY.spots.length, ket = ['x_kette_w', 'x_kette_e', 'x_kette_b', 'x_kette_r'], kr = ['a', 'b', 'c'];
     const an = (b, k, lx, y, lz, dr = 0) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); place(k, b.x + lx * c + lz * s, y, b.z - lx * s + lz * c, b.yaw + dr); };
     const reihe = (b, k, q, dy = 0) => { if (!q) return; const n = Math.floor(q.n / 2); for (let i = 0; i < n; i++) an(b, k, q.x + 0.5 + i + (q.n / 2 - n) / 2, gy + q.y + 0.42 + dy, q.z + 0.02); };
     CITY.bau.slice().forEach((b, i) => {
@@ -63,19 +68,19 @@ export function createWinter(X) {
       if (raum && X.fenster[b.k]) { const [a, e] = X.fenster[b.k]; for (let u = a + 1, n = 0; u <= e - 0.9; u += 2, n++) an(b, 'x_girl_' + kr[(i + (n >> 1)) % 3], u, gy + 2.9, 0.08); an(b, 'x_bogen', (a + e) / 2 + 1, gy + 0.8, -0.75); an(b, 'x_stern', a + 0.8, gy + 2.05, -0.5); }   // Ladenfenster: Girlande außen, Schwibbogen und Stern innen
     });
     let n = 0; for (const l of CITY.foot.filter((q) => q.k === 'lamp')) { const x = (l.x0 + l.x1) / 2, z = (l.z0 + l.z1) / 2; if (n++ % (MOBILE ? 3 : 2) === 0) place('x_lampe_' + (n >> 1) % 3, x, l.y0 + 3.6, z, Math.abs(x - X.size()[0] / 2) > Math.abs(z - X.size()[1] / 2) ? Math.PI / 2 : 0); }
-    CITY.xmas = [];
     const baum = (k, x, z, r) => { for (let a = 0; a < 12; a++) { const px = x + Math.cos(a * 0.9) * a * 0.9, pz = z + Math.sin(a * 0.9) * a * 0.9; if (placeFree(k, px, gy, pz, 0)) { CITY.xmas.push([px, pz, r]); CITY.spots.push({ x: px, z: pz, r: r * 3.4, i: 0.5, c: [1, 0.78, 0.45] }); return [px, pz]; } } return null; };
     (CITY.brunnen || []).slice(0, MOBILE ? 1 : 3).forEach(([x, z], i) => {   // Plätze: großer Baum, Geschenke, Buden, Schneemann
       const q = baum('wi_baum', x + 6.6, z - 1.5, 3) || baum('wi_baum_m', x - 6.4, z + 2, 1.5); if (q) for (const [a, b] of [[2.6, 2.4], [-2.8, 2.2]]) placeFree('wi_geschenke', q[0] + a, gy, q[1] + b, i);
-      ['a', 'b', 'c'].forEach((c, j) => { for (const r of [7.2, 8.2, 9.4]) { const a = 2.2 + j * 0.75, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (placeFree('wi_stand_' + c, px, gy, pz, Math.round(Math.atan2(x - px, z - pz) / 1.5708) * 1.5708)) { CITY.spots.push({ x: px, z: pz, r: 5, i: 0.55, c: [1, 0.74, 0.42] }); break; } } });
+      ['a', 'b', 'c'].forEach((c, j) => { for (const r of [7.2, 8.2, 9.4]) { const a = 2.2 + j * 0.75, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (placeFree('wi_stand_' + c, px, gy, pz, Math.round(Math.atan2(x - px, z - pz) / 1.5708) * 1.5708)) { (CITY.markt = CITY.markt || []).push([px, pz, i]); if (j === 0) placeFree('wi_box', px + 1.9, gy, pz + 0.3, 0); CITY.spots.push({ x: px, z: pz, r: 5, i: 0.55, c: [1, 0.74, 0.42] }); break; } } });
       for (const [a, b] of [[-6, -5.5], [5.8, 6.4], [-7.4, 5.8]]) if (placeFree('wi_schneemann', x + a, gy, z + b, Math.atan2(-a, -b))) break;
     });
     sides.forEach((sd, si) => { for (let u = 5, j = 0; u < sd.len - 4; u += 7.5, j++) { const h = hsh(si * 31 + j * 7.7), [x, z] = sd.pos(u + h * 3, 16.9), k = h < 0.3 ? 'wi_schneemann' : h < 0.62 ? 'wi_baum_m' : h < 0.78 ? 'wi_geschenke' : 'wi_baum_s'; if (!(MOBILE && j % 2) && placeFree(k, x, gy, z, sd.yaw + (h - 0.5))) if (k !== 'wi_schneemann' && k !== 'wi_geschenke') { CITY.xmas.push([x, z, 1]); CITY.spots.push({ x, z, r: 4, i: 0.35, c: [1, 0.78, 0.45] }); } }
       const s = ['a', 'b', 'c'][si % 3]; for (const f of [0.3, 0.62, 0.45]) { const [x, z] = sd.pos(sd.len * f, 14.6); if (placeFree('wi_schild_' + s, x, gy + 0.1, z, sd.yaw)) break; } });
+    for (const q of CITY.spots.slice(n0)) q.st = stufeBei(q.x, q.z); for (const q of CITY.xmas) q[3] = stufeBei(q[0], q[1]);
   }
   // Schneeschicht auf Dächern: jede größere waagerechte Fläche bekommt eine Decke. Alpha 253 = Oberkante, der Shader hebt sie mit der Schneehöhe an.
   function dachschnee(cast, gy) {
-    const out = [], max = MOBILE ? 1800 : 7000; let n = 0;
+    const out = [], max = MOBILE ? 1800 : 7000; let n = 0; const mitStufe = (b, a) => { if (a[11]) for (let i = 11; i < b.length; i += 16) b[i] = a[11]; return b; };
     for (const [a, f] of cast) {
       if (!/^(f_h|b_|shop|wi_stand|halte|bench|car|dach|fb_|planter|sign)/.test(f.k) || n >= max) continue; const p = new Int16Array(a.buffer, a.byteOffset, a.length / 2), m = new Int8Array(a.buffer, a.byteOffset, a.length), Q = [];
       for (let v = 0; v + 5 < a.length / 16 && n < max; v += 6) {
@@ -89,7 +94,7 @@ export function createWinter(X) {
       const V = (x, y, z, nx, ny, nz, al, w) => { const o = v * 8, c = v * 16; i16[o] = x; i16[o + 1] = y; i16[o + 2] = z; i8[c + 8] = nx; i8[c + 9] = ny; i8[c + 10] = nz; b[c + 12] = 238 * w; b[c + 13] = 243 * w; b[c + 14] = 252 * w; b[c + 15] = al; v++; };
       for (const [x0, x1, y, z0, z1] of Q) { for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) V(x, y, z, 0, 127, 0, 253, 1);
         for (const [ax, az, bx, bz, nx, nz] of [[x0, z0, x1, z0, 0, -127], [x1, z1, x0, z1, 0, 127], [x0, z1, x0, z0, -127, 0], [x1, z0, x1, z1, 127, 0]]) for (const [x, z, t] of [[ax, az, 0], [bx, bz, 1], [bx, bz, 0], [ax, az, 0], [ax, az, 1], [bx, bz, 1]]) V(x, y, z, nx, 0, nz, t ? 253 : 255, 0.93); }
-      out.push([b, { ...f, k: 'schnee' }]);
+      out.push([mitStufe(b, a), { ...f, k: 'schnee' }]);
     }
     return out;
   }
@@ -167,10 +172,11 @@ export function createWinter(X) {
     const p = X.uhr(), j = scharf ? heute().j + 1 : silvTag(), offen = scharf || (j && S.winter.silv !== j);
     if (!E && offen && p < MITTERNACHT && p > MITTERNACHT - 0.05) { start(j); E.t = -(MITTERNACHT - p) * TAG; E.vor = true; E.probe = scharf; scharf = false; }
     else if (!E && offen && pAlt !== null && pAlt < MITTERNACHT && p >= MITTERNACHT) { start(j); E.probe = scharf; scharf = false; }
-    pAlt = p; if (E) eventSim(dt); if (gebaut !== null && gebaut !== deko() && !E) { gebaut = deko(); X.rebuild(); }
+    pAlt = p; if (E) eventSim(dt); if (gebaut === false && deko() && !E) { gebaut = true; X.rebuild(); }
+    const ziel = deko() ? 1 : 0; if (w.dk !== ziel) w.dk = cl(w.dk + Math.sign(ziel - w.dk) * dt / (zwang.deko !== null ? 45 : 540)); const st = Math.floor(stufe()); if (st !== dkAlt) { dkAlt = st; X.schattenNeu(); } if (Math.abs(st - lichtAlt) >= 30 || (st !== lichtAlt && (w.dk === ziel))) { lichtAlt = st; X.lichtNeu(); }
   }
   function licht(glow, I) {
-    for (const [x, z, r] of CITY.xmas || []) { glow(x, CITY.G + r * 1.4, z, r * 1.9, 0, 0, 0, [1, 0.74, 0.4], 0.2 * I); glow(x, CITY.G + (r > 2 ? 9.6 : r > 1.2 ? 4.8 : 2.4), z, 0.5 + r * 0.25, 0, 0, 0, [1, 0.85, 0.45], 0.8 * I); }
+    for (const [x, z, r, s0] of CITY.xmas || []) { if (s0 > stufe()) continue; glow(x, CITY.G + r * 1.4, z, r * 1.9, 0, 0, 0, [1, 0.74, 0.4], 0.2 * I); glow(x, CITY.G + (r > 2 ? 9.6 : r > 1.2 ? 4.8 : 2.4), z, 0.5 + r * 0.25, 0, 0, 0, [1, 0.85, 0.45], 0.8 * I); }
     if (!E) return;
     for (const r of E.rak) for (let i = 0; i < 5; i++) glow(r.x - r.dx * i * 0.04, r.y - i * 0.75, r.z - r.dz * i * 0.04, 1.2 - i * 0.18, 0, 0, 0, [1, 0.8, 0.5], 0.95 - i * 0.18);
     for (const f of E.fl) {
@@ -180,10 +186,10 @@ export function createWinter(X) {
   }
   function draw(D) {   // Raketenkisten an den Zündstellen, Festschmuck an manchen Autos
     if (E) for (const o of E.orte) D.cityPart('wi_kiste', D.m4.tr(o.r[0], CITY.G + 0.1, o.r[1]));
-    if (!gebaut || !CITY.idx.x_geweih) return; CITY.cars.forEach((c, i) => { if (c.hid || !c.KM || !/sedan|hatch|kombi|suv/.test(c.k) || i % 3 || !X.seen(c.x, CITY.G + 1, c.z, 4)) return; const b = CITY.idx[c.k].b; if (i % 6 === 0) { D.cityPart('x_geweih', D.m4.mul(c.KM, D.m4.tr(0, b[4] - 0.12, 0.1))); D.cityPart('x_nase', D.m4.mul(c.KM, D.m4.tr(0, 0.62, b[5] - 0.02))); } else D.cityPart('x_baum_auto', D.m4.mul(c.KM, D.m4.mul(D.m4.tr(0, b[4] + 0.42, 0.7), D.m4.rx(-Math.PI / 2)))); });
+    if (!gebaut || S.winter.dk < 0.5 || !CITY.idx.x_geweih) return; CITY.cars.forEach((c, i) => { if (c.hid || !c.KM || !/sedan|hatch|kombi|suv/.test(c.k) || i % 3 || !X.seen(c.x, CITY.G + 1, c.z, 4)) return; const b = CITY.idx[c.k].b; if (i % 6 === 0) { D.cityPart('x_geweih', D.m4.mul(c.KM, D.m4.tr(0, b[4] - 0.12, 0.1))); D.cityPart('x_nase', D.m4.mul(c.KM, D.m4.tr(0, 0.62, b[5] - 0.02))); } else D.cityPart('x_baum_auto', D.m4.mul(c.KM, D.m4.mul(D.m4.tr(0, b[4] + 0.42, 0.7), D.m4.rx(-Math.PI / 2)))); });
   }
   if (saison() && S.winter.m < 0.35) S.winter.m = 0.35;   // im Winter liegt beim Start schon etwas Schnee
-  return { modelle, bau, dachschnee, uniforms, auto, flocken, sim, licht, draw, deko, menge, start: () => { imEvent = []; if (E) { E.rak = []; E.fl = []; if (E.leute) gruppen(); } },
-    schalteSchnee: () => { zwang.schnee = !(fall > 0.05); X.toast(zwang.schnee ? 'Es schneit.' : 'Schneefall aus.', 'moon'); }, setze: (v) => { S.winter.m = v; if (!v) { zwang.schnee = false; spur.fill(0); } }, schalteWeihnacht: () => { zwang.deko = !deko(); X.toast(zwang.deko ? 'Weihnachtsdeko an.' : 'Weihnachtsdeko aus.', 'gem'); },
-    silvester: (warten) => { if (E) return; if (warten) { scharf = true; X.stelle(MITTERNACHT - 0.035); } else { start(heute().j + 1); E.probe = true; } }, zurueck: () => { zwang = { deko: null, schnee: null }; scharf = false; E = null; fwP.fill(0); fwC.fill(0); S.winter = Object.assign({ m: 0, silv: 0 }, S.winter || {}); }, get aktiv() { return !!E; }, get E() { return E; }, get fall() { return fall; }, get leute() { return imEvent; } };
+  return { stufe, stand, raeum: (x, z, r) => stempel(x, z, r, 255), deko2: () => S.winter.dk, saison, modelle, bau, dachschnee, uniforms, auto, flocken, sim, licht, draw, deko, menge, start: () => { imEvent = []; if (E) { E.rak = []; E.fl = []; if (E.leute) gruppen(); } },
+    schalteSchnee: () => { zwang.schnee = !(fall > 0.05); X.toast(zwang.schnee ? 'Es schneit.' : 'Schneefall aus.', 'moon'); }, setze: (v) => { S.winter.m = v; if (!v) { zwang.schnee = false; spur.fill(0); } }, schalteWeihnacht: () => { zwang.deko = !deko(); X.toast(zwang.deko ? 'Der Trupp hängt die Weihnachtsdeko auf (45 Sekunden).' : 'Die Weihnachtsdeko wird abgebaut (45 Sekunden).', 'gem'); },
+    silvester: (warten) => { if (E) return; if (warten) { scharf = true; X.stelle(MITTERNACHT - 0.035); } else { start(heute().j + 1); E.probe = true; } }, zurueck: () => { zwang = { deko: null, schnee: null }; scharf = false; E = null; fwP.fill(0); fwC.fill(0); S.winter = Object.assign({ m: 0, silv: 0, dk: nachKalender() }, S.winter || {}); lichtAlt = -1; }, get aktiv() { return !!E; }, get E() { return E; }, get fall() { return fall; }, get leute() { return imEvent; } };
 }

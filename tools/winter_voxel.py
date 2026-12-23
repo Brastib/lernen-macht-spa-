@@ -121,6 +121,30 @@ def muetze(v):   # Zipfelmütze (gleicher Bezug wie p_cap)
 M('x_muetze', (-.5, .3, -.5, .5, 1.1, .5), muetze, bottom=True)
 def rakete(v): v.box(-.03, 0, -.03, .03, .8, .03, 'b98252'); v.box(-.07, .45, -.07, .07, .85, .07, ROT); v.box(-.07, .6, -.07, .07, .66, .07, GOLD); v.box(-.04, .85, -.04, .04, .95, .04, GOLD)
 M('x_rakete', (-.1, 0, -.1, .1, 1, .1), rakete); M('wi_kiste', (-.4, 0, -.3, .4, 1.0, .3), lambda v: [v.box(-.35, 0, -.25, .35, .4, .25, '8a5d38'), v.box(-.3, .1, -.2, .3, .42, .2, '3a2618')] + [v.box(x, .3, z, x + .06, .95, z + .06, c) for x, z, c in ((-.2, -.1, ROT), (0, .05, '2f7fd0'), (.16, -.08, GOLD))])
+# ---------- 6.19: Schneeräumen und Stimmung ----------
+def schippe(v):   # Bezug wie p_schaufel: Griff oben, Blatt unten
+  v.box(-.03, -.98, 0, .03, .16, .06, 'b98252'); v.box(-.12, .12, 0, .12, .2, .06, '3a4149'); v.box(-.28, -1.42, 0, .28, -.98, .06, 'e06a2a'); v.box(-.28, -1.42, .06, .28, -1.36, .14, 'aab2bc'); v.box(-.28, -1.4, .06, -.22, -1.0, .14, 'c4571e'); v.box(.22, -1.4, .06, .28, -1.0, .14, 'c4571e')
+M('x_schippe', (-.35, -1.5, -.1, .35, .25, .2), schippe, bottom=True)
+def schieber(v):   # Bezug: Boden zwischen den Füßen, Blatt vorn (+z)
+  for x in (-.3, .24): [v.box(x, .3 + k * .095, 1.12 - k * .072, x + .06, .42 + k * .095, 1.24 - k * .072, '3a4149') for k in range(10)]
+  v.box(-.3, 1.22, .36, .3, 1.3, .44, '3a4149'); v.box(-.62, .02, 1.16, .62, .5, 1.24, '2f6fb0'); v.box(-.62, .02, 1.24, .62, .1, 1.34, 'aab2bc'); v.box(-.62, .42, 1.24, .62, .5, 1.3, '27598c')
+M('x_schieber', (-.7, 0, .3, .7, 1.4, 1.4), schieber, bottom=True)
+def haufen(v): v.fn(-.6, 0, -.5, .6, .5, .5, lambda x, y, z: (WEISS if (int(x * 8 + 40) * 7 + int(z * 8 + 40) * 3) % 5 else WS) if (x / .58) ** 2 + (z / .48) ** 2 + (y / .46) ** 1.4 < 1 - .16 * abs(math.sin(x * 9 + z * 13)) else None)
+M('x_haufen', (-.7, 0, -.6, .7, .6, .6), haufen, u=1 / 8)
+def pflug(v):   # Schneepflug vor dem Lkw, leicht nach rechts gestellt
+  for k in range(20): x = -1.25 + k * .125; z = .55 - k * .025; v.box(x, .06, z, x + .125, .95, z + .125, 'f2a51e' if (k // 3) % 2 else 'd8432e'); v.box(x, .06, z + .125, x + .125, .2, z + .25, 'aab2bc'); v.box(x, .82, z + .125, x + .125, .95, z + .25, 'e8e2d2')
+  for x in (-.5, .375): v.box(x, .3, -.2, x + .125, .5, .5, '3a4149')
+M('x_pflug', (-1.4, 0, -.3, 1.4, 1.1, .9), pflug, u=1 / 16, bottom=True)
+M('x_rundum', (-.2, 0, -.2, .2, .3, .2), lambda v: [v.box(-.12, 0, -.12, .12, .06, .12, '30343c'), v.box(-.09, .06, -.09, .09, .22, .09, 'e:ffb02e')])
+for n_, a_, b_ in (('a', ROT, WEISS), ('b', GRUEN, GOLD), ('c', '2f6fb0', WEISS)):   # Schal und Bommelmütze (Bezug: Kopf)
+  M('x_schal_' + n_, (-.4, -.5, -.4, .4, .2, .5), lambda v: [v.box(-.3, -.06, -.26, .3, .08, .28, a_), v.box(.06, -.4, .26, .2, .02, .34, a_), v.box(.06, -.4, .26, .2, -.34, .34, b_), v.box(.06, -.2, .26, .2, -.14, .34, b_)], bottom=True)
+  M('x_bommel_' + n_, (-.5, .3, -.5, .5, 1.1, .5), lambda v: [v.box(-.33, .44, -.33, .33, .56, .33, b_), v.box(-.31, .56, -.31, .31, .74, .31, a_), v.box(-.24, .74, -.24, .24, .82, .24, a_), v.box(-.09, .82, -.09, .09, 1.0, .09, WEISS)], bottom=True)
+def akk(v):
+  v.box(-.36, 0, 0, -.14, .42, .2, 'a8262e'); v.box(.14, 0, 0, .36, .42, .2, 'a8262e'); [v.box(-.14 + k * .07, .02, .02, -.1 + k * .07, .4, .18, '22252b' if k % 2 else 'ece6d8') for k in range(4)]; v.box(.3, .04, .2, .36, .38, .24, 'f4f1ea'); [v.box(-.3, .06 + k * .08, .2, -.2, .1 + k * .08, .22, GOLD) for k in range(4)]
+M('x_akkordeon', (-.4, -.1, -.1, .4, .5, .3), akk, bottom=True)
+def box_(v): v.box(-.2, 0, -.16, .2, .62, .16, '2a2d33'); v.box(-.14, .32, .16, .14, .56, .18, '4a5058'); v.box(-.1, .08, .16, .1, .26, .18, '4a5058'); v.box(-.2, .62, -.16, .2, .68, .16, WEISS)
+M('wi_box', (-.3, 0, -.2, .3, .8, .2), box_)
+M('wi_hut', (-.3, 0, -.3, .3, .3, .3), lambda v: [v.box(-.24, 0, -.24, .24, .04, .24, '3a2f28'), v.box(-.16, .04, -.16, .16, .2, .16, '3a2f28'), v.box(-.1, .16, -.1, .1, .22, .1, GOLD)])
 index, blob_, off = {}, bytearray(), 0
 for k, vs in ASSETS.items():
   a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}; off += len(vs)
