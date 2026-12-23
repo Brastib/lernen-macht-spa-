@@ -8,6 +8,7 @@ import { Verkehr } from './verkehr.js';
 import { Bewohner, neueFelder, ST, TAG, STD, nameVon } from './bewohner.js';
 import { neuerAufzug, fahre } from './aufzug.js';
 import { Planung } from './planung.js';
+import { Stadtleben } from './stadtleben.js';
 
 export const VERSION = '6.1.0', SCHRITT = 0.05, MONAT = 60;   // abgerechnet wird jede Spielminute, nicht erst nach einem ganzen Tag
 export const MATP = [1800, 900, 3200, 1400, 2600];   // Cent je Stück
@@ -45,6 +46,8 @@ export const ZIELE = [
   ['strom1', 'Baue ein Windrad oder Kraftwerk', 'Wächst die Stadt, reicht der Strom der Nachbarstadt nicht mehr.', 2000000, (Z) => Z.meine('wind').length + Z.meine('kraftwerk').length > 0],
   ['wasser1', 'Baue einen Wasserturm', 'Ohne Wasser ziehen die Leute wieder weg.', 2000000, (Z) => Z.meine('wasserturm').length > 0],
   ['laune70', 'Zufriedenheit auf 70 %', 'Parks, Polizei und Schulen helfen. Tippe auf „Karten“, um zu sehen, wo etwas fehlt.', 3000000, (Z) => Z.pop() > 60 && Z.plan.laune >= 70],
+  ['muell1', 'Baue einen Müllhof', 'Ab dem Rang Kleinstadt musst du den Müll selbst abholen lassen.', 2500000, (Z) => Z.meine('muellhof').length > 0],
+  ['bus1', 'Eröffne eine Buslinie', 'Baue einen Busbahnhof und tippe ihn an.', 4000000, (Z) => Z.S.leben.fahrgaeste >= 10],
   ['pop50', '60 Einwohner', 'Mehr Wohnungen vermieten.', 5000000, (Z) => Z.pop() >= 60],
   ['stufe2', 'Erweitere die Stadt', 'Im Menü „Stadt“.', 6000000, (Z) => Z.S.r >= 2],
   ['buero1', 'Baue ein Bürohaus mit Aufzug', 'Tippe es an und schau hinein.', 6000000, (Z) => Z.meine('buero').length > 0],
@@ -59,7 +62,7 @@ export class Stadt {
     this.melde = melde || (() => {}); this.zeichne = zeichne || (() => {}); this.warnungen = []; this.sperren = new Map(); this.gesperrt = null; this.idx = new Map(); this.rest = 0; this.handicap = null; this.sekunde = 0;
     this.S = S || { v: VERSION, modus: 'SP', seed, rng: seed >>> 0 || 1, nr: 1, t: TAG * 0.31, geld: 25000000, r: 1, haeuser: {}, mat: [120, 120, 40, 90, 45], npc: neueFelder(), fz: [], einsatz: [], wx: { ...WX0 }, kredit: { rest: 0, minus: 0 }, wz: { prod: 0, import: 0, verkauft: 0, verloren: 0 }, auto: { mat: true, miete: true }, ziel: {}, weggezogen: 0, monat: 0, kasse: [], stat: { gebaut: 0, gekauft: 0, renoviert: 0, braende: 0, kunden: 0, best: 0 } };
     this.S.wx = { ...WX0, ...this.S.wx };   // ältere Spielstände kennen Schnee, Nebel und Wind noch nicht
-    this.index(); this.verkehr = new Verkehr(this); this.leute = new Bewohner(this); this.plan = new Planung(this); if (!S && !leer) this.start();
+    this.index(); this.verkehr = new Verkehr(this); this.leute = new Bewohner(this); this.plan = new Planung(this); this.leben = new Stadtleben(this); if (!S && !leer) this.start();
   }
   zufall() { let a = (this.S.rng = (this.S.rng + 0x6D2B79F5) >>> 0), t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   index() { this.idx.clear(); for (const k in this.S.haeuser) this.idx.set(this.S.haeuser[k].id, this.S.haeuser[k]); }
@@ -129,6 +132,8 @@ export class Stadt {
   angekommen(f) {   // true = Fahrzeug verschwindet
     const b = this.S.haeuser[f.ziel];
     if (f.ziel === 'tor') { if (f.last) this.verloren(f); return true; }
+    if (f.typ === 'bus') return this.leben.amHalt(f); if (f.typ === 'muell') return this.leben.leere(f); if (f.typ === 'polizei' && !f.einsatz) { if (f.heim) return true; if (--f.streife > 0) { const l = Object.keys(this.S.haeuser); f.ziel = l[Math.floor(this.zufall() * l.length)]; f.zust = 'raus'; f.still = 0; if (this.verkehr.plane(f)) return false; } this.heim(f); return false; }
+    if (f.heim && b) return true;
     if (f.typ === 'auto') { if (f.npc >= 0) { if (b) { this.S.npc.wo[f.npc] = 0; this.leute.rein(f.npc, b); } f.npc = -1; } return true; }
     if (f.einsatz) return this.amEinsatz(f, b);
     if (f.last && b) { if (f.last.mat != null) { this.S.mat[f.last.mat] += f.last.n; f.last = null; } else { b.ware += f.last.ware; f.last = null; } this.melde('geliefert', b); } else if (f.last) this.verloren(f);
@@ -150,8 +155,9 @@ export class Stadt {
     }
     for (const f of fab) if (f.ware >= 20) { const l = lag.filter((x) => x.besitz === f.besitz && x.ware + kommt(x) < 200)[0]; if (l) this.schicke(f, l, 30); }
   }
-  ladenFuer(i) { const N = this.S.npc; let best = null, bw = 0; for (const b of this.idx.values()) { if (!ARTEN[b.art].regal || b.ph !== 8 || b.ware < 1 || b.feuer || b.zust <= 0) continue; const q = nachfrage(b.preis); if (q <= 0) continue; const s = slotVon(b.key), w = q * (0.4 + this.zufall()) / (60 + Math.abs(s.x0 - N.x[i]) + Math.abs(s.z0 - N.z[i])); if (w > bw) { bw = w; best = b; } } return best && this.zufall() < 0.35 + nachfrage(best.preis) ? best : null; }
-  parkFuer(i) { const N = this.S.npc; let best = null, bd = 220; for (const b of this.idx.values()) if (b.art === 'park' && b.ph === 8) { const s = slotVon(b.key), d = Math.abs(s.x0 - N.x[i]) + Math.abs(s.z0 - N.z[i]); if (d < bd) { bd = d; best = b; } } return best; }
+  ladenFuer(i) { const N = this.S.npc; let best = null, bw = 0; for (const b of this.idx.values()) { if (!ARTEN[b.art].regal || b.ph !== 8 || b.ware < 1 || b.feuer || b.zust <= 0) continue; const q = nachfrage(b.preis); if (q <= 0) continue; const s = slotVon(b.key), w = q * (0.4 + this.zufall()) * (0.3 + hash(N.look[i], b.id, 6) * 1.7) / (90 + Math.abs(s.x0 - N.x[i]) + Math.abs(s.z0 - N.z[i])); if (w > bw) { bw = w; best = b; } } return best && this.zufall() < 0.35 + nachfrage(best.preis) ? best : null; }
+  // Jeder hat einen Lieblingsladen und einen Lieblingspark, nicht immer den nächsten: so sind die Straßen und Busse voller
+  parkFuer(i) { const N = this.S.npc; let best = null, bd = 260; for (const b of this.idx.values()) if (b.art === 'park' && b.ph === 8) { const s = slotVon(b.key), d = (Math.abs(s.x0 - N.x[i]) + Math.abs(s.z0 - N.z[i]) + 30) * (0.25 + hash(N.look[i], b.id, 7) * 1.5); if (d < bd) { bd = d; best = b; } } return best; }
   kaufe(i, b) {
     const N = this.S.npc; if (!ARTEN[b.art].regal) return; const q = nachfrage(b.preis); let n = Math.min(b.ware, 1 + Math.floor(this.zufall() * 4 * q)); if (q <= 0) n = 0; while (n && N.geld[i] < b.preis * n) n--;
     if (n) { b.ware -= n; this.S.wz.verkauft += n; N.geld[i] -= b.preis * n; N.hunger[i] = Math.min(100, N.hunger[i] + 25 + 15 * n); this.S.stat.kunden++; if (b.besitz === 'du') { this.buche(b.preis * n); b.umsatz = (b.umsatz || 0) + b.preis * n; } this.melde('kasse', b); } else N.hunger[i] = Math.min(100, N.hunger[i] + 12);
@@ -176,7 +182,7 @@ export class Stadt {
   }
   raeumen(b) { if (!b.miete || b.besitz !== 'du') return { ok: false, grund: 'InvalidState', text: 'Kein Mieter.' }; const k = b.miete.mahn ? 0 : Math.min(b.miete.kaution, Math.max(0, this.S.geld)); if (k) this.buche(-k, 'Kaution zurück'); b.miete = null; b.frist = 1e9; this.leute.hausWeg(b.id, b, true); this.melde('raeumung', b); return { ok: true }; }
   freieWohnung() { const voll = new Map(), N = this.S.npc; for (let i = 0; i < N.n; i++) if (N.an[i] && N.home[i] >= 0) voll.set(N.home[i], (voll.get(N.home[i]) || 0) + 1); for (const b of this.idx.values()) if (b.ph === 8 && b.miete && !b.feuer && b.zust > 0 && (voll.get(b.id) || 0) < ARTEN[b.art].wohn) return b; return null; }
-  freierJob(i) { const voll = new Map(), N = this.S.npc; for (let j = 0; j < N.n; j++) if (N.an[j] && N.job[j] >= 0) voll.set(N.job[j], (voll.get(N.job[j]) || 0) + 1); let best = null, bd = 1e9; for (const b of this.idx.values()) if (b.ph === 8 && b.zust > 0 && ARTEN[b.art].jobs && (voll.get(b.id) || 0) < ARTEN[b.art].jobs) { const s = slotVon(b.key), d = Math.abs(s.x0 - N.x[i]) + Math.abs(s.z0 - N.z[i]) + this.zufall() * 60 - (b.besitz === 'du' ? 40 : 0); if (d < bd) { bd = d; best = b; } } return best; }
+  freierJob(i) { const voll = new Map(), N = this.S.npc; for (let j = 0; j < N.n; j++) if (N.an[j] && N.job[j] >= 0) voll.set(N.job[j], (voll.get(N.job[j]) || 0) + 1); let best = null, bd = 1e9; for (const b of this.idx.values()) if (b.ph === 8 && b.zust > 0 && ARTEN[b.art].jobs && (voll.get(b.id) || 0) < ARTEN[b.art].jobs) { const s = slotVon(b.key), d = Math.abs(s.x0 - N.x[i]) + Math.abs(s.z0 - N.z[i]) + this.zufall() * 170 - (b.besitz === 'du' ? 40 : 0); if (d < bd) { bd = d; best = b; } } return best; }
 
   // ---------- Kredit ----------
   vermoegen() { let v = this.S.geld - this.S.kredit.rest; for (const b of this.idx.values()) if (b.besitz === 'du') v += this.wert(b); return v; }
@@ -193,7 +199,7 @@ export class Stadt {
       if (b.besitz === 'du' && b.ph === 8 && A.unterhalt) raus += Geld.dollar(A.unterhalt);
     }
     const st = this.plan.steuern(); rein += st.summe; raus += st.regeln;
-    if (rein) this.buche(rein, 'Mieten und Steuern'); if (raus) this.buche(-raus, 'Unterhalt');
+    this.leben.monat(); if (rein) this.buche(rein, 'Mieten und Steuern'); if (raus) this.buche(-raus, 'Unterhalt');
     if (S.kredit.rest > 0) { const zins = Geld.mal(S.kredit.rest, 0.01), rate = Math.min(S.kredit.rest, Geld.mal(S.kredit.rest, 0.05)); this.buche(-zins, 'Zinsen'); this.buche(-rate, 'Rate'); S.kredit.rest -= rate; }
     if (S.geld < 0) { S.kredit.minus++; this.warne('ERR-ECO-03', 'High', 'Konto im Minus'); this.melde('minus', S.kredit.minus); if (S.kredit.minus >= 2) this.versteigern(); } else S.kredit.minus = 0;
     this.melde('monat', { rein, raus });
@@ -204,12 +210,12 @@ export class Stadt {
   entzuende(b, staerke = 0.25) { if (!b || b.ph !== 8 || b.feuer || b.zust <= 0 || ARTEN[b.art].frei) return false; b.feuer = staerke; this.S.stat.braende++; this.S.einsatz.push({ typ: 'feuer', id: b.id, t: this.S.t, fz: 0, st: 'offen' }); this.melde('brand', b); return true; }
   notfall(i) { const N = this.S.npc, b = this.haus(N.haus[i]); if (!b || N.wo[i] !== 1) return false; N.wo[i] = 5; this.S.einsatz.push({ typ: 'medizin', id: b.id, npc: i, t: this.S.t, fz: 0, st: 'offen' }); this.melde('notfall', b); return true; }
   dispatch() {   // FIFO: der älteste offene Notruf bekommt das nächste freie Fahrzeug
-    for (const typ of ['feuer', 'medizin']) {
-      const ft = typ === 'feuer' ? 'feuer' : 'rettung', w = this.meine(typ === 'feuer' ? 'feuer' : 'klinik'), offen = this.S.einsatz.filter((e) => e.typ === typ && e.st === 'offen');
+    for (const typ of ['feuer', 'medizin', 'dieb']) {
+      const ft = { feuer: 'feuer', medizin: 'rettung', dieb: 'polizei' }[typ], w = this.meine({ feuer: 'feuer', medizin: 'klinik', dieb: 'polizei' }[typ]), offen = this.S.einsatz.filter((e) => e.typ === typ && e.st === 'offen');
       for (const e of offen) {
-        const b = this.haus(e.id); if (!b) { e.st = 'fertig'; continue; } let f = null; const frei = w.filter((x) => !this.S.fz.some((q) => q.typ === ft && q.wache === x.id));
-        if (frei.length) { const s = slotVon(b.key); frei.sort((p, q) => { const a = slotVon(p.key), c = slotVon(q.key); return Math.abs(a.x0 - s.x0) + Math.abs(a.z0 - s.z0) - Math.abs(c.x0 - s.x0) - Math.abs(c.z0 - s.z0); }); f = this.verkehr.neu(ft, frei[0].key, b.key, { sirene: true, einsatz: true, wache: frei[0].id }); }
-        else if (!w.length && this.S.t - e.t > 6 && !this.S.fz.some((q) => q.typ === ft && q.wache === -1)) { f = this.verkehr.neu(ft, 'tor', b.key, { sirene: true, einsatz: true, wache: -1 }); if (f && b.besitz === 'du') this.buche(-200000, 'Hilfe aus der Nachbarstadt'); }
+        const b = this.haus(e.id); if (!b) { e.st = 'fertig'; continue; } let f = null; const streife = typ === 'dieb' && this.S.fz.find((q) => q.typ === 'polizei' && !q.einsatz && !q.heim && q.zust !== 'dock'); if (streife) { const alt = streife.ziel; streife.ziel = b.key; if (this.verkehr.plane(streife)) { f = streife; f.sirene = f.einsatz = true; f.streife = 0; } else streife.ziel = alt; } const frei = w.filter((x) => !this.S.fz.some((q) => q.typ === ft && q.wache === x.id));
+        if (f) ; else if (frei.length) { const s = slotVon(b.key); frei.sort((p, q) => { const a = slotVon(p.key), c = slotVon(q.key); return Math.abs(a.x0 - s.x0) + Math.abs(a.z0 - s.z0) - Math.abs(c.x0 - s.x0) - Math.abs(c.z0 - s.z0); }); f = this.verkehr.neu(ft, frei[0].key, b.key, { sirene: true, einsatz: true, wache: frei[0].id, polizei: ft === 'polizei' ? 1 : 0 }); }
+        else if (typ !== 'dieb' && !w.length && this.S.t - e.t > 6 && !this.S.fz.some((q) => q.typ === ft && q.wache === -1)) { f = this.verkehr.neu(ft, 'tor', b.key, { sirene: true, einsatz: true, wache: -1 }); if (f && b.besitz === 'du') this.buche(-200000, 'Hilfe aus der Nachbarstadt'); }
         if (!f) break; e.st = 'unterwegs'; e.fz = f.id; this.melde('sirene', b);
       }
     }
@@ -218,6 +224,7 @@ export class Stadt {
   heim(f) { f.sirene = false; f.einsatz = null; const w = this.haus(f.wache); f.ziel = w ? w.key : 'tor'; f.zust = 'raus'; f.still = 0; f.heim = true; if (!this.verkehr.plane(f)) f.ziel = 'tor'; }
   amEinsatz(f, b) {
     const e = this.S.einsatz.find((q) => q.fz === f.id); if (!e || !b) { this.heim(f); return false; }
+    if (e.typ === 'dieb') { f.t = 0.5; e.da = (e.da || 0) + 1; if (e.da > 20 || !this.S.leben.dieb) { this.S.einsatz = this.S.einsatz.filter((q) => q !== e); this.heim(f); } return false; }
     e.st = 'vorort'; if (e.typ === 'feuer') { f.loescht = b.feuer > 0; if (b.feuer > 0) { b.feuer = Math.max(0, b.feuer - 0.025); f.t = 0.2; return false; } b.schadenAlt = b.schaden; this.zeichne(b.key); this.melde('geloescht', b); }
     else { e.da = (e.da || 0) + 1; if (e.da < 16) { f.t = 0.2; return false; } const N = this.S.npc; if (N.wo[e.npc] === 5) { N.wo[e.npc] = 1; N.energie[e.npc] = 90; } this.melde('gerettet', b); }
     f.loescht = false; e.st = 'fertig'; this.S.einsatz = this.S.einsatz.filter((q) => q !== e); this.heim(f); return false;
@@ -260,11 +267,11 @@ export class Stadt {
       if (b.feuer) this.feuerTick(b, dt);
       if (b.reno) { b.zust = Math.min(100, b.zust + 4 * dt); if (b.zust >= 100) { b.reno = false; b.schaden = 0; S.stat.renoviert++; this.zeichne(b.key); this.melde('renoviert', b); } }
     }
-    this.verkehr.tick(dt); this.leute.tick(dt); this.sekunde += dt; if (this.sekunde >= 1) { this.sekunde -= 1; this.sekundenTick(); }
+    this.verkehr.tick(dt); this.leute.tick(dt); this.leben.jagd(dt); this.sekunde += dt; if (this.sekunde >= 1) { this.sekunde -= 1; this.sekundenTick(); }
     if (Math.floor(S.t / MONAT) !== monat) this.monatsende();
   }
   sekundenTick() {
-    const S = this.S, h = this.stunde; this.dispatch(); this.plan.sekunde();
+    const S = this.S, h = this.stunde; this.dispatch(); this.plan.sekunde(); this.leben.sekunde();
     for (const b of this.idx.values()) {
       if (b.ph !== 8 || b.zust <= 0) continue; const A = ARTEN[b.art];
       if (b.besitz === 'du' && A.wohn && !b.miete && S.auto.miete && b.zust >= 20 && !b.feuer) { b.frist -= 1; if (b.frist <= 0) this.vermieten(b); }

@@ -2,6 +2,7 @@
 // Damit ist der Kern für ein späteres Mehrspieler-Spiel vorbereitet: Ein Gast schickt nur Wünsche, der Gastgeber entscheidet.
 import { pruefsumme, kanonisch } from './speicher.js';
 const T = {
+  linie: { p: ['halte'], f: (Z, c) => Z.leben.neueLinie(c.halte) }, linieweg: { p: ['id'], f: (Z, c) => Z.leben.linieWeg(c.id) }, antwort: { p: ['ja'], f: (Z, c) => Z.leben.antworte(!!c.ja) },
   zone: { p: ['keys', 'art'], f: (Z, c) => Z.plan.male(c.keys, c.art) }, steuer: { p: ['was', 'wert'], f: (Z, c) => Z.plan.setzeSteuer(c.was, c.wert) }, regel: { p: ['was', 'an'], f: (Z, c) => Z.plan.setzeRegel(c.was, c.an) }, fest: { p: [], f: (Z) => Z.plan.feiere() },
   sofort: { p: ['key'], mein: true, f: (Z, c, b) => Z.plan.sofort(b) }, platz: { p: ['key'], f: (Z, c, b) => Z.plan.raeume(b) },
   bauen: { p: ['key', 'art'], f: (Z, c) => Z.bauen(c.key, c.art), leer: true }, abbrechen: { p: ['key'], f: (Z, c, b) => Z.abbrechen(b), mein: true }, abreissen: { p: ['key'], f: (Z, c, b) => Z.abreissen(b), mein: true },

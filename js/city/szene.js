@@ -5,6 +5,8 @@ import { P, G0, hash, slotVon, kX, kZ, ampel, nachbarn, knoten, fussGruen } from
 import { ARTEN, STOCK, breite, plan } from './bauplan.js';
 import { MAXN, begleitung } from './bewohner.js';
 import { Figuren, ROLLEN, stab, c3, ROT, SCHW, WEISS, CHROM, GELB, HOLZ } from './figuren.js';
+import { haltestelle, saecke } from './wagen.js';
+import { LINIENFARBEN } from './stadtleben.js';
 import { aussen, baustelle, schild, strasse, ampelmast, einrichtung, plaetze, moebel, PARKBANK } from './ausstattung.js';
 
 const MAXL = MAXN, PI = Math.PI, dreh = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f, RICHT = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -20,13 +22,14 @@ export const Szene = {
   // ---------- Stehende Dinge ----------
   stehend(Z) {
     const k = this.kam, S = Z.S, n = this.L.n > 0.3 ? 1 : 0; if (this.sig && this.bild % 8 && this.cutS === this.cut && this.statZ === Z) return;
-    let s = `${S.r}|${k.x / 14 | 0}|${k.z / 14 | 0}|${Math.round(Math.log2(k.d) * 2)}|${n}|`; for (const key in S.haeuser) { const b = S.haeuser[key]; s += b.id + (b.ph < 8 ? '.' + b.ph + '.' + Math.floor(b.fort * 10) : '') + (b.verkauf ? 'v' : b.miete ? 'm' : '') + (b.schaden > 0.12 ? 's' : '') + (b.besitz === 'du' ? 'd' : ''); } if (this.cut) s += '|c' + this.cut.id;
+    let s = `${S.r}|${k.x / 14 | 0}|${k.z / 14 | 0}|${Math.round(Math.log2(k.d) * 2)}|${n}|`; for (const key in S.haeuser) { const b = S.haeuser[key]; s += b.id + (b.ph < 8 ? '.' + b.ph + '.' + Math.floor(b.fort * 10) : '') + (b.verkauf ? 'v' : b.miete ? 'm' : '') + (b.schaden > 0.12 ? 's' : '') + (b.besitz === 'du' ? 'd' : '') + (b.muell > 23 ? 'm' + Math.floor(b.muell / 12) : ''); } for (const h of S.leben.linien) s += '|h' + h.id; if (this.cut) s += '|c' + this.cut.id;
     this.cutS = this.cut; this.statZ = Z; if (s === this.sig) return; this.sig = s;
     const I = this.statisch, r = S.r, D = (x, z) => Math.hypot(x - k.x, z - k.z), weit = Math.min(this.fein * 150, 50 + k.d * 1.1) + 20, tief = Math.max(0, k.d - 40), nahe = 62 * this.fein - tief * 0.6; I.n = 0;
     const bl = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const d = D(i * P + 16, j * P + 16); if (d < weit + 60) bl.push([d, i, j]); } bl.sort((a, b) => a[0] - b[0]); for (const [d, i, j] of bl) strasse(I, i, j, d < nahe + 16);
     for (let i = -r - 1; i <= r; i++) for (let j = -r - 1; j <= r; j++) { const kn = knoten(i, j), x = kX(kn, r), z = kZ(kn), d0 = D(x, z); if (d0 > weit) continue; this.arme(kn, r, (d, px, pz) => ampelmast(I, px, pz, RICHT[d][0], RICHT[d][1], d0 < nahe + 10)); }
+    const hs = new Map(); for (const h of S.leben.linien) for (const key of h.halte) { if (!hs.has(key)) hs.set(key, []); hs.get(key).push(LINIENFARBEN[h.farbe]); } for (const [key, c] of hs) { const q = slotVon(key), d = D(q.x0 + 8, q.z0 + 8); if (d < weit) haltestelle(I, key, c, d < nahe + 16); }
     const l = []; for (const key in S.haeuser) { const b = S.haeuser[key], q = slotVon(key), d = D(q.x0 + 8, q.z0 + 8); if (d < weit) l.push([d, b, q]); } l.sort((a, b) => a[0] - b[0]);
-    for (const [d, b, q] of l) { if (I.n > I.max - 420) break; if (b.ph < 8) { baustelle(I, b, q); continue; } if (b.verkauf || (b.besitz === 'du' && ARTEN[b.art].wohn && !b.miete)) schild(I, q, b.verkauf); if (b.schaden > 0.12 || b.zust <= 0 || (this.cut && this.cut.id === b.id)) continue; aussen(I, b, q, this, { n, voll: d < nahe, nah: d < nahe * 0.72 }); }
+    for (const [d, b, q] of l) { if (I.n > I.max - 420) break; if (b.ph < 8) { baustelle(I, b, q); continue; } if (b.verkauf || (b.besitz === 'du' && ARTEN[b.art].wohn && !b.miete)) schild(I, q, b.verkauf); if (b.muell > 23 && d < nahe + 20) saecke(I, b); if (b.schaden > 0.12 || b.zust <= 0 || (this.cut && this.cut.id === b.id)) continue; aussen(I, b, q, this, { n, voll: d < nahe, nah: d < nahe * 0.72 }); }
     const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, I.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, I.d.subarray(0, I.n * 12));
   },
   arme(kn, r, fn) { const x = kX(kn, r), z = kZ(kn), nb = nachbarn(kn, r); for (let d = 0; d < 4; d++) { const [dx, dz] = RICHT[d]; if (nb.some((q) => Math.sign(Math.round(kX(q, r) - x)) === -dx && Math.sign(Math.round(kZ(q) - z)) === -dz)) fn(d, x - dx * 6.6 - dz * 4.4, z - dz * 6.6 + dx * 4.4); } },
@@ -53,18 +56,19 @@ export const Szene = {
       }
       if ((alt === 0 || alt === 2 || alt === 4) && w <= 3 && this.gaenge.length < 40) { const b = Z.haus(N.haus[i]); if (b && !ARTEN[b.art].frei) { const q = this.tuerInnen(b, -1), s = slotVon(b.key), x = alt === 4 ? s.x0 + 8 : this.lx[i], z = alt === 4 ? (s.pz ? s.z0 + 17.5 : s.z0 - 1.5) : this.lz[i]; if (da(x, z, weit) && Math.hypot(x - q[0], z - q[1]) < 12) this.gaenge.push({ i, look, x, z, q, ph: this.lp[i], st: N.st[i] }); } }
       if (w >= 1 && w <= 3) { this.lh = this.lh || new Int32Array(MAXL).fill(-1); this.lh[i] = N.haus[i]; const b = Z.haus(N.haus[i]); if (b && b.art === 'park' && w === 1) { let l = park.get(b.id); if (!l) park.set(b.id, l = []); l.push(i); this.lw[i] = alt === 255 ? 1 : alt === 0 ? 3 : alt; if (this.lw[i] !== 3) this.lw[i] = 1; continue; } }
-      if (cut && N.haus[i] === cut.id && w !== 4) imRaum.push(i); this.lw[i] = w === 4 ? 4 : 1;
+      if (cut && N.haus[i] === cut.id && w !== 4) imRaum.push(i); this.lw[i] = w === 4 || w === 6 ? 4 : 1;
     }
     for (const [id, l] of park) zahl = this.imPark(Z, Z.haus(id), l, I, t, da, weit, zahl, dt);
     this.gaenge = this.gaenge.filter((g) => { const dx = g.q[0] - g.x, dz = g.q[1] - g.z, l = Math.hypot(dx, dz), s = Math.min(l, 4.6 * gd); g.ph += s * 3.65; if (l < 0.1) return false; g.x += dx / l * s; g.z += dz / l * s; if (da(g.x, g.z, weit)) this.person(I, g.x, G0, g.z, Math.atan2(dx, dz), g.look, t, { amp: gd ? 1 : 0, ph: g.ph, stufe: this.stufe(g.x, g.z, 42, 90) }); return true; });
+    const D = S.leben.dieb; if (!D) this.dieb = null; else { const q = this.dieb || (this.dieb = { x: D.x, z: D.z, ph: 0 }), a = Math.min(1, dt * 12), dx = (D.x - q.x) * a, dz = (D.z - q.z) * a; q.x += dx; q.z += dz; q.ph += Math.hypot(dx, dz) * 2.6; if (da(q.x, q.z, weit)) this.person(I, q.x, G0, q.z, D.d, D.look, t, { rolle: 'dieb', amp: 1, ph: q.ph, stufe: this.stufe(q.x, q.z, 42, 90) }); }
     if (cut) zahl = this.drinnen(Z, cut, imRaum, I, t, dt, zahl); this.bildLeute = zahl;
   },
   rolle(Z, i, streng) { const N = Z.S.npc, b = Z.haus(N.job[i]); if (!b) return undefined; const r = ROLLEN[b.art]; return streng || (N.st[i] === 1 && r !== 'feuer' && hash(N.look[i], 31) < 0.5) ? r : undefined; },
   draussen(I, i, x, z, look, t, S, Z) {
-    const st = this.stufe(x, z, 42, 90), d = this.ld[i], a = this.la[i], ph = this.lp[i], regen = S.wx.regen > 0.25, rolle = this.rolle(Z, i), schirm = regen && hash(look, 9) < 0.8; this.person(I, x, G0, z, d, look, t, { amp: a, ph, stufe: st, schirm, rolle }); this.leuteBild.push([i, x, G0 + 1, z]);
+    const st = this.stufe(x, z, 42, 90), d = this.ld[i], a = this.la[i], ph = this.lp[i], regen = S.wx.regen > 0.25, rolle = this.rolle(Z, i), schirm = regen && hash(look, 9) < 0.8, akt = S.npc.akt[i]; this.person(I, x, G0, z, d, look, t, { amp: a, ph, stufe: st, schirm, rolle, pose: a > 0.2 ? 'steh' : [0, 'redet', 'zeigt', 0, 'jubelt'][akt] || 'steh' }); this.leuteBild.push([i, x, G0 + 1, z]);
     const bg = begleitung(look); if (st === 2 || rolle || schirm || !bg) return; const s = Math.sin(d), c = Math.cos(d);
-    if (bg === 1) { const hx = x - c * 0.62 + s * 0.55, hz = z + s * 0.62 + c * 0.55; this.hund(I, hx, hz, d, look, t, ph, a); stab(I, x - c * 0.36, G0 + 0.85, z + s * 0.36, hx + s * 0.2, G0 + 0.5, hz + c * 0.2, 0.03, SCHW); }
-    else this.person(I, x - c * 0.62, G0, z + s * 0.62, d, look * 3 + 1, t, { amp: a, ph: ph * 1.5, stufe: st, klein: 0.64 });
+    if (bg === 1) { const hx = x - c * 0.36 + s * 0.6, hz = z + s * 0.36 + c * 0.6; this.hund(I, hx, hz, d, look, t, ph, a); stab(I, x - c * 0.36, G0 + 0.85, z + s * 0.36, hx + s * 0.2, G0 + 0.5, hz + c * 0.2, 0.03, SCHW); }
+    else this.person(I, x - c * 0.36 - s * 0.42, G0, z + s * 0.36 - c * 0.42, d, look * 3 + 1, t, { amp: a, ph: ph * 1.5, stufe: st, klein: 0.64 });
   },
   imPark(Z, b, l, I, t, da, weit, zahl, dt) {
     const s = slotVon(b.key); if (!da(s.x0 + 8, s.z0 + 8, weit)) return zahl; const da2 = []; let PL = this.parkP.get(b.id); if (!PL) this.parkP.set(b.id, PL = new Map()); for (const i of PL.keys()) if (!l.includes(i)) PL.delete(i); const N = Z.S.npc, f = (v) => s.z0 + (s.pz ? 16 - v : v);

@@ -1,7 +1,7 @@
 // Voxel City – Verkehr: Fahrzeuge folgen Fahrspuren, halten Abstand, beachten Ampeln, liefern am Bordstein, machen Platz für Blaulicht.
 // Alle Fahrzeuge sind einfache Objekte im Spielstand. s = Strecke auf der Kante a → b; s < 5 = noch in der Kurve davor.
 import { kX, kZ, TOR, halt, route, ampel, nachbarn, gibts, slotVon } from './raster.js';
-export const TYP = { auto: { l: 4.2, v: 11 }, lkw: { l: 7, v: 8.5 }, feuer: { l: 7.5, v: 14 }, rettung: { l: 5.4, v: 15 } };
+export const TYP = { auto: { l: 4.2, v: 11 }, lkw: { l: 7, v: 8.5 }, feuer: { l: 7.5, v: 14 }, rettung: { l: 5.4, v: 15 }, polizei: { l: 4.4, v: 14 }, bus: { l: 8.4, v: 9.5 }, muell: { l: 7, v: 8.5 } };
 const EIN = 5, LINIE = 7.2, BORD = 3.3, kk = (a, b) => a * 4096 + b;
 export const richtung = (a, b, r) => { const dx = kX(b, r) - kX(a, r), dz = kZ(b) - kZ(a); return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 0 : 2) : dz > 0 ? 1 : 3; };
 const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
@@ -26,7 +26,7 @@ export class Verkehr {
   neu(typ, start, ziel, extra = {}) {
     const r = this.St.S.r, S = this.St.S; let e;
     if (start === 'tor') e = { a: TOR, b: nachbarn(TOR, r)[0], s: 4 + (this.L.filter((f) => f.a === TOR && f.s < 40).length ? -9 * this.L.filter((f) => f.a === TOR && f.s < 40).length : 0), lat: 0 };
-    else { const h = halt(slotVon(start), r); if (typ !== 'feuer' && typ !== 'rettung' && this.L.some((f) => f.a === h.a && f.b === h.b && f.lat > 2 && Math.abs(f.s - h.s) < 7)) return null; e = { a: h.a, b: h.b, s: h.s, lat: BORD }; }
+    else { const h = halt(slotVon(start), r); if (!['feuer', 'rettung', 'polizei'].includes(typ) && this.L.some((f) => f.a === h.a && f.b === h.b && f.lat > 2 && Math.abs(f.s - h.s) < 7)) return null; e = { a: h.a, b: h.b, s: h.s, lat: BORD }; }
     const f = { id: S.nr++, typ, a: e.a, b: e.b, c: null, s: e.s, v: 0, lat: e.lat, w: [], ziel, zust: start === 'tor' ? 'fahrt' : 'raus', t: 0, still: 0, weg: 0, x: 0, z: 0, d: 0, ...extra };
     if (!this.plane(f)) return null; [f.x, f.z, f.d] = ort(f, r); this.L.push(f); return f;
   }
@@ -44,7 +44,7 @@ export class Verkehr {
       // abseits der Spur (ERR-TRAF-02): zurückfahren, nach 5 s auf den nächsten Knoten setzen
       const o = ort(f, r), ab = Math.hypot(f.x - o[0], f.z - o[1]);
       if (ab > 3) { f.ab = (f.ab || 0) + dt; if (f.ab > 5) { f.ab = 0; f.s = Math.max(EIN, Math.min(f.s, L - LINIE)); [f.x, f.z, f.d] = ort(f, r); this.St.warne('ERR-TRAF-02', 'High', 'Fahrzeug war neben der Spur, zurückgesetzt'); } f.v = 0; continue; } f.ab = 0;
-      if (f.zust === 'dock') { f.v = 0; f.lat = BORD; f.warn = f.typ === 'lkw'; f.t -= dt; if (f.t <= 0 && this.St.angekommen(f)) weg.push(f); this.setz(f, r, dt); continue; }
+      if (f.zust === 'dock') { f.v = 0; f.lat = BORD; f.warn = f.typ === 'lkw' || f.typ === 'muell'; f.t -= dt; if (f.t <= 0 && this.St.angekommen(f)) weg.push(f); this.setz(f, r, dt); continue; }
       // Vordermann auf der Spur (wer am Bordstein steht, zählt nicht)
       const gl = f.lat > 2;
       for (let j = i - 1; j >= 0; j--) { const g = liste[j]; if (sir && ((g.lat || 0) > 1.4 || f.durch > 0)) continue; if (((g.lat || 0) > 2) !== gl) continue; frei = g.s - TYP[g.typ].l / 2 - f.s - T.l / 2 - 1.4; break; }
@@ -59,7 +59,7 @@ export class Verkehr {
           // Lieferplatz: einer dockt, die anderen warten dahinter mit Warnblinker
           let vor = 0; for (let j = i - 1; j >= 0; j--) if (liste[j].ziel === f.ziel && (liste[j].zust === 'dock' || liste[j].zust === 'anfahrt')) vor++;
           const hs = z.s - vor * 9, rest = hs - f.s; if (rest < 13) { latZ = BORD; f.blink = 1; f.zust = 'anfahrt'; } if (!(f.lat > 2 && frei < rest)) frei = Math.min(frei, rest);
-          if (rest < 0.4) { f.v = 0; f.lat += (BORD - f.lat) * Math.min(1, dt * 4); if (vor) { f.warn = true; f.zust = 'anfahrt'; } else { f.zust = 'dock'; f.t = f.typ === 'auto' ? 0.8 : f.typ === 'lkw' ? 4 : 0.2; f.still = 0; } this.setz(f, r, dt); continue; }
+          if (rest < 0.4) { f.v = 0; f.lat += (BORD - f.lat) * Math.min(1, dt * 4); if (vor) { f.warn = true; f.zust = 'anfahrt'; } else { f.zust = 'dock'; f.t = f.typ === 'auto' ? 0.8 : { lkw: 4, bus: 4.5, muell: 3.5, polizei: 1.5 }[f.typ] || 0.2; f.still = 0; } this.setz(f, r, dt); continue; }
         }
       } else {
         const rest = L - LINIE - f.s, n = f.w[0], d0 = richtung(f.a, f.b, r), d1 = richtung(f.b, n, r), dd = (d1 - d0 + 4) % 4;

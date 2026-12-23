@@ -5,6 +5,7 @@ import { ARTEN, hatAufzug } from './bauplan.js';
 import { Geld } from './geld.js';
 import { neuerAufzug } from './aufzug.js';
 import { nameVon } from './bewohner.js';
+import { MUELL_VOLL, LINIENFARBEN } from './stadtleben.js';
 
 export const ZONEN = { W: { n: 'Wohnen', c: [0.3, 0.85, 0.4] }, G: { n: 'Gewerbe', c: [0.3, 0.6, 1] }, I: { n: 'Industrie', c: [1, 0.76, 0.2] } };
 export const ZONENPREIS = 60000, NORMAL = 9;   // Cent je Grundstück; üblicher Steuersatz in Prozent
@@ -19,7 +20,7 @@ const LEITER = { haus: ['mfh', 2, 58], mfh: ['hoch', 4, 66], laden: ['markt', 2,
 export const zoneVon = (art) => (ARTEN[art].wohn ? 'W' : ['laden', 'markt', 'buero'].includes(art) ? 'G' : ['fabrik', 'lager'].includes(art) ? 'I' : null);
 // Dienste mit Reichweite in Voxeln (ein Block mit Straße = 44), nötig ab Rang
 export const DIENSTE = { feuer: { n: 'Feuerwehr', r: 120, ab: 1, plus: 5 }, polizei: { n: 'Polizei', r: 110, ab: 2, plus: 8 }, klinik: { n: 'Krankenhaus', r: 130, ab: 3, plus: 8 }, schule: { n: 'Schule', r: 100, ab: 3, plus: 9 }, park: { n: 'Park', r: 62, ab: 0, plus: 12 } };
-export const KARTEN = [['zonen', 'Gebiete', 'layers'], ['laune', 'Zufriedenheit', 'user'], ['strom', 'Strom', 'bolt'], ['wasser', 'Wasser', 'tropfen'], ['schmutz', 'Schmutz', 'blast'], ['wert', 'Lage', 'gem'], ['verkehr', 'Verkehr', 'swap'], ['feuer', 'Feuerwehr', 'flame'], ['polizei', 'Polizei', 'bell'], ['klinik', 'Gesundheit', 'plus'], ['schule', 'Schule', 'news'], ['park', 'Parks', 'clover']];
+export const KARTEN = [['zonen', 'Gebiete', 'layers'], ['laune', 'Zufriedenheit', 'user'], ['strom', 'Strom', 'bolt'], ['wasser', 'Wasser', 'tropfen'], ['schmutz', 'Schmutz', 'blast'], ['wert', 'Lage', 'gem'], ['muell', 'Müll', 'box'], ['bus', 'Busse', 'swap'], ['verkehr', 'Verkehr', 'swap'], ['feuer', 'Feuerwehr', 'flame'], ['polizei', 'Polizei', 'bell'], ['klinik', 'Gesundheit', 'plus'], ['schule', 'Schule', 'news'], ['park', 'Parks', 'clover']];
 const klemm = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const verbrauch = (b) => { const A = ARTEN[b.art]; return b.ph === 8 && b.zust > 0 && !b.leer ? (A.wohn || 0) + (A.jobs || 0) * 1.5 : 0; };
 
@@ -58,7 +59,7 @@ export class Planung {
     const nutz = { strom: 0, wasser: 0 }, N = S.npc, wohnt = new Map(); for (let i = 0; i < N.n; i++) if (N.an[i]) { if (N.job[i] < 0) arbeitslos++; wohnt.set(N.home[i], (wohnt.get(N.home[i]) || 0) + 1); }
     const pop = St.pop(), ohne = pop ? arbeitslos / pop : 0, fest = this.feiert ? 10 : 0;
     da.sort((a, b) => a.id - b.id);   // wer zuerst da war, wird zuerst versorgt
-    const laeden = da.filter((b) => ARTEN[b.art].regal && b.ware > 0).map((b) => slotVon(b.key));
+    const halte = S.leben ? S.leben.linien.flatMap((l) => l.halte.map(slotVon)) : [], extra = St.leben ? St.leben.laune : 0, laeden = da.filter((b) => ARTEN[b.art].regal && b.ware > 0).map((b) => slotVon(b.key));
     for (const b of da) {
       const s = slotVon(b.key), A = ARTEN[b.art], v = verbrauch(b), f = { strom: true, wasser: true, grund: null }; for (const k of ['strom', 'wasser']) { nutz[k] += v; f[k] = nutz[k] <= erz[k]; }
       const nahe = (l, r) => { let best = 1e9; for (const q of l || []) best = Math.min(best, Math.hypot(q.x0 - s.x0, q.z0 - s.z0)); return best > r ? 0 : best < r * 0.5 ? 1 : 1 - (best - r * 0.5) / (r * 0.5) * 0.7; };
@@ -68,7 +69,8 @@ export class Planung {
       if (!f.strom && v) minus(34, 'strom'); if (!f.wasser && v) minus(30, 'wasser'); if (A.wohn && f.schmutz > 5) minus(f.schmutz * 0.45, 'schmutz');
       const z = zoneVon(b.art), st = z ? P.steuer[z] - NORMAL : 0; if (st > 0) minus(st * 3.2, 'steuer'); else g -= st * 1.6;
       if (A.wohn) { if (ohne > 0.15) minus((ohne - 0.15) * 50, 'arbeit'); if (nahe(laeden, 100)) g += 5; else minus(6, 'laden'); }
-      if (b.zust < 40) minus(8, 'zustand'); if (b.feuer) minus(25, 'feuer'); if (P.regeln.bus) g += 4; g += fest;
+      f.muell = b.muell || 0; if (f.muell > MUELL_VOLL) minus((f.muell - MUELL_VOLL) * 0.5, 'muell'); f.bus = nahe(halte, 70); if (f.bus) g += 5 * f.bus;
+      if (b.zust < 40) minus(8, 'zustand'); if (b.feuer) minus(25, 'feuer'); if (P.regeln.bus) g += 4; g += fest + extra;
       f.laune = Math.round(klemm(g)); f.wert = klemm(40 + f.park * 22 + f.schule * 14 + f.polizei * 10 + f.klinik * 8 - f.schmutz * 0.6); info.set(b.key, f);
       if (A.wohn) { const n = wohnt.get(b.id) || 0; leute += n; sum += n * f.laune; } plaetze += A.jobs || 0;
     }
@@ -134,13 +136,14 @@ export class Planung {
     const S = this.St.S, l = [], ampel = (v) => (v < 0.5 ? [1, 0.25 + v * 1.2, 0.2] : [1 - (v - 0.5) * 1.5, 0.85, 0.3]);
     if (modus === 'zonen') { for (const k in this.P.zonen) { const s = slotVon(k); if (inStadt(s, S.r)) l.push([s.x0 + 8, s.z0 + 8, 15.4, 15.4, S.haeuser[k] ? 0.5 : 0.2, ZONEN[this.P.zonen[k]].c, 0.5]); } return l; }
     if (modus === 'verkehr') { const r = S.r, K = this.St.verkehr.kanten; for (let i = -r - 1; i <= r; i++) for (let j = -r - 1; j <= r; j++) { const a = knoten(i, j); for (const b of nachbarn(a, r)) { if (b === TOR || b < a) continue; const n = [...(K.get(a * 4096 + b) || []), ...(K.get(b * 4096 + a) || [])], steht = n.filter((f) => f.still > 3 && f.zust === 'fahrt').length, v = klemm(1 - n.length * 0.09 - steht * 0.12, 0, 1), x = (kX(a, r) + kX(b, r)) / 2, z = (kZ(a) + kZ(b)) / 2, q = Math.abs(kX(a, r) - kX(b, r)) > 5; l.push([x, z, q ? 34 : 8, q ? 8 : 34, 0.15, ampel(v), 0.5]); } } return l; }
-    for (const [k, f] of this.info) { const s = slotVon(k), v = modus === 'laune' ? f.laune / 100 : modus === 'wert' ? f.wert / 100 : modus === 'schmutz' ? 1 - f.schmutz / 60 : typeof f[modus] === 'boolean' ? (f[modus] ? 1 : 0) : f[modus]; l.push([s.x0 + 8, s.z0 + 8, 15.8, 15.8, hoehe(S.haeuser[k]), ampel(klemm(v, 0, 1)), 0.5]); } return l;
+    if (modus === 'bus') for (const L of S.leben.linien) L.halte.forEach((k) => { const s = slotVon(k); l.push([s.x0 + 8, s.pz ? s.z0 + 20 : s.z0 - 4, 9, 7, 0.4, LINIENFARBEN[L.farbe], 0.8]); });
+    for (const [k, f] of this.info) { const s = slotVon(k), v = modus === 'laune' ? f.laune / 100 : modus === 'wert' ? f.wert / 100 : modus === 'schmutz' ? 1 - f.schmutz / 60 : modus === 'muell' ? 1 - f.muell / 90 : typeof f[modus] === 'boolean' ? (f[modus] ? 1 : 0) : f[modus]; l.push([s.x0 + 8, s.z0 + 8, 15.8, 15.8, hoehe(S.haeuser[k]), ampel(klemm(v, 0, 1)), 0.5]); } return l;
   }
 }
-export const GRUND = { strom: 'Kein Strom', wasser: 'Kein Wasser', feuer: 'Keine Feuerwehr in der Nähe', polizei: 'Keine Polizei in der Nähe', klinik: 'Kein Krankenhaus in der Nähe', schule: 'Keine Schule in der Nähe', schmutz: 'Zu viel Schmutz von Fabriken', steuer: 'Steuern zu hoch', arbeit: 'Zu wenig Arbeit in der Stadt', laden: 'Kein Laden in der Nähe', zustand: 'Das Haus ist alt' };
+export const GRUND = { strom: 'Kein Strom', wasser: 'Kein Wasser', feuer: 'Keine Feuerwehr in der Nähe', polizei: 'Keine Polizei in der Nähe', klinik: 'Kein Krankenhaus in der Nähe', schule: 'Keine Schule in der Nähe', schmutz: 'Zu viel Schmutz von Fabriken', steuer: 'Steuern zu hoch', arbeit: 'Zu wenig Arbeit in der Stadt', laden: 'Kein Laden in der Nähe', muell: 'Der Müll wird nicht abgeholt', zustand: 'Das Haus ist alt' };
 const SPRUECHE = {
   strom: ['Schon wieder dunkel hier. Wir brauchen mehr Strom!', 'Mein Handy ist leer und der Strom ist weg.'], wasser: ['Aus dem Hahn kommt nichts. Bitte einen Wasserturm!', 'Duschen fällt heute aus. Kein Wasser.'], feuer: ['Wer löscht hier eigentlich, wenn es brennt?', 'Eine Feuerwache in der Nähe wäre gut.'],
   polizei: ['Mein Fahrrad ist weg. Wo ist die Polizei?', 'Nachts ist es mir hier zu unsicher.'], klinik: ['Zum Arzt ist es viel zu weit.', 'Ein Krankenhaus fehlt hier wirklich.'], schule: ['Unsere Kinder haben keine Schule in der Nähe.', 'Eine Schule würde dem Viertel guttun.'],
-  schmutz: ['Der Rauch von der Fabrik zieht direkt in mein Fenster.', 'Industrie neben Wohnhäusern? Keine gute Idee.'], steuer: ['Die Steuern sind viel zu hoch!', 'Vom Lohn bleibt kaum etwas übrig.'], arbeit: ['Ich finde keine Arbeit. Mehr Betriebe, bitte!', 'Halb so viele Jobs wie Leute, das geht nicht gut.'], laden: ['Zum nächsten Laden laufe ich ewig.', 'Hier fehlt ein Laden um die Ecke.'], zustand: ['Bei uns bröckelt der Putz.', 'Das Haus könnte eine Renovierung brauchen.'],
+  muell: ['Vor meiner Tür stapelt sich der Müll!', 'Wann kommt endlich die Müllabfuhr?'], schmutz: ['Der Rauch von der Fabrik zieht direkt in mein Fenster.', 'Industrie neben Wohnhäusern? Keine gute Idee.'], steuer: ['Die Steuern sind viel zu hoch!', 'Vom Lohn bleibt kaum etwas übrig.'], arbeit: ['Ich finde keine Arbeit. Mehr Betriebe, bitte!', 'Halb so viele Jobs wie Leute, das geht nicht gut.'], laden: ['Zum nächsten Laden laufe ich ewig.', 'Hier fehlt ein Laden um die Ecke.'], zustand: ['Bei uns bröckelt der Putz.', 'Das Haus könnte eine Renovierung brauchen.'],
   gut: ['Schön hier. Ich bleibe.', 'Die Stadt wächst ja richtig!', 'Neue Nachbarn, neue Läden. Gefällt mir.', 'Heute lief alles glatt in der Stadt.'], park: ['Mittagspause im Park. Besser geht es nicht.', 'Der Park ist mein Lieblingsplatz.'], fest: ['Was für ein Fest!', 'Das Feuerwerk ist der Hammer!'],
 };

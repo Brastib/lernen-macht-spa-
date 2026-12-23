@@ -4,6 +4,7 @@ import { hash, G0 } from './raster.js';
 import { TYP } from './verkehr.js';
 import { ARTEN } from './bauplan.js';
 import { MAT, M } from './material.js';
+import { bus, muellwagen } from './wagen.js';
 
 export const c3 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const l3 = (...h) => h.map(c3);
@@ -25,8 +26,8 @@ export const FARB = l3('#d8433b', '#2f6fc4', '#34a05b', '#f0b429', '#8a55c9', '#
 export const SCHW = c3('#22252c'), GRAU = c3('#6d7683'), HGRAU = c3('#aeb5bf'), WEISS = c3('#f4f4f2'), GLAS = c3('#31465c'), CHROM = c3('#c9d0d8'), GELB = c3('#f2b81f'), ORANGE = c3('#ef7d2a'), ROT = c3('#d2261f'), BLAU = c3('#2f6fc4'), HOLZ = c3('#a8743f'), HOLZD = c3('#6d4527'), GRUEN = c3('#2f9a55');
 const AUGE = c3('#1d1a1c'), MUND = c3('#a24a42'), WARN = c3('#d9f03a'), REFLEX = c3('#eef2f4'), REIFEN = c3('#1b1d22'), KASTEN = c3('#15181d');
 // Arbeitskleidung: [Oberteil, Hose, Kopfbedeckung, Zubehör]
-export const ROLLEN = { feuer: 'feuer', klinik: 'arzt', fabrik: 'arbeiter', lager: 'arbeiter', werk: 'bau', buero: 'buero', laden: 'verkauf', markt: 'verkauf', schule: 'lehrer', kraftwerk: 'arbeiter', polizei: 'polizei' };
-const TRACHT = { polizei: l3('#2b4a86', '#1f2a44', '#1f3566'), feuer: l3('#2c3140', '#2c3140', '#d2261f'), arzt: l3('#f4f7f8', '#7fb8c9', '#f4f7f8'), arbeiter: l3('#3f66a0', '#3f66a0', '#e0a92a'), bau: l3('#ef7d2a', '#3c4a63', '#f5c521'), buero: l3('#363d52', '#363d52', '#363d52'), verkauf: l3('#f1ede4', '#3c414d', '#2f9a55'), lehrer: l3('#8c6a4a', '#4a4c55', '#8c6a4a') };
+export const ROLLEN = { feuer: 'feuer', klinik: 'arzt', fabrik: 'arbeiter', lager: 'arbeiter', werk: 'bau', buero: 'buero', laden: 'verkauf', markt: 'verkauf', schule: 'lehrer', kraftwerk: 'arbeiter', polizei: 'polizei', muellhof: 'arbeiter', busdepot: 'arbeiter' };
+const TRACHT = { dieb: l3('#2a2d36', '#23262d', '#1b1d22'), polizei: l3('#2b4a86', '#1f2a44', '#1f3566'), feuer: l3('#2c3140', '#2c3140', '#d2261f'), arzt: l3('#f4f7f8', '#7fb8c9', '#f4f7f8'), arbeiter: l3('#3f66a0', '#3f66a0', '#e0a92a'), bau: l3('#ef7d2a', '#3c4a63', '#f5c521'), buero: l3('#363d52', '#363d52', '#363d52'), verkauf: l3('#f1ede4', '#3c414d', '#2f9a55'), lehrer: l3('#8c6a4a', '#4a4c55', '#8c6a4a') };
 
 const K = rahmen(), G = rahmen(), U = rahmen(), H = rahmen();
 export const Figuren = {
@@ -63,17 +64,19 @@ export const Figuren = {
     for (const e of [-1, 1]) {
       const p = ph + (e > 0 ? 0 : Math.PI); let o1 = Math.sin(p + Math.PI) * -0.55 * amp, u1 = -0.2 - 0.45 * amp;
       if (sitzt) { o1 = pose === 'tipp' ? -0.75 : -0.45; u1 = pose === 'tipp' ? -0.85 + Math.sin(t * 11 + e * 1.4 + look) * 0.07 : -0.7; } else if (liegt) { o1 = u1 = 0; } else if (pose === 'hammer') { o1 = e > 0 ? -1.25 + Math.sin(t * 8 + look) * 0.6 : -0.9; u1 = -0.6; } else if (pose === 'schaufel') { o1 = -0.8 - e * 0.25; u1 = -0.5; } else if (pose === 'traegt' || pose === 'schlauch' || pose === 'schiebt') { o1 = -0.95; u1 = -0.55; }
+      else if (pose === 'jubelt') { o1 = -2.75 + Math.sin(t * 9 + look + e) * 0.3; u1 = -0.15; } else if (pose === 'redet') { o1 = -0.45 - (e > 0 ? 0.35 : 0) * (1 + Math.sin(t * 3.1 + look)); u1 = -0.9 + Math.sin(t * 4.3 + look + e) * 0.45; } else if (pose === 'zeigt' && e > 0) { o1 = -1.45 + Math.sin(t * 2 + look) * 0.08; u1 = -0.05; }
       else if (e > 0 && o.schirm) { o1 = -0.5; u1 = -1.9; } else if (e > 0 && !amp && !tr && R(12) < 0.35) { o1 = -0.45; u1 = -1.7; }
       gelenk(G, K, e * schulter * g, 1.31 * g, 0, o1); if (!nah) { E(G, 0, 0, 0, 0.14, -0.58, 0.17, hemd); if (e > 0) { hx = G.x; hy = G.y - 0.4 * g; hz = G.z; } continue; }
       E(G, 0, 0.02, 0, 0.16, -0.32, 0.19, hemd); gelenk(U, G, 0, -0.29 * g, 0, u1); E(U, 0, 0, 0, 0.13, -0.24, 0.15, aermel); E(U, 0, -0.23, 0, 0.13, -0.12, 0.14, o.rolle === 'arbeiter' || o.rolle === 'bau' || o.rolle === 'feuer' ? HOLZ : haut); gelenk(H, U, 0, -0.3 * g, 0, 0); if (e > 0) { hx = H.x; hy = H.y; hz = H.z;
         if (pose === 'hammer') { E(U, 0, -0.32, 0.2, 0.05, 0.05, 0.5, HOLZ); E(U, 0, -0.4, 0.44, 0.1, 0.2, 0.12, GRAU); } else if (pose === 'schaufel') { E(U, -0.12, -1, 0.1, 0.05, 1.1, 0.05, HOLZ); E(U, -0.12, -1.25, 0.1, 0.26, 0.32, 0.05, GRAU); } else if (u1 === -1.7) { E(U, 0, -0.44, 0.04, 0.12, 0.2, 0.03, SCHW); E(U, 0, -0.43, 0.02, 0.1, 0.17, 0.01, [0.55, 0.8, 1], 1.6); } else if (o.rolle === 'buero' && !sitzt && !liegt) { E(U, 0, -0.62, 0, 0.1, 0.27, 0.42, HOLZD); E(U, 0, -0.36, 0, 0.05, 0.05, 0.14, SCHW); } else if (!tr && !sitzt && !liegt && amp && R(13) < 0.16) { E(U, 0, -0.66, 0, 0.18, 0.32, 0.26, FARB[(look + 5) % FARB.length]); } }
     }
+    if (o.rolle === 'dieb') { B(0.2, 0.9, -0.36, 0.5, 0.56, 0.42, HOLZ); B(0.2, 1.46, -0.3, 0.16, 0.12, 0.16, HOLZD); }
     if (pose === 'traegt') B(0, 0.92, 0.42, 0.62, 0.32, 0.36, o.kiste || HOLZ);
     if (nah && !tr && !liegt && !sitzt && R(14) < 0.2) { const c = FARB[(look + 7) % FARB.length]; B(0, 0.82, -0.24, 0.36, 0.46, 0.2, c); B(0, 0.86, -0.36, 0.26, 0.2, 0.06, dun(c)); for (const e of [-1, 1]) B(e * 0.15, 0.9, 0.15, 0.05, 0.42, 0.02, dun(c)); }
     // Kopf: schaut sich um, blinzelt
     gelenk(H, K, 0, 1.38 * g, 0, -amp * 0.05 + (pose === 'tipp' ? 0.16 : 0)); if (!liegt && !amp) { const u = Math.sin(t * 0.55 + look * 1.7); setze(H, H.x, H.y, H.z, H.ry + (Math.abs(u) > 0.55 ? Math.sign(u) * (Math.abs(u) - 0.55) * 1.3 : 0), H.rx); }
     const Q = (a, h, b, sx, sy, sz, c, e) => E(H, a, h, b, sx, sy, sz, c, e); Q(0, 0, 0, 0.43, 0.41, 0.4, haut);
-    const helm = o.rolle === 'bau' || o.rolle === 'feuer' || o.helm, kappe = o.rolle === 'arbeiter' || o.rolle === 'polizei' || (!tr && R(15) < 0.12), stil = Math.floor(R(16) * 8);
+    const helm = o.rolle === 'bau' || o.rolle === 'feuer' || o.helm, kappe = o.rolle === 'arbeiter' || o.rolle === 'dieb' || o.rolle === 'polizei' || (!tr && R(15) < 0.12), stil = Math.floor(R(16) * 8);
     if (nah) {
       const zu = pose === 'bett' || (t * 0.37 + R(17)) % 1 < 0.035; for (const e of [-1, 1]) { Q(e * 0.1, zu ? 0.2 : 0.17, 0.2, 0.065, zu ? 0.02 : 0.085, 0.02, AUGE); Q(e * 0.1, 0.285, 0.2, 0.1, 0.025, 0.02, haar); Q(e * 0.22, 0.14, 0, 0.04, 0.11, 0.1, haut); } Q(0, 0.12, 0.21, 0.07, 0.07, 0.05, dun(haut)); Q(0, 0.055, 0.2, 0.13, 0.03, 0.015, MUND);
       if (R(18) < 0.22) { for (const e of [-1, 1]) { Q(e * 0.1, 0.15, 0.215, 0.14, 0.02, 0.02, SCHW); Q(e * 0.1, 0.27, 0.215, 0.14, 0.02, 0.02, SCHW); Q(e * 0.17, 0.15, 0.215, 0.02, 0.13, 0.02, SCHW); } Q(0, 0.22, 0.22, 0.07, 0.02, 0.02, SCHW); }
@@ -100,7 +103,7 @@ export const Figuren = {
     gelenk(G, K, a, r, b); setze(G, G.x, G.y, G.z, K.ry + lenk, 0); setze(U, G.x, G.y, G.z, G.ry, dreh); for (let i = 0; i < 2; i++) { if (i) setze(U, G.x, G.y, G.z, G.ry, dreh + Math.PI / 4); teil(I, U, 0, -r * 0.96, 0, br - i * 0.01, r * 1.92, r * 0.8, REIFEN); teil(I, U, 0, -r * 0.4, 0, br - i * 0.01, r * 0.8, r * 1.92, REIFEN); } const s = Math.sign(a) * (br / 2 - 0.01); teil(I, U, s, -r * 0.6, 0, 0.05, r * 1.2, r * 0.5, CHROM); teil(I, U, s, -r * 0.25, 0, 0.06, r * 0.5, r * 1.2, CHROM); teil(I, U, s, -r * 0.42, 0, 0.04, r * 0.84, r * 0.84, HGRAU); teil(I, U, s * 1.15, -r * 0.16, 0, 0.05, r * 0.32, r * 0.32, GRAU);
   },
   auto(I, f, t, n, stufe = 0) {
-    const T = TYP[f.typ], l = T.l, lk = f.typ === 'lkw', fw = f.typ === 'feuer', rw = f.typ === 'rettung', gross = lk || fw, w = gross ? 2 : 1.8;
+    const T = TYP[f.typ], l = T.l, lk = f.typ === 'lkw', fw = f.typ === 'feuer', rw = f.typ === 'rettung', bu = f.typ === 'bus', mu = f.typ === 'muell', gross = lk || fw || bu || mu, w = bu ? 2.2 : gross ? 2 : 1.8;
     let v = this.fzBild.get(f); if (!v) this.fzBild.set(f, v = { d: f.d, v: f.v, lenk: 0, nick: 0, weg: 0, x: f.x, z: f.z, leiter: 0 });
     const strecke = Math.hypot(f.x - v.x, f.z - v.z), dd = Math.atan2(Math.sin(f.d - v.d), Math.cos(f.d - v.d)); if (strecke < 6) v.weg += strecke; if (strecke > 0.002) v.lenk += (Math.max(-0.5, Math.min(0.5, dd / strecke * 2.4)) - v.lenk) * 0.25; v.nick += (Math.max(-0.035, Math.min(0.035, (v.v - f.v) * 0.12)) - v.nick) * 0.15; v.v = f.v; v.d = f.d; v.x = f.x; v.z = f.z;
     setze(K, f.x, G0, f.z, f.d); const dreh = v.weg / (gross ? 0.46 : 0.36);
@@ -108,7 +111,7 @@ export const Figuren = {
     const B = (a, h, b, sx, sy, sz, c, e, k) => teil(I, H, a, h, b, sx, sy, sz, c, e, k), X = (h, b, sx, sy, sz, c, e, k) => { for (const a of [-1, 1]) teil(I, H, a * sx, h, b, k || 0.05, sy, sz, c, e); };   // X: beide Seiten, sx = Abstand von der Mitte
     if (stufe < 2) { const r = gross ? 0.46 : 0.36, ach = gross ? [l * 0.33, -l * 0.18, -l * 0.35] : [l * 0.31, -l * 0.3]; if (stufe) for (const b of ach) for (const a of [-1, 1]) teil(I, K, a * (w / 2 - 0.12), 0, b, 0.28, r * 2, r * 1.9, REIFEN); else ach.forEach((b, i) => { for (const a of [-1, 1]) this.rad(I, a * (w / 2 - 0.12), b, r, 0.28, dreh, i ? 0 : v.lenk); }); } else teil(I, K, 0, 0, 0, w - 0.1, 0.4, l * 0.8, REIFEN);
     setze(H, f.x, G0, f.z, f.d, stufe || f.parkt ? 0 : v.nick);
-    if (gross) this.laster(B, X, f, l, w, farbe, d, t, stufe, v, I); else if (rw) this.rettungswagen(B, X, l, w, stufe); else this.pkw(B, X, f, l, w, farbe, d, stufe);
+    if (bu) bus(B, X, f, w, l, stufe); else if (mu) muellwagen(B, X, f, w, l, t, stufe); else if (gross) this.laster(B, X, f, l, w, farbe, d, t, stufe, v, I); else if (rw) this.rettungswagen(B, X, l, w, stufe); else this.pkw(B, X, f, l, w, farbe, d, stufe);
     // Lichter: Scheinwerfer, Rücklicht, Bremse, Blinker
     const an = t * 2.6 % 1 < 0.5, hv = gross ? 0.72 : 0.6, licht = f.parkt ? 1 : n > 0.3 ? 2 : 1.15; if (stufe < 2 || n > 0.3) for (const a of [-1, 1]) {
       B(a * (w / 2 - 0.26), hv, l / 2 + 0.01, 0.34, 0.2, 0.06, [1, 0.96, 0.82], licht); B(a * (w / 2 - 0.24), hv, -l / 2 - 0.01, 0.3, 0.2, 0.06, f.brems && !f.parkt ? [1, 0.12, 0.08] : [0.62, 0.06, 0.06], f.brems && !f.parkt ? 2 : f.parkt ? 1 : 1 + n * 0.6);
