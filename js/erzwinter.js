@@ -9,9 +9,11 @@ export const GLSL_WINTER = `
 uniform float uSn; uniform float uSnK; uniform float uSnA; uniform vec4 uSnI; uniform sampler2D uTr; uniform vec4 uFw[3]; uniform vec3 uFwC[3];
 float sH(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float sN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sH(i),sH(i+vec2(1.,0.)),f.x),mix(sH(i+vec2(0.,1.)),sH(i+1.),f.x),f.y); }
+uniform vec2 uStr;   // Größe der Spielfläche: daraus folgt, wo die Fahrbahn liegt (wie surf() in erzstrassen.js)
+float fahrbahn(vec3 w,vec4 lr){ if(w.y>lr.w+.06||w.y<lr.w-.2) return 0.; vec2 e=max(-w.xz,w.xz-uStr); float m=max(e.x,e.y); return m>=0.&&((e.x>3.&&e.x<11.&&e.y<54.5)||(e.y>3.&&e.y<11.&&e.x<54.5)||(m>48.5&&m<54.5))?1.:0.; }
 float schnee(vec3 w,vec3 n,vec4 lr){ if(uSn*uSnK<.01) return 0.; float up=smoothstep(.55,.85,n.y); if(n.y<.5&&n.y>-.5&&w.y<lr.w+.17&&w.y>lr.w-.12) up=.94; if(up<=0.) return 0.; vec2 g=(floor(w.xz*4.+.01)+.5)*.25; float q=sN(g*.45)*.62+sN(g*1.4+19.)*.3+sH(g*4.)*.08;   // zusammenhängende Flecken statt Würfelrauschen
- float k=smoothstep(0.,.12,uSn*uSnK*1.3-q*.85); if(w.y<lr.w+.32){ float t=smoothstep(.5,.72,texture(uTr,(w.xz-lr.xy)*lr.z).r); k*=1.-t*.9; } return up*k; }
-vec2 tritt(vec3 w,vec4 lr){ if(uSn<.05||w.y>lr.w+.32) return vec2(0.); float t=texture(uTr,(w.xz-lr.xy)*lr.z).r; return vec2(smoothstep(.05,.36,t)*(1.-smoothstep(.55,.75,t)),smoothstep(.955,.985,t)); }   // x: festgetretener Schnee, y: Salz
+ float k=smoothstep(0.,.12,uSn*uSnK*1.3-q*.85); if(w.y<lr.w+.32){ float t=smoothstep(.5,.72,texture(uTr,(w.xz-lr.xy)*lr.z).r); k*=1.-t*.9; } return up*k*(1.-.2*fahrbahn(w,lr)); }   // auf der Fahrbahn dünner: Markierungen schimmern durch
+vec2 tritt(vec3 w,vec4 lr){ if(uSn<.05||w.y>lr.w+.32) return vec2(0.); float t=texture(uTr,(w.xz-lr.xy)*lr.z).r; return vec2(max(smoothstep(.05,.36,t)*(1.-smoothstep(.55,.75,t)),fahrbahn(w,lr)*(.5+.45*sN(w.xz*1.3))),smoothstep(.955,.985,t)); }   // x: festgetretener Schnee, y: Salz
 float schneeAuto(vec3 p,vec3 n){ if(n.y<.6||uSn*uSnK<.01||(abs(p.x)<uSnI.x&&p.y<uSnI.y&&p.z>uSnI.z&&p.z<uSnI.w)) return 0.; vec2 g=(floor(p.xz*16.+.01)+.5)/16.; float q=sN(g*1.5+uSnA*7.3)*.78+sH(floor(p.xz*16.+.01))*.12; return step(0.,min(1.,uSn*1.5)*uSnK-q); }   // Autos: Muster hängt am Wagen, nicht an der Straße. Eine zusammenhängende Decke, die beim Fahren von den Rändern her schwindet
 vec3 feuerlicht(vec3 w,vec3 n){ vec3 s=vec3(0.); for(int i=0;i<3;i++){ vec3 d=uFw[i].xyz-w; float l=length(d); s+=uFwC[i]*(.25+.75*max(dot(n,d/max(l,.1)),0.))/(1.+l*l*.0016); } return s; }`;
 
@@ -122,7 +124,7 @@ export function createWinter(X) {
   function textur() { tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, spur); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const [k, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v]); gl.activeTexture(gl.TEXTURE0); }
   const fwP = new Float32Array(12), fwC = new Float32Array(9);
   function uniforms(u, k = 1) {   // für Stadt- und Block-Shader
-    if (!tex) textur(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTr, 4); gl.uniform1f(u.uSn, menge()); gl.uniform1f(u.uSnK, k); gl.uniform4fv(u.uFw, fwP); gl.uniform3fv(u.uFwC, fwC);
+    if (!tex) textur(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uTr, 4); gl.uniform1f(u.uSn, menge()); gl.uniform2f(u.uStr, ...X.size()); gl.uniform1f(u.uSnK, k); gl.uniform4fv(u.uFw, fwP); gl.uniform3fv(u.uFwC, fwC);
   }
   const auto = (u, c, parkt) => { if (c.sna === undefined) { c.sna = 1 + Math.random() * 9; c.sch = parkt ? 1 : 0.55 + Math.random() * 0.35; } c.sch = cl(c.sch + (parkt || c.v < 0.2 ? 0.008 : -0.006) * (R.dt || 0.016), 0.5, 1); gl.uniform1f(u.uSnK, parkt ? 1 : c.sch); gl.uniform1f(u.uSnA, c.sna); const g = CITY.idx[c.k + '_g'], b = g && g.b; gl.uniform4f(u.uSnI, b ? b[3] - 0.04 : 0, b ? b[4] - 0.02 : 0, b ? b[2] : 0, b ? b[5] : 0); };   // wer steht, schneit ein; wer fährt, verliert Schnee
 
