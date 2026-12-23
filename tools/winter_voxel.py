@@ -145,6 +145,11 @@ M('x_akkordeon', (-.4, -.1, -.1, .4, .5, .3), akk, bottom=True)
 def box_(v): v.box(-.2, 0, -.16, .2, .62, .16, '2a2d33'); v.box(-.14, .32, .16, .14, .56, .18, '4a5058'); v.box(-.1, .08, .16, .1, .26, .18, '4a5058'); v.box(-.2, .62, -.16, .2, .68, .16, WEISS)
 M('wi_box', (-.3, 0, -.2, .3, .8, .2), box_)
 M('wi_hut', (-.3, 0, -.3, .3, .3, .3), lambda v: [v.box(-.24, 0, -.24, .24, .04, .24, '3a2f28'), v.box(-.16, .04, -.16, .16, .2, .16, '3a2f28'), v.box(-.1, .16, -.1, .1, .22, .1, GOLD)])
+# ---------- 6.19: Demo-Schilder (Bezug: Hand) ----------
+FONT.setdefault('Ö', '10001 01110 10001 10001 01110'); FONT.setdefault('!', '1 1 1 0 1'); FONT.setdefault('?', '01110 10001 00110 00000 00100'); FONT.setdefault('0', '01110 10011 10101 11001 01110')
+for n_, t_, bg_, c_ in (('ruhe', 'RUHE!', 'f4f1ea', 'c8323a'), ('leiser', 'LEISER!', 'ffd25a', '2a2d33'), ('schlaf', 'GÄHN', '2f4f86', 'f4f1ea'), ('busse', 'MEHR BUS', 'f4f1ea', '2f6fb0'), ('zufuss', 'PLATZ DA', '4f9a50', 'f4f1ea'), ('platz', 'STAU? NEIN', 'ffd25a', 'a8262e'), ('park', 'MEHR PARK', '4f9a50', 'f4f1ea'), ('pause', 'PAUSE!', 'f4f1ea', '2a2d33'), ('baum', 'BAUM BLEIB', 'f4f1ea', '2f7a3f'), ('gras', 'MEHR GRÜN', '2f7a3f', 'ffd25a'), ('papier', 'ZU VIEL A4', 'f4f1ea', 'c8323a')):
+  w_ = max(.62, len(t_) * 6 / 34 / 2 + .06)
+  st_ = V(1 / 16, -.1, -.5, -.1, .1, .9, .1); st_.box(0, -.45, -.0625, .0625, .85, 0, 'b98252'); br_ = V(1 / 34, -w_ - .1, .6, -.02, w_ + .1, 1.25, .1); br_.box(-w_, .66, 0, w_, 1.12, .03, bg_); put('x_pl_' + n_, st_, br_, text(t_, 0, .82, .03, c_, u=1 / 34), bottom=True)
 index, blob_, off = {}, bytearray(), 0
 for k, vs in ASSETS.items():
   a = np.array([v[:3] for v in vs]) / 64; index[k] = {'o': off, 'n': len(vs), 'b': [round(float(q), 3) for q in (*a.min(0), *a.max(0))]}; off += len(vs)

@@ -203,3 +203,14 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 
 **Messung (Bot, Chromium):** alle Bomben nach ~9 min, Mine 2 nach ~19 min, Prestige 1 nach ~40 min, Prestige 2 nach weiteren ~105 min. Bombenvergleich bei gleichen Stufen: vorher Black Hole bis 25×, Bohrer bis 5,5× der Starterbombe, jetzt 0,4×–3,5× je nach Mine und Tiefe.
 **Nicht getestet:** echte Handys und iPads, Ton nach Gehör.
+
+## 6.19 – Weihnachten und Stadtleben
+**Musik** (`js/erzmusik.js`): keine Aufnahmen. Noten in `LIEDER` (gemeinfreie Lieder bis 1857 plus drei eigene Stücke), einmal per `OfflineAudioContext` berechnet, höchstens 5 (Handy 3) im Speicher. Quellen kommen aus `orte()` in erzbomber.js (Laden, Café, Post, Märkte, Akkordeonspieler, Silvester). Höchstens zwei gleichzeitig, die zweite nur, wenn sie über 34 Blöcke entfernt ist. `S.musikAus` = Schalter in Hilfe und Handy-Menü. `noten(id)` prüft, ob Takte und Akkorde zusammenpassen.
+
+**Winterdienst** (`js/erzraeumen.js`): Schipper, Schieber, Räumfahrzeug (`car_truck` mit Pflug). Räumen = `winter.raeum(x, z, r)` stempelt in die Spurkarte, Neuschnee deckt das langsam wieder zu. Haufen in `haufen`, tauen von selbst. Dazu Deko-Trupp, Musikant, Schneeballschlacht, Atemwolken.
+
+**Deko nach und nach:** Byte 11 jedes Stadt-Vertex ist die Aufbaustufe (1–120, nach Winkel um die Stadt). Der Shader blendet alles über `uDk` aus. Fortschritt `S.winter.dk` (0…1), 9 Minuten Spielzeit; `nachKalender()` holt nach, was in der Abwesenheit passiert wäre. Es gibt keinen Neuaufbau der Stadt beim Abbau.
+
+**Gespräche** (`js/erzklatsch.js`): `merke(art, daten)` sammelt Ereignisse, `lage()` liefert Dauerzustände. `gespraech(p, q)` wägt Themen ab (Aktualität, Gedächtnis `p.hoerte`) und baut Rede und Gegenrede aus Meinungen (`p.mein`, abhängig vom Wesen). `wahl()` entscheidet nach Bedürfnissen, wohin jemand geht. Neues Thema = ein Eintrag in `THEMEN`.
+
+**Demos** (`js/erzdemo.js`): `mehr(anlass, wert)` erhöht den Unmut, ab 1 startet tagsüber eine Demo, danach 25–40 min Pause. Nicht während Verfolgungsjagd, Besuch oder Silvester. Schilder: `x_pl_…` in `tools/winter_voxel.py`.

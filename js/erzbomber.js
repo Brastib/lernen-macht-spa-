@@ -27,6 +27,8 @@ import { createDev, DEV } from './erzdev.js';
 import { createWinter, GLSL_WINTER } from './erzwinter.js';
 import { createRaeumen } from './erzraeumen.js';
 import { createMusik } from './erzmusik.js';
+import { createKlatsch } from './erzklatsch.js';
+import { createDemo } from './erzdemo.js';
 import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
 
@@ -186,6 +188,12 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'leben-619', ver: '6.19', title: 'WEIHNACHTEN IN ERZSTADT', sub: 'Musik, Schneeschipper und eine Stadt, die redet', hero: { ic: 'snd', tag: 'Neu', d: 'Auf dem Markt, im Laden, im Café und beim Akkordeonspieler am Brunnen läuft Weihnachtsmusik. Je näher du bist, desto lauter. In der Hilfe kannst du sie abschalten.' },
+    items: [
+      { ic: 'pick', n: 'Winterdienst', d: 'Schneeschipper räumen die Wege vor den Türen, Schneeschieber den Gehweg, und auf der Straße fährt ein Räumfahrzeug. Der Schnee landet auf Haufen am Rand.' },
+      { ic: 'gem', n: 'Winterstimmung', d: 'Mützen, Schals, Atemwolken, bereifte Bäume und eine Schneeballschlacht am Brunnen. Die Deko wird ab Dezember Stück für Stück aufgehängt und nach dem 6. Januar wieder abgebaut.' },
+      { ic: 'news', n: 'Die Leute reden mit', d: 'Jeder hat einen Namen, eine eigene Art und eigene Bedürfnisse. Sie sprechen über das, was wirklich passiert: deine Bomben, Staus, Schnee und Weihnachten. Manchmal streiten sie auch.' },
+      { ic: 'bell', n: 'Demos', d: 'Zu viel Krach, Stau oder Papierkram? Dann ziehen die Leute mit Schildern um die Häuser. Das passiert selten und immer aus einem Grund.' }] },
   { id: 'gross-618', ver: '6.18', title: 'DAS GROSSE WINTER-UPDATE', sub: 'Prestige, eine neue Story, neun faire Bomben und Weihnachten', hero: { ic: 'crown', tag: 'Neu', d: 'Prestige: Hast du genug verdient, fängst du neu an und behältst dauerhafte Vorteile. Das erste Prestige ist nach gut einer halben Stunde bis einer Stunde drin.' },
     items: [
       { ic: 'box', n: 'Operation Steuersturz', d: 'Die Story ist komplett neu: acht Kapitel, eins in jeder Mine. Du sprengst Stahlkammern, Sender, eine Grabmaschine und vieles mehr. Jedes Kapitel bringt ein Relikt mit dauerhaftem Bonus.' },
@@ -3109,7 +3117,7 @@ precision mediump float; void main(){}`);
     story: (n) => { S.story.q = []; S.story.box = n > 0; if (VIS.cur) { CITY.walk = CITY.walk.filter((w) => !['x', 'joel', 'bau', 'fin'].includes(w.who)); VIS.cur = null; } VIS.q = []; S.kamp = Object.assign(KAMP0(), { ch: n, rel: n, t: 0 }); if (S.st.bombs < 8) S.st.bombs = 8; for (let i = 0; i <= n; i++) if (!S.unl.includes(i)) S.unl.push(i); S.sturz.dikt = n > 3 ? 2 : n > 1 ? 1 : 0; S.sturz.st = n > 3 ? 'widerstand' : n ? 'aktiv' : 'warten'; if (S.mine !== n) switchMine(n); else { kamp.raus(); cityNeu(); } }, missionFertig: () => kamp.schummeln(),
     zielFast: (id, ganz) => { S.probe = S.probe || {}; S.probe[id] = ganz ? 1 : 0.9; const z = ZIELE.find((q) => q[1] === id); toast(ganz ? `Probe: „${z[2]}“ wäre jetzt geschafft` : `Probe: „${z[2]}“ steht auf 90 %`, 'trophy'); openShop('ach'); },
     abwurf: (k) => { const q = mitte(); spawnBomb(k, q.x, q.z); }, alleTesten: () => { const q = mitte(); BOMBS.forEach((b, i) => { const a = i / 9 * 6.283; spawnBomb(b.k, Math.max(2, Math.min(W - 3, Math.round(q.x + Math.cos(a) * 14))), Math.max(2, Math.min(D - 3, Math.round(q.z + Math.sin(a) * 14))), 0.1 + i * 1.6); }); }, knall: () => { const q = mitte(); explode(q.x + 0.5, q.y, q.z + 0.5, 5, 60); },
-    schnee: () => winter.schalteSchnee(), schneeMenge: (v) => winter.setze(v), weihnachten: () => winter.schalteWeihnacht(), silvester: (warten) => winter.silvester(warten), musik: () => { au(); musik.probe(); toast('Weihnachtsmusik spielt 3 Minuten lang. Geh nah an Markt, Laden oder Café heran.', 'snd'); }, uhr: (h0) => { const p0 = ((h0 - 6) / 24 + 1) % 1, jetzt = clockP(S.st.play || 0); S.st.play = (S.st.play || 0) + ((p0 - jetzt + 1) % 1) * 600; },
+    schnee: () => winter.schalteSchnee(), schneeMenge: (v) => winter.setze(v), weihnachten: () => winter.schalteWeihnacht(), silvester: (warten) => winter.silvester(warten), demo: () => { closeOv(); if (demo.probe()) { const [x, z] = ringPos(12.5, demo.D.s0); lookEnd(); CT.t = [x, CITY.G, z]; CT.dist = 34; CT.vy = 0; toast('Demo: „' + demo.D.A.d + '“. Die Leute sammeln sich.', 'news'); } else toast('Gerade ist keine Demo möglich (Stadt aus oder schon eine da).', 'help'); }, musik: () => { au(); musik.probe(); toast('Weihnachtsmusik spielt 3 Minuten lang. Geh nah an Markt, Laden oder Café heran.', 'snd'); }, uhr: (h0) => { const p0 = ((h0 - 6) / 24 + 1) % 1, jetzt = clockP(S.st.play || 0); S.st.play = (S.st.play || 0) + ((p0 - jetzt + 1) % 1) * 600; },
     zurueck: () => { const q = store.get(ECHT, null); if (!q) { toast('Kein gesicherter Spielstand gefunden.', 'help'); return; } ladeStand(q); S.test = false; delete S.test; delete S.probe; store.set(ECHT, null); winter.zurueck(); save(); dev.neu(); dev.zeichen(); toast('Echter Spielstand geladen.', 'ok'); } });
   // ---------- Speichern ----------
   function save() {
@@ -3866,7 +3874,11 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     return { body: bt, hair, ...(kalt && Math.random() < 0.45 ? { hair: null, hat: 'x_bommel_' + warm() } : {}), acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
   const tag = { spaet: () => 0, bisMorgen: () => 60, essenZu: () => false, zu: () => false };   // wird unten vom Alltag gefüllt
-  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), trupps: () => sturz.trupps.map((g) => g.m[0]).filter((c) => !c.hid), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.sturz.dikt ? 'fin' : null, S.sturz.dikt ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const abbau = () => (R.oreTotal ? 1 - R.oreLeft / R.oreTotal : 0);
+  const klatsch = createKlatsch({ CITY, R, S, kalt: () => winter.menge(), wetter: () => Math.max(0, winter.fall * 1.5 - 0.55), advent: () => winter.deko(), uhr: () => clockP(S.st.play || 0), lage: () => {   // was gerade gilt, nicht was einmal passiert ist
+    const L = [{ k: 'geld' }], d = new Date(), m = d.getMonth(), t = d.getDate(); if (winter.menge() > 0.12) L.push({ k: 'schnee' }); if (winter.deko() && (m === 11 && t <= 27 || winter.erzwungen())) L.push({ k: 'advent' }); if (m === 11 && t > 26 || winter.wartet()) L.push({ k: 'silvester' });
+    if (CITY.poi.site.length) L.push({ k: 'baustelle' }); if (S.sturz.dikt) L.push({ k: 'steuer' }); if (abbau() > 0.06) L.push({ k: 'mine' }); return L; } });
+  const life = createLife({ klatsch: () => klatsch, spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), trupps: () => sturz.trupps.map((g) => g.m[0]).filter((c) => !c.hid), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.sturz.dikt ? 'fin' : null, S.sturz.dikt ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
   const betrieb = createBetrieb({ zu: (k) => tag.zu(k), spaet: () => tag.spaet(), CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
   function titel(t, sub, cb) {   // kurze Einblendung: schwarz, Text, wieder auf
@@ -3885,7 +3897,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (!AC || S.mute) return; const t = AC.currentTime + d, src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = nbuf; lp.type = 'lowpass'; lp.frequency.setValueAtTime(500 + 2200 * v, t); lp.frequency.exponentialRampToValueAtTime(110, t + 0.7); env(g, t, 0.004, 0.34 * v, 0.75); src.connect(lp); lp.connect(g); g.connect(master); src.start(t); src.stop(t + 1); sTone(95, 0.4, 'sine', 0.22 * v, d, 36);
   }
   const winter = createWinter({ CITY, R, S, MOBILE, gl, prog, hsh, betrieb, life, newLook, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, seen: (...a) => seen(...a), sTone, knall, vao0: VAO0W, karte: () => LM, fenster: Object.fromEntries(Object.entries(ROOMK).map(([k, q]) => [k, q.w])),
-    uhr: () => clockP(S.st.play || 0), stelle: (p) => { S.st.play = (S.st.play || 0) + ((p - clockP(S.st.play || 0) + 1) % 1) * 600; }, save: () => save(), toast: (...a) => toast(...a), rebuild: () => { if (CITY.ok) cityBuild(); }, schattenNeu: () => { SH.dirty = true; }, lichtNeu: () => { if (CITY.st) lichtKarte(); },
+    uhr: () => clockP(S.st.play || 0), stelle: (p) => { S.st.play = (S.st.play || 0) + ((p - clockP(S.st.play || 0) + 1) % 1) * 600; }, save: () => save(), toast: (...a) => toast(...a), rebuild: () => { if (CITY.ok) cityBuild(); }, neujahr: () => klatsch.merke('neujahr'), schattenNeu: () => { SH.dirty = true; }, lichtNeu: () => { if (CITY.st) lichtKarte(); },
     titel: (t, sub) => { const el = h('div.eb-kap', null, h('h2', { text: t }), h('p', { text: sub })); root.append(el); setTimeout(() => el.classList.add('out'), 4600); setTimeout(() => el.remove(), 5300); },
     ansehen: () => storyNotify('Silvester in der Stadt', 'Schau dir das Feuerwerk an.', 'joel', () => { closeOv(); lookEnd(); CT.t = CT.home.slice(); CT.pitch = -0.02; CT.dist = Math.min(DMAX, W * 1.15); CT.vy = 0; }) });
   const raeumen = createRaeumen({ CITY, R, S, MOBILE, betrieb, winter, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), seen: (...a) => seen(...a), eye: () => cam.eye, part, spaet: () => tag.spaet() });
@@ -3894,6 +3906,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       RM('shop', ['laterne', 'wish', 'flocken', 'jingle']); RM('b_cafe', ['flocken', 'stille', 'laterne', 'tanne']); RM('b_post', ['tanne', 'joy', 'wish']);
       const M = CITY.markt.filter((q, i, a) => a.findIndex((e) => e[2] === q[2]) === i); M.forEach((q, i) => O.push({ n: 'markt' + i, x: q[0], y, z: q[1], art: 1, laut: 1.05, liste: i % 2 ? ['joy', 'deck', 'laterne', 'tanne'] : ['jingle', 'deck', 'stille', 'wish', 'joy'], zu: () => tag.spaet() > 1 })); const m = raeumen.musiker; if (m) O.push({ n: 'musikant', x: m.x, y, z: m.z, art: 2, laut: 1.1, liste: ['tanne', 'laterne', 'stille', 'deck', 'flocken'], zu: () => !m.spielt });
       (CITY.brunnen || []).slice(0, 2).forEach((q, i) => O.push({ n: 'silvester' + i, x: q[0], y, z: q[1], art: 3, modus: 'silv', laut: 1, liste: ['neujahr'] })); return O; } });
+  const demo = createDemo({ CITY, R, S, MOBILE, betrieb, life, klatsch, ringLen, ringPos, ringS, say: (...a) => life.say(...a), eye: () => cam.eye, uhr: () => clockP(S.st.play || 0), spaet: () => tag.spaet(), wetter: () => Math.max(0, winter.fall * 1.5 - 0.55), gesperrt: () => CITY.net.alarm || sturz.jagd || winter.aktiv || VIS.cur || (S.kamp && S.sturz.dikt > 1), ton: (f, d, v, w) => sTone(f, d, 'triangle', v, w, f * 0.6) });
+  const BOMBTXT = { std: ['den Knall', 'dem Knall'], mega: ['die Megabombe', 'der Megabombe'], bh: ['das schwarze Loch', 'dem schwarzen Loch'], quake: ['das Erdbeben', 'dem Erdbeben'], napalm: ['das Feuer', 'dem Feuer'], drill: ['den Bohrer', 'dem Bohrer'], laser: ['den Laser', 'dem Laser'] };
+  let lageT = 0, lageA = null, lageV = 0;
+  function lageSim(dt) {   // Ereignisse erkennen: Stau, Polizeikontrolle, Bauarbeiten; daraus wächst auch der Unmut
+    if ((lageT += dt) < 3) return; const d = lageT; lageT = 0; const st = CITY.cars.filter((c) => !c.hid && !c.geparkt && c.v < 0.25); let voll = null; for (const c of st) if (st.filter((q) => Math.hypot(q.x - c.x, q.z - c.z) < 16).length >= 4) voll = c;
+    lageV = voll ? lageV + 1 : 0; if (lageV > 2) { klatsch.merke('stau', { x: voll.x, z: voll.z }); demo.mehr('verkehr', d / 160); } if (lageA !== null && alltag.stat.gestoppt > lageA) klatsch.merke('raser'); lageA = alltag.stat.gestoppt; if (CITY.poi.site.length && DS.lamp < 0.2) demo.mehr('bau', d / 1500); if (S.sturz.dikt) demo.mehr('papier', d / 1100); if (abbau() > 0.35) demo.mehr('natur', d / 1400);
+  }
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
   const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [0.94, 0.88, 0.72] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
@@ -3903,7 +3922,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
     if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start(); winter.start(); raeumen.start();
+    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start(); winter.start(); raeumen.start(); klatsch.vergiss('demoplan');
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
@@ -3912,7 +3931,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); winter.sim(dt); raeumen.sim(dt); musik.takt(dt); alltag.trennen(dt); life.redeSim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); winter.sim(dt); raeumen.sim(dt); musik.takt(dt); demo.sim(dt); lageSim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3926,7 +3945,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     }
     CITY.walk = CITY.walk.filter((w) => !w.done); alltag.bewegung(dt);
   }
-  function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) { life.alarm(cx, cz, r, src); tiere.schreck(cx, cz, r); } }
+  function cityAlarm(cx, cz, r, src) { if (CITY.ok && CITY.st) { if (r > 6 || BOMBTXT[src] && src !== 'std') { const b = BOMBTXT[src] || BOMBTXT.std; klatsch.merke('knall', { b: b[0], m: b[1], x: cx, z: cz }); } demo.mehr('laerm', r / 420 * (DS.lamp > 0.5 ? 2 : 1)); life.alarm(cx, cz, r, src); tiere.schreck(cx, cz, r); } }
   // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
   function storyPath(fromCorner, who) {
     const L = ringLen(12.5), dz = CITY.door, path = [], sd = ringS(12.5, dz[0], dz[1]), of = CITY.off && CITY.off[who];
@@ -4065,7 +4084,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'droht') { a2 = -2.0 + S1(t * 9) * 0.16; a1 = 0.25; lean = 0.2; tilt = 0.15; }
     else if (po === 'kauert') { l1 = -1.75; l2 = -1.55; a1 = -2.5 + S1(t * 17) * 0.05; a2 = -2.6 - S1(t * 19) * 0.05; lean = 0.62; tilt = 0.35; }
     // 5.2: Knie und Ellbogen. Beim Gehen beugt sich das Bein, das nach vorn schwingt; im Sitzen hängen die Unterschenkel bei allen gleich nach unten.
-    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.schieb || p.akk || p.rechen || p.schaufel || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.schieb || p.akk || p.plakat || p.rechen || p.schaufel || p.carry || p.waffe || p.imbiss || k.box || k.bag);
     if (geht && lauf) { const v = lauf * 0.2; l1 -= v; l2 -= v; if (!vollA && a1 === -sw) { a1 = -sw * (1 + lauf * 0.5) - lauf * 0.15; a2 = sw * (1 + lauf * 0.5) - lauf * 0.15; } }
     if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (vv > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (0.03 + lauf * 0.13); tilt -= amp * 0.02 * S1(p.ph * 2); } }
     let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l2 < -0.5 ? -l2 : 0;
@@ -4083,7 +4102,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (p.imbiss) g1 = [-0.14, 1.14, 0.34];
     if (hold === 'p_handy') { if (po === 'film') { g1 = [-0.16, 1.6, 0.4]; g2 = [0.16, 1.6, 0.4]; } else if (sb === 'tel') g2 = [0.42, 1.72, 0.07]; else if (sb === 'tel2') g2 = [0.12, 1.24, 0.36]; }
     else if (hold === 'p_zeitung') { g1 = [-0.4, 1.2, 0.36]; g2 = [0.4, 1.2, 0.36]; }
-    if (p.schild) g1 = [-0.24, 1.08, 0.42];
+    if (p.schild) g1 = [-0.24, 1.08, 0.42]; if (p.plakat) g2 = p.plakatRunter ? [0.4, 1.0, 0.25] : [0.3, 1.34 + (vv > 0.2 ? 0.03 * S1(ph) : 0.02 * S1(t * 2.2 + p.lat * 9)), 0.36];
     if ((p.carry || k.box) && !po) { const b = p.carry && p.carry.startsWith('p_tablett') ? 0.33 : 0.29; g1 = [-b, 1.13, 0.34]; g2 = [b, 1.13, 0.34]; }
     if (p.megafon && po === 'mega') g2 = [0.03, 1.55, 0.47];
     if (p.fern && po !== 'liegt') { g1 = [-0.2, 1.8, 0.42]; g2 = [0.2, 1.8, 0.42]; }
@@ -4142,6 +4161,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (p.waffe && !(k.megafon && po === 'mega')) {   // Stempel-Blaster: quer vor der Brust, angelegt, präsentiert oder auf dem Rücken
       const wf = p.waffe === 'w_ruecken' ? 'w_stempel' : p.waffe, w2 = waffeM ? waffeM : m4.mul(m4.mul(m4.tr(0.12, 1.12, -0.5), m4.rz(0.62)), m4.rx(-1.5708)); cityPart(wf, m4.mul(top, w2)); if (!FLAT && (p.rueck || 0) > 0.45 && po === 'anlegen') cityPart('w_blitz', m4.mul(top, m4.mul(w2, m4.mul(m4.tr(0, 0.06, 0.98), m4.rz(t * 20)))));
     }
+    if (p.plakat) cityPart(p.plakat, m4.mul(auf(2, p.plakatRunter ? 1.3 : 0.05 * S1(t * 1.9 + p.lat * 7)), m4.tr(0, 0.05, 0)));
     if (p.akk && ding) cityPart('x_akkordeon', m4.mul(top, ding));
     if (p.schaufel) cityPart(p.schaufel === true ? 'p_schaufel' : p.schaufel, m4.mul(top, ding)); if (p.rechen && !p.schaufel) cityPart('p_rechen', m4.mul(top, ding));
     if (p.imbiss) cityPart(p.rest < 0.35 ? 'p_pommes2' : 'p_pommes', m4.mul(auf(1, 0.12), m4.tr(-0.03, 0.7, 0)));   // Tüte in der linken Hand, wird leerer
@@ -4344,7 +4364,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   if (!S.help) showHelp(true);
   dev.zeichen();
   // Test-Zugriff
-  window.__eb = { raeumen, musik, au, baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, PWS, pwCost, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, winter, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { klatsch, demo, raeumen, musik, au, baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, PWS, pwCost, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, winter, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {

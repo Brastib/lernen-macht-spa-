@@ -163,7 +163,7 @@ export function createWinter(X) {
     for (let i = E.rak.length - 1; i >= 0; i--) { const r = E.rak[i]; r.t += dt; const k = Math.min(1, r.t / r.dur); r.y = r.y0 + (r.h - r.y0) * (1 - (1 - k) * (1 - k)); r.x += r.dx * dt; r.z += r.dz * dt; if (k >= 1) { E.rak.splice(i, 1); platzt(r); } }
     for (let i = E.fl.length - 1; i >= 0; i--) { E.fl[i].t += dt; if (E.fl[i].t > E.fl[i].dur) E.fl.splice(i, 1); }
     fwP.fill(0); fwC.fill(0); E.fl.map((f) => [Math.pow(1 - f.t / f.dur, 2) * Math.min(1, f.t * 12), f]).sort((a, b) => b[0] - a[0]).slice(0, 3).forEach(([h, f], i) => { fwP.set([f.x, f.y, f.z, 1], i * 4); fwC.set(f.c.map((v) => v * h * 1.5), i * 3); });
-    if (E.t > DAUER + 30) { E = null; fwP.fill(0); fwC.fill(0); }
+    if (E.t > DAUER + 30) { X.neujahr(); E = null; fwP.fill(0); fwC.fill(0); }
   }
   function sim(dt) {
     if (X.isle() || !CITY.ok || !CITY.st) return;
@@ -189,7 +189,7 @@ export function createWinter(X) {
     if (!gebaut || S.winter.dk < 0.5 || !CITY.idx.x_geweih) return; CITY.cars.forEach((c, i) => { if (c.hid || !c.KM || !/sedan|hatch|kombi|suv/.test(c.k) || i % 3 || !X.seen(c.x, CITY.G + 1, c.z, 4)) return; const b = CITY.idx[c.k].b; if (i % 6 === 0) { D.cityPart('x_geweih', D.m4.mul(c.KM, D.m4.tr(0, b[4] - 0.12, 0.1))); D.cityPart('x_nase', D.m4.mul(c.KM, D.m4.tr(0, 0.62, b[5] - 0.02))); } else D.cityPart('x_baum_auto', D.m4.mul(c.KM, D.m4.mul(D.m4.tr(0, b[4] + 0.42, 0.7), D.m4.rx(-Math.PI / 2)))); });
   }
   if (saison() && S.winter.m < 0.35) S.winter.m = 0.35;   // im Winter liegt beim Start schon etwas Schnee
-  return { stufe, stand, raeum: (x, z, r) => stempel(x, z, r, 255), deko2: () => S.winter.dk, saison, modelle, bau, dachschnee, uniforms, auto, flocken, sim, licht, draw, deko, menge, start: () => { imEvent = []; if (E) { E.rak = []; E.fl = []; if (E.leute) gruppen(); } },
+  return { erzwungen: () => zwang.deko === true, wartet: () => scharf, stufe, stand, raeum: (x, z, r) => stempel(x, z, r, 255), deko2: () => S.winter.dk, saison, modelle, bau, dachschnee, uniforms, auto, flocken, sim, licht, draw, deko, menge, start: () => { imEvent = []; if (E) { E.rak = []; E.fl = []; if (E.leute) gruppen(); } },
     schalteSchnee: () => { zwang.schnee = !(fall > 0.05); X.toast(zwang.schnee ? 'Es schneit.' : 'Schneefall aus.', 'moon'); }, setze: (v) => { S.winter.m = v; if (!v) { zwang.schnee = false; spur.fill(0); } }, schalteWeihnacht: () => { zwang.deko = !deko(); X.toast(zwang.deko ? 'Der Trupp hängt die Weihnachtsdeko auf (45 Sekunden).' : 'Die Weihnachtsdeko wird abgebaut (45 Sekunden).', 'gem'); },
     silvester: (warten) => { if (E) return; if (warten) { scharf = true; X.stelle(MITTERNACHT - 0.035); } else { start(heute().j + 1); E.probe = true; } }, zurueck: () => { zwang = { deko: null, schnee: null }; scharf = false; E = null; fwP.fill(0); fwC.fill(0); S.winter = Object.assign({ m: 0, silv: 0, dk: nachKalender() }, S.winter || {}); lichtAlt = -1; }, get aktiv() { return !!E; }, get E() { return E; }, get fall() { return fall; }, get leute() { return imEvent; } };
 }
