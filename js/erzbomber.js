@@ -28,6 +28,7 @@ import { ZIELE, MGRP } from './erzziele.js';
 import { createDev, DEV } from './erzdev.js';
 import { createWinter, GLSL_WINTER } from './erzwinter.js';
 import { createRaeumen } from './erzraeumen.js';
+import { createSpieler } from './erzspieler.js';
 import { createGeschenk } from './erzgeschenk.js';
 import { createMusik } from './erzmusik.js';
 import { createKlatsch } from './erzklatsch.js';
@@ -190,6 +191,12 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'spieler-700', ver: '7.0', title: 'DU SELBST IN ERZSTADT', sub: 'Laufen, Autofahren und Busfahren', hero: { ic: 'cam', tag: 'Neu', d: 'Im Menü oben rechts gibt es „Selbst durch die Stadt laufen“. Deine Figur läuft, sprintet und springt. Mit V wechselst du zwischen Ich-Sicht und Kamera von hinten.' },
+    items: [
+      { ic: 'ok', n: 'Läden zum Hineingehen', d: 'Erzhandel, Post, Café, Burger-Laden, Döner-Laden, Apotheke und ein Wohnhaus sind offen. Die Türen gehen von allein auf.' },
+      { ic: 'pick', n: 'Autos fahren', d: 'Steig in geparkte Autos ein oder hol dir mit T ein eigenes, zum Beispiel den Sportwagen. An der Ampel kannst du bei anderen mitfahren.' },
+      { ic: 'layers', n: 'Bus fahren', d: 'Steig durch die offene Tür ein, lauf während der Fahrt herum oder setz dich hin. An der nächsten Haltestelle geht es wieder hinaus.' },
+      { ic: 'wrench', n: 'Eigene Tasten', d: 'Esc öffnet das Menü. Dort kannst du jede Taste ändern. Am Handy gibt es links einen Stick und rechts Knöpfe.' }], foot: 'Finanzamt, Bauamt und Klinik von innen, U-Bahn, Hubschrauber und Kran sind noch nicht dabei. Sie kommen als Nächstes.' },
   { id: 'schnee-621', ver: '6.21', title: 'SCHNEE UND SCHATTEN', sub: 'Viele Fehler behoben, Schneemänner und glatte Wege', hero: { ic: 'gem', tag: 'Neu', d: 'Kinder rollen Schneekugeln, stapeln sie und setzen dem Schneemann den Hut auf. Auf glatten Wegen kann jemand ausrutschen. Wo Salz liegt, passiert das fast nie.' },
     items: [
       { ic: 'ok', n: 'Echte Schatten', d: 'Leute, Tiere und Autos werfen jetzt Schatten, die sich richtig über Bordsteine, Stufen und Mauern legen. Die schwarzen Platten unter den Autos sind weg.' },
@@ -1538,11 +1545,11 @@ precision mediump float; void main(){}`);
     gl.bindFramebuffer(gl.FRAMEBUFFER, SD.fb); gl.viewport(0, 0, SD.size, SD.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.useProgram(PSm.p); gl.uniform1f(PSm.u.uDk, 9);
     if (stadt) {
       gl.bindVertexArray(CITY.vao); FLAT = true;
-      for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+      for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd, ...CITY.eigen]) if (!c.hid && near(c)) cityPart(c.k, c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
       for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
       for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
       for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && !p.unt && near(p)) drawPerson(p, p);
-      raeumen.schatten(cityPart, m4, near); tiere.draw({ cityPart, m4, box: () => {} }, true); FLAT = false; }
+      spieler.zeichne(true); raeumen.schatten(cityPart, m4, near); tiere.draw({ cityPart, m4, box: () => {} }, true); FLAT = false; }
     if (geschenk.P.length || R.bombs.length) { const q0 = R.meshQ; R.meshQ = []; geschenk.draw(); for (const b of R.bombs) drawBomb(b, true); gl.bindVertexArray(BMESH.vao); for (const q of R.meshQ) if (!q.xr) { gl.uniformMatrix4fv(PSm.u.uL, false, m4.mul(SD.L, q.M)); gl.drawArrays(gl.TRIANGLES, BMESH.idx[q.k].o, BMESH.idx[q.k].n); } R.meshQ = q0; }
     gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -1755,6 +1762,7 @@ precision mediump float; void main(){}`);
     const t = [o.x, CITY.G + 1.35 + (o.plat ? o.gy : 0), o.z]; let b = CT.yaw, m = -1e9; for (let i = 0; i < 16; i++) { const y = CT.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3927, q = freiBis(t, y, CT.pitch, CT.dist) - Math.abs(Math.ceil(i / 2)) * 0.35; if (q > m + 0.01) { m = q; b = y; } } CT.yaw = b;
   }
   function camUpdate() {
+    if (R.ich) { spieler.kamera(cam, R.dt || 0.016); cam.vp = mul(persp(cam.fov, cw / chh, 0.08, 600), lookAt(cam.eye, cam.tg, [0, 1, 0])); return; }
     let cp = Math.cos(cam.pitch);
     const sh = Math.min(1, R.shake) * 0.55, sx = Math.sin(R.time * 53) * sh, sy = Math.sin(R.time * 41 + 1) * sh * 0.6, sz = Math.sin(R.time * 47 + 2) * sh;
     // 3.9: Wer die Kamera flach zieht, schaut in den Himmel. Dafür rückt sie über die Straße heran, statt in den Häusern zu stecken
@@ -3049,13 +3057,13 @@ precision mediump float; void main(){}`);
       const old = root.querySelector('.eb-mmenu'); if (old) { old.remove(); return; }
       const item = (icon, t, fn) => h('button.eb-mi', { on: { click: () => { m.remove(); fn(); } } }, ic(icon), h('span', { text: t }));
       const m = h('div.eb-mmenu.eb-g', null,
-        item('cam', 'Kamera zurücksetzen', () => camReset()), item('bahn', 'U-Bahn ansehen', () => karte.auf('netz')),
+        R.ich ? item('cam', 'Zurück zur Mine', () => spieler.aus()) : item('ok', 'Selbst durch die Stadt laufen', () => spieler.start()), R.ich ? null : item('cam', 'Kamera zurücksetzen', () => camReset()), item('bahn', 'U-Bahn ansehen', () => { spieler.aus(); karte.auf('netz'); }),
         item(S.mute ? 'mute' : 'snd', S.mute ? 'Ton an' : 'Ton aus', () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; save(); }),
         item('news', S.musikAus ? 'Musik in der Stadt an' : 'Musik in der Stadt aus', () => { S.musikAus = !S.musikAus; save(); toast(S.musikAus ? 'Musik in der Stadt ist aus.' : 'Musik in der Stadt ist an.', 'snd'); }),
         document.fullscreenEnabled ? item('plus', document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild', () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); }) : null,
         item('news', 'Neuigkeiten: ' + UPDATES[0].title, () => showUpdate()),
         item('box', 'Story', () => openShop('kamp')), item('crown', 'Prestige', () => openShop('pre')), item('trophy', 'Meilensteine', () => openShop('ach')),
-        item('gem', 'Joel-Modus', joel),
+        item('gem', 'Joel-Modus', () => { spieler.aus(); joel(); }),
         item('help', 'Hilfe & Einstellungen', () => showHelp()));
       root.append(m);
     } } }, ic('menu'));
@@ -3142,6 +3150,7 @@ precision mediump float; void main(){}`);
   const ptr = new Map(); let gest = null, tapStart = null;
   const lp = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.addEventListener('pointerdown', (e) => {
+    if (R.ich) { const mm = root.querySelector('.eb-mmenu'); if (mm) mm.remove(); spieler.zeiger(e, 'down'); return; }
     const mm = root.querySelector('.eb-mmenu'); if (mm) mm.remove();
     au(); cv.setPointerCapture(e.pointerId);
     const p = lp(e); ptr.set(e.pointerId, p);
@@ -3150,6 +3159,7 @@ precision mediump float; void main(){}`);
     CT.vy = 0;
   });
   cv.addEventListener('pointermove', (e) => {
+    if (R.ich) { spieler.zeiger(e, 'move'); return; }
     const p = lp(e);
     if (!ptr.has(e.pointerId)) { if (e.pointerType === 'mouse') R.hover = pick(p[0], p[1]); return; }
     const old = ptr.get(e.pointerId); ptr.set(e.pointerId, p);
@@ -3169,6 +3179,7 @@ precision mediump float; void main(){}`);
     }
   });
   const up = (e) => {
+    if (R.ich) { spieler.zeiger(e, 'up'); return; }
     if (!ptr.has(e.pointerId)) return;
     ptr.delete(e.pointerId);
     if (tapStart && !tapStart.moved && ptr.size === 0 && performance.now() - tapStart.t < 600 && tapStart.btn !== 2) {
@@ -3180,7 +3191,7 @@ precision mediump float; void main(){}`);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); CT.dist = Math.max(R.look || R.fol || R.unten ? 4 : DMIN, Math.min(R.unten ? 420 : R.look || R.fol ? 16 : DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); if (R.ich) { spieler.rad(e); return; } CT.dist = Math.max(R.look || R.fol || R.unten ? 4 : DMIN, Math.min(R.unten ? 420 : R.look || R.fol ? 16 : DMAX, CT.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
   // Hineinschauen (4.0): Tippen auf ein Haus mit Innenraum fährt die Kamera vor die Scheibe; Dach und Wände bleiben
   function roomHit(px, py) {
     if (!CITY.ok || !CITY.st) return null; const [o, d] = rayAt(px, py); let best = null, bt = 1e9;
@@ -3213,8 +3224,10 @@ precision mediump float; void main(){}`);
   }
   const onKey = (e) => {
     if (DEV && e.ctrlKey && e.shiftKey && (e.key || '').toUpperCase() === 'D') { e.preventDefault(); dev.toggle(); return; }
+    if (R.ich && spieler.key(e, true)) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = (e.key || '').toUpperCase();
+    if (k === 'ESCAPE') { closeOv(); return; }
     if (k === 'F') drillRushStart();
     else if (k === 'B') openShop('bombs');
     else if (k === 'V') sell(false);
@@ -3225,7 +3238,7 @@ precision mediump float; void main(){}`);
     else if (e.key === '-') CT.dist = Math.min(DMAX, CT.dist * 1.25);
     else if (k === 'S') { if (ov) closeOv(); else openShop('bombs'); }
   };
-  document.addEventListener('keydown', onKey);
+  const onKeyUp = (e) => { if (R.ich) spieler.key(e, false); }; document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp);
 
   // ---------- Schleife ----------
   let raf = 0, last = performance.now(), alive = true;
@@ -3328,7 +3341,7 @@ precision mediump float; void main(){}`);
     // Instanzen
     for (const b of R.bombs) drawBomb(b);
     mechDraw(); geschenk.draw(); kamp.draw(box, R.time);
-    if (CITY.ok && CITY.st) for (const c of [...CITY.cars, ...CITY.jagd]) {   // Bremslichter und Blaulicht
+    if (CITY.ok && CITY.st) for (const c of [...CITY.cars, ...CITY.jagd, ...CITY.eigen]) {   // Bremslichter und Blaulicht
       if (c.hid || c.leer) continue;
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, y, z, w, r, g, b) => box(c.x + x * k + z * s, CITY.G + y, c.z - x * s + z * k, w, w * 0.8, w, r, g, b, 1);
       const l = CITY.idx[c.k].b[2]; 
@@ -3392,7 +3405,7 @@ precision mediump float; void main(){}`);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
     meshQDraw(fc, fogR);
-    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR); winter.flocken(cam);
+    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR); if (!R.ich || !spieler.innen()) winter.flocken(cam);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -3458,7 +3471,7 @@ precision highp float; in vec2 vT; in vec3 vW; uniform sampler2D uT; uniform vec
 void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(texture(uT,vT).rgb*1.08,uFog,f*f*.6),1.); }`;
   const VAO0W = gl.createVertexArray();
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
-  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], sucher: [], plakate: [] };
+  const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], eigen: [], teile: [], sucher: [], plakate: [] };
   let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
   const m4 = {
     id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
@@ -3569,7 +3582,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
       const fein = /^(nr|x)_/.test(k); if (!fein) { x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; }   // alles sitzt im Würfelraster, nur Hausnummern nicht
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
-      const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); if (!fein) CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
+      const ft = footOf(k, x, y, z, yaw, sx, sy, sz); CITY.teile.push({ k, x, y, z, yaw, sx, sy, sz, f: ft }); const winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); if (!fein) CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
       const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
       if (k === 'lamp' || k === 'lamp2') { const o = k === 'lamp' ? 1.2 : 0, lx = x + Math.sin(yaw) * o, lz = z + Math.cos(yaw) * o, q = Math.sin(x * 12.99 + z * 78.23) * 43758.5, on = k === 'lamp2' || q - Math.floor(q) > 0.17; lampA = on ? 251 : 255;
         if (on) { CITY.lampH.push([lx, y + (k === 'lamp' ? 5.62 : 3.25), lz]); CITY.spots.push(k === 'lamp' ? { x: lx, z: lz, r: 9.5, i: 0.62, c: [1, 0.76, 0.46] } : { x, z, r: 6, i: 0.55, c: [1, 0.72, 0.4] }); } }
@@ -3600,7 +3613,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       F([[x0, y, z0], [x1, y, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -127]); F([[x0, y, z1], [x1, y, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 127]);
       F([[x0, y, z0], [x0, y, z1], [x0, y1, z1], [x0, y1, z0]], [-127, 0, 0]); F([[x1, y, z0], [x1, y, z1], [x1, y1, z1], [x1, y1, z0]], [127, 0, 0]);
       F([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -127, 0]); }
-      out.push([a, { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y, y1 }]); nv += N;
+      const bx = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0: y, y1 }; out.push([a, bx]); CITY.teile.push({ f: bx }); nv += N;
     };
     const haustuer = (k, x, z, yaw) => {   // 5.2: jedes Haus hat eine eigene Nummer und eine Tür, die aufgeht
       if (!/^f_h/.test(k)) return; x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; const I = CITY.idx[k], c = Math.cos(yaw), s = Math.sin(yaw), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], n = String(++CITY.nr), lx = I.d + I.tw / 2 + 0.78, [px, pz] = at(lx, 0.02); place('nr_platte', px, gy + 1.75, pz, yaw);
@@ -3610,7 +3623,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const ring = (o0, o1, y, col, h) => { quad(-o1, y, -o1, W + o1, -o0, col, h); quad(-o1, y, D + o0, W + o1, D + o1, col, h); quad(-o1, y, -o0, -o0, D + o0, col, h); quad(W + o0, y, -o0, W + o1, D + o0, col, h); };
     const gy = G, ASPH = [58, 61, 67], WALK = [196, 192, 184], CURB = [168, 165, 158], GRASS = [116, 188, 76], LINE = [236, 236, 228], OUT = [104, 170, 68];
     ring(0.45, 300, gy - 0.6, OUT, 0.5);      // Umland (nur außerhalb des Grundstücks, sonst schaut die Platte durch tiefe Mulden)
-    CITY.parked = []; CITY.chim = []; CITY.rotors = []; CITY.foot = []; CITY.bau = []; CITY.yard = []; CITY.off = {}; CITY.poi = { home: [], work: [], food: [], bench: [], site: [], shop: null }; const doorsU = [[], [], [], []], dOf = (k) => (CITY.idx[k] && CITY.idx[k].d) || 0; CITY.W = W; CITY.D = D;
+    CITY.parked = []; CITY.chim = []; CITY.rotors = []; CITY.foot = []; CITY.teile = []; CITY.bau = []; CITY.yard = []; CITY.off = {}; CITY.poi = { home: [], work: [], food: [], bench: [], site: [], shop: null }; const doorsU = [[], [], [], []], dOf = (k) => (CITY.idx[k] && CITY.idx[k].d) || 0; CITY.W = W; CITY.D = D;
     // 3.2: Boden aus einem Raster – jede Zelle hat genau eine Art (surf), nichts liegt doppelt
     {
       const cuts = (N) => { const o = [0, RD.wi, RD.ri, RD.sw, RD.front, RD.o0, RD.o1, RD.o2, RD.o3, RD.end]; return [...o.map((v) => -v), ...o.map((v) => N + v)].sort((a, b) => a - b); };
@@ -3917,7 +3930,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   const baustelle = createBaustelle({ V: () => verhalten, CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a) });
   const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, ton: (...a) => sTone(...a) });
   const tiere = createTiere({ V: () => verhalten, CITY, R, MOBILE, betrieb, life, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, sicht: (d) => sicht(d), heli: () => basis.heli });
-  const alltag = createAlltag({ V: () => verhalten, schnee: () => winter.menge(), CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
+  const alltag = createAlltag({ stufe: () => winter.stufe(), V: () => verhalten, schnee: () => winter.menge(), CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
   function knall(v, d) {   // Feuerwerk: dumpfer Schlag, je nach Entfernung leiser und später
     if (!AC || S.mute) return; const t = AC.currentTime + d, src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = nbuf; lp.type = 'lowpass'; lp.frequency.setValueAtTime(500 + 2200 * v, t); lp.frequency.exponentialRampToValueAtTime(110, t + 0.7); env(g, t, 0.004, 0.34 * v, 0.75); src.connect(lp); lp.connect(g); g.connect(master); src.start(t); src.stop(t + 1); sTone(95, 0.4, 'sine', 0.22 * v, d, 36);
@@ -3964,7 +3977,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); winter.sim(dt); raeumen.sim(dt); bahn.sim(dt); musik.takt(dt); demo.sim(dt); lageSim(dt); alltag.trennen(dt); life.redeSim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); winter.sim(dt); raeumen.sim(dt); bahn.sim(dt); musik.takt(dt); demo.sim(dt); lageSim(dt); spieler.sim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3978,6 +3991,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     }
     CITY.walk = CITY.walk.filter((w) => !w.done); alltag.bewegung(dt);
   }
+  // ---------- Selbst durch die Stadt laufen (js/erzspieler.js) ----------
+  let motorN = null; const motor = (v, gas = 0) => { if (!AC) return; if (!v || S.mute) { if (motorN) { motorN.g.gain.setTargetAtTime(0, AC.currentTime, 0.08); const q = motorN; motorN = null; setTimeout(() => { q.o.stop(); q.o2.stop(); }, 500); } return; }
+    if (!motorN) { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); motorN = { o, o2, f, g }; } const t = AC.currentTime, n = (v * 3.4) % 1 * 0.35 + v; motorN.o.frequency.setTargetAtTime(38 + n * 62, t, 0.07); motorN.o2.frequency.setTargetAtTime(19 + n * 31, t, 0.07); motorN.f.frequency.setTargetAtTime(180 + v * 420 + gas * 260, t, 0.08); motorN.g.gain.setTargetAtTime(0.035 + gas * 0.03, t, 0.1); };
+  const schrittTon = (v, schnee) => { if (!AC || S.mute || !nbuf) return; const t = AC.currentTime, q = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); q.buffer = nbuf; f.type = 'bandpass'; f.frequency.value = (schnee ? 2100 : 520) * (0.85 + Math.random() * 0.3); f.Q.value = schnee ? 0.8 : 1.4; env(g, t, 0.008, (schnee ? 0.07 : 0.05) * Math.min(1.5, 0.6 + v * 0.18), schnee ? 0.13 : 0.06); q.connect(f); f.connect(g); g.connect(master); q.start(t, Math.random()); q.stop(t + 0.25); };
+  const spieler = createSpieler({ CITY, R, S, h, root, cv, cam, au, save, isle: () => ISLE, touch: () => MOBILE || TAB || 'ontouchstart' in window, modell: (k) => { const a = CITY.idx[k]; return a ? CITY.raw.subarray(a.o * 16, (a.o + a.n) * 16) : null; }, solid, welt: () => ({ W, D }), welt2: (r, a, b) => betrieb.world(r, a, b), raum: (k) => ROOMK[k], lokal: (r, x, z) => { const s = Math.sin(r.yaw), k = Math.cos(r.yaw), a = x - r.x, b = z - r.z; return [a * k - b * s, a * s + b * k]; },
+    toast: (...a) => toast(...a), ton: sTone, motor, schrittTon, schnee: () => winter.menge(), salz: (x, z) => winter.am(x, z) >= 244, abdruck: (x, z) => winter.abdruck(x, z, 0.09), leute: () => betrieb.acts, schreck: (p, c) => life.react(p, 'run', 1.1, { x: c.x, z: c.z }), figur: (p) => drawPerson(p, p), offen: () => !!ov || !!root.querySelector('.eb-story, .eb-mmenu'), shop: () => openShop('bombs'), shopNah: (p) => { const r = CITY.rooms.shop; if (!r) return false; const q = betrieb.world(r, 0.4, -4.4); return Math.hypot(q[0] - p.x, q[1] - p.z) < 2.6; },
+    start: () => { const r = CITY.rooms.shop, q = r ? betrieb.world(r, r.dx, 2.6) : [W / 2, D + 12.5]; return q; }, blick: () => { const r = CITY.rooms.shop; if (!r) return Math.PI; const a = betrieb.world(r, 0, 0), b = betrieb.world(r, 10, 1.5); return Math.atan2(b[0] - a[0], b[1] - a[1]); }, zurueck: () => { CT.pitch = cam.pitch = 0.82; cam.dist = CT.dist = 80; CT.yaw = cam.yaw = 0.8; camReset(); },
+    aussehen: () => ( { body: 'p_torso_slim', hair: 'x_haar_kurz', hat: 'x_bommel_a', acc: ['x_schal_a', 'p_backpack'], bag: false, h: 0.98, w: 1, tint: [[0.16, 0.38, 0.62], [0.2, 0.22, 0.3], [0.96, 0.82, 0.7], [0.36, 0.22, 0.12]] }) });
   function cityAlarm(cx, cz, r, src) { if (r > 3) letzterKnall = { t: R.time, x: cx, z: cz }; if (CITY.ok && CITY.st) { if (r > 6 || BOMBTXT[src] && src !== 'std') { const b = BOMBTXT[src] || BOMBTXT.std; klatsch.merke('knall', { b: b[0], m: b[1], x: cx, z: cz }); } demo.mehr('laerm', r / 420 * (DS.lamp > 0.5 ? 2 : 1)); life.alarm(cx, cz, r, src); tiere.schreck(cx, cz, r); } }
   // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
   function storyPath(fromCorner, who) {
@@ -4075,6 +4096,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'rutscht') { const u = Math.sin(Math.min(1, t / 1.2) * Math.PI); a1 = -1.9 * u + S1(t * 19) * 0.5 * u; a2 = -1.9 * u - S1(t * 19) * 0.5 * u; l1 = -0.55 * u; l2 = 0.4 * u; lean = -0.3 * u + S1(t * 13) * 0.1 * u; dy = -0.05 * u; }   // rudert mit den Armen und fängt sich
     else if (po === 'faellt') { const u = Math.min(1, t / 0.4), h = t < 2.1 ? 0 : Math.min(1, (t - 2.1) / 0.9), f = u * u * (1 - h * h * (3 - 2 * h)); dy = -0.66 * f; l1 = -1.45 * f; l2 = -1.3 * f; lean = -0.32 * f + (h > 0 && h < 1 ? 0.5 * Math.sin(h * Math.PI) : 0); a1 = t < 0.5 ? -2.4 * u : 0.55 * f; a2 = t < 0.5 ? -2.1 * u : 0.6 * f; tilt = t > 0.6 && t < 1.9 ? 0.3 * S1(t * 3) : 0; if (h >= 1) { a2 = -0.35 + S1(t * 11) * 0.3; a1 = 0.1; tilt = 0.3; } }   // landet auf dem Hosenboden, steht auf, klopft sich ab
     else if (po === 'bauch') { a1 = a2 = t < 1.7 ? -2.5 : -0.5; tilt = t < 1.7 ? -0.5 : 0.2; if (t > 2.7) { a2 = -0.35 + S1(t * 11) * 0.3; a1 = -0.3 - S1(t * 11) * 0.3; } }
+    else if (po === 'luft') { l1 = -0.75; l2 = 0.35; a1 = -0.9; a2 = -0.5; lean = 0.08; }
     else if (po === 'rollt') { a1 = a2 = -1.25; lean = 0.55; tilt = -0.2; }
     else if (po === 'liegestuetz') { const u = 0.5 + 0.5 * S1(t * 3.6); dy = 0.1 + u * 0.2; a1 = a2 = -1.42 - (1 - u) * 0.25; tilt = -0.55; }
     else if (po === 'kniebeuge') { const u = 0.5 - 0.5 * Math.cos(t * 3.2); l1 = l2 = -1.35 * u; a1 = a2 = -0.3 - 1.25 * u; lean = 0.42 * u; tilt = -0.2 * u; }
@@ -4258,7 +4280,7 @@ uniform mat4 uVP; uniform vec4 uP; uniform vec2 uH; out vec2 vQ; void main(){ ve
 precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec2 d=abs(vQ)-uH+.35; float l=length(max(d,0.))+min(max(d.x,d.y),0.); o=vec4(0.,0.,.02,.5*(1.-smoothstep(-.35,.75,l))); }`);
   function kontakt() {
     const u = PKo.u; gl.useProgram(PKo.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.bindVertexArray(VAO0); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
-    for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) { if (c.hid || !seen(c.x, CITY.G, c.z, 5) || Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > 160) continue; const b = CITY.idx[c.k].b; gl.uniform4f(u.uP, c.x, CITY.G + 0.035, c.z, c.yaw); gl.uniform2f(u.uH, Math.min(b[3], c.k === 'bus' ? 1.25 : 1.05), b[5] - 0.1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd, ...CITY.eigen]) { if (c.hid || !seen(c.x, CITY.G, c.z, 5) || Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > 160) continue; const b = CITY.idx[c.k].b; gl.uniform4f(u.uP, c.x, CITY.G + 0.035 + (c.hy || 0), c.z, c.yaw); gl.uniform2f(u.uH, Math.min(b[3], c.k === 'bus' ? 1.25 : 1.05), b[5] - 0.1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
@@ -4295,7 +4317,7 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
   function glasDraw() {   // echte Scheiben: nach dem Himmel, durchsichtig, spiegeln am Rand stärker
     if (!CITY.ok || !CITY.st || ISLE) return; const u = PMg.u, wT = new Float32Array(12).fill(1), d = (o, n) => Math.hypot(o.x - cam.eye[0], o.z - cam.eye[2]) < n;
     gl.useProgram(PMg.p); gl.bindVertexArray(CITY.vao); gl.uniform1f(u.uGla, 1); gl.uniform1f(u.uSpec, 0.8); gl.uniform1f(u.uPx, 0); gl.uniform1f(u.uX, 0); gl.uniform3fv(u.uRimC, [0.75, 0.88, 1]); gl.uniform3fv(u.uT, wT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
-    for (const c of [...CITY.cars, ...CITY.jagd, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+    for (const c of [...CITY.cars, ...CITY.jagd, ...CITY.eigen, ...(CITY.parked || [])]) if (!c.hid && CITY.idx[c.k + '_g'] && d(c, sicht(PRO.glas)) && seen(c.x, CITY.G + 1, c.z, 4)) cityPart(c.k + '_g', c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
     const sch = (o, y, a, b, z) => cityPart('glas', m4.mul(m4.mul(m4.tr(o.x, y, o.z), m4.ry(o.yaw)), m4.mul(m4.tr((a + b) / 2, 0.75, z), m4.sc(b - a, 2.1, 0.4))));
     for (const k in CITY.rooms) { const o = CITY.rooms[k]; if (d(o, 60) && seen(o.x, CITY.G + 2, o.z, 7)) sch(o, o.y, ROOMK[k].w[0], ROOMK[k].w[1], -0.16); } for (const b of CITY.einb) if (FENSTER[b.k] && d(b, 60) && seen(b.x, CITY.G + 2, b.z, 7)) sch(b, CITY.G, ...FENSTER[b.k], -0.2);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
@@ -4303,7 +4325,7 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
   function glowDraw(fogR) {
     if (!CITY.ok || !CITY.st || ISLE || (DS.lamp < 0.01 && !winter.aktiv)) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
-    for (const c of [...CITY.cars, ...CITY.jagd]) {
+    for (const c of [...CITY.cars, ...CITY.jagd, ...CITY.eigen]) {
       if (c.hid || c.leer || !seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
       glow(fx0, CITY.G + 0.19, fz0, 2.5, 8.5, c.yaw, 1, [1, 0.9, 0.66], 0.55 * I);
       for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
@@ -4357,17 +4379,17 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
     for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; winter.auto(PMg.u, c, true); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); gl.uniform1f(PMg.u.uSnA, 0); wheels(c); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
-    for (const c of [...CITY.cars, ...CITY.jagd]) {
-      if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
+    for (const c of [...CITY.cars, ...CITY.jagd, ...CITY.eigen]) {
+      if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = c.lenk !== undefined ? c.lenk : (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
       if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
-      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); winter.auto(PMg.u, c, false); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); gl.uniform1f(PMg.u.uSnA, 0); wheels(c);
+      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + (c.hy || 0) + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); winter.auto(PMg.u, c, false); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); gl.uniform1f(PMg.u.uSnA, 0); wheels(c, c.hy || 0);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
       }
       if (c.k === 'bus') { const d = c.bus ? c.bus.door : 0; for (const z of [-2.75, 3.25]) for (const q of [0, 1]) cityPart('bus_tuer', m4.mul(M, m4.tr(-1.2 - d * 0.1, 0.5, z + q * 0.625 + (q ? 1 : -1) * d * 0.58))); }
-      else if (!(c.post && c.post.out) && !c.leer && Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
-        if (!c.dr) c.dr = c.k === 'car_x' ? { t: new Float32Array(MRXK.tint.flat()), h: 'p_fedora' } : /police|fin|swat/.test(c.k) ? { t: new Float32Array([0.3, 0.3, 0.3, 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: { car_police: 'p_muetze_pol', car_fin: 'p_muetze_fin', car_swat: 'p_helm_swat' }[c.k] } : { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.72 : /post/.test(c.k) ? b[5] - 1.08 : /van|swat/.test(c.k) ? b[5] - 1.32 : c.k === 'car_sport' || c.k === 'car_x' ? 0.17 : 0.36;
-          const dach = ((CARH[c.k] || 24) - 2) / 16, q = c.k === 'car_sport' || c.k === 'car_x' ? 0.52 : 0.62, oben = Math.max(CITY.idx.p_head.b[4], c.dr.h ? CITY.idx[c.dr.h].b[4] : 0) * q, hy = Math.min(dach - 0.04 - oben, /van|post|truck|suv|swat/.test(c.k) ? 1.24 : 0.98), sl = m4.mul(M, m4.tr(0.4, 0, zz));   // Kopf samt Hut bleibt unter dem Dach, Schultern unter dem Fenster
+      else if (!(c.post && c.post.out) && !c.leer && !(R.ich && R.ich.auto === c && !c.mit && R.ich.fp) && Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) < 48) {   // Fahrer hinter dem Lenkrad
+        if (R.ich && R.ich.auto === c && !c.mit) { c.dr0 = c.dr0 || c.dr; c.dr = { t: new Float32Array(R.ich.tint.flat()), h: R.ich.hat || R.ich.hair }; } else if (!c.dr) c.dr = c.k === 'car_x' ? { t: new Float32Array(MRXK.tint.flat()), h: 'p_fedora' } : /police|fin|swat/.test(c.k) ? { t: new Float32Array([0.3, 0.3, 0.3, 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: { car_police: 'p_muetze_pol', car_fin: 'p_muetze_fin', car_swat: 'p_helm_swat' }[c.k] } : { t: new Float32Array([...cpick(TOPS), 1, 1, 1, ...cpick(SKINS3), ...cpick(CHAIRS)]), h: cpick(['p_hair_short', 'p_hair_long', 'p_hair_bun', 'p_cap']) }; const b = carBox(c), zz = c.k === 'car_truck' ? b[5] - 0.72 : /post/.test(c.k) ? b[5] - 1.08 : /van|swat/.test(c.k) ? b[5] - 1.32 : c.k === 'car_sport' || c.k === 'car_x' ? 0.17 : 0.36;
+          const dach = ((CARH[c.k] || 24) - 2) / 16, q = c.k === 'car_sport' || c.k === 'car_x' ? 0.52 : 0.62, oben = Math.max(CITY.idx.p_head.b[4], c.dr.h ? CITY.idx[c.dr.h].b[4] : 0) * q, hy = Math.min(dach - 0.04 - oben, /van|post|truck|suv|swat/.test(c.k) ? 1.24 : 0.98), sl = m4.mul(M, m4.tr(R.ich && R.ich.auto === c && !c.mit && R.ich.sitz ? -0.4 : 0.4, 0, zz));   // Kopf samt Hut bleibt unter dem Dach, Schultern unter dem Fenster
           const D2 = m4.mul(sl, m4.mul(m4.tr(0, hy, 0), m4.sc(q, q, q))); cityPart('p_head', D2, c.dr.t); if (c.dr.h) cityPart(c.dr.h, D2);
           const D3 = m4.mul(sl, m4.mul(m4.tr(0, hy - 0.76 * q, 0), m4.sc(q * 0.92, q, q * 0.8))); cityPart(c.k === 'car_x' ? 'p_suit' : 'p_torso_slim', D3, c.dr.t); for (const sx of [-1, 1]) cityPart(c.k === 'car_x' ? 'p_arm_suit' : 'p_arm', m4.mul(D3, m4.mul(m4.tr(sx * 0.33, 0.62, 0.02), m4.mul(m4.ry(-sx * 0.25), m4.rx(-1.25 + (c.steer || 0) * sx * 0.3)))), c.dr.t);
       }
@@ -4380,6 +4402,7 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
     if (bahn.bereit()) bahn.zuege({ cityPart }, false);
     { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (winter.menge() < 0.3 && Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
       alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); winter.draw(Q); raeumen.draw(Q); }
+    spieler.zeichne(false);
     for (const p of betrieb.acts) if (!p.hid && bahn.da(p) && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
@@ -4414,11 +4437,11 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
   if (!S.help) showHelp(true);
   dev.zeichen();
   // Test-Zugriff
-  window.__eb = { geschenk, verhalten, bahn, karte, klatsch, demo, raeumen, musik, au, baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, winter, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, S, R, get T() { return T; }, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { spieler, geschenk, verhalten, bahn, karte, klatsch, demo, raeumen, musik, au, baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, winter, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, S, R, get T() { return T; }, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
-      if (!alive) return; alive = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey);
+      if (!alive) return; alive = false; cancelAnimationFrame(raf); ro.disconnect(); spieler.aus(); document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp);
       try { save(); } catch (e) { /* egal */ }
       try { if (AC) AC.close(); } catch (e) { /* egal */ }
       const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
