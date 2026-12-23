@@ -6,7 +6,10 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | Datei | Aufgabe |
 |---|---|
 | `spiel.js`, `stadt.css` | Oberfläche, Fingergesten, Hauptschleife, Aufruf `city(fx, player)` |
-| `sicht.js` | Grafik-Ablauf: Schatten, Szene in HDR-Puffer, Leuchten, fertiges Bild; Leute, Fahrzeuge, Gras, Fahnen, Blick ins Haus |
+| `sicht.js` | Grafik-Ablauf: Schatten, Szene in HDR-Puffer, Leuchten, fertiges Bild; Gras, Fahnen, Blick ins Haus |
+| `szene.js` | Alles Bewegliche je Bild: Wege, Sitz- und Arbeitsplätze, Baustellen, Windrad, Rauch, Feuer; `statisch` wird nur bei Änderungen neu gefüllt |
+| `figuren.js` | Modelle: Bewohner (Haltungen, Berufe), Hund, Autos, Laster, Rettung, Kran, Bagger |
+| `ausstattung.js` | Feine Teile an Häusern, Schilder, Parks, Straßenmöbel, Baustellen, Möbel und Einrichtung je Stockwerk |
 | `shader.js` | alle Shader (Muster je Material, Fensterräume, Pfützen, Schnee, Wasser, Himmel, Niederschlag, Nachbearbeitung) |
 | `wetter.js` | Farben von Sonne, Mond und Himmel, Wind, Blitze, Regenbogen, Jahreszeiten fürs Bild |
 | `welt.js` | Chunks 32³, Nachladen, zwei Detailstufen, Strahl zum Antippen, Trümmer |
@@ -69,3 +72,7 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - **Weiche Überblendung der Detailstufen:** fehlt, Nebel verdeckt den Wechsel.
 - **Agenten, Wellen, Sperrdateien (K1 bis K13):** nicht als Dateien angelegt. Ein Worker hat alles gebaut, nie mehr als zwei.
 - **Grenzen:** etwa 1.100 Einwohner, 324 Grundstücke, etwa 70 Fahrzeuge.
+
+## Modelle ansehen
+
+`node tests/city/schau.mjs <Ordner> [haeuser hinten innen leute autos bau deko] [stunde=22]` legt jedes Modell einzeln auf Bilderbögen (Server auf 8123 nötig). Nach jeder Änderung an Modellen bei Tag und Nacht ansehen. Weiße Schrift nachts höchstens Leuchtwert 1,3, sonst überstrahlt sie.
