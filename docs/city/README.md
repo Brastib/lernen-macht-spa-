@@ -77,3 +77,11 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 ## Modelle ansehen
 
 `node tests/city/schau.mjs <Ordner> [haeuser hinten innen leute autos bau deko] [stunde=22]` legt jedes Modell einzeln auf Bilderbögen (Server auf 8123 nötig). Nach jeder Änderung an Modellen bei Tag und Nacht ansehen. Weiße Schrift nachts höchstens Leuchtwert 1,3, sonst überstrahlt sie.
+
+## Stadtleben (Vorbild: Erzbomber)
+- **`stadtleben.js`** (ohne Grafik, `S.leben`, einmal je Sekunde `sekunde()`): Buslinien, Müllabfuhr, Streife und Ladendiebe, Reaktionen, Sprüche, Bürgerpost. **`wagen.js`** zeichnet Bus, Müllwagen, Haltestelle, Müllsäcke.
+- **Gehen ohne Ineinanderlaufen** (`bewohner.js`): Jeder hält sich rechts (`spur` = seitlicher Versatz zur Gehwegmitte), geht um Stehende herum und überholt Langsame. `enge()` kennt Laternen, Bänke und Eimer (Tabelle `ENG`, gehört zu `strasse()` in `ausstattung.js`: beide zusammen ändern). `trenne()` schiebt Berührungen auseinander, nie auf die Fahrbahn. Nach 3 s Gedränge höchstens 1 s durchlässig (ERR-INT-02). Durch eine Haustür geht alle 0,4 s nur einer. Im Park und in Räumen hat jeder seinen festen Platz (`szene.js`).
+- Gemessen mit 611 Leuten über einen Spieltag: Anteil der Leute draußen, die näher als 0,5 Voxel an jemandem stehen, vorher 31,8 %, jetzt unter 0,6 %.
+- **Tätigkeiten** `N.akt`: 1 reden (mit `N.mit`), 2 zuschauen, 4 jubeln, 5 auf den Bus warten. `N.wo` 6 = im Bus. `spruch(i)` richtet sich nach Wesen, Tätigkeit und echter Lage der Stadt.
+- **Busse**: ein Busbahnhof trägt 2 Linien, je Linie 2 bis 10 Haltestellen und bis zu 5 Busse. `fahrplan()` entscheidet, ob sich der Bus lohnt. **Müll**: `b.muell` 0 bis 100, ab 60 sinkt die Laune; bis zum Rang „Kleinstadt“ hilft die Nachbarstadt. **Bürgerpost**: `FRAGEN`, jede mit Folgen für Geld und Laune.
+- Fehlt noch: Straßen selbst legen, Bezirke, größere Karte.
