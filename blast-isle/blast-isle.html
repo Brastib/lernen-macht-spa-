@@ -608,16 +608,20 @@ function crate(gold){
   for(const y of[-.52,.52]){part(g,0,y,.7,1.8,.14,.14,edge);part(g,0,y,-.7,1.8,.14,.14,edge)}
   part(g,0,0,.72,1.6,.3,.04,band);part(g,0,0,-.72,1.6,.3,.04,band);
   part(g,0,0,.75,.34,.34,.04,gold?0xfff0a8:0xffffff,true);
-  [[-.5,.15,0x2f8bff],[0,-.2,0x35d45a],[.5,.1,0xb455ff]].forEach(([x,z,c])=>{part(g,x,.75,z,.22,.5,.22,gold?0xffd84a:c);part(g,x,1.07,z,.14,.14,.14,gold?0xffffff:0xffd21f,true);part(g,x,.72,z,.24,.1,.24,0xffffff)});
+  [[-.5,.15,0x2f8bff],[0,-.2,0x35d45a],[.5,.1,0xb455ff]].forEach(([x,z,c])=>{part(g,x,.75,z,.22,.5,.22,gold?0xffd84a:c);part(g,x,1.06,z,.3,.12,.3,gold?0xffd84a:c);part(g,x,1.18,z,.16,.12,.16,gold?0xffd84a:c);part(g,x,1.28,z,.08,.08,.08,0xffffff,true);part(g,x,.72,z,.24,.1,.24,0xffffff)});
   g.scale.setScalar(1.6);scene.add(g);return g;
 }
+// Papierrakete: kantige Hülse mit umlaufender Wickelbinde, Stufenspitze, Leitstab und glühender Zündschnur
 function rocket(c,gold){
-  const g=new THREE.Group(),body=gold?0xffc61a:c,stripe=gold?0xffffff:0xfff2b0;
-  for(let n=0;n<5;n++)part(g,0,n*.26,0,.42,.26,.42,n%2?stripe:body);
-  part(g,0,1.36,0,.3,.2,.3,gold?0xffffff:0x26333f);part(g,0,1.54,0,.16,.18,.16,gold?0xffffff:0x26333f);
-  for(const [x,z] of[[.3,0],[-.3,0],[0,.3],[0,-.3]])part(g,x,-.05,z,x?.18:.1,.4,z?.18:.1,gold?0xd99500:0x26333f);
-  part(g,0,-.75,0,.07,1.1,.07,0xc9a26b);
-  g.scale.setScalar(1.7);scene.add(g);return g;
+  const g=new THREE.Group(),paper=gold?0xffc61a:0xf4efe2,wrap=gold?0xffffff:c,cap=gold?0xffd84a:c,dark=gold?0xd99500:0x3a4654;
+  part(g,0,.45,0,.44,1.1,.44,paper);
+  // Binde: auf jeder Seite ein Stück höher als auf der davor, so wickelt sie sich einmal um die Hülse
+  [[0,.225,1,0],[.225,0,0,1],[0,-.225,1,0],[-.225,0,0,1]].forEach(([x,z,fx,fz],n)=>{for(const y of[.05,.6])part(g,x,y+n*.11,z,fx?.45:.04,.16,fz?.45:.04,wrap)});
+  part(g,0,-.14,0,.52,.12,.52,dark);part(g,0,1.04,0,.54,.14,.54,dark);
+  part(g,0,1.2,0,.46,.2,.46,cap);part(g,0,1.39,0,.3,.2,.3,cap);part(g,0,1.56,0,.16,.16,.16,cap);part(g,0,1.69,0,.08,.1,.08,0xffffff,true);
+  part(g,.27,-.35,0,.09,1.5,.09,0x9a6b3f);part(g,.24,.3,0,.14,.1,.16,dark);
+  part(g,0,-.28,0,.07,.18,.07,0x26333f);part(g,0,-.4,0,.12,.1,.12,0xffa21f,true);
+  g.scale.setScalar(1.5);scene.add(g);return g;
 }
 function firework(x,z,gold){
   const g=crate(gold);g.position.set(x,H/2+8,z);
@@ -640,16 +644,20 @@ function workStep(dt){
     if(w.phase=='fall'){
       if(w.vy==0&&ground(w.x,w.z,p.y)!=null&&p.y<=ground(w.x,w.z,p.y)+.91){
         const n=1+U(10).rak,hx=Math.sin(yaw),hz=Math.cos(yaw),
-          spots=[[[0,0]],[[-1.9,0],[1.9,0]],[[0,1.9],[-1.9,-1.2],[1.9,-1.2]]][n-1],first=rnd(5);   // [rechts, vorn] aus Sicht der Kamera
-        spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),x=w.x+r*hz+f*hx,z=w.z-r*hx+f*hz;o.position.set(x,p.y+1.1,z);o.visible=false;w.rockets.push({o,c,y0:p.y+1.1,wait:.3+i*.12,up:0})});
+          spots=[[[0,0]],[[-1,0],[1,0]],[[0,1],[-.85,-.55],[.85,-.55]]][n-1],far=2.5*(n-1),first=rnd(5),   // [rechts, vorn] aus Sicht der Kamera
+          clamp=v=>Math.max(-half,Math.min(half,v));
+        spots.forEach(([r,f],i)=>{const c=FCOL[(first+i*2)%5],o=rocket(c,w.gold),dx=r*hz+f*hx,dz=-r*hx+f*hz,x0=w.x+dx*.6,z0=w.z+dz*.6;o.position.set(x0,p.y+1.1,z0);o.visible=false;
+          w.rockets.push({o,c,x0,z0,x1:clamp(w.x+dx*far),z1:clamp(w.z+dz*far),y0:p.y+1.1,wait:.3+i*.12,up:0})});
         w.phase='launch';w.t=0;bump(10,'extra',n);
       }
     }else if(w.phase=='launch'){
       for(const r of w.rockets){
         if(r.gone||w.t<r.wait)continue;
         if(!r.up){r.o.visible=true;sfx('comet')}
-        r.up+=dt/.8;const q=r.o.position;q.y=r.y0+10*(1-(1-Math.min(1,r.up))**2);
-        const b=spark(q.x,q.y-.6,q.z,w.gold?(Math.random()<.5?0xffffff:0xffe566):(Math.random()<.5?0xffd21f:0xff7a00),.3,1.5,.35,true);
+        r.up+=dt/.9;const q=r.o.position,u=Math.min(1,r.up),was=q.clone(),h=u*u*(2-u);
+        q.set(r.x0+(r.x1-r.x0)*h,r.y0+10*(1-(1-u)**2),r.z0+(r.z1-r.z0)*h);
+        const dir=q.clone().sub(was);if(dir.lengthSq()>1e-6)r.o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());   // neigt sich in Flugrichtung
+        const b=spark(q.x-dir.x*.8,q.y-dir.y*.8-.3,q.z-dir.z*.8,w.gold?(Math.random()<.5?0xffffff:0xffe566):(Math.random()<.5?0xffd21f:0xff7a00),.3,1.5,.35,true);
         if(r.up<1)continue;
         r.gone=true;scene.remove(r.o);burst(q,r.c,w.gold);sfx('crack');
         for(let i=0;i<FPARTS;i++){
