@@ -1021,7 +1021,7 @@ def imbiss(name, kind):   # Burger, Pommes, Apotheke: ein Raum, große Scheibe, 
   else: d.box(cx - .5, H, cz - .25, cx + .5, H + 3.5, cz + .25, 'e:4fe06a'); d.box(cx - 1.75, H + 1.25, cz - .25, cx + 1.75, H + 2.25, cz + .25, 'e:4fe06a')
   DOORX[0] = -3.5; put(name + '_d', d, dachlampen((-3.5, .25, 3.25), (-2.25,) if kind == 'burger' else (-2.25, -6), h), text(sg, 1.5, h + .15, .25, 'e:fff6d8', mul(c1, .55)), bottom=True); DOORS[name] = -3.5; tuer('tuer_' + kind, 1.75, c1 if kind != 'fries' else 'c2382c')
 def cafe_neu():
-  W, D, h = 11, 8.5, 3.5; wall, inn, fl = 'e0a860', 'f0dfc0', '8a5a38'; v, f = raum('b_cafe', W, D, h, wall, inn, fl, 3.75, -4.75, 2.25, 'f2e4c4', dw=1.5); glanz(f, -4.75, 2.25); f.box(-W / 2, .25, 0, W / 2, .75, .0625 + .0625, '6a4630')
+  W, D, h = 11, 8.5, 3.5; wall, inn, fl = 'e0a860', 'f0dfc0', '8a5a38'; v, f = raum('b_cafe', W, D, h, wall, inn, fl, 3.75, -4.75, 2.25, 'f2e4c4', dw=1.5); glanz(f, -4.75, 2.25); [f.box(a_, .25, 0, b_, .75, .0625 + .0625, '6a4630') for a_, b_ in ((-W / 2, 3.0), (4.5, W / 2))]
   v.box(-4.5, .25, -5.75, 1.75, 1.25, -5, '6a4630'); v.box(-4.625, 1.25, -5.875, 1.875, 1.375, -4.875, 'd9c08a'); v.box(-4.25, 1.375, -5.625, -1.5, 2, -5.0, 'dfeaf0'); v.box(-4.125, 1.5, -5.5, -1.625, 1.9375 + .0625, -4.99, None)
   for i, c in enumerate(('f2b8c6', '7a4a2c', 'f7e6b0', 'c4574a', 'dba75c', '8c5a9c')): v.box(-4.0 + i * .42, 1.375, -5.5, -3.75 + i * .42, 1.75, -5.25, c)   # Torten
   v.box(-.5, 1.375, -5.625, .75, 2.125, -5.125, 'aab2bc'); v.box(-.375, 1.5, -5.125, .625, 1.75, -5.0, '3a4049'); person_kasse(v, 1.0, -5.6); regal(v, -4.5, 2, -8.125, .625, (1.0, 1.75, 2.5), 3.125, '8a5a36'); rs = random.Random(12)

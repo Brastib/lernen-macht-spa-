@@ -252,7 +252,7 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
     }
     spiel(dt); if (acts.some((p) => p.dead)) acts = CITY.act = acts.filter((p) => !p.dead);
     for (const k in CITY.rooms) {   // Türen: gehen auf, sobald jemand davor steht
-      const r = CITY.rooms[k], [x, z] = world(r, r.dx, 0), near = (q) => !q.hid && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9 && Math.hypot(q.x - x, q.z - z) < 1.7; const on = acts.some(near) || CITY.peds.some(near) || CITY.walk.some(near); r.open = Math.max(0, Math.min(1, (r.open || 0) + (on ? dt : -dt * 0.8) * 2.4));
+      const r = CITY.rooms[k], [x, z] = world(r, r.dx, 0), near = (q) => !q.hid && Math.abs(q.x - x) < 1.9 && Math.abs(q.z - z) < 1.9 && Math.hypot(q.x - x, q.z - z) < 1.7; const on = acts.some(near) || CITY.peds.some(near) || CITY.walk.some(near) || !!(X.R && X.R.ich && near(X.R.ich)); r.open = Math.max(0, Math.min(1, (r.open || 0) + (on ? dt : -dt * 0.8) * 2.4));
     }
   }
   return { werk: { actor, go, path, ring, wait, turn }, build, sim, world, get ball() { return ball; }, get muell() { return muell; }, get tabletts() { return tabletts; }, stat, wurf, get buses() { return buses; }, get acts() { return acts; }, get game() { return G; } };

@@ -165,7 +165,7 @@ def pflug(v):   # Schneepflug vor dem Lkw, leicht nach rechts gestellt
 M('x_pflug', (-1.4, 0, -.3, 1.4, 1.1, .9), pflug, u=1 / 16, bottom=True)
 M('x_rundum', (-.2, 0, -.2, .2, .3, .2), lambda v: [v.box(-.12, 0, -.12, .12, .06, .12, '30343c'), v.box(-.09, .06, -.09, .09, .22, .09, 'e:ffb02e')])
 for n_, a_, b_ in (('a', ROT, WEISS), ('b', GRUEN, GOLD), ('c', '2f6fb0', WEISS)):   # Schal und Bommelmütze (Bezug: Kopf)
-  M('x_schal_' + n_, (-.4, -.5, -.4, .4, .2, .5), lambda v: [v.box(-.3, -.06, -.26, .3, .08, .28, a_), v.box(.06, -.4, .26, .2, .02, .34, a_), v.box(.06, -.4, .26, .2, -.34, .34, b_), v.box(.06, -.2, .26, .2, -.14, .34, b_)], bottom=True)
+  M('x_schal_' + n_, (-.4, -.5, -.4, .4, .2, .5), lambda v: [v.box(-.3125, -.0625, -.296875, .3125, .078125, .296875, a_), v.box(.06, -.4, .28, .2, .02, .36, a_), v.box(.06, -.4, .28, .2, -.34, .36, b_), v.box(.06, -.2, .28, .2, -.14, .36, b_)], bottom=True)
   M('x_bommel_' + n_, (-.5, .3, -.5, .5, 1.1, .5), lambda v: [v.box(-.33, .44, -.33, .33, .56, .33, b_), v.box(-.31, .56, -.31, .31, .74, .31, a_), v.box(-.24, .74, -.24, .24, .82, .24, a_), v.box(-.09, .82, -.09, .09, 1.0, .09, WEISS)], bottom=True)
 def akk(v):
   v.box(-.36, 0, 0, -.14, .42, .2, 'a8262e'); v.box(.14, 0, 0, .36, .42, .2, 'a8262e'); [v.box(-.14 + k * .07, .02, .02, -.1 + k * .07, .4, .18, '22252b' if k % 2 else 'ece6d8') for k in range(4)]; v.box(.3, .04, .2, .36, .38, .24, 'f4f1ea'); [v.box(-.3, .06 + k * .08, .2, -.2, .1 + k * .08, .22, GOLD) for k in range(4)]
@@ -173,6 +173,8 @@ M('x_akkordeon', (-.4, -.1, -.1, .4, .5, .3), akk, bottom=True)
 def box_(v): v.box(-.2, 0, -.16, .2, .62, .16, '2a2d33'); v.box(-.14, .32, .16, .14, .56, .18, '4a5058'); v.box(-.1, .08, .16, .1, .26, .18, '4a5058'); v.box(-.2, .62, -.16, .2, .68, .16, WEISS)
 M('wi_box', (-.3, 0, -.2, .3, .8, .2), box_)
 M('wi_hut', (-.3, 0, -.3, .3, .3, .3), lambda v: [v.box(-.24, 0, -.24, .24, .04, .24, '3a2f28'), v.box(-.16, .04, -.16, .16, .2, .16, '3a2f28'), v.box(-.1, .16, -.1, .1, .22, .1, GOLD)])
+# 7.0: kurze Haare unter der Mütze (Spielfigur)
+M('x_haar_kurz', (-.45, .1, -.45, .45, .6, .45), lambda v: [v.box(-5 * U, 3 * U, -5 * U, 5 * U, 7 * U, -4 * U, 't4'), v.box(-5 * U, 4 * U, -4 * U, -4 * U, 7 * U, -1 * U, 't4'), v.box(4 * U, 4 * U, -4 * U, 5 * U, 7 * U, -1 * U, 't4'), v.box(-4 * U, 2 * U, -5 * U, 4 * U, 3 * U, -4 * U, 't4:d8')], bottom=True)
 # ---------- 6.19: Demo-Schilder (Bezug: Hand) ----------
 FONT.setdefault('Ö', '10001 01110 10001 10001 01110'); FONT.setdefault('!', '1 1 1 0 1'); FONT.setdefault('?', '01110 10001 00110 00000 00100'); FONT.setdefault('0', '01110 10011 10101 11001 01110')
 for n_, t_, bg_, c_ in (('ruhe', 'RUHE!', 'f4f1ea', 'c8323a'), ('leiser', 'LEISER!', 'ffd25a', '2a2d33'), ('schlaf', 'GÄHN', '2f4f86', 'f4f1ea'), ('busse', 'MEHR BUS', 'f4f1ea', '2f6fb0'), ('zufuss', 'PLATZ DA', '4f9a50', 'f4f1ea'), ('platz', 'STAU? NEIN', 'ffd25a', 'a8262e'), ('park', 'MEHR PARK', '4f9a50', 'f4f1ea'), ('pause', 'PAUSE!', 'f4f1ea', '2a2d33'), ('baum', 'BAUM BLEIB', 'f4f1ea', '2f7a3f'), ('gras', 'MEHR GRÜN', '2f7a3f', 'ffd25a'), ('papier', 'ZU VIEL A4', 'f4f1ea', 'c8323a')):

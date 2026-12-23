@@ -238,3 +238,11 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - `go()` in `erzbetrieb.js` bricht ab, wenn der Platz besetzt ist (vorher endloses Kreisen).
 - Wichtel: Beine mit zwei Gelenken (`fuss`, `knie`), der Zyklus `e.ph` folgt dem wirklich gelaufenen Weg.
 - Offen aus dem Winter-Auftrag (Etappen 2–5): Winterkleidung und kahle Bäume, Laternen- und Baumdeko, Rauch und Fenster, Fahrzeug-Innenräume, U-Bahn-Ausbau, Umland, Dörfer, Höfe, zweite Stadt, Häuservielfalt.
+
+## 7.0 Spielfigur (`js/erzspieler.js`)
+- `createSpieler(X)`; aktiv, solange `R.ich` gesetzt ist. Dann kommt die Kamera aus `spieler.kamera` (früher Ausstieg in `camUpdate`), Tasten und Zeiger gehen zuerst an das Modul, `.eb.ich` blendet die Bomben-Anzeigen aus.
+- Kollision: `cityBuild` legt jedes Bauteil in `CITY.teile` ab. Daraus werden je 8×8 Blöcke bei Bedarf Wände (Seitenflächen) und Böden (Oberseiten). Stufe bis 0,56, in der Mine gilt `solid`. Neue Gebäude brauchen nichts Eigenes, nur echte Öffnungen im Modell.
+- Eigene Autos stehen in `CITY.eigen` und laufen in allen Schleifen neben `cars` und `jagd` mit. Geparkte Autos wandern beim Einsteigen dorthin. `c.mit` = Mitfahrt im Verkehrsauto.
+- Bus: Figur in Buskoordinaten (`P.lx`, `P.lz`), solange `P.bus` gesetzt ist.
+- Schnee im Auto: `uSnI` ist der Innenraum (aus dem Glasmodell `_g`), dort liegt keiner. Kränze hängen am Türblatt (`t.kranz`).
+- Offen aus dem Auftrag: Finanzamt, Bauamt (je 3 Etagen), Klinik (4 Etagen, Dach, Hubschrauber), Kran, U-Bahn und Züge als Fahrgast, Häuser von innen, Treppen und Aufzüge, Autotüren die aufgehen, Armaturenbrett.
