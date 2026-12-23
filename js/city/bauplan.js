@@ -3,6 +3,7 @@
 import { M } from './material.js';
 import { hash, slotVon, PLOT, G0 } from './raster.js';
 import { baum } from './welt.js';
+import { ZUSATZ, zeichneZusatz } from './zusatzbau.js';
 
 export const TIEF = 3, STOCK = 4;   // Baugrube 3 tief; ein Stockwerk = 4 Voxel (3 frei + Decke)
 export const PHASEN = ['Geplant', 'Eingezäunt', 'Aushub', 'Fundament', 'Rohbau', 'Fassade', 'Dach', 'Innenausbau', 'In Betrieb'];
@@ -14,15 +15,16 @@ export const ARTEN = {
   laden: { n: 'Laden', d: 'Verkauft Waren an Kunden. Preis stellst du ein.', typ: 'Commercial', preis: 42000, dauer: 8, mat: [30, 40, 12, 20, 25], st: 2, jobs: 4, regal: 40, brand: 0.6 },
   markt: { n: 'Supermarkt', d: 'Großes Regal, viele Kunden.', typ: 'Commercial', preis: 110000, dauer: 11, mat: [80, 50, 50, 20, 45], st: 1, jobs: 8, regal: 120, brand: 0.5, stufe: 2 },
   buero: { n: 'Bürohaus', d: 'Fünf Stockwerke mit Aufzug, 20 Arbeitsplätze.', typ: 'Commercial', preis: 160000, dauer: 14, mat: [130, 40, 90, 20, 110], st: 5, jobs: 20, brand: 0.2, stufe: 2, ertrag: 480 },
-  fabrik: { n: 'Fabrik', d: 'Stellt Waren für die Läden her.', typ: 'Industrial', preis: 95000, dauer: 12, mat: [110, 60, 70, 10, 15], st: 2, jobs: 10, halle: 1, brand: 0.6 },
-  lager: { n: 'Lagerhaus', d: 'Zwischenlager: Fabrik, Lager, Laden.', typ: 'Industrial', preis: 52000, dauer: 9, mat: [70, 10, 60, 10, 5], st: 2, jobs: 4, halle: 1, brand: 0.5 },
-  werk: { n: 'Baustoffwerk', d: 'Macht laufend Baumaterial für deine Baustellen.', typ: 'Industrial', preis: 120000, dauer: 12, mat: [90, 40, 90, 10, 10], st: 2, jobs: 8, halle: 1, brand: 0.2, stufe: 2 },
+  fabrik: { n: 'Fabrik', d: 'Stellt Waren für die Läden her.', typ: 'Industrial', schmutz: 30, preis: 95000, dauer: 12, mat: [110, 60, 70, 10, 15], st: 2, jobs: 10, halle: 1, brand: 0.6 },
+  lager: { n: 'Lagerhaus', d: 'Zwischenlager: Fabrik, Lager, Laden.', typ: 'Industrial', schmutz: 8, preis: 52000, dauer: 9, mat: [70, 10, 60, 10, 5], st: 2, jobs: 4, halle: 1, brand: 0.5 },
+  werk: { n: 'Baustoffwerk', d: 'Macht laufend Baumaterial für deine Baustellen.', typ: 'Industrial', schmutz: 26, preis: 120000, dauer: 12, mat: [90, 40, 90, 10, 10], st: 2, jobs: 8, halle: 1, brand: 0.2, stufe: 2 },
   feuer: { n: 'Feuerwache', d: 'Eigenes Löschfahrzeug, schnell am Brand.', typ: 'PublicService', preis: 88000, dauer: 10, mat: [70, 70, 30, 20, 20], st: 2, jobs: 6, unterhalt: 900, brand: 0.1 },
   klinik: { n: 'Krankenhaus', d: 'Rettungswagen und Ärzte.', typ: 'PublicService', preis: 180000, dauer: 14, mat: [150, 80, 60, 20, 70], st: 4, jobs: 16, unterhalt: 1900, brand: 0.1, stufe: 2 },
   schule: { n: 'Schule', d: 'Macht die Nachbarschaft wertvoller.', typ: 'PublicService', preis: 120000, dauer: 12, mat: [100, 110, 30, 50, 50], st: 3, jobs: 10, unterhalt: 1200, brand: 0.3, stufe: 2 },
   park: { n: 'Park', d: 'Erholung. Hebt Laune und Mieten rundum.', typ: 'PublicService', preis: 14000, dauer: 4, mat: [4, 0, 2, 20, 0], st: 0, unterhalt: 120, frei: 1, brand: 0.2 },
   eigen: { n: 'Eigenbau', d: 'Leeres Grundstück: Du setzt jeden Voxel selbst.', typ: 'LegacyDecoration', preis: 6000, dauer: 2, mat: [6, 0, 0, 0, 0], st: 0, frei: 1, brand: 0 },
   deko: { n: 'Altes Gebäude', d: 'Ohne Unterlagen. Bleibt stehen, kann nicht vermietet werden.', typ: 'LegacyDecoration', preis: 15000, dauer: 6, mat: [20, 30, 0, 20, 5], st: 2, brand: 0.6, nurAlt: 1 },
+  ...ZUSATZ,
 };
 export const MATN = ['Beton', 'Ziegel', 'Stahl', 'Holz', 'Glas'];
 export const hatAufzug = (art) => ARTEN[art].st >= 4;
@@ -33,6 +35,7 @@ function zeichne(art, seed) {
   const setz = (x, y, z, m, ph) => { if (x >= 0 && z >= 0 && x < 16 && z < 16 && y >= -TIEF) V.set(x + z * 16 + (y + TIEF) * 256, m | ph << 8); };
   const quader = (x0, x1, y0, y1, z0, z1, m, ph) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) setz(x, y, z, m, ph); };
   const bm = (x, z, w) => baum((a, b, c, m) => { if (b < 0 || !V.has(a + c * 16 + (b + TIEF) * 256)) setz(a, b, c, m, 7); }, x, 0, z, w, false);
+  if (ZUSATZ[art] && zeichneZusatz(art, quader, setz)) return V;
   if (art === 'park') {
     for (let i = 0; i < 16; i++) { quader(i, i, -1, -1, 7, 8, M.gehweg, 3); quader(7, 8, -1, -1, i, i, M.gehweg, 3); }
     quader(5, 10, -1, -1, 5, 10, M.gehweg, 3); quader(6, 9, 0, 0, 6, 9, M.beton, 4); quader(7, 8, 0, 0, 7, 8, M.wasser, 5); quader(7, 7, 1, 1, 7, 7, M.wasser, 5);
@@ -43,8 +46,8 @@ function zeichne(art, seed) {
   if (art === 'eigen') { for (let i = 0; i < 16; i++) for (const [x, z] of [[i, 0], [i, 15], [0, i], [15, i]]) setz(x, -1, z, M.gehweg, 3); return V; }
   const st = A.st, halle = A.halle, breit = breite(art), [x0, x1, z0, z1] = breit, top = st * STOCK;
   const wand = art === 'haus' || art === 'deko' ? wahl(['putzW', 'putzG', 'putzR', 'putzB', 'putzM', 'ziegel'], 1) : art === 'mfh' ? wahl(['ziegel', 'ziegelG', 'putzR', 'putzG', 'ziegelD'], 1) : art === 'hoch' ? wahl(['putzA', 'putzW', 'beton'], 1)
-    : art === 'buero' ? M.glas : art === 'feuer' ? M.ziegel : art === 'klinik' ? M.putzW : art === 'schule' ? M.ziegelG : art === 'laden' ? wahl(['putzW', 'putzM', 'putzB', 'ziegelG'], 1) : art === 'markt' ? M.putzA : art === 'werk' ? M.betonD : art === 'lager' ? M.putzB : M.ziegelD;
-  const akz = { laden: wahl(['rot', 'blau', 'gruen', 'orange', 'lila'], 2), markt: M.gruen, feuer: M.rot, klinik: M.rot, fabrik: M.orange, lager: M.blau, werk: M.gelb, schule: M.blau }[art];
+    : art === 'buero' ? M.glas : art === 'feuer' ? M.ziegel : art === 'polizei' ? M.putzB : art === 'klinik' ? M.putzW : art === 'schule' ? M.ziegelG : art === 'laden' ? wahl(['putzW', 'putzM', 'putzB', 'ziegelG'], 1) : art === 'markt' ? M.putzA : art === 'werk' ? M.betonD : art === 'lager' ? M.putzB : M.ziegelD;
+  const akz = { laden: wahl(['rot', 'blau', 'gruen', 'orange', 'lila'], 2), markt: M.gruen, feuer: M.rot, polizei: M.blau, kraftwerk: M.rot, klinik: M.rot, fabrik: M.orange, lager: M.blau, werk: M.gelb, schule: M.blau }[art];
   quader(x0, x1, -TIEF, -1, z0, z1, M.beton, 3);
   // Rohbau: Stützen und Decken
   const sx = [x0, Math.floor((x0 + x1) / 2), x1], sz = [z0, z1];
@@ -78,7 +81,7 @@ function zeichne(art, seed) {
     if (art === 'hoch') { quader(5, 10, top + 1, top + 3, 5, 10, M.putzA, 6); quader(7, 7, top + 4, top + 9, 7, 7, M.stahlR, 6); setz(7, top + 10, 7, M.neonR, 6); }
     if (art === 'buero') { quader(4, 6, top + 1, top + 2, 9, 11, M.stahl, 6); quader(9, 11, top + 1, top + 1, 5, 10, M.glasD, 6); }
     if (art === 'mfh') { quader(4, 5, top + 1, top + 3, 9, 10, M.ziegelD, 6); quader(9, 12, top + 1, top + 1, 5, 9, M.gras, 6); }
-    if (art === 'fabrik' || art === 'werk') { for (const [a, b] of [[2, 11], [5, 11]]) { quader(a, a + 1, top, top + 8, b, b + 1, M.ziegel, 6); quader(a, a + 1, top + 7, top + 7, b, b + 1, M.weiss, 6); } }
+    if (art === 'fabrik' || art === 'werk' || art === 'kraftwerk') { for (const [a, b] of [[2, 11], [5, 11]]) { quader(a, a + 1, top, top + 8, b, b + 1, M.ziegel, 6); quader(a, a + 1, top + 7, top + 7, b, b + 1, M.weiss, 6); } }
     if (art === 'klinik') { quader(6, 9, top + 1, top + 1, 6, 9, M.weiss, 6); quader(7, 8, top + 2, top + 5, z0, z0, M.neonR, 6); quader(6, 9, top + 3, top + 4, z0, z0, M.neonR, 6); }
     if (art === 'feuer') { quader(12, 13, top, top + 7, 11, 12, M.ziegel, 6); quader(12, 13, top + 8, top + 8, 11, 12, M.rot, 6); setz(12, top + 9, 11, M.neonB, 6); }
     if (art === 'schule') { quader(7, 8, top + 1, top + 4, 5, 6, M.ziegelG, 6); quader(7, 8, top + 5, top + 5, 5, 6, M.dachR, 6); }
