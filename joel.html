@@ -69,16 +69,16 @@ button:disabled{opacity:.45}
 const $=s=>document.querySelector(s);
 // Bomben: r = Radius, cd = Ladezeit je Bombe, up = Grundpreis je Upgrade (steigt je Stufe um das 1,7-Fache). Reihenfolge = Reihenfolge im Shop.
 const BOMBS=[];
-BOMBS[0]={n:'Bombe',r:1.2,cd:1,cost:0,up:{pow:25,fast:18,hold:31}};
-BOMBS[4]={n:'Streubombe',cap:4,r:1.8,cd:1.2,cost:2500,up:{pow:225,mini:50,fast:38,hold:75}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
-BOMBS[6]={n:'Flummi-Bombe',cap:3,r:2.65,step:.07,cd:1.2,cost:4400,up:{pow:88,fast:63,hold:125,hops:500}};
-BOMBS[7]={n:'Säurebombe',cap:3,r:3.4,step:.05,cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
-BOMBS[8]={n:'Weihnachtsbombe',cap:2,r:3.4,step:.02,cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber sehr kräftige Geschenke; step = Radius je Stufe
-BOMBS[9]={n:'Komet',cap:1,r:6.35,step:.06,cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
+BOMBS[0]={n:'Bombe',rad:[1.2,1.45,1.75],cd:1,cost:0,up:{pow:25,fast:18,hold:31}};
+BOMBS[4]={n:'Streubombe',cap:4,rad:[1.2],cd:1.2,cost:2500,up:{pow:225,mini:50,fast:38,hold:75}};   
+BOMBS[6]={n:'Flummi-Bombe',cap:3,rad:[2.3,2.5,2.9,3.1],cd:1.2,cost:4400,up:{pow:88,fast:63,hold:125,hops:500}};
+BOMBS[7]={n:'Säurebombe',cap:3,rad:[3.05,3.2,3.45,3.65],cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[8]={n:'Weihnachtsbombe',cap:2,rad:[3.25,3.45,3.65],cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber sehr kräftige Geschenke
+BOMBS[9]={n:'Komet',cap:1,rad:[5.65,5.9,6.15],cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
 const ISLES=[{n:'Weihnachten',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
-const GROW=1.7,POW=.12,MINI=1.25,MINIUP=.04;   // Teilbomben der Streubombe: 1,25 bis 1,45
-const UPS=[{k:'pow',n:'Explosionsgröße',max:5,not:4},{k:'pow',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:5,only:4},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'hops',n:'Mehr Sprünge',max:2,only:6},{k:'gifts',n:'Mehr Geschenke',max:4,only:8},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:3,only:7},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
+const GROW=1.7,MINIR=[1.05,1.45,1.75];   // MINIR: Radius der Teilbomben je Stufe. rad in BOMBS: Radius je Stufe „Explosionsgröße“, jede Stufe sprengt spürbar mehr
+const UPS=[{k:'pow',n:'Explosionsgröße',max:5,not:4},{k:'pow',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:2,only:4},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'hops',n:'Mehr Sprünge',max:2,only:6},{k:'gifts',n:'Mehr Geschenke',max:2,only:8},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:2,only:7},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
 QUESTS[0]={n:'Alte Schule',d:'Sprenge # Blöcke mit der normalen Bombe',max:21000};
@@ -87,13 +87,13 @@ QUESTS[6]={n:'Gummifieber',d:'Schaffe # Aufpraller mit der Flummi-Bombe',max:320
 QUESTS[7]={n:'Alchemist',d:'Löse # Blöcke mit Säure auf',max:63000};
 QUESTS[8]={n:'Weihnachtshelfer',d:'Liefere # Geschenke aus',max:1100};
 QUESTS[9]={n:'Sternschnuppe',d:'Triff die Insel mit # Kometen und Brocken',max:850};
-const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
+const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.k=='pow'&&i!=4?BOMBS[i].rad.length-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
 // Upgrade-Preise: Leiter mal Faktor der Bombe. Bei weniger als 5 Stufen gelten die teuersten. Nachladen kostet (außer bei der ersten Bombe) das 1,4-Fache.
 const LADDER=[20,50,80,100,150],PRICEF={0:1,4:5,6:8,7:11,8:14,9:25},
   price=(i,k,l)=>{const u=UPS.find(u=>u.k==k&&(u.only==null||u.only==i)&&u.not!=i);return Math.round(LADDER[LADDER.length-maxOf(u,i)+l]*PRICEF[i]*(k=='fast'&&i?1.4:1))};
 
 // ---------- Spielstand: gehört zu diesem Gerät (localStorage), kein Konto, unabhängig vom Link ----------
-const VER=5,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
+const VER=6,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
 let back=0;   // was die letzte Umrechnung an Münzen erstattet hat
 const sum=(base,l)=>{let c=0;for(let i=0;i<l;i++)c+=Math.round(base*Math.pow(1.7,i));return c};
 function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
@@ -121,6 +121,13 @@ function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
     if(d.v>=4)back=0;const o=S.up&&typeof S.up=='object'?S.up:{};
     if(o[6]&&o[6].hops>=3){const p=Math.round(625*1.7*1.7);back+=p;S.coins+=p}
   }
+  if(!(d.v>=6)){   // weniger Stufen (jede wirkt jetzt spürbar): zu viel gekaufte Stufen zum Preis zurück
+    if(d.v>=5)back=0;const o=S.up&&typeof S.up=='object'?S.up:{};
+    for(const i of Object.keys(o))if(BOMBS[i]&&o[i])for(const [k,old] of [['pow',5],['mini',5],['deep',3],['gifts',4]]){
+      const u=UPS.find(u=>u.k==k&&(u.only==null||u.only==i)&&u.not!=i);if(!u||(k=='pow'&&i==4))continue;
+      for(let l=maxOf(u,+i);l<Math.min(old,o[i][k]|0);l++){const p=LADDER[5-old+l]*PRICEF[i];back+=p;S.coins+=p}
+    }
+  }
   for(const k of['pow','fast','val','hold','mini','hop','name','pw'])delete S[k];
   const has=i=>Object.keys(BOMBS).includes(String(i));
   S.bombs=S.bombs.filter(has);if(!S.bombs.includes(0))S.bombs.unshift(0);if(!S.bombs.includes(S.bomb))S.bomb=0;
@@ -143,8 +150,8 @@ let S,real=null;
 const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks'])u[k]=u[k]||0;return u};
 let saveOk=true;
 const save=()=>{try{S.t=Date.now();localStorage.setItem('blast',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note('Speichern geht hier nicht. Privater Modus?',6)}return false}};
-const GIFTB=2,CHUNKF=.55,radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW))+(i==8?GIFTB*(1-U(8).gifts/4):0),   // GIFTB: ohne Geschenk-Upgrades ist jedes Geschenk etwas größer
-  clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>2+U(6).hops;
+const GIFTB=[1.85,.65,0],CHUNKF=.48,radius=i=>BOMBS[i].rad[i==4?0:U(i).pow]+(i==8?GIFTB[U(8).gifts]:0),   // GIFTB: ohne Geschenk-Upgrades ist jedes Geschenk etwas größer
+  clusters=()=>3+U(4).pow,mini=()=>MINIR[U(4).mini],wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>2+U(6).hops;
 let noteT=0;
 function note(t,sec=0){if(!sec&&performance.now()<noteT)return;noteT=performance.now()+sec*1000;$('#msg').textContent=t}   // wichtige Meldungen bleiben kurz stehen
 
@@ -341,7 +348,7 @@ let acid=new Map(),blobs=[],acidMats=null;
 const acidBusy=()=>acid.size+blobs.length>0;
 function acidClear(){for(const c of acid.values())scene.remove(c.slab,c.o);for(const b of blobs)scene.remove(b.o);acid.clear();blobs=[]}
 function splash(p,gold){   // verteilt 8 bis 12 Felder um den Einschlag, möglichst ohne Überlappung
-  const n=8+U(7).acid,deep=2+U(7).deep*2/3,cx=p.x+half,cz=p.z+half,spots=[];
+  const n=8+U(7).acid,deep=2+U(7).deep,cx=p.x+half,cz=p.z+half,spots=[];
   for(let i=0;i<500&&spots.length<n;i++){
     const a=Math.random()*6.283,d=Math.sqrt(Math.random())*(2.6+n*.18+i*.012),x=Math.round(cx+Math.cos(a)*d),z=Math.round(cz+Math.sin(a)*d);
     if(x<0||z<0||x>=W||z>=W||floorAt(x-half,z-half,99)<0||spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.2))continue;
@@ -492,7 +499,7 @@ function star(x,y,z,wait,size){   // großer Glitzerstern: wächst kurz, leuchte
   o.position.set(x,y,z);o.visible=false;scene.add(o);stars.push({o,t:0,wait,size});
 }
 function part(g,x,y,z,w,h,d,c,glow){const o=cube(1,c,glow,g);o.position.set(x,y,z);o.scale.set(w,h,d)}
-const GIFTR=2.4;   // die äußeren Geschenke liegen in den 4 Ecken um das mittlere, je so weit in x und z
+const GIFTR=3.2;   // die äußeren Geschenke liegen in den 4 Ecken um das mittlere, je so weit in x und z
 function santa(x,y,z,gold){
   const g=new THREE.Group(),mark=new THREE.Group();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)part(mark,i*.3,0,j*.3,.28,.08,.28,(i+j)%2?0xffffff:0xe02a2a,true);
@@ -509,8 +516,8 @@ function santa(x,y,z,gold){
   part(g,1.9,.35,0,1.4,.05,.05,0x3a2a1a);
   g.scale.setScalar(1.7);mark.scale.setScalar(1.5);g.position.set(-19,H/2+8.5,z);scene.add(g,mark);
   const looks=[[0x2aa84a,0xd92b2b],[0xd92b2b,0x2aa84a],[0x2b6fd6,0xffffff],[0x2aa84a,0xffd21f],[0xd92b2b,0xffffff]];
-  const todo=[[0,0],...[[1,1],[-1,-1],[1,-1],[-1,1]].map(([a,b])=>[a*GIFTR,b*GIFTR])].slice(0,1+U(8).gifts).map(([i,j],n)=>({x:Math.max(-half,Math.min(half,x+i)),z:Math.max(-half,Math.min(half,z+j)),look:gold?[0xffc61a,0xd7dde3]:looks[n%5]}));
-  sleds.push({g,mark,todo,gold});
+  const todo=[[0,0],...[[1,1],[-1,-1],[1,-1],[-1,1]].map(([a,b])=>[a*GIFTR,b*GIFTR])].slice(0,1+2*U(8).gifts).map(([i,j],n)=>({x:Math.max(-half,Math.min(half,x+i)),z:Math.max(-half,Math.min(half,z+j)),look:gold?[0xffc61a,0xd7dde3]:looks[n%5]}));
+  sleds.push({g,mark,todo,gold,air:0,rest:[]});
 }
 function present(q,y,sled){
   const gold=sled.gold;
@@ -518,7 +525,7 @@ function present(q,y,sled){
   part(o,0,0,0,.75,.65,.75,c);part(o,0,0,0,.79,.69,.17,stripe);part(o,0,0,0,.17,.69,.79,stripe);
   part(o,-.14,.43,0,.22,.18,.16,stripe);part(o,.14,.43,0,.22,.18,.16,stripe);
   o.position.set(q.x,y,q.z);o.scale.setScalar(1.35);scene.add(o);
-  live.push({o,type:'gift',r:radius(8),idx:8,gold,sled,v:new THREE.Vector3(),left:0});
+  sled.air++;live.push({o,type:'gift',r:radius(8),idx:8,gold,sled,v:new THREE.Vector3(),left:0});
 }
 function fly(dt){
   sleds=sleds.filter(q=>{
@@ -538,14 +545,18 @@ function bounce(b){   // Flummi: springt zu einem Platz, auf dem noch Blöcke si
   const end=floorAt(fold(go[0]),fold(go[1]),99)-H/2+.85,vy=Math.sqrt(56*Math.max(4.2,top-p.y+2)),t=(vy+Math.sqrt(Math.max(0,vy*vy+56*(p.y-end))))/28;
   b.v.set((go[0]-p.x)/t,vy,(go[1]-p.z)/t);b.sq=1;return true;
 }
+function boomGifts(q){   // erst wenn alle Geschenke liegen, knallen sie zusammen – sonst fallen die späteren in den Krater der ersten
+  if(q.todo.length||q.air||!q.rest.length)return;
+  scene.remove(q.mark);for(const g of q.rest){const p=g.o.position;explode(p,g.r,g.gold,8,g.lower);count(8,1);g.done=true;scene.remove(g.o)}q.rest=[];
+}
 function land(b){
-  if(b.sled)scene.remove(b.sled.mark);
+  if(b.type=='gift'){b.rest=true;b.sled.air--;b.sled.rest.push(b);boomGifts(b.sled);return !b.done}
   if(b.type=='bounce'&&b.left>0){
     b.left--;count(6,1);explode(b.o.position,b.r*.72,b.gold,b.idx,b.lower,true);b.lower=0;
     if(bounce(b))return true;
   }
   const p=b.o.position;explode(p,b.r,b.gold,b.idx,b.lower);
-  if(b.type=='gift')count(8,1);if(b.type=='bounce')count(6,1);if(b.type=='acid')splash(p,b.gold);
+  if(b.type=='bounce')count(6,1);if(b.type=='acid')splash(p,b.gold);
   if(b.type=='cluster'){
     const n=clusters();for(let i=0;i<n;i++){const a=i/n*6.28+Math.random()*.5,s=2+Math.random()*2;spawn(b.idx,'mini',mini(),p.x,p.y+.3,p.z,Math.cos(a)*s,9+Math.random()*3,Math.sin(a)*s,b.gold)}
   }
@@ -639,7 +650,7 @@ addEventListener('pagehide',()=>save());
 if(save())try{localStorage.removeItem('blast-accounts')}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 let sure=false;
-$('#wipe').onclick=()=>{if(!sure){sure=true;$('#wipe').textContent='Nochmal tippen zum Löschen';return}sure=false;use({...fresh(),calm:S.calm,mute:S.mute});$('#wipe').textContent='Fortschritt gelöscht'};
+$('#wipe').onclick=()=>{if(!sure){sure=true;$('#wipe').textContent='Nochmal tippen zum Löschen';return}sure=false;use({...fresh(),calm:S.calm,mute:S.mute,gold:S.gold,skin:S.skin});$('#wipe').textContent='Fortschritt gelöscht'};
 function buy(cost){if(S.coins<cost)return false;S.coins-=cost;sfx('coin');return true}
 function row(label,right,on,off,fn){
   const b=document.createElement('button');b.className=on?'on':'';b.disabled=off;
@@ -713,6 +724,7 @@ function step(dt){
   fly(dt);
   const flying=live;live=[];
   const kept=flying.filter(b=>{
+    if(b.rest)return !b.done;
     const p=b.o.position,old=p.y;b.v.y-=28*dt;
     let nx=p.x+b.v.x*dt,nz=p.z+b.v.z*dt;
     if(b.type=='bounce'){   // unsichtbare Wände rund um die Insel
@@ -727,7 +739,7 @@ function step(dt){
     if(b.v.y<0&&y>=0&&p.y<=y-H/2+.85){p.y=y-H/2+.85;return land(b)}
     if(b.type=='bounce'&&p.y<=-H/2+.35){p.y=-H/2+.35;b.v.y=0;return land(b)}   // Loch bis ganz unten: auch dort fällt er nicht heraus
     if(p.y>-H)return true;
-    scene.remove(b.o);return false;
+    scene.remove(b.o);if(b.type=='gift'){b.sled.air--;boomGifts(b.sled)}return false;
   });
   live=kept.concat(live);
   acidStep(dt);cometStep(dt);
