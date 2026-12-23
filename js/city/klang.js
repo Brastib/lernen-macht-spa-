@@ -1,4 +1,6 @@
-// Voxel City – Klang-Werkstatt: berechnet jedes Geräusch einmal als fertige Aufnahme (Float32Array). Es gibt keine Klangdateien und keine fremden Rechte.
+// Voxel City – Klang-Werkstatt: berechnet jedes Geräusch einmal als fertige Aufnahme (Float32Array). Keine Klangdateien, keine fremden Rechte.
+// Eine Klangfamilie wie in Erzbomber: kurze Töne aus Sinus und Dreieck, ein dumpfer Schlag, ein weiches Rauschen, für alle derselbe Raum.
+// Alle Töne liegen auf D E F# A H (D-Dur-Pentatonik), derselben Tonart wie die Musik. Neue Geräusche nur aus ton_, bumm und staub bauen.
 // Kein Zugriff auf Browser-Ton: läuft im Hintergrund-Faden (klang-worker.js) und in Node (Tests). Abspielen: ton.js. Wann was klingt: regie.js.
 export const SR = 32000;
 const PI2 = Math.PI * 2, { sin, exp, max, min, abs, floor, tanh, pow } = Math;
@@ -23,7 +25,6 @@ export function schwing(sek, f, welle = 's', ph = 0) {   // s Sinus, z Säge, q 
 export function glocken(sek, l) {   // schwingende Körper: [Hz, Stärke, Ausklingzeit]
   const x = leer(sek); for (const [f, a, d, ph = 0] of l) { if (f > SR * 0.46) continue; const w = PI2 * f / SR, r = exp(-1 / (d * SR)), c = 2 * r * Math.cos(w); let y1 = a * sin(ph - w) / r, y2 = a * sin(ph - 2 * w) / (r * r); for (let i = 0; i < x.length; i++) { const y = c * y1 - r * r * y2; x[i] += y; y2 = y1; y1 = y; } } const n = min(200, x.length); for (let i = 0; i < n; i++) x[x.length - 1 - i] *= i / n; for (let i = 0; i < 20; i++) x[i] *= i / 20; return x;
 }
-export function zerre(x, v) { for (let i = 0; i < x.length; i++) x[i] = tanh(x[i] * v); return x; }
 export function hall(x, sek = 0.8, anteil = 0.25, hell = 3500) {   // kurzer Raum, einkanalig
   const n = floor(sek * SR), y = new Float32Array(x.length + n); y.set(x); const s = new Float32Array(y.length);
   for (const z of [0.0297, 0.0371, 0.0411, 0.0437]) { const d = floor(z * SR), g = pow(0.001, z / sek), b = new Float32Array(d); let p = 0, l = 0; const k = 1 - exp(-PI2 * hell / SR); for (let i = 0; i < y.length; i++) { const o = b[p]; l += (o - l) * k; b[p] = y[i] + l * g; s[i] += o * 0.25; if (++p === d) p = 0; } }
@@ -36,149 +37,87 @@ export function lautheit(x) {   // lautestes Stück von 60 ms, tiefe Töne zähl
 }
 function pegel(x, ziel) { const l = lautheit(x) || 1e-6; let p = 0; for (const v of x) p = max(p, abs(v)); const g = min(ziel / l, 0.95 / (p || 1)); for (let i = 0; i < x.length; i++) x[i] *= g; return x; }
 
-// ---------- Oft gebrauchte Teile ----------
+// ---------- Die drei Grundklänge ----------
 const zw = (r, a, b) => a + (b - a) * r();
-const schlag = (r, f, ab, q = 1, sek = ab * 7) => huelle(filter(rausch(sek, r), 'bp', f, q), 0.0008, ab);   // kurzer Schlag aus Rauschen
-const metall = (r, f, d, sek, st = 1) => glocken(sek, [[f, 1, d], [f * 2.76, 0.6 * st, d * 0.6], [f * 5.4, 0.35 * st, d * 0.4], [f * 8.9, 0.2 * st, d * 0.25], [f * (1.5 + r() * 0.1), 0.3, d * 0.5]]);
-const wumms = (r, f0, f1, d) => huelle(schwing(d * 5, (t) => f1 + (f0 - f1) * exp(-t / 0.03)), 0.001, d);
-const glo = (f, sek = 1.2, v = 1) => glocken(sek, [[f, 1 * v, sek * 0.28], [f * 2.005, 0.35 * v, sek * 0.2], [f * 3.01, 0.16 * v, sek * 0.12], [f * 5.2, 0.07 * v, sek * 0.05]]);
 const note = (m) => 440 * pow(2, (m - 69) / 12);
-const melo = (l, sek, st, hl = 0.6) => { const x = leer(sek); for (const [m, t, v = 1] of l) dazu(x, glo(note(m), st), t, v); return hall(x, hl, 0.22); };
-function motor(sek, r, f, zyl, rauh, dunkel) {   // Verbrennungsmotor: Zündimpulse mit kleinen Unterschieden je Zylinder
-  const x = leer(sek), amp = Array.from({ length: zyl }, () => zw(r, 1 - rauh, 1)), n = floor(sek * f); for (let k = 0; k < n; k++) { const t = (k + (r() - 0.5) * 0.05 * rauh) / f, a = amp[k % zyl]; const o = floor(t * SR), L = floor(SR / f * 1.6); for (let i = 0; i < L && o + i < x.length; i++) { if (o + i < 0) continue; const u = i / SR; x[o + i] += a * exp(-u * f * 2.6) * (sin(PI2 * u * f * 2.1) + 0.5 * sin(PI2 * u * f * 5.3) * exp(-u * f * 3)); } }
-  dazu(x, filter(rausch(sek, r, 'p'), 'bp', dunkel * 2.2, 0.6), 0, 0.35 * rauh); return filter(zerre(x, 1.4), 'lp', dunkel * 3, 0.6);
-}
-// Stimme: Tonquelle durch drei bewegliche Formanten, ergibt Gemurmel ohne echte Wörter
-const VOK = [[730, 1090, 2440], [530, 1840, 2480], [300, 2250, 2900], [570, 840, 2410], [320, 870, 2240]];
-function silben(r, n, f0, tempo = 0.15) {
-  const x = leer(n * tempo * 1.5 + 0.25); let t = 0.01; for (let i = 0; i < n; i++) { const d = tempo * zw(r, 0.75, 1.5), a = VOK[floor(r() * 5)], b = VOK[floor(r() * 5)], h = f0 * zw(r, 0.9, 1.15) * (1 - 0.12 * i / n), q = schwing(d, (u) => h * (1 + 0.05 * sin(u * 20) - 0.12 * u / d), 'z'); dazu(q, rausch(d, r), 0, 0.05); const s = leer(d); for (let k = 0; k < 3; k++) dazu(s, filter(q, 'bp', (u) => (a[k] + (b[k] - a[k]) * u / d) * (f0 > 160 ? 1.13 : 1), 7), 0, [1, 0.6, 0.25][k]); formen(s, (u) => pow(sin(Math.PI * min(1, u / d)), 0.6)); if (r() < 0.45) dazu(x, huelle(filter(rausch(0.06, r), 'bp', zw(r, 2500, 5500), 1.2), 0.008, 0.015), t - 0.03, 0.18); dazu(x, s, t, 1); t += d * zw(r, 0.85, 1.25); } return x.subarray(0, min(x.length, floor((t + 0.15) * SR)));
-}
-function ruf(r, l) { let e = 0; for (const [, d, , , p = 0] of l) e += d + p; const x = leer(e + 0.05); let t = 0.01; for (const [f0, d, f1, v = 1, p = 0, tr = 0, tz = 30] of l) { const s = schwing(d, (u) => (f0 + (f1 - f0) * u / d) * (1 + tr * sin(PI2 * tz * u))); dazu(s, schwing(d, (u) => 2 * (f0 + (f1 - f0) * u / d) * (1 + tr * sin(PI2 * tz * u))), 0, 0.12); formen(s, (u) => pow(sin(Math.PI * min(1, u / d)), 0.7)); dazu(x, s, t, v); t += d + p; } return x; }   // Vogelruf: [von Hz, Dauer, bis Hz, Stärke, Pause, Triller, Triller-Tempo]
-function donner(r, nah) {
-  const sek = nah ? 5.5 : 7, x = leer(sek), b = filter(rausch(sek, r, 'b'), 'lp', (t) => (nah ? 900 : 260) * exp(-t / 1.4) + 70, 0.6), h = Array.from({ length: 7 }, () => [zw(r, 0.1, sek * 0.55), zw(r, 0.25, 0.9), zw(r, 0.25, 0.8)]); dazu(x, formen(b, (t) => { let v = (nah ? min(1, t / 0.01) : min(1, t / 0.5)) * exp(-t / (nah ? 1.1 : 2.2)); for (const [m, w, a] of h) v += a * exp(-pow((t - m) / w, 2) * 3) * exp(-t / 3); return v * min(1, (sek - t) / 1.2); }), 0, 3);
-  if (nah) for (let i = 0; i < 26; i++) dazu(x, schlag(r, zw(r, 700, 3200), zw(r, 0.008, 0.05), 0.6), i === 0 ? 0 : pow(r(), 2) * 0.55, zw(r, 0.6, 2) * (i === 0 ? 1.6 : 1)); return hall(zerre(x, 0.9), 1.6, 0.3, 1400);
-}
-function funken(sek, r, dichte, f0, f1, st = 1) { const x = leer(sek), n = floor(sek * dichte); for (let i = 0; i < n; i++) dazu(x, schlag(r, zw(r, f0, f1), zw(r, 0.0008, 0.005), 1.5, 0.03), r() * (sek - 0.04), pow(r(), 3) * 3 * st); return x; }
-function tropfen(r, f, v = 1) { const x = schwing(0.09, (t) => f * (1 + t * 9)); return huelle(x, 0.001, 0.014).map((q) => q * v); }
+const D3 = 50, A3 = 57, D4 = 62, E4 = 64, FIS4 = 66, A4 = 69, H4 = 71, D5 = 74, E5 = 76, FIS5 = 78, A5 = 81, H5 = 83, D6 = 86, E6 = 88, FIS6 = 90, A6 = 93, HOCH = [D6, E6, FIS6, A6, 95, 98];
+/** Ton wie sTone in Erzbomber: schneller Anstieg, gleichmäßiges Ausklingen. m = Note, nach = Zielnote */
+const ton_ = (m, d, w = 'd', v = 1, nach = m) => formen(schwing(d + 0.02, (t) => note(m + (nach - m) * min(1, t / d)), w), (t) => v * min(1, t / 0.006) * exp(-6.5 * t / d) * min(1, max(0, d + 0.02 - t) / 0.02));
+/** Dumpfer Schlag wie sBoom in Erzbomber: fallender Sinus und dunkler werdendes Rauschen. g = Größe 0 bis 1 */
+function bumm(r, g) { const d = 0.12 + g * 1.1, x = formen(schwing(d, (t) => 32 + (80 + 60 * (1 - g)) * exp(-t / (0.03 + 0.12 * g))), (t) => min(1, t / 0.004) * exp(-5.5 * t / d)); return dazu(x, staub(r, d, 1500, 90 + 250 * (1 - g)), 0, 0.8); }
+/** Weiches Rauschen, das von f0 nach f1 dunkler (oder heller) wird */
+const staub = (r, d, f0, f1 = f0) => formen(filter(rausch(d, r), 'lp', (t) => f0 * pow(f1 / f0, t / d), 0.6), (t) => min(1, t / 0.005) * exp(-5 * t / d) * min(1, (d - t) / 0.01));
+const holz = (r, m, v = 1) => dazu(ton_(m, 0.09, 's', v), staub(r, 0.03, 2600, 700), 0, 0.5 * v);   // Klopfen mit Tonhöhe
+const folge = (l, sek, d = 0.3, w = 'd') => { const x = leer(sek); for (const [m, t, v = 1, e = d] of l) { dazu(x, ton_(m, e, w, v), t); dazu(x, ton_(m + 12, e * 0.7, 's', v * 0.3), t); } return x; };
 const boe = (r, sek) => { const p = [1, 2, 3, 5].map((k) => [k, r() * PI2, 1 / k]); return (t) => { let v = 0; for (const [k, h, a] of p) v += a * sin(PI2 * k * t / sek + h); return 0.5 + 0.24 * v; }; };   // langsames Auf und Ab, passt genau in die Schleife
+function motor(r, m, n) {   // rundes Brummen: ganze Zahl von Schwingungen, dadurch nahtlos
+  const f = note(m), x = leer(n / f); for (let i = 0; i < x.length; i++) { const t = i / x.length * n, p = PI2 * t; x[i] = (sin(p) * 0.7 + sin(2 * p) * 0.6 + sin(3 * p) * 0.35 + sin(4 * p) * 0.25 + sin(6 * p) * 0.1) * (0.8 + 0.2 * sin(p / 2)); } return x;
+}
 
 // ---------- Die Geräusche ----------
 // Name: [Gruppe, Fassungen, Zielpegel, Bau(r, Nr. der Fassung)]. Schleifen heißen am Ende S und laufen nahtlos.
+// Lautstärke-Ordnung: eigene Aktion 0,1 bis 0,2 · Geschehen in der Stadt 0,06 bis 0,1 · Grundrauschen darunter
 const K = {
-  // Bedienung
-  klick: ['Ui', 3, 0.1, (r) => { const x = glocken(0.09, [[zw(r, 1150, 1250), 1, 0.012], [2700, 0.3, 0.006]]); return dazu(x, schlag(r, 3000, 0.003), 0, 0.4); }],
-  waehlen: ['Ui', 2, 0.1, (r, i) => glocken(0.16, [[note(79 + i * 2), 1, 0.03], [note(91), 0.25, 0.018]])],
-  auf: ['Ui', 1, 0.1, () => melo([[72, 0, 0.8], [79, 0.05]], 0.35, 0.25, 0.2)],
-  zu: ['Ui', 1, 0.09, () => melo([[79, 0, 0.8], [72, 0.05]], 0.35, 0.22, 0.2)],
-  ja: ['Ui', 2, 0.14, (r, i) => melo(i ? [[76, 0], [81, 0.07]] : [[74, 0], [81, 0.07]], 0.6, 0.45, 0.3)],
-  nein: ['Ui', 1, 0.13, (r) => { const x = leer(0.4); for (const [t, f] of [[0, 175], [0.13, 139]]) dazu(x, huelle(filter(schwing(0.2, f, 'q'), 'lp', 900), 0.004, 0.06), t); return dazu(x, schlag(r, 200, 0.02), 0, 0.5); }],
-  kauf: ['Ui', 2, 0.17, (r, i) => { const x = leer(0.9); for (let k = 0; k < 5; k++) dazu(x, metall(r, zw(r, 2600, 3900), 0.07, 0.35, 0.6), k * 0.045 + r() * 0.02, 0.5); dazu(x, melo([[79, 0], [84 + i * 2, 0.09]], 0.6, 0.4, 0.3), 0.06, 0.8); return x; }],
-  einnahme: ['Ui', 2, 0.13, (r) => { const x = leer(1); for (let k = 0; k < 9; k++) dazu(x, metall(r, zw(r, 2300, 4600), 0.05, 0.3, 0.7), pow(k / 9, 0.8) * 0.55 + r() * 0.03, zw(r, 0.3, 0.7)); return x; }],
-  platzieren: ['Ui', 2, 0.2, (r) => { const x = wumms(r, 210, 70, 0.07); dazu(x, schlag(r, 900, 0.018), 0, 0.8); return dazu(x, glocken(0.3, [[420, 0.4, 0.03], [1130, 0.2, 0.02]]), 0); }],
-  ziel: ['Ui', 1, 0.2, (r) => { const x = leer(2.4); for (const [m, t, d, v] of [[67, 0, 0.16, 0.7], [72, 0.14, 0.16, 0.8], [76, 0.28, 0.16, 0.85], [79, 0.42, 1.2, 1], [72, 0.42, 1.2, 0.6], [76, 0.42, 1.2, 0.6]]) { const f = note(m), b = dazu(schwing(d + 0.25, (u) => f * (1 + 0.004 * sin(u * 34) * min(1, u * 3)), 'z'), schwing(d + 0.25, f * 1.004, 'z')); dazu(x, formen(filter(b, 'lp', (u) => 700 + 3600 * min(1, u / 0.06) * exp(-u / 0.8), 0.8), (u) => min(1, u / 0.02) * min(1, max(0, d + 0.24 - u) / 0.22)), t, 0.35 * v); } dazu(x, melo([[91, 0.42, 0.4], [96, 0.5, 0.4], [103, 0.58, 0.3]], 1.6, 1), 0); return hall(x, 1.1, 0.3); }],
-  hinweis: ['Ui', 1, 0.12, () => melo([[83, 0], [88, 0.1]], 0.7, 0.6, 0.5)],
-  warnung: ['Ui', 1, 0.15, () => melo([[74, 0], [71, 0.13], [74, 0.26, 0.8]], 0.8, 0.5, 0.4)],
-  monat: ['Ui', 1, 0.13, () => melo([[72, 0, 0.7], [76, 0.09, 0.7], [79, 0.18, 0.8], [84, 0.27]], 1, 0.8, 0.6)],
-  verlust: ['Ui', 1, 0.15, () => melo([[72, 0], [68, 0.16], [65, 0.32], [60, 0.48]], 1.2, 0.8, 0.6)],
-  speichern: ['Ui', 1, 0.1, (r) => dazu(melo([[84, 0.08, 0.7]], 0.5, 0.4, 0.3), schlag(r, 1800, 0.012), 0, 0.5)],
-  einzug: ['Ui', 1, 0.14, (r) => { const x = leer(1.1); for (let k = 0; k < 6; k++) dazu(x, metall(r, zw(r, 3000, 5200), 0.03, 0.15, 0.5), k * 0.06 + r() * 0.02, 0.35); return dazu(x, melo([[76, 0], [79, 0.1], [83, 0.2]], 0.7, 0.5, 0.4), 0.3); }],
-  rang: ['Ui', 1, 0.21, (r) => { const x = leer(3.4); for (const [t, d, ms, v] of [[0, 0.14, [60, 64, 67], 0.7], [0.16, 0.14, [60, 64, 67], 0.7], [0.32, 0.3, [65, 69, 72], 0.85], [0.66, 0.3, [67, 71, 74], 0.9], [1, 1.7, [60, 67, 72, 76], 1]]) for (const m of ms) { const f = note(m), b = dazu(schwing(d + 0.2, (u) => f * (1 + 0.004 * sin(u * 33) * min(1, u * 2)), 'z'), schwing(d + 0.2, f * 1.004, 'z')); dazu(x, formen(filter(b, 'lp', (u) => 600 + 3800 * min(1, u / 0.05) * exp(-u / 0.9), 0.8), (u) => min(1, u / 0.015) * min(1, max(0, d + 0.19 - u) / 0.18)), t, 0.3 * v); } for (const t of [0, 0.16, 0.32, 0.66, 1]) dazu(x, wumms(r, 130, 58, 0.09), t, 0.7); dazu(x, huelle(filter(rausch(1.8, r), 'hp', 4500), 0.004, 0.4), 1, 0.25); return hall(x, 1.3, 0.3); }],
-  // Baustelle
-  hammer: ['Bau', 4, 0.2, (r) => { const n = 2 + floor(r() * 3), x = leer(n * 0.3 + 0.4); let t = 0; for (let k = 0; k < n; k++) { const v = zw(r, 0.7, 1), f = zw(r, 480, 620); dazu(x, wumms(r, 260, 130, 0.025), t, v * 0.9); dazu(x, schlag(r, 1700, 0.006), t, v); dazu(x, glocken(0.25, [[f, 0.35, 0.03], [f * 2.6, 0.25, 0.018], [3900, 0.25, 0.04]]), t, v); t += zw(r, 0.22, 0.31); } return hall(x, 0.5, 0.18); }],
-  nagler: ['Bau', 2, 0.16, (r) => { const x = leer(0.9); for (const t of [0, 0.27, 0.5].slice(0, 2 + floor(r() * 2))) { dazu(x, schlag(r, 2200, 0.008, 0.6), t, 1); dazu(x, wumms(r, 300, 110, 0.02), t); dazu(x, huelle(filter(rausch(0.16, r), 'hp', 3500), 0.01, 0.03), t + 0.02, 0.25); } return hall(x, 0.4, 0.15); }],
-  saege: ['Bau', 2, 0.13, (r, i) => { const d = 1.7 + i * 0.4, sp = (t) => (t < 0.35 ? t / 0.35 : t > d - 0.4 ? (d - t) / 0.4 : 1), la = (t) => (t > 0.45 && t < d - 0.5 ? 1 : 0), x = schwing(d, (t) => 120 + 480 * sp(t) - 90 * la(t), 'z'), y = filter(x, 'bp', (t) => 1400 + 900 * sp(t), 1.5), z = filter(rausch(d, r), 'bp', 3800, 1); formen(z, (t) => la(t) * (0.8 + 0.2 * sin(t * 400))); dazu(y, z, 0, 0.7); dazu(y, filter(x, 'bp', 500, 2), 0, 0.4); return hall(formen(y, (t) => 0.25 + 0.75 * sp(t)), 0.4, 0.15).map((v, q, a) => v * min(1, q / 900, (a.length - q) / 2500)); }],
-  handsaege: ['Bau', 2, 0.1, (r) => { const n = 5, x = leer(n * 0.3 + 0.3); for (let k = 0; k < n; k++) { const h = k % 2, s = filter(rausch(0.24, r), 'bp', (t) => (h ? 1700 : 2500) + 1500 * t, 1.6); dazu(x, formen(s, (t) => sin(Math.PI * min(1, t / 0.24)) * (0.6 + 0.4 * sin(PI2 * 95 * t))), k * 0.28, h ? 0.6 : 1); } return x; }],
-  bohrer: ['Bau', 2, 0.11, (r, i) => { const d = 1 + i * 0.5, x = schwing(d, (t) => 210 + 60 * min(1, t * 6), 'z'), y = filter(x, 'bp', 1500, 1.2); dazu(y, filter(rausch(d, r), 'bp', 3000, 1), 0, 0.4); return formen(y, (t) => min(1, t * 20, (d - t) * 9) * (0.75 + 0.25 * sin(PI2 * 48 * t))); }],
-  presslufthammer: ['Bau', 2, 0.16, (r, i) => { const d = 1.5 + i * 0.5, x = leer(d + 0.2); for (let t = 0; t < d; t += 0.062 + r() * 0.004) { const v = zw(r, 0.75, 1); dazu(x, wumms(r, 190, 85, 0.014), t, v); dazu(x, schlag(r, 1500, 0.006, 0.7), t, v * 0.8); dazu(x, glocken(0.06, [[2350, 0.2, 0.01]]), t, v); } return hall(x, 0.5, 0.2); }],
-  bagger: ['Bau', 2, 0.15, (r) => { const d = 2.6, x = motor(d, r, 44, 4, 0.5, 330), hy = filter(schwing(d, (t) => 300 + 130 * sin(t * 2.4), 'z'), 'bp', (t) => 850 + 250 * sin(t * 2.4), 3); dazu(x, formen(hy, (t) => max(0, sin(t * 2.6))), 0, 0.35); dazu(x, formen(filter(rausch(d, r, 'p'), 'lp', 1300), (t) => (t > 1.2 && t < 2.1 ? sin((t - 1.2) / 0.9 * Math.PI) : 0)), 0, 1.6); for (let k = 0; k < 9; k++) dazu(x, schlag(r, zw(r, 500, 1700), 0.012), 1.3 + r() * 0.8, 0.5); return formen(x, (t) => min(1, t * 4, (d - t) * 3)); }],
-  schaufel: ['Bau', 3, 0.12, (r) => { const x = huelle(filter(rausch(0.45, r), 'bp', (t) => 1500 + 2200 * t, 0.8), 0.03, 0.1); dazu(x, metall(r, 1300, 0.05, 0.3, 0.5), 0.01, 0.12); const y = leer(0.9); dazu(y, x); dazu(y, huelle(filter(rausch(0.3, r), 'lp', 1100), 0.01, 0.07), 0.5, 0.9); return y; }],
-  kran: ['Bau', 2, 0.09, (r) => { const d = 2.8, h = (t) => min(1, t / 0.5, (d - t) / 0.6), x = filter(schwing(d, (t) => 95 + 130 * h(t), 'z'), 'bp', (t) => 500 + 500 * h(t), 2.5); dazu(x, schwing(d, (t) => 380 + 520 * h(t)), 0, 0.16); formen(x, h); dazu(x, metall(r, 640, 0.16, 0.8), d - 0.5, 0.25); return hall(x, 0.6, 0.25); }],
-  mischer: ['Bau', 2, 0.13, (r) => { const d = 2.6, x = motor(d, r, 31, 6, 0.4, 230); for (let k = 0; k < 90; k++) dazu(x, schlag(r, zw(r, 500, 2600), zw(r, 0.003, 0.012), 1.4, 0.06), r() * (d - 0.1), 0.45 * (0.5 + 0.5 * sin(k))); return formen(x, (t) => min(1, t * 3, (d - t) * 2.5)); }],
-  geruest: ['Bau', 4, 0.13, (r) => { const x = leer(1.1), n = 2 + floor(r() * 3); for (let k = 0; k < n; k++) { dazu(x, metall(r, zw(r, 520, 1150), zw(r, 0.08, 0.2), 0.8), k * zw(r, 0.12, 0.24), zw(r, 0.5, 1)); dazu(x, schlag(r, 2600, 0.004), k * 0.17, 0.4); } return hall(x, 0.5, 0.2); }],
-  stahl: ['Bau', 2, 0.16, (r) => { const x = metall(r, zw(r, 190, 260), 0.5, 1.8, 1.3); dazu(x, wumms(r, 140, 60, 0.08), 0, 1.2); dazu(x, metall(r, zw(r, 310, 390), 0.3, 1), 0.16, 0.5); return hall(x, 0.9, 0.3); }],
-  ziegel: ['Bau', 4, 0.13, (r) => { const x = leer(0.8); for (let k = 0; k < 3; k++) { const t = k * zw(r, 0.18, 0.24); dazu(x, glocken(0.15, [[zw(r, 850, 1300), 0.6, 0.014], [zw(r, 2100, 2900), 0.5, 0.01]]), t); dazu(x, schlag(r, 1400, 0.007), t, 0.7); } return x; }],
-  kelle: ['Bau', 2, 0.09, (r) => { const x = leer(0.9); for (const t of [0, 0.36]) dazu(x, formen(filter(rausch(0.28, r), 'bp', (u) => 2600 + 3000 * u, 1.3), (u) => sin(Math.PI * min(1, u / 0.28))), t, 0.8); dazu(x, metall(r, 1900, 0.08, 0.3, 0.7), 0.68, 0.35); return x; }],
-  schweissen: ['Bau', 2, 0.09, (r) => { const d = 1.6, x = filter(rausch(d, r), 'bp', 5200, 0.7); let v = 0.5; formen(x, () => { if (r() < 0.004) v = zw(r, 0.15, 1); return v; }); dazu(x, filter(schwing(d, 100, 'q'), 'bp', 2200, 1), 0, 0.35); dazu(x, funken(d, r, 45, 3000, 8000), 0, 1); return formen(x, (t) => min(1, t * 40, (d - t) * 12)); }],
-  glas: ['Bau', 2, 0.09, (r) => { const x = leer(0.7); for (let k = 0; k < 3; k++) dazu(x, glocken(0.4, [[zw(r, 1900, 2600), 0.6, 0.06], [zw(r, 4200, 5400), 0.4, 0.04], [zw(r, 7000, 9000), 0.2, 0.03]]), k * 0.17); return x; }],
-  farbe: ['Bau', 2, 0.07, (r) => { const x = leer(1.3); for (let k = 0; k < 3; k++) dazu(x, formen(filter(rausch(0.36, r, 'p'), 'bp', (t) => 1100 + (k % 2 ? -900 : 900) * t, 0.9), (t) => sin(Math.PI * min(1, t / 0.36))), k * 0.4); return x; }],
-  kies: ['Bau', 2, 0.15, (r) => { const x = leer(1.9); for (let k = 0; k < 170; k++) dazu(x, schlag(r, zw(r, 700, 3800), zw(r, 0.002, 0.009), 1.2, 0.05), pow(r(), 1.3) * 1.7, zw(r, 0.2, 0.8)); return dazu(x, huelle(filter(rausch(1.8, r, 'b'), 'lp', 500), 0.15, 0.5), 0, 1.2); }],
-  fertig: ['Bau', 1, 0.19, () => { const x = leer(2.6); for (const [m, t, v] of [[67, 0, 0.8], [71, 0.12, 0.8], [74, 0.24, 0.9], [79, 0.36, 1], [83, 0.5, 0.6], [86, 0.62, 0.5]]) dazu(x, glo(note(m), 1.6), t, v * 0.6); dazu(x, formen(filter(dazu(schwing(1.5, note(55), 'z'), schwing(1.5, note(62) * 1.002, 'z')), 'lp', 900), (t) => min(1, t * 6) * exp(-t / 0.5)), 0.36, 0.2); return hall(x, 1, 0.3); }],
-  abriss: ['Bau', 2, 0.26, (r) => { const d = 3.2, x = huelle(filter(rausch(d, r, 'b'), 'lp', (t) => 1400 * exp(-t / 0.7) + 120), 0.02, 0.75); for (let k = 0; k < 46; k++) { const t = pow(r(), 1.6) * 2.3; dazu(x, schlag(r, zw(r, 250, 2200), zw(r, 0.006, 0.05), 0.8), t, zw(r, 0.2, 1) * exp(-t / 1.4)); if (k % 4 === 0) dazu(x, wumms(r, 130, 45, 0.09), t * 0.7, 0.9); if (k % 9 === 0) dazu(x, metall(r, zw(r, 400, 1100), 0.12, 0.6), t, 0.15); } return hall(zerre(x, 1.2), 1.2, 0.3, 2000); }],
-  rueck: ['Bau', 1, 0.07, () => { const x = leer(2.4); for (let k = 0; k < 3; k++) dazu(x, formen(filter(schwing(0.34, 1180, 'q'), 'lp', 2600), (t) => min(1, t * 80, (0.34 - t) * 60)), k * 0.8); return x; }],
+  // Antworten auf das, was der Spieler tut
+  klick: ['Ui', 2, 0.08, (r, i) => ton_(i ? A5 : D6, 0.05, 's')],
+  waehlen: ['Ui', 1, 0.09, () => folge([[A5, 0], [D6, 0.04, 0.6]], 0.3, 0.12, 's')],
+  zu: ['Ui', 1, 0.08, () => folge([[D6, 0], [A5, 0.05, 0.7]], 0.3, 0.12, 's')],
+  ja: ['Ui', 1, 0.13, () => folge([[D5, 0], [A5, 0.08]], 0.4, 0.2)],
+  nein: ['Ui', 1, 0.12, () => filter(folge([[D4, 0], [A3, 0.1]], 0.35, 0.18, 'q'), 'lp', 1100)],
+  kauf: ['Ui', 2, 0.15, (r) => { const x = folge([[D5, 0], [A5, 0.08], [D6, 0.16, 0.7]], 0.6, 0.2); for (let k = 0; k < 4; k++) dazu(x, ton_(HOCH[floor(r() * 6)], 0.09, 's', 0.3), 0.2 + k * 0.05); return x; }],
+  einnahme: ['Ui', 3, 0.1, (r) => { const x = leer(0.6); for (let k = 0; k < 6; k++) dazu(x, ton_(HOCH[floor(r() * 6)], 0.11, 'd', 1 - k * 0.1), k * 0.055); return x; }],
+  platzieren: ['Ui', 2, 0.17, (r, i) => dazu(dazu(bumm(r, 0.12), holz(r, D4 + i * 7), 0, 0.7), staub(r, 0.2, 1200, 300), 0.02, 0.3)],
+  hinweis: ['Ui', 1, 0.1, () => folge([[A5, 0], [H5, 0.1]], 0.5, 0.28, 's')],
+  warnung: ['Ui', 1, 0.12, () => folge([[FIS5, 0], [D5, 0.14], [FIS5, 0.28, 0.8]], 0.7, 0.24)],
+  monat: ['Ui', 1, 0.1, () => folge([[D5, 0], [FIS5, 0.08], [A5, 0.16], [D6, 0.24]], 0.8, 0.3, 's')],
+  verlust: ['Ui', 1, 0.13, () => folge([[A5, 0], [FIS5, 0.16], [E5, 0.32], [H4, 0.48, 1, 0.6]], 1.2, 0.3)],
+  einzug: ['Ui', 1, 0.11, () => folge([[D5, 0], [FIS5, 0.09], [A5, 0.18]], 0.6, 0.25)],
+  // Anfang der Titelmelodie: klein beim fertigen Haus, länger beim Ziel, groß beim Aufstieg
+  fertig: ['Ui', 1, 0.15, () => folge([[FIS5, 0], [A5, 0.16], [D6, 0.32, 1, 0.7]], 1.2, 0.35)],
+  ziel: ['Ui', 1, 0.17, () => folge([[FIS5, 0], [A5, 0.16], [FIS5, 0.33, 0.8], [E5, 0.49, 0.8], [D5, 0.65, 0.6, 1.1], [A5, 0.65, 0.8, 1.1], [D6, 0.65, 1, 1.1]], 1.9, 0.35)],
+  rang: ['Ui', 1, 0.19, (r) => { const x = leer(3); for (const [m, t, d] of [[FIS5, 0, 0.35], [A5, 0.33, 0.6], [FIS5, 0.98, 0.3], [E5, 1.14, 0.4], [D6, 1.47, 1.4]]) { dazu(x, ton_(m, d), t); dazu(x, ton_(m - 12, d, 's', 0.5), t); } for (const m of [D4, FIS4, A4, D5]) dazu(x, ton_(m, 1.4, 's', 0.5), 1.47); dazu(x, bumm(r, 0.3), 0, 0.6); dazu(x, bumm(r, 0.5), 1.47, 0.9); for (let k = 0; k < 10; k++) dazu(x, ton_(HOCH[k % 6], 0.15, 's', 0.25), 1.55 + k * 0.08); return x; }],
+  hallo: ['Ui', 6, 0.1, (r, i) => { const x = leer(0.5), g = i % 2 ? 0 : 12; let k = floor(r() * 3); for (let n = 0; n < 3 + (i % 3 === 0 ? 1 : 0); n++) { const m = [A3, D4, E4, FIS4, A4][k] + g; dazu(x, ton_(m, 0.1, 'd', 1, m + (n % 2 ? -1 : 1.5)), n * 0.085); k = min(4, max(0, k + (r() < 0.5 ? 1 : -1))); } return filter(x, 'lp', 2600); }],
+  // Baustelle: je Phase ein Klang, gestimmt, spielt im Takt der Musik
+  hammer: ['Bau', 3, 0.1, (r, i) => { const x = leer(0.6); for (const [t, v] of [[0, 1], [0.163, 0.7], ...(i ? [[0.326, 0.85]] : [])]) dazu(x, holz(r, [A4, D5, H4][i], v), t); return x; }],
+  bagger: ['Bau', 2, 0.09, (r) => { const x = formen(filter(rausch(0.9, r, 'p'), 'lp', (t) => 500 + 900 * sin(PI2 * t / 1.8)), (t) => sin(Math.PI * min(1, t / 0.9))); dazu(x, bumm(r, 0.2), 0.65, 0.35); return x; }],
+  mischer: ['Bau', 2, 0.07, (r) => { const x = leer(1); for (let k = 0; k < 6; k++) dazu(x, staub(r, 0.16, 1100, 350), k * 0.163, k % 2 ? 0.6 : 1); return x; }],
+  stahl: ['Bau', 3, 0.075, (r, i) => { const m = [D5, A5, FIS5][i], x = ton_(m, 0.7, 's'); dazu(x, ton_(m + 12, 0.4, 's', 0.35)); return dazu(x, holz(r, m - 12), 0, 0.5); }],
+  ziegel: ['Bau', 3, 0.09, (r, i) => { const x = leer(0.35); for (const t of [0, 0.163]) dazu(x, holz(r, [D5, E5, A5][i], t ? 0.7 : 1), t); return x; }],
+  saege: ['Bau', 2, 0.065, (r) => { const x = leer(0.9); for (let k = 0; k < 4; k++) dazu(x, formen(filter(rausch(0.15, r), 'bp', k % 2 ? 1500 : 2100, 0.8), (t) => sin(Math.PI * min(1, t / 0.15))), k * 0.163, k % 2 ? 0.6 : 1); return x; }],
+  abriss: ['Bau', 2, 0.2, (r) => { const x = leer(2); dazu(x, bumm(r, 0.8)); for (let k = 0; k < 9; k++) dazu(x, bumm(r, 0.08 + r() * 0.15), 0.12 + pow(r(), 1.4) * 1.1, 0.4 * (1 - k / 12)); return x; }],
   // Leute und Häuser
-  schritt: ['Leute', 8, 0.055, (r) => { const x = leer(0.22); dazu(x, schlag(r, zw(r, 260, 420), 0.014, 0.8), 0, 1); dazu(x, schlag(r, zw(r, 1300, 2300), 0.007, 0.7), 0.004, 0.35); return dazu(x, schlag(r, zw(r, 900, 1500), 0.009, 0.7), zw(r, 0.055, 0.08), 0.4); }],
-  schrittnass: ['Leute', 4, 0.06, (r) => { const x = leer(0.3); dazu(x, schlag(r, 420, 0.016, 0.7), 0, 0.8); dazu(x, huelle(filter(rausch(0.2, r), 'bp', (t) => 2300 + 7000 * t, 1.2), 0.008, 0.025), 0.005, 0.7); return dazu(x, tropfen(r, zw(r, 700, 1200)), 0.05, 0.25); }],
-  schrittschnee: ['Leute', 5, 0.06, (r) => { const x = leer(0.34); for (const [t, v] of [[0, 1], [0.1, 0.6]]) { const s = formen(filter(rausch(0.17, r), 'bp', (u) => 1500 + 5000 * u, 1.4), (u) => sin(Math.PI * min(1, u / 0.17)) * (0.55 + 0.45 * sin(PI2 * 75 * u))); dazu(x, s, t, v); } return x; }],
-  tuer: ['Leute', 2, 0.13, (r) => { const x = leer(0.9); dazu(x, schlag(r, 1900, 0.004), 0, 0.6); dazu(x, metall(r, 900, 0.03, 0.2, 0.6), 0.03, 0.2); const q = filter(schwing(0.4, (t) => 190 + 170 * t + 25 * sin(t * 60), 'z'), 'bp', 1100, 4); dazu(x, formen(q, (t) => sin(Math.PI * min(1, t / 0.4)) * 0.3), 0.1); dazu(x, wumms(r, 170, 75, 0.05), 0.58, 1.2); dazu(x, schlag(r, 700, 0.015), 0.58, 0.8); return hall(x, 0.4, 0.2); }],
-  ladenglocke: ['Leute', 2, 0.08, (r, i) => { const x = leer(1.1); for (let k = 0; k < 3; k++) dazu(x, glocken(0.8, [[2093 * (1 + i * 0.12), 0.7, 0.16], [5200, 0.3, 0.07], [7900, 0.15, 0.04]]), k * 0.11 + r() * 0.02, 1 - k * 0.25); return x; }],
-  kasse: ['Leute', 2, 0.1, (r) => { const x = leer(1.1); dazu(x, schlag(r, 1500, 0.006), 0, 0.8); dazu(x, huelle(filter(rausch(0.16, r), 'bp', 900), 0.01, 0.04), 0.04, 0.6); dazu(x, glocken(0.9, [[2637, 0.8, 0.2], [5274, 0.3, 0.1], [7050, 0.2, 0.06]]), 0.12, 0.8); for (let k = 0; k < 4; k++) dazu(x, metall(r, zw(r, 3100, 5000), 0.03, 0.12, 0.5), 0.25 + k * 0.05, 0.3); return x; }],
-  piep: ['Leute', 2, 0.05, (r, i) => { const x = leer(0.8); for (let k = 0; k < 1 + i * 2; k++) dazu(x, formen(schwing(0.09, 2050), (t) => min(1, t * 300, (0.09 - t) * 200)), k * zw(r, 0.24, 0.32)); return x; }],
-  aufzug: ['Leute', 1, 0.11, () => { const x = leer(1.8); dazu(x, glocken(1.6, [[1319, 0.8, 0.35], [2640, 0.3, 0.2], [3960, 0.12, 0.1]]), 0); return dazu(x, glocken(1.3, [[1047, 0.7, 0.35], [2094, 0.3, 0.2]]), 0.28); }],
-  aufzugfahrt: ['Leute', 1, 0.09, (r) => { const d = 2, h = (t) => min(1, t / 0.4, (d - t) / 0.5), x = filter(schwing(d, (t) => 60 + 70 * h(t), 'z'), 'bp', (t) => 260 + 260 * h(t), 1.6); dazu(x, filter(rausch(d, r, 'p'), 'lp', 500), 0, 0.5); return formen(x, h); }],
-  telefon: ['Leute', 2, 0.055, (r, i) => { const x = leer(1.9); for (const t of [0, 0.9]) if (i) for (let k = 0; k < 4; k++) dazu(x, glo(note([88, 91, 95, 91][k]), 0.25), t + k * 0.12, 0.7); else dazu(x, formen(dazu(schwing(0.55, 1320), schwing(0.55, 1568)), (u) => (0.5 + 0.5 * sin(PI2 * 20 * u)) * min(1, u * 40, (0.55 - u) * 40)), t); return x; }],
-  rede: ['Leute', 8, 0.075, (r, i) => silben(r, 4 + floor(r() * 5), i % 2 ? zw(r, 105, 140) : zw(r, 185, 235), zw(r, 0.12, 0.16))],
-  hallo: ['Leute', 6, 0.1, (r, i) => silben(r, 2, i % 2 ? zw(r, 120, 150) : zw(r, 210, 260), 0.19)],
-  lachen: ['Leute', 3, 0.065, (r, i) => { const x = leer(1.3), f = i % 2 ? 150 : 270; for (let k = 0; k < 6; k++) { const q = schwing(0.12, f * (1.2 - k * 0.05), 'z'); dazu(q, rausch(0.12, r), 0, 0.25); const s = dazu(filter(q, 'bp', 820, 5), filter(q, 'bp', 1350, 6), 0, 0.6); dazu(x, formen(s, (t) => sin(Math.PI * min(1, t / 0.12))), k * 0.16, 1 - k * 0.11); } return x; }],
-  tasten: ['Leute', 3, 0.05, (r) => { const x = leer(1.6); let t = 0; while (t < 1.4) { dazu(x, schlag(r, zw(r, 1600, 3200), 0.003, 1, 0.03), t, zw(r, 0.5, 1)); dazu(x, schlag(r, 500, 0.005, 1, 0.04), t + 0.004, 0.4); t += zw(r, 0.07, 0.2); } return x; }],
-  geschirr: ['Leute', 3, 0.05, (r) => { const x = leer(1.3); for (let k = 0; k < 5; k++) dazu(x, glocken(0.35, [[zw(r, 1700, 3100), 0.6, 0.04], [zw(r, 3900, 5600), 0.4, 0.03], [zw(r, 6500, 8500), 0.2, 0.02]]), r() * 0.9, zw(r, 0.3, 1)); return hall(x, 0.3, 0.15); }],
-  maschine: ['Leute', 2, 0.11, (r) => { const x = leer(2.1); for (let k = 0; k < 3; k++) { dazu(x, huelle(filter(rausch(0.3, r), 'hp', 2600), 0.02, 0.07), k * 0.66, 0.35); dazu(x, wumms(r, 150, 60, 0.07), k * 0.66 + 0.22, 1.1); dazu(x, metall(r, 420, 0.07, 0.4), k * 0.66 + 0.22, 0.3); } return hall(x, 0.8, 0.3); }],
-  schulgong: ['Leute', 1, 0.1, () => melo([[76, 0], [72, 0.55], [74, 1.1], [67, 1.65]], 3.2, 1.8, 1)],
-  kinder: ['Leute', 3, 0.05, (r) => { const x = leer(2.6); for (let k = 0; k < 6; k++) dazu(x, silben(r, 2 + floor(r() * 2), zw(r, 300, 390), 0.17), r() * 1.8, zw(r, 0.3, 1)); return hall(x, 0.9, 0.4); }],
-  hund: ['Leute', 3, 0.085, (r) => { const f = zw(r, 330, 480), x = leer(1); for (let k = 0; k < 1 + floor(r() * 3); k++) { const q = schwing(0.15, (t) => f * (1 + 0.7 * sin(Math.PI * min(1, t / 0.13))), 'z'); dazu(q, rausch(0.15, r), 0, 0.5); dazu(x, huelle(dazu(filter(q, 'bp', 950, 2.5), filter(q, 'bp', 1900, 3), 0, 0.5), 0.012, 0.04), k * zw(r, 0.24, 0.32)); } return hall(x, 0.6, 0.25); }],
-  katze: ['Leute', 2, 0.055, (r) => { const d = 0.75, q = schwing(d, (t) => 520 + 280 * sin(Math.PI * min(1, t / d)) + 8 * sin(t * 40), 'z'), x = filter(q, 'bp', (t) => 900 + 1100 * sin(Math.PI * min(1, t / 0.5)), 3); return formen(x, (t) => pow(sin(Math.PI * min(1, t / d)), 0.8)); }],
-  fahrradklingel: ['Leute', 1, 0.055, (r) => { const x = leer(1); for (let k = 0; k < 8; k++) dazu(x, metall(r, 2250, 0.09, 0.4, 0.6), floor(k / 4) * 0.3 + (k % 4) * 0.035, 0.5); return x; }],
-  jubel: ['Leute', 2, 0.1, (r) => { const d = 4, x = leer(d), h = (t) => min(1, t / 0.5) * exp(-max(0, t - 1.6) / 0.9); for (let k = 0; k < 420; k++) { const t = r() * (d - 0.1); dazu(x, schlag(r, zw(r, 900, 2300), 0.006, 1, 0.05), t, h(t) * zw(r, 0.3, 1)); } for (let k = 0; k < 14; k++) { const f = zw(r, 190, 420), q = schwing(1.5, (t) => f * (1 + 0.35 * sin(Math.PI * min(1, t / 1.5))), 'z'), s = dazu(filter(q, 'bp', 780, 5), filter(q, 'bp', 1250, 6), 0, 0.6); dazu(x, formen(s, (t) => sin(Math.PI * min(1, t / 1.5))), r() * 1.6, 0.35); } return hall(x, 0.9, 0.35).map((v, i, a) => v * min(1, (a.length - i) / 9000)); }],
+  schritt: ['Leute', 5, 0.03, (r) => dazu(staub(r, 0.05, zw(r, 700, 1000), 300), ton_(D3, 0.05, 's', 0.4))],
+  tuer: ['Leute', 1, 0.1, (r) => { const x = leer(0.5); dazu(x, holz(r, A4), 0, 0.5); return dazu(x, bumm(r, 0.1), 0.18); }],
+  aufzug: ['Leute', 1, 0.09, () => folge([[A5, 0], [FIS5, 0.22, 0.8]], 1, 0.6, 's')],
+  kasse: ['Leute', 3, 0.055, (r) => { const m = HOCH[floor(r() * 4)]; return folge([[m, 0], [m + (m === FIS6 ? 3 : 5), 0.06, 0.8]], 0.3, 0.14, 's'); }],
   // Straße
-  autoS: ['Straße', 1, 0.12, (r) => { const d = 2.5, x = schleife(dazu(motor(d, r, 62, 4, 0.25, 260), filter(rausch(d, r, 'p'), 'bp', 700, 0.5), 0, 0.35), 0.4); return x; }],
-  lkwS: ['Straße', 1, 0.14, (r) => { const d = 2.5; return schleife(dazu(motor(d, r, 36, 6, 0.55, 230), filter(schwing(d, 1240), 'lp', 3000), 0, 0.02), 0.4); }],
-  reifenS: ['Straße', 1, 0.09, (r) => schleife(filter(rausch(3.4, r, 'p'), 'bp', 950, 0.55), 0.4)],
-  nassS: ['Straße', 1, 0.09, (r) => { const x = filter(rausch(3.4, r), 'bp', 4200, 0.5); dazu(x, funken(3.4, r, 120, 2500, 7000), 0, 0.4); return schleife(x, 0.4); }],
-  hupe: ['Straße', 4, 0.075, (r, i) => { const [a, b] = [[415, 523], [349, 440], [466, 587], [392, 494]][i], x = leer(0.9); for (const [t, d] of i % 2 ? [[0, 0.42]] : [[0, 0.12], [0.2, 0.24]]) { const q = dazu(schwing(d, a, 'q'), schwing(d, b, 'q')); dazu(x, formen(filter(filter(q, 'lp', 2300), 'hp', 300), (u) => min(1, u * 90, (d - u) * 60)), t); } return hall(x, 0.6, 0.25); }],
-  lkwhupe: ['Straße', 1, 0.09, () => { const d = 0.8, q = dazu(dazu(schwing(d, 175, 'z'), schwing(d, 220, 'z')), schwing(d, 262, 'z')); return hall(formen(filter(q, 'lp', 1700), (t) => min(1, t * 25, (d - t) * 14)), 0.9, 0.3); }],
-  bremse: ['Straße', 3, 0.05, (r) => { const d = zw(r, 0.45, 0.8), f = zw(r, 2200, 2900), x = schwing(d, (t) => f * (1 - 0.12 * t / d) * (1 + 0.004 * sin(t * 170))); dazu(x, filter(rausch(d, r), 'bp', f, 5), 0, 0.8); return formen(x, (t) => sin(Math.PI * min(1, t / d))); }],
-  druckluft: ['Straße', 2, 0.085, (r) => { const x = huelle(filter(rausch(0.7, r), 'hp', 1900), 0.004, 0.14); return dazu(x, schlag(r, 700, 0.01), 0, 0.6); }],
-  blinker: ['Straße', 1, 0.03, (r) => { const x = leer(1.6); for (let k = 0; k < 4; k++) dazu(x, glocken(0.05, [[k % 2 ? 1500 : 1900, 1, 0.004]]), k * 0.38); return x; }],
-  anlassen: ['Straße', 2, 0.1, (r) => { const x = leer(1.8); dazu(x, formen(filter(schwing(0.5, (t) => 85 + 12 * sin(t * 75), 'z'), 'bp', 700, 1), (t) => 0.6 + 0.4 * sin(t * 75)), 0, 0.5); dazu(x, formen(motor(1.3, r, 58, 4, 0.4, 280), (t) => min(1, t * 12) * exp(-t / 0.5)), 0.45, 1.2); return x; }],
-  autotuer: ['Straße', 2, 0.11, (r) => { const x = wumms(r, 160, 68, 0.045); dazu(x, schlag(r, 900, 0.012), 0, 0.8); return hall(dazu(x, metall(r, 1200, 0.02, 0.1, 0.5), 0.02, 0.15), 0.35, 0.18); }],
-  palette: ['Straße', 2, 0.13, (r) => { const x = leer(1.1); for (const t of [0, 0.09, 0.42]) { dazu(x, wumms(r, 210, 95, 0.03), t); dazu(x, glocken(0.2, [[zw(r, 380, 520), 0.6, 0.025], [zw(r, 900, 1200), 0.4, 0.015]]), t); } return hall(x, 0.4, 0.2); }],
-  // Rettung
-  sireneS: ['Rettung', 1, 0.17, () => { const d = 1.9, h = d / 4, x = leer(d); for (let i = 0; i < x.length; i++) { const t = i / SR, k = floor(t / h) % 2; let v = 0; const f = k ? 585 : 440, u = t % h; for (let o = 1; o < 9; o++) v += sin(PI2 * f * o * u) * [0, 0.5, 0.8, 1, 0.55, 0.4, 0.3, 0.2, 0.12][o]; x[i] = v * min(1, u * 160, (h - u) * 160); } return zerre(x, 0.7); }],
-  brandS: ['Rettung', 1, 0.15, (r) => { const d = 5.5, b = boe(r, 5), x = formen(filter(rausch(d, r, 'b'), 'lp', 500), (t) => 0.6 + b(t)); dazu(x, formen(filter(rausch(d, r, 'p'), 'bp', 1100, 0.6), b), 0, 0.5); dazu(x, funken(d, r, 38, 1200, 6500, 1.6)); return schleife(x, 0.5); }],
-  wasserS: ['Rettung', 1, 0.12, (r) => { const x = filter(rausch(3.5, r), 'bp', 2300, 0.45); dazu(x, filter(rausch(3.5, r, 'p'), 'lp', 600), 0, 0.5); return schleife(x, 0.5); }],
-  alarm: ['Rettung', 1, 0.15, () => { const x = leer(1.6); for (let k = 0; k < 4; k++) dazu(x, formen(filter(schwing(0.18, k % 2 ? 740 : 988, 'q'), 'lp', 3200), (t) => min(1, t * 90, (0.18 - t) * 90)), k * 0.2); return hall(x, 0.9, 0.35); }],
-  zischen: ['Rettung', 2, 0.12, (r) => huelle(filter(rausch(1.9, r), 'bp', (t) => 5200 - 1500 * t, 0.6), 0.03, 0.45)],
-  glasbruch: ['Rettung', 2, 0.16, (r) => { const x = leer(1.5); dazu(x, schlag(r, 3500, 0.02, 0.5), 0, 1); for (let k = 0; k < 34; k++) dazu(x, glocken(0.25, [[zw(r, 2300, 8500), 0.5, zw(r, 0.01, 0.05)], [zw(r, 3500, 11000), 0.3, 0.02]]), pow(r(), 2) * 1.1, zw(r, 0.2, 0.9)); return x; }],
-  gerettet: ['Rettung', 1, 0.17, () => melo([[72, 0], [76, 0.11], [79, 0.22], [84, 0.33], [88, 0.5, 0.6]], 1.6, 1.1, 0.8)],
-  funk: ['Rettung', 3, 0.07, (r) => { const s = zerre(filter(filter(silben(r, 5, 150, 0.12), 'hp', 500), 'lp', 2400), 4), x = leer(s.length / SR + 0.35); dazu(x, huelle(filter(rausch(0.08, r), 'bp', 2500), 0.002, 0.03), 0, 0.8); dazu(x, s, 0.08, 0.7); dazu(x, huelle(filter(rausch(0.2, r), 'bp', 2200), 0.002, 0.05), s.length / SR + 0.1, 0.8); return x; }],
-  // Wetter und Natur
-  regenS: ['Umgebung', 1, 0.1, (r) => { const d = 6.5, x = filter(filter(rausch(d, r), 'hp', 1500, 0.6), 'lp', 7500, 0.6).map((v) => v * 0.16); dazu(x, funken(d, r, 260, 1800, 7000), 0, 0.6); for (let k = 0; k < 70; k++) dazu(x, tropfen(r, zw(r, 700, 2400)), r() * (d - 0.1), 0.05 + r() * 0.14); return schleife(x, 0.6); }],
-  gussS: ['Umgebung', 1, 0.14, (r) => { const d = 6, x = filter(rausch(d, r, 'p'), 'hp', 260, 0.6); dazu(x, filter(rausch(d, r), 'bp', 3000, 0.4), 0, 0.45); dazu(x, funken(d, r, 420, 900, 5000), 0, 0.35); return schleife(x, 0.6); }],
-  dachS: ['Umgebung', 1, 0.08, (r) => { const d = 5.5, x = funken(d, r, 90, 500, 1700, 1); for (let k = 0; k < 40; k++) dazu(x, tropfen(r, zw(r, 380, 900)), r() * (d - 0.1), 0.3); return schleife(dazu(x, filter(rausch(d, r, 'p'), 'lp', 700), 0, 0.25), 0.5); }],
-  windS: ['Umgebung', 1, 0.1, (r) => { const d = 9, b = boe(r, 8.2), x = filter(rausch(d, r, 'p'), 'bp', (t) => 240 + 420 * b(t), 1.1); formen(x, (t) => 0.35 + 0.8 * b(t)); return schleife(x, 0.8); }],
-  boeS: ['Umgebung', 1, 0.09, (r) => { const d = 7, b = boe(r, 6.2), x = filter(rausch(d, r), 'bp', (t) => 620 + 520 * b(t), 7); formen(x, (t) => pow(max(0, b(t)), 1.5)); return schleife(x, 0.8); }],   // Pfeifen um Hausecken
-  blaetterS: ['Umgebung', 1, 0.06, (r) => { const d = 6, b = boe(r, 5.4), x = filter(rausch(d, r), 'bp', 4600, 0.6); formen(x, (t) => b(t) * (0.8 + 0.2 * r())); return schleife(x, 0.6); }],
-  stadtS: ['Umgebung', 1, 0.09, (r) => { const d = 9, b = boe(r, 8.2), x = filter(rausch(d, r, 'b'), 'lp', 420); dazu(x, formen(filter(rausch(d, r, 'p'), 'bp', 620, 0.5), b), 0, 0.5); for (let k = 0; k < 4; k++) { const m = zw(r, 1.5, 7), f = zw(r, 380, 800); dazu(x, formen(filter(rausch(d, r, 'p'), 'bp', f, 1), (t) => exp(-pow((t - m) / 0.9, 2))), 0, 0.7); } return schleife(x, 0.8); }],
-  stimmenS: ['Umgebung', 1, 0.06, (r) => { const d = 8.5, x = leer(d); for (let k = 0; k < 34; k++) { const s = silben(r, 4 + floor(r() * 6), r() < 0.5 ? zw(r, 100, 145) : zw(r, 175, 250), 0.15); dazu(x, s, r() * (d - 1.6), zw(r, 0.25, 1)); } return schleife(filter(hall(x, 0.7, 0.45), 'lp', 2600).slice(0, floor(d * SR)), 0.8); }],
-  grillenS: ['Umgebung', 1, 0.045, (r) => { const d = 6, x = leer(d); for (const [f, p, v, o] of [[4300, 0.5, 1, 0], [4750, 0.6, 0.5, 0.2], [3900, 0.75, 0.4, 0.33]]) for (let t = o; t < d; t += p) for (let k = 0; k < 3; k++) dazu(x, formen(schwing(0.022, f), (u) => sin(Math.PI * min(1, u / 0.022))), t + k * 0.034, v); return x.map((v, i) => v * min(1, i / 400, (x.length - i) / 400)); }],
-  feuerwerk: ['Umgebung', 4, 0.2, (r) => { const x = leer(3.4), t0 = 0.75; dazu(x, formen(schwing(0.7, (t) => 700 + 2100 * t), (t) => 0.5 * t / 0.7)); dazu(x, formen(filter(rausch(0.7, r), 'bp', 3000), (t) => 0.3 * t)); dazu(x, wumms(r, 160, 48, 0.16), t0, 2); dazu(x, huelle(filter(rausch(1, r), 'lp', 1500), 0.001, 0.09), t0, 1.4); for (let k = 0; k < 70; k++) dazu(x, schlag(r, zw(r, 2500, 7500), 0.004, 1, 0.03), t0 + 0.25 + pow(r(), 1.4) * 1.5, zw(r, 0.1, 0.5)); return hall(x, 1.6, 0.35, 2500); }],
-  donner: ['Umgebung', 3, 0.3, (r) => donner(r, true)],
-  donnerfern: ['Umgebung', 3, 0.16, (r) => donner(r, false)],
-  amsel: ['Umgebung', 4, 0.05, (r) => { const l = [], n = 4 + floor(r() * 4); for (let k = 0; k < n; k++) { const f = zw(r, 1700, 2900); l.push([f, zw(r, 0.08, 0.2), f * zw(r, 0.8, 1.25), zw(r, 0.6, 1), zw(r, 0.02, 0.08)]); } for (let k = 0; k < 4; k++) l.push([zw(r, 4200, 6200), 0.05, zw(r, 4000, 6500), 0.35, 0.015, 0.06, 45]); return hall(ruf(r, l), 0.9, 0.3, 5000); }],
-  meise: ['Umgebung', 3, 0.045, (r) => { const l = [], a = zw(r, 4300, 4900), b = a * 0.77; for (let k = 0; k < 3 + floor(r() * 2); k++) l.push([a, 0.1, a * 0.98, 1, 0.04], [b, 0.14, b * 0.98, 0.9, 0.07]); return hall(ruf(r, l), 0.7, 0.25, 6000); }],
-  spatz: ['Umgebung', 4, 0.045, (r) => { const l = []; for (let k = 0; k < 3 + floor(r() * 5); k++) { const f = zw(r, 3100, 4200); l.push([f, zw(r, 0.05, 0.09), f * zw(r, 1.1, 1.5), zw(r, 0.5, 1), zw(r, 0.06, 0.2), 0.08, 80]); } return ruf(r, l); }],
-  taube: ['Umgebung', 2, 0.06, (r) => { const f = zw(r, 430, 480), x = ruf(r, [[f, 0.22, f * 1.04, 0.7, 0.05, 0.02, 22], [f * 1.18, 0.5, f * 1.1, 1, 0.06, 0.015, 22], [f, 0.28, f * 0.95, 0.7, 0.3, 0.02, 22]]); return hall(dazu(x, filter(rausch(x.length / SR, r), 'bp', f, 6), 0, 0.02), 0.8, 0.3); }],
-  kraehe: ['Umgebung', 2, 0.05, (r) => { const x = leer(1.5); for (let k = 0; k < 3; k++) { const q = schwing(0.28, (t) => 560 - 260 * t + 30 * sin(t * 500), 'z'); dazu(q, rausch(0.28, r), 0, 0.5); dazu(x, formen(filter(q, 'bp', 1450, 1.8), (t) => sin(Math.PI * min(1, t / 0.28))), k * 0.42, 1 - k * 0.15); } return hall(x, 1, 0.35); }],
-  eule: ['Umgebung', 2, 0.055, (r) => { const f = zw(r, 370, 420); return hall(ruf(r, [[f, 0.4, f * 0.97, 1, 0.5], [f, 0.12, f, 0.6, 0.08], [f, 0.14, f, 0.7, 0.06], [f * 1.03, 0.75, f * 0.93, 1, 0, 0.012, 9]]), 1.4, 0.4); }],
-  glocke: ['Umgebung', 1, 0.09, () => { const f = 262; return glocken(5, [[f * 0.5, 0.5, 2.2], [f, 0.8, 1.6], [f * 1.19, 0.55, 1.2], [f * 1.5, 0.35, 0.9], [f * 2, 0.6, 0.9], [f * 2.52, 0.3, 0.5], [f * 3.01, 0.2, 0.35], [f * 4.2, 0.12, 0.2]]); }],
-  flugzeug: ['Umgebung', 1, 0.07, (r) => { const d = 11, x = filter(rausch(d, r, 'p'), 'lp', (t) => 900 - 45 * t + 200 * sin(Math.PI * t / d), 0.7); return formen(x, (t) => pow(sin(Math.PI * min(1, t / d)), 1.6)); }],
-  traufe: ['Umgebung', 5, 0.05, (r) => dazu(tropfen(r, zw(r, 620, 1500)), tropfen(r, zw(r, 1500, 2400)), 0.02, 0.4)],
+  autoS: ['Straße', 1, 0.07, (r) => motor(r, 33, 60)],
+  lkwS: ['Straße', 1, 0.08, (r) => motor(r, 26, 40)],
+  reifenS: ['Straße', 1, 0.05, (r) => schleife(filter(rausch(3.4, r, 'p'), 'lp', 900, 0.6), 0.4)],
+  hupe: ['Straße', 2, 0.055, (r, i) => { const x = leer(0.4); for (const t of [0, 0.163]) for (const m of i ? [A4, D5] : [FIS4, A4]) dazu(x, ton_(m, 0.16), t); return filter(x, 'lp', 1900); }],
+  // Rettung: das Martinshorn wechselt zwischen A und D, passt also von selbst in die Tonart
+  sireneS: ['Rettung', 1, 0.1, () => { const h = 0.5, x = leer(h * 2); for (let i = 0; i < x.length; i++) { const t = i / SR, k = floor(t / h), u = t - k * h, p = 2 * u * note(k ? D5 : A4); x[i] = (1 - 4 * abs(p / 2 % 1 - 0.5)) * min(1, u * 60, (h - u) * 60); } return filter(x, 'lp', 2400); }],
+  brandS: ['Rettung', 1, 0.1, (r) => { const d = 5, b = boe(r, 4.5), x = formen(filter(rausch(d, r, 'p'), 'lp', 650), (t) => 0.5 + b(t)); for (let k = 0; k < 60; k++) dazu(x, staub(r, 0.03, zw(r, 1500, 3000), 600), r() * (d - 0.1), pow(r(), 2) * 1.2); return schleife(x, 0.5); }],
+  wasserS: ['Rettung', 1, 0.07, (r) => schleife(filter(rausch(3.5, r, 'p'), 'bp', 1500, 0.5), 0.5)],
+  alarm: ['Rettung', 1, 0.13, () => { const x = leer(1.1); for (let k = 0; k < 6; k++) dazu(x, ton_(k % 2 ? D5 : FIS5, 0.17), k * 0.163); return x; }],
+  gerettet: ['Rettung', 1, 0.14, () => folge([[D5, 0], [FIS5, 0.1], [A5, 0.2], [D6, 0.3, 1, 0.6]], 1.1, 0.3)],
+  // Wetter und Natur: leise Flächen unter der Musik
+  regenS: ['Umgebung', 1, 0.07, (r) => { const d = 6, x = filter(filter(rausch(d, r, 'p'), 'hp', 500, 0.6), 'lp', 4200, 0.6); for (let k = 0; k < 90; k++) dazu(x, ton_(HOCH[floor(r() * 4)] - 12, 0.04, 's', 0.05 + r() * 0.1), r() * (d - 0.1)); return schleife(x, 0.6); }],
+  windS: ['Umgebung', 1, 0.07, (r) => { const d = 9, b = boe(r, 8.2); return schleife(formen(filter(rausch(d, r, 'p'), 'lp', (t) => 260 + 420 * b(t), 0.9), (t) => 0.4 + 0.7 * b(t)), 0.8); }],
+  stadtS: ['Umgebung', 1, 0.045, (r) => { const d = 9, b = boe(r, 8.2); return schleife(formen(filter(rausch(d, r, 'p'), 'lp', 480, 0.6), (t) => 0.7 + 0.4 * b(t)), 0.8); }],
+  grillenS: ['Umgebung', 1, 0.02, () => { const p = 60 / 92, x = leer(p * 8); for (let k = 0; k < 8; k++) if (k % 4 !== 3) for (let n = 0; n < 3; n++) dazu(x, ton_(k % 2 ? 105 : 102, 0.03, 's'), k * p + n * 0.045 + 0.02); return x; }],
+  donner: ['Umgebung', 3, 0.16, (r) => { const d = 4.5, x = leer(d), h = Array.from({ length: 4 }, () => [zw(r, 0.2, 2.2), zw(r, 0.3, 0.7), zw(r, 0.3, 0.7)]); dazu(x, bumm(r, 1), 0, 0.7); return dazu(x, formen(filter(rausch(d, r, 'b'), 'lp', (t) => 500 * exp(-t / 1.2) + 90, 0.6), (t) => { let v = min(1, t / 0.02) * exp(-t / 1.2); for (const [m, w, a] of h) v += a * exp(-pow((t - m) / w, 2) * 3); return v * min(1, (d - t) / 1.5); }), 0, 1.6); }],
+  vogel: ['Umgebung', 6, 0.032, (r) => { const x = leer(0.8); let k = floor(r() * 6); for (let n = 0; n < 2 + floor(r() * 3); n++) { const m = HOCH[k]; dazu(x, ton_(m, 0.09, 's', zw(r, 0.6, 1), m + (r() < 0.5 ? 2 : -2)), n * 0.163); k = (k + 1 + floor(r() * 2)) % 6; } return x; }],
+  feuerwerk: ['Umgebung', 3, 0.15, (r, i) => { const x = leer(2.2); dazu(x, ton_(D5, 0.55, 's', 0.25, D6)); dazu(x, bumm(r, 0.6), 0.6); for (let k = 0; k < 14; k++) dazu(x, ton_(HOCH[floor(r() * 6)], 0.2, 's', 0.3 * (1 - k / 18)), 0.72 + k * 0.07 + r() * 0.03); return x; }],
 };
 export const KATALOG = Object.fromEntries(Object.entries(K).map(([id, [gruppe, n]]) => [id, { gruppe, n, schleife: id.endsWith('S') }]));
 // Dumpfe, lange Klänge brauchen nur die halbe Abtastrate: halber Speicher auf dem Handy, kein hörbarer Unterschied
-const HALB = new Set(['donner', 'donnerfern', 'windS', 'stadtS', 'stimmenS', 'boeS', 'flugzeug', 'glocke', 'eule', 'taube', 'autoS', 'lkwS', 'reifenS', 'sireneS', 'bagger', 'mischer', 'kran', 'aufzugfahrt', 'lkwhupe', 'schulgong', 'kinder']);
+const HALB = new Set(['donner', 'windS', 'stadtS', 'autoS', 'lkwS', 'reifenS', 'sireneS', 'brandS', 'wasserS', 'abriss', 'bagger']);
 export const rate = (id) => (HALB.has(id) ? SR / 2 : SR);
 const rund = (x, id, f) => { if (!id.endsWith('S')) return f(x); const d = new Float32Array(x.length * 2); d.set(x); d.set(x, x.length); return f(d).slice(x.length); };   // Schleifen im Kreis filtern, sonst knackt die Naht
+const RAUM = { Ui: [0.45, 0.1], Bau: [0.6, 0.16], Leute: [0.6, 0.16], Straße: [0.6, 0.16], Rettung: [0.6, 0.16], Umgebung: [1, 0.22] };   // ein Raum für alle: Länge und Anteil
 export function baue(id, nr = 0) {
-  const [, , ziel, f] = K[id]; let h = 7; for (const c of id) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; const x = pegel(rund(f(wuerfel((h ^ (nr * 7919)) >>> 0), nr), id, (q) => filter(q, 'hp', 35, 0.7)), ziel); if (!HALB.has(id)) return x;
-  const g = x.length & 1 ? x.subarray(0, x.length - 1) : x, t = rund(g, id, (q) => filter(filter(q, 'lp', 6600, 0.54), 'lp', 6600, 1.3)), y = new Float32Array(g.length >> 1); let p = 0.95; for (let i = 0; i < y.length; i++) { y[i] = t[i * 2]; p = max(p, abs(y[i])); } for (let i = 0; i < y.length; i++) y[i] *= 0.95 / p; return y;
+  const [gruppe, , ziel, f] = K[id]; let h = 7; for (const c of id) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; let q = f(wuerfel((h ^ (nr * 7919)) >>> 0), nr); if (!id.endsWith('S')) q = hall(q, ...RAUM[gruppe], 2600);
+  const x = pegel(rund(q, id, (y) => filter(filter(y, 'hp', 35, 0.7), 'lp', 6000, 0.6)), ziel); if (!HALB.has(id)) return x;   // eine gemeinsame, weiche Höhengrenze
+  const g = x.length & 1 ? x.subarray(0, x.length - 1) : x, t = rund(g, id, (y) => filter(filter(y, 'lp', 6600, 0.54), 'lp', 6600, 1.3)), y = new Float32Array(g.length >> 1); let p = 0.95; for (let i = 0; i < y.length; i++) { y[i] = t[i * 2]; p = max(p, abs(y[i])); } for (let i = 0; i < y.length; i++) y[i] *= 0.95 / p; return y;
 }

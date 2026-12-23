@@ -24,7 +24,7 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 | `bewohner.js`, `verkehr.js`, `aufzug.js` | Leute, Fahrzeuge, Aufzüge |
 | `geld.js`, `kommando.js`, `speicher.js` | ganze Cent, geprüfte Befehle, Spielstände mit Sicherungskopie |
 | `klang.js` | Klang-Werkstatt: berechnet jedes Geräusch als fertige Aufnahme, in mehreren Fassungen |
-| `musik.js` | eigene Musikstücke als Noten, Instrumente, Aufbau in Teilen von 8 Takten |
+| `musik.js` | ein eigenes Lied als Noten, sieben Fassungen (Gewänder), Instrumente, Aufbau in Teilen von 8 Takten |
 | `klang-worker.js` | rechnet Geräusche und Musik im Hintergrund |
 | `ton.js` | Mischpult: Busse, 32 Stimmen, Raumklang, Schleifen, Überblendung |
 | `regie.js` | entscheidet, was wann klingt (Verkehr, Wetter, Leute, Baustellen, Musiklage) |
@@ -53,10 +53,11 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - **Fehlt gegenüber Cities: Skylines:** Straßen selbst legen, Buslinien mit Haltestellen, Müll, Bezirke, mehr als 324 Grundstücke.
 
 ## Klang
-- Neues Geräusch: Eintrag in `K` (`klang.js`), in `regie.js` benutzen, in `AUDIO_LICENSES.md` nennen. Der Zielpegel im Eintrag gleicht die Lautstärke an.
-- Neues Stück: Eintrag in `STUECKE` und `LAGEN` (`musik.js`). Jeder Takt braucht 4 Schläge, der Test meldet Fehler und schiefe Töne.
-- Klang mit Ort: `ton.ort(id, x, z)`. Klang ohne Ort: `ton.sfx(id)`. Dauerklang: `ton.dauer(name, id, laut)`.
-- Die Regie liest `wx.wind`, `wx.schnee`, `wx.nebel`, `Z.jahr` und das Ereignis `blitz`, falls vorhanden.
+- **Grundsatz (Vorbild Erzbomber):** alles aus einem Guss. Eine Tonart (D-Dur, Töne D E F# A H), ein Tempo (92), ein Lied, ein Raum, eine Höhengrenze. Es klingt nur, was man sieht oder selbst getan hat. Lieber ein Geräusch weniger.
+- Neues Geräusch: Eintrag in `K` (`klang.js`), nur aus `ton_`, `bumm`, `staub`, `holz` und `folge` gebaut, in `regie.js` benutzen, in `AUDIO_LICENSES.md` nennen. Der Zielpegel im Eintrag gleicht die Lautstärke an.
+- Neue Musiklage: kein neues Stück, sondern ein Gewand in `LAGEN` (`musik.js`). Alle Gewänder laufen auf derselben Uhr (`T0` in `ton.js`), der Wechsel blendet an derselben Stelle des Lieds über.
+- Antwort auf den Spieler: `ton.sfx(id)`, sofort. Geschehen in der Stadt: `regie.stadt(id, x, z)`, höchstens eines je halbe Sekunde, rastet auf Sechzehntel der Musik ein. Dauerklang: `ton.dauer(name, id, laut)`.
+- Die Regie liest `wx.wind`, `wx.schnee`, `Z.jahr` und das Ereignis `blitz`.
 
 ## Prüfen
 `node --test tests/city/klang.test.mjs` · Klang in der App messen: `node tests/city/klang-browser.mjs`
@@ -68,7 +69,7 @@ Stadtbau-Spiel in der Lern-App. Vorlage: Erzbomber (Bedienung, Farben, Symbole).
 - **Online zu zweit:** noch nicht gebaut. Fertig ist nur der Kern, der Befehle prüft und getrennt speichert.
 - **Grafikkarten-Meshing (20 µs):** geht in WebGL2 nicht. Ersatz: Hintergrund-Worker.
 - **Mikro-Voxel (2,5 cm):** nicht gebaut.
-- **110+ Tondateien (CC0):** ersetzt durch rund 100 berechnete Klänge in über 200 Fassungen und 10 eigene Stücke, daher keine fremden Lizenzen (`AUDIO_LICENSES.md`). Echte Aufnahmen klingen bei Stimmen und Tieren natürlicher.
+- **110+ Tondateien (CC0):** bewusst ersetzt durch 44 berechnete Klänge in 80 Fassungen und ein eigenes Lied in sieben Fassungen (der Nutzer fand die über 100 Klänge zusammengewürfelt), daher keine fremden Lizenzen (`AUDIO_LICENSES.md`). Echte Aufnahmen klingen bei Stimmen und Tieren natürlicher.
 - **Weiche Überblendung der Detailstufen:** fehlt, Nebel verdeckt den Wechsel.
 - **Agenten, Wellen, Sperrdateien (K1 bis K13):** nicht als Dateien angelegt. Ein Worker hat alles gebaut, nie mehr als zwei.
 - **Grenzen:** etwa 1.100 Einwohner, 324 Grundstücke, etwa 70 Fahrzeuge.
