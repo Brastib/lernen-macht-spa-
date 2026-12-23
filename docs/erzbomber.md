@@ -51,14 +51,8 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Spielstand zurücksetzen:** Statistik-Reiter → „Zurücksetzen …“ mit Bestätigung (`wipe()`), Rekord gErzBest bleibt.
 - **Bot-Messung (Chromium, sehr fleißiger Bot):** Mitte Sonnenwüste ≈ Rucksack 6–7/15, Nachladen 6–7/14. Ein echter Spieler ist langsamer.
 
-## Story „Mister X – Die mysteriöse Box“ (Episode 1, 2.91)
-- Zustand in `S.story` (`STORY0()`): `st` (none/met/box/declined/debt/paid/angry), `choice`, `firstAt`, `returnAt`, `returned`, `debtActive`, `debtPaid`, `paidAt`, `debtDue`, `debtExpired`, `angry` (= misterXAngry), `box`, `boxAt`, `joelAt`, `joelQ`, `joelAsked`, `joelAnswer`, Dialog-Warteschlange `q`.
-- Auslöser: frühestens nach 20 Min. Spielzeit (`S.st.play`) und 40 Würfen, kein offenes Fenster/Dialog, nur einmal pro Spielstand.
-- Zeiten sind Zeitstempel (`Date.now`): Rückkehr 30 Min. nach Ablehnung, Frist 72 Std., Joel 15 Min. nach Annahme. `storyTick()` läuft jede Sekunde und direkt nach dem Laden → läuft offline weiter.
-- Ereignisse setzen ihre Flags sofort und nur einmal; Dialoge (`storyOpen`) zeigen nur an, außer den Antworten (Box ja/nein, Joels Frage), die nie überschrieben werden.
-- Wiederverwendet: Meldung oben rechts wie bei neuen Kunden, Toasts, Kunden-Reiter (Gespräch + Aufgabe „Eine offene Rechnung“ mit Bezahl-Knopf), Bestätigungs-Panel `.eb-conf`, Avatare, Rucksack-Reiter (Box als Story-Gegenstand, nicht verkaufbar).
-- Bezahlen (`storyPay`): nur bei aktiver Forderung vor Fristende, genug Münzen, einmal (Doppelklick-Schutz). Gold = Münzen.
-- Bewusst offen: Identität von Mister X, Box öffnen/Inhalt, Joels Vergangenheit, Folgen von misterXAngry.
+## Story bis 6.17 (Box, Schulden, Steuersturz)
+Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 
 ## Umbau 2.92: Bomben, Ausrüstung, Power-ups, Skins, Aufgaben
 - **5 Bomben** statt 9: Standard, Streubombe (nimmt Splitterbombe auf), Bohrbombe (nimmt Erzsucher auf), Feuerbombe, Große Bombe (nimmt Dynamit, Megabombe und Atombombe auf). `OLDB` ordnet alte Bomben ihren Nachfolgern zu.
@@ -189,3 +183,23 @@ Diese Datei hält fest, wie die Systeme aus dem Gameplay-Overhaul (Punkte 1–19
 - **Straßendetails** (beim Bodenaufbau in `cityBuild`): `fl` = flache Fläche mit 2 Dreiecken, Zufall `zf` fest je Mine; Kanaldeckel = Modell `kanal`, Mister X' Verstecke = `deckel`. Höhen 0,004–0,027 über dem Asphalt, Markierungen liegen bei 0,03 darüber.
 - **Fassaden**: `patina()` in `tools/city_voxel.py` (Regenfahnen, Sockelschmutz, Moos, Putzflecken, Risse).
 - **Ausweichen**: `weich()` in `erzstadt.js`, seitlicher Versatz auf dem Gehweg, Ampelmasten zählen als Hindernis.
+
+
+## 6.18 – Großes Winter-Update
+**Entfernt:** Aufgaben der Stammkunden, Steuern, Bauamt-Gebühren, Feuerwerk alle 100 Bomben, alte Erfolge, alte Mister-X-Geschichte. Finanzamt und Bauamt gibt es nur noch als Gebäude und Story-Figuren.
+
+**Bomben** (`BOMBS`): alle ab der ersten Mine kaufbar, Preise 0/75/125/150/250/200/300/175/500. Upgrade-Preise hängen an `UPB`, nicht am Kaufpreis. Alle starten mit Grundkraft 0 (mal `dm`), `oldBase` dient nur der Umrechnung (`S.uv = 4`). Radius-Wachstum `rg`.
+- Bohrer: `drillCut` macht Schaden je Block (`DRILL_POW`), zu hartes Gestein = Hindernis → `drillStuck`, Explosion. Große Bombe: Lunte `MEGA_FUSE`, `core` = starker Kern. Feuer: `R.burnAt` verhindert Stapeln. Seismik: `QUAKE_CRACK` macht tiefere Schichten brüchig, Bäume kippen. Laser: 1 Strahl in Blickrichtung. Recycling: `matVal` × Anteil 15–25 %, Auszahlung genau einmal in `recyPay`. Black Hole: Kollaps in `mechEnd`.
+
+**Kampagne** (`js/erzkampagne.js`): `S.kamp = { ch, ph, t, o, fl, rel }`, Ablauf warten → auftakt → mission → ende. Kapitel n spielt in Mine n. Bauwerke sind echte Blöcke (ids 41–49), was fehlt steht in `S.kamp.o.p[i].weg`. Texte in `text()`, danach folgende Gespräche in `WEITER`/`answer`. Relikte = `RL(i)` in erzbomber.js. `erzsturz.js` zeigt nur noch die Stadt (`macht(0/1/2)`, Jagd).
+
+**Prestige** (`js/erzprestige.js`): `S.prest = { lv, pts, all, up, looks, look }`, `S.run` = Verdienst im Durchgang. Anforderung `pReq` = 120.000 × (1 + 0,8·lv)². Zurückgesetzt wird nur in `neuerDurchgang()`. Jede Einnahme läuft über `verdient()`.
+
+**Meilensteine** (`js/erzziele.js`): eine Liste, geprüft in `zielCheck()`, gemerkt in `S.ziel`.
+
+**Cheat-Menü** (`js/erzdev.js`): Strg+Umschalt+D oder 7× auf die Versionszeile in der Hilfe. `DEV = false` schaltet es ab. Vor dem ersten Cheat sichert `testmodus()` den Stand unter `…_echt`, im Testmodus gibt es keine Meilensteine und keinen Rekord.
+
+**Winter** (`js/erzwinter.js`, Modelle `tools/winter_voxel.py` → `img/erz/winter.bin.gz`): Deko 1.12.–6.1., Schnee Dezember–Februar nach echtem Kalender. `S.winter.m` = Schneehöhe. Schnee liegt im Shader (`GLSL_WINTER`), Dächer bekommen echte Schichten (`dachschnee`, Alpha 253/252), Spuren in Textur 4. Silvester: echter 31.12./1.1., Mitternacht der Spieluhr (p = 0,75), einmal je Jahr (`S.winter.silv`).
+
+**Messung (Bot, Chromium):** alle Bomben nach ~9 min, Mine 2 nach ~19 min, Prestige 1 nach ~40 min, Prestige 2 nach weiteren ~105 min. Bombenvergleich bei gleichen Stufen: vorher Black Hole bis 25×, Bohrer bis 5,5× der Starterbombe, jetzt 0,4×–3,5× je nach Mine und Tiefe.
+**Nicht getestet:** echte Handys und iPads, Ton nach Gehör.

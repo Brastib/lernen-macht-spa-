@@ -19,7 +19,12 @@ import { createTiere } from './erztiere.js';
 import { createBaustelle } from './erzbaustelle.js';
 import { createLed } from './erzled.js';
 import { gebirge } from './erzberge.js';
-import { createLife, createAmt, AMT0, AMT_WHO, PERMIT } from './erzstadt.js';
+import { createLife, AMT_WHO } from './erzstadt.js';
+import { createKampagne, KAMP0, KAPITEL, KBLOCKS, KTEX, KB } from './erzkampagne.js';
+import { PREST0, pReq, pGain, PUPS, PUPK, LOOKS_P, WEG, BLEIBT } from './erzprestige.js';
+import { ZIELE, MGRP } from './erzziele.js';
+import { createDev, DEV } from './erzdev.js';
+import { createWinter, GLSL_WINTER } from './erzwinter.js';
 import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
 
@@ -59,6 +64,7 @@ bl(REGO, 'Mondstaub', '#5d5a66', 2, { top: '#8b8896' });
 bl(METEOR, 'Meteorgestein', '#2e2630', 6, { glow: 0.15 });
 bl(OBSID, 'Obsidian', '#3b2a4c', 7, { top: '#55406e' });
 bl(VOIDR, 'Leerenfels', '#2c2340', 8, { glow: 0.08 });
+for (const [id, n, c, hp, glow] of KBLOCKS) bl(id, n, c, hp, { glow });   // Bauwerke der Kampagne (ab 41)
 
 const ORES = [
   { k: 'kohle', n: 'Kohle', id: 20, c: '#262320', v: 3, hp: 3, g: 0 },
@@ -139,44 +145,53 @@ const PWK = Object.fromEntries(PWS.map((p) => [p.k, p]));
 // Arsenal: Bombentypen zum Freischalten (Münzen + Mine erreicht) und Aufwerten (Stufe 1–5)
 const BOMBS = [
   // mag = Ladungen, rel = Sekunden je Ladung (nur die ausgerüstete Bombe lädt nach), sp = eigenes Spezial-Upgrade
-  { k: 'std', n: 'Standardbombe', d: 'Zuverlässig und schnell nachgeladen. Gut für den Anfang und für gezielte Treffer.', unlock: 0, mine: 0, r: 1, dm: 1, mag: 3, rel: 2.4, col: '#ff5a3c',
+  { k: 'std', n: 'Standardbombe', rolle: 'Allrounder', d: 'Zuverlässige Grundbombe: zündet sofort und lädt am schnellsten nach. Ohne Spezialeffekt, dafür immer brauchbar.', unlock: 0, mine: 0, r: 1, rg: 0.7, dm: 1, mag: 3, rel: 2.4, col: '#ff5a3c',
     sp: { n: 'Zündverstärker', d: 'Chance, dass eine Ladung beim Werfen nicht verbraucht wird.', ic: 'clover', max: 5, val: (l) => l * 0.06, fmt: (v) => Math.round(v * 100) + ' %' } },
-  { k: 'scatter', n: 'Streubombe', d: 'Teilt sich kurz über dem Boden in viele kleine Bomben und räumt eine große Fläche ab.', unlock: 450, mine: 0, r: 1, dm: 1, mag: 1, rel: 4.2, col: '#a66bff',
+  { k: 'scatter', n: 'Streubombe', rolle: 'Viele Ziele auf der Fläche', d: 'Teilt sich kurz über dem Boden in viele kleine Bomben. Jede ist schwächer, zusammen treffen sie viele Ziele auf einer großen Fläche.', unlock: 75, mine: 0, r: 1, rg: 0.72, dm: 1, mag: 1, rel: 4.2, col: '#a66bff',
     sp: { n: 'Teilbomben', d: 'Mehr Teilbomben. Je mehr es sind, desto schwächer wird jede einzelne.', ic: 'chain', max: 5, val: (l) => 5 + l, fmt: (v) => v + ' Stück' } },
-  { k: 'drill', n: 'Joel’s Po Piekser', d: 'Bohrmaschine mit Spürnase: frisst einen Schacht durch jedes Gestein, jagt danach selbst von Erzader zu Erzader und explodiert am Ende. Ein Magnet zieht Erze am Weg heraus.', unlock: 2900, mine: 1, r: 1.3, dm: 1.5, mag: 2, rel: 6.5, col: '#ff8a3c',
-    sp: { n: 'Bohrtiefe', d: 'Tieferer Schacht, bevor die Erzjagd beginnt.', ic: 'depth', max: 5, val: (l) => 14 + l * 3, fmt: (v) => v + ' Blöcke' } },
-  { k: 'napalm', n: 'Feuerbombe', d: 'Brennt mehrere Sekunden und frisst sich immer tiefer in den Boden.', unlock: 17000, mine: 2, r: 1.3, dm: 0.6, mag: 1, rel: 8, col: '#ff7a1a',
+  { k: 'drill', n: 'Joel’s Po Piekser', rolle: 'Tiefe Erze', d: 'Bohrt sich durch viele Schichten, jagt danach Erzadern und explodiert am Ende. Ist das Gestein zu hart für den Bohrkopf, bleibt er stecken und explodiert dort. Mehr Sprengkraft bringt ihn weiter.', unlock: 125, mine: 0, r: 1.3, rg: 1, dm: 1.5, mag: 2, rel: 12, col: '#ff8a3c',
+    sp: { n: 'Bohrtiefe', d: 'Tieferer Schacht, bevor die Erzjagd beginnt.', ic: 'depth', max: 5, val: (l) => 12 + l * 2, fmt: (v) => v + ' Blöcke' } },
+  { k: 'napalm', n: 'Feuerbombe', rolle: 'Dauerschaden nach unten', d: 'Hinterlässt eine brennende Fläche, die mehrere Sekunden Schaden macht und sich nach unten frisst. Mehrere Feuer an derselben Stelle brennen nicht stärker, nur länger.', unlock: 150, mine: 0, r: 1.3, rg: 1.2, dm: 0.6, mag: 1, rel: 8, col: '#ff7a1a',
     sp: { n: 'Brenndauer', d: 'Das Feuer brennt länger und kommt tiefer.', ic: 'flame', max: 5, val: (l) => 4 + l, fmt: (v) => v + ' s' } },
-  { k: 'mega', n: 'Große Bombe', d: 'Riesiger Krater mit Druckwelle. Sprengt hartes Gestein besonders gut.', unlock: 80000, mine: 3, r: 1.9, dm: 2.2, mag: 1, rel: 9, col: '#ffd23a',
+  { k: 'mega', n: 'Große Bombe', rolle: 'Harter Fels, ein großer Krater', d: 'Zündet erst nach einer kurzen Lunte. Dann ein riesiger Krater mit enormem Schaden in der Mitte, der zum Rand hin stark abnimmt.', unlock: 250, mine: 0, r: 1.9, rg: 1.35, dm: 2.2, mag: 1, rel: 10, col: '#ffd23a',
     sp: { n: 'Felsbrecher', d: 'Mehr Schaden gegen hartes Gestein.', ic: 'pick', max: 5, val: (l) => 1.3 + l * 0.2, fmt: (v) => '×' + v.toFixed(1).replace('.', ',') } },
   // ab 2.93: Spezialbomben ohne normale Explosion – eigene Mechanik (R.fx) und eigene Upgrade-Bäume (ups). dm = Grundkraft gegen hartes Gestein.
-  { k: 'quake', n: 'Seismische Bombe', d: 'Löst eine Erdbebenwelle aus, die sich waagerecht durch deine aktuelle Ebene frisst.', unlock: 170000, mine: 3, dm: 1.5, mag: 1, rel: 7, col: '#e0a050', hagel: 3, mech: true,
+  { k: 'quake', n: 'Seismische Bombe', rolle: 'Fläche und Vorarbeit', d: 'Eine Bodenwelle trägt flach eine große Fläche ab, wirft Bäume um und macht das Gestein darunter brüchig. Die nächste Bombe hat es dort leichter.', unlock: 200, mine: 0, dm: 1.5, mag: 1, rel: 8, col: '#e0a050', hagel: 3, mech: true,
     ups: [
-      { k: 'range', s: 'Reichweite', n: 'Wellenreichweite', d: 'Wie weit die Welle läuft.', ic: 'wave', max: 6, val: (l) => 10 + l * 2.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
+      { k: 'range', s: 'Reichweite', n: 'Wellenreichweite', d: 'Wie weit die Welle läuft.', ic: 'wave', max: 6, val: (l) => 10 + l * 3, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
       { k: 'width', s: 'Breite', n: 'Wellenbreite', d: 'Wie viele Ebenen die Welle auf einmal abträgt.', ic: 'layers', max: 4, val: (l) => 2 + l, fmt: (v) => v + ' Ebenen' },
       { k: 'speed', s: 'Tempo', n: 'Ausbreitungsgeschwindigkeit', d: 'Wie schnell sich die Welle ausbreitet.', ic: 'up', max: 5, val: (l) => 6 + l * 2.5, fmt: (v) => v + ' Blöcke/s' },
-      { k: 'cap', s: 'Kapazität', n: 'Abbaukapazität', d: 'Wie viele Blöcke eine Welle höchstens abbaut.', ic: 'stack', max: 6, val: (l) => 180 + l * 80, fmt: (v) => v + ' Blöcke' }] },
-  { k: 'laser', n: 'Laserschneidbombe', d: 'Schneidet mit Laserstrahlen ganze Reihen und Spalten sauber aus dem Gelände – präzise, ohne Explosion.', unlock: 570000, mine: 4, dm: 2.4, mag: 1, rel: 5.2, col: '#ff3b5c', hagel: 3, mech: true,
+      { k: 'cap', s: 'Kapazität', n: 'Abbaukapazität', d: 'Wie viele Blöcke eine Welle höchstens abbaut.', ic: 'stack', max: 6, val: (l) => 170 + l * 200, fmt: (v) => v + ' Blöcke' }] },
+  { k: 'laser', n: 'Laserschneidbombe', rolle: 'Präzise durch harten Fels', d: 'Ein starker, schmaler Strahl in Blickrichtung der Kamera. Schneidet auch durch hartes Gestein, trifft aber nur, was genau auf der Linie liegt.', unlock: 300, mine: 0, dm: 2.4, mag: 1, rel: 4.6, col: '#ff3b5c', hagel: 3, mech: true,
     ups: [
-      { k: 'cnt', s: 'Laser', n: 'Anzahl der Laser', d: 'Mehr Laserlinien pro Bombe (Kreuz, dann parallele Schnitte).', ic: 'target', max: 4, val: (l) => 2 + l, fmt: (v) => v + ' Laser' },
-      { k: 'len', s: 'Länge', n: 'Schnittlänge', d: 'Wie weit jeder Laser in beide Richtungen schneidet.', ic: 'ring', max: 6, val: (l) => 8 + l * 2.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
+      { k: 'cnt', s: 'Laser', n: 'Anzahl der Laser', d: 'Mehr Laserlinien pro Bombe (erst quer dazu, dann parallele Schnitte).', ic: 'target', max: 5, val: (l) => 1 + l, fmt: (v) => v + ' Laser' },
+      { k: 'len', s: 'Länge', n: 'Schnittlänge', d: 'Wie weit jeder Laser in beide Richtungen schneidet.', ic: 'ring', max: 6, val: (l) => 14 + l * 2.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' Blöcke' },
       { k: 'extra', s: 'Extra', n: 'Zusätzliche Schnitte', d: 'Jeder Laser schneidet danach noch einmal zwei Ebenen tiefer.', ic: 'layers', max: 3, val: (l) => l, fmt: (v) => '+' + v + (v === 1 ? ' Schnitt' : ' Schnitte') },
       { k: 'speed', s: 'Tempo', n: 'Schnittgeschwindigkeit', d: 'Wie schnell die Laser schneiden.', ic: 'up', max: 5, val: (l) => 7 + l * 4, fmt: (v) => v + ' Blöcke/s' }] },
-  { k: 'recy', n: 'Recyclingbombe', d: 'Markiert Blöcke – Erze zuerst – und lässt sie von Nanopartikeln Stück für Stück zerlegen. Alles landet automatisch im Rucksack.', unlock: 2300000, mine: 5, dm: 1.6, mag: 1, rel: 7, col: '#2ee6c8', hagel: 2, mech: true,
+  { k: 'recy', n: 'Recyclingbombe', rolle: 'Sofort Münzen', d: 'Zerlegt Blöcke rund um den Einschlag, Erze zuerst. Zusätzlich zum Erz im Rucksack gibt es sofort Münzen: einen Anteil vom Wert des zerlegten Materials. Dafür wenig Kraft gegen hartes Gestein.', unlock: 175, mine: 0, dm: 0.9, mag: 1, rel: 8, col: '#2ee6c8', hagel: 2, mech: true,
     ups: [
-      { k: 'cnt', s: 'Markiert', n: 'Markierte Blöcke', d: 'Wie viele Blöcke pro Bombe markiert werden.', ic: 'stack', max: 6, val: (l) => 60 + l * 35, fmt: (v) => v + ' Blöcke' },
-      { k: 'speed', s: 'Tempo', n: 'Abbaugeschwindigkeit', d: 'Wie schnell die Nanopartikel zerlegen.', ic: 'reload', max: 5, val: (l) => 14 + l * 7, fmt: (v) => v + ' Blöcke/s' },
-      { k: 'rad', s: 'Radius', n: 'Markierungsradius', d: 'Wie weit um den Einschlag markiert wird.', ic: 'ring', max: 5, val: (l) => 5 + l * 0.8, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
-      { k: 'cap', s: 'Härte', n: 'Maximale Abbaukapazität', d: 'Wie hartes Gestein die Nanopartikel noch zerlegen können.', ic: 'pick', max: 6, val: (l) => 1 + l * 0.35, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') }] },
-  { k: 'bh', n: 'Black Hole', d: 'Erzeugt ein kleines schwarzes Loch, das umliegende Blöcke immer schneller ansaugt und verschlingt. Zieht zuerst die Erze heraus und bringt oft doppelte Beute. Mit Abstand die mächtigste Bombe im Spiel. Goldener Skin: das White Hole, das alles wegstößt.', unlock: 9000000, mine: 6, dm: 4, mag: 1, rel: 7, col: '#b26bff', hagel: 2, mech: true,
+      { k: 'cnt', s: 'Markiert', n: 'Markierte Blöcke', d: 'Wie viele Blöcke pro Bombe markiert werden.', ic: 'stack', max: 6, val: (l) => 45 + l * 65, fmt: (v) => v + ' Blöcke' },
+      { k: 'speed', s: 'Tempo', n: 'Abbaugeschwindigkeit', d: 'Wie schnell die Nanopartikel zerlegen.', ic: 'reload', max: 5, val: (l) => 16 + l * 14, fmt: (v) => v + ' Blöcke/s' },
+      { k: 'rad', s: 'Radius', n: 'Markierungsradius', d: 'Wie weit um den Einschlag markiert wird.', ic: 'ring', max: 5, val: (l) => 4 + l * 0.9, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+      { k: 'cap', s: 'Härte', n: 'Maximale Abbaukapazität', d: 'Wie hartes Gestein die Nanopartikel noch zerlegen können.', ic: 'pick', max: 6, val: (l) => 1 + l * 0.35, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
+      { k: 'share', s: 'Anteil', n: 'Recycling-Anteil', d: 'Wie viel vom Wert des zerlegten Materials sofort als Münzen ausgezahlt wird.', ic: 'coin', max: 5, val: (l) => 0.15 + l * 0.02, fmt: (v) => Math.round(v * 100) + ' %' }] },
+  { k: 'bh', n: 'Black Hole', rolle: 'Alles in einem Umkreis', d: 'Saugt Blöcke in einem begrenzten Umkreis an, verschlingt alles, was nicht zu hart ist, und fällt am Ende mit einem Knall in sich zusammen. Sehr stark, braucht aber am längsten zum Nachladen. Goldener Skin: das White Hole, das alles wegstößt.', unlock: 500, mine: 0, dm: 4, mag: 1, rel: 14, col: '#b26bff', hagel: 2, mech: true,
     ups: [
-      { k: 'rad', s: 'Radius', n: 'Gravitationsradius', d: 'Wie weit das schwarze Loch Blöcke ansaugt.', ic: 'ring', max: 5, val: (l) => 9 + l * 1.4, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
+      { k: 'rad', s: 'Radius', n: 'Gravitationsradius', d: 'Wie weit das schwarze Loch Blöcke ansaugt.', ic: 'ring', max: 5, val: (l) => 6 + l * 0.9, fmt: (v) => v.toFixed(1).replace('.', ',') + ' Blöcke' },
       { k: 'pull', s: 'Sog', n: 'Anziehungskraft', d: 'Saugt schneller und reißt auch härteres Gestein heraus.', ic: 'blast', max: 6, val: (l) => 1.5 + l * 0.35, fmt: (v) => '×' + v.toFixed(2).replace('.', ',') },
       { k: 'dur', s: 'Dauer', n: 'Dauer des schwarzen Lochs', d: 'Wie lange das schwarze Loch bestehen bleibt.', ic: 'reload', max: 5, val: (l) => 3.5 + l * 0.8, fmt: (v) => v.toFixed(1).replace('.', ',') + ' s' },
-      { k: 'max', s: 'Maximum', n: 'Maximal eingesogene Blöcke', d: 'Wie viele Blöcke ein schwarzes Loch höchstens verschlingt.', ic: 'stack', max: 6, val: (l) => 1200 + l * 450, fmt: (v) => v + ' Blöcke' }] },
+      { k: 'max', s: 'Maximum', n: 'Maximal eingesogene Blöcke', d: 'Wie viele Blöcke ein schwarzes Loch höchstens verschlingt.', ic: 'stack', max: 6, val: (l) => 280 + l * 420, fmt: (v) => v + ' Blöcke' }] },
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'gross-618', ver: '6.18', title: 'DAS GROSSE WINTER-UPDATE', sub: 'Prestige, eine neue Story, neun faire Bomben und Weihnachten', hero: { ic: 'crown', tag: 'Neu', d: 'Prestige: Hast du genug verdient, fängst du neu an und behältst dauerhafte Vorteile. Das erste Prestige ist nach gut einer halben Stunde bis einer Stunde drin.' },
+    items: [
+      { ic: 'box', n: 'Operation Steuersturz', d: 'Die Story ist komplett neu: acht Kapitel, eins in jeder Mine. Du sprengst Stahlkammern, Sender, eine Grabmaschine und vieles mehr. Jedes Kapitel bringt ein Relikt mit dauerhaftem Bonus.' },
+      { bomb: 'bh', n: 'Alle Bomben ab 75 Münzen', d: 'Jede Bombe hat jetzt ihren eigenen Zweck. Bohrer und Schwarzes Loch sind schwächer, dafür kannst du alles schon in der ersten Mine kaufen. Deine Upgrades bleiben.' },
+      { ic: 'trophy', n: 'Meilensteine', d: 'Dauerhafte Ziele mit Prestigepunkten, Titeln und Bomben-Looks. Sie ersetzen die alten Erfolge. Was du schon geschafft hast, zählt sofort.' },
+      { ic: 'gem', n: 'Winter in der Stadt', d: 'Schnee fällt und bleibt liegen, auf Dächern, Straßen und Autos. Reifen und Schuhe hinterlassen Spuren. Dazu Lichterketten, Kränze, Buden und Weihnachtsbäume bis zum 6. Januar.' },
+      { ic: 'rush', n: 'Silvester', d: 'Am 31. Dezember um Mitternacht (Uhr im Spiel) feiert die ganze Stadt mit Feuerwerk.' },
+      { ic: 'ok', n: 'Aufgeräumt', d: 'Aufgaben, Steuern, Bauamt-Gebühren und das Feuerwerk alle 100 Bomben sind weg. Was du an Gebühren und Steuern bezahlt hattest, bekommst du zurück.' }] },
   { id: 'joel-560', ver: '5.6', title: 'JOEL-MODUS', sub: 'Joels eigenes Spiel ist jetzt mit drin', hero: { ic: 'gem', tag: 'Neu', d: 'Joels Spiel „Blast Isle“ mit seiner eigenen Oberfläche. Du startest es in der Hilfe oder im Menü unter „Joel-Modus“. Dein Erzbomber-Spielstand bleibt davon getrennt.' },
     items: [
       { ic: 'plus', n: 'Flummi-Bombe', d: 'Springt bis zu viermal über die Insel, sprengt bei jedem Aufprall Blöcke und explodiert am Schluss.' },
@@ -327,24 +342,19 @@ const UPDATES = [
       { ic: 'up', n: 'Grafik & Balancing', d: 'Plastischere Blöcke, kürzere Power-up-Cooldowns, günstigere Power-ups und ein fairerer Gold-Krater.' }],
     foot: 'Die Stadt ist nur Kulisse – gesprengt wird weiter auf deinem Grundstück. Die neuen Bomben schaltest du im Shop unter „Bomben“ frei.' },
   { id: 'bomben-1', ver: '2.93', title: 'BOMBEN-UPDATE', sub: 'Vier neue Bomben mit ganz eigenen Abbau-Mechaniken', hero: { bomb: 'bh', tag: 'Highlight' },
-    items: [{ bomb: 'quake' }, { bomb: 'laser' }, { bomb: 'recy' }], foot: 'Die neuen Bomben schaltest du im Shop unter „Bomben“ frei, sobald du die passende Mine erreicht hast. Jede hat eigene Upgrades.' },
+    items: [{ bomb: 'quake' }, { bomb: 'laser' }, { bomb: 'recy' }], foot: 'Die neuen Bomben schaltest du im Shop unter „Bomben“ frei, sobald du genug Münzen hast. Jede hat eigene Upgrades.' },
 ];
 const BOMBK = Object.fromEntries(BOMBS.map((b) => [b.k, b]));
 const OLDB = { cluster: 'scatter', dyn: 'mega', atom: 'mega', seeker: 'drill' };   // ab 2.91 zusammengelegt
 const OLDU = { cluster: 400, dyn: 3500, seeker: 110000, atom: 400000 };   // Freischaltpreise der alten Bomben
-// Eigene Sprengkraft/Radius je Bombe (ab 2.90): jede weitere Bombenart ist 15 % teurer aufzuwerten,
-// startet aber mit einer Grund-Sprengkraft passend zu ihrer Mine (Eigenschaft der Bombe, nichts wird übertragen).
-const bTier = (k) => BOMBS.findIndex((b) => b.k === k);
-const bCostF = (k) => 1 + 0.2 * Math.max(0, bTier(k));
-const bBase = (k) => (BOMBK[k] ? BOMBK[k].mine * 4 : 0);
-// 2.98: jedes Upgrade hat höchstens 10 Stufen. Sprengkraft: Stufe 0–10 wird auf die interne Kraftstufe der Bombe
-// abgebildet (von ihrer Grundkraft bis zum alten Maximum 36) – Endwerte bleiben gleich, jede Stufe zählt mehr.
+// Sprengkraft je Bombe: jede startet mit derselben Grundkraft (mal dm) und wird mit eigenen Upgrades stärker. Höchstens 10 Stufen.
 const DMG_TOP = 36;
-const dmgIn = (k, l) => bBase(k) + l * (DMG_TOP - bBase(k)) / 10;
-// Preise je Bombe: günstiger Einstieg, jede Stufe ×2,9. Grundpreis richtet sich nach dem Freischaltpreis der Bombe.
-const bB = (k) => Math.max(25, ((BOMBK[k] && BOMBK[k].unlock) || 0) * 0.03);
+const dmgIn = (k, l) => l * DMG_TOP / 10;
+const oldBase = (k) => ({ drill: 4, napalm: 8, mega: 12, quake: 12, laser: 16, recy: 20, bh: 24 }[k] || 0);   // Grundkraft bis 6.10 – nur noch zum Umrechnen alter Spielstände
+// Upgrade-Preise je Bombe: hängen nicht am (jetzt niedrigen) Kaufpreis, sonst wären späte Stufen fast geschenkt. Jede Stufe ×2,9.
+const UPB = { std: 25, scatter: 28, drill: 34, napalm: 34, recy: 36, quake: 36, mega: 40, laser: 42, bh: 60 };
 const TRF = { dmg: 1, rad: 1.4, rel: 1.2, mag: 2, sp: 1.6, x: 1.3, dx: 1.5 };
-const bUpCost = (k, tr, l) => nice(bB(k) * (TRF[tr] || 1.3) * Math.pow(2.9, l) * LATE(l));
+const bUpCost = (k, tr, l) => nice((UPB[k] || 25) * (TRF[tr] || 1.3) * Math.pow(2.9, l) * LATE(l));
 // Bohrrausch (2.98): eigene Upgrades der Bohrbombe
 const DRILLX = [
   { k: 'dhunt', n: 'Erzjagd', d: 'So viele Erzadern steuert der Bohrer nach dem Schacht selbst an.', ic: 'hunt', max: 5, val: (l) => 1 + l, fmt: (v) => v + (v === 1 ? ' Ader' : ' Adern') },
@@ -354,7 +364,10 @@ const DRILLX = [
   { k: 'dbon', n: 'Bonus-Erz-Chance', d: 'Während des Bohrrauschs: Chance auf ein zusätzliches Erz pro Erzblock.', ic: 'clover', max: 5, val: (l) => 0.15 + l * 0.05, fmt: (v) => Math.round(v * 100) + ' %' },
   { k: 'ddur', n: 'Bohrrausch-Dauer', d: 'Wie lange der Bohrrausch anhält.', ic: 'reload', max: 5, val: (l) => 8 + l * 1.5, fmt: (v) => v.toFixed(1).replace('.', ',').replace(',0', '') + ' s' },
 ];
-const BH_BONUS = 0.5;   // 3.1: Black Hole – Chance auf doppeltes Erz
+const DRILL_POW = 4;       // Bohrkopf: Schaden je Block auf dem Weg = Sprengkraft × 4. Was das übersteht, ist ein Hindernis.
+const MEGA_FUSE = 1.3;     // Große Bombe: Sekunden bis zur Zündung
+const QUAKE_CRACK = 0.4;   // Seismik: Schaden an den Schichten unter der Welle (Anteil der Block-Härte, zerstört nie)
+const ROCK_VAL = 0.12;     // Recycling: Gestein zählt 12 % vom günstigsten Erz der Mine
 const DRILL_NEED = 1500;   // abgebaute Blöcke für einen vollen Bohrrausch (ohne Upgrade)
 // Upgrade-Spuren jeder Bombe (S.bup[k]): Sprengkraft und Radius wie in UPS, dazu Nachladen, Lager und ein eigenes Spezial-Upgrade
 const BTR = {
@@ -364,46 +377,6 @@ const BTR = {
 };
 // Meisterschaft: Erze, die mit einer Bombe gesammelt werden (Herausforderungen geben Extra-Punkte). Ziel erreicht → goldener Skin.
 const MAST = 5000;   // 2.98: goldene Skins erst ab 5.000 Punkten (vorher 2.000)
-
-// ---------------- Erfolge (30) ----------------
-// [id, Name, Beschreibung, (S) => [aktuell, Ziel], Belohnung in Münzen]
-// Ab 2.90: geheim (im Shop erst sichtbar, wenn geschafft) und nur noch kleine, eher symbolische Belohnungen (≈ 1 % von vorher)
-const nB = (S) => BOMBS.filter((b) => S.bombs[b.k]).length;
-const ACH = [
-  ['bomb1', 'Erster Knall', 'Wirf deine erste Bombe.', (S) => [S.st.bombs, 1], 10],
-  ['bomb500', 'Sprengmeister', 'Wirf 500 Bomben.', (S) => [S.st.bombs, 500], 25],
-  ['blk10k', 'Abrissbirne', 'Sprenge 10.000 Blöcke.', (S) => [S.st.blocks, 10000], 60],
-  ['ore1', 'Erste Ader', 'Sammle dein erstes Erz.', (S) => [S.st.ores, 1], 10],
-  ['ore1k', 'Erzhändler', 'Sammle 1.000 Erze.', (S) => [S.st.ores, 1000], 80],
-  ['ore10k', 'Erz-Tycoon', 'Sammle 10.000 Erze.', (S) => [S.st.ores, 10000], 800],
-  ['sell5k', 'Großer Verkauf', 'Verkaufe einen Rucksack für mindestens 5.000 Münzen.', (S) => [S.st.sellMax || 0, 5000], 40],
-  ['chest5', 'Schatzsucher', 'Öffne 5 Schatztruhen.', (S) => [S.st.chests || 0, 5], 30],
-  ['cust10', 'Herausgefordert', 'Schaffe 10 Herausforderungen.', (S) => [S.st.cust || 0, 10], 80],
-  ['cust40', 'Unschlagbar', 'Schaffe 40 Herausforderungen.', (S) => [S.st.cust || 0, 40], 600],
-  ['hit10', 'Volltreffer', 'Sammle 10 Erze mit einer einzigen Explosion.', (S) => [S.st.bestHit || 0, 10], 30],
-  ['hit30', 'Goldader', 'Sammle 30 Erze mit einer einzigen Explosion.', (S) => [S.st.bestHit || 0, 30], 250],
-  ['bottom', 'Bis zum Grund', 'Sprenge einen Block direkt über dem Grundfels.', (S) => [S.st.bottom || 0, 1], 50],
-  ['bombs5', 'Arsenal', 'Schalte 3 Bombenarten frei.', (S) => [nB(S), 3], 150],
-  ['bombs9', 'Waffenkammer', 'Schalte alle Bombenarten frei.', (S) => [nB(S), BOMBS.length], 4000],
-  ['blvl5', 'Meisterbombe', 'Bringe die Sprengkraft einer Bombe auf Stufe 10.', (S) => [Math.max(...BOMBS.map((b) => ((S.bup || {})[b.k] || {}).dmg || 0)), 10], 400],
-  ['mine3', 'Weltenbummler', 'Schalte 3 Minen frei.', (S) => [S.unl.length, 3], 100],
-  ['mine6', 'Entdecker', 'Schalte 6 Minen frei.', (S) => [S.unl.length, 6], 2500],
-  ['mine8', 'Am Ende der Welt', 'Schalte alle 8 Minen frei.', (S) => [S.unl.length, 8], 30000],
-  ['done1', 'Gründlich', 'Baue eine Mine zu 100 % ab – wirklich jedes Erz.', (S) => [S.st.mDone || 0, 1], 300],
-  ['done3', 'Perfektionist', 'Baue 3 Minen zu 100 % ab.', (S) => [S.st.mDone || 0, 3], 5000],
-  ['skin1', 'Goldjunge', 'Verdiene deinen ersten goldenen Bomben-Skin.', (S) => [Object.keys(S.skins || {}).length, 1], 500],
-  ['skin3', 'Goldene Sammlung', 'Verdiene 3 goldene Bomben-Skins.', (S) => [Object.keys(S.skins || {}).length, 3], 6000],
-  ['radar10', 'Radar-Profi', 'Setze das Erz-Radar 10-mal ein.', (S) => [S.st.radar || 0, 10], 50],
-  ['amt1', 'Papierkram', 'Hol dir eine Baugenehmigung.', (S) => [S.st.permits || 0, 1], 100],
-  ['amt5', 'Alles genehmigt', 'Hol dir die Baugenehmigung für 5 Minen.', (S) => [S.st.permits || 0, 5], 2000],
-  ['tax3', 'Ehrlicher Steuerzahler', 'Bezahl dreimal pünktlich deine Steuern.', (S) => [S.st.tax || 0, 3], 500],
-  ['burst20', 'Feuerwerk', 'Lass 20 Bomben innerhalb von 5 Sekunden explodieren.', (S) => [S.st.burst || 0, 20], 80],
-  ['napalm25', 'Pyromane', 'Wirf 25 Feuerbomben.', (S) => [S.st.napalm || 0, 25], 200],
-  ['atom', 'Großkaliber', 'Zünde eine Große Bombe.', (S) => [S.st.atom || 0, 1], 1500],
-  ['mio', 'Millionär', 'Verdiene insgesamt 1 Million Münzen.', (S) => [S.earned, 1e6], 1000],
-  ['all13', 'Edelsteinsammler', 'Sammle jede der 13 Erzsorten mindestens einmal.', (S) => [ORES.filter((o) => (S.st.ok || {})[o.k]).length, 13], 20000],
-  ['upg50', 'Bastler', 'Kaufe insgesamt 50 Upgrade-Stufen.', (S) => [S.st.upg || 0, 50], 300],
-];
 
 // ---------------- Icons (eigene SVGs) ----------------
 // Bomben-Icons: Pixel-Bilder aus denselben Voxel-Modellen wie im Spiel (js/erzbomben.js)
@@ -463,6 +436,7 @@ void main(){ vW=aP; vC=aC.rgb; vL=aC.a*1.12; vG=aE.r; vX=floor(aE.gba*255.+.5); 
 const FS_C = `#version 300 es
 precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW; flat in vec3 vX;
 ${GLSL_SH}
+${GLSL_WINTER}
 uniform vec3 uSun;
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; uniform float uDet; uniform float uOld; uniform float uFein; out vec4 o;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -506,14 +480,16 @@ void main(){
   for(int i=0;i<4;i++){ float fi=float(i); vec2 ce=vec2(mod(fi,2.)*4.+1.+floor(H(sd+fi*1.7)*2.),floor(fi/2.)*4.+1.+floor(H(sd+fi*2.9+4.)*2.)), q=pc-ce; float rr=1.+floor(H(sd+fi*3.7+9.)*2.);
    if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
  if(uFein>.5){ al=fa; g=fg; } else al*=mix(1.,f,det*uDet);
+ if(top&&(kind==1||kind==6)) al=mix(al,vec3(.8,.85,.93),schnee(vW,nn,vec4(0.,0.,0.,-99.)));   // Winter: Schnee nur auf Gras und Laub, Erze und Krater bleiben gut sichtbar
  vec3 c=al*vL*uTint; if(top) c*=1.03;
  float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); if(uFein<.5) c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
  float nd=dot(nn,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+nn*.06):.0; c=grade(c*.98,lightOf(nd,sh,.62));
  for(int i=0;i<4;i++){ float d=distance(vW,uFl[i].xyz); float k=max(0.,1.-d/uFl[i].w); c+=vec3(1.,.62,.28)*uFlI[i]*k*k; }
+ c+=al*feuerlicht(vW,nn);
  g*=.82+.18*sin(uTime*3.+vW.x*.7+vW.y*.5+vW.z*.3); c=mix(c,al*1.3,g);
  float ff=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,ff*ff*.9); o=vec4(c,1.); }`;
 // Texturart je Block (siehe FS_C)
-const TEXK = { 1: 2, 2: 2, 3: 3, 4: 3, 5: 3, 6: 4, 7: 4, 8: 2, 9: 7, 10: 3, 11: 8, 12: 3, 13: 5, 14: 6, 15: 5, 16: 7, 17: 6, 18: 2, 34: 2, 35: 5, 36: 6, 37: 4, 38: 3, 39: 7, 40: 3 };
+const TEXK = { 1: 2, 2: 2, 3: 3, 4: 3, 5: 3, 6: 4, 7: 4, 8: 2, 9: 7, 10: 3, 11: 8, 12: 3, 13: 5, 14: 6, 15: 5, 16: 7, 17: 6, 18: 2, 34: 2, 35: 5, 36: 6, 37: 4, 38: 3, 39: 7, 40: 3, ...KTEX };
 const c565 = (c) => ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3);
 
 const VS_I = `#version 300 es
@@ -1016,7 +992,39 @@ function css() {
   @media (max-width:430px) { .eb.mobile .eb-hot:has(.eb-drx) { left:116px; } .eb.mobile .eb-hot:has(.eb-drx) :is(.eb-slot,.eb-drx) { width:45px; min-width:45px; height:45px; } }
   @media (orientation: landscape) { .eb.mobile .eb-pw .eb-pb { width:38px; height:38px; } .eb.mobile .eb-toast { top:84px; } .eb.mobile .eb-updt { left:auto; right:64px; top:56px; max-width:none; } }
   @media (prefers-reduced-motion: reduce) { .eb-drx.full, .eb-tele .eb-ui, .eb-bag.full::before, .eb-newc { animation:none !important; } }
-  `;
+  
+  /* ---------- 6.18: Zielanzeige, Dialoge, Story, Prestige, Meilensteine ---------- */
+  .eb-ziel { width:264px; box-sizing:border-box; padding:4px; display:flex; flex-direction:column; } .eb-ziel > div { cursor:pointer; padding:8px 10px; } .eb-zs { display:flex; gap:10px; align-items:center; } .eb-zs .eb-ui { width:24px; height:24px; flex:none; }
+  .eb-zs small { display:block; font:600 12px/1.2 var(--bf); opacity:.72; } .eb-zs b { display:block; font:700 15px/1.25 var(--bf); text-wrap:balance; } .eb-zs.neu b { color:#ffd84a; } .eb-zl { display:flex; justify-content:space-between; gap:8px; font:600 12.5px/1.3 var(--bf); margin-bottom:4px; } .eb-zn.voll .eb-zl { color:#ffd84a; } .eb-zn .eb-bar i { background:linear-gradient(180deg,#aef0ff 0 34%,#4fb3ff 34% 70%,#2563c9 70%); } .eb-zn.voll .eb-bar i { background:linear-gradient(180deg,#ffe98a 0 34%,#ffb52e 34% 70%,#d9801a 70%); }
+  .eb-tit { font:600 12px var(--bf); font-style:normal; color:#ffd84a; margin-left:6px; } .eb-who.nur.leer { display:none; } .eb-who.nur { padding:8px 12px; } .eb-who.nur .eb-tit { margin:0; }
+  .eb-story { place-items:end center; padding:0 12px 18px; background:linear-gradient(180deg,rgba(4,7,14,.28),rgba(4,7,14,.12) 40%,rgba(4,7,14,.78)); }
+  .eb-dlg { width:min(760px,100%); box-sizing:border-box; display:flex; gap:16px; padding:18px; background:#1b2134; clip-path:var(--pix); box-shadow:inset 0 0 0 var(--u) var(--ol), inset 0 0 0 calc(var(--u)*2) #3d4a6b; cursor:pointer; animation:ebcin .3s cubic-bezier(.2,1,.4,1); }
+  .eb-dlg.du { flex-direction:row-reverse; } .eb-dlg.note { background:#14181f; } .eb-dlga { flex:none; width:96px; height:96px; } .eb-dlga > svg, .eb-dlga > * { width:96px !important; height:96px !important; } .eb-dlg.note .eb-dlga { opacity:.45; } .eb-dlgb { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+  .eb-dlgh { display:flex; align-items:baseline; gap:10px; } .eb-dlgh b { font:700 21px/1 var(--font); color:#ffd84a; } .eb-dlgh span { font:500 13px var(--bf); opacity:.65; flex:1; min-width:0; } .eb-dlgh .eb-stl { margin:0; padding:4px 6px; }
+  .eb-dlgt { margin:0; min-height:4.2em; font:500 17px/1.42 var(--bf) !important; } .eb-dlg .eb-stn { margin:0; min-height:4.2em; font:500 17px/1.42 var(--bf) !important; opacity:.85; font-style:normal; } .eb-dlgn { display:flex; align-items:center; justify-content:space-between; } .eb-dlgn small { opacity:.6; } .eb-dlg .eb-btn { min-height:44px; padding:0 22px; }
+  .eb-funk { position:absolute; left:50%; bottom:150px; transform:translateX(-50%); z-index:4; display:flex; gap:12px; align-items:center; padding:10px 16px 10px 10px; max-width:min(460px,calc(100% - 24px)); box-sizing:border-box; pointer-events:none; animation:ebfade .2s; } .eb-funk small { display:block; font:700 13px var(--bf); color:#7fd0ff; } .eb-funk span { font:600 15px/1.3 var(--bf); }
+  .eb-kap { position:absolute; inset:0; z-index:6; display:grid; place-content:center; text-align:center; pointer-events:none; background:radial-gradient(ellipse at center,rgba(5,8,16,.78),rgba(5,8,16,0) 70%); animation:ebfade .5s; transition:opacity .6s; } .eb-kap.out { opacity:0; } .eb-kap small { font:600 18px var(--bf); color:#ffd84a; } .eb-kap h2 { margin:4px 0 8px; font:700 clamp(34px,7vw,72px)/1 var(--font); } .eb-kap p { margin:0; font:600 17px var(--bf); }
+  .eb-stempel { position:absolute; left:50%; top:42%; z-index:6; pointer-events:none; font:700 clamp(40px,9vw,96px)/1 var(--font); color:#ff4a3c; border:8px solid #ff4a3c; padding:8px 24px; animation:ebstemp 1.3s both; } @keyframes ebstemp { 0% { transform:translate(-50%,-50%) rotate(-12deg) scale(2.4); opacity:0; } 14% { transform:translate(-50%,-50%) rotate(-12deg) scale(1); opacity:.95; } 70% { opacity:.95; } 100% { transform:translate(-50%,-50%) rotate(-12deg); opacity:0; } }
+  .eb-list > .eb-kheld, .eb-list > .eb-kweg, .eb-list > .eb-phero, .eb-list > .eb-pvor, .eb-list > .eb-mtit { grid-column:1 / -1; }
+  .eb-kheld { display:flex; gap:20px; align-items:center; padding:22px; clip-path:var(--pix); background:linear-gradient(115deg,rgba(10,14,26,.9) 35%,rgba(10,14,26,.35)),linear-gradient(120deg,var(--a),var(--b)); } .eb-kic { flex:none; width:84px; height:84px; display:grid; place-items:center; background:rgba(0,0,0,.35); clip-path:var(--pix); } .eb-kic .eb-ui { width:56px; height:56px; }
+  .eb-kheld h3 { margin:2px 0 6px; font:700 30px/1 var(--font); } .eb-kheld p { margin:0 0 10px; max-width:58ch; font-size:15px; line-height:1.45; } .eb-kz { display:flex; gap:8px; align-items:center; margin-bottom:12px; } .eb-kz .eb-ui { width:22px; height:22px; } .eb-kz b { font:700 15.5px var(--bf); color:#ffe08a; } .eb-kheld .eb-btn { padding:0 24px; } .eb-kheld .eb-kspr { color:#ffe08a; }
+  .eb-kweg { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:8px; } .eb-kap1 { display:flex; gap:12px; padding:12px; background:#1e2539; clip-path:var(--pix); opacity:.6; } .eb-kap1.ok, .eb-kap1.cur { opacity:1; } .eb-kap1.cur { background:#33405f; } .eb-kap1 .nr { flex:none; width:34px; height:34px; display:grid; place-items:center; background:rgba(0,0,0,.3); font:700 19px var(--font); } .eb-kap1 .nr .eb-ui { width:22px; height:22px; } .eb-kap1 b { font:700 15px var(--bf); } .eb-kap1 small { display:block; opacity:.7; } .eb-kap1 .rel { display:block; margin-top:4px; font:500 13px/1.35 var(--bf); color:#a9e6b8; } .eb-kap1 .rel b { font-size:13px; }
+  .eb-phero { display:flex; gap:26px; align-items:center; padding:24px; clip-path:var(--pix); background:linear-gradient(120deg,#33204f,#1d2340 60%); } .eb-phero.an { background:linear-gradient(120deg,#6b3b12,#3a2150 65%); }
+  .eb-pring { flex:none; width:156px; height:156px; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#ffc93d var(--p),rgba(255,255,255,.12) 0); } .eb-pring > div { width:124px; height:124px; border-radius:50%; background:#1a1730; display:grid; place-content:center; text-align:center; } .eb-pring small { font:600 14px var(--bf); opacity:.8; } .eb-pring b { font:700 58px/1 var(--font); color:#ffd84a; }
+  .eb-pinfo > small { display:block; } .eb-pinfo { flex:1; min-width:0; } .eb-pinfo h3 { margin:0 0 4px; font:700 26px/1.05 var(--font); } .eb-pinfo p { margin:0 0 8px; } .eb-pinfo small { opacity:.75; } .eb-pzahl { display:flex; gap:28px; margin:10px 0 6px; } .eb-pzahl b { display:flex; align-items:center; gap:7px; font:700 28px/1.1 var(--font); } .eb-pzahl .eb-ui { width:26px; height:26px; } .eb-pzahl .neu { color:#7ff09a; } .eb-pinfo .eb-btn { margin-top:12px; padding:0 24px; }
+  .eb-pvor { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .eb-pvor > div { padding:13px 16px; background:#3a2330; clip-path:var(--pix); } .eb-pvor > .gut { background:#1d3a2f; } .eb-pvor h4 { margin:0 0 5px; font:700 18px var(--font); } .eb-pvor ul { margin:0; padding-left:17px; font:500 14px/1.5 var(--bf); }
+  .eb-pfrage { width:min(560px,100%) !important; } .eb-pfrage .eb-kic { margin:0 auto; } .eb-pfrage h3 { text-align:center; } .eb-pfrage .eb-pvor { margin:14px 0; } .eb-pfrage p { text-align:center; }
+  .eb-prit { position:absolute; inset:0; z-index:41; display:grid; place-content:center; justify-items:center; text-align:center; background:#fff3cf; color:#5a3208; opacity:0; transition:opacity .8s; } .eb-prit.on { opacity:1; } .eb-prit.on.out { opacity:0; } .eb-prit small { font:600 24px var(--bf); margin-top:12px; } .eb-prit b { font:700 clamp(90px,24vw,220px)/.9 var(--font); } .eb-prit p { margin:8px 0 0; font:700 22px var(--bf); }
+  .eb-lprobe { display:flex; height:26px; } .eb-lprobe i { flex:1; }
+  .eb-mil { display:flex; gap:13px; padding:13px; background:#1e2539; clip-path:var(--pix); } .eb-mil.ok { background:#1d3a2f; } .eb-mili { flex:none; width:42px; height:42px; display:grid; place-items:center; background:rgba(0,0,0,.3); } .eb-mili .eb-ui { width:27px; height:27px; } .eb-milb { flex:1; min-width:0; } .eb-milb b { font:700 17px/1.15 var(--bf); } .eb-milb p { margin:1px 0 7px; font-size:13.5px; opacity:.82; } .eb-mil .eb-bar i { background:var(--c); }
+  .eb-milz { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin-top:5px; font:600 13px/1.35 var(--bf); } .eb-milz span:last-child { color:#ffe08a; } .eb-mtit { display:flex; flex-wrap:wrap; gap:10px; align-items:center; } .eb-mtit b { font:700 15px var(--bf); } .eb-mtit div { display:flex; flex-wrap:wrap; gap:6px; } .eb-mtit button { min-height:36px; padding:0 13px; border:0; background:#2a3347; color:#fff; font:600 14px var(--bf); cursor:pointer; } .eb-mtit button.on { background:#ffc93d; color:#2a1700; }
+  .eb:not(.mobile) .eb-lvl { top:auto; bottom:188px; transform:none; } @media (max-height:800px) { .eb:not(.mobile) .eb-lvl { left:290px; bottom:14px; } }
+  .eb.mobile .eb-ziel { width:min(210px,56vw); padding:2px; } .eb.mobile .eb-ziel > div { padding:5px 8px; } .eb.mobile .eb-zs b { font-size:13px; } .eb.mobile .eb-zs small, .eb.mobile .eb-zl { font-size:11.5px; } .eb.mobile .eb-funk { bottom:170px; width:calc(100% - 20px); }
+  @media (max-width:640px) { .eb-kheld, .eb-phero { flex-direction:column; align-items:flex-start; gap:14px; padding:16px; } .eb-phero { align-items:center; } .eb-pinfo { width:100%; } .eb-pring { width:124px; height:124px; } .eb-pring > div { width:98px; height:98px; } .eb-pring b { font-size:44px; } .eb-pvor { grid-template-columns:1fr; } .eb-kic { width:60px; height:60px; } .eb-kic .eb-ui { width:40px; height:40px; } .eb-dlg { gap:11px; padding:14px; } .eb-dlga, .eb-dlga > svg, .eb-dlga > * { width:60px !important; height:60px !important; } .eb-dlgh span { display:none; } .eb-dlgh b { flex:1; } .eb-dlgt, .eb-dlg .eb-stn { font-size:15.5px !important; } }
+  @media (max-height:480px) { .eb.mobile .eb-zn { display:none; } .eb-funk { bottom:90px; } }
+  .eb-vers { align-self:center; border:0; background:none; color:inherit; opacity:.5; font:500 12.5px var(--bf); padding:8px 16px; }
+  @media (prefers-reduced-motion:reduce) { .eb-dlg, .eb-funk, .eb-kap { animation:none; } }
+`;
   document.head.append(s);
 }
 const sw = (c) => h('i.eb-sw', { style: { backgroundImage: `url(${oreURL(c)})` } });
@@ -1049,7 +1057,7 @@ export function erzbomber(fx, player) {
   if (!gl) { root.append(h('div.eb-err', { text: 'Dein Browser kann leider kein WebGL2 – Erzbomber braucht 3D-Grafik.' })); return Promise.resolve(null); }
 
   // ---------- Spielstand ----------
-  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 1 }, bombs: { std: 1 }, bv: 2, mast: {}, sel: 'std', bag: {}, cust: [], custNext: 0, mines: {}, amt: AMT0(), mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
+  const DEF = () => ({ v: 1, money: 0, earned: 0, mine: 0, unl: [0], up: { bag: 0, price: 0, luck: 0, chain: 0, auto: 0 }, pw: { regen: 1, radar: 1, rush: 1 }, bombs: { std: 1 }, bv: 2, mast: {}, sel: 'std', bag: {}, mines: {}, run: 0, mute: false, help: false, st: { bombs: 0, blocks: 0, ores: 0 } });
   const SKEY = player && player.id && !player.guest ? 'gErzSave_' + player.id : player && player.guest ? 'gErzSave_gast' : 'gErzSave';
   let saved = store.get(SKEY, null);
   if (!saved && SKEY !== 'gErzSave' && !(player && player.guest)) {   // alten gemeinsamen Stand übernehmen (einmal)
@@ -1061,20 +1069,20 @@ export function erzbomber(fx, player) {
   S.up = Object.assign(DEF().up, S.up); S.st = Object.assign(DEF().st, S.st);
   let refund = 0;   // alte Verbrauchs-Bomben (vor 2.81) als Münzen erstatten – die gibt es jetzt im Arsenal
   for (const [k, c] of [['mega', 400], ['drill', 300], ['scatter', 350]]) if (S.pw && k in S.pw) { refund += (S.pw[k] || 0) * Math.round(c * Math.pow(2.2, S.mine || 0)); delete S.pw[k]; }
-  S.ach = S.ach || {}; S.skins = S.skins || {}; S.skinOn = S.skinOn || {}; S.st.ok = S.st.ok || {}; if (S.autoOn === undefined) S.autoOn = true;
+  S.skins = S.skins || {}; S.skinOn = S.skinOn || {}; S.st.ok = S.st.ok || {}; if (S.autoOn === undefined) S.autoOn = true;
   if (S.st.upg === undefined) S.st.upg = Object.values(S.up).reduce((a, b) => a + (b || 0), 0);
-  S.amt = Object.assign(AMT0(), S.amt || {}); S.pw = Object.assign(DEF().pw, S.pw); if (S.pw.moles === undefined) S.pw.moles = 1;   // 3.0: ein Bohr-Schwarm zum Ausprobieren
+  S.pw = Object.assign(DEF().pw, S.pw); if (S.pw.moles === undefined) S.pw.moles = 1;   // 3.0: ein Bohr-Schwarm zum Ausprobieren
   S.pwcd = S.pwcd || {}; S.bombs = Object.assign({ std: 1 }, S.bombs);
   if (refund) S.money += refund;
   // Ab 2.86: jede Mine hat ihren eigenen gespeicherten Zustand in S.mines[i] = { seed, w, holes }.
   // Alte Stände (S.seed/S.holes, Karte 48×48) passen nicht zur neuen Kartengröße → diese Mine startet frisch.
   let resized = false;
   if (S.seed !== undefined) { if ((S.holes || []).length) resized = true; delete S.seed; delete S.holes; }
-  S.mines = S.mines || {}; delete S.orders; S.cust = S.cust || [];
+  S.mines = S.mines || {}; delete S.orders;
   // Upgrades je Bombe (ab 2.90): S.bup[k] = { dmg, rad } – Stufen gelten nur für diese Bombenart.
   // Alte Stände: jede schon freigeschaltete Bombe übernimmt einmalig die bisherigen gemeinsamen Stufen (nichts geht verloren).
-  if (!S.bup) { S.bup = {}; S.up.dmg = S.up.dmg || 0; for (const k of Object.keys(S.bombs)) if (S.bombs[k]) S.bup[k] = { dmg: Math.max(S.up.dmg || 0, bBase(k)), rad: S.up.rad || 0 }; }
-  for (const b of BOMBS) if (S.bombs[b.k] && !S.bup[b.k]) S.bup[b.k] = { dmg: (S.uv || 0) >= 3 ? 0 : bBase(b.k), rad: 0 };
+  if (!S.bup) { S.bup = {}; S.up.dmg = S.up.dmg || 0; for (const k of Object.keys(S.bombs)) if (S.bombs[k]) S.bup[k] = { dmg: Math.max(S.up.dmg || 0, oldBase(k)), rad: S.up.rad || 0 }; }
+  for (const b of BOMBS) if (S.bombs[b.k] && !S.bup[b.k]) S.bup[b.k] = { dmg: (S.uv || 0) >= 3 ? 0 : oldBase(b.k), rad: 0 };
   // Umbau 2.91: 5 statt 9 Bomben, eine ausgerüstet, Nachladen/Lager je Bombe, Meisterschaft für goldene Skins, Herausforderungen.
   // Alles Gekaufte bleibt erhalten: alte Bomben gehen in ihre Nachfolger über (oder werden erstattet), Stufen werden zu Upgrades.
   if (!fresh0 && saved.bv !== 2) {
@@ -1095,7 +1103,7 @@ export function erzbomber(fx, player) {
     }
     for (const b of BOMBS) {
       if (!S.bombs[b.k]) continue;
-      const lv = Math.max(1, S.bombs[b.k] || 1), u = S.bup[b.k] = Object.assign({ dmg: bBase(b.k), rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[b.k]);
+      const lv = Math.max(1, S.bombs[b.k] || 1), u = S.bup[b.k] = Object.assign({ dmg: oldBase(b.k), rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[b.k]);
       u.dmg = Math.min(UPK.dmg.max, (u.dmg || 0) + Math.round((lv - 1) * 0.9));   // alte Bombenstufe 1–5 → Sprengkraft + Nachladen
       u.rel = Math.min(8, (u.rel || 0) + lv - 1);
       S.bombs[b.k] = 1;
@@ -1106,7 +1114,6 @@ export function erzbomber(fx, player) {
     delete S.up.mag; delete S.up.rel; delete S.up.dmg; delete S.up.rad;
     S.mast = {};   // Meisterschaft aus den schon gesammelten Erzen je Bombe (pro Mine gespeichert)
     for (const ms of Object.values(S.mines || {})) for (const [k0, n] of Object.entries(ms.by || {})) { const k = BOMBK[k0] ? k0 : OLDB[k0]; if (k && S.bombs[k]) S.mast[k] = (S.mast[k] || 0) + n; }
-    S.cust = []; S.custNext = 0;   // alte Aufträge entfallen – jetzt gibt es Herausforderungen
     if (back) S.money += back;
     S.bv = 2; S.mig291 = { back, note };
   }
@@ -1114,28 +1121,56 @@ export function erzbomber(fx, player) {
   if ((S.uv || 0) < 3) {   // 2.98: alte Stufen (bis 36/12/8/15) → neue 10-Stufen-Skala, Werte bleiben möglichst gleich
     const cl = (v) => Math.max(0, Math.min(10, Math.round(v)));
     for (const b of BOMBS) { const u = S.bup[b.k]; if (!u) continue;
-      u.dmg = cl(((u.dmg || 0) - bBase(b.k)) / ((DMG_TOP - bBase(b.k)) / 10)); u.rad = cl((u.rad || 0) / 1.2); u.rel = cl((u.rel || 0) / 0.8); }
+      u.dmg = cl(((u.dmg || 0) - oldBase(b.k)) / ((DMG_TOP - oldBase(b.k)) / 10)); u.rad = cl((u.rad || 0) / 1.2); u.rel = cl((u.rel || 0) / 0.8); }
     if (S.up.bag) S.up.bag = cl(S.up.bag * 0.686);
     S.uv = 3;
+  }
+  if (S.uv < 4) {   // 6.18: alle Bomben haben dieselbe Grundkraft → schon gekaufte Bomben bekommen so viele Stufen, dass sie gegen hartes Gestein nicht schwächer werden
+    for (const b of BOMBS) { const u = S.bup[b.k]; if (!u || !S.bombs[b.k]) continue;
+      let old = oldBase(b.k) + (u.dmg || 0) * (DMG_TOP - oldBase(b.k)) / 10;
+      if (b.ups) { old = oldBase(b.k) + (u.dmg || 0) * 1.1; for (const q of b.ups) old += (u[q.k] || 0) * 1.2; }
+      u.dmg = Math.max(u.dmg || 0, Math.min(10, Math.ceil(old / DMG_TOP * 10 - 1e-6)));
+      if (b.k === 'laser') u.cnt = Math.min(5, (u.cnt || 0) + 1);   // Zahl der Laser bleibt gleich (Grundwert jetzt 1 statt 2)
+    }
+    S.uv = 4;
   }
   for (const b of BOMBS) { const u = S.bup[b.k]; if (u) for (const id in u) if (u[id] > 10) u[id] = 10; }   // Limit lässt sich nicht umgehen
   for (const id in S.up) { const q = UPK[id]; if (q && S.up[id] > q.max) S.up[id] = q.max; }
   S.drillE = Math.max(0, Math.min(1, +S.drillE || 0));
   S.mast = S.mast || {};
+  // 6.18: Aufgaben, Steuern, Bauamt und Erfolge entfallen. Gezahlte Gebühren und Steuern gibt es zurück, die Story beginnt als Kampagne neu.
+  if (!fresh0 && (saved.run === undefined || !S.kamp)) {
+    if (saved.run === undefined) S.run = S.earned || 0;
+    if (S.amt && S.amt.paid > 0) S.money += Math.round(S.amt.paid);
+    if (!S.st.spent) S.st.spent = Math.max(0, Math.round((S.earned || 0) - S.money));
+    if (!S.st.used) { S.st.used = {}; for (const b of BOMBS) if (S.bombs[b.k] && (b.k === 'std' ? S.st.bombs : S.mast[b.k])) S.st.used[b.k] = 1; }
+    S.story = { q: [], box: false }; S.sturz = STURZ0();
+  }
+  for (const k of ['amt', 'cust', 'custNext', 'ach']) delete S[k];
+  S.kamp = Object.assign(KAMP0(), S.kamp || {}); S.kamp.fl = S.kamp.fl || {}; S.ziel = S.ziel || {}; S.titel = S.titel || ''; S.st.used = S.st.used || {};
+  S.prest = Object.assign(PREST0(), S.prest || {}); S.prest.up = S.prest.up || {}; S.prest.looks = S.prest.looks || {};
+  const PV = (k) => PUPK[k].val(Math.min(PUPK[k].max, S.prest.up[k] || 0));   // Wert eines Prestige-Upgrades
+  const RL = (i) => S.kamp.rel > i;   // Relikt aus Kapitel i+1 schon verdient?
+  const kraftF = () => (1 + PV('kraft')) * (RL(3) ? 1.1 : 1);
+  const rab = (v) => { const q = PV('rabatt'); return q ? nice(v * (1 - q)) : v; };   // Mengenrabatt: gilt für Bomben und Upgrades
+  const bCost = (bd) => rab(bd.unlock);
+  const bagCap = () => Math.round(U('bag') * (RL(5) ? 1.2 : 1));
+  const lookF = () => (S.prest.look && LOOKS_P[S.prest.look]) || null;
   if (!BOMBK[S.sel] || !S.bombs[S.sel]) S.sel = 'std';
   const U = (k) => UPK[k].val(S.up[k] || 0);
   const bKey = (t) => (BOMBK[t] ? t : t === 'shard' ? 'scatter' : 'std');
   const bLv = (k, u) => (S.bup[bKey(k)] || {})[u] || 0;
-  const UB = (k, u) => (u === 'dmg' ? UPK.dmg.val(dmgIn(bKey(k), bLv(k, 'dmg'))) : UPK[u].val(bLv(k, u)));   // Wert eines Bomben-Upgrades für Bombe k
+  const UB = (k, u) => (u === 'dmg' ? UPK.dmg.val(dmgIn(bKey(k), bLv(k, 'dmg'))) * kraftF() : UPK[u].val(bLv(k, u)));   // Wert eines Bomben-Upgrades für Bombe k
   const DX = (id) => DRILLX.find((q) => q.k === id).val(bLv('drill', id));
   const SP = (k) => BOMBK[k].sp.val(bLv(k, 'sp'));   // Wert des Spezial-Upgrades (Teilbomben, Bohrtiefe, …)
-  const magOf = (k) => BTR.mag.val(bLv(k, 'mag'), BOMBK[k]);
+  const magOf = (k) => BTR.mag.val(bLv(k, 'mag'), BOMBK[k]) + PV('lager');
   const UX = (k, id) => BOMBK[k].ups.find((q) => q.k === id).val(bLv(k, id));   // Upgrade-Wert einer Spezialbombe
-  const mechPow = (k) => { const bd = BOMBK[k]; let n = 0; for (const u of bd.ups) n += bLv(k, u.k); return UPK.dmg.val(bBase(k) + n * 1.2 + bLv(k, 'dmg') * 1.1) * bd.dm * 1.15; };   // Kraft gegen hartes Gestein
+  const mechPow = (k) => UB(k, 'dmg') * BOMBK[k].dm * 1.15;   // Kraft gegen hartes Gestein
+  const drillPow = () => UB('drill', 'dmg') * BOMBK.drill.dm * DRILL_POW * (R.drillRush > 0 ? 3 : 1);
   const drillLv = () => Object.values(S.bup.drill || {}).reduce((a, b) => a + (+b || 0), 0);
   const headOf = () => { const l = drillLv(); let t = 0; HEADS.forEach((q, i) => { if (l >= q.at) t = i; }); return (headLv = t); };
   headOf();
-  const relOf = (k) => BTR.rel.val(bLv(k, 'rel'), BOMBK[k]) * (1 - U('eff')) * (k === 'drill' && R.drillRush > 0 ? 0.18 : 1);
+  const relOf = (k) => BTR.rel.val(bLv(k, 'rel'), BOMBK[k]) * (1 - U('eff')) * (RL(4) ? 0.9 : 1) * (k === 'drill' && R.drillRush > 0 ? 0.18 : 1);
   let mine = MINES[S.mine] || MINES[0];
 
   // ---------- Welt-Daten ----------
@@ -1156,7 +1191,7 @@ export function erzbomber(fx, player) {
   const solid = (x, y, z) => getT(x, y, z) !== 0;
   const solidC = (x, y, z) => y <= CUT && getT(x, y, z) !== 0;   // wie solid, aber ausgeblendete Ebenen zählen als Luft
   const topVis = (x, z) => { x = Math.max(0, Math.min(W - 1, x | 0)); z = Math.max(0, Math.min(D - 1, z | 0)); for (let y = Math.min(H - 1, CUT); y >= 0; y--) if (T[idx(x, y, z)]) return y; return -1; };
-  const maxHP = (t) => (t === BED ? Infinity : BL[t].hp * mine.hp);
+  const maxHP = (t) => (t === BED || t === KB.JOEL ? Infinity : BL[t].hp * mine.hp);
   const topAt = (x, z) => { x = Math.max(0, Math.min(W - 1, x | 0)); z = Math.max(0, Math.min(D - 1, z | 0)); for (let y = H - 1; y >= 0; y--) if (T[idx(x, y, z)]) return y; return -1; };
 
   // Eigene Geländeform je Mine: liefert Höhe, bevorzugtes Erz-Gebiet (rich 0..1) und ggf. eigenen Oberflächen-Block
@@ -1376,7 +1411,7 @@ export function erzbomber(fx, player) {
     if (!st || st.w !== m.size) st = S.mines[i] = { seed: (Math.random() * 1e9) | 0, w: m.size, holes: '' };
     return st;
   };
-  function saveMineState() { if (ORIG && S.mines[S.mine]) S.mines[S.mine].holes = holesEncode(); }
+  function saveMineState() { if (ORIG && S.mines[S.mine]) S.mines[S.mine].holes = holesEncode(); if (ORIG) kamp.merken(); }
   function loadMine(fresh) {
     if (typeof CITY !== 'undefined' && CITY.ok) setTimeout(cityBuild, 0);   // Stadt passend zur neuen Insel
     mine = MINES[S.mine] || MINES[0];
@@ -1387,7 +1422,7 @@ export function erzbomber(fx, player) {
     R.oreTotal = Math.max(1, tot);
     holesApply(st.holes);
     if (st.gold) for (const q of st.gold.split(',')) { const i = parseInt(q, 36); if (i < N && T[i]) { if (!(BL[ORIG[i]] && BL[ORIG[i]].ore)) tot++; T[i] = OREK.gold.id; } }
-    R.oreTotal = Math.max(1, tot);
+    R.oreTotal = Math.max(1, tot); kamp.laden();
     for (let i = 0; i < N; i++) HP[i] = T[i] ? maxHP(T[i]) : 0;
     R.oreLeft = countOres(); R.emptyWarn = false;
     root.style.background = `linear-gradient(180deg, ${mine.sky[0]}, ${mine.sky[1]})`;
@@ -1502,7 +1537,7 @@ precision mediump float; void main(){}`);
       if (y > CUT) break;
       const i = idx(x, y, z), t = T[i]; if (!t) continue;
       const B = BL[t];
-      const dm = t === BED ? 0 : Math.max(0, Math.min(1, 1 - HP[i] / maxHP(t)));
+      const dm = t === BED || t === KB.JOEL ? 0 : Math.max(0, Math.min(1, 1 - HP[i] / maxHP(t)));
       const jf = (0.93 + mixH(x, y, z) * 0.13) * (1 - 0.42 * dm);
       const dep = SURF0[x + z * W] - y;
       const df = dep > 1 ? Math.max(0.5, 1 - (dep - 1) * 0.013) : 1;
@@ -1697,7 +1732,7 @@ precision mediump float; void main(){}`);
   }
 
   // ---------- Laufzeit ----------
-  Object.assign(R, { rr: 0, bt: [], goldNext: null, achQ: [], cd: {}, burns: [], fx: [], xq: [], xTotal: 0, xDone: 0, xLoad: 0, uiDirty: false, shake: 0, ammo: {}, relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
+  Object.assign(R, { rr: 0, bt: [], goldNext: null, burns: [], fx: [], xq: [], xTotal: 0, xDone: 0, xLoad: 0, uiDirty: false, shake: 0, ammo: {}, relT: 0, bombs: [], parts: [], fl: [], texts: [], sched: [], armed: null, radar: 0, radarList: [], radarC: null, rush: 0, hover: null, tapMark: 0, time: 0, saveT: 0, lastBoom: 0, fullWarn: 0 });
 
   // ---------- Ton ----------
   let AC = null, master = null, nbuf = null;
@@ -1737,7 +1772,12 @@ precision mediump float; void main(){}`);
     const a = Math.random() * 6.283, sp = 4 + Math.random() * 9;
     part({ k: 0, x, y, z, vx: Math.cos(a) * sp, vy: 5 + Math.random() * 11, vz: Math.sin(a) * sp, s: 0.22 + Math.random() * 0.25, c: [c[0] / 255, c[1] / 255, c[2] / 255], e: 0, life: 1.6 + Math.random() * 1.6, t: 0, rot: Math.random() * 6, rs: (Math.random() - 0.5) * 14 });
   }
+  function lookFunken(x, y, z, Rr) {   // Prestige-Look: farbige Funken (nur Optik)
+    const L = lookF(); if (!L) return; const n = Math.round(Math.min(26, 8 + Rr * 3) * fxScale());
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, u = Math.random(), v = (4 + Math.random() * 6) * (0.6 + Rr * 0.12); part({ k: 5, x, y: y + 0.5, z, vx: Math.cos(a) * v, vy: 3 + u * 8, vz: Math.sin(a) * v, s: 0.14 + Math.random() * 0.12, c: L.f[i % L.f.length], e: 1, life: 1.1 + Math.random() * 0.9, t: 0, rot: 0, rs: 5, ph: Math.random() * 6 }); }
+  }
   function fireBurst(x, y, z, Rr) {
+    lookFunken(x, y, z, Rr);
     const n = Math.round(Math.min(70, 14 + Rr * 9) * fxScale());
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, b = Math.random() * 3.14, sp = (0.5 + Math.random()) * Rr * 2.4;
@@ -1768,8 +1808,8 @@ precision mediump float; void main(){}`);
   const R0 = UPK.rad.val(0);
   function bombParams(type, mul = 1) {
     const bd = BOMBK[type], src = bKey(type === 'mini' ? mul : type), r = UB(src, 'rad'), d = UB(src, 'dmg');
-    if (bd) return [R0 * bd.r + (r - R0), d * bd.dm * (type === 'std' ? 1.1 : 1.15), bd.sy || 1];   // 2.95: alle Waffen etwas stärker   // Radius-Upgrades addieren sich (große Bomben profitieren nicht doppelt)
-    if (type === 'shard') return [r * 0.88, d * 0.94 * mul * 1.15, 1];   // Streubombe deutlich stärker (2.95)
+    if (bd) return [R0 * bd.r + (r - R0) * (bd.rg || 1), d * bd.dm * (type === 'std' ? 1.1 : 1.15), bd.sy || 1];   // 2.95: alle Waffen etwas stärker   // Radius-Upgrades addieren sich (große Bomben profitieren nicht doppelt)
+    if (type === 'shard') return [(R0 + (r - R0) * BOMBK.scatter.rg) * 0.92, d * 0.8 * mul, 1];   // Teilbombe: deutlich schwächer als eine Standardbombe
     if (type === 'mini') return [r * 0.6, d * 0.6, 1];   // Kettenreaktion: mul = auslösende Bombe
     return [r, d, 1];
   }
@@ -1814,19 +1854,10 @@ precision mediump float; void main(){}`);
     if (ammoOf(k) < 1) { sDeny(); toast(`${bd.n} lädt nach … ${Math.ceil(relOf(k) - R.relT)} s`, 'reload'); ui.hotShake(); return; }
     if (!(k === 'std' && Math.random() < SP('std'))) R.ammo[k]--;   // Zündverstärker: manchmal gratis
     S.st.bombs++; if (k === 'napalm') S.st.napalm = (S.st.napalm || 0) + 1; if (k === 'mega') S.st.atom = (S.st.atom || 0) + 1;
-    spawnBomb(k, hit.x, hit.z); ui.hot(); if (S.st.bombs % 100 === 0) party();
-  }
-  function party() {   // jede 100. Bombe: Feuerwerk, die Stadt jubelt, ein Power-up geschenkt
-    const g = rnd(['rush', 'regen', 'radar']); S.pw[g] = (S.pw[g] || 0) + 1; ui.pw(); save(); toast(`${S.st.bombs} Bomben! Die Stadt feiert: 1× ${PWK[g].n}`, 'trophy');
-    const top = topAt(W >> 1, D >> 1) + 16; if (CITY.ok && CITY.peds) life.cheer();
-    for (let i = 0; i < 9; i++) R.sched.push({ t: 0.5 + i * 0.45, fn: () => {
-      const x = W * (0.2 + Math.random() * 0.6), z = D * (0.2 + Math.random() * 0.6), y = top + Math.random() * 8, c = [[1, 0.3, 0.3], [1, 0.82, 0.25], [0.35, 0.9, 1], [0.5, 1, 0.45], [0.85, 0.45, 1]][i % 5];
-      for (let q = 0; q < 46; q++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, w = Math.sqrt(1 - u * u), v = 9 + Math.random() * 3; part({ k: 5, x, y, z, vx: Math.cos(a) * w * v, vy: u * v + 2, vz: Math.sin(a) * w * v, s: 0.5, c, e: 1, life: 1.5 + Math.random() * 0.6, t: 0, rot: 0, rs: 0, ph: Math.random() * 6 }); }
-      sTone(300 + Math.random() * 500, 0.35, 'triangle', 0.07, 0, 90);
-    } });
+    spawnBomb(k, hit.x, hit.z); ui.hot(); S.st.used[k] = 1;
   }
   // Power-up-Abklingzeit (Sekunden, in späteren Minen etwas kürzer). Ende als Uhrzeit gespeichert → gilt auch nach Neustart.
-  const pwCd = (k) => PWK[k].cd * Math.max(0.7, 1 - 0.04 * S.mine);
+  const pwCd = (k) => PWK[k].cd * Math.max(0.7, 1 - 0.04 * S.mine) * (RL(2) ? 0.85 : 1);
   const pwLeft = (k) => Math.max(0, ((S.pwcd[k] || 0) - Date.now()) / 1000);
   function pwStart(k) { S.pwcd[k] = Date.now() + pwCd(k) * 1000; }
   function usePw(k) {
@@ -1892,20 +1923,20 @@ precision mediump float; void main(){}`);
   }
   function bagCount() { let n = 0; for (const k in S.bag) n += S.bag[k]; return n; }
   function collect(o, x, y, z, agg) {
-    let n = 1; if (Math.random() < U('luck')) n++; if (R.rush > 0) n *= 2;
-    const cap = U('bag'), have = bagCount();
+    let n = 1; if (Math.random() < U('luck') + PV('beute') + (RL(6) ? 0.05 : 0)) n++; if (R.rush > 0) n *= 2;
+    const cap = bagCap(), have = bagCount();
     if (have + n > cap) {
       if (S.up.auto && S.autoOn) { sell(true); }
       else { n = Math.max(0, cap - have); if (!n) { if (R.time - R.fullWarn > 2.5) { R.fullWarn = R.time; toast('Rucksack voll! Verkaufe deine Erze.', 'bag'); sDeny(); } return; } }
     }
-    S.bag[o.k] = (S.bag[o.k] || 0) + n; S.st.ores += n; S.st.ok[o.k] = (S.st.ok[o.k] || 0) + n; if (S.cust.length) chal('ore', o.k, n);
+    S.bag[o.k] = (S.bag[o.k] || 0) + n; S.st.ores += n; S.st.ok[o.k] = (S.st.ok[o.k] || 0) + n;
     agg[o.k] = (agg[o.k] || 0) + n;
     const c = BL[o.id].c;
     for (let i = 0; i < 2; i++) part({ k: 3, x: x + 0.5, y: y + 0.5, z: z + 0.5, vx: (Math.random() - 0.5) * 3, vy: 9 + Math.random() * 4, vz: (Math.random() - 0.5) * 3, s: 0.35, c: [c[0] / 255, c[1] / 255, c[2] / 255], e: 0.7, life: 0.9, t: 0, rot: Math.random() * 6, rs: 8 });
   }
   function chest(x, y, z) {
-    const coins = Math.round((25 + Math.random() * 30) * Math.pow(3.9, S.mine));   // ≈ 2 % des nächsten Minenpreises (vor 2.90: bis 5 Mio. je Truhe)
-    S.money += coins; S.earned += coins;
+    const coins = Math.round((25 + Math.random() * 30) * Math.pow(3.9, S.mine) * (RL(0) ? 1.5 : 1));   // ≈ 2 % des nächsten Minenpreises (vor 2.90: bis 5 Mio. je Truhe)
+    verdient(coins);
     let extra = '';
     if (Math.random() < 0.4) { const p = PWS[(Math.random() * PWS.length) | 0]; S.pw[p.k] = (S.pw[p.k] || 0) + 1; extra = ` + ${p.n}`; }
     floatText(x + 0.5, y + 1.5, z + 0.5, `Schatz! +${fmtN(coins)}${extra}`, '#ffd451', true);
@@ -1914,27 +1945,31 @@ precision mediump float; void main(){}`);
   // src = Bombenart, die den Block gesprengt hat (für 100 %-Minen und goldene Skins)
   const srcKey = (t) => t === 'shard' ? 'scatter' : t || 'std';
   function removeBlock(i, x, y, z, agg, deb, src) {
-    const t = T[i]; T[i] = 0; HP[i] = 0; S.st.blocks++;
+    const t = T[i]; if (t === KB.JOEL) { kamp.aua(); return; }   // Joel steht im Käfig und geht nicht kaputt
+    T[i] = 0; HP[i] = 0; S.st.blocks++; if (src === 'drill') S.st.bDrill = (S.st.bDrill || 0) + 1; if (t >= KB.STAHL) kamp.block();
     const B = BL[t];
     if (src === 'drill') drillCharge();
     if (B.ore) { collect(B.ore, x, y, z, agg); if (src === 'drill' && R.drillRush > 0 && Math.random() < DX('dbon')) { collect(B.ore, x, y, z, agg); R.drillBonus = (R.drillBonus || 0) + 1; } R.oreLeft--; const k = srcKey(src), ms = S.mines[S.mine]; if (ms) { ms.by = ms.by || {}; ms.by[k] = (ms.by[k] || 0) + 1; } if (BOMBK[k] && !S.skins[k]) S.mast[k] = (S.mast[k] || 0) + 1; if (BOMBK[k] && isGold(k) && Math.random() < 0.08) collect(B.ore, x, y, z, agg); }   // goldener Skin: 8 % Bonus-Erz
-    { const ms = S.mines[S.mine]; if (ms && (ms.minY === undefined || y < ms.minY)) ms.minY = y; if (S.cust.length) chal('deep', y); }
+    { const ms = S.mines[S.mine]; if (ms && (ms.minY === undefined || y < ms.minY)) ms.minY = y; }
     if (y <= 2) S.st.bottom = 1;
-    else if (t === CHEST) { chest(x, y, z); S.st.chests = (S.st.chests || 0) + 1; chal('chest'); }
+    else if (t === CHEST) { chest(x, y, z); S.st.chests = (S.st.chests || 0) + 1; }
     if (deb) { const c = B.ore ? B.c : (B.top && !solid(x, y + 1, z) ? B.top : B.c); debris(x + 0.5, y + 0.5, z + 0.5, c); }
     markDirty(x, y, z);
   }
   // Schaden in einer Kugel (sy < 1 = flach gedrückt). Gibt Zahl zerstörter Blöcke zurück.
   // mods: hard = Faktor gegen hartes Gestein (Dynamit). Weiches Material (Sandbrecher) und Erze (Erzbrecher) über Upgrades.
   function damageArea(cx, cy, cz, Rr, dmg, agg, sy = 1, debMax = 70, mods = null, src = null) {
-    const soft = U('soft'), oreM = U('orebrk'), hard = mods && mods.hard ? mods.hard : 1, hardHP = 3.5 * mine.hp;
+    const soft = U('soft'), oreM = U('orebrk'), hard = mods && mods.hard ? mods.hard : 1, hardHP = 3.5 * mine.hp, burn = mods && mods.burn, core = (mods && mods.core) || 0;
+    if (burn && (!R.burnAt || R.burnAt.length !== N)) R.burnAt = new Float32Array(N).fill(-9);
     const x0 = Math.max(0, Math.floor(cx - Rr)), x1 = Math.min(W - 1, Math.ceil(cx + Rr)), y0 = Math.max(0, Math.floor(cy - Rr * sy)), y1 = Math.min(H - 1, Math.ceil(cy + Rr * sy)), z0 = Math.max(0, Math.floor(cz - Rr)), z1 = Math.min(D - 1, Math.ceil(cz + Rr));
     const R2 = Rr * Rr; let kills = [];
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
       const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sy, dz = z + 0.5 - cz, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > R2) continue;
       const i = idx(x, y, z), t = T[i]; if (!t || t === BED) continue;
-      const f = 1 - Math.pow(Math.sqrt(d2) / Rr, 1.6) * 0.72, B = BL[t];
+      if (t === KB.JOEL) { kamp.aua(); continue; }
+      if (burn) { if (R.time - R.burnAt[i] < 0.27) continue; R.burnAt[i] = R.time; }   // Feuer stapelt nicht: jeder Block brennt höchstens einmal je Takt, egal wie viele Feuer dort liegen
+      const q = Math.sqrt(d2) / Rr, B = BL[t], f = 1 - Math.pow(q, 1.6) * 0.72 + core * Math.max(0, 1 - q * 2);
       let m = 1;
       if (B.ore || t === CHEST) m = oreM * (hard > 1 ? hard : 1);
       else if (B.hp <= 2) m = soft;
@@ -1961,10 +1996,10 @@ precision mediump float; void main(){}`);
     const agg = agg0 || {};
     const bd = src ? BOMBK[src] : null;
     if (gen === 0 && U('crit') > 0 && Math.random() < U('crit')) { dmg *= 2; floatText(cx, cy + 3.2, cz, 'Volltreffer!', '#ffb02e', true); R.fl.push({ x: cx, y: cy, z: cz, r: Rr * 4, i: 1.8 }); }
-    damageArea(cx, cy, cz, Rr, dmg, agg, sy, 70, src === 'mega' ? { hard: SP('mega') } : null, src);
+    damageArea(cx, cy, cz, Rr, dmg, agg, sy, 70, src === 'mega' ? { hard: SP('mega'), core: gen < 1 ? 1 : 0 } : null, src);
     if (gen === 0 && Rr > 2) cityAlarm(cx, cz, Rr, src);
-    { let hit = 0; for (const k in agg) hit += agg[k]; if (hit > (S.st.bestHit || 0)) S.st.bestHit = hit; if (gen < 1 && S.cust.length) chal('hit', hit); }
-    if (gen < 1) { R.bt.push(R.time); while (R.bt.length && R.bt[0] < R.time - 5) R.bt.shift(); if (R.bt.length > (S.st.burst || 0)) S.st.burst = R.bt.length; if (S.cust.length) chal('burst', R.bt.length); }
+    { let hit = 0; for (const k in agg) hit += agg[k]; if (hit > (S.st.bestHit || 0)) S.st.bestHit = hit; }
+    if (gen < 1) { R.bt.push(R.time); while (R.bt.length && R.bt[0] < R.time - 5) R.bt.shift(); if (R.bt.length > (S.st.burst || 0)) S.st.burst = R.bt.length; }
     if (gen === 0 && src && R.goldNext && R.goldNext === srcKey(src)) midasMoment(cx, cy, cz, Rr, sy);
     fireBurst(cx, cy, cz, Rr);
     if (src === 'mega' && gen === 0) shockwave(cx, cy, cz, Rr);
@@ -1996,12 +2031,21 @@ precision mediump float; void main(){}`);
     for (const o of ORES) if (agg[o.k]) { floatText(x, y + k * 1.4, z, `+${agg[o.k]} ${o.n}`, o.k === 'kohle' ? '#d9d2c8' : o.c); k++; best = Math.max(best, ORES.indexOf(o)); }
     if (best >= 0) sPick(best);
   }
+  // Bohrkopf trifft einen Block: Schaden statt sofort weg. Liefert false, wenn der Block zu hart ist (= Hindernis).
+  function drillCut(i, x, y, z, b, src, deb) {
+    const t = T[i]; if (!t) return true; if (t === BED) return false; if (t === KB.JOEL) { kamp.aua(); return true; }
+    HP[i] -= src === 'drill' ? drillPow() * (BL[t].ore || t === CHEST ? U('orebrk') : 1) : Infinity;   // Mini-Bohrer (Power-up) kommen überall durch
+    if (HP[i] > 0) { markDirty(x, y, z); return false; }
+    if (BL[t].ore) b.ores = (b.ores || 0) + 1;
+    removeBlock(i, x, y, z, b.agg, deb, src); return true;
+  }
+  function drillStuck(b) { b.hunt = false; b.stuck = true; R.shake = Math.max(R.shake, 0.4); sTone(140, 0.25, 'square', 0.07, 0, 60); floatText(b.x, b.y + 2, b.z, 'Zu hart!', '#ff9f43'); return true; }
   // Bohrbombe (2.95): vier Seitenstollen am Ende des Schachts – Länge wächst mit der Bohrtiefe
   function drillGalleries(b, cy) {
     const L = Math.round(3 + SP('drill') / 4), cx = Math.floor(b.x), cz = Math.floor(b.z); b.agg = b.agg || {};
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let s = 2; s <= L; s++) for (let yy = cy; yy <= cy + 1; yy++) for (let w = 0; w <= 0; w++) {
       const x = cx + dx * s + (dz ? w : 0), z = cz + dz * s + (dx ? w : 0); if (!inb(x, yy, z) || yy <= 0) continue;
-      const i = idx(x, yy, z); if (T[i] && T[i] !== BED) removeBlock(i, x, yy, z, b.agg, Math.random() < 0.3, 'drill');
+      if (!drillCut(idx(x, yy, z), x, yy, z, b, 'drill', Math.random() < 0.3)) break;
     }
     R.uiDirty = true; R.shake = Math.max(R.shake, 0.5);
   }
@@ -2019,7 +2063,7 @@ precision mediump float; void main(){}`);
     for (let a = -reach; a <= reach; a++) for (let q = -reach; q <= reach; q++) for (let c = -reach; c <= reach; c++) {
       if (Math.abs(a) + Math.abs(q) + Math.abs(c) > reach || Math.max(Math.abs(a), Math.abs(q), Math.abs(c)) > 2) continue;
       const x = cx + a, y = cy + q, z = cz + c; if (!inb(x, y, z) || y <= 0 || y > top) continue;
-      const i = idx(x, y, z); if (T[i] && T[i] !== BED) { if (BL[T[i]].ore) b.ores = (b.ores || 0) + 1; removeBlock(i, x, y, z, b.agg, Math.random() < 0.25, src); }
+      drillCut(idx(x, y, z), x, y, z, b, src, Math.random() < 0.25);
     }
     R.uiDirty = true;
   }
@@ -2027,7 +2071,7 @@ precision mediump float; void main(){}`);
     const cx = Math.floor(b.x), cy = Math.floor(b.y), cz = Math.floor(b.z), n = Math.ceil(rad), top = b.cut === undefined ? CUT : b.cut; b.agg = b.agg || {};
     for (let a = -n; a <= n; a++) for (let q = -n; q <= n; q++) for (let c = -n; c <= n; c++) {
       if (a * a + q * q + c * c > rad * rad) continue; const x = cx + a, y = cy + q, z = cz + c; if (!inb(x, y, z) || y <= 0 || y > top) continue;
-      const i = idx(x, y, z), t = T[i]; if (!t || !BL[t].ore) continue;
+      const i = idx(x, y, z), t = T[i]; if (!t || !BL[t].ore || HP[i] > drillPow() * U('orebrk')) continue;
       const col = BL[t].c.map((v) => v / 255);
       for (let k = 0; k < 4; k++) part({ k: 6, x: x + 0.5, y: y + 0.5, z: z + 0.5, vx: -a * (2 + k), vy: -q * (2 + k), vz: -c * (2 + k), s: 0.22, c: col, e: 1, life: 0.35, t: 0, rot: 0, rs: 6 });
       b.ores = (b.ores || 0) + 1; removeBlock(i, x, y, z, b.agg, false, src);
@@ -2051,7 +2095,7 @@ precision mediump float; void main(){}`);
       b.x += dx / d * st; b.y += dy / d * st; b.z += dz / d * st; left -= st; b.path += st;
       const f = Math.min(1, st * 1.6); b.dir = [b.dir[0] + (dx / d - b.dir[0]) * f, b.dir[1] + (dy / d - b.dir[1]) * f, b.dir[2] + (dz / d - b.dir[2]) * f];
       const cell = Math.floor(b.x) + Math.floor(b.z) * W + Math.floor(b.y) * W * D;
-      if (cell !== b.cell || d < 0.5) { b.cell = cell; drillEat(b, src, mole ? 1 : rush ? 3 : 2); if (!mole) drillMagnet(b, src, DX('dmag')); }
+      if (cell !== b.cell || d < 0.5) { b.cell = cell; drillEat(b, src, mole ? 1 : rush ? 3 : 2); if (d < 0.5 && T[idx(...b.tg)] && BL[T[idx(...b.tg)]].ore) return drillStuck(b); if (!mole) drillMagnet(b, src, DX('dmag')); }
     }
     if (Math.random() < 0.7 * fxScale()) { const q = b.dir; part({ k: 4, x: b.x + q[0], y: b.y + q[1], z: b.z + q[2], vx: -q[0] * 8 + (Math.random() - 0.5) * 9, vy: 4 + Math.random() * 5, vz: -q[2] * 8 + (Math.random() - 0.5) * 9, s: 0.13, c: rush ? [0.45, 0.9, 1] : [1, 0.75, 0.3], e: 1, life: 0.5, t: 0, rot: 0, rs: 0 }); }
     if (Math.random() < 0.25) sTone((mole ? 190 : 90) + Math.random() * 50, 0.06, 'square', mole ? 0.012 : 0.028);
@@ -2060,6 +2104,11 @@ precision mediump float; void main(){}`);
   }
   function bombStep(b, dt) {
     if (b.hunt) return huntStep(b, dt);
+    if (b.fuse > 0) {   // Große Bombe: Lunte brennt, dann Explosion
+      b.fuse -= dt; b.beep = (b.beep || 0) - dt; if (b.beep <= 0) { b.beep = Math.max(0.08, b.fuse * 0.28); sTone(980, 0.05, 'square', 0.05); }
+      if (Math.random() < 0.6 * fxScale()) part({ k: 4, x: b.x, y: b.y + 1.6, z: b.z, vx: (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 4, vz: (Math.random() - 0.5) * 5, s: 0.1, c: [1, 0.8, 0.35], e: 1, life: 0.4, t: 0, rot: 0, rs: 0 });
+      return b.fuse <= 0;
+    }
     if (b.drill > 0) {
       const rush = R.drillRush > 0, sp = 30 * DX('dspd') * (1 + headLv * 0.08) * (rush ? 2.3 : 1), step = Math.max(1, Math.ceil(sp * dt / 0.35)), hw = rush ? 2 : 1;
       if (!b.dust) { b.dust = 1; for (let a = 0; a < 18 * fxScale(); a++) { const an = a / 18 * 6.283; part({ k: 2, x: b.x + Math.cos(an) * 1.6, y: b.y + 0.4, z: b.z + Math.sin(an) * 1.6, vx: Math.cos(an) * 3, vy: 1.5, vz: Math.sin(an) * 3, s: 0.5, c: [0.5, 0.45, 0.4], e: 0, life: 1, t: 0, rot: 0, rs: 1 }); } sTone(60, 0.9, 'sawtooth', 0.08, 0, 45); }
@@ -2068,11 +2117,13 @@ precision mediump float; void main(){}`);
         b.y -= sp * dt / step;
         const cx = Math.floor(b.x), cy = Math.floor(b.y), cz = Math.floor(b.z);
         if (cy <= 0 || getT(cx, cy, cz) === BED) return huntStart(b, cy + 1);
+        let hard = false;
         for (let a = -hw; a <= hw; a++) for (let c = -hw; c <= hw; c++) {
           if (hw > 1 && Math.abs(a) === hw && Math.abs(c) === hw) continue;   // runder Schacht im Bohrrausch
           const x = cx + a, z = cz + c; if (!inb(x, cy, z)) continue;
-          const i = idx(x, cy, z); if (T[i] && T[i] !== BED) { b.agg = b.agg || {}; if (BL[T[i]].ore) b.ores = (b.ores || 0) + 1; removeBlock(i, x, cy, z, b.agg, Math.random() < 0.5, 'drill'); }
+          b.agg = b.agg || {}; if (!drillCut(idx(x, cy, z), x, cy, z, b, 'drill', Math.random() < 0.5) && !a && !c) hard = true;
         }
+        if (hard) { b.y = cy + 1.2; b.drill = 0; return drillStuck(b); }   // Hindernis: hier geht es nicht weiter
         if (cy < b.lastY) { b.drill -= b.lastY - cy; b.lastY = cy; drillMagnet(b, 'drill', DX('dmag')); }
         if (Math.random() < 0.5) part({ k: 4, x: b.x, y: b.y + 0.5, z: b.z, vx: (Math.random() - 0.5) * 10, vy: 6 + Math.random() * 6, vz: (Math.random() - 0.5) * 10, s: 0.12, c: [1, 0.75, 0.3], e: 1, life: 0.5, t: 0, rot: 0, rs: 0 });
         if (b.drill <= 0) return huntStart(b, cy);
@@ -2100,7 +2151,9 @@ precision mediump float; void main(){}`);
       if (fy <= (b.cut === undefined ? CUT : b.cut) && solid(fx, fy, fz)) {
         if (b.type === 'mole') { b.hn = 3; b.hmax = 3; b.path = 0; b.hunt = true; b.y -= 0.6; R.shake = Math.max(R.shake, 0.2); return false; }
         if (b.type === 'drill') { b.top = Math.floor(b.y); b.drill = SP('drill') * (R.drillRush > 0 ? 1.5 : 1); b.lastY = Math.floor(b.y); b.vx = b.vz = 0; return false; }
-        b.x = px; b.y = py; b.z = pz; return true;
+        b.x = px; b.y = py; b.z = pz;
+        if (b.type === 'mega') { b.fuse = MEGA_FUSE; b.vx = b.vy = b.vz = 0; return false; }
+        return true;
       }
     }
     return false;
@@ -2126,7 +2179,7 @@ precision mediump float; void main(){}`);
   // Keine normale Explosion: jede hat einen eigenen Ablauf in R.fx. Abgebaut wird nur auf und unter der Ebene des Einschlags
   // (yMax), Ressourcen laufen wie überall über removeBlock – jeder Block zählt genau einmal.
   function mechHit(i, x, y, z, dmg, agg, src, deb) {
-    const t = T[i]; if (!t || t === BED) return 0;
+    const t = T[i]; if (!t || t === BED) return 0; if (t === KB.JOEL) { kamp.aua(); return 0; }
     const B = BL[t], m = B.ore || t === CHEST ? U('orebrk') : B.hp <= 2 ? U('soft') : 1;
     HP[i] -= dmg * m;
     if (HP[i] <= 0) { removeBlock(i, x, y, z, agg, deb, src); R.uiDirty = true; return 1; }
@@ -2143,12 +2196,14 @@ precision mediump float; void main(){}`);
     const white = k === 'bh' && isGold('bh');   // goldener Skin des Black Holes = White Hole: stößt alles weg
     if (isGold(k) && !white) goldSparkle(b.x, iy + 1, b.z, 3, 0);
     if (k === 'quake') {
+      cityAlarm(b.x, b.z, UX(k, 'range'), k);   // die Stadt spürt das Beben (Leute und Tiere reagieren)
       Object.assign(f, { r: 0, R: UX(k, 'range'), v: UX(k, 'speed'), ly: UX(k, 'width'), cap: UX(k, 'cap') });
       sTone(55, 1.4, 'sawtooth', 0.12, 0, 30); sTone(90, 0.5, 'square', 0.06); R.shake = Math.max(R.shake, 0.5);
       R.fl.push({ x: b.x, y: iy + 1, z: b.z, r: 6, i: 0.6 }); if (R.fl.length > 4) R.fl.shift();
     } else if (k === 'laser') {
+      const ax = Math.abs(cam.eye[0] - cam.tg[0]) >= Math.abs(cam.eye[2] - cam.tg[2]) ? 0 : 1;   // erster Strahl läuft in Blickrichtung
       const cnt = UX(k, 'cnt'); f.len = UX(k, 'len'); f.passes = 1 + UX(k, 'extra'); f.sp = UX(k, 'speed'); f.L = [];
-      for (let i = 0; i < cnt; i++) f.L.push({ axis: i % 2, off: i < 2 ? 0 : i < 4 ? 3 : -3, delay: 0.25 + i * 0.28, p: 0, c: 0, pass: 0, done: false });
+      for (let i = 0; i < cnt; i++) f.L.push({ axis: (i + ax) % 2, off: i < 2 ? 0 : i < 4 ? 3 : -3, delay: 0.25 + i * 0.28, p: 0, c: 0, pass: 0, done: false });
       sTone(1400, 0.25, 'sine', 0.05, 0, 2200);
     } else if (k === 'recy') {
       const rad = UX(k, 'rad'), hard = f.pw * UX(k, 'cap'), cy = iy + 0.5, list = [];
@@ -2160,7 +2215,7 @@ precision mediump float; void main(){}`);
         list.push({ i, x, y, z, d, ore: B.ore || t === CHEST ? 0 : 1 });
       }
       list.sort((a, c) => a.ore - c.ore || a.d - c.d);   // Erze zuerst, dann von innen nach außen
-      f.list = list.slice(0, UX(k, 'cnt')).sort((a, c) => a.d - c.d); f.q = 0; f.acc = 0; f.sp = UX(k, 'speed'); f.rad = rad;
+      f.list = list.slice(0, UX(k, 'cnt')).sort((a, c) => a.d - c.d); f.q = 0; f.acc = 0; f.sp = UX(k, 'speed'); f.rad = rad; f.share = UX(k, 'share'); f.mat = 0;
       sTone(660, 0.3, 'triangle', 0.06); sTone(990, 0.3, 'triangle', 0.05, 0.12);
     } else if (k === 'bh') {
       Object.assign(f, { cy: iy + 0.8, R: UX(k, 'rad'), pull: UX(k, 'pull'), dur: UX(k, 'dur') + (isGold(k) ? 0.6 : 0), max: UX(k, 'max'), fly: [], scan: 0, cur: 0, cs: 0 });
@@ -2170,23 +2225,38 @@ precision mediump float; void main(){}`);
       sTone(70, 2.5, 'sine', 0.2, 0, 34); sTone(140, 1.2, 'sawtooth', 0.05, 0.1, 60);
     }
     R.fx.push(f); if (R.fx.length > 10) mechEnd(R.fx.shift());
-    S.st.mech = (S.st.mech || 0) + 1;
+    S.st.mech = (S.st.mech || 0) + 1; if (k === 'bh') S.st.bhN = (S.st.bhN || 0) + 1;
+  }
+  // Recycling: Materialwert eines Blocks in Münzen (ohne Glück, Erzrausch und Skin-Bonus – so kann sich nichts aufschaukeln)
+  const matVal = (t) => { const B = BL[t]; return B.ore ? B.ore.v : t === CHEST || B.hp <= 2 ? 0 : OREK[mine.ores[0][0]].v * ROCK_VAL; };
+  function recyPay(f) {   // genau einmal je Bombe
+    if (f.k !== 'recy' || !f.mat) return 0;
+    const v = Math.round(f.mat * f.share * priceF()); f.mat = 0; if (!v) return 0;
+    verdient(v); S.st.recy = (S.st.recy || 0) + v; return v;
   }
   function mechEnd(f) {
+    { const v = recyPay(f); if (v) { floatText(f.x, f.iy + 1.6, f.z, `Recycling +${fmtN(v)} Münzen`, '#2ee6c8', true); sCoins(); ui.money(); } }
     if (f.k === 'bh') {
       for (const v of f.fly) part({ k: 5, x: f.x, y: f.cy, z: f.z, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.5) * 9, vz: (Math.random() - 0.5) * 9, s: 0.12, c: v.c, e: 1, life: 0.6, t: 0, rot: 0, rs: 4, ph: 0 });
       f.fly = [];
+      {   // Kollaps: echte Explosion im Kern, hält sich an die Ebene und zählt über mechHit jeden Block einmal
+        const r = f.R * 0.55, d0 = f.pw * 1.5;
+        for (let y = Math.max(1, Math.floor(f.cy - r)); y <= Math.min(f.yMax, Math.ceil(f.cy + r)); y++) for (let z = Math.max(0, Math.floor(f.z - r)); z <= Math.min(D - 1, Math.ceil(f.z + r)); z++) for (let x = Math.max(0, Math.floor(f.x - r)); x <= Math.min(W - 1, Math.ceil(f.x + r)); x++) {
+          const q = Math.hypot(x + 0.5 - f.x, y + 0.5 - f.cy, z + 0.5 - f.z) / r; if (q <= 1) mechHit(idx(x, y, z), x, y, z, d0 * (1 - q * 0.6), f.agg, 'bh', Math.random() < 0.15);
+        }
+        cityAlarm(f.x, f.z, f.R, 'bh');
+      }
       if (f.el) { const el = f.el; el.classList.add('die'); setTimeout(() => el.remove(), 650); f.el = null; }
       R.fl.push({ x: f.x, y: f.cy, z: f.z, r: f.R * 3, i: 2.2 }); if (R.fl.length > 4) R.fl.shift();
       R.shake = Math.max(R.shake, 1.1); sBoom(7); sTone(40, 0.9, 'sine', 0.2, 0, 120);
       for (let i = 0; i < 40 * fxScale(); i++) { const a = Math.random() * 6.283, e = Math.random() * 6.283; part({ k: 5, x: f.x, y: f.cy, z: f.z, vx: Math.cos(a) * Math.cos(e) * 10, vy: Math.sin(e) * 6, vz: Math.sin(a) * Math.cos(e) * 10, s: 0.12, c: f.white ? (Math.random() < 0.5 ? [1, 1, 1] : [0.6, 0.8, 1]) : Math.random() < 0.5 ? [0.75, 0.5, 1] : [1, 0.8, 0.5], e: 1, life: 0.9, t: 0, rot: 0, rs: 4, ph: Math.random() * 6 }); }
     }
     const hit = aggSum(f.agg);
-    if (hit) { showAgg(f.agg, f.x, (f.cy || f.iy) + 2.5, f.z); if (hit > (S.st.bestHit || 0)) S.st.bestHit = hit; if (S.cust.length) chal('hit', hit); }
+    if (hit) { showAgg(f.agg, f.x, (f.cy || f.iy) + 2.5, f.z); if (hit > (S.st.bestHit || 0)) S.st.bestHit = hit; }
     if (R.goldNext === f.k) midasMoment(f.x, f.iy, f.z, f.k === 'quake' ? 4 : f.k === 'bh' ? f.R * 0.8 : 3.5, 1);
     R.uiDirty = true;
   }
-  function mechClear() { for (const f of R.fx) if (f.el) f.el.remove(); R.fx = []; }
+  function mechClear(pay = true) { for (const f of R.fx) { if (f.el) f.el.remove(); if (pay) recyPay(f); } R.fx = []; }
   function bhRadius(f) {   // wächst, dehnt sich aus, zieht sich am Ende wieder zusammen
     const t = f.t, g = 0.7, end = Math.max(g + 0.2, f.dur - 0.9);
     if (t < g) return f.R * 0.35 * (t / g);
@@ -2204,6 +2274,8 @@ precision mediump float; void main(){}`);
           if (d < r0 || d >= r1) continue;
           const yt = f.lvl ? f.iy : Math.max(f.iy - 6, Math.min(f.iy + 4, topAt(x, z)));   // Ebenen-Ansicht: exakt waagerecht, sonst dem Gelände folgend
           for (let y = Math.min(yt, f.yMax); y > yt - f.ly && y > 0; y--) f.n += mechHit(idx(x, y, z), x, y, z, f.pw * (1 - d / f.R * 0.35), f.agg, 'quake', Math.random() < 0.2);
+          if (!f.lvl) for (let y = topAt(x, z), g = 0; g < 14 && y > yt; y--, g++) { const i = idx(x, y, z), t = T[i]; if (t && t !== CHEST && !BL[t].ore && BL[t].hp <= 1.2) f.n += mechHit(i, x, y, z, Infinity, f.agg, 'quake', Math.random() < 0.3); }   // Bäume, Kakteen und Pilze kippen um
+          for (let y = Math.min(yt, f.yMax) - f.ly, g = 0; g < 3 && y > 0; y--, g++) { const i = idx(x, y, z), t = T[i]; if (t && t !== BED && t !== KB.JOEL) { const mx = maxHP(t); HP[i] = Math.min(HP[i], Math.max(mx * 0.15, HP[i] - mx * QUAKE_CRACK)); markDirty(x, y, z); } }   // Risse: Gestein darunter wird brüchig
         }
         for (let a = 0; a < 7 * fxScale(); a++) { const an = Math.random() * 6.283, x = f.x + Math.cos(an) * f.r, z = f.z + Math.sin(an) * f.r; part({ k: 0, x, y: f.iy + 1.1, z, vx: Math.cos(an) * 2, vy: 3 + Math.random() * 4, vz: Math.sin(an) * 2, s: 0.16 + Math.random() * 0.12, c: [0.62, 0.5, 0.36], e: 0, life: 0.7, t: 0, rot: Math.random() * 6, rs: 6 }); }
         R.shake = Math.max(R.shake, 0.25 * (1 - f.r / f.R));
@@ -2232,7 +2304,7 @@ precision mediump float; void main(){}`);
           f.acc += f.sp * dt;
           while (f.acc >= 1 && f.q < f.list.length) {
             f.acc--; const q = f.list[f.q++], t = T[q.i]; if (!t || t === BED) continue;
-            const c = blkCol(t); removeBlock(q.i, q.x, q.y, q.z, f.agg, false, 'recy'); f.n++; R.uiDirty = true;
+            const c = blkCol(t); f.mat += matVal(t); removeBlock(q.i, q.x, q.y, q.z, f.agg, false, 'recy'); f.n++; R.uiDirty = true;
             for (let a = 0; a < 4; a++) part({ k: 5, x: q.x + Math.random(), y: q.y + Math.random(), z: q.z + Math.random(), vx: (f.x - q.x) * 0.8, vy: 1.5 + Math.random() * 2, vz: (f.z - q.z) * 0.8, s: 0.09, c: a < 2 ? [0.3, 1, 0.9] : c, e: 1, life: 0.7, t: 0, rot: 0, rs: 4, ph: Math.random() * 6 });
             f.last = q;
           }
@@ -2257,7 +2329,7 @@ precision mediump float; void main(){}`);
           const take = Math.min(cands.length, f.max - f.n, Math.ceil(420 * f.pull * 0.07));
           for (let q = 0; q < take; q++) {
             const [, i, x, y, z] = cands[q], c = blkCol(T[i]);
-            const ore = BL[T[i]].ore; removeBlock(i, x, y, z, f.agg, false, 'bh'); if (ore && Math.random() < BH_BONUS) collect(ore, x, y, z, f.agg); f.n++; R.uiDirty = true;
+            removeBlock(i, x, y, z, f.agg, false, 'bh'); f.n++; R.uiDirty = true;
             if (f.fly.length < 650) { const dx = x + 0.5 - f.x, dz = z + 0.5 - f.z; f.fly.push({ x: x + 0.5, y: y + 0.5, z: z + 0.5, vx: -dz * 0.6, vy: f.white ? 4 : 1.5, vz: dx * 0.6, c, s: 0.92, r: Math.random() * 6, t: 0 }); }
           }
         }
@@ -2340,7 +2412,7 @@ precision mediump float; void main(){}`);
       }
       if (f.tick <= 0) {
         f.tick = 0.3; f.y -= 0.3;
-        const n = damageArea(f.x, f.y, f.z, f.r, f.dmg * 0.38, f.agg, 0.8, 8, null, 'napalm');
+        const n = damageArea(f.x, f.y, f.z, f.r, f.dmg * 0.38, f.agg, 0.8, 8, { burn: true }, 'napalm');
         if (R.fl.length < 4 || Math.random() < 0.3) { R.fl.push({ x: f.x, y: f.y + 1, z: f.z, r: f.r * 2.5, i: 0.55 }); if (R.fl.length > 4) R.fl.shift(); }
         if (n) R.uiDirty = true;
       }
@@ -2378,7 +2450,8 @@ precision mediump float; void main(){}`);
     if (b.type === 'drill' || b.type === 'mole') { drawDrill(b); return; }
     const t = b.type, bk = srcKey(t), md = BMESH.idx[t] ? t : 'std', bd = BOMBK[bk], goldS = isGold(bk), drilling = b.drill > 0;
     const spin = drilling ? (b.spin || R.time * 16) : b.wob + R.time * 1.6, rush = bk === 'drill' && R.drillRush > 0;
-    const T = new Float32Array(bombTint(bk, bd ? hex3(bd.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.3, 0.2], goldS).flat());
+    const T = new Float32Array(bombTint(bk, bd ? hex3(bd.col) : t === 'rain' ? [0.3, 0.7, 1] : [0.95, 0.3, 0.2], goldS).flat()); if (!goldS && lookF()) T.set(lookF().c.flat());
+    if (lookF() && Math.random() < 0.5 * fxScale()) part({ k: 5, x: b.x, y: b.y + 0.6, z: b.z, vx: (Math.random() - 0.5), vy: 1, vz: (Math.random() - 0.5), s: 0.16, c: lookF().f[(Math.random() * lookF().f.length) | 0], e: 1, life: 0.7, t: 0, rot: 0, rs: 4, ph: 0 });
     const tilt = drilling ? 0 : Math.sin(b.wob + R.time * 2.3) * 0.12, SC = drilling ? 1.05 : t === 'shard' ? 1 : 1.2;   // 3.2: kleiner (Spieler-Feedback)
     const M = m4.mul(m4.mul(m4.mul(m4.tr(b.x, b.y, b.z), m4.ry(spin)), m4.rx(tilt)), m4.sc(SC, SC, SC));
     const glow = bd && bd.mech ? 0.6 + 0.4 * Math.sin(R.time * 6) : rush ? 0.9 : bk === 'drill' && drilling ? 0.35 : 0;
@@ -2420,224 +2493,68 @@ precision mediump float; void main(){}`);
     gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0); gl.bindVertexArray(null); R.meshQ.length = 0;
   }
 
-  // ---------- Kunden (ersetzen die alten Aufträge, die man endlos neu holen konnte) ----------
-  // Höchstens CMAX Kunden gleichzeitig, ein neuer alle 100–180 s (echte Zeit). Angebote verfallen nach 4 min,
-  // angenommene Aufträge nach 25 min. Bezahlung 1,35–1,65 × Erzwert → lohnt sich, ist aber keine Gelddruckmaschine.
-  // ---------- Aufgaben (Herausforderungen, ab 2.91 statt Erz-Aufträgen) ----------
-  // Die vier Stammkunden stellen zeitlich begrenzte Aufgaben. Belohnung: Power-ups + Meisterschaft für die ausgerüstete Bombe
-  // (kein Geld – Geld kommt nur vom Verkaufen). Fortschritt wird automatisch gezählt, fertig = sofort belohnt.
   const rnd = (a) => a[(Math.random() * a.length) | 0];
-  const CMAX = 2, C_OFFER = 3 * 60e3;
-  const custGap = () => (90 + Math.random() * 60) * 1000;
-  const CT_TIME = { ore: 6, hit: 4, deep: 4, burst: 3, chest: 6 };   // Minuten nach dem Annehmen
-  const NPCS = {
-    bastian: { name: 'Bastian', hue: 28, skin: 0, hair: 2, cap: true,
-      say: { ore: ['Yo, 6-7! Ich brauch {n}× {o}. Frag nicht wofür. Schaffst du das?', 'Bro, {n}× {o}, frisch ausgegraben. Ehrenwort, ich zahl in Power-ups!'], hit: ['Bro, zeig mal, was du kannst: {n} Erze mit einem einzigen Knall. 6-7!'], deep: ['Digga, wie tief kommst du? {y} Blöcke tief. Ich wette dagegen!'], burst: ['Yo, {n} Explosionen in 5 Sekunden. Das wär so krass, 6-7!'], chest: ['Bruder, ich hab gehört, hier liegt ein Schatz. Mach mal auf!'] },
-      thx: ['Ehrenmann! Hier, nimm das.', 'Läuft bei dir! Ich hab da noch was für dich.', 'Du bist so ein Lappen … äh, Legende, mein ich!'], no: ['Okay, okay. Chill. Ich komm wieder.', 'Schade, Bro. Nächstes Mal dann!'] },
-    joel: { name: 'Joel', hue: 115, skin: 1, hair: 3, dwarf: true,
-      say: { ore: ['Hallo, ich bin ein Zwerg. Grab mir {n}× {o} aus – Zwerge zählen nach.', 'Zwerg hier. Mein Ofen ist kalt. {n}× {o}, bitte.'], hit: ['Ein Zwerg holt mit einem Schlag {n} Erze raus. Du auch?'], deep: ['Ich bin ein Zwerg. Zwerge lieben Tiefe. Grab dich {y} Blöcke tief!'], burst: ['Zwerge mögen es laut. {n} Explosionen in 5 Sekunden!'], chest: ['Ein Zwerg riecht Truhen. Hier ist eine. Öffne sie!'] },
-      thx: ['Danke! Ein Zwerg vergisst das nie. Naja, fast nie.', 'Perfekt. Jetzt wird es warm in der Zwergenhöhle.'], no: ['Dann frag ich halt den nächsten Riesen.'] },
-    bartosz: { name: 'Bartosz', hue: 350, skin: 2, hair: 0, mean: true,
-      say: { ore: ['Bring {n}× {o}. Ich wette, du schaffst es nicht.'], hit: ['Du kriegst doch keine {n} Erze mit einer Explosion hin. Beweis es.'], deep: ['{y} Blöcke tief? Lachhaft. Schaffst du eh nicht.'], burst: ['{n} Explosionen in 5 Sekunden. Ha. Viel Glück.'], chest: ['Die Truhe gehört eigentlich mir. Öffne sie, bevor ich es tue.'] },
-      thx: ['Na gut. War nicht schlecht.', 'Hm. Glück gehabt.'], no: ['Wusste ich’s doch.', 'Feigling.'] },
-    ben: { name: 'Ben', hue: 210, skin: 3, hair: 1, glasses: true,
-      say: { ore: ['Für {x} brauche ich {n}× {o}. Frisch gegraben, bitte.'], hit: ['Effizienz-Test: {n} Erze mit einer Explosion. Ich messe mit.'], deep: ['Ich brauche eine Bodenprobe aus {y} Blöcken Tiefe.'], burst: ['Experiment: {n} Explosionen in 5 Sekunden. Ich stoppe die Zeit.'], chest: ['Laut meiner Karte liegt hier eine Truhe. Öffne sie, ich notiere den Inhalt.'] },
-      what: ['einen neuen Bohrer', 'eine Werkbank', 'ein gebrauchtes Fahrrad', 'einen Lötkolben', 'eine Grafikkarte', 'ein Zelt', 'einen 3D-Drucker', 'eine Schubkarre'],
-      thx: ['Danke. Genau so war es geplant.', 'Sauber. Ich trage es ins Protokoll ein.'], no: ['Verstehe. Dann teste ich es selbst.'] },
-  };
-  const npcOf = (c) => (c.npc ? NPCS[c.npc] : null);
-  const cReady = (c) => c.acc && (c.prog || 0) >= c.goal;
-  const chestsLeft = () => { let n = 0; for (let i = 0; i < N; i++) if (T[i] === CHEST) n++; return n; };
-  function cGoalText(c) {
-    if (c.type === 'ore') return [`${c.goal}× ${OREK[c.ore].n} sammeln`, OREK[c.ore].c];
-    if (c.type === 'hit') return [`${c.goal} Erze mit einer Explosion`, '#ffb02e'];
-    if (c.type === 'deep') return [`${c.depth} Blöcke tief sprengen`, '#7fd0ff'];
-    if (c.type === 'burst') return [`${c.goal} Explosionen in 5 Sekunden`, '#ff5a3c'];
-    return ['Eine Schatztruhe öffnen', '#ffd451'];
-  }
-  function newCustomer() {
-    const free = Object.keys(NPCS).filter((k) => !S.cust.some((c) => c.npc === k));
-    if (!free.length) return null;
-    const id = rnd(free), p = NPCS[id], list = mine.ores, ms = S.mines[S.mine] || {};
-    const types = ['ore', 'ore', 'hit', 'deep', 'burst']; if (chestsLeft() > 0) types.push('chest');
-    const c = { id: Date.now() + Math.random(), npc: id, name: p.name, hue: p.hue, skin: p.skin, hair: p.hair, until: Date.now() + C_OFFER, acc: false, prog: 0, type: rnd(types) };
-    let line = rnd(p.say[c.type]);
-    if (c.type === 'ore') { const r = Math.random() < 0.6 ? 0 : Math.random() < 0.7 ? 1 : 2; c.ore = list[Math.min(r, list.length - 1)][0]; c.goal = r === 0 ? 25 + ((Math.random() * 16) | 0) : r === 1 ? 12 + ((Math.random() * 9) | 0) : 5 + ((Math.random() * 5) | 0); }
-    else if (c.type === 'hit') c.goal = Math.min(30, 6 + 2 * S.mine + ((Math.random() * 5) | 0));
-    else if (c.type === 'deep') { const top = Math.min(R.surf, ms.minY === undefined ? R.surf : ms.minY); c.y = Math.max(3, top - 5 - ((Math.random() * 5) | 0)); c.depth = R.surf - c.y; c.goal = 1; }
-    else if (c.type === 'burst') c.goal = 5 + ((Math.random() * 3) | 0);
-    else c.goal = 1;
-    const pool = ['rush', 'rush', 'regen', 'radar'], np = c.type === 'ore' || c.type === 'chest' ? 2 : 1;
-    c.rew = { pw: Array.from({ length: np }, () => rnd(pool)), mast: c.type === 'hit' || c.type === 'burst' ? 200 : 150 };
-    c.say = line.replace('{n}', c.goal).replace('{o}', c.ore ? OREK[c.ore].n : '').replace('{y}', c.depth || '').replace('{x}', p.what ? rnd(p.what) : '');
-    return c;
-  }
-  function custGone(c, why) {
-    S.cust = S.cust.filter((x) => x !== c);
-    const p = npcOf(c);
-    if (why === 'time') toast(c.acc ? `${c.name}: Zeit abgelaufen – Aufgabe nicht geschafft.` : `${c.name} ist wieder gegangen.`, 'bell');
-    else if (p) toast(`${c.name}: „${rnd(p.no)}“`, 'bell');
-  }
-  function custTick() {
-    const now = Date.now(); let ch = false;
-    for (let i = S.cust.length - 1; i >= 0; i--) { const c = S.cust[i]; if (now > c.until) { custGone(c, 'time'); ch = true; } }
-    if (!S.custNext) S.custNext = now + 30e3;   // die erste Aufgabe kommt bald
-    if (now >= S.custNext) {
-      if (S.cust.length < CMAX) { const c = newCustomer(); if (c) { S.cust.push(c); ui.custNew(c); ch = true; } }
-      S.custNext = now + custGap();
-    }
-    if (ch) { ui.custBadge(); save(); }
-  }
-  // Fortschritt melden (aus dem Spiel heraus). type: ore (Erzsorte, Anzahl) / hit (Erze einer Explosion) / deep (y) / burst (Anzahl in 5 s) / chest
-  function chal(type, a, b) {
-    for (const c of S.cust) {
-      if (!c.acc || c.type !== type || c.done) continue;
-      if (type === 'ore') { if (a === c.ore) c.prog = (c.prog || 0) + b; }
-      else if (type === 'hit' || type === 'burst') c.prog = Math.max(c.prog || 0, a);
-      else if (type === 'deep') { if (a <= c.y) c.prog = 1; }
-      else c.prog = (c.prog || 0) + 1;
-      if (cReady(c)) custDeliver(c);
-    }
-  }
-  function custDeliver(c) {
-    if (c.done || !S.cust.includes(c) || !cReady(c)) return false;
-    c.done = true;
-    for (const k of c.rew.pw) S.pw[k] = (S.pw[k] || 0) + 1;
-    const k = S.sel; c.mk = k;
-    if (!S.skins[k]) S.mast[k] = (S.mast[k] || 0) + c.rew.mast; else { const e = rnd(['rush', 'regen', 'radar']); S.pw[e] = (S.pw[e] || 0) + 1; c.rew.pw.push(e); c.rew.mast = 0; }
-    S.st.cust = (S.st.cust || 0) + 1;
-    S.cust = S.cust.filter((x) => x !== c);
-    const p = npcOf(c); if (p) c.thx = rnd(p.thx);
-    au(); sCoins(); ui.pw(); ui.custBadge(); ui.celebrate(c); save();
-    return true;
-  }
-  // ---------- Story: „Mister X – Die mysteriöse Box“ (Episode 1, ab 2.91) ----------
-  // Alles hängt an S.story (wird mit dem Profil gespeichert). Zeiten sind echte Zeitstempel (Date.now) → laufen offline weiter
-  // und werden nach dem Laden in storyTick() nachgeholt. Jedes Ereignis setzt seine Flags sofort und genau einmal;
-  // die Dialoge stehen danach in der Warteschlange S.story.q und werden nur angezeigt (sie ändern nichts mehr, außer der
-  // Antwort auf eine Frage). Gold = Münzen.
-  const MRX_MIN_PLAY = 20 * 60, MRX_MIN_BOMBS = 40;   // frühestens nach 20 Min. Spielzeit und 40 Würfen
-  const MRX_RETURN = 30 * 60e3, MRX_DUE = 72 * 3600e3, MRX_DEBT = 300, JOEL_AFTER = 15 * 60e3;
-  const STORY0 = () => ({ st: 'none', choice: null, firstAt: 0, returnAt: 0, returned: false, debtActive: false, debtPaid: false, paidAt: 0, debtDue: 0, debtExpired: false, angry: false, box: false, boxAt: 0, joelAt: 0, joelQ: false, joelAsked: false, joelAnswer: null, q: [] });
-  S.story = Object.assign(STORY0(), S.story || {});
-  const MRX = { name: 'Mister X', mrx: true };
-  const JOEL = { name: 'Joel', npc: 'joel', hue: 115, skin: 1, hair: 3 };
-  const storyAv = (who) => svgEl(who === 'du' ? faceSvg({ skin: '#e0ac85', hair: '#6b4426', shirt: '#3f7fd0', bg: '#1d3a2c', helm: 1 }) : AMT_WHO[who] ? faceSvg(AMT_WHO[who].face) : who === 'x' ? faceSvg({ skin: '#e0c0a8', hair: '#1a1418', shirt: '#20232c', bg: '#30101a', fedora: 1, suit: 1, glasses: 1, dark: 1 }) : avatarSvg(JOEL));
-  const whoOf = (id) => (id.startsWith('st_') ? (id.startsWith('st_fin') ? 'fin' : 'x') : /^(bau|fin)_/.test(id) ? id.slice(0, 3) : id.startsWith('joel') ? 'joel' : 'x');
-  const whoN = (w) => (w === 'du' ? 'Du' : AMT_WHO[w] ? AMT_WHO[w].n : w === 'x' ? 'Mister X' : 'Joel'), whoS = (w) => (w === 'du' ? 'Bergbau und Krach' : AMT_WHO[w] ? AMT_WHO[w].sub : w === 'x' ? 'Ein Mann im schwarzen Anzug' : 'Stammkunde · Zwerg');
+  // ---------- Story: Kampagne in acht Kapiteln (js/erzkampagne.js) ----------
+  // Gespräche warten in S.story.q, ihre Figur läuft sichtbar in den Laden (VIS). Was dabei passiert, entscheidet nur die Kampagne.
+  S.story = Object.assign({ q: [], box: false }, S.story || {}); S.story.q = S.story.q.filter((id) => /^k\d/.test(id));
+  const storyAv = (who) => svgEl(who === 'du' ? faceSvg({ skin: '#e0ac85', hair: '#6b4426', shirt: '#3f7fd0', bg: '#1d3a2c', helm: 1 }) : AMT_WHO[who] ? faceSvg(AMT_WHO[who].face) : who === 'x' ? faceSvg({ skin: '#e0c0a8', hair: '#1a1418', shirt: '#20232c', bg: '#30101a', fedora: 1, suit: 1, glasses: 1, dark: 1 }) : faceSvg({ skin: '#e0ac85', hair: '#b0472e', shirt: '#2f8a42', bg: '#1d3a2c', beard: '#c2702c', hood: '#2f8a42' }));
+  const whoOf = (id) => kamp.wirt(id) || 'x';
+  const whoN = (w) => (w === 'du' ? 'Du' : AMT_WHO[w] ? AMT_WHO[w].n : w === 'x' ? 'Mister X' : 'Joel'), whoS = (w) => (w === 'du' ? 'Bergbau und Krach' : AMT_WHO[w] ? AMT_WHO[w].sub : w === 'x' ? 'Ein Mann im schwarzen Anzug' : 'Zwerg und Freund');
   const storyPend = (id) => { if (!S.story.q.includes(id)) S.story.q.push(id); };
   const VIS = { cur: null, q: [] };   // Besucher im Laden, siehe cityArrive
   const visiting = (w) => !!VIS.cur && VIS.cur.who === w && VIS.cur.st === 'in';
   const storyBusy = () => !!(ov || root.querySelector('.eb-conf') || R.achBusy);
-  // Dialoge: Schritte nacheinander, je ein Satz; letzter Schritt kann Auswahlknöpfe haben
-  function storyScenes(id) {
-    if (id.startsWith('st_')) return sturz.scenes(id);
-    if (/^(bau|fin)_/.test(id)) return amt.scenes(id);
-    const x = (t) => ({ who: 'x', t }), j = (t) => ({ who: 'joel', t });
-    if (id === 'intro') return [x('Guten Tag. Ich hätte hier eine Box, die ich gerne vorübergehend bei Ihnen abgeben würde.'),
-      { who: 'x', t: 'Wäre das möglich?', ask: true, choices: [['Ja, Box annehmen', 'yes'], ['Nein, Box ablehnen', 'no']] }];
-    if (id === 'yes') return [x('Ausgezeichnet. Ich wusste, dass ich mich auf Sie verlassen kann.'), { who: 'x', t: 'Mister X stellt die Box ab, nickt kurz und geht.', note: true }];
-    if (id === 'no') return [x('Wie Sie wünschen. Einen schönen Tag noch.'), { who: 'x', t: 'Mister X nimmt seine Box wieder mit und verschwindet.', note: true }];
-    if (id === 'return') return [x('Wir müssen noch einmal miteinander sprechen. Ich glaube, Sie haben vergessen, dass wir eine Vereinbarung haben.'), x(`Sie schulden mir ${MRX_DEBT} Gold. Sie haben drei Tage Zeit, das Geld aufzutreiben.`), { who: 'x', t: 'Neue Aufgabe im Shop unter „Aufgaben“: „Eine offene Rechnung“.', note: true }];
-    if (id === 'paid') return [x('Eine vernünftige Entscheidung. Wir werden uns sicher wiedersehen.')];
-    if (id === 'angry') return [x('Ich hatte Sie gewarnt. Jetzt müssen wir die Angelegenheit anders regeln.')];
-    if (id === 'joel') return [j('Hey, was ist das denn für eine Box?'), { who: 'joel', t: 'Wo hast du die her?', ask: true, choices: [['„Hat mir ein Typ vorbeigebracht.“', 'typ'], ['„Geht dich nichts an.“', 'nix'], ['„Keine Ahnung, steht schon eine Weile hier.“', 'weile']] }];
-    if (id === 'joel_typ') return [j('Ein Typ im Anzug? Warte mal … Das klingt irgendwie komisch.'), j('Pass lieber auf, mit wem du dich einlässt.')];
-    if (id === 'joel_nix') return [j('Schon gut, schon gut. Ich bin ja nur ein Zwerg.'), j('Aber so eine Box stellt einem doch niemand einfach so hin. Ich behalte sie im Auge.')];
-    if (id === 'joel_weile') return [j('Eine Weile? Und du hast nie reingeschaut?'), j('Komisch. Ich hab irgendwie das Gefühl, die Box schaut eher uns an.')];
-    return [];
-  }
-  // Antworten: ändern den Zustand genau einmal (bereits getroffene Entscheidungen werden nie überschrieben)
-  function storyAnswer(id, a) {
-    if (id.startsWith('st_')) return sturz.answer(id, a);
-    if (/^(bau|fin)_/.test(id)) return amt.answer(id, a);
-    const st = S.story, now = Date.now();
-    if (id === 'intro') {
-      if (st.choice) return null;
-      st.choice = a;
-      if (a === 'yes') { st.st = 'box'; st.box = true; st.boxAt = now; st.joelAt = now + JOEL_AFTER; toast('Eine unbekannte Box wurde bei dir abgegeben.', 'bag'); }
-      else { st.st = 'declined'; st.returnAt = now + MRX_RETURN; }
-      save(); return a;
-    }
-    if (id === 'joel') {
-      if (st.joelAsked) return null;
-      st.joelAsked = true; st.joelAnswer = a; save(); return 'joel_' + a;
-    }
-    return null;
-  }
+  const STIMME = { x: 150, joel: 330, fin: 210, bau: 400, du: 260 };   // Tonhöhe beim Reden
   function storyOpen() {
-    if (!S.story.q.length) return; if (root.querySelector('.eb-story')) return; root.querySelectorAll('.eb-conf').forEach((e) => e.remove());   // 5.4: ein vergessenes Fenster blockiert kein Gespräch mehr
+    if (!S.story.q.length || root.querySelector('.eb-story')) return; closeOv(); root.querySelectorAll('.eb-conf, .eb-cnew').forEach((e) => e.remove());
     if (!S.story.q.some((q) => visiting(whoOf(q)))) visHol(whoOf(S.story.q[0]));   // noch unterwegs? Dann hereinholen
     const id = S.story.q.find((q) => visiting(whoOf(q)));
-    if (!id) { visCheck(); toast(`${whoN(whoOf(S.story.q[0]))} ist noch auf dem Weg zum Laden.`, 'user'); return; }   // kein Gespräch, bevor jemand wirklich da ist
-    let steps = storyScenes(id), i = 0;
-    const box2 = h('div.eb-conf.eb-story');
-    const finish = () => { if (['yes', 'no', 'return', 'paid', 'angry'].includes(id)) cityLeave('x'); if (id.startsWith('joel_')) cityLeave('joel'); if (id.startsWith('st_') ? sturz.last(id) : AMT_WHO[whoOf(id)] && amt.last(id)) cityLeave(whoOf(id)); S.story.q = S.story.q.filter((q) => q !== id); save(); box2.remove(); ui.custBadge(); if (S.story.q.some((q) => visiting(whoOf(q)))) setTimeout(storyOpen, 350); };
-    const draw = () => {
-      const s2 = steps[i], last = i === steps.length - 1;
-      const btns = s2.choices
-        ? h('div.eb-stch', null, ...s2.choices.map(([t, a]) => h('button.eb-btn' + (a === 'no' || a === 'nix' || a === 'later' ? '.line' : '.gold'), { text: t, on: { click: (e) => {
-          if (e.currentTarget.disabled) return; e.currentTarget.disabled = true;
-          const nx = storyAnswer(id, a); S.story.q = S.story.q.filter((q) => q !== id);
-          if (nx) { S.story.q.unshift(nx); save(); box2.remove(); storyOpen(); } else finish();
-        } } })))
-        : h('div.eb-row', null, h('button.eb-btn.' + (last ? 'green' : 'gold'), { text: last ? 'Schließen' : 'Weiter', on: { click: () => { if (last) finish(); else { i++; draw(); } } } }));
-      box2.replaceChildren(h('div.eb-panel.eb-confp.eb-stp', null,
-        h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(s2.who)), h('div', null, h('h4', { text: whoN(s2.who) }), h('small', { text: whoS(s2.who) }))),
-        h(s2.note ? 'p.eb-stn' : 'p.eb-say', { text: s2.note ? s2.t : `„${s2.t}“` }),
-        h('small.eb-stc', { text: `${i + 1} / ${steps.length}` }), btns,
-        s2.choices && !s2.choices.some((c) => c[1] === 'later') ? h('button.eb-stl', { text: 'Später antworten', on: { click: () => box2.remove() } }) : null));
+    if (!id) { visCheck(); toast(`${whoN(whoOf(S.story.q[0]))} ist noch auf dem Weg zum Laden.`, 'user'); return; }
+    const steps = kamp.scenes(id), host = whoOf(id); let i = 0, timer = 0, voll = null; if (!steps.length) { S.story.q = S.story.q.filter((q) => q !== id); return; }
+    const box2 = h('div.eb-conf.eb-story'), ruhe = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const raus = () => { clearInterval(timer); box2.remove(); };
+    const finish = (nx) => {
+      raus(); S.story.q = S.story.q.filter((q) => q !== id); if (nx) { S.story.q.unshift(nx); if (whoOf(nx) !== host) cityLeave(host); save(); setTimeout(storyOpen, 260); return; }
+      cityLeave(host); save(); kamp.fertigGeredet(id); ui.story();
     };
+    const draw = () => {
+      const s2 = steps[i], last = i === steps.length - 1, txt = h(s2.note ? 'p.eb-stn' : 'p.eb-dlgt', { 'aria-live': 'polite' }), full = s2.t; clearInterval(timer);
+      const btns = s2.choices ? h('div.eb-stch', null, ...s2.choices.map(([t, a]) => h('button.eb-btn.gold', { text: t, on: { click: (e) => { e.stopPropagation(); if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; finish(kamp.answer(id, a)); } } })))
+        : h('div.eb-dlgn', null, h('small', { text: `${i + 1} / ${steps.length}` }), h('button.eb-btn.gold', { text: last ? 'Ende' : 'Weiter', on: { click: (e) => { e.stopPropagation(); weiter(); } } }));
+      if (s2.choices) btns.style.visibility = 'hidden';
+      voll = () => { clearInterval(timer); voll = null; txt.textContent = full; btns.style.visibility = ''; };
+      box2.replaceChildren(h('div.eb-dlg' + (s2.note ? '.note' : s2.who === 'du' ? '.du' : ''), { on: { click: () => { if (voll) voll(); else if (!s2.choices) weiter(); } } },
+        h('div.eb-dlga', null, storyAv(s2.who)),
+        h('div.eb-dlgb', null, h('div.eb-dlgh', null, h('b', { text: s2.note ? KAPITEL[Math.min(7, S.kamp.ch)].n : whoN(s2.who) }), h('span', { text: s2.note ? `Kapitel ${Math.min(7, S.kamp.ch) + 1}` : whoS(s2.who) }), h('button.eb-stl', { text: 'Später', on: { click: (e) => { e.stopPropagation(); raus(); } } })), txt, btns)));
+      if (ruhe || s2.note) { voll(); return; } let n = 0; timer = setInterval(() => { n += 2; txt.textContent = full.slice(0, n); if (n % 6 === 0 && /[a-zäöü]/i.test(full[n] || '')) sTone(STIMME[s2.who] * (0.92 + Math.random() * 0.18), 0.045, 'square', 0.018); if (n >= full.length && voll) voll(); }, 26);
+    };
+    function weiter() { if (voll) { voll(); return; } if (i === steps.length - 1) finish(); else { i++; draw(); } }
     draw(); root.append(box2);
   }
-  function storyNotify(title, sub, who, cb) {   // gleiche Meldung oben rechts wie bei neuen Kunden, Klick öffnet das Gespräch
+  function storyNotify(title, sub, who, cb) {   // Meldung oben rechts, Klick öffnet das Gespräch
     root.querySelectorAll('.eb-cnew').forEach((e) => e.remove());
     const el = h('div.eb-cnew.eb-g', { on: { click: () => { el.remove(); if (cb) cb(); else storyOpen(); } } },
       h('div.eb-avw', null, storyAv(who)), h('div', null, h('small', { text: title }), h('b', { text: sub })), h('span.eb-cgo', { text: 'Ansehen' }));
     root.append(el); setTimeout(() => el.classList.add('out'), 9000); setTimeout(() => el.remove(), 9600);
-    if (AC && !S.mute) { sTone(330, 0.4, 'sine', 0.1); sTone(247, 0.6, 'sine', 0.1, 0.3); }
-    ui.custBadge();
+    sTone(330, 0.4, 'sine', 0.1); sTone(247, 0.6, 'sine', 0.1, 0.3); ui.story();
   }
-  // Wird jede Sekunde (und direkt nach dem Laden) aufgerufen. Fällige Ereignisse werden genau einmal ausgelöst.
-  function storyTick() {
-    const st = S.story, now = Date.now(); let ch = false;
-    if (st.st === 'none' && !st.firstAt && (S.st.play || 0) >= MRX_MIN_PLAY && (S.st.bombs || 0) >= MRX_MIN_BOMBS && !st.q.length && !storyBusy()) {
-      st.st = 'met'; st.firstAt = now; storyPend('intro'); ch = true; cityArrive('x', () => storyNotify('Ein Besucher ist im Laden!', 'Mr. X – Ein Mann im Anzug mit einer mysteriösen Box.', 'x'));
-    }
-    if (st.choice === 'no' && !st.returned && st.returnAt && now >= st.returnAt) {
-      st.returned = true; st.st = 'debt'; st.debtActive = true; st.debtDue = now + MRX_DUE; storyPend('return'); ch = true;
-      cityArrive('x', () => { storyNotify('Ein Besucher ist im Laden!', 'Mr. X ist zurück – und wirkt gar nicht freundlich.', 'x'); setTimeout(() => toast(`Neue Aufgabe: ${MRX_DEBT} Gold`, 'bell'), 2500); });
-    }
-    if (st.debtActive && !st.debtPaid && !st.debtExpired && now >= st.debtDue) {
-      st.debtActive = false; st.debtExpired = true; st.angry = true; st.st = 'angry'; storyPend('angry'); ch = true;   // Storystatus misterXAngry
-      cityArrive('x', () => storyNotify('Mister X ist verärgert.', 'Die Frist ist abgelaufen', 'x'));
-    }
-    if (st.choice === 'yes' && st.box && !st.joelQ && st.joelAt && now >= st.joelAt && !storyBusy()) {
-      st.joelQ = true; storyPend('joel'); ch = true; cityArrive('joel', () => storyNotify('Joel hat eine Frage', 'Es geht um die Box', 'joel'));
-    }
-    if (ch) save();
+  let funkEl = null, funkT = 0;
+  function funk(who, t) {   // Funkspruch: kurze Einblendung, ohne das Spiel anzuhalten
+    if (funkEl) funkEl.remove(); clearTimeout(funkT); funkEl = h('div.eb-funk.eb-g', null, h('div.eb-avw', null, storyAv(who)), h('div', null, h('small', { text: whoN(who) }), h('span', { text: t }))); root.append(funkEl);
+    sTone(1500, 0.05, 'square', 0.03); sTone(1100, 0.05, 'square', 0.03, 0.07); funkT = setTimeout(() => { if (funkEl) funkEl.remove(); funkEl = null; }, 5600);
   }
-  // Ämter (3.1): Bauamt und Finanzamt nutzen dieselben Gespräche wie die Story
-  function gift() { const k = rnd(['rush', 'regen', 'radar']); S.pw[k] = (S.pw[k] || 0) + 1; ui.pw(); return '1× ' + PWK[k].n; }
-  const amt = createAmt({ S, MINES, fmtN, pend: storyPend, busy: storyBusy, save: () => save(), money: () => ui.money(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify,
-    gift });
-  function storyPay() {
-    const st = S.story;
-    storyTick();   // erst fällige Ereignisse verarbeiten: nach Fristende kann nicht mehr bezahlt werden
-    if (R.busy || !st.debtActive || st.debtPaid || st.debtExpired || Date.now() >= st.debtDue || S.money < MRX_DEBT) return false;
-    R.busy = true;
-    S.money -= MRX_DEBT; st.debtPaid = true; st.debtActive = false; st.paidAt = Date.now(); st.st = 'paid'; storyPend('paid');
-    ui.money(); save(); toast('Forderung beglichen', 'ok'); R.busy = false;
-    if (visiting('x')) setTimeout(storyOpen, 300); else storyHail('paid'); return true;
-  }
-  const fmtLeft = (ms) => { const m = Math.max(0, Math.ceil(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} Std ${m % 60} Min` : `${m} Min`; };
-  const SKINS = ['#f2d0b1', '#e0ac85', '#b9805a', '#7d5236'], HAIRS = ['#2b1d14', '#6b4426', '#d9a441', '#b0472e', '#9aa0a8'];
-  const hslHex = (H0, S0, L0) => { const f = (n) => { const k = (n + H0 / 30) % 12; return Math.round(255 * (L0 - S0 * Math.min(L0, 1 - L0) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
-  function avatarSvg(c) {   // Pixel-Gesicht der Stammkunden
-    const p = npcOf(c) || {};
-    return faceSvg({ skin: SKINS[c.skin], hair: HAIRS[c.hair], shirt: hslHex(c.hue, 0.65, 0.5), bg: hslHex(c.hue, 0.4, 0.2), cap: p.cap, glasses: p.glasses, mean: p.mean, beard: p.dwarf ? '#c2702c' : null, hood: p.dwarf ? '#2f8a42' : null });
-  }
-  const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  function gift() { const k = rnd(['rush', 'regen', 'radar', 'find', 'moles']); S.pw[k] = (S.pw[k] || 0) + 1; ui.pw(); return '1× ' + PWK[k].n; }
+  const kamp = createKampagne({ S, MINES, W: () => W, idx, inb, T: (i) => T[i], surf: (x, z) => SURF0[Math.max(0, Math.min(W - 1, x | 0)) + Math.max(0, Math.min(D - 1, z | 0)) * W], top: (x, z) => topVis(x, z), blick: () => CT.t,
+    setze: (c, t) => { if (BL[T[c.i]] && BL[T[c.i]].ore) R.oreLeft--; T[c.i] = t; HP[c.i] = t ? maxHP(t) : 0; markDirty(c.x, c.y, c.z); }, neuZeichnen: () => { R.uiDirty = true; },
+    pend: storyPend, arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, name: whoN, save: () => save(), ui: () => ui.story(), busy: () => storyBusy() || !!R.busy, dialog: () => !!root.querySelector('.eb-story'), toast: (...a) => toast(...a), funk, gift,
+    isle: () => ISLE, stadt: () => CITY.ok && !!CITY.st, jagd: () => !!sturz.jagd, jagdStart: () => sturz.jagdStart(), macht: (n) => sturz.macht(n), geld: (v) => { S.money += v; ui.money(); }, punkte: (n) => { S.prest.pts += n; S.prest.all += n; },
+    funken: (x, y, z, n = 16) => { for (let i = 0; i < n; i++) part({ k: 4, x, y, z, vx: (Math.random() - 0.5) * 7, vy: 3 + Math.random() * 5, vz: (Math.random() - 0.5) * 7, s: 0.13, c: [1, 0.85, 0.4], e: 1, life: 0.6, t: 0, rot: 0, rs: 0 }); },
+    ton: (gut) => { if (gut) [523, 659, 784].forEach((f, i) => sTone(f, 0.2, 'triangle', 0.1, i * 0.08)); else { sTone(220, 0.3, 'sawtooth', 0.07); sTone(150, 0.5, 'sawtooth', 0.07, 0.2); } },
+    piep: (d) => sTone(d < 8 ? 1500 : 1050, 0.05, 'sine', 0.05), jubel: () => { [523, 659, 784, 1047].forEach((f, i) => sTone(f, 0.35, 'triangle', 0.1, i * 0.12)); R.shake = Math.max(R.shake, 0.6); },
+    kamera: (x, y, z) => { closeOv(); lookEnd(); CT.t = [x, y, z]; CT.dist = Math.max(DMIN, Math.min(CT.dist, 40)); CT.pitch = Math.max(CT.pitch, 0.7); },
+    stempel: () => { const k = S.sel; if (ammoOf(k) >= 1) R.ammo[k]--; R.relT = 0; ui.hot(); R.shake = Math.max(R.shake, 0.7); const el = h('div.eb-stempel', { text: 'ABGELEHNT' }); root.append(el); setTimeout(() => el.remove(), 1300); sTone(80, 0.25, 'square', 0.12, 0, 45); },
+    kapitel: (n) => { const k = KAPITEL[n], el = h('div.eb-kap', null, h('small', { text: `Kapitel ${n + 1}` }), h('h2', { text: k.n }), h('p', { text: k.ziel })); root.append(el); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4300); sTone(196, 0.9, 'triangle', 0.09); sTone(294, 0.9, 'triangle', 0.08, 0.25); sTone(392, 1.4, 'triangle', 0.08, 0.5); },
+    relikt: (n, k, lohn, g) => { storyNotify(`Kapitel ${n + 1} geschafft`, `Relikt: ${k.rel[0]} · +${fmtN(lohn)} Münzen · ${g}`, 'du', () => openShop('kamp')); ui.hot(); ui.bag(); save(); } });
   // Zurücksetzen einer Mine kostet Geld (abhängig von Zone und Fortschritt). Das allererste Zurücksetzen von Mine 1 ist gratis.
   function resetCost() {
     if (S.mine === 0 && !S.freeReset) return 0;
@@ -2654,7 +2571,7 @@ precision mediump float; void main(){}`);
     if (!ms || ms.done || R.oreLeft > 0 || R.oreTotal < 1) return;
     ms.done = true; S.st.mDone = (S.st.mDone || 0) + 1;
     const bonus = Math.round(S.mine === 0 ? 600 : MINES[S.mine].cost * 0.1);
-    S.money += bonus; S.earned += bonus; ui.money();
+    verdient(bonus); ui.money();
     banner('Mine zu 100 % abgebaut!', `${mine.n} · +${fmtN(bonus)} Münzen`, 'gem');
     save();
   }
@@ -2674,7 +2591,7 @@ precision mediump float; void main(){}`);
     for (let y = Math.max(1, Math.floor(cy - R1 * sy)); y <= Math.min(H - 1, Math.ceil(cy + R1 * sy)); y++) for (let z = Math.max(0, Math.floor(cz - R1)); z <= Math.min(D - 1, Math.ceil(cz + R1)); z++) for (let x = Math.max(0, Math.floor(cx - R1)); x <= Math.min(W - 1, Math.ceil(cx + R1)); x++) {
       const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sy, dz = z + 0.5 - cz, d = Math.hypot(dx, dy, dz);
       if (d > R1) continue;
-      const i = idx(x, y, z), t = T[i]; if (!t || t === BED || BL[t].ore || t === CHEST) continue;
+      const i = idx(x, y, z), t = T[i]; if (!t || t === BED || BL[t].ore || t === CHEST || t >= KB.STAHL) continue;
       cand.push([d, i, x, y, z]);
     }
     cand.sort((a, c) => a[0] - c[0]);
@@ -2689,13 +2606,23 @@ precision mediump float; void main(){}`);
     for (let i = 0; i < 6; i++) sTone(900 + i * 140, 0.2, 'triangle', 0.08, i * 0.07);
     R.uiDirty = true; save();
   }
-  function achCheck() {
-    for (const [id, n, d, f, rew] of ACH) {
-      if (S.ach[id]) continue;
-      const [cur, goal] = f(S);
-      if (cur >= goal) { S.ach[id] = Date.now(); S.money += rew; S.earned += rew; R.achQ.push([n, rew]); }
-    }
-    if (R.achQ.length && !R.achBusy) { const [n, rew] = R.achQ.shift(); banner('Erfolg freigeschaltet', `${n} · +${fmtN(rew)} Münzen`, 'trophy'); ui.money(); save(); }
+  const ZH = { nBomben: BOMBS.length };
+  const zielStand = (z) => { const [a, b] = z[4](S, ZH), q = S.probe && S.probe[z[1]]; return [q !== undefined ? b * q : a || 0, b]; };   // probe: nur im Testmodus
+  function zielCheck() {   // zentrale Prüfung, jede Sekunde. Jeder Meilenstein zählt genau einmal; im Testmodus gibt es nichts.
+    if (S.test) return; const neu = [];
+    for (const z of ZIELE) { if (S.ziel[z[1]]) continue; const [a, b] = z[4](S, ZH); if (a < b) continue; S.ziel[z[1]] = Date.now(); neu.push(z); const w = z[5]; if (w.m) S.money += w.m; if (w.p) { S.prest.pts += w.p; S.prest.all += w.p; } for (let i = 0; i < (w.pw || 0); i++) gift(); if (w.look) S.prest.looks[w.look] = 1; }
+    if (!neu.length) return; toast(neu.length > 1 ? `${neu.length} Meilensteine geschafft` : `Meilenstein: ${neu[0][2]}`, 'trophy'); sTone(784, 0.18, 'triangle', 0.08); sTone(1047, 0.26, 'triangle', 0.08, 0.1); ui.money(); ui.shopDot(); save();
+  }
+  // ---------- Prestige ----------
+  const pReady = () => S.run >= pReq(S.prest.lv);
+  function prestigeDo() {   // setzt nur das zurück, was in WEG steht (erzprestige.js)
+    if (!pReady() || R.busy) return false; const g = pGain(S.prest.lv, S.run); S.prest.lv++; S.prest.pts += g; S.prest.all += g; neuerDurchgang(); return g;
+  }
+  function neuerDurchgang() {
+    mechClear(false); kamp.raus();
+    const vor = PV('minen'); Object.assign(S, { money: PV('start'), run: 0, mine: 0, unl: Array.from({ length: Math.max(1, vor) }, (_, i) => i), up: DEF().up, bombs: { std: 1 }, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } }, sel: 'std', bag: {}, mines: {}, drillE: 0, freeReset: false });
+    Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], radar: 0, rush: 0, goldNext: null, armed: null, ammo: {}, relT: 0, drillRush: 0 });
+    lookEnd(); loadMine(true); save(); for (const f of ['money', 'bag', 'pw', 'hot', 'prog', 'shopDot', 'story', 'auto']) ui[f]();
   }
   function banner(title, sub, icon, bomb) {   // große Meldung oben in der Mitte
     R.achBusy = true;
@@ -2706,11 +2633,12 @@ precision mediump float; void main(){}`);
   }
 
   // ---------- Verkaufen ----------
-  const priceF = () => U('price') * U('midas') * (S.amt.ok[S.mine] ? PERMIT : 1);   // 3.1: genehmigte Mine = 5 % mehr
+  const priceF = () => U('price') * U('midas') * (1 + PV('gold')) * (RL(1) ? 1.05 : 1) * (S.kamp.fl.ende === 'teilen' ? 1.1 : 1);
+  function verdient(v) { S.money += v; S.earned += v; S.run += v; }   // jede Einnahme aus dem Bergbau läuft hier durch
   function bagValue() { let v = 0; for (const k in S.bag) v += (OREK[k] ? OREK[k].v : 0) * S.bag[k]; return Math.round(v * priceF()); }
   function sell(auto) {
     const v = bagValue(); if (!v) { if (!auto) { sDeny(); toast('Der Rucksack ist leer.', 'bag'); } return; }
-    S.money += v; S.earned += v; S.bag = {}; amt.sold(v); if (v > (S.st.sellMax || 0)) S.st.sellMax = v;
+    verdient(v); S.bag = {}; if (v > (S.st.sellMax || 0)) S.st.sellMax = v;
     au(); sCoins(); toast(`${auto ? 'Auto-Verkauf' : 'Verkauft'}: +${fmtN(v)} Münzen`, 'bag');
     ui.sellBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 260 });
     ui.money(); ui.bag(); save();
@@ -2732,7 +2660,10 @@ precision mediump float; void main(){}`);
     const camB = h('button.eb-ib.eb-g', { title: 'Kamera zurücksetzen (C)', on: { click: () => camReset() } }, ic('cam'));
     const muteB = h('button.eb-ib.eb-g', { title: 'Ton an/aus', on: { click: () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; muteB.replaceChildren(ic(S.mute ? 'mute' : 'snd')); save(); } } }, ic(S.mute ? 'mute' : 'snd'));
     const shopB = h('button.eb-shop', { on: { click: () => openShop('bombs') } }, ic('cart'), 'Shop');
-    const custN = h('b.eb-cb'), custB = h('button.eb-ib.eb-g.eb-custb', { title: 'Kunden', on: { click: () => openShop('cust') } }, ic('bell'), custN);
+    const storyB = h('button.eb-ib.eb-g.eb-custb', { title: 'Story', on: { click: () => (S.story.q.length ? storyOpen() : openShop('kamp')) } }, ic('box'));
+    // Zielanzeige: oben die Story, darunter der nächste große Schritt (Mine oder Prestige)
+    const zK = h('small'), zT = h('b'), zS = h('div.eb-zs', { role: 'button', on: { click: () => zielKlick() } }, ic('box'), h('div', null, zK, zT)), zNt = h('span'), zNv = h('span'), zNb = h('i'), zN = h('div.eb-zn', { role: 'button', on: { click: () => openShop(zN.dataset.t || 'mines') } }, h('div.eb-zl', null, zNt, zNv), h('div.eb-bar', null, zNb)), ziel = h('div.eb-ziel.eb-g', null, zS, zN);
+    function zielKlick() { const q = kamp.info(); if (!q) return; if (q.art === 'reden') storyOpen(); else if (q.art === 'ziel' && S.kamp.ch !== 1 && S.kamp.ch !== 5) kamp.hin(); else if (q.art === 'reise') { switchMine(S.kamp.ch); } else openShop(q.art === 'mine' ? 'mines' : 'kamp'); }
     const badgesEl = h('div.eb-badges');
     // unten links: Rucksack + Verkaufen
     const bagCnt = h('span'), seg = h('div.eb-seg'), oresEl = h('div.eb-ores');
@@ -2770,8 +2701,9 @@ precision mediump float; void main(){}`);
     root.append(lvl);
     ui.level = () => { lvLab.textContent = R.li ? '−' + (R.surf - CUT) : '0'; lvSub.textContent = R.li ? 'Tiefe' : 'Oben'; lvl.classList.toggle('deep', R.li > 0); };
     const toastIc = h('span.ic'), toastTx = h('span'), toastEl = h('div.eb-toast.eb-g', null, toastIc, toastTx);
-    const who = player ? h('div.eb-who.eb-g', { title: 'Dein Spielstand' }, h('i', { style: { background: player.color || '#4f7cff' }, text: (player.name || '?').trim().charAt(0).toUpperCase() }), player.name) : null;
-    root.append(h('div.eb-tl', null, who, cash, mc), h('div.eb-tr', null, camB, newsB, helpB, muteB, custB, shopB, MOBILE ? mobileMenu() : null), badgesEl, h('div.eb-bl', null, bag, h('div.eb-sellrow', null, sellBtn, autoB)), hot, pw, toastEl);
+    const who = player ? h('div.eb-who.eb-g', { title: 'Dein Spielstand' }, h('i', { style: { background: player.color || '#4f7cff' }, text: (player.name || '?').trim().charAt(0).toUpperCase() }), player.name, h('em.eb-tit')) : h('div.eb-who.eb-g.nur', null, h('em.eb-tit'));
+    ui.titel = () => { const e = who.querySelector('.eb-tit'); e.textContent = S.titel || ''; who.classList.toggle('leer', !S.titel); }; ui.titel();
+    root.append(h('div.eb-tl', null, who, cash, mc, ziel), h('div.eb-tr', null, camB, newsB, helpB, muteB, storyB, shopB, MOBILE ? mobileMenu() : null), badgesEl, h('div.eb-bl', null, bag, h('div.eb-sellrow', null, sellBtn, autoB)), hot, pw, toastEl);
 
     let shown = -1, lastM = -1, segN = -1, segF = -1;
     const plus = (d) => { const el = h('span.eb-plus', { text: `+${fmtN(d)}` }); cash.querySelectorAll('.eb-plus').forEach((e) => e.remove()); cash.append(el); setTimeout(() => el.remove(), 1400); };
@@ -2796,7 +2728,7 @@ precision mediump float; void main(){}`);
         mLeft.textContent = `Mine ${S.mine + 1} von ${MINES.length} · Erze übrig`; mPct.textContent = R.oreLeft <= 50 ? (R.oreLeft ? `noch ${R.oreLeft}` : '100 % ✓') : Math.round(p * 100) + ' %';
       },
       bag: () => {
-        const n = bagCount(), cap = U('bag'), segs = 16, f = Math.min(segs, Math.ceil(n / cap * segs - 1e-9));
+        const n = bagCount(), cap = bagCap(), segs = 16, f = Math.min(segs, Math.ceil(n / cap * segs - 1e-9));
         bagCnt.textContent = `${n} / ${cap}`; bag.classList.toggle('full', n >= cap);
         if (segN !== segs || segF !== f) { segN = segs; segF = f; seg.replaceChildren(...Array.from({ length: segs }, (_, i) => h('i' + (i < f ? '.on' : '')))); }
         oresEl.replaceChildren(...ORES.filter((o) => S.bag[o.k]).map((o) => h('span.eb-chip', { title: o.n }, sw(o.c), String(S.bag[o.k]))));
@@ -2826,29 +2758,14 @@ precision mediump float; void main(){}`);
           o.b.classList.toggle('cool', left > 0);
         }
       },
-      custBadge: () => {
-        const n = S.cust.length, nw = S.cust.some((c) => !c.acc);
-        custN.textContent = n || ''; custN.style.display = n ? '' : 'none'; custB.classList.toggle('ring', nw || S.story.q.length > 0 || !!S.amt.bau || !!S.amt.fin); custB.classList.remove('ready');
-      },
-      custNew: (c) => {   // auffällige, aber nicht störende Meldung oben rechts
-        root.querySelectorAll('.eb-cnew').forEach((e) => e.remove());
-        const [gt, gc] = cGoalText(c);
-        const el = h('div.eb-cnew.eb-g', { on: { click: () => { el.remove(); openShop('cust'); } } },
-          h('div.eb-avw', null, svgEl(avatarSvg(c))),
-          h('div', null, h('small', { text: 'Neue Aufgabe' }), h('b', { text: c.name }), h('div.eb-cw', null, sw(gc), h('span', { text: gt }))),
-          h('span.eb-cgo', { text: 'Ansehen' }));
-        root.append(el); setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7600);
-        if (AC && !S.mute) { sTone(880, 0.25, 'sine', 0.12); sTone(660, 0.35, 'sine', 0.12, 0.22); }
-      },
-      celebrate: (c) => {   // Abschluss-Animation, wenn eine Aufgabe geschafft ist
-        const rew = [...c.rew.pw.map((k) => ic(k)), h('b', { text: c.rew.pw.map((k) => PWK[k].n).join(' + ') + (c.rew.mast ? ` + ${c.rew.mast} Meisterschaft` : '') })];
-        const el = h('div.eb-celeb', null, h('div.eb-celc.eb-g', null, h('div.eb-avw.big', null, svgEl(avatarSvg(c))), h('div.eb-chk', null, ic('ok')), h('b', { text: c.thx ? `„${c.thx}“` : 'Geschafft!' }), h('span', { text: `Aufgabe geschafft – ${c.name} gibt dir` }), h('div.eb-big', null, ...rew)));
-        for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; el.append(h('i.eb-cfly.eb-coin', { style: { '--dx': Math.cos(a) * (120 + Math.random() * 60) + 'px', '--dy': Math.sin(a) * (90 + Math.random() * 50) + 'px', animationDelay: (Math.random() * 0.15) + 's' } })); }
-        root.append(el); setTimeout(() => el.remove(), 2200);
+      story: () => {   // Story-Knopf und Zielanzeige
+        storyB.classList.toggle('ring', S.story.q.length > 0); const q = kamp.info(); zS.style.display = q ? '' : 'none'; if (q) { if (zK.textContent !== q.kopf) zK.textContent = q.kopf; if (zT.textContent !== q.t) zT.textContent = q.t; zS.classList.toggle('neu', q.art === 'reden'); }
+        const nx = MINES.findIndex((m, i) => !S.unl.includes(i)), pr = pReq(S.prest.lv), P2 = pReady() || nx < 0, a = P2 ? S.run : S.money, b = P2 ? pr : MINES[nx].cost, t = P2 ? (pReady() ? 'Prestige ist bereit!' : `Prestige ${S.prest.lv + 1}`) : `Mine: ${MINES[nx].n}`;
+        zN.dataset.t = P2 ? 'pre' : 'mines'; zN.classList.toggle('voll', a >= b); if (zNt.textContent !== t) zNt.textContent = t; const v = a >= b ? '' : `${fmtN(a)} / ${fmtN(b)}`; if (zNv.textContent !== v) zNv.textContent = v; zNb.style.width = Math.min(100, a / b * 100).toFixed(1) + '%';
       },
       hotShake: () => { const el = slotEls[S.sel] && slotEls[S.sel].el; if (el) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); },
       shopDot: () => {
-        const any = upBuyable() > 0 || BOMBS.some((b) => !S.bombs[b.k] && S.unl.includes(b.mine) && b.unlock <= S.money);
+        const any = upBuyable() > 0 || BOMBS.some((b) => !S.bombs[b.k] && bCost(b) <= S.money) || pReady();
         shopB.classList.toggle('new', any);
       },
       badges: () => {
@@ -2884,30 +2801,32 @@ precision mediump float; void main(){}`);
   // Alle Upgrades für den Upgrade-Reiter: zuerst die der ausgerüsteten Bombe (eigener Fortschritt je Bombenart),
   // dann allgemeine und Zonen-Upgrades. Ein Eintrag: { id, n, d, ic, c, l, max, cost, cur, nxt, open, mine, buy }
   function upgradeItems() {
-    const k = S.sel, bd = BOMBK[k], f = bCostF(k) * 1.12, out = [];   // 2.95: Waffen stärker → Upgrades ~12 % teurer
+    const k = S.sel, bd = BOMBK[k], out = [];
     const tr = (id, o) => { const l = bLv(k, id), it = o(l); return Object.assign({ id, grp: 'b', l, open: true, buy: () => { if (bLv(k, id) >= Math.min(10, it.max)) return; S.bup[k] = S.bup[k] || {}; S.bup[k][id] = l + 1; if (id === 'mag') R.ammo[k] = Math.min(magOf(k), ammoOf(k) + 1); } }, it); };
-    const dm = (l) => UPK.dmg.fmt(UPK.dmg.val(dmgIn(k, l)) * (bd.dm || 1));
+    const rv = (l) => R0 * bd.r + (UPK.rad.val(l) - R0) * (bd.rg || 1);   // echter Kraterradius dieser Bombe
+    const dm = (l) => UPK.dmg.fmt(UPK.dmg.val(dmgIn(k, l)) * kraftF() * (bd.dm || 1));
     // Die drei wichtigsten Upgrades zuerst – für jede Bombe: Sprengkraft, Explosionsradius (bzw. Reichweite), Cooldown
-    out.push(tr('dmg', (l) => ({ n: 'Sprengkraft', d: bd.mech ? 'Mehr Kraft gegen hartes Gestein.' : UPK.dmg.d, ic: 'blast', c: '#ff5a3c', max: 10, cost: bUpCost(k, 'dmg', l), cur: bd.mech ? '×' + (UPK.dmg.val(bBase(k) + l * 1.1) / UPK.dmg.val(bBase(k))).toFixed(2).replace('.', ',') : dm(l), nxt: bd.mech ? '×' + (UPK.dmg.val(bBase(k) + (l + 1) * 1.1) / UPK.dmg.val(bBase(k))).toFixed(2).replace('.', ',') : dm(l + 1) })));
-    if (!bd.ups) out.push(tr('rad', (l) => ({ n: UPK.rad.n, d: UPK.rad.d, ic: 'ring', c: UPK.rad.c, max: 10, cost: bUpCost(k, 'rad', l), cur: UPK.rad.fmt(UPK.rad.val(l)), nxt: UPK.rad.fmt(UPK.rad.val(l + 1)) })));
-    out.push(tr('rel', (l) => { const t = BTR.rel; return { n: t.n, d: t.d, ic: t.ic, c: t.c, max: 10, cost: bUpCost(k, 'rel', l), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }; }));
-    if (bd.ups) for (const u of bd.ups) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: bd.col, max: Math.min(10, u.max), cost: bUpCost(k, 'x', l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
-    { const t = BTR.mag; out.push(tr('mag', (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: bUpCost(k, 'mag', l), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
-    const sp = bd.sp; if (sp) out.push(tr('sp', (l) => ({ n: sp.n, d: sp.d, ic: sp.ic, c: bd.col, max: sp.max, cost: bUpCost(k, 'sp', l), cur: sp.fmt(sp.val(l)), nxt: sp.fmt(sp.val(l + 1)), spc: true })));
-    if (k === 'drill') for (const u of DRILLX) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: '#5ad1ff', max: u.max, cost: bUpCost(k, 'dx', l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
-    const gen = (u, grp) => { const l = S.up[u.k] || 0; return { id: u.k, grp, n: u.n, d: u.d, ic: u.ic, c: u.c, l, max: u.max, cost: upCost(u, l), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), open: upOpen(u, S.unl), mine: u.mine, buy: () => { if ((S.up[u.k] || 0) >= u.max) return; S.up[u.k] = l + 1; if (u.k === 'auto') { S.autoOn = true; ui.auto(); } } }; };
+    out.push(tr('dmg', (l) => ({ n: 'Sprengkraft', d: bd.mech ? 'Mehr Kraft gegen hartes Gestein.' : UPK.dmg.d, ic: 'blast', c: '#ff5a3c', max: 10, cost: rab(bUpCost(k, 'dmg', l)), cur: dm(l), nxt: dm(l + 1) })));
+    if (!bd.ups) out.push(tr('rad', (l) => ({ n: UPK.rad.n, d: UPK.rad.d, ic: 'ring', c: UPK.rad.c, max: 10, cost: rab(bUpCost(k, 'rad', l)), cur: UPK.rad.fmt(rv(l)), nxt: UPK.rad.fmt(rv(l + 1)) })));
+    out.push(tr('rel', (l) => { const t = BTR.rel; return { n: t.n, d: t.d, ic: t.ic, c: t.c, max: 10, cost: rab(bUpCost(k, 'rel', l)), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }; }));
+    if (bd.ups) for (const u of bd.ups) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: bd.col, max: Math.min(10, u.max), cost: rab(bUpCost(k, 'x', l)), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
+    { const t = BTR.mag; out.push(tr('mag', (l) => ({ n: t.n, d: t.d, ic: t.ic, c: t.c, max: t.max(bd), cost: rab(bUpCost(k, 'mag', l)), cur: t.fmt(t.val(l, bd)), nxt: t.fmt(t.val(l + 1, bd)) }))); }
+    const sp = bd.sp; if (sp) out.push(tr('sp', (l) => ({ n: sp.n, d: sp.d, ic: sp.ic, c: bd.col, max: sp.max, cost: rab(bUpCost(k, 'sp', l)), cur: sp.fmt(sp.val(l)), nxt: sp.fmt(sp.val(l + 1)), spc: true })));
+    if (k === 'drill') for (const u of DRILLX) out.push(tr(u.k, (l) => ({ n: u.n, d: u.d, ic: u.ic, c: '#5ad1ff', max: u.max, cost: rab(bUpCost(k, 'dx', l)), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), spc: true })));
+    const gen = (u, grp) => { const l = S.up[u.k] || 0; return { id: u.k, grp, n: u.n, d: u.d, ic: u.ic, c: u.c, l, max: u.max, cost: rab(upCost(u, l)), cur: u.fmt(u.val(l)), nxt: u.fmt(u.val(l + 1)), open: upOpen(u, S.unl), mine: u.mine, buy: () => { if ((S.up[u.k] || 0) >= u.max) return; S.up[u.k] = l + 1; if (u.k === 'auto') { S.autoOn = true; ui.auto(); } } }; };
     for (const u of UPS.filter((q) => !q.bomb && !q.mine)) out.push(gen(u, 'g'));
     for (const u of UPS.filter((q) => q.mine)) out.push(gen(u, 'z'));
     return out;
   }
   const upBuyable = (grp) => upgradeItems().filter((q) => (grp ? grp.includes(q.grp) : true) && q.open && q.l < q.max && q.cost <= S.money).length;
   const canBuy = {
-    bombs: () => BOMBS.filter((b) => !S.bombs[b.k] && S.unl.includes(b.mine) && b.unlock <= S.money).length,
+    bombs: () => BOMBS.filter((b) => !S.bombs[b.k] && bCost(b) <= S.money).length,
     up: () => upBuyable('b'),
     work: () => upBuyable('gz'),
-    cust: () => S.cust.filter((c) => !c.acc || cReady(c)).length,
+    pre: () => (pReady() ? 1 : 0) + PUPS.filter((u) => (S.prest.up[u.k] || 0) < u.max && u.cost(S.prest.up[u.k] || 0) <= S.prest.pts).length,
+    kamp: () => S.story.q.length,
   };
-  const TABS = [['bombs', 'Bomben', null, 'Du kannst immer nur eine Bombe ausrüsten. Jede Bombe behält ihre Upgrades, auch wenn du wechselst.'], ['up', 'Upgrades', 'blast', ''], ['work', 'Werkstatt', 'wrench', 'Verbesserungen für alle Bomben: Rucksack, Händler, Glück und die Zonen-Upgrades der Minen.'], ['pw', 'Power-ups', 'rush', 'Einmal-Effekte zum Einsetzen. Im 5er-Pack 10 % günstiger.'], ['bag', 'Rucksack', 'bag', 'Deine Erze und was sie gerade wert sind.'], ['cust', 'Aufgaben', 'bell', 'Herausforderungen auf Zeit. Belohnung: Power-ups und Fortschritt zum goldenen Skin deiner ausgerüsteten Bombe.'], ['mines', 'Minen', 'gem', 'Neue Inseln mit wertvolleren Erzen und härterem Gestein.'], ['ach', 'Erfolge', 'trophy', 'Geheime Erfolge – du siehst sie, sobald du sie geschafft hast. Goldene Skins verdienst du mit der Meisterschaft einer Bombe.'], ['stats', 'Statistik', 'chart', '']];
+  const TABS = [['bombs', 'Bomben', null, 'Du kannst immer nur eine Bombe ausrüsten. Jede Bombe behält ihre Upgrades, auch wenn du wechselst.'], ['up', 'Upgrades', 'blast', ''], ['work', 'Werkstatt', 'wrench', 'Verbesserungen für alle Bomben: Rucksack, Händler, Glück und die Zonen-Upgrades der Minen.'], ['pw', 'Power-ups', 'rush', 'Einmal-Effekte zum Einsetzen. Im 5er-Pack 10 % günstiger.'], ['bag', 'Rucksack', 'bag', 'Deine Erze und was sie gerade wert sind.'], ['mines', 'Minen', 'gem', 'Neue Inseln mit wertvolleren Erzen und härterem Gestein.'], ['kamp', 'Story', 'box', ''], ['pre', 'Prestige', 'crown', ''], ['ach', 'Meilensteine', 'trophy', 'Dauerhafte Ziele ohne Zeitlimit. Alles zählt von selbst mit und bleibt auch nach einem Prestige.'], ['stats', 'Statistik', 'chart', '']];
   function openShop(tab) {
     overlay('Shop', (body) => {
       const tabs = h('div.eb-tabs'), cap = h('div.eb-cap'), list = h('div.eb-list');
@@ -2919,28 +2838,28 @@ precision mediump float; void main(){}`);
         }));
         let t = TABS.find((x) => x[0] === tab); if (!t) { t = TABS[0]; tab = t[0]; }   // unbekannter Reiter → erster
         cap.textContent = t[3]; cap.hidden = !t[3];
-        list.replaceChildren(...build(tab, render));
+        list.replaceChildren(...build(tab, render)); { const on = tabs.querySelector('.on'); if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - 60; }
       };
       body.append(tabs, cap, list); render();
     }, `${player ? player.name + ' · ' : ''}${mine.n}`);
   }
   function build(tab, re) {
-    const buyBtn = (cost, ok, fn, label, cls = 'gold') => h('button.eb-btn' + (ok ? '.' + cls : '.need'), { disabled: !ok, title: ok ? '' : `Es fehlen ${fmtN(cost - S.money)} Münzen`, on: { click: () => { if (S.money < cost) { sDeny(); return; } S.money -= cost; fn(); au(); sBuy(); ui.money(); save(); re(); } } }, label ? h('span', { text: label }) : null, h('i.eb-coin.s'), h('span', { text: fmtN(cost) }));
+    const buyBtn = (cost, ok, fn, label, cls = 'gold') => h('button.eb-btn' + (ok ? '.' + cls : '.need'), { disabled: !ok, title: ok ? '' : `Es fehlen ${fmtN(cost - S.money)} Münzen`, on: { click: (e) => { if (S.money < cost || e.currentTarget.dataset.weg) { sDeny(); return; } e.currentTarget.dataset.weg = 1;   // ein Knopf kauft genau einmal
+      S.money -= cost; S.st.spent = (S.st.spent || 0) + cost; fn(); au(); sBuy(); ui.money(); save(); re(); } } }, label ? h('span', { text: label }) : null, h('i.eb-coin.s'), h('span', { text: fmtN(cost) }));
     const head = (iconEl, col, title, sub, solid) => h('div.eb-ih', null, h('div.bi' + (solid ? '.s' : ''), { style: { '--c': col } }, iconEl), h('div', null, h('h4', { text: title }), sub ? h('small', { text: sub }) : null));
     const card = (col, kids, cls = '') => h('div.eb-item' + cls, { style: { '--c': col } }, ...kids);
     const mastBar = (k) => { const m = Math.min(MAST, Math.floor(S.mast[k] || 0)); return [h('div.eb-want', null, h('span.eb-sw2', null, svgEl(bombSvg(k, true))), h('b', { text: `${fmtN(m)} / ${fmtN(MAST)}` }), h('span', { text: 'Meisterschaft' })), h('div.eb-bar.gold', null, h('i', { style: { width: (m / MAST * 100).toFixed(1) + '%' } }))]; };
     if (tab === 'bombs') return BOMBS.map((bd) => {
-      const own = !!S.bombs[bd.k], mineOk = S.unl.includes(bd.mine), cur = S.sel === bd.k;
+      const own = !!S.bombs[bd.k], cur = S.sel === bd.k, pr = bCost(bd);
       const [rr, dd, sy] = bd.mech ? [0, 0, 1] : bombParams(bd.k), rt = relOf(bd.k), mg = magOf(bd.k);
-      const sub = own ? (cur ? 'Ausgerüstet' : 'Im Besitz') + (bd.mech ? ` · ${bd.ups.reduce((a, u) => a + bLv(bd.k, u.k), 0)} Upgrade-Stufen` : ` · Sprengkraft ${bLv(bd.k, 'dmg')} · Radius ${bLv(bd.k, 'rad')}`) : mineOk ? 'Bereit zum Freischalten' : `Gesperrt bis Mine „${MINES[bd.mine].n}“`;
+      const sub = own ? (cur ? 'Ausgerüstet' : 'Im Besitz') + (bd.mech ? ` · ${bd.ups.reduce((a, u) => a + bLv(bd.k, u.k), 0)} Upgrade-Stufen` : ` · Sprengkraft ${bLv(bd.k, 'dmg')} · Radius ${bLv(bd.k, 'rad')}`) : bd.rolle;
       const stats = bd.mech ? h('div.eb-stats', null, ...bd.ups.slice(0, 2).map((u) => h('div', null, h('small', { text: u.s }), u.fmt(u.val(bLv(bd.k, u.k))))), h('div', null, h('small', { text: 'Nachladen' }), rt.toFixed(1).replace('.', ',') + ' s'))
       : h('div.eb-stats', null,
         h('div', null, h('small', { text: 'Schaden' }), fmtN(dd * 10)),
         h('div', null, h('small', { text: 'Krater' }), (bd.k === 'scatter' ? `${SP('scatter')}× ` + (UB('scatter', 'rad') * 0.8).toFixed(1) : rr.toFixed(1)).replace('.', ',') + (sy < 1 ? ' flach' : '')),
         h('div', null, h('small', { text: 'Nachladen' }), rt.toFixed(1).replace('.', ',') + ' s' + (mg > 1 ? ` · ${mg}×` : '')));
       let act;
-      if (!own) act = mineOk ? buyBtn(bd.unlock, S.money >= bd.unlock, () => { S.bombs[bd.k] = 1; S.bup[bd.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[bd.k]); R.ammo[bd.k] = magOf(bd.k); equip(bd.k); toast(`${bd.n} freigeschaltet und ausgerüstet!`, 'bomb'); }, 'Freischalten')
-        : h('button.eb-btn', { disabled: true }, ic('lock'), h('span', { text: MINES[bd.mine].n }));
+      if (!own) act = buyBtn(pr, S.money >= pr, () => { S.bombs[bd.k] = 1; S.bup[bd.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[bd.k]); R.ammo[bd.k] = magOf(bd.k); equip(bd.k); toast(`${bd.n} gekauft und ausgerüstet!`, 'bomb'); }, 'Kaufen');
       else {
         const selB = cur ? h('button.eb-btn.line', { disabled: true }, ic('ok'), h('span', { text: 'Ausgerüstet' })) : h('button.eb-btn.green', { text: 'Ausrüsten', on: { click: () => { equip(bd.k); re(); } } });
         const upB = h('button.eb-btn.line', { on: { click: () => { equip(bd.k); openShop('up'); } } }, ic('up'), h('span', { text: 'Upgrades' }));
@@ -2948,8 +2867,8 @@ precision mediump float; void main(){}`);
       }
       const skin = S.skins[bd.k]
         ? h('button.eb-btn.eb-skinb' + (S.skinOn[bd.k] ? '.on' : ''), { on: { click: () => { S.skinOn[bd.k] = !S.skinOn[bd.k]; ui.hot(); save(); re(); } } }, h('span.eb-sw2', null, svgEl(bombSvg(bd.k, true))), h('span', { text: (bd.k === 'bh' ? 'White Hole' : 'Goldener Skin') + (S.skinOn[bd.k] ? ': an' : ': aus') }))
-        : own ? h('div', null, ...mastBar(bd.k), h('small.eb-skinh', { text: `${bd.k === 'bh' ? 'Goldener Skin „White Hole“ (das Gegenteil: stößt alles weg)' : 'Goldener Skin'}: sammle ${fmtN(MAST)} Erze mit dieser Bombe. Geschaffte Aufgaben bringen Extra-Punkte.` })) : null;
-      return card(bd.col, [head(svgEl(bombSvg(bd.k, isGold(bd.k))), bd.col, bd.n, sub), h('p', { text: bd.d }), stats, act, skin], (cur ? '.cur' : '') + (!own && !mineOk ? '.dim' : ''));
+        : own ? h('div', null, ...mastBar(bd.k), h('small.eb-skinh', { text: `${bd.k === 'bh' ? 'Goldener Skin „White Hole“ (das Gegenteil: stößt alles weg)' : 'Goldener Skin'}: sammle ${fmtN(MAST)} Erze mit dieser Bombe. ` })) : null;
+      return card(bd.col, [head(svgEl(bombSvg(bd.k, isGold(bd.k))), bd.col, bd.n, sub), h('p', { text: bd.d }), stats, act, skin], (cur ? '.cur' : '') + (own ? '' : '.neu'));
     });
     const upCard = (q) => {
       const maxd = q.l >= q.max;
@@ -2980,64 +2899,50 @@ precision mediump float; void main(){}`);
     });
     if (tab === 'bag') {
       const v = bagValue();
-      const items = [card('#4f8cff', [head(ic('bag'), '#4f8cff', `${bagCount()} / ${U('bag')} Erze`, 'Rucksack', true), h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(v) }), h('small', { text: 'Wert beim Händler' })),
+      const items = [card('#4f8cff', [head(ic('bag'), '#4f8cff', `${bagCount()} / ${bagCap()} Erze`, 'Rucksack', true), h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(v) }), h('small', { text: 'Wert beim Händler' })),
         h('button.eb-btn.green', { disabled: !v, on: { click: () => { sell(false); re(); } } }, h('span', { text: v ? 'Alles verkaufen' : 'Rucksack ist leer' }))])];
-      if (S.story.box) items.push(card('#8a1020', [head(ic('box'), '#8a1020', 'Unbekannte Box', 'Story-Gegenstand · verschlossen', true),
+      if (S.story.box) items.push(card('#8a1020', [head(ic('box'), '#8a1020', 'Die Box', 'Story-Gegenstand · verschlossen', true),
         h('p', { text: 'Ein Mann im schwarzen Anzug hat sie bei dir abgegeben. Sie ist fest verschlossen und lässt sich nicht öffnen. Was wohl drin ist?' })], '.eb-boxc'));
       for (const o of ORES.filter((q) => S.bag[q.k])) items.push(card(o.c, [head(sw(o.c), o.c, o.n, `${S.bag[o.k]} Stück · je ${fmtN(o.v * priceF())}`, true), h('div.eb-delta', null, h('span', { text: 'Wert' }), h('b.nx', { text: fmtN(o.v * S.bag[o.k] * priceF()) }))]));
       items.push(card('#ffc93d', [head(ic('tag'), '#ffc93d', 'Erz-Preise', mine.n, true), ...mine.ores.map(([k]) => h('div.eb-lv', null, h('span', { style: { display: 'flex', gap: '7px', alignItems: 'center' } }, sw(OREK[k].c), OREK[k].n), h('b', { text: fmtN(OREK[k].v * priceF()) })))]));
       return items;
     }
-    if (tab === 'cust') {
-      const out = S.cust.map((c) => {
-        const p = npcOf(c), [gt, gc] = cGoalText(c), pr = Math.min(c.goal, c.prog || 0);
-        const no = () => { custGone(c, 'no'); ui.custBadge(); save(); re(); };
-        const btns = c.acc
-          ? h('div.eb-row', null, h('button.eb-btn.line', { text: 'Aufgeben', on: { click: no } }))
-          : h('div.eb-row', null, h('button.eb-btn.gold', { text: 'Annehmen', on: { click: () => { c.acc = true; c.prog = 0; c.until = Date.now() + CT_TIME[c.type] * 60e3; if (c.type === 'chest') c.goal = 1; sBuy(); ui.custBadge(); save(); re(); } } }), h('button.eb-btn.line', { text: 'Ablehnen', on: { click: no } }));
-        const rew = h('div.eb-big.eb-rew', null, ...c.rew.pw.map((k) => ic(k)), h('b', { text: c.rew.pw.map((k) => PWK[k].n).join(' + ') }), h('small', { text: S.skins[S.sel] ? 'Belohnung (+1 Power-up, Skin schon da)' : `+ ${c.rew.mast} Meisterschaft für die ausgerüstete Bombe` }));
-        return card(gc, [
-          h('div.eb-ih', null, h('div.bi.eb-avb', null, svgEl(avatarSvg(c))), h('div', null, h('h4', { text: c.name }), h('small', { text: c.acc ? `Läuft · noch ${mmss(c.until - Date.now())}` : `Wartet auf Antwort · ${mmss(c.until - Date.now())}` }))),
-          h('p.eb-say', { text: `„${c.say}“` }), c.type === 'chest' ? h('small.eb-skinh', { text: 'Tipp: Der Truhenspürer (Power-up, Taste R) zeigt dir den ungefähren Bereich der nächsten Truhe.' }) : null,
-          h('div.eb-want', null, sw(gc), h('b', { text: c.acc ? `${fmtN(pr)} / ${fmtN(c.goal)}` : gt }), h('span', { text: c.acc ? gt : `Zeit: ${CT_TIME[c.type]} Minuten` })),
-          c.acc ? h('div.eb-bar', null, h('i', { style: { width: (pr / c.goal * 100).toFixed(1) + '%' } })) : null,
-          rew, btns], c.acc ? '.cur' : '.eb-newc');
-      });
-      const sty = S.story, extra = [];
-      if (sty.q.length) extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(whoOf(sty.q[0]))), h('div', null, h('h4', { text: S.story.q.some((q) => visiting(whoOf(q))) ? `${whoN(VIS.cur.who)} wartet` : `${whoN(whoOf(sty.q[0]))} ist unterwegs` }), h('small', { text: 'Gespräch' }))),
-        h('button.eb-btn.gold', { text: sty.q.some((q) => visiting(whoOf(q))) ? 'Gespräch öffnen' : 'Hereinrufen und reden', on: { click: () => storyOpen() } })], '.cur'));
-      if (sty.debtActive && !sty.debtPaid) {
-        const okp = S.money >= MRX_DEBT;
-        extra.push(card('#8a1020', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: 'Eine offene Rechnung' }), h('small', { text: `Mister X · Frist noch ${fmtLeft(sty.debtDue - Date.now())}` }))),
-          h('p.eb-say', { text: `„Sie schulden mir ${MRX_DEBT} Gold.“` }),
-          h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(MRX_DEBT) }), h('small', { text: 'Forderung' })),
-          h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? `${MRX_DEBT} Gold bezahlen` : `Es fehlen ${fmtN(MRX_DEBT - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; storyPay(); re(); } } }),
-          h('small.eb-skinh', { text: 'Wird nicht automatisch abgezogen. Du kannst jederzeit bezahlen.' })], '.eb-newc'));
-      }
-      const op = sturz.karte(); if (op) extra.push(card('#ffd25a', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv('x')), h('div', null, h('h4', { text: 'Operation Steuersturz' }), h('small', { text: op.dikt ? 'Finanzamt-Diktatur' : 'Story' }))),
-        h('p', { text: op.txt }), op.gesehen ? h('small.eb-skinh', { text: `Mister X entdeckt: ${op.gesehen}×` }) : null,
-        ], op.drin ? '.cur' : ''));
-      for (const k of ['bau', 'fin']) {   // offene Rechnungen der Ämter
-        const c = S.amt[k]; if (!c || sty.q.some((q) => q.startsWith(k + '_ask'))) continue;
-        const v = k === 'bau' ? c.fee : c.tax, okp = S.money >= v;
-        extra.push(card(k === 'bau' ? '#ffb02e' : '#6f8fc8', [h('div.eb-ih', null, h('div.bi.eb-avb', null, storyAv(k)), h('div', null, h('h4', { text: k === 'bau' ? 'Baugenehmigung' : 'Steuern' }), h('small', { text: `${whoN(k)} · noch ${amt.left(c)} Min Spielzeit` }))),
-          h('p', { text: k === 'bau' ? `Für „${MINES[c.m].n}“. Gilt für immer und bringt dort 5 % mehr beim Verkaufen.` : 'Wer pünktlich zahlt, bekommt ein Power-up als Dank.' }),
-          h('div.eb-big', null, h('i.eb-coin'), h('b', { text: fmtN(v) }), h('small', { text: 'Danach mit Zuschlag' })),
-          h('button.eb-btn' + (okp ? '.gold' : ''), { disabled: !okp, text: okp ? 'Jetzt bezahlen' : `Es fehlen ${fmtN(v - S.money)}`, on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; const nx = amt.pay(k); if (nx) { storyPend(nx); closeOv(); if (visiting(whoOf(nx))) setTimeout(storyOpen, 250); else storyHail(nx); } } } })], '.cur'));
-      }
-      out.unshift(...extra);
-      const left = S.custNext - Date.now();
-      out.push(card('#9fb0c4', [head(ic('bell'), '#9fb0c4', S.cust.length >= CMAX ? 'Genug zu tun' : 'Nächste Aufgabe', S.cust.length >= CMAX ? `Höchstens ${CMAX} Aufgaben gleichzeitig` : `in etwa ${mmss(left)}`, true), h('p', { text: 'Bastian, Joel, Bartosz und Ben kommen ab und zu mit einer Aufgabe vorbei. Gezählt wird erst ab dem Annehmen. Schaffst du sie rechtzeitig, gibt es Power-ups und Fortschritt für den goldenen Skin.' })]));
+    if (tab === 'kamp') {
+      const q = kamp.info(), n = S.kamp.ch, out = [];
+      if (q) {
+        const k = KAPITEL[n], m = MINES[n], akt = { reden: ['Gespräch öffnen', () => storyOpen()], reise: ['Hinreisen', () => { switchMine(n); closeOv(); }], mine: ['Minen ansehen', () => openShop('mines')], ziel: n === 1 || n === 5 ? ['Weitersuchen', () => closeOv()] : ['Ziel zeigen', () => kamp.hin()] }[q.art];
+        out.push(h('div.eb-kheld', { style: { '--a': m.sky[0], '--b': m.sky[1] } }, h('div.eb-kic', null, ic(k.ic)), h('div', null, h('small', { text: `Kapitel ${n + 1} von ${KAPITEL.length} · ${m.n}` }), h('h3', { text: k.n }), h('p', { text: k.d }), h('div.eb-kz', null, ic('target'), h('b', { text: q.t })), n === 6 && S.kamp.ph === 'mission' ? h('p.eb-kspr', { text: '„Erst wächst das Gras. Dann kommt das Feuer. Dann kommt das Eis. Und Gold gibt es immer zum Schluss.“' }) : null, akt ? h('button.eb-btn.gold', { text: akt[0], on: { click: akt[1] } }) : null)));
+      } else out.push(h('div.eb-kheld', { style: { '--a': '#2b6fb0', '--b': '#ffd98a' } }, h('div.eb-kic', null, ic('trophy')), h('div', null, h('small', { text: 'Operation Steuersturz' }), h('h3', { text: 'Die Stadt ist frei' }), h('p', { text: S.kamp.fl.ende === 'teilen' ? 'Du hast das Gold verteilt. Die Stadt zahlt dir dafür für immer 10 % mehr für dein Erz.' : 'Du hast das Gold behalten. Fünf Prestigepunkte waren der Finderlohn.' }))));
+      out.push(h('div.eb-kweg', null, ...KAPITEL.map((k, i) => { const fertig = S.kamp.rel > i, jetzt = i === n; return h('div.eb-kap1' + (fertig ? '.ok' : jetzt ? '.cur' : ''), null, h('span.nr', null, fertig ? ic('ok') : String(i + 1)), h('div', null, h('b', { text: fertig || jetzt ? k.n : 'Noch unbekannt' }), h('small', { text: MINES[i].n }), fertig ? h('span.rel', null, h('b', { text: k.rel[0] + ': ' }), i === 7 ? (S.kamp.fl.ende === 'teilen' ? 'Erz bringt 10 % mehr.' : '5 Prestigepunkte erhalten.') : k.rel[1]) : null)); })));
+      return out;
+    }
+    if (tab === 'pre') {
+      const P = S.prest, rq = pReq(P.lv), ok = pReady(), g = pGain(P.lv, ok ? S.run : rq), pc = Math.min(100, S.run / rq * 100), out = [];
+      out.push(h('div.eb-phero' + (ok ? '.an' : ''), null,
+        h('div.eb-pring', { style: { '--p': pc.toFixed(1) + '%' } }, h('div', null, h('small', { text: 'Prestige' }), h('b', { text: String(P.lv) }))),
+        h('div.eb-pinfo', null, h('h3', { text: ok ? 'Du bist bereit für einen Neuanfang' : `Auf dem Weg zu Prestige ${P.lv + 1}` }),
+          h('p', { text: `Verdiene ${fmtN(rq)} Münzen in diesem Durchgang.` }), h('div.eb-bar', null, h('i', { style: { width: pc.toFixed(1) + '%' } })), h('small', { text: `${fmtN(S.run)} / ${fmtN(rq)}` }),
+          h('div.eb-pzahl', null, h('div', null, h('small', { text: 'Du hast' }), h('b', null, ic('crown'), String(P.pts))), h('div', null, h('small', { text: ok ? 'Du bekommst' : 'Mindestens' }), h('b.neu', null, '+' + g))),
+          h('small', { text: 'Je mehr du über das Ziel hinaus verdienst, desto mehr Punkte gibt es.' }),
+          h('button.eb-btn.gold', { disabled: !ok, text: ok ? `Prestige ${P.lv + 1} starten …` : 'Noch nicht bereit', on: { click: () => prestigeFrage() } }))));
+      out.push(h('div.eb-pvor', null, h('div', null, h('h4', { text: 'Beginnt neu' }), h('ul', null, ...WEG.map((t) => h('li', { text: t })))), h('div.gut', null, h('h4', { text: 'Bleibt für immer' }), h('ul', null, ...BLEIBT.map((t) => h('li', { text: t }))))));
+      const pBtn = (c, fn) => h('button.eb-btn' + (P.pts >= c ? '.gold' : '.need'), { disabled: P.pts < c, on: { click: (e) => { if (P.pts < c || e.currentTarget.disabled) return; e.currentTarget.disabled = true; P.pts -= c; fn(); sBuy(); ui.bag(); ui.hot(); save(); re(); } } }, ic('crown'), h('span', { text: String(c) }));
+      out.push(h('div.eb-sec', { text: 'Dauerhafte Upgrades' }));
+      for (const u of PUPS) { const l = P.up[u.k] || 0, mx = l >= u.max; out.push(card(u.c, [head(ic(u.ic), u.c, u.n, `Stufe ${l} von ${u.max}`, true), h('p', { text: u.d }), h('div.eb-delta', null, h('b', { text: u.fmt(u.val(l)) }), mx ? null : h('i', { text: '→' }), mx ? null : h('b.nx', { text: u.fmt(u.val(l + 1)) })), lvBar(l, u.max), mx ? h('button.eb-btn', { disabled: true, text: 'Maximal' }) : pBtn(u.cost(l), () => { P.up[u.k] = l + 1; if (u.k === 'lager') R.ammo[S.sel] = magOf(S.sel); })])); }
+      out.push(h('div.eb-sec', { text: 'Bomben-Looks · nur Aussehen' }));
+      for (const [k, L] of Object.entries(LOOKS_P)) { const hat = P.looks[k], an = P.look === k, hx = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
+        out.push(card(hx(L.c[1]), [h('div.eb-lprobe', null, ...L.c.slice(0, 3).map((c) => h('i', { style: { background: hx(c) } }))), head(ic('blast'), hx(L.c[1]), L.n, hat ? 'Freigeschaltet' : L.ms ? `Meilenstein „${L.ms}“` : 'Eigene Farben, Flugspur und Funken', true), h('p', { text: L.d }),
+          hat ? h('button.eb-btn' + (an ? '.green' : '.line'), { text: an ? 'Angelegt' : 'Anlegen', on: { click: () => { P.look = an ? '' : k; save(); re(); } } }) : L.ms ? h('button.eb-btn', { disabled: true }, ic('lock')) : pBtn(L.cost, () => { P.looks[k] = 1; P.look = k; })])); }
       return out;
     }
     if (tab === 'mines') {
       const out = MINES.map((m, i) => {
-        const own = S.unl.includes(i), cur = S.mine === i, nb = BOMBS.filter((b) => b.mine === i && b.unlock);
+        const own = S.unl.includes(i), cur = S.mine === i, kp = KAPITEL[i];
         return h('div.eb-item.eb-mine' + (cur ? '.cur' : '') + (!own ? '.lockd' : ''), { style: { '--c': m.sky[1] } },
           h('div.eb-ban', { style: { backgroundImage: `url(${mineURL(i, m.sky, hexOf(BL[m.surf].top || BL[m.surf].c), hexOf(BL[m.sub].c), hexOf(BL[m.stone].c), m.ores.map(([q]) => OREK[q].c))})` } }, h('span', { text: `Mine ${i + 1}` }), h('b', { text: m.n }), !own ? h('i.lk', null, ic('lock')) : S.mines[i] && S.mines[i].done ? h('i.eb-100', { text: '100 %' }) : null),
           h('p', { text: m.d }),
           h('div.eb-ores', null, ...m.ores.map(([k]) => h('span.eb-chip', null, sw(OREK[k].c), OREK[k].n))),
-          h('div.eb-lv', null, h('span', { text: `Gestein ×${String(m.hp).replace('.', ',')}` }), nb.length ? h('span', { text: `+${nb.length} ${nb.length === 1 ? 'neue Bombe' : 'neue Bomben'}` }) : null),
+          h('div.eb-lv', null, h('span', { text: `Gestein ×${String(m.hp).replace('.', ',')}` }), S.kamp.ch <= i ? h('span', { text: `Story: ${kp.n}` }) : null),
           cur ? h('button.eb-btn.line', { disabled: true }, ic('ok'), h('span', { text: 'Du bist hier' }))
             : own ? h('button.eb-btn.green', { text: 'Hinreisen', on: { click: () => { switchMine(i); closeOv(); } } })
               : buyBtn(m.cost, S.money >= m.cost, () => { S.unl.push(i); setTimeout(() => { switchMine(i); closeOv(); }, 0); }, 'Freischalten'));
@@ -3049,23 +2954,34 @@ precision mediump float; void main(){}`);
       return out;
     }
     if (tab === 'ach') {
-      const done = ACH.filter((a) => S.ach[a[0]]).length;
-      const out = [h('div.eb-sec', { text: `Goldene Skins · ${Object.keys(S.skins).length} / ${BOMBS.length}` }),
-        h('div.eb-skins', null, ...BOMBS.map((b) => h('div.eb-skin' + (S.skins[b.k] ? '.got' : ''), { title: b.n }, svgEl(bombSvg(b.k, !!S.skins[b.k])), S.skins[b.k] ? null : h('i', null, ic('lock'))))),
-        h('div.eb-sec', { text: `Erfolge · ${done} / ${ACH.length}` })];
-      // Geheime Erfolge: nur geschaffte werden gezeigt, der Rest bleibt eine Überraschung
-      for (const [id, n, d, , rew] of ACH.filter((a) => S.ach[a[0]]).sort((a, b) => S.ach[b[0]] - S.ach[a[0]])) {
-        out.push(card('#ffd23a', [head(ic('trophy'), '#ffd23a', n, d, true), h('div.eb-achr', null, h('i.eb-coin.s'), h('b', { text: '+' + fmtN(rew) }))], '.cur.eb-achc'));
+      const lohn = (w) => [w.m ? `${fmtN(w.m)} Münzen` : '', w.p ? `${w.p} ${w.p === 1 ? 'Prestigepunkt' : 'Prestigepunkte'}` : '', w.pw ? `${w.pw} ${w.pw === 1 ? 'Power-up' : 'Power-ups'}` : '', w.look ? `Look „${LOOKS_P[w.look].n}“` : '', w.t ? `Titel „${w.t}“` : ''].filter(Boolean).join(' · ');
+      const out = [], titel = ZIELE.filter((z) => z[5].t && S.ziel[z[1]]).map((z) => z[5].t);
+      if (S.test) out.push(h('div.eb-sec', { text: 'Testmodus: Meilensteine geben gerade keine Belohnung' }));
+      if (titel.length) out.push(h('div.eb-mtit', null, h('b', { text: 'Dein Titel' }), h('div', null, ...['', ...titel].map((t) => h('button' + (S.titel === t ? '.on' : ''), { text: t || 'Keiner', on: { click: () => { S.titel = t; ui.titel(); save(); re(); } } })))));
+      for (const [g, n, i, c] of MGRP) {
+        const L = ZIELE.filter((z) => z[0] === g); out.push(h('div.eb-sec', { text: `${n} · ${L.filter((z) => S.ziel[z[1]]).length} / ${L.length}` }));
+        for (const z of L) { const done = !!S.ziel[z[1]], [a, b] = zielStand(z), w = Math.min(1, a / b); out.push(h('div.eb-mil' + (done ? '.ok' : ''), { style: { '--c': c } }, h('div.eb-mili', null, ic(done ? 'ok' : i)), h('div.eb-milb', null, h('b', { text: z[2] }), h('p', { text: z[3] }), h('div.eb-bar', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.floor(done ? 100 : w * 100) }, h('i', { style: { width: (done ? 100 : w * 100).toFixed(1) + '%' } })), h('div.eb-milz', null, h('span', { text: done ? 'Geschafft' : `${Math.min(a, b) >= 1e7 ? fmtN(Math.min(a, b)) : Math.floor(Math.min(a, b)).toLocaleString('de-DE')} / ${b.toLocaleString('de-DE')}` }), h('span', { text: lohn(z[5]) }))))); }
       }
-      const hid = ACH.length - done;
-      if (hid) out.push(card('#5a6478', [head(ic('lock'), '#5a6478', `${hid} geheime Erfolge`, 'Noch nicht entdeckt', true), h('p', { text: 'Was du dafür tun musst, verrät dir keiner. Spiel einfach weiter – sie zeigen sich, sobald du sie schaffst.' })]));
+      out.push(h('div.eb-sec', { text: `Goldene Skins · ${Object.keys(S.skins).length} / ${BOMBS.length}` }), h('div.eb-skins', null, ...BOMBS.map((b) => h('div.eb-skin' + (S.skins[b.k] ? '.got' : ''), { title: b.n }, svgEl(bombSvg(b.k, !!S.skins[b.k])), S.skins[b.k] ? null : h('i', null, ic('lock'))))));
       return out;
     }
     const st = S.st;
-    return [['trophy', '#ffd23a', 'Erfolge', `${ACH.filter((a) => S.ach[a[0]]).length} / ${ACH.length}`], ['gem', '#86f3ff', 'Minen zu 100 %', fmtN(st.mDone || 0)], ['coin', '#ffc93d', 'Insgesamt verdient', fmtN(S.earned)], ['blast', '#ff5a3c', 'Bomben geworfen', fmtN(st.bombs)], ['stack', '#9fb0c4', 'Blöcke gesprengt', fmtN(st.blocks)], ['gem', '#2ee68a', 'Erze gesammelt', fmtN(st.ores)], ['chain', '#a66bff', 'Bomben im Arsenal', `${BOMBS.filter((b) => S.bombs[b.k]).length} / ${BOMBS.length}`], ['pick', '#4fb3ff', 'Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]]
+    return [['crown', '#ff8fc0', 'Prestige-Level', String(S.prest.lv)], ['trophy', '#ffd23a', 'Meilensteine', `${ZIELE.filter((z) => S.ziel[z[1]]).length} / ${ZIELE.length}`], ['gem', '#86f3ff', 'Minen zu 100 %', fmtN(st.mDone || 0)], ['coin', '#ffc93d', 'Insgesamt verdient', fmtN(S.earned)], ['blast', '#ff5a3c', 'Bomben geworfen', fmtN(st.bombs)], ['stack', '#9fb0c4', 'Blöcke gesprengt', fmtN(st.blocks)], ['gem', '#2ee68a', 'Erze gesammelt', fmtN(st.ores)], ['chain', '#a66bff', 'Bomben im Arsenal', `${BOMBS.filter((b) => S.bombs[b.k]).length} / ${BOMBS.length}`], ['pick', '#4fb3ff', 'Minen freigeschaltet', `${S.unl.length} / ${MINES.length}`]]
       .map(([i, c, a, b]) => card(c, [head(ic(i), c, b, a, true)], '.eb-stat'))
-      .concat([card('#ff4d5e', [head(ic('reload'), '#ff4d5e', 'Spielstand zurücksetzen', 'Neu anfangen', true), h('p', { text: 'Löscht Münzen, Bomben, Upgrades, Minen, Erfolge und Skins dieses Profils. Dein Rekord bleibt.' }),
+      .concat([card('#ff4d5e', [head(ic('reload'), '#ff4d5e', 'Spielstand zurücksetzen', 'Neu anfangen', true), h('p', { text: 'Löscht wirklich alles in diesem Profil: auch Prestige, Story, Meilensteine und Skins. Dein Rekord bleibt.' }),
         h('button.eb-btn.danger', { text: 'Zurücksetzen …', on: { click: confirmWipe } })], '.eb-wipe')]);
+  }
+  function prestigeFrage() {
+    const lv = S.prest.lv + 1, g = pGain(S.prest.lv, S.run), box2 = h('div.eb-conf', null, h('div.eb-panel.eb-confp.eb-pfrage', null,
+      h('div.eb-kic', null, ic('crown')), h('h3', { text: `Prestige ${lv} starten?` }), h('p', { text: `Du bekommst ${g} Prestigepunkte und fängst in „${MINES[0].n}“ neu an.` }),
+      h('div.eb-pvor', null, h('div', null, h('h4', { text: 'Beginnt neu' }), h('ul', null, ...WEG.map((t) => h('li', { text: t })))), h('div.gut', null, h('h4', { text: 'Bleibt für immer' }), h('ul', null, ...BLEIBT.map((t) => h('li', { text: t }))))),
+      h('div.eb-row', null, h('button.eb-btn.line', { text: 'Noch nicht', on: { click: () => box2.remove() } }), h('button.eb-btn.gold', { text: 'Neu anfangen', on: { click: (e) => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; box2.remove(); prestigeStart(lv, g); } } }))));
+    root.append(box2);
+  }
+  function prestigeStart(lv, g) {   // großer Moment: weiß aufblenden, neue Welt darunter bauen, Zahl zeigen
+    closeOv(); const el = h('div.eb-prit', null, h('div.eb-kic', null, ic('crown')), h('small', { text: 'Prestige' }), h('b', { text: String(lv) }), h('p', { text: `+${g} Prestigepunkte` })); root.append(el);
+    [262, 330, 392, 523, 659, 784].forEach((f, i) => sTone(f, 0.7, 'triangle', 0.09, i * 0.14)); sTone(65, 2, 'sine', 0.18, 0, 130); setTimeout(() => el.classList.add('on'), 30);
+    setTimeout(() => { if (alive) prestigeDo(); }, 950); setTimeout(() => el.classList.add('out'), 3300); setTimeout(() => { el.remove(); if (alive) openShop('pre'); }, 4100);
   }
   function confirmReset(re) {
     const rc = resetCost();
@@ -3077,7 +2993,7 @@ precision mediump float; void main(){}`);
         h('button.eb-btn.gold', { text: 'Ja, neu befüllen', on: { click: (e) => {
           const b = e.currentTarget; if (b.disabled) return; b.disabled = true;   // Schutz gegen Doppel-Abbuchung
           const cost = resetCost(); if (S.money < cost) { sDeny(); box2.remove(); return; }
-          S.money -= cost; if (S.mine === 0) S.freeReset = true; ui.money();
+          S.money -= cost; S.st.spent = (S.st.spent || 0) + cost; if (S.mine === 0) S.freeReset = true; ui.money();
           box2.remove(); refill(); closeOv();
         } } }))));
     root.append(box2);
@@ -3094,13 +3010,13 @@ precision mediump float; void main(){}`);
   function wipe() {
     const mute = S.mute, updSeen = S.updSeen;
     for (const k of Object.keys(S)) delete S[k];
-    Object.assign(S, DEF(), { mute, updSeen, help: true, ach: {}, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, cust: [], story: STORY0(), sturz: STURZ0(), amt: AMT0(), mast: {}, uv: 3, drillE: 0, bau: { st: 0, k: 0, t: 0 }, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
-    S.st.ok = {}; S.st.upg = 0;
-    mechClear();
-    Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], achQ: [], radar: 0, rush: 0, cd: {}, goldNext: null, armed: null, ammo: {}, relT: 0, drillRush: 0 });
+    Object.assign(S, DEF(), { mute, updSeen, help: true, skins: {}, skinOn: {}, autoOn: true, pwcd: {}, mines: {}, story: { q: [], box: false }, sturz: STURZ0(), kamp: KAMP0(), winter: { m: S.winter ? S.winter.m : 0, silv: S.winter ? S.winter.silv : 0 }, prest: PREST0(), ziel: {}, titel: '', mast: {}, uv: 4, drillE: 0, bau: { st: 0, k: 0, t: 0 }, bup: { std: { dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 } } });
+    S.st.ok = {}; S.st.used = {}; S.st.upg = 0;
+    mechClear(false); kamp.raus();
+    Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], radar: 0, rush: 0, goldNext: null, armed: null, ammo: {}, relT: 0, drillRush: 0 });
     lookEnd(); life.clear(); CITY.walk = []; VIS.cur = null; VIS.q = [];   // 5.1: auch Besucher und Zuschauen gehören zum alten Stand
     closeOv(); loadMine(true); save();
-    ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
+    ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.story(); ui.auto();
     toast('Spielstand zurückgesetzt – viel Spaß beim Neustart!', 'reload');
   }
   function switchMine(i) { mechClear(); R.lookC = null; lookEnd(); saveMineState(); save(); S.mine = i; R.bombs = []; R.parts = []; R.burns = []; R.xq = []; R.sched = []; R.radar = 0; loadMine(false); toast(`Willkommen in ${mine.n}!`, 'gem'); ui.prog(); ui.bag(); ui.hot(); save(); }
@@ -3114,6 +3030,7 @@ precision mediump float; void main(){}`);
         item(S.mute ? 'mute' : 'snd', S.mute ? 'Ton an' : 'Ton aus', () => { S.mute = !S.mute; if (master) master.gain.value = S.mute ? 0 : 0.55; save(); }),
         document.fullscreenEnabled ? item('plus', document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild', () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); }) : null,
         item('news', 'Neuigkeiten: ' + UPDATES[0].title, () => showUpdate()),
+        item('box', 'Story', () => openShop('kamp')), item('crown', 'Prestige', () => openShop('pre')), item('trophy', 'Meilensteine', () => openShop('ach')),
         item('gem', 'Joel-Modus', joel),
         item('help', 'Hilfe & Einstellungen', () => showHelp()));
       root.append(m);
@@ -3123,7 +3040,7 @@ precision mediump float; void main(){}`);
   // ---------- Update-Ankündigungen (wiederverwendbar: neuer Eintrag in UPDATES genügt) ----------
   function updCard(it, hero) {
     const bd = it.bomb ? BOMBK[it.bomb] : null, n = it.n || (bd && bd.n), d = it.d || (bd && bd.d);
-    const where = bd && !it.n ? `Ab Mine „${MINES[bd.mine].n}“ · ${fmtN(bd.unlock)} Münzen` : '';
+    const where = bd && !it.n ? `${fmtN(bd.unlock)} Münzen` : '';
     const icon = bd ? svgEl(bombSvg(bd.k)) : ic(it.ic || 'news');
     if (hero) return h('div.eb-uphero', null, it.bomb === 'bh' ? h('div.eb-upviz') : h('div.eb-upb', null, icon), h('div', null, h('span.eb-chipx', { text: it.tag || 'Neu' }), h('h3', { text: n }), h('p', { text: d }), where ? h('small.m', { text: where }) : null));
     return h('div.eb-upit', { style: { '--c': bd ? bd.col : '#9fb0c4' } }, icon, h('h4', { text: n }), h('p', { text: d }), where ? h('small', { text: where }) : null);
@@ -3156,8 +3073,10 @@ precision mediump float; void main(){}`);
       body.append(h('div.eb-help', null,
         row(ic('gem'), 'Unter der Erde liegen ', h('b', { text: 'Erze' }), '. Sprenge sie frei – sie landen von allein in deinem Rucksack.'),
         row(bi, h('b', { text: 'Tippen' }), ' auf den Boden: Bombe fällt genau dort runter. Der Ring zeigt den Krater. ', h('b', { text: 'Ziehen' }), ' dreht, ', h('b', { text: 'zwei Finger' }), ' zoomen und verschieben.'),
-        row(ic('lock'), 'Du hast immer ', h('b', { text: 'eine Bombe' }), ' ausgerüstet. Neue Bomben schaltest du im Shop frei, mit „Wechseln“ rüstest du eine andere aus. Jede Bombe hat eigene Upgrades und lädt ihre Ladungen von selbst nach.'),
-        row(ic('bag'), h('b', { text: 'Verkaufen' }), ' bringt Münzen. Aufgaben der Stammkunden bringen Power-ups und Fortschritt zum goldenen Skin.'),
+        row(ic('lock'), 'Du hast immer ', h('b', { text: 'eine Bombe' }), ' ausgerüstet. Neue Bomben kaufst du im Shop, mit „Wechseln“ rüstest du eine andere aus. Jede Bombe hat eigene Upgrades und lädt ihre Ladungen von selbst nach.'),
+        row(ic('bag'), h('b', { text: 'Verkaufen' }), ' bringt Münzen für Bomben, Upgrades und neue Minen.'),
+        row(ic('box'), h('b', { text: 'Story' }), ': acht Kapitel, eins in jeder Mine. Die Anzeige oben links sagt dir immer, was als Nächstes kommt.'),
+        row(ic('crown'), h('b', { text: 'Prestige' }), ': Hast du genug verdient, fängst du mit dauerhaften Vorteilen neu an. Story, Skins und Meilensteine bleiben.'),
         row(ic('layers'), h('b', { text: 'Ebenen' }), ' links: mit ▲/▼ schneidest du die Insel auf und siehst tiefere Schichten. Bomben fallen dann direkt auf diese Ebene. + und − zoomen.'),
         row(ic('find'), 'Tippe in der Stadt auf einen Laden, um durch die Scheibe zu schauen, oder auf einen Menschen, um ihm zu folgen. Zieh die Kamera ganz flach, um den Himmel zu sehen.'),
         row(ic('rush'), 'Power-ups rechts unten: Bombenhagel antippen, dann aufs Ziel tippen. Radar und Erzrausch wirken sofort.'),
@@ -3167,15 +3086,32 @@ precision mediump float; void main(){}`);
         h('div.eb-hset', null, h('b', { text: 'Tag und Nacht' }), h('div.eb-seg2', null, ...[[true, 'Wechselt'], [false, 'Immer Tag']].map(([v, t]) => h('button' + (TAG === v ? '.on' : ''), { text: t, on: { click: (e) => { TAG = v; store.set('gErzTag', v ? 'an' : 'aus'); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } }))), h('small', { text: (FPS.v ? `Bildrate zuletzt: ${Math.round(FPS.v)} Bilder pro Sekunde` + (FPS.k < 1 ? ' · ' + `Auflösung ${Math.round(FPS.k * 100)} %` : '') : 'Bildrate wird noch gemessen.') })),
         h('div.eb-hset', null, h('b', { text: 'Sprechblasen in der Stadt' }), h('div.eb-seg2', null, ...[[true, 'An'], [false, 'Aus']].map(([v, t]) => h('button' + (TALK === v ? '.on' : ''), { text: t, on: { click: (e) => { TALK = v; store.set('gErzTalk', v ? 'an' : 'aus'); if (!v) life.clear(); for (const q of e.currentTarget.parentNode.children) q.classList.toggle('on', q === e.currentTarget); } } })))),
         h('div.eb-hset', null, h('b', { text: 'Worauf spielst du?' }), h('div.eb-seg2', null, ...[['handy', 'Handy'], ['ipad', 'iPad'], ['pc', 'PC']].map(([k, t]) => h('button' + ((GER || (MOBILE ? 'handy' : TAB ? 'ipad' : 'pc')) === k ? '.on' : ''), { text: t, on: { click: () => { setGeraet(k); store.set('gErzLeist', 1); store.set('gErzStufe', 0); save(); toast('Wird beim nächsten Start von Erzbomber übernommen.', 'help'); closeOv(); } } })))),
+        h('button.eb-vers', { type: 'button', text: `Erzbomber ${UPDATES[0].ver}`, on: { click: () => dev.tap() } }),
         h('button.eb-btn.gold', { text: first ? "Los geht's!" : 'Weiter', style: { alignSelf: 'center', marginTop: '6px', padding: '0 34px', height: '50px', fontSize: '17px' }, on: { click: () => { S.help = true; save(); closeOv(); au(); } } })));
     });
   }
 
+  // ---------- Cheat-Menü (js/erzdev.js) ----------
+  const ECHT = SKEY + '_echt';
+  function testmodus() { if (S.test) return; save(); store.set(ECHT, JSON.parse(JSON.stringify(S))); S.test = true; }   // echten Stand sichern, erst dann schummeln
+  const alleUI = () => { for (const f of ['money', 'bag', 'pw', 'hot', 'prog', 'shopDot', 'story', 'auto', 'titel']) ui[f](); };
+  function ladeStand(q) { closeOv(); mechClear(false); kamp.raus(); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, JSON.parse(JSON.stringify(q))); Object.assign(R, { bombs: [], parts: [], burns: [], xq: [], sched: [], radar: 0, rush: 0, goldNext: null, armed: null, ammo: {}, relT: 0, drillRush: 0 }); lookEnd(); life.clear(); CITY.walk = []; VIS.cur = null; VIS.q = []; loadMine(false); alleUI(); }
+  const mitte = () => { const x = Math.round(Math.max(2, Math.min(W - 3, CT.t[0]))), z = Math.round(Math.max(2, Math.min(D - 3, CT.t[2]))); return { x, z, y: topVis(x, z) }; };
+  const cityNeu = () => { if (CITY.ok) cityBuild(); };
+  const dev = createDev({ root, S, kapitel: KAPITEL.map((k) => k.n), bomben: BOMBS, ziele: ZIELE, testmodus: () => { if (!S.test) { testmodus(); setTimeout(() => dev.neu(), 0); } }, zu: () => closeOv(), nachher: () => { alleUI(); save(); },
+    geld: (v) => { S.money = Math.max(0, Math.min(1e12, Math.round(v))); }, alleBomben: () => { for (const b of BOMBS) { S.bombs[b.k] = 1; S.bup[b.k] = Object.assign({ dmg: 0, rad: 0, rel: 0, mag: 0, sp: 0 }, S.bup[b.k]); } },
+    alleUpgrades: () => { const k0 = S.sel; for (const b of BOMBS) if (S.bombs[b.k]) { S.sel = b.k; for (const q of upgradeItems()) if (q.grp === 'b') S.bup[b.k][q.id] = Math.min(10, q.max); } S.sel = k0; for (const u of UPS) if (!u.bomb) S.up[u.k] = u.max; headOf(); R.ammo = {}; }, alleMinen: () => { S.unl = MINES.map((_, i) => i); }, powerups: () => { for (const q of PWS) S.pw[q.k] = 20; S.pwcd = {}; },
+    punkte: (n) => { S.prest.pts += n; S.prest.all += n; }, level: (n) => { S.prest.lv = n; }, prestigeWeg: () => { S.prest = PREST0(); }, rausch: () => { S.drillE = 1; }, neueMine: () => refill(),
+    story: (n) => { S.story.q = []; S.story.box = n > 0; if (VIS.cur) { CITY.walk = CITY.walk.filter((w) => !['x', 'joel', 'bau', 'fin'].includes(w.who)); VIS.cur = null; } VIS.q = []; S.kamp = Object.assign(KAMP0(), { ch: n, rel: n, t: 0 }); if (S.st.bombs < 8) S.st.bombs = 8; for (let i = 0; i <= n; i++) if (!S.unl.includes(i)) S.unl.push(i); S.sturz.dikt = n > 3 ? 2 : n > 1 ? 1 : 0; S.sturz.st = n > 3 ? 'widerstand' : n ? 'aktiv' : 'warten'; if (S.mine !== n) switchMine(n); else { kamp.raus(); cityNeu(); } }, missionFertig: () => kamp.schummeln(),
+    zielFast: (id, ganz) => { S.probe = S.probe || {}; S.probe[id] = ganz ? 1 : 0.9; const z = ZIELE.find((q) => q[1] === id); toast(ganz ? `Probe: „${z[2]}“ wäre jetzt geschafft` : `Probe: „${z[2]}“ steht auf 90 %`, 'trophy'); openShop('ach'); },
+    abwurf: (k) => { const q = mitte(); spawnBomb(k, q.x, q.z); }, alleTesten: () => { const q = mitte(); BOMBS.forEach((b, i) => { const a = i / 9 * 6.283; spawnBomb(b.k, Math.max(2, Math.min(W - 3, Math.round(q.x + Math.cos(a) * 14))), Math.max(2, Math.min(D - 3, Math.round(q.z + Math.sin(a) * 14))), 0.1 + i * 1.6); }); }, knall: () => { const q = mitte(); explode(q.x + 0.5, q.y, q.z + 0.5, 5, 60); },
+    schnee: () => winter.schalteSchnee(), schneeMenge: (v) => winter.setze(v), weihnachten: () => winter.schalteWeihnacht(), silvester: (warten) => winter.silvester(warten), uhr: (h0) => { const p0 = ((h0 - 6) / 24 + 1) % 1, jetzt = clockP(S.st.play || 0); S.st.play = (S.st.play || 0) + ((p0 - jetzt + 1) % 1) * 600; },
+    zurueck: () => { const q = store.get(ECHT, null); if (!q) { toast('Kein gesicherter Spielstand gefunden.', 'help'); return; } ladeStand(q); S.test = false; delete S.test; delete S.probe; store.set(ECHT, null); winter.zurueck(); save(); dev.neu(); dev.zeichen(); toast('Echter Spielstand geladen.', 'ok'); } });
   // ---------- Speichern ----------
   function save() {
     saveMineState();
     store.set(SKEY, S);
-    if (S.earned > store.get('gErzBest', 0)) store.set('gErzBest', Math.floor(S.earned));
+    if (!S.test && S.earned > store.get('gErzBest', 0)) store.set('gErzBest', Math.floor(S.earned));
   }
 
   // ---------- Eingabe ----------
@@ -3251,7 +3187,8 @@ precision mediump float; void main(){}`);
     CT.t[2] = Math.max(4, Math.min(D - 4, CT.t[2] - (-s * dx - c * dy * 1.2) * k));
   }
   const onKey = (e) => {
-    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (DEV && e.ctrlKey && e.shiftKey && (e.key || '').toUpperCase() === 'D') { e.preventDefault(); dev.toggle(); return; }
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = (e.key || '').toUpperCase(), pk = PWS.find((p) => p.key === k);
     if (pk) usePw(pk.k);
     else if (k === 'F') drillRushStart();
@@ -3270,7 +3207,7 @@ precision mediump float; void main(){}`);
   let raf = 0, last = performance.now(), alive = true;
   const sky3 = (m) => [m.sky.map((q) => rgb(q).map((v) => v / 255)), rgb(m.fog).map((v) => v / 255)];
   const dayNow = () => { const d = dayNow0(), n = S.sturz && S.sturz.dikt > 1 && !ISLE ? d.night : 0; if (n > 0.01) { const g = [0.8, 0.9, 0.76], f = (c, k) => c.map((v, i) => v * (1 - n * k * (1 - g[i] * 0.85))); d.S = f(d.S, 0.85); d.L = f(d.L, 0.8); d.fog = f(d.fog, 1); d.top = f(d.top, 1); d.bot = f(d.bot, 1); } return d; };   // Diktatur: Nächte düsterer und grünlich
-  const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || !TAG);   // R.tod: feste Uhrzeit nur für Tests
+  const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || (!TAG && !winter.aktiv));   // R.tod: feste Uhrzeit nur für Tests
   const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
   let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos(PRO.sonne * Math.PI / 180);
   const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), PFl = prog(gl, vsFlat, fsFlat(GLSL_SH)), VAO0 = gl.createVertexArray();
@@ -3334,9 +3271,14 @@ precision mediump float; void main(){}`);
     R.shake *= Math.pow(0.002, dt);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toastEl.classList.remove('on'); }
     S.st.play = (S.st.play || 0) + dt;
-    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); custTick(); storyTick(); amt.tick(); sturz.tick(); visCheck(); mineCheck(); masteryCheck(); achCheck(); }
+    ui.badges(); R.dotT = (R.dotT || 0) + dt; if (R.dotT > 1) { R.dotT = 0; ui.shopDot(); kamp.tick(); visCheck(); mineCheck(); masteryCheck(); zielCheck(); ui.story(); }
+    kamp.sim(dt); foerdern(dt);
     R.saveT += dt; if (R.saveT > 12) { R.saveT = 0; save(); }
     if (R.oreLeft / R.oreTotal < 0.06 && !R.emptyWarn) { R.emptyWarn = true; toast('Diese Mine ist fast leer – im Shop unter „Minen“ neu befüllen.', 'gem'); }
+  }
+  function foerdern(dt) {   // Prestige „Förderroboter“: holt ab und zu Erz, solange Platz ist
+    const n = PV('foerd'); if (!n || (R.foerT = (R.foerT || 0) + dt) < 8) return; R.foerT = 0; let frei = bagCap() - bagCount();
+    for (let i = 0; i < n && frei > 0; i++, frei--) { const o = mine.ores[Math.random() < 0.7 ? 0 : 1][0]; S.bag[o] = (S.bag[o] || 0) + 1; } R.uiDirty = true;
   }
   function render() {
     camStep(R.dt || 0.016); camUpdate();
@@ -3350,7 +3292,7 @@ precision mediump float; void main(){}`);
     gl.useProgram(PC.p);
     gl.uniformMatrix4fv(PC.u.uVP, false, cam.vp); gl.uniform3fv(PC.u.uFog, fc); gl.uniform2fv(PC.u.uFogR, fogR); gl.uniform3fv(PC.u.uEye, cam.eye);
     gl.uniform3fv(PC.u.uTint, mine.tint); gl.uniform1f(PC.u.uTime, R.time); gl.uniform1f(PC.u.uDet, DETAIL ? 1 : 0.38); gl.uniform1f(PC.u.uOld, ISLE ? 1 : 0); gl.uniform1f(PC.u.uFein, ISLE ? 1 : 0);   // Joels feine Blöcke nur im Ruhig-Modus
-    shadowUniforms(PC);
+    shadowUniforms(PC); winter.uniforms(PC.u);
     if (DS.night > 0.01 && NIGHTB[S.mine]) { const [b, g] = NIGHTB[S.mine], q = 1 + b * DS.night, k = g * DS.night, f = (c) => { const l = (c[0] + c[1] + c[2]) / 3; return c.map((v) => (v + (l - v) * k) * q); }; gl.uniform3fv(PC.u.uSC, f(DS.S)); gl.uniform3fv(PC.u.uLC, f(DS.L)); }   // dunkles Gestein bleibt nachts erkennbar, blaues wird nicht knallblau
     const fl = new Float32Array(16), fi = new Float32Array(4);
     R.fl.forEach((f, i) => { fl[i * 4] = f.x; fl[i * 4 + 1] = f.y; fl[i * 4 + 2] = f.z; fl[i * 4 + 3] = f.r; fi[i] = f.i; });
@@ -3360,7 +3302,7 @@ precision mediump float; void main(){}`);
     icount = 0; cityDraw(fc, fogR);   // Staub und Sternchen der Stadt landen in derselben Würfel-Liste
     // Instanzen
     for (const b of R.bombs) drawBomb(b);
-    mechDraw();
+    mechDraw(); kamp.draw(box, R.time);
     if (CITY.ok && CITY.st) for (const c of [...CITY.cars, ...CITY.jagd]) {   // Bremslichter und Blaulicht
       if (c.hid || c.leer) continue;
       const s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, y, z, w, r, g, b) => box(c.x + x * k + z * s, CITY.G + y, c.z - x * s + z * k, w, w * 0.8, w, r, g, b, 1);
@@ -3425,7 +3367,7 @@ precision mediump float; void main(){}`);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, icount);
     }
     meshQDraw(fc, fogR);
-    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR);
+    tafelDraw(fc, fogR); ledDraw(fc, fogR); skyDraw(); glasDraw(); glowDraw(fogR); winter.flocken(cam);
     R.xrN = xr.length;
     if (xr.length) {
       icount = 0; for (const q of xr) box(q[0], q[1], q[2], q[3], q[3], q[3], q[4], q[5], q[6], 1, q[7]);
@@ -3455,22 +3397,25 @@ precision mediump float; void main(){}`);
   // Gameplay bleibt unverändert: Würfe treffen nur das Grundstück, nichts in der Stadt ist abbaubar.
   const VS_M = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC;
-uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl; uniform float uSt;
+uniform mat4 uVP; uniform mat4 uM; uniform vec3 uSun; uniform vec3 uT[4]; uniform float uG; uniform float uGl; uniform float uSt; uniform float uSn;
 out vec3 vC; out vec3 vW; out float vE; out vec3 vN; out vec3 vP;${GLSL_WIN}
 void main(){ vec4 w=uM*vec4(aP/64.,1.); vP=aP/64.-aN*.03; vec3 n=normalize(mat3(uM)*aN); vN=n; float a=aC.a*255.; vec3 b=aC.rgb; vE=0.;
- if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; } else if(abs(a-251.)<.5) vE=uLamp; else if(a<250.){ float id=floor(a-9.5); vE=winOn(id); if(vE>0.) b=mix(b,winCol(id,b.g)/1.15,vE); }
+ if(abs(a-254.)<.5) vE=1.; else if(a<4.5){ int k=int(a+.5)-1; b*=uT[k]; if(k==1) vE=uGl; } else if(abs(a-253.)<.5) w.y+=uSn>.03?uSn*.24:-.06; else if(abs(a-252.)<.5) w.xyz+=n*(uSn>.22?.02:-.08); else if(abs(a-251.)<.5) vE=uLamp; else if(a<250.){ float id=floor(a-9.5); vE=winOn(id); if(vE>0.) b=mix(b,winCol(id,b.g)/1.15,vE); }
  float ao=mix(clamp(.62+.38*(w.y-uG)/2.2,.62,1.),1.,clamp(n.y,0.,1.)); float l=.74+.34*mix(.45,max(dot(n,uSun),0.),uSt)+.06*max(n.y,0.)-.08*max(-n.y,0.);
  vC=mix(b*l*ao,b*1.15,vE); vW=w.xyz; gl_Position=uVP*w; }`;
   const FS_M = `#version 300 es
 precision highp float; in vec3 vC; in vec3 vW; in float vE; in vec3 vN; in vec3 vP; uniform float uPx; uniform float uDet;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 ${GLSL_SH}
+${GLSL_WINTER}
 uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform float uGla; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
- vec3 c=mix(vC,vC*uTint,.35);
+ vec3 c=mix(vC,vC*uTint,.35); vec3 n0=normalize(vN); float sn=uX<-.5||uGla>0.?0.:schnee(vW,n0,uLr)*(1.-vE); if(sn>0.) c=mix(c,vec3(.86,.9,.97)*(.96+.06*H(floor(vW*8.)))*(.78+.26*mix(.45,max(dot(n0,uSun),0.),uSt)),sn);
  if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } float nd=dot(normalize(vN),uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+normalize(vN)*.08):0.;
  vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(.5,lm.a)*step(vW.y,uLr.w+3.4); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
  c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
+ if(sn>.5) c+=vec3(.9,.95,1.)*step(.988,H(floor(vW*14.)+floor(uEye*.6)))*(.12+.45*sh*uSt)*uLC;   // Schnee glitzert
+ c+=vC*feuerlicht(vW,n0)*(1.-vE);
  if(uSpec>0.){ vec3 N=normalize(vN), V=normalize(uEye-vW), Hh=normalize(V+uSun); float sp=pow(max(dot(N,Hh),0.),48.)*uSpec*(.25+.75*sh)*uLC.r, rim=pow(1.-max(dot(N,V),0.),2.5);   // Metall/Gold: Glanzpunkt + Randreflex
   c+=vec3(1.,.96,.86)*sp*1.6+uRimC*rim*uSpec*.55+uRimC*pow(max(dot(reflect(-V,N),vec3(0.,1.,0.)),0.),3.)*uSpec*.25; }
  float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); c=mix(c,uFog,f*f*.92*(1.-vE*.5)); if(uGla>0.){ float g=1.-abs(dot(normalize(vN),normalize(uEye-vW))); o=vec4(c+vec3(.12),(.16+.5*g*g*g)*uGla*(1.-f)); return; } o=vec4(c,1.); }`;
@@ -3480,6 +3425,7 @@ void main(){ vT=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec4 w=uM*vec4
   const FS_TAF = `#version 300 es
 precision highp float; in vec2 vT; in vec3 vW; uniform sampler2D uT; uniform vec3 uEye; uniform vec3 uFog; uniform vec2 uFogR; out vec4 o;
 void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(texture(uT,vT).rgb*1.08,uFog,f*f*.6),1.); }`;
+  const VAO0W = gl.createVertexArray();
   const LM = { tex: null, x: 0, z: 0, span: 1 };   // Lichtkarte der Laternen (Texturplatz 2)
   const CITY = { ok: false, idx: null, raw: null, vbo: null, vao: null, st: null, cars: [], peds: [], walk: [], shopT: null, G: 0, door: null, jagd: [], sucher: [], plakate: [] };
   let PMg = null; const GRAS = { p: null, vao: null, n: 0 };
@@ -3500,7 +3446,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       const ab = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const dv = new DataView(ab); if (dv.getUint32(0, true) !== 0x4d5a5245) return;   // 'ERZM'
       const jl = dv.getUint32(4, true); CITY.idx = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, jl)));
-      CITY.raw = new Uint8Array(ab, 8 + jl);
+      CITY.raw = await winter.modelle(CITY.idx, new Uint8Array(ab, 8 + jl)); if (!alive) return;
       if (!PMg) PMg = prog(gl, VS_M, FS_M);
       CITY.vbo = gl.createBuffer(); CITY.vao = gl.createVertexArray(); gl.bindVertexArray(CITY.vao); gl.bindBuffer(gl.ARRAY_BUFFER, CITY.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, CITY.raw, gl.STATIC_DRAW); cityAttribs(); gl.bindVertexArray(null);
@@ -3584,7 +3530,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     };
     const PUTZ = [[1, 0.93, 0.78], [0.97, 0.76, 0.66], [0.74, 0.85, 0.92], [0.8, 0.9, 0.76], [1, 0.84, 0.55], [0.93, 0.92, 0.9], [0.9, 0.72, 0.74], [0.72, 0.82, 0.78], [0.95, 0.68, 0.5], [0.82, 0.78, 0.92], [0.98, 0.88, 0.66], [0.66, 0.76, 0.88]]; let putzN = 0;   // Wandfarben, der Reihe nach vergeben
     const place = (k, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
-      const fein = k.startsWith('nr_'); if (!fein) { x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; }   // alles sitzt im Würfelraster, nur Hausnummern nicht
+      const fein = /^(nr|x)_/.test(k); if (!fein) { x = Math.round(x * 4) / 4; z = Math.round(z * 4) / 4; }   // alles sitzt im Würfelraster, nur Hausnummern nicht
       const src = bytesFor(k); if (!src) return; const n = src.length / 16, dst = new Uint8Array(src.length); dst.set(src);
       const ft = footOf(k, x, y, z, yaw, sx, sy, sz), winN = Math.floor(hsh(x * 1.7 + z * 3.1) * 240); if (!fein) CITY.foot.push(k === 'lamp' ? postOf(x, y, z) : ft); if (/^(f_h|b_|shop)/.test(k) && !/_[dfx]$/.test(k)) CITY.bau.push({ k, x, z, yaw });
       const putzI = /^f_h/.test(k) ? (putzN++ * 5) % PUTZ.length : 0; let lampA = 0;   // Laternen: tagsüber aus; etwa jede sechste bleibt auch nachts dunkel
@@ -3871,12 +3817,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     for (const e of CITY.net.edges) if (e.a.lit && !e.b.lit) for (let d = 9; d < e.L; d += 9) for (const sg of [-1, 1]) {   // Seitenstraßen: Bäume und Laternen am Rasenrand
       const x = e.a.x + e.dx * (e.s0 + d) + e.rx * sg * 8.1, z = e.a.z + e.dz * (e.s0 + d) + e.rz * sg * 8.1; if (d % 18 === 9) placeFree('lamp', x, gy, z, Math.atan2(-e.rx * sg, -e.rz * sg)); else placeFree(['tree_s', 'tree_s2'][sg > 0 ? 1 : 0], x, gy, z, 0);
     }
-    sturz.bau({ place, placeFree, sides, doorsU, gy, Z });   // Operation Steuersturz: Verstecke, Propaganda, Kontrollpunkte
+    winter.bau({ place, placeFree, sides, gy }); sturz.bau({ place, placeFree, sides, doorsU, gy, Z });   // Operation Steuersturz: Verstecke, Propaganda, Kontrollpunkte
     CITY.birds = Array.from({ length: MOBILE ? 1 : 3 }, (_, i) => ({ a: hsh(i * 3.7) * 6.283, off: (hsh(i * 1.9) - 0.5) * 70, y: 24 + hsh(i * 7.7) * 10, sp: 11 + hsh(i * 2.3) * 4, per: 85 + i * 23, t0: 20 + i * 31, ph: i * 1.7 }));   // jeder kommt alle 1,5–2 Minuten einmal vorbei
     for (let i = 0, n = !DETAIL ? 26 : MOBILE ? 40 : 130; i < n; i++) {   // Blumen in Vorgärten, Höfen und Parks
       const o = 15.7 + hsh(i * 6.7) * (i % 3 ? 2.4 : 18), [x, z] = ringPos(o, hsh(i * 8.3) * ringLen(o)); placeFree('flower', x, gy, z, i);
     }
     CITY.clouds = []; for (let i = 0; i < 14; i++) CITY.clouds.push({ yaw: (i % 4) * 1.5708, sy: 0.8 + hsh(i * 9.1) * 0.7, sz: 0.8 + hsh(i * 6.3) * 0.6, v: 0.0028 + hsh(i * 4.7) * 0.0016, k: 'cloud' + (1 + i % 3), a: i / 14 * 6.283 + hsh(i) * 0.3, r: Math.max(W, D) / 2 + 95 + hsh(i * 2.2) * 70, y: 26 + hsh(i * 5.1) * 26, s: 1 + hsh(i * 3.9) * 0.9 });
+    for (const q of winter.dachschnee([...cast, ...shade.filter((e) => /_d$/.test(e[1].k))], gy)) { out.push(q); nv += q[0].length / 16; }
     const all = new Uint8Array(nv * 16); let off = 0;
     // Nach Feldern (40 × 40 Blöcke) sortiert ablegen: cityStatic zeichnet nur Felder, die im Bild sind. Schattenwerfer liegen vorn.
     const cellOf = (b) => (b.x1 - b.x0 > 60 || b.z1 - b.z0 > 60 ? 'groß' : Math.floor((b.x0 + b.x1) / 80) + ',' + Math.floor((b.z0 + b.z1) / 80)), cells = [];
@@ -3909,7 +3856,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     return { body: bt, hair, acc, bag: Math.random() < 0.18, h: 0.9 + Math.random() * 0.14, w: bt === 'p_torso_broad' ? 1.08 : 0.96, tint: [cpick(TOPS), cpick(BOTS), cpick(SKINS3), cpick(CHAIRS)] };
   }
   const tag = { spaet: () => 0, bisMorgen: () => 60, essenZu: () => false, zu: () => false };   // wird unten vom Alltag gefüllt
-  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), trupps: () => sturz.trupps.map((g) => g.m[0]).filter((c) => !c.hid), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.amt.fin ? 'fin' : null, S.amt.bau ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
+  const life = createLife({ spaet: () => tag.spaet(), bisMorgen: () => tag.bisMorgen(), trupps: () => sturz.trupps.map((g) => g.m[0]).filter((c) => !c.hid), essenZu: () => tag.essenZu(), mood: () => [DS.lamp > 0.5 ? 'nacht' : null, S.sturz.dikt ? 'fin' : null, S.sturz.dikt ? 'bau' : null, DS.p > 0.6 && DS.p < 0.76 ? 'abend' : null].filter(Boolean), CITY, R, MOBILE, h, ringLen, ringPos, ringS, newLook, project, size: () => [W, D], view: () => [cw, chh], eye: () => cam.eye, layer: bubLayer, talk: () => TALK && !ov });
   const betrieb = createBetrieb({ zu: (k) => tag.zu(k), spaet: () => tag.spaet(), CITY, R, MOBILE, newLook, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], saveMuell: (l) => { (S.muell = S.muell || {})[S.mine] = l; }, loadMuell: () => (S.muell || {})[S.mine] || [], shopTalk: () => (VIS.cur && VIS.cur.st === 'in') || CITY.poi.shop.some((q) => q.by && q.by.act === 'browse') });
   const MRXK = { suit: true, hair: 'p_hair_short', hat: 'p_fedora', h: 1.04, w: 1, tint: [[0.1, 0.1, 0.12], [0.1, 0.1, 0.12], [0.88, 0.74, 0.64], [0.1, 0.08, 0.07]] };
   function titel(t, sub, cb) {   // kurze Einblendung: schwarz, Text, wieder auf
@@ -3918,12 +3865,19 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   const follow = (o, d = 7) => { if (!R.look && !R.fol) R.lookC = { t: CT.t.slice(), yaw: CT.yaw, pitch: CT.pitch, dist: CT.dist }; R.look = null; R.fol = o; CT.vy = 0; CT.pitch = o.k ? 0.5 : 0.25; CT.dist = d; freiWinkel(o); root.querySelectorAll('.eb-back').forEach((e) => e.remove()); root.append(h('div.eb-back', null, h('b', { text: 'Zuschauen' }), h('button.eb-btn.gold', { text: 'Zurück', on: { click: () => lookEnd() } }))); };
   const sturz = createSturz({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, whoOf, MRXK: { ...MRXK, bag: false, acc: [] }, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, busy: () => storyBusy() || !!R.busy,
-    pend: storyPend, save: () => save(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, besuch: () => (VIS.cur ? VIS.cur.who : VIS.q.length ? VIS.q[0].who : null), gift, toast: (...a) => toast(...a), setGfx: (v) => setGfx(v), titel, rebuild: () => { if (CITY.ok) cityBuild(); }, follow, folgt: (o) => R.fol === o, lookEnd: () => lookEnd(), sTone, part });
+    pend: storyPend, save: () => save(), arrive: (w, cb) => cityArrive(w, cb), notify: storyNotify, nachJagd: () => kamp.nachJagd(), besuch: () => (VIS.cur ? VIS.cur.who : VIS.q.length ? VIS.q[0].who : null), gift, toast: (...a) => toast(...a), setGfx: (v) => setGfx(v), titel, rebuild: () => { if (CITY.ok) cityBuild(); }, follow, folgt: (o) => R.fol === o, lookEnd: () => lookEnd(), sTone, part });
   const baustelle = createBaustelle({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a) });
   const basis = createBasis({ CITY, R, S, MOBILE, betrieb, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, ton: (...a) => sTone(...a) });
   const tiere = createTiere({ CITY, R, MOBILE, betrieb, life, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), part, sicht: (d) => sicht(d), heli: () => basis.heli });
   const alltag = createAlltag({ CITY, R, S, MOBILE, betrieb, life, ringLen, ringPos, ringS, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, seen: (...a) => seen(...a), hsh, GRAS, surf: (x, z) => surf(W, D, x, z), ton: (f, d, w = 0) => { if (w < 70) sTone(f, d, 'triangle', 0.022 * (1 - w / 80)); } });
   Object.assign(tag, { spaet: alltag.spaet, bisMorgen: alltag.bisMorgen, essenZu: alltag.essenZu, zu: alltag.zu });
+  function knall(v, d) {   // Feuerwerk: dumpfer Schlag, je nach Entfernung leiser und später
+    if (!AC || S.mute) return; const t = AC.currentTime + d, src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = nbuf; lp.type = 'lowpass'; lp.frequency.setValueAtTime(500 + 2200 * v, t); lp.frequency.exponentialRampToValueAtTime(110, t + 0.7); env(g, t, 0.004, 0.34 * v, 0.75); src.connect(lp); lp.connect(g); g.connect(master); src.start(t); src.stop(t + 1); sTone(95, 0.4, 'sine', 0.22 * v, d, 36);
+  }
+  const winter = createWinter({ CITY, R, S, MOBILE, gl, prog, hsh, betrieb, life, newLook, ringLen, ringPos, say: (...a) => life.say(...a), size: () => [W, D], DS: () => DS, eye: () => cam.eye, isle: () => ISLE, seen: (...a) => seen(...a), sTone, knall, vao0: VAO0W, karte: () => LM, fenster: Object.fromEntries(Object.entries(ROOMK).map(([k, q]) => [k, q.w])),
+    uhr: () => clockP(S.st.play || 0), stelle: (p) => { S.st.play = (S.st.play || 0) + ((p - clockP(S.st.play || 0) + 1) % 1) * 600; }, save: () => save(), toast: (...a) => toast(...a), rebuild: () => { if (CITY.ok) cityBuild(); },
+    titel: (t, sub) => { const el = h('div.eb-kap', null, h('h2', { text: t }), h('p', { text: sub })); root.append(el); setTimeout(() => el.classList.add('out'), 4600); setTimeout(() => el.remove(), 5300); },
+    ansehen: () => storyNotify('Silvester in der Stadt', 'Schau dir das Feuerwerk an.', 'joel', () => { closeOv(); lookEnd(); CT.t = CT.home.slice(); CT.pitch = -0.02; CT.dist = Math.min(DMAX, W * 1.15); CT.vy = 0; }) });
   const CHIM = { b_small1: [2.5, 7, -4.5], b_small2: [2.5, 7, -4.5], b_town1: [2.5, 14.5, -5.4], b_town2: [2.5, 14.5, -5.4], b_cafe: [-3, 10.5, -5.5], b_burger: [3, 5.2, -6] };   // Schornsteine: hier steigt Rauch auf
   const KINDS = ['car_hatch', 'car_sedan', 'car_kombi', 'car_suv', 'car_van', 'car_pickup', 'car_sport'], hlOf = (k) => CITY.idx[k].b[5] - 0.06;
   const carKind = (i) => { const dk = S.sturz.dikt && { 0: 'car_police', 3: 'car_fin', 5: 'car_swat', 7: 'car_police', 8: 'car_fin' }[i], q = dk ? { k: dk, col: [1, 1, 1] } : i === 1 ? { k: 'car_taxi', col: [0.94, 0.88, 0.72] } : i === 4 ? { k: 'car_police', col: [0.16, 0.24, 0.46] } : i === 2 ? { k: 'car_post', col: [1, 1, 1] } : i === 9 ? { k: 'car_post2', col: [1, 1, 1] } : { k: i === 6 ? 'car_truck' : KINDS[(i * 3 + 1) % KINDS.length], col: cpick(CARC) }; q.hl = Math.max(2.1, hlOf(q.k)); return q; };
@@ -3933,7 +3887,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     CITY.cars = spawnCars(CITY.net, mob ? 7 : 13, carKind);
     if (CITY.stops.length > 1) for (let i = 0; i < (mob ? 1 : 2); i++) addBus(CITY.net, CITY.cars, i, { k: 'bus', col: [1, 1, 1] });
 
-    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start();
+    life.spawn(); betrieb.build(); sturz.start(); basis.start(); baustelle.start(); alltag.start(); tiere.start(); winter.start();
     const old = CITY.walk; CITY.walk = []; for (const w of old) { if (!w.done && w.onEnd) w.onEnd(); w.done = true; }   // Story-Meldungen nie verlieren
   }
   function setGfx(v) {   // Grafik umschalten: ohne Stadt wird nichts von ihr gerechnet, gezeichnet oder geladen
@@ -3942,7 +3896,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function citySim(dt) {
     if (!CITY.ok || !CITY.st) return;
-    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); alltag.trennen(dt); life.redeSim(dt);
+    life.sim(dt, betrieb.acts); betrieb.sim(dt); sturz.sim(dt); basis.sim(dt); baustelle.sim(dt); alltag.sim(dt); tiere.sim(dt); winter.sim(dt); alltag.trennen(dt); life.redeSim(dt);
     for (const w of CITY.walk) {   // Story-Figuren (eigene Steuerung, unabhängig vom Passanten-System)
       if (w.done) continue; w.t += dt; if (w.stay) { w.v = 0; w.yaw += Math.atan2(Math.sin(CITY.rooms.shop.yaw + Math.PI - w.yaw), Math.cos(CITY.rooms.shop.yaw + Math.PI - w.yaw)) * Math.min(1, dt * 6); w.look = Math.sin(w.t * 0.6) * 0.4; continue; } if (w.t > 240) { w.done = true; if (w.onEnd) w.onEnd(); continue; }   // Sicherung: niemand bleibt ewig hängen
       let st = w.sp * dt;
@@ -3977,25 +3931,25 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   function visPump() {
     if (VIS.cur || CITY.wait || !VIS.q.length) return; const v = VIS.cur = VIS.q.shift(), who = v.who;
-    const here = () => { if (VIS.cur !== v || v.st !== 'way') return; v.st = 'in'; if (v.w) { v.w.stay = true; v.w.done = false; } const l = v.cbs; v.cbs = []; for (const f of l) f(); ui.custBadge(); };
+    const here = () => { if (VIS.cur !== v || v.st !== 'way') return; v.st = 'in'; if (v.w) { v.w.stay = true; v.w.done = false; } const l = v.cbs; v.cbs = []; for (const f of l) f(); ui.story(); };
     if (!CITY.ok || !CITY.st || !CITY.door) { here(); return; }   // Ruhig-Modus: ohne Stadt sofort da
     const path = storyPath(true, who), [x, z] = path[0];
-    CITY.walk.push(v.w = { who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && !S.story.choice, onEnd: here });
+    CITY.walk.push(v.w = { who, path, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.kamp.ch === 0 && !S.story.box, onEnd: here });
   }
   function cityLeave(who) {
     const v = VIS.cur; if (!v || v.who !== who || v.st !== 'in') return; v.st = 'out';
     const gone = () => { if (VIS.cur === v) { VIS.cur = null; visPump(); } };
     if (!CITY.ok || !CITY.st || !CITY.door) { gone(); return; }
     CITY.walk = CITY.walk.filter((w) => w !== v.w); const p = storyPath(false, who).reverse(), [x, z] = p[0];
-    CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: who === 'x' && S.story.choice === 'no', onEnd: gone });
+    CITY.walk.push({ who, path: p, i: 1, x, z, yaw: 0, t: 0, sp: who === 'x' ? 1.4 : AMT_WHO[who] ? 2.6 : 1.6, box: false, onEnd: gone });
   }
   function visHol(who) {   // 5.4: Wer reden will, steht sofort an der Theke – egal, ob er noch läuft, gerade geht oder hinter jemandem wartet
     let v = VIS.cur; if (v && v.who !== who) { CITY.walk = CITY.walk.filter((w) => !['x', 'joel', 'bau', 'fin'].includes(w.who)); if (v.st !== 'out' && S.story.q.some((id) => whoOf(id) === v.who)) { v.st = 'way'; v.w = null; VIS.q.push(v); } VIS.cur = v = null; }
     if (!v || v.st === 'out') { CITY.walk = CITY.walk.filter((w) => w.who !== who); const i = VIS.q.findIndex((e) => e.who === who); v = i >= 0 ? VIS.q.splice(i, 1)[0] : { who, cbs: [] }; v.st = 'way'; VIS.cur = v; }
     if (v.st === 'way') { v.st = 'in'; v.cbs = []; if (CITY.ok && CITY.st && CITY.door) { const p = storyPath(true, who), e = p[p.length - 1]; if (!v.w || !CITY.walk.includes(v.w)) CITY.walk.push(v.w = { who, t: 0, sp: 1.6, yaw: 0, onEnd: () => {} }); Object.assign(v.w, { x: e[0], z: e[1], path: p, i: p.length, stay: true, done: false, wait: false, mx: undefined }); } }
-    ui.custBadge();
+    ui.story();
   }
-  const storyHail = (id) => { const w = whoOf(id); cityArrive(w, () => storyNotify(AMT_WHO[w] ? 'Amt' : 'Story', `${whoN(w)} möchte mit dir reden`, w)); };
+  const storyHail = (id) => { const w = whoOf(id); cityArrive(w, () => storyNotify('Story', `${whoN(w)} möchte mit dir reden`, w)); };
   function visCheck() {   // jede Sekunde: Gespräch und Figur gehören immer zusammen
     const v = VIS.cur, open = root.querySelector('.eb-story');
     if (v && v.st === 'in' && !open && !S.story.q.some((id) => whoOf(id) === v.who)) cityLeave(v.who);   // nichts mehr zu sagen → geht
@@ -4215,7 +4169,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
-  const GLW = { n: 0, max: 400, d: new Float32Array(400 * GSTRIDE), vao: gl.createVertexArray(), vb: gl.createBuffer() };
+  const GLW = { n: 0, max: MOBILE ? 900 : 2400, d: new Float32Array((MOBILE ? 900 : 2400) * GSTRIDE), vao: gl.createVertexArray(), vb: gl.createBuffer() };
   gl.bindVertexArray(GLW.vao); gl.bindBuffer(gl.ARRAY_BUFFER, GLW.vb); gl.bufferData(gl.ARRAY_BUFFER, GLW.d.byteLength, gl.DYNAMIC_DRAW);
   [[0, 3, 0], [1, 4, 3], [2, 4, 7]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, GSTRIDE * 4, o * 4); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null);
   const glow = (x, y, z, sx, sz, yaw, kind, c, i) => { if (GLW.n < GLW.max) GLW.d.set([x, y, z, sx, sz, yaw, kind, c[0], c[1], c[2], i], GLW.n++ * GSTRIDE); };
@@ -4254,7 +4208,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uGla, 0); gl.uniform1f(u.uSpec, 0); gl.bindVertexArray(null);
   }
   function glowDraw(fogR) {
-    if (!CITY.ok || !CITY.st || ISLE || DS.lamp < 0.01) return; const I = DS.lamp; GLW.n = 0;
+    if (!CITY.ok || !CITY.st || ISLE || (DS.lamp < 0.01 && !winter.aktiv)) return; const I = DS.lamp; GLW.n = 0;
     for (const l of CITY.lampH) glow(l[0], l[1], l[2], 1.3, 0, 0, 0, [1, 0.74, 0.4], 0.7 * I);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid || c.leer || !seen(c.x, CITY.G, c.z, 10)) continue; const b = CITY.idx[c.k].b, s = Math.sin(c.yaw), k = Math.cos(c.yaw), at = (x, z) => [c.x + x * k + z * s, c.z - x * s + z * k], zf = b[5] - 0.05, zb = b[2] + 0.05, [fx0, fz0] = at(0, zf);
@@ -4262,7 +4216,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       for (const x of [-0.72, 0.72]) { const [hx, hz] = at(x, zf), [rx, rz] = at(x, zb); glow(hx, CITY.G + 0.6, hz, 0.75, 0, 0, 0, [1, 0.94, 0.75], 0.9 * I); glow(rx, CITY.G + 0.6, rz, 0.55, 0, 0, 0, [1, 0.14, 0.08], 0.8 * I); }
     }
     for (const p of betrieb.acts) if (p.lampe && !p.hid && seen(p.x, CITY.G, p.z, 6)) { const s = Math.sin(p.yaw + (p.look || 0) * 0.6), k = Math.cos(p.yaw + (p.look || 0) * 0.6); glow(p.x + s * 0.9, CITY.G + 0.2, p.z + k * 0.9, 1.25, 5.5, p.yaw + (p.look || 0) * 0.6, 1, [1, 0.95, 0.75], 0.5 * I); glow(p.x + s * 0.8 + k * 0.3, CITY.G + 1.15, p.z + k * 0.8 - s * 0.3, 0.4, 0, 0, 0, [1, 0.95, 0.8], 0.8 * I); }   // Taschenlampen
-    basis.licht(glow, I); alltag.licht(glow, I); baustelle.licht(glow, I);
+    basis.licht(glow, I); alltag.licht(glow, I); baustelle.licht(glow, I); winter.licht(glow, I);
     for (const q of CITY.sucher) if (seen(q.x, CITY.G, q.z, 14)) { const y = q.yaw + Math.sin(R.time * 0.35 + q.ph) * 0.9; glow(q.x + Math.sin(y) * 0.6, CITY.G + 0.24, q.z + Math.cos(y) * 0.6, 3.2, 17, y, 1, [0.92, 1, 0.8], 0.42 * I); glow(q.x + Math.sin(q.yaw) * 0.5, CITY.G + 2, q.z + Math.cos(q.yaw) * 0.5, 1, 0, 0, 0, [1, 1, 0.85], 0.9 * I); }   // Suchscheinwerfer
     if (CITY.bhf && betrieb.zug.on && Math.abs(betrieb.zug.x) < CITY.bhf.far - 26) { const q = betrieb.zug, x = CITY.bhf.x + q.x + q.dir * (ZUG.len * 1.5 + 0.2); for (const o of [-0.9, 0.9]) glow(x, CITY.G + 1.7, CITY.bhf.zt + o, 1.1, 0, 0, 0, [1, 0.95, 0.8], I); glow(x, CITY.G + 0.45, CITY.bhf.zt, 2.6, 15, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 1, [1, 0.92, 0.7], 0.5 * I); }
     gl.useProgram(PGl.p); gl.uniformMatrix4fv(PGl.u.uVP, false, cam.vp); gl.uniform3fv(PGl.u.uCR, cam.r); gl.uniform3fv(PGl.u.uCU, cam.u); gl.uniform3fv(PGl.u.uEye, cam.eye); gl.uniform2fv(PGl.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
@@ -4282,14 +4236,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if (!CITY.ok || !CITY.st || !CITY.st.n) return;
     R.fogC = fogR; gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
-    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0);
+    gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0); winter.uniforms(PMg.u);
     gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic();
     if (GRAS.n) {   // Grasbüschel: wiegen sich im Wind und weichen Menschen und Hunden aus
       const u = GRAS.p.u, L = []; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.veh || p.room) continue; const d = Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]); if (d < 60) L.push([d, p.x, p.z]); if (p.dog && d < 60) L.push([d, p.dog.x, p.dog.z]); } L.sort((a, b) => a[0] - b[0]); const A = new Float32Array(24).fill(1e4); L.slice(0, 12).forEach((q, i) => { A[i * 2] = q[1]; A[i * 2 + 1] = q[2]; });
       gl.useProgram(GRAS.p.p); shadowUniforms(GRAS.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform1f(u.uTime, R.time); alltag.grasTex(gl, u); gl.uniform2fv(u.uP, A); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
       gl.bindVertexArray(GRAS.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 15, GRAS.n); gl.useProgram(PMg.p);
     }
-    gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0);
+    gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0); gl.uniform1f(PMg.u.uSnK, 0);   // Wolken, Vögel und Leute tragen keinen Schnee
     const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
     for (const c of CITY.clouds || []) {
       const a = c.a + R.time * c.v, x = W / 2 + Math.cos(a) * c.r, y = CITY.G + c.y, z = D / 2 + Math.sin(a) * c.r, d = Math.hypot(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]), q = Math.max(0, Math.min(1, (d - 34) / 34)), k = c.s * q * q * (3 - 2 * q); if (k < 0.02) continue;
@@ -4307,13 +4261,13 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' || c.k === 'car_swat' ? 1.08 : 1, fein = Math.hypot(c.x - cam.eye[0], c.y || 0, c.z - cam.eye[2]) < (MOBILE ? 9 : 17) && Math.abs(cam.eye[1] - CITY.G) < 12 ? '_f' : '', k = bus ? 'rad_gross' : c.k === 'car_sport' || c.k === 'car_x' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
       for (const z of bus ? [2, -3.375] : [wz, -wz]) for (const x of [wx, -wx]) { let T = m4.mul(M, m4.tr(x, (bus ? 0.5 : 0.39) * (bus ? 1 : q), z)); if (z > 0) T = m4.mul(T, m4.ry(c.steer || 0)); T = m4.mul(T, ro); cityPart(k + fein, q === 1 ? T : m4.mul(T, m4.sc(1, q, q))); }
     };
-    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c); }
+    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); winter.auto(PMg.u, c, true); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); wheels(c); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
       if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
-      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); wheels(c);
+      const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); winter.auto(PMg.u, c, false); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); wheels(c);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));
       }
@@ -4328,7 +4282,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     gl.uniform3fv(PMg.u.uT, T0);
     for (const k in CITY.rooms) {   // Häuser mit Innenraum: Dach und Vorderwand verschwinden beim Hineinschauen, die Tür schwingt auf
       const r = CITY.rooms[k], M = m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), e = ROOMK[k]; if (!seen(r.x, CITY.G + 3, r.z, 14)) continue;
-      cityPart(k + '_d', M); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
+      gl.uniform1f(PMg.u.uSnK, 1); cityPart(k + '_d', M); gl.uniform1f(PMg.u.uSnK, 0); cityPart(k + '_f', M); cityPart(e.t, m4.mul(M, m4.mul(m4.tr(e.dx - e.dw / 2, 0.25, -0.12), m4.ry((r.open || 0) * 1.75))));
     }
     if (CITY.bhf && betrieb.zug.on) {   // Zug: zwei Triebköpfe und ein Mittelwagen, Türen nur zum Bahnsteig hin
       const q = betrieb.zug, B = CITY.bhf; for (const w of [-1, 0, 1]) {
@@ -4337,7 +4291,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       }
     }
     { const Q = { cityPart, m4, box, eye: cam.eye, weit: (f) => { gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 90, fogR[1] + 330]); f(); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]); } }; for (const f of CITY.brunnen || []) if (Math.hypot(f[0] - cam.eye[0], f[1] - cam.eye[2]) < sicht(MOBILE ? 45 : 90) && seen(f[0], CITY.G + 2, f[1], 4)) for (let i = 0, n = MOBILE ? 14 : 30; i < n; i++) { const u = (R.time * 0.75 + i * 0.137) % 1, a = i * 2.399, r = 0.15 + u * (1.35 + (i % 3) * 0.3), y = 3.45 + u * 2.1 - u * u * (4.9 + (i % 3) * 0.25), g = 0.17 - u * 0.06; if (y > 0.5) box(f[0] + Math.cos(a) * r, CITY.G + y, f[1] + Math.sin(a) * r, g, g * 1.5, g, 0.72, 0.92, 1, 0.25, a); }   // Wasserbögen
-      alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); }
+      alltag.draw(Q); basis.draw(Q); tiere.draw(Q); baustelle.draw(Q); sturz.draw(Q); winter.draw(Q); }
     for (const p of betrieb.acts) if (!p.hid && (!p.room || R.look === p.room || Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 45)) drawPerson(p, p);
     for (const m of betrieb.muell) if (Math.hypot(m.x - cam.eye[0], m.z - cam.eye[2]) < 80 && seen(m.x, CITY.G, m.z)) cityPart(m.k, m4.mul(m4.tr(m.x, CITY.G + (m.y === undefined ? 0.1 : m.y), m.z), m4.ry(m.r)));   // Müll bleibt liegen, bis ihn jemand aufhebt
     for (const q of betrieb.tabletts) if (Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < 45) cityPart(q.leer ? 'p_tablett2' : q.k || 'p_tablett', m4.mul(m4.tr(q.x, CITY.G + q.y, q.z), m4.ry(q.r)));
@@ -4362,17 +4316,17 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   loadMine(fresh0);
   bombMeshInit();
   if (!ISLE) cityLoad();
-  ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.custBadge(); ui.auto();
+  ui.money(); ui.bag(); ui.pw(); ui.hot(); ui.prog(); ui.shopDot(); ui.story(); ui.auto();
   if (resized) setTimeout(() => toast('Die Minen sind jetzt größer – deine Insel wurde neu erschaffen. Ab jetzt bleibt jede Mine dauerhaft gespeichert.', 'gem'), 600);
   if (refund) setTimeout(() => toast(`Alte Spezial-Bomben erstattet: +${fmtN(refund)} Münzen – neue gibt es im Arsenal!`, 'bag'), 400);
   for (const c of chunks) meshChunk(c);
   raf = requestAnimationFrame(frame);
-  storyTick();   // fällige Story-Ereignisse sofort nach dem Laden nachholen
   { const u = UPDATES[0]; if (fresh0) S.updSeen = u.id; else if (S.updSeen !== u.id) { setTimeout(() => updTeaser(u), 2400); } }
   // offene Gespräche nach dem Laden: visCheck schickt die Figur wieder zum Laden
   if (!S.help) showHelp(true);
+  dev.zeichen();
   // Test-Zugriff
-  window.__eb = { baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, amt, life, ringS, storyAnswer, bUpCost, upCost, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, storyTick, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, chal, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, storyTick, storyOpen, storyPay, wipe, refill, tick, upgradeItems, newCustomer, custGone, cReady, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ACH, mineCheck, achCheck, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, custTick, custDeliver, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
+  window.__eb = { baustelle, tiere, sturz, basis, alltag, citySim, ringLen, ringPos, storyOpen, get DS() { return DS; }, betrieb, GRAS, lookTap, lookEnd, project, VIS, visCheck, storyPend, FPS, LM, frame, get net() { return CITY.net; }, setGfx, life, ringS, bUpCost, upCost, mineHP: () => HP, maxHP, matVal, drillPow, recyPay, damageArea, PWS, pwCost, fire2: fire, UPS, headOf, HEADS, SH, CITY, cityArrive, cityLeave, citySpawn, cityBuild, midasMoment, CHEST, OREK, findChest, showUpdate, updTeaser, UPDATES, mechPow, UX, get FX() { return R.fx; }, equip, SP, magOf, relOf, ammoOf, masteryCheck, MAST, BTR, closeOv, wipe, refill, tick, upgradeItems, bombParams, chunks: () => chunks, cut: () => CUT, MOBILE, ZIELE, mineCheck, zielCheck, kamp, prestigeDo, neuerDurchgang, pReq, pGain, PV, bCost, bagCap, get dev() { return dev; }, winter, killOres: (src, frac = 1) => { let n = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = idx(x, y, z); if (BL[T[i]] && BL[T[i]].ore && Math.random() < frac) { removeBlock(i, x, y, z, {}, false, src); n++; } } R.uiDirty = true; return n; }, resetCost, U, W: () => W, pwLeft, S, R, get T() { return T; }, usePw, impact, BOMBS, CT, setLevel, bombSvg, MINES_N: MINES.length, fire: (x, z) => fire({ x, y: topAt(x, z), z }), explode, topAt, pick, cam, camT, save, sell, openShop, switchMine, MINES, idx };
 
   return new Promise((resolve) => {
     const end = () => {
@@ -4381,7 +4335,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       try { if (AC) AC.close(); } catch (e) { /* egal */ }
       const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
       delete window.__eb;
-      resolve({ score: Math.floor(S.earned) });
+      resolve({ score: Math.floor(S.test ? (store.get(ECHT, null) || S).earned || 0 : S.earned) });
     };
     fx.signal.addEventListener('abort', end, { once: true });
   });
