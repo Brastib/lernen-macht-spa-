@@ -7,11 +7,11 @@ const MITTERNACHT = 0.75, TAG = 600, DAUER = 270;   // Sekunden Feuerwerk, wird 
 // ---------- Shader-Bausteine für Stadt und Insel ----------
 export const GLSL_WINTER = `
 uniform float uSn; uniform float uSnK; uniform float uSnA; uniform vec4 uSnI; uniform sampler2D uTr; uniform vec4 uFw[3]; uniform vec3 uFwC[3];
-float schnee(vec3 w,vec3 n,vec4 lr){ if(uSn*uSnK<.01) return 0.; float up=smoothstep(.55,.85,n.y); if(n.y<.5&&n.y>-.5&&w.y<lr.w+.17&&w.y>lr.w-.12) up=.94; if(up<=0.) return 0.; vec3 g=floor(w*4.+.01); float r=fract(sin(dot(g.xz,vec2(12.9898,78.233)))*43758.5453), r2=fract(sin(dot(floor(w.xz*.5),vec2(39.34,11.13)))*24634.63);
- float k=smoothstep(0.,.28,uSn*uSnK*1.3-(r*.55+r2*.45)*.85); if(w.y<lr.w+.32){ float t=smoothstep(.5,.72,texture(uTr,(w.xz-lr.xy)*lr.z).r); k*=1.-t*.9; } return up*k; }
-vec2 tritt(vec3 w,vec4 lr){ if(uSn<.05||w.y>lr.w+.32) return vec2(0.); float t=texture(uTr,(w.xz-lr.xy)*lr.z).r; return vec2(smoothstep(.05,.36,t)*(1.-smoothstep(.55,.75,t)),smoothstep(.955,.985,t)); }   // x: festgetretener Schnee, y: Salz
 float sH(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float sN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sH(i),sH(i+vec2(1.,0.)),f.x),mix(sH(i+vec2(0.,1.)),sH(i+1.),f.x),f.y); }
+float schnee(vec3 w,vec3 n,vec4 lr){ if(uSn*uSnK<.01) return 0.; float up=smoothstep(.55,.85,n.y); if(n.y<.5&&n.y>-.5&&w.y<lr.w+.17&&w.y>lr.w-.12) up=.94; if(up<=0.) return 0.; vec2 g=(floor(w.xz*4.+.01)+.5)*.25; float q=sN(g*.45)*.62+sN(g*1.4+19.)*.3+sH(g*4.)*.08;   // zusammenhängende Flecken statt Würfelrauschen
+ float k=smoothstep(0.,.12,uSn*uSnK*1.3-q*.85); if(w.y<lr.w+.32){ float t=smoothstep(.5,.72,texture(uTr,(w.xz-lr.xy)*lr.z).r); k*=1.-t*.9; } return up*k; }
+vec2 tritt(vec3 w,vec4 lr){ if(uSn<.05||w.y>lr.w+.32) return vec2(0.); float t=texture(uTr,(w.xz-lr.xy)*lr.z).r; return vec2(smoothstep(.05,.36,t)*(1.-smoothstep(.55,.75,t)),smoothstep(.955,.985,t)); }   // x: festgetretener Schnee, y: Salz
 float schneeAuto(vec3 p,vec3 n){ if(n.y<.6||uSn*uSnK<.01||(abs(p.x)<uSnI.x&&p.y<uSnI.y&&p.z>uSnI.z&&p.z<uSnI.w)) return 0.; vec2 g=(floor(p.xz*16.+.01)+.5)/16.; float q=sN(g*1.5+uSnA*7.3)*.78+sH(floor(p.xz*16.+.01))*.12; return step(0.,min(1.,uSn*1.5)*uSnK-q); }   // Autos: Muster hängt am Wagen, nicht an der Straße. Eine zusammenhängende Decke, die beim Fahren von den Rändern her schwindet
 vec3 feuerlicht(vec3 w,vec3 n){ vec3 s=vec3(0.); for(int i=0;i<3;i++){ vec3 d=uFw[i].xyz-w; float l=length(d); s+=uFwC[i]*(.25+.75*max(dot(n,d/max(l,.1)),0.))/(1.+l*l*.0016); } return s; }`;
 

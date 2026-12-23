@@ -246,3 +246,12 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 - Bus: Figur in Buskoordinaten (`P.lx`, `P.lz`), solange `P.bus` gesetzt ist.
 - Schnee im Auto: `uSnI` ist der Innenraum (aus dem Glasmodell `_g`), dort liegt keiner. Kränze hängen am Türblatt (`t.kranz`).
 - Offen aus dem Auftrag: Finanzamt, Bauamt (je 3 Etagen), Klinik (4 Etagen, Dach, Hubschrauber), Kran, U-Bahn und Züge als Fahrgast, Häuser von innen, Treppen und Aufzüge, Autotüren die aufgehen, Armaturenbrett.
+
+## Feinschliff (Version 705)
+
+- **Schnee:** Beim Liegenbleiben und Tauen entstehen zusammenhängende Flecken (`schnee()` in `js/erzwinter.js`), kein Würfelrauschen mehr.
+- **Dächer:** Satellitenschüsseln statt Stabantennen (`antenna` in `tools/city_voxel.py`).
+- **Laternen:** stehen am Bordstein (Abstand 11,5 vom Grundstücksrand), mit Abstand zu Zebrastreifen und Haltestellen. Fußgänger weichen ihnen über `CITY.pfosten` aus.
+- **U-Bahn-Eingänge:** Steinpflaster rundherum (`js/erzbahn.js`); die Grundfläche `pflaster` in `CITY.foot` verhindert, dass dort Pflanzen wachsen.
+- **Kisten:** offene Erzkisten als Paar, nicht bei den Stehplätzen der Imbisse.
+- **Balancing:** Recyclingbombe markiert mehr Blöcke (75 + 65 je Stufe) und zahlt mehr sofort aus (30 % + 3 % je Stufe).

@@ -203,9 +203,10 @@ def flue(v, x, z, y0, y1):   # Schornstein: gemauert, mit Kranz, oben offen (inn
   for k in range(round((y1 - y0) / .25)):   # Mauerfugen
     if k % 2: v.px(round(x / .25) + k // 2 % 4, round(y0 / .25) + k, round(z / .25) + 3, '7a3d2e'); v.px(round(x / .25) + 3, round(y0 / .25) + k, round(z / .25) + k // 2 % 4, '7a3d2e')
   v.box(x - .25, y1 - .25, z - .25, x + 1.25, y1, z + 1.25, 'a9a39a'); v.box(x + .25, y1 - 1.25, z + .25, x + .75, y1, z + .75, None); v.box(x + .25, y1 - 1.5, z + .25, x + .75, y1 - 1.25, z + .75, '17161a')
-def antenna(v, x, z, y, h=2.5):
-  v.box(x, y, z, x + .25, y + h, z + .25, 'c9ced4')
-  for k in (.5, 1): v.box(x - .5, y + h - k, z, x + .75, y + h - k + .25, z + .25, 'c9ced4')
+def antenna(v, x, z, y, h=2.5):   # Satellitenschüssel: kurzer Mast, runde Schale nach vorn, Arm mit Empfänger (die alte Stabantenne sah aus wie ein Grabkreuz)
+  v.box(x, y, z, x + .25, y + 1, z + .25, '6b727b'); v.box(x - .25, y, z - .25, x + .5, y + .25, z + .5, '6b727b')
+  for j, (a, b) in enumerate(((-.25, .5), (-.5, .75), (-.5, .75), (-.5, .75), (-.25, .5))): v.box(x + a, y + .75 + j * .25, z + .25, x + b, y + 1 + j * .25, z + .5, 'e4e8ec' if j else 'c9ced4')
+  v.box(x - .25, y + 1.25, z + .25, x + .5, y + 1.75, z + .5, 'c9ced4'); v.box(x, y + 1.25, z + .5, x + .25, y + 1.5, z + 1, '6b727b'); v.box(x, y + 1.25, z + .75, x + .25, y + 1.75, z + 1, '3a4049')
 def gable(v, x0, x1, z0, z1, y, c, c2, wall, over=.5):   # Stufendach, First entlang x
   n = 0; a, b = z0 - over, z1 + over; mid = (a + b) / 2
   while a < mid - .01:
@@ -548,7 +549,7 @@ def details():   # 3.0: mehr Stadtleben (Würfel 1/8 Block)
   # Briefkasten: gelber Kasten auf zwei Füßen, Einwurfschlitz, Leerungsschild
   v = V(U, -.5, 0, -.5, .5, 1.75, .5); g(-5, 0, -2, -3, 8, 0, '6b727b'); g(3, 0, -2, 5, 8, 0, '6b727b'); g(-6, 8, -4, 6, 23, 4, 'f5bf1e'); g(-5, 23, -3, 5, 24, 3, 'f5bf1e'); g(-6, 8, -4, 6, 9, 4, 'd9a312'); g(-4, 19, 4, 4, 20, 5, '1d2026'); g(-5, 20, 4, 5, 21, 5, 'd9a312'); g(-3, 11, 4, 3, 16, 5, 'f7f5ee'); g(-2, 14, 4, 2, 15, 5, '4a5058'); g(-2, 12, 4, 1, 13, 5, '4a5058'); put('briefkasten', v, bottom=True); U = .125
   v = V(U, -.375, 0, -.375, .375, 1, .375); v.box(-.25, 0, -.25, .25, .125, .25, 'f2762e'); v.box(-.125, .125, -.125, .125, .75, .125, 'f2762e'); v.box(-.125, .375, -.125, .125, .5, .125, 'ffffff'); put('huetchen', v)
-  v = V(U, -.75, 0, -.75, .75, 1.125, .75); v.box(-.5, 0, -.5, .5, 1, .5, 'b0703e'); [v.box(a, 0, b, a + U, 1, b + U, '7a4a28') for a in (-.5, .375) for b in (-.5, .375)]; [v.box(-.5, y, z, .5, y + U, z + U, '7a4a28') for y in (0, .875) for z in (-.5, .375)]; [v.box(x, y, -.5, x + U, y + U, .5, '7a4a28') for y in (0, .875) for x in (-.5, .375)]; put('kiste', v)
+  v = V(U, -.75, 0, -.75, .75, 1.125, .75); v.box(-.5, 0, -.5, .5, 1, .5, 'b0703e'); [v.box(a, 0, b, a + U, 1, b + U, '7a4a28') for a in (-.5, .375) for b in (-.5, .375)]; [v.box(-.5, y, z, .5, y + U, z + U, '7a4a28') for y in (0, .875) for z in (-.5, .375)]; [v.box(x, y, -.5, x + U, y + U, .5, '7a4a28') for y in (0, .875) for x in (-.5, .375)]; v.box(-.375, .625, -.375, .375, 1, .375, None); v.box(-.375, .5, -.375, .375, .625, .375, '3a2618'); [v.box(-.375 + i * .25, .625, -.375 + j * .25, -.125 + i * .25, .75 + ((i * 2 + j) % 3) * U, -.125 + j * .25, ['ffd23a', '5ad1ff', 'ff4a6a', '2ee68a'][(i + j * 3) % 4]) for i in range(3) for j in range(3)]; put('kiste', v)
   v = V(U, -1, 0, -1.25, 1, 1.75, 1.25)   # Lore mit Erzen
   for x in (-.5, .375): v.box(x, 0, -1.25, x + U, .125, 1.25, '8d949c')
   for z in (-1, 0, .875): v.box(-.75, 0, z, .75, .0625 + U / 2, z + .25, '6b4629')
