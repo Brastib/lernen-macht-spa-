@@ -189,7 +189,8 @@ export function createLife(X) {
     if (p.weg || p.fest) return; if (p.st !== 'act' && p.sub === 'lesen') p.sub = null;   // Zeitung nur im Sitzen
     p.t += dt; p.cd = Math.max(0, p.cd - dt); p.hab = Math.max(0, p.hab - dt * 0.004); p.chatCd = Math.max(0, p.chatCd - dt); p.hold = Math.max(0, (p.hold || 0) - dt);
     if (X.klatsch) X.klatsch().brauche(p, dt); const [W, D] = X.size(); let face = null, tv = 0;
-    if (p.sucht) { const q = p.sucht, d = Math.hypot(q.x - p.x, q.z - p.z); if (q.hid || q.st !== 'ring' || p.st !== 'ring' || d > 60) p.sucht = null; else if (d < 1.9 && !p.chat && !q.chat && !p.re && !q.re && !CITY.net.road(p.x, p.z) && !CITY.net.road(q.x, q.z) && rede(p, q, thema(p, q), { gruss: true })) { p.sucht = null; p.chat = { q }; q.chat = { q: p }; } else if (p.goal) { p.goal.s = q.s; if (Math.random() < dt) turn(p); } }
+    if (p.sucht) { const q = p.sucht, d = Math.hypot(q.x - p.x, q.z - p.z); if (q.hid || q.st !== 'ring' || p.st !== 'ring' || d > 60 || (p.goal && p.goal.pts)) p.sucht = null;   // neues Ziel (Heimweg, Laden) geht vor
+    else if (d < 1.9 && !p.chat && !q.chat && !p.re && !q.re && !CITY.net.road(p.x, p.z) && !CITY.net.road(q.x, q.z) && rede(p, q, thema(p, q), { gruss: true })) { p.sucht = null; p.chat = { q }; q.chat = { q: p }; } else if (p.goal) { p.goal.s = q.s; if (Math.random() < dt) turn(p); } }
     if (p.pre && (p.pre.t -= dt) <= 0) { react(p, p.pre.k, p.pre.k === 'run' ? 2.2 + Math.random() : 1.9 + Math.random() * 0.6, p.pre.at); p.pre = null; }
     if (p.re && (p.re.t += dt) > p.re.dur) { p.re = null; if (p.st === 'ring') turn(p); }
     // Kleine Tätigkeiten nebenbei: telefonieren, trinken, auf der Bank Zeitung lesen – mit langen Pausen
