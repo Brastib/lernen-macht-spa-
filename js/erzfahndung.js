@@ -117,7 +117,7 @@ export function createFahndung(X) {
     if (p.ammo > 0 && frei2) { if (!p.pose || p.pose === 'waffe' || p.pose === 'anlegen') p.pose = feuert ? 'anlegen' : 'waffe'; } else { feuert = false; if (p.pose === 'waffe' || p.pose === 'anlegen') p.pose = null; }
     if (!feuert || !(p.ammo > 0) || tSchuss > 0) return;
     tSchuss = 0.14; p.ammo--; p.yaw = p.gier; p.rueck = 1; p.nick = cl(p.nick - 0.014, -1, 1.2); p.vx -= Math.sin(p.gier) * 0.6; p.vz -= Math.cos(p.gier) * 0.6; R.shake = Math.max(R.shake, 0.08); X.ton(170, 0.07, 'square', 0.14, 0, 60);
-    const von = [p.x + Math.sin(p.gier) * 0.8, p.y + 1.4, p.z + Math.cos(p.gier) * 0.8];
+    const von = [p.x + Math.sin(p.gier) * 0.95 - Math.cos(p.gier) * 0.34, p.y + 1.4, p.z + Math.cos(p.gier) * 0.95 + Math.sin(p.gier) * 0.34];   // an der Mündung, rechts neben der Figur
     let ziel = null, m = 35; for (const q of soldaten) { const d = dist(q, p); if (d < m && !q.hid && Math.abs(wi(Math.atan2(q.x - p.x, q.z - p.z) - p.gier)) < 0.09 + 0.45 / Math.max(1, d) && frei(von, [q.x, G() + 1.3, q.z])) { ziel = q; m = d; } }   // nur auf Uniformierte, nie auf Zivilisten
     let nach; if (ziel) { nach = [ziel.x, G() + 1.3, ziel.z]; ziel.leben -= ziel.panzer ? 17 : 34; zorn(); if (ziel.leben <= 0) faellt(ziel); }
     else { const dy = -Math.sin(p.nick); nach = von; for (let d = 0.4; d <= 26; d += 0.4) { const n = [von[0] + Math.sin(p.gier) * d, von[1] + dy * d, von[2] + Math.cos(p.gier) * d]; if (n[1] < G() + 0.12) break; if (X.strahl(nach, n, 0) < 1) { einschlag(n[0], n[1], n[2]); nach = n; break; } nach = n; } }
