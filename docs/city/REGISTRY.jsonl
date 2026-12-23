@@ -24,7 +24,7 @@
 {"id":"ERR-SAFE-01","text":"Zwei Brände, ein Fahrzeug: der erste Ruf zuerst","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
 {"id":"ERR-SAFE-02","text":"Blaulicht steht 15 s im Stau und fährt dann vorbei","status":"BESTANDEN","wert":"stand 20 s, dann vorbei","grund":"","stand":"2026-12-23"}
 {"id":"14.7.1","text":"Geld nur in ganzen Cent","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
-{"id":"TC-ECO-01","text":"Lieferkette geht in jedem Schritt auf","status":"BESTANDEN","wert":"hergestellt 141, geliefert von außen 160, verkauft 207","grund":"","stand":"2026-12-23"}
+{"id":"TC-ECO-01","text":"Lieferkette geht in jedem Schritt auf","status":"BESTANDEN","wert":"hergestellt 145, geliefert von außen 190, verkauft 239","grund":"","stand":"2026-12-23"}
 {"id":"ERR-ECO-02","text":"Preis bleibt zwischen 1 und 5.000 $, überteuert kauft niemand","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
 {"id":"ERR-ECO-03","text":"Kredit ohne Geld: Warnung, Zinsen, Versteigerung","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
 {"id":"TC-TRAF-01","text":"40 Fahrzeuge in der Stadt: kein Stillstand","status":"BESTANDEN","wert":"250 Fahrten in 10 Minuten, längster Stand 43 s, neue Route nach 60 s: 0-mal","grund":"","stand":"2026-12-23"}
@@ -32,19 +32,22 @@
 {"id":"ERR-TRAF-02","text":"Mehr als 5 s neben der Spur: zurückgesetzt","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
 {"id":"TC-ENV-01","text":"Sonne zu Regen: Nässe braucht mindestens 2 s, Nacht kommt","status":"BESTANDEN","wert":"Regen voll nach 2.5 s, Straße nass nach 8.3 s","grund":"","stand":"2026-12-23"}
 {"id":"ERR-ENV-01","text":"10 Wetterwechsel in 2 s: kein Springen","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
-{"id":"TC-SYS-01","text":"Speichern, schließen, laden: alles gleich und läuft gleich weiter","status":"BESTANDEN","wert":"14 KB","grund":"","stand":"2026-12-23"}
+{"id":"ENV-WETTER","text":"Schnee, Nebel und Wind: weich, im Rahmen, Schnee bleibt liegen und taut","status":"BESTANDEN","wert":"Schneedecke nach 80 s voll, im Regen nach 30 s weg","grund":"","stand":"2026-12-23"}
+{"id":"ENV-JAHR","text":"Vier Jahreszeiten, Schnee nur im Winter, alter Spielstand bekommt die neuen Wetterfelder","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
+{"id":"ENV-TEMPO","text":"Grafik passt sich an: langsam wird einfacher, feste 30 Bilder bleiben schön","status":"BESTANDEN","wert":"Gerechnet mit gestellten Bildzeiten, nicht auf einem Handy gemessen","grund":"","stand":"2026-12-23"}
+{"id":"TC-SYS-01","text":"Speichern, schließen, laden: alles gleich und läuft gleich weiter","status":"BESTANDEN","wert":"13 KB","grund":"","stand":"2026-12-23"}
 {"id":"ERR-SYS-01","text":"Kaputter Stand: Sicherungskopie. Alter Stand 3.0: umgewandelt, zweimal gleich","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
-{"id":"TC-SYS-02","text":"Dauerlauf mit 500 Leuten, Nacht und Regen (nur Spielkern)","status":"ZIEL_VERFEHLT","wert":"560 Leute, 66 Fahrzeuge, 10 Minuten Spielzeit: Mittel 0.29 ms, 99 % unter 0.65 ms je Schritt, Speicher 8 auf 8 MB","grund":"Nicht der volle Test: 10 statt 60 Minuten, höchstens 70 statt 150 Fahrzeuge, Bilder je Sekunde auf einem echten iPhone sind hier nicht messbar","stand":"2026-12-23"}
+{"id":"TC-SYS-02","text":"Dauerlauf mit 500 Leuten, Nacht und Regen (nur Spielkern)","status":"ZIEL_VERFEHLT","wert":"560 Leute, 66 Fahrzeuge, 10 Minuten Spielzeit: Mittel 0.45 ms, 99 % unter 1.20 ms je Schritt, Speicher 8 auf 9 MB","grund":"Nicht der volle Test: 10 statt 60 Minuten, höchstens 70 statt 150 Fahrzeuge, Bilder je Sekunde auf einem echten iPhone sind hier nicht messbar","stand":"2026-12-23"}
 {"id":"TC-SYS-03","text":"Kommandos: 10 je Sekunde, alles geprüft, Protokoll","status":"ZIEL_VERFEHLT","wert":"Regeln, Grenze und Protokoll geprüft","grund":"Nur der prüfende Kern. Ein echtes Online-Spiel zu zweit gibt es noch nicht","stand":"2026-12-23"}
 {"id":"14.10.4","text":"Einzel- und Mehrspieler-Stände getrennt","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
 {"id":"TC-CLEANUP-01","text":"Jede Ausfuhr wird irgendwo benutzt","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
-{"id":"TC-CLEANUP-02","text":"Doppelter Code unter 3 %","status":"BESTANDEN","wert":"1 von 1073 langen Zeilen doppelt","grund":"","stand":"2026-12-23"}
+{"id":"TC-CLEANUP-02","text":"Doppelter Code unter 3 %","status":"BESTANDEN","wert":"1 von 1269 langen Zeilen doppelt","grund":"","stand":"2026-12-23"}
 {"id":"TC-CLEANUP-03","text":"Alle Dateien stehen in der Offline-Liste, keine fehlt","status":"BESTANDEN","wert":"","grund":"","stand":"2026-12-23"}
-{"id":"TC-ENGINE-01","text":"Netz bauen: Zeit und Einsparung","status":"ZIEL_VERFEHLT","wert":"294 µs je Chunk, 53 % weniger Flächen","grund":"Ziel 20 µs und 80 % ist für Grafikkarten-Rechenprogramme gedacht. Die gibt es in WebGL2 nicht, hier rechnet ein Hintergrund-Worker","stand":"2026-12-23"}
-{"id":"TC-ENGINE-02","text":"1000 Chunks in Bewegung nachladen (ohne Grafik)","status":"BESTANDEN","wert":"1001 Chunks, 99 % unter 7.0 ms, längster Schritt 15.3 ms, alles auf einem Kern","grund":"","stand":"2026-12-23"}
+{"id":"TC-ENGINE-01","text":"Netz bauen: Zeit und Einsparung","status":"ZIEL_VERFEHLT","wert":"228 µs je Chunk, 53 % weniger Flächen","grund":"Ziel 20 µs und 80 % ist für Grafikkarten-Rechenprogramme gedacht. Die gibt es in WebGL2 nicht, hier rechnet ein Hintergrund-Worker","stand":"2026-12-23"}
+{"id":"TC-ENGINE-02","text":"1000 Chunks in Bewegung nachladen (ohne Grafik)","status":"BESTANDEN","wert":"1001 Chunks, 99 % unter 7.6 ms, längster Schritt 9.6 ms, alles auf einem Kern","grund":"","stand":"2026-12-23"}
 {"id":"TC-ENGINE-03","text":"SVO-DAG: verlustfrei und klein","status":"ZIEL_VERFEHLT","wert":"94.5 % kleiner als roh (3607 Byte je Chunk, RLE 2951)","grund":"Ziel 95 % knapp verfehlt","stand":"2026-12-23"}
-{"id":"TC-ENGINE-04","text":"500 Leute: Rechenzeit je Schritt","status":"BESTANDEN","wert":"0.182 ms je Schritt (Ziel 2 ms)","grund":"","stand":"2026-12-23"}
+{"id":"TC-ENGINE-04","text":"500 Leute: Rechenzeit je Schritt","status":"BESTANDEN","wert":"0.156 ms je Schritt (Ziel 2 ms)","grund":"","stand":"2026-12-23"}
 {"id":"TC-ENGINE-05","text":"Grobe Stufe in der Ferne deckt dieselbe Fläche","status":"ZIEL_VERFEHLT","wert":"20 % der Daten der feinen Stufe","grund":"Der Wechsel wird durch Nebel und Abstand verdeckt, aber nicht weich überblendet","stand":"2026-12-23"}
-{"id":"TC-ENGINE-06","text":"1000 Körper fallen und stoßen an","status":"BESTANDEN","wert":"0.23 ms auf einem Kern, im Fallen gemessen","grund":"","stand":"2026-12-23"}
+{"id":"TC-ENGINE-06","text":"1000 Körper fallen und stoßen an","status":"BESTANDEN","wert":"0.14 ms auf einem Kern, im Fallen gemessen","grund":"","stand":"2026-12-23"}
 {"id":"TC-ENGINE-07","text":"Eigenbau-Voxel speichern und laden","status":"BESTANDEN","wert":"80 Voxel gleich","grund":"","stand":"2026-12-23"}
 {"id":"BROWSER","text":"In der App mit echten Fingertipps: bauen, hineinschauen, Person, Gesten, speichern","status":"BESTANDEN","wert":"Chromium, 390 × 844, Software-Grafik","grund":"","stand":"2026-12-23"}
