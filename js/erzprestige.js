@@ -27,4 +27,4 @@ export const LOOKS_P = {
   frost: { n: 'Eiszeit', d: 'Klares Eis mit blauem Kern.', ms: 'Legende', c: [[0.75, 0.9, 1], [0.35, 0.7, 1], [1, 1, 1], [0.6, 0.8, 0.95]], f: [[0.7, 0.92, 1], [1, 1, 1]] },
 };
 export const WEG = ['Münzen und Erze im Rucksack', 'Gekaufte Bomben und ihre Upgrades', 'Werkstatt-Upgrades', 'Freigeschaltete Minen und ihre Löcher'];
-export const BLEIBT = ['Prestige-Upgrades und Punkte', 'Story-Fortschritt und Relikte', 'Goldene Skins und Meisterschaft', 'Power-ups, Meilensteine und Statistik'];
+export const BLEIBT = ['Prestige-Upgrades und Punkte', 'Story-Fortschritt und Relikte', 'Goldene Skins und Meisterschaft', 'Meilensteine und Statistik'];

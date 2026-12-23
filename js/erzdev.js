@@ -28,7 +28,7 @@ export function createDev(X) {
       h('header', null, h('b', { text: 'Cheat-Menü' }), h('button', { type: 'button', text: '×', title: 'Schließen', on: { click: toggle } })),
       h('p', { text: 'Vor dem ersten Cheat wird dein echter Spielstand gesichert. Im Testmodus geben Meilensteine keine Belohnung.' }),
       h('section', null, h('h5', { text: 'Münzen' }), R(...[1e3, 1e4, 1e5, 1e6].map((v) => K('+' + v.toLocaleString('de-DE'), () => X.geld(S.money + v)))), R(g, K('Dazu', () => X.geld(S.money + wert(g))), K('Weg', () => X.geld(S.money - wert(g))), K('Genau so viel', () => X.geld(wert(g))))),
-      h('section', null, h('h5', { text: 'Fortschritt' }), R(K('Alle Bomben', X.alleBomben), K('Alle Upgrades', X.alleUpgrades), K('Alle Minen', X.alleMinen), K('Volle Power-ups', X.powerups)),
+      h('section', null, h('h5', { text: 'Fortschritt' }), R(K('Alle Bomben', X.alleBomben), K('Alle Upgrades', X.alleUpgrades), K('Alle Minen', X.alleMinen)),
         R(pp, K('Prestigepunkte dazu', () => X.punkte(wert(pp)))), R(pl, K('Prestige-Level setzen', () => X.level(Math.min(999, wert(pl))))), R(KF('Prestige zurücksetzen', X.prestigeWeg)),
         R(kp, K('Story hier starten', () => X.story(+kp.value))), R(K('Aktuelles Ziel erfüllen', X.missionFertig)), R(ms, K('Meilenstein-Fortschritt auf 90 %', () => X.zielFast(ms.value)), K('Meilenstein erfüllen (Probe)', () => X.zielFast(ms.value, 1)))),
       h('section', null, h('h5', { text: 'Bomben testen' }), R(bo, K('Bombe abwerfen', () => X.abwurf(bo.value)), K('Alle 9 nacheinander', X.alleTesten)), R(K('Explosion im Zentrum', X.knall), K('Bohrrausch laden', X.rausch), KF('Mine frisch aufbauen', X.neueMine))),

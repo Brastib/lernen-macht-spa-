@@ -205,6 +205,13 @@ Ersetzt durch die Kampagne, siehe Abschnitt 6.18.
 **Nicht getestet:** echte Handys und iPads, Ton nach Gehör.
 
 ## 6.19 – Weihnachten und Stadtleben
+
+### Geschenkbombe, HUD und Spuren (6.19)
+- `js/erzgeschenk.js`: Bombe `gift`. Phasen `wackel` → `auf` → `lauf` → `ende`. Alle Zeiten, Mengen und Tempi stehen in `GCFG`, Wichtelzahl und Radien in den Upgrades (`BOMBS`). Wichtel sind Figuren mit Stoß-Abfrage gegen die Blöcke (`solidC`), Plänen (renn, zick, jagd, fang, tanz, guck, panik) und eigenem Zünder. Schaden läuft über `explode` (gen 0,5 = Wichtel ohne Ketten, 0 = Finale). `geschenk.clear()` hängt an `mechClear`. Es gibt keinen Mehrspieler-Modus, also auch keinen Abgleich.
+- „Ho ho ho“ wird mit Formanten berechnet (`stimme`), keine Aufnahme.
+- HUD: ein CSS-Block „HUD kompakt“ mit `.eb.eb.eb` überschreibt die alten Maße. Kurz-Hinweise über `puls()`.
+- Spuren: `linie()` in `js/erzwinter.js`, Radmaße je Auto in `raeder()` (gleich wie `wheels` beim Zeichnen). Autoschnee: `schneeAuto` in Modell-Koordinaten.
+- Salz: Rolle `streuer` in `js/erzraeumen.js`.
 **Musik** (`js/erzmusik.js`): keine Aufnahmen. Noten in `LIEDER` (gemeinfreie Lieder bis 1857 plus drei eigene Stücke), einmal per `OfflineAudioContext` berechnet, höchstens 5 (Handy 3) im Speicher. Quellen kommen aus `orte()` in erzbomber.js (Laden, Café, Post, Märkte, Akkordeonspieler, Silvester). Höchstens zwei gleichzeitig, die zweite nur, wenn sie über 34 Blöcke entfernt ist. `S.musikAus` = Schalter in Hilfe und Handy-Menü. `noten(id)` prüft, ob Takte und Akkorde zusammenpassen.
 
 **Winterdienst** (`js/erzraeumen.js`): Schipper, Schieber, Räumfahrzeug (`car_truck` mit Pflug). Räumen = `winter.raeum(x, z, r)` stempelt in die Spurkarte, Neuschnee deckt das langsam wieder zu. Haufen in `haufen`, tauen von selbst. Dazu Deko-Trupp, Musikant, Schneeballschlacht, Atemwolken.

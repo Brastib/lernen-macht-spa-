@@ -32,6 +32,7 @@ function model(build) {
   build(o); return o;
 }
 
+const GOLDH = [255, 226, 122], DARKG = [150, 100, 24], SNOW = [246, 248, 255];
 const em = (c) => ({ c, e: true });
 // Grundform der allerersten Erzbomber-Bombe (2.80): Würfel mit drei überkreuzten Blöcken, dünnes Farbband, Kappe, Lunte.
 // a = halbe Kernbreite, b = halbe Gesamtbreite, c = halbe Armbreite. Bewusst wenige, klare Formen ohne Muster.
@@ -63,9 +64,33 @@ const BUILD = {
   bh(o) {   // schwarzer Block mit leuchtender, schräger Scheibe (goldener Skin = White Hole)
     block(o, 2, 3, 2, -1); o.fill(-6, 0, -6, 6, 0, 6, (x, y, z) => { const d = Math.hypot(x, z); if (d < 4.4 || d > 6.6) return null; o.set(x, Math.round(x * 0.34), z, d < 5.3 ? 'm' : 'a'); return null; });
   },
+  // ---------- Geschenk „Santas Rache“: Kiste und Deckel getrennt (der Deckel fliegt weg), dazu die Wichtel in Einzelteilen ----------
+  gift(o) {   // rotes Papier mit grünen Streifen und Sternen, goldenes Band über Kreuz, innen warmes Licht
+    const R = 5; o.fill(-R, -5, -R, R, 3, R, (x, y, z) => {
+      const ax = Math.abs(x), az = Math.abs(z), rand = Math.max(ax, az) === R; if (!rand) return y === -5 ? 'b' : y === -4 && ax < 5 && az < 5 ? [255, 214, 110] : null;
+      const u = ax === R ? z : x; if (Math.abs(u) <= 1) return Math.abs(u) === 1 ? 'm' : GOLDH; return (u + y + 40) % 5 === 0 ? 'a' : 'b'; });
+    for (const [u, y] of [[3, 1], [-3, -2]]) for (const [f, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const p = f ? [s * R, y, u * s] : [u * s, y, s * R]; o.set(p[0], p[1], p[2], [255, 244, 190], 1, true); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) o.set(p[0] + (f ? 0 : a), p[1] + c, p[2] + (f ? a : 0), GOLDH); }
+  },
+  gift_d(o) {   // Deckel mit großer Schleife
+    o.fill(-6, 0, -6, 6, 2, 6, (x, y, z) => { const ax = Math.abs(x), az = Math.abs(z); if (y < 2 && Math.max(ax, az) < 6) return null; if (ax <= 1 || az <= 1) return (ax === 1 && az >= 1) || (az === 1 && ax >= 1) ? 'm' : GOLDH; return y === 0 ? 'a' : 'b'; });
+    for (const s of [1, -1]) { o.fill(Math.min(s, s * 4), 3, -1, Math.max(s, s * 4), 5, 1, (x, y, z) => { const q = Math.abs(x); return q === 1 && y !== 3 ? null : q > 1 && q < 4 && y === 4 && z ? DARKG : y === 5 || q === 4 ? GOLDH : 'm'; }); o.fill(-1, 3, Math.min(s, s * 3), 1, 4, Math.max(s, s * 3), (x, y, z) => (Math.abs(z) === 3 && y === 4 ? null : y === 4 ? GOLDH : 'm')); }
+    o.fill(-1, 3, -1, 1, 5, 1, () => 'm'); o.set(0, 6, 0, [255, 246, 200], 1, true); o.set(0, 5, 0, GOLDH);
+  },
+  el_rumpf(o) {   // Mantel mit weißem Saum, Knöpfen und schwarzem Gürtel
+    o.fill(-2, 0, -1, 2, 5, 1, (x, y, z) => (y === 0 ? SNOW : y === 2 ? (z === 1 && !x ? GOLDH : [34, 30, 38]) : z === 1 && !x ? (y === 4 ? GOLDH : 'a') : 'b')); o.fill(-3, 0, -2, 3, 0, 2, (x, y, z) => (Math.abs(x) + Math.abs(z) < 5 ? SNOW : null)); o.fill(-2, 5, -2, 2, 5, 2, (x, y, z) => (Math.abs(x) === 2 && Math.abs(z) === 2 ? null : (x + z) % 2 ? 'a' : 'b'));
+  },
+  el_kopf(o) {   // großer Kopf, spitze Ohren, rote Nase, Wangen, Zipfelmütze mit Bommel
+    o.fill(-3, 0, -3, 3, 5, 3, (x, y, z) => { const ax = Math.abs(x), az = Math.abs(z); if (ax === 3 && az === 3) return null; if (z === 3) { if (ax === 1 && y === 1) return [150, 40, 46]; if (!x && y === 1) return [250, 250, 250]; if (ax === 1 && y === 3) return [24, 22, 30]; if (ax === 2 && y === 2) return [238, 120, 112]; } if (z < -1 || (z < 1 && y > 3)) return 'f'; return 'm'; });
+    o.set(0, 2, 4, [236, 74, 62]); for (const s of [1, -1]) { o.set(4 * s, 2, 0, 'm'); o.set(4 * s, 3, 0, 'm'); o.set(5 * s, 3, 0, 'm'); o.set(6 * s, 4, 0, 'm'); }
+    o.fill(-4, 5, -4, 4, 6, 4, (x, y, z) => { const d = Math.abs(x) + Math.abs(z); return Math.max(Math.abs(x), Math.abs(z)) >= 3 && d < 7 ? SNOW : y === 6 && d < 7 ? 'b' : null; });
+    o.fill(-3, 7, -3, 3, 8, 3, (x, y, z) => (Math.abs(x) === 3 && Math.abs(z) === 3 ? null : 'b')); o.fill(-2, 9, -2, 2, 10, 2, (x, y, z) => (Math.abs(x) === 2 && Math.abs(z) === 2 ? null : y === 9 ? 'a' : 'b')); o.fill(-1, 11, -2, 1, 12, 0, () => 'b'); o.fill(-1, 12, -4, 0, 12, -2, () => 'b');
+    o.fill(-1, 10, -6, 1, 12, -4, (x, y, z) => (Math.abs(x) + Math.abs(y - 11) + Math.abs(z + 5) < 3 ? GOLDH : null));
+  },
+  el_arm(o) { o.fill(-1, -4, -1, 0, 0, 0, (x, y) => (y === -4 ? 'm' : y === -3 ? SNOW : 'b')); },
+  el_bein(o) { o.fill(-1, -4, -1, 0, 0, 0, (x, y) => (y % 2 ? SNOW : 'a')); o.fill(-1, -5, -1, 0, -5, 2, () => 'b'); o.set(0, -4, 3, 'b'); o.set(-1, -4, 3, 'b'); o.set(0, -3, 3, GOLDH, 1, true); },
 };
 BUILD.rain = BUILD.std;
-const FULL = { drill: ['drill', 'drillh'] };   // Icons aus mehreren Teilen
+const FULL = { drill: ['drill', 'drillh'], gift: ['gift', 'gift_d'] }, HOCH = { gift_d: 4 };   // Icons aus mehreren Teilen
 
 const cache = {};
 const get = (k) => cache[k] || (cache[k] = model(BUILD[k] || BUILD.std));
@@ -75,6 +100,7 @@ const jit = (x, y, z) => [0.97, 1, 1, 0.98][((x * 73 ^ y * 151 ^ z * 283) >>> 1)
 // Farben der Bombe: 4 Färbungen für den Stadt-Shader (uT)
 export function bombTint(k, acc, gold, head) {
   if (k === 'bh') return gold ? [[1, 1, 1], [0.72, 0.87, 1], [1, 0.9, 0.5], [0.6, 0.45, 0.26]] : [[0.05, 0.04, 0.09], acc, [1, 0.72, 0.3], [0.6, 0.45, 0.26]];
+  if (k === 'gift' && !gold) return [[0.84, 0.12, 0.16], [0.1, 0.52, 0.24], [0.96, 0.72, 0.2], [1, 1, 1]];
   if (gold) return [[1, 0.76, 0.2], [1, 0.95, 0.66], [0.9, 0.6, 0.12], [0.6, 0.4, 0.16]];
   const body = { drill: [0.6, 0.63, 0.7], laser: [0.24, 0.25, 0.3] }[k] || [0.17, 0.18, 0.22];
   return [body, acc, head || [0.78, 0.81, 0.87], [0.74, 0.54, 0.3]];
@@ -123,7 +149,7 @@ export function bombIcon(k, accHex, gold, head, hid = '') {
   const o = get(k), acc = [1, 3, 5].map((i) => parseInt(accHex.slice(i, i + 2), 16) / 255), T = bombTint(k, acc, gold, head), px = new Map();
   const put = (x, y, z, c, lit) => { const q = x + ',' + y, a = px.get(q); if (!a || z > a.z) px.set(q, { x, y, z, c, lit }); };
   const flat = k === 'bh' ? (v) => Math.round(-v.z * 0.36) * (v.c !== 'b') : () => 0;   // Scheibe des Black Hole schräg von oben zeigen
-  for (const q of FULL[k] || [k]) for (const v of get(q).M.values()) put(v.x, v.y + flat(v), v.z, Array.isArray(v.c) ? v.c.map((q) => q * v.s) : T[CODE[v.c] - 1].map((q) => q * 255 * v.s), !v.e);
+  for (const q of FULL[k] || [k]) for (const v of get(q).M.values()) put(v.x, v.y + (HOCH[q] || 0) + flat(v), v.z, Array.isArray(v.c) ? v.c.map((q) => q * v.s) : T[CODE[v.c] - 1].map((q) => q * 255 * v.s), !v.e);
   if (o.tip) { const [x, y] = o.tip; for (const [a, b, c] of [[0, 0, WHITE], [1, 0, FIRE2], [-1, 0, FIRE2], [0, 1, FIRE2], [0, -1, FIRE2], [1, 1, FIRE], [-1, 1, FIRE], [1, -1, FIRE]]) put(x + a, y + b, 20 - Math.abs(a) - Math.abs(b), c, false); }
   for (const [x, y, z, c] of o.icon) put(x, y, z + 20, c, false);
   const all = [...px.values()], x0 = Math.min(...all.map((p) => p.x)), x1 = Math.max(...all.map((p) => p.x)), y0 = Math.min(...all.map((p) => p.y)), y1 = Math.max(...all.map((p) => p.y));
