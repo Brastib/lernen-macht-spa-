@@ -192,11 +192,19 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
-  { id: 'finanzamt-720', ver: '7.3', title: 'DAS FINANZAMT IST OFFEN', sub: 'Schalterhalle, Flure, Archiv', hero: { ic: 'coin', tag: 'Neu', d: 'Auch das Finanzamt hat jetzt drei Etagen: unten die Schalterhalle, darüber Büros und Besprechung, oben Archiv und Amtsleitung. Treppe und Aufzug liegen wie im Bauamt hinten rechts.' },
+  { id: 'finanzamt-740', ver: '7.4', title: 'DAS FINANZAMT IST OFFEN', sub: 'Schalterhalle, Flure, Archiv', hero: { ic: 'coin', tag: 'Neu', d: 'Auch das Finanzamt hat jetzt drei Etagen: unten die Schalterhalle, darüber Büros und Besprechung, oben Archiv und Amtsleitung. Treppe und Aufzug liegen wie im Bauamt hinten rechts.' },
     items: [
       { ic: 'help', n: 'Nummer ziehen', d: 'Am roten Automaten bekommst du eine Wartenummer. Es kann dauern.' },
       { ic: 'pick', n: 'Beamte bei der Arbeit', d: 'An den Schaltern, in den Büros und im Archiv ist etwas los. Wer dir begegnet, grüßt.' },
       { ic: 'find', n: 'Etwas zu entdecken', d: 'Formulare, das Einnahmen-Diagramm und der Tresor der Amtsleitung.' }], foot: 'Als Nächstes kommt die Klinik mit vier Etagen und Dach.' },
+  { id: 'jagd-730', ver: '7.3', title: 'JAGD UND BRUCH', sub: 'Die ganze Polizei jagt dich, und Sachen gehen wirklich kaputt', hero: { ic: 'cam', tag: 'Neu', d: 'Sobald du herumläufst, hat dich die Polizei auf dem Schirm. Renn (Sprint), flüchte in die U-Bahn oder ins Haus.' },
+    items: [
+      { ic: 'help', n: 'Alle Streifen jagen dich', d: 'Streifenwagen verlassen ihre Spur und rammen dich, Beamte rennen hinterher, schlagen zu und schießen mit dem Taser.' },
+      { ic: 'ok', n: 'Lebensbalken', d: 'Ist er leer, wirst du festgenommen. Ohne Treffer füllt er sich wieder.' },
+      { ic: 'wrench', n: 'Verletzte', d: 'Wen eine Rohbombe trifft, dem bricht ein Bein oder Arm ab (Würfel, kein Blut). Er ruft um Hilfe, und alle Uniformierten gehen auf dich los. Helfer bringen ihn wieder auf die Beine.' },
+      { ic: 'wrench', n: 'Rüstung und Sturmgewehr', d: 'Soldaten halten durch ihre Rüstung viel mehr aus. Ist einer ausgeschaltet, liegt sein Sturmgewehr da: einsammeln und mit „Feuern“ (Taste G) auf Uniformierte schießen.' },
+      { ic: 'pick', n: 'Mehr Wumms', d: 'Die Druckwelle schleudert Figuren durch die Luft, Helme fliegen davon. Das Gewehr hat Mündungsfeuer und Rückstoß und reißt Stücke aus den Wänden.' },
+      { ic: 'pick', n: 'Voxel brechen heraus', d: 'Rohbomben reißen echte Löcher in Häuser und Dinge. Die Würfel fliegen herum und bleiben liegen, bis die Bauarbeiter da waren.' }] },
   { id: 'bauamt-720', ver: '7.2', title: 'DAS BAUAMT IST OFFEN', sub: 'Drei Etagen mit Treppenhaus und Aufzug', hero: { ic: 'layers', tag: 'Neu', d: 'Lauf ins Bauamt hinein: unten Empfang und Wartebereich, darüber Büros und Zeichensaal, ganz oben Besprechung, Amtsleitung und Modellarchiv.' },
     items: [
       { ic: 'ok', n: 'Treppe und Aufzug', d: 'Beides liegt hinten rechts. Den Aufzug rufst du mit E, innen wählst du die Etage.' },
@@ -1558,7 +1566,7 @@ precision mediump float; void main(){}`);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 3);
     gl.useProgram(PSc.p); gl.uniformMatrix4fv(PSc.u.uL, false, SH.L);
     for (const c of chunks) if (c.n) { gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); }
-    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniform1f(PSm.u.uDk, winter.stufe()); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.ns); gl.bindVertexArray(CITY.vao); baustelle.schatten(m4, (k, M) => { const a = CITY.idx[k]; gl.uniformMatrix4fv(PSm.u.uL, false, m4.mul(SH.L, M)); gl.drawArrays(gl.TRIANGLES, a.o, a.n); }); }
+    if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniform1f(PSm.u.uDk, winter.stufe()); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.ns); if (R.ich) fahndung.bruch(); gl.bindVertexArray(CITY.vao); baustelle.schatten(m4, (k, M) => { const a = CITY.idx[k]; gl.uniformMatrix4fv(PSm.u.uL, false, m4.mul(SH.L, M)); gl.drawArrays(gl.TRIANGLES, a.o, a.n); }); }
     gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   function dynPass() {   // bewegliche Schatten
@@ -3246,6 +3254,7 @@ precision mediump float; void main(){}`);
   }
   const onKey = (e) => {
     if (DEV && e.ctrlKey && e.shiftKey && (e.key || '').toUpperCase() === 'D') { e.preventDefault(); dev.toggle(); return; }
+    if (R.ich && e.code === 'KeyG') { fahndung.feuer(true); return; }
     if (R.ich && spieler.key(e, true)) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const k = (e.key || '').toUpperCase();
@@ -3260,7 +3269,7 @@ precision mediump float; void main(){}`);
     else if (e.key === '-') CT.dist = Math.min(DMAX, CT.dist * 1.25);
     else if (k === 'S') { if (ov) closeOv(); else openShop('bombs'); }
   };
-  const onKeyUp = (e) => { if (R.ich) spieler.key(e, false); }; document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp);
+  const onKeyUp = (e) => { if (R.ich && e.code === 'KeyG') fahndung.feuer(false); if (R.ich) spieler.key(e, false); }; document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp);
 
   // ---------- Schleife ----------
   let raf = 0, last = performance.now(), alive = true;
@@ -4032,7 +4041,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     start: () => { const r = CITY.rooms.shop, q = r ? betrieb.world(r, r.dx, 2.6) : [W / 2, D + 12.5]; return q; }, blick: () => { const r = CITY.rooms.shop; if (!r) return Math.PI; const a = betrieb.world(r, 0, 0), b = betrieb.world(r, 10, 1.5); return Math.atan2(b[0] - a[0], b[1] - a[1]); }, zurueck: () => { CT.pitch = cam.pitch = 0.82; cam.dist = CT.dist = 80; CT.yaw = cam.yaw = 0.8; camReset(); },
     aussehen: () => ( { body: 'p_torso_slim', hair: 'x_haar_kurz', hat: 'x_bommel_a', acc: ['x_schal_a', 'p_backpack'], bag: false, h: 0.98, w: 1, tint: [[0.16, 0.38, 0.62], [0.2, 0.22, 0.3], [0.96, 0.82, 0.7], [0.36, 0.22, 0.12]] }) });
   // ---------- Fahndung, Rohbomben, Reparatur – nur beim Herumlaufen (js/erzfahndung.js) ----------
-  const fahndung = createFahndung({ CITY, R, gl, m4, root, boden: (...a) => spieler.boden(...a), strahl: (...a) => spieler.strahl(...a), schiebe: (...a) => spieler.schiebe(...a), heim: () => spieler.heim(), toast: (...a) => toast(...a), ton: sTone, part,
+  const fahndung = createFahndung({ CITY, R, gl, m4, root, attribs: () => cityAttribs(), akteure: () => [...CITY.peds, ...betrieb.acts, ...CITY.walk], boden: (...a) => spieler.boden(...a), strahl: (...a) => spieler.strahl(...a), schiebe: (...a) => spieler.schiebe(...a), heim: () => spieler.heim(), toast: (...a) => toast(...a), ton: sTone, part,
     say: (...a) => life.say(...a), schreck: (p, at) => life.react(p, 'run', 2.5 + Math.random() * 2, at), alarm: (...a) => cityAlarm(...a), newLook, figur: (p) => drawPerson(p, p), bahn: () => bahn, welt2: (r, a, b) => betrieb.world(r, a, b), raum: (k) => ROOMK[k], ringPos, ringS, ringLen, schatten: () => { SH.dirty = true; } });
   function cityAlarm(cx, cz, r, src) { if (r > 3) letzterKnall = { t: R.time, x: cx, z: cz }; if (CITY.ok && CITY.st) { if (r > 6 || BOMBTXT[src] && src !== 'std') { const b = BOMBTXT[src] || BOMBTXT.std; klatsch.merke('knall', { b: b[0], m: b[1], x: cx, z: cz }); } demo.mehr('laerm', r / 420 * (DS.lamp > 0.5 ? 2 : 1)); life.alarm(cx, cz, r, src); tiere.schreck(cx, cz, r); } }
   // Story-Figuren: Mister X / Joel laufen auf dem äußeren Gehweg zum Laden, gehen hinein (verschwinden) – dann erst die Meldung
@@ -4250,7 +4259,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const T4 = new Float32Array(k.tint.flat());
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
     const kleid = k.body === 'p_torso_dress' && !k.suit, bein = kleid ? 'p_leg_haut' : leg, sitzt = k1 > 1.1 && k2 > 1.1, gel = sitzt || (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < sicht(PRO.gel));   // weit weg genügt ein Bein aus einem Stück
-    for (const [sx, l, kn] of [[-0.125, l1, k1], [0.125, l2, k2]]) { const B = m4.mul(root, m4.mul(m4.mul(m4.tr(sx, 0.872, 0), m4.rx(l)), m4.sc(0.96, 1, 0.95))); if (!gel) cityPart(kleid ? 'p_leg' : leg, B, T4); else { cityPart(bein + '_o', B, T4); cityPart(bein + '_u', m4.mul(B, m4.mul(m4.mul(m4.tr(0, -0.4375, 0), m4.rx(kn)), m4.sc(0.98, sitzt ? 1.2 : 1, 0.98)))); } }   // etwas schmaler als der Oberkörper: nichts flackert mehr an der Hüfte
+    for (const [sx, l, kn] of [[-0.125, l1, k1], [0.125, l2, k2]]) { if (p.ab && p.ab.bein === (sx < 0 ? 0 : 1)) continue; const B = m4.mul(root, m4.mul(m4.mul(m4.tr(sx, 0.872, 0), m4.rx(l)), m4.sc(0.96, 1, 0.95))); if (!gel) cityPart(kleid ? 'p_leg' : leg, B, T4); else { cityPart(bein + '_o', B, T4); cityPart(bein + '_u', m4.mul(B, m4.mul(m4.mul(m4.tr(0, -0.4375, 0), m4.rx(kn)), m4.sc(0.98, sitzt ? 1.2 : 1, 0.98)))); } }   // etwas schmaler als der Oberkörper: nichts flackert mehr an der Hüfte
     cityPart(k.suit ? 'p_suit' : k.body, m4.mul(top, m4.tr(0, 0.875, 0)));
     if (kleid) {   // 5.4: die Bahnen folgen dem vorderen und dem hinteren Bein, heben sofort und fallen weich zurück
       const lv = Math.min(l1, l2), lh = Math.max(l1, l2), sz = Math.max(0, Math.min(1, (-lh - 0.45) / 0.7)), zv = Math.max(-1.46, Math.min(0, lv + 0.12 - sz * 0.1)), zh = Math.max(0, Math.min(1.1, lh - 0.12)), df = FLAT ? 0 : (R.dt || 0.016) * 2.6;
@@ -4261,7 +4270,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     const armM = (x, a, e, n, r) => { const th = -(a + e * 0.47); return m4.mul(top, m4.mul(Math.abs(n) > 0.01 ? m4.mul(m4.tr(x, 1.5, 0), m4.ry(n)) : m4.tr(x, 1.5, 0), r > 0.002 ? m4.mul(m4.tr(0, -Math.cos(th) * r, Math.sin(th) * r), m4.rx(a)) : m4.rx(a))); }, unten = (A, e) => m4.mul(A, m4.mul(m4.tr(0, -0.25, 0), m4.rx(e)));
     const A1 = armM(-sl, a1, e1, n1, r1), A2 = armM(sr, a2, e2, n2, r2), U1 = unten(A1, e1), U2 = unten(A2, e2), H1 = m4.mul(U1, m4.tr(0.031, -0.22, -0.031)), H2 = m4.mul(U2, m4.tr(0.031, -0.22, -0.031)), HA2 = m4.mul(U2, m4.tr(0, 0.25, 0));   // H = Mitte der Faust, HA2 = Armkoordinaten ab der Hand
     const auf = (s, nick = 0) => { const a = s === 1 ? a1 + e1 : a2 + e2, n = s === 1 ? n1 : n2; return m4.mul(s === 1 ? H1 : H2, m4.mul(m4.mul(m4.rx(-a), m4.ry(-n)), m4.rx(nick))); };   // aufrecht in der Hand, egal wie der Arm steht
-    for (const [A, U, e] of [[A1, U1, e1], [A2, U2, e2]]) if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(U, m4.sc(0.97, 1, 0.97))); } else cityPart(arm, A);
+    for (const [A, U, e] of [[A1, U1, e1], [A2, U2, e2]]) if (p.ab && p.ab.arm === (A === A1 ? 0 : 1)) continue; else if (gel && Math.abs(e) > 0.04) { cityPart(arm + '_o', A); cityPart(arm + '_u', m4.mul(U, m4.sc(0.97, 1, 0.97))); } else cityPart(arm, A);
     const head = m4.mul(top, m4.mul(m4.mul(m4.tr(0, 1.625, 0), m4.ry((p.look || 0) + look2 - dr)), m4.rx(tilt)));
     cityPart('p_head', head);
     if (!FLAT && Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]) < 30) {   // Nahansicht: Mund beim Kauen und Reden, Blinzeln
@@ -4391,7 +4400,7 @@ precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec
     R.fogC = fogR; gl.useProgram(PMg.p);
     gl.uniformMatrix4fv(PMg.u.uVP, false, cam.vp); gl.uniform3fv(PMg.u.uSun, sun); gl.uniform1f(PMg.u.uG, CITY.G); gl.uniform3fv(PMg.u.uFog, fc); gl.uniform2fv(PMg.u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
     gl.uniform3fv(PMg.u.uEye, cam.eye); gl.uniform3fv(PMg.u.uTint, mine.tint); gl.uniform1f(PMg.u.uX, 0); gl.uniform1f(PMg.u.uTime, R.time); gl.uniform3fv(PMg.u.uT, TINT0); shadowUniforms(PMg); gl.uniform1f(PMg.u.uSpec, 0); gl.uniform1f(PMg.u.uGl, 0); winter.uniforms(PMg.u); gl.uniform1f(PMg.u.uDk, winter.stufe());
-    gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic(); bahn.oberwelt(PMg.u);
+    gl.uniform1f(PMg.u.uDet, DETAIL ? 1 : 0.45); gl.uniform1f(PMg.u.uPx, 4); gl.uniformMatrix4fv(PMg.u.uM, false, m4.id()); gl.bindVertexArray(CITY.st.vao); cityStatic(); if (R.ich) fahndung.bruch(); bahn.oberwelt(PMg.u);
     if (GRAS.n) {   // Grasbüschel: wiegen sich im Wind und weichen Menschen und Hunden aus
       const u = GRAS.p.u, L = []; for (const p of [...CITY.peds, ...betrieb.acts, ...CITY.walk]) { if (p.hid || p.veh || p.room) continue; const d = Math.hypot(p.x - cam.eye[0], p.z - cam.eye[2]); if (d < 60) L.push([d, p.x, p.z]); if (p.dog && d < 60) L.push([d, p.dog.x, p.dog.z]); } L.sort((a, b) => a[0] - b[0]); const A = new Float32Array(24).fill(1e4); L.slice(0, 12).forEach((q, i) => { A[i * 2] = q[1]; A[i * 2 + 1] = q[2]; });
       gl.useProgram(GRAS.p.p); shadowUniforms(GRAS.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform1f(u.uTime, R.time); alltag.grasTex(gl, u); gl.uniform2fv(u.uP, A); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
