@@ -283,3 +283,11 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 - Aufzug: `lifteSim` in `erzspieler.js`, Zustand über `spieler.lift(k)`. Türen gehen nur auf der Etage auf, auf der die Kabine steht.
 - Mitarbeiter: Tabelle `AMT` in `erzbetrieb.js`.
 - `CITY.innen` hat für Häuser mit `etagen` ein fünftes Feld (hoch). Lichtkarte: Alpha 170 = ein Stockwerk, 255 = bis 9,3 Blöcke Höhe. Ohne das liegt oben Schnee.
+
+### 7.3 Jagd, Bruch, Verletzte
+- **Jagd:** Jede Polizei der Stadt jagt den Spieler, auch ohne Stufe (5 s Schonfrist). Streifenwagen werden aus dem Verkehr „geliehen“ und später zurückgesetzt, Figuren mit `uni:'pol'` versteckt und als Verfolger nachgebildet. Lebensbalken `p.hp`.
+- **Bruch** (`js/erzbruch.js`): getroffene Flächen werden im Stadt-Puffer auf Größe null gesetzt und als 0,25-Raster mit Loch in einen eigenen Puffer gebaut; Zustand = Originalbytes + Treffer, `heile()` stellt exakt her.
+- **Verletzte:** Bein/Arm über `p.ab` in `drawPerson` ausgeblendet, kein Blut. Danach Stufe 3 und alle Uniformierten. Helfer: Zivilisten 5 %, Beamte 90 %, höchstens zwei je Person; nach 60 s holt der Rettungsdienst ab.
+- **Rüstung:** Soldaten (`panzer`, 100 Punkte) verlieren kein Glied, Bombe 20–60, Kugel 17; Polizisten Kugel 34.
+- **Sturmgewehr:** ausgeschaltete Soldaten lassen es liegen (90 s), +30 Schuss, höchstens 120; Knopf oder Taste G. Trifft nur Uniformierte, nie Zivilisten. Weg nach Festnahme oder Verlassen.
+- **Wumms:** `wirf`/`flieg` (Figuren fliegen, `plat` + `gy`), `zeug` (Helme, Ausrüstung), `einschlag` (Radius 0,45, höchstens alle 0,25 s, Teil der normalen Reparatur).
