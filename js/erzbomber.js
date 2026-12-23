@@ -33,7 +33,7 @@ import { createMusik } from './erzmusik.js';
 import { createKlatsch } from './erzklatsch.js';
 import { createDemo } from './erzdemo.js';
 import { createVerhalten } from './erzverhalten.js';
-import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, vsFlat, fsFlat, lightMap } from './erztag.js';
+import { clockP, dayState, GLSL_DAY, GLSL_WIN, VS_SKY, FS_SKY, VS_GLOW, FS_GLOW, GSTRIDE, lightMap } from './erztag.js';
 import { pixIcon, hasIcon, oreURL, iconURL, blockURL, mineURL, faceSvg } from './erzicons.js';
 
 // ---------------- Welt ----------------
@@ -190,6 +190,13 @@ const BOMBS = [
 ];
 // Update-Ankündigungen (neuestes zuerst). Neues Update = neuer Eintrag oben; wird einmal pro Profil automatisch angekündigt.
 const UPDATES = [
+  { id: 'schnee-620', ver: '6.20', title: 'SCHNEE UND SCHATTEN', sub: 'Viele Fehler behoben, Schneemänner und glatte Wege', hero: { ic: 'gem', tag: 'Neu', d: 'Kinder rollen Schneekugeln, stapeln sie und setzen dem Schneemann den Hut auf. Auf glatten Wegen kann jemand ausrutschen. Wo Salz liegt, passiert das fast nie.' },
+    items: [
+      { ic: 'ok', n: 'Echte Schatten', d: 'Leute, Tiere und Autos werfen jetzt Schatten, die sich richtig über Bordsteine, Stufen und Mauern legen. Die schwarzen Platten unter den Autos sind weg.' },
+      { ic: 'pick', n: 'Winterdienst', d: 'Gestreut wird mit einem richtigen Streuwagen. Das Salz bleibt etwa zehn Minuten sichtbar liegen. Die Schaufel ruht beim Gehen auf der Schulter.' },
+      { ic: 'layers', n: 'Fußspuren', d: 'Spuren sieht man jetzt überall im Schnee, auch auf Gehwegen und in der Mine. Schneehaufen sind runder und verschieden geformt, der Schneefall ist feiner.' },
+      { ic: 'wrench', n: 'Kein Kreiseln mehr', d: 'Leute liefen um ihr Ziel herum, wenn dort schon jemand stand. Jetzt stellen sie sich daneben.' },
+      { bomb: 'gift' }], foot: 'Die Wichtel haben jetzt Knie und Füße, die beim Laufen richtig aufsetzen.' },
   { id: 'leben-619', ver: '6.19', title: 'WEIHNACHTEN IN ERZSTADT', sub: 'Musik, Schneeschipper und eine Stadt, die redet', hero: { ic: 'snd', tag: 'Neu', d: 'Auf dem Markt, im Laden, im Café und beim Akkordeonspieler am Brunnen läuft Weihnachtsmusik. Je näher du bist, desto lauter. In der Hilfe kannst du sie abschalten.' },
     items: [
       { bomb: 'gift' },
@@ -439,11 +446,11 @@ function mul(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++)
 // ---------------- Shader ----------------
 // 2.97: gemeinsames Licht für Blockwelt, Stadt und Effekte – Sonnenschatten (Schattenkarte) + einheitliche Farbstimmung
 const GLSL_SH = `
-uniform highp sampler2DShadow uShM; uniform mat4 uL; uniform float uShOn; uniform float uShS;
-float shadowAt(vec3 w){ if(uShOn<.5) return 1.; vec4 p=uL*vec4(w,1.); vec3 q=p.xyz*.5+.5;
- if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.; float t=1./uShS, s=0.;
- s+=texture(uShM,vec3(q.xy+vec2(-.7,-.7)*t,q.z-.0012)); s+=texture(uShM,vec3(q.xy+vec2(.7,-.7)*t,q.z-.0012));
- s+=texture(uShM,vec3(q.xy+vec2(-.7,.7)*t,q.z-.0012)); s+=texture(uShM,vec3(q.xy+vec2(.7,.7)*t,q.z-.0012)); return s*.25; }
+uniform highp sampler2DShadow uShM; uniform mat4 uL; uniform float uShOn; uniform float uShS; uniform highp sampler2DShadow uDnM; uniform mat4 uDL; uniform vec3 uDn;
+float pcf(highp sampler2DShadow m,vec3 q,float t){ return .25*(texture(m,vec3(q.xy+vec2(-.7,-.7)*t,q.z))+texture(m,vec3(q.xy+vec2(.7,-.7)*t,q.z))+texture(m,vec3(q.xy+vec2(-.7,.7)*t,q.z))+texture(m,vec3(q.xy+vec2(.7,.7)*t,q.z))); }
+float shadowAt(vec3 w){ if(uShOn<.5) return 1.; float s=1.; vec4 p=uL*vec4(w,1.); vec3 q=p.xyz*.5+.5;
+ if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){ q.z-=.00055; s=pcf(uShM,q,1./uShS); }
+ if(uDn.x>.5&&s>0.){ vec3 d=(uDL*vec4(w,1.)).xyz; float e=max(abs(d.x),abs(d.y)); if(e<1.&&d.z<1.){ d=d*.5+.5; d.z-=uDn.z; s*=mix(pcf(uDnM,d,1./uDn.y),1.,smoothstep(.85,1.,e)); } } return s; }   // zweite Karte: Leute, Tiere, Autos. Fällt dadurch richtig über Bordsteine, Stufen und Mauern
 ${GLSL_DAY}`;
 const VS_C = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aE;
@@ -455,7 +462,7 @@ const FS_C = `#version 300 es
 precision highp float; in vec3 vC; in float vL; in float vG; in vec3 vW; flat in vec3 vX;
 ${GLSL_SH}
 ${GLSL_WINTER}
-uniform vec3 uSun;
+uniform vec4 uLr; uniform vec3 uSun;
 uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec4 uFl[4]; uniform float uFlI[4]; uniform vec3 uTint; uniform float uTime; uniform float uDet; uniform float uOld; uniform float uFein; out vec4 o;
 float H(vec3 p){ p=fract(p*vec3(.1031,.1137,.0973)); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 // Feine Blöcke (4.2): 16×16 Pixel je Block, Muster läuft über Blockgrenzen weiter. Kerne der Erznester liegen auf geraden Pixeln.
@@ -498,7 +505,7 @@ void main(){
   for(int i=0;i<4;i++){ float fi=float(i); vec2 ce=vec2(mod(fi,2.)*4.+1.+floor(H(sd+fi*1.7)*2.),floor(fi/2.)*4.+1.+floor(H(sd+fi*2.9+4.)*2.)), q=pc-ce; float rr=1.+floor(H(sd+fi*3.7+9.)*2.);
    if(abs(q.x)+abs(q.y)<=rr){ in_=1.; float sg=q.y-q.x*(top?-1.:1.); al=mix(oc,vec3(1.),sg>.5?.35:0.)*(sg<-.5?.72:1.); f=1.; g=vG; } } }
  if(uFein>.5){ al=fa; g=fg; } else al*=mix(1.,f,det*uDet);
- if(top&&(kind==1||kind==6)) al=mix(al,vec3(.8,.85,.93),schnee(vW,nn,vec4(0.,0.,0.,-99.)));   // Winter: Schnee nur auf Gras und Laub, Erze und Krater bleiben gut sichtbar
+ if(top&&(kind==1||kind==6)) { float sq=schnee(vW,nn,vec4(0.,0.,0.,-99.)), tq=texture(uTr,(vW.xz-uLr.xy)*uLr.z).r; al=mix(al,vec3(.8,.85,.93)*(1.-smoothstep(.05,.36,tq)*vec3(.26,.22,.15)),sq); }   // Winter: Schnee nur auf Gras und Laub, Erze und Krater bleiben gut sichtbar
  vec3 c=al*vL*uTint; if(top) c*=1.03;
  float ed=min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)); if(uFein<.5) c*=mix(.93,.88+.12*step(.0625,ed)+0.,det*.8);
  float nd=dot(nn,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+nn*.06):.0; c=grade(c*.98,lightOf(nd,sh,.62));
@@ -1484,15 +1491,16 @@ export function erzbomber(fx, player) {
   // ---------- GL ----------
   const PC = prog(gl, VS_C, FS_C), PI = prog(gl, VS_I, FS_I);
   // Schattenkarte der Sonne: nur neu, wenn sich Blöcke oder die Stadt ändern (iPad-schonend)
-  const SH = { size: MOBILE ? 1024 : 2048, tex: null, fb: null, L: null, ok: false, dirty: true, last: 0, sun: [0, 0, 0] };
+  const SD = { size: MOBILE ? 1024 : 2048, L: null, ok: false };   // Karte für alles, was sich bewegt: jedes Bild neu, nur rund um den Blickpunkt
+  const SH = { size: MOBILE ? 2048 : TAB ? 3072 : 4096, tex: null, fb: null, L: null, ok: false, dirty: true, last: 0, sun: [0, 0, 0] };
   const PSc = prog(gl, `#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uL; void main(){ gl_Position=uL*vec4(aP,1.); }`, `#version 300 es
 precision mediump float; void main(){}`);
   const PSm = prog(gl, `#version 300 es
 layout(location=0) in vec3 aP; layout(location=3) in float aS; uniform float uDk; uniform mat4 uL; void main(){ gl_Position=aS>uDk+.5?vec4(2.,2.,2.,1.):uL*vec4(aP/64.,1.); }`, `#version 300 es
 precision mediump float; void main(){}`);
-  try {
-    SH.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SH.tex);
+  const karteNeu = (SH, unit) => { try {
+    SH.tex = gl.createTexture(); gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, SH.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SH.size, SH.size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1501,13 +1509,14 @@ precision mediump float; void main(){}`);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, SH.tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     SH.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
-  } catch (e) { SH.ok = false; }
-  function shadowMatrix() {   // Ortho-Projektion aus Sonnenrichtung über Grundstück + nahe Stadt
-    const cx = W / 2, cz = D / 2, cy = (typeof CITY !== 'undefined' && CITY.G) || H * 0.6, hs = Math.max(W, D) / 2 + 52;
+  } catch (e) { SH.ok = false; } };
+  karteNeu(SH, gl.TEXTURE3); karteNeu(SD, gl.TEXTURE5);
+  function shadowMatrix(cx = W / 2, cy = (typeof CITY !== 'undefined' && CITY.G) || H * 0.6, cz = D / 2, hs = Math.max(W, D) / 2 + 52, raster = 0) {   // Ortho-Projektion aus Sonnenrichtung über Grundstück + nahe Stadt
     const f = [-sun[0], -sun[1], -sun[2]], up = [0, 1, 0];
     const r = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]; const rl = Math.hypot(...r); r[0] /= rl; r[1] /= rl; r[2] /= rl;
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-    const e = [cx - f[0] * 260, cy - f[1] * 260, cz - f[2] * 260], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; if (raster) { const c = [cx, cy, cz], q = 2 * hs / raster, a = dot(r, c), b = dot(u, c), da = Math.round(a / q) * q - a, db = Math.round(b / q) * q - b; cx += r[0] * da + u[0] * db; cy += r[1] * da + u[1] * db; cz += r[2] * da + u[2] * db; }   // auf ganze Bildpunkte einrasten, sonst flimmern die Kanten
+    const e = [cx - f[0] * 260, cy - f[1] * 260, cz - f[2] * 260];
     const n = 1, fa = 560, V = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
     const P = [1 / hs, 0, 0, 0, 0, 1 / hs, 0, 0, 0, 0, -2 / (fa - n), 0, 0, 0, -(fa + n) / (fa - n), 1];
     const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let rr = 0; rr < 4; rr++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + rr] * V[c * 4 + k]; o[c * 4 + rr] = s; } return o;
@@ -1523,10 +1532,26 @@ precision mediump float; void main(){}`);
     if (typeof CITY !== 'undefined' && CITY.ok && CITY.st && CITY.st.n) { gl.useProgram(PSm.p); gl.uniform1f(PSm.u.uDk, winter.stufe()); gl.uniformMatrix4fv(PSm.u.uL, false, SH.L); gl.bindVertexArray(CITY.st.vao); gl.drawArrays(gl.TRIANGLES, 0, CITY.st.ns); gl.bindVertexArray(CITY.vao); baustelle.schatten(m4, (k, M) => { const a = CITY.idx[k]; gl.uniformMatrix4fv(PSm.u.uL, false, m4.mul(SH.L, M)); gl.drawArrays(gl.TRIANGLES, a.o, a.n); }); }
     gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  function dynPass() {   // bewegliche Schatten
+    SD.an = false; if (ISLE || !SD.ok || !SH.ok || DS.st < 0.02) return; const stadt = CITY.ok && CITY.st && CITY.st.n, far = sicht(PRO.flat), hs = Math.min(far, Math.ceil(Math.max(20, cam.dist * 1.25 + 8) / 6) * 6), t = cam.tg, e = cam.eye, l = Math.hypot(t[0] - e[0], t[2] - e[2]) || 1, v = Math.min(hs * 0.35, cam.dist * 0.4) * (1 - cam.dist / 200), cx = t[0] + (t[0] - e[0]) / l * v, cz = t[2] + (t[2] - e[2]) / l * v;
+    SD.L = shadowMatrix(cx, t[1], cz, hs, SD.size); SD.an = true; const near = (q, r = 6) => Math.abs(q.x - cx) < hs + r && Math.abs(q.z - cz) < hs + r;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, SD.fb); gl.viewport(0, 0, SD.size, SD.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.useProgram(PSm.p); gl.uniform1f(PSm.u.uDk, 9);
+    if (stadt) {
+      gl.bindVertexArray(CITY.vao); FLAT = true;
+      for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, c.KM || m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
+      for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
+      for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
+      for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && !p.unt && near(p)) drawPerson(p, p);
+      raeumen.schatten(cityPart, m4, near); tiere.draw({ cityPart, m4, box: () => {} }, true); FLAT = false; }
+    if (geschenk.P.length || R.bombs.length) { const q0 = R.meshQ; R.meshQ = []; geschenk.draw(); for (const b of R.bombs) drawBomb(b, true); gl.bindVertexArray(BMESH.vao); for (const q of R.meshQ) if (!q.xr) { gl.uniformMatrix4fv(PSm.u.uL, false, m4.mul(SD.L, q.M)); gl.drawArrays(gl.TRIANGLES, BMESH.idx[q.k].o, BMESH.idx[q.k].n); } R.meshQ = q0; }
+    gl.bindVertexArray(null); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
   function shadowUniforms(P) {   // für jedes Programm, das Schatten empfängt
+    gl.uniform1i(P.u.uDnM, 5); gl.uniform3f(P.u.uDn, SD.an ? 1 : 0, SD.size, 0.00035); if (SD.L) gl.uniformMatrix4fv(P.u.uDL, false, SD.L);
     gl.uniform1i(P.u.uShM, 3); gl.uniform1f(P.u.uShOn, SH.ok && SH.L && !ISLE ? 1 : 0); gl.uniform1f(P.u.uShS, SH.size); if (SH.L) gl.uniformMatrix4fv(P.u.uL, false, SH.L); if (P.u.uSun) gl.uniform3fv(P.u.uSun, sun);
     gl.uniform1f(P.u.uSt, DS.st); gl.uniform3fv(P.u.uSC, DS.S); gl.uniform3fv(P.u.uLC, DS.L);
     if (P.u.uWin) { gl.uniform3fv(P.u.uWin, DS.win); gl.uniform1f(P.u.uLamp, DS.lamp); }
+    if (P.u.uLr) gl.uniform4f(P.u.uLr, LM.x, LM.z, 1 / (LM.span || 1), CITY.G);
     if (P.u.uLm) { gl.uniform1i(P.u.uLm, 2); gl.uniform1f(P.u.uNi, CITY.ok && LM.tex ? DS.lamp : 0); gl.uniform4f(P.u.uLr, LM.x, LM.z, 1 / LM.span, CITY.G); }
   }
   let chunks = [];
@@ -2464,7 +2489,8 @@ precision mediump float; void main(){}`);
     if (goldS && Math.random() < 0.6 * fxScale()) part({ k: 5, x: b.x + (Math.random() - 0.5) * 1.4, y: b.y + (Math.random() - 0.3) * 1.4, z: b.z + (Math.random() - 0.5) * 1.4, vx: 0, vy: 0.4, vz: 0, s: 0.12 + Math.random() * 0.1, c: [1, 0.86, 0.4], e: 1, life: 1.2 + Math.random(), t: 0, rot: Math.random() * 6, rs: 3, ph: Math.random() * 6 });
     if (!mole && dig) R.tele = { t: 0.3, d: Math.max(0, (b.top || b.y) - Math.floor(b.y)), o: b.ores || 0, v: b.hunt ? b.hmax - b.hn : 0, m: b.hunt ? b.hmax : 0 };
   }
-  function drawBomb(b) {
+  function drawBomb(b, nur) {
+    if (nur) { const md = BMESH.idx[b.type] ? b.type : 'std'; R.meshQ.push({ k: md, M: m4.mul(m4.tr(b.x, b.y, b.z), m4.ry(b.wob + R.time * 1.6)) }); return; }
     if (b.type === 'drill' || b.type === 'mole') { drawDrill(b); return; }
     const t = b.type, bk = srcKey(t), md = BMESH.idx[t] ? t : 'std', bd = BOMBK[bk], goldS = isGold(bk), drilling = b.drill > 0;
     const spin = drilling ? (b.spin || R.time * 16) : b.wob + R.time * 1.6, rush = bk === 'drill' && R.drillRush > 0;
@@ -3208,7 +3234,7 @@ precision mediump float; void main(){}`);
   const dayNow0 = () => dayState(R.tod === undefined ? clockP(S.st.play || 0) : R.tod, ...sky3(mine), ISLE || (!TAG && !winter.aktiv));   // R.tod: feste Uhrzeit nur für Tests
   const NIGHTB = { 3: [1.5, 0], 4: [0.35, 0.85], 5: [0, 0.85], 6: [0, 0.4], 7: [0.1, 0.75] };   // Nachtlicht je Mine: [heller, grauer]
   let DS = dayNow(); const sun = DS.sun.slice(); SH.cos = Math.cos(PRO.sonne * Math.PI / 180);
-  const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), PFl = prog(gl, vsFlat, fsFlat(GLSL_SH)), VAO0 = gl.createVertexArray();
+  const PSky = prog(gl, VS_SKY, FS_SKY), PGl = prog(gl, VS_GLOW, FS_GLOW), VAO0 = gl.createVertexArray();
   function skyDraw() {   // zuletzt nach der undurchsichtigen Welt: kostet nur dort etwas, wo man Himmel sieht
     if (ISLE) return; const e = cam.eye, th = Math.tan(cam.fov / 2), a = cw / chh, f = [0, 1, 2].map((i) => cam.tg[i] - e[i]), l = Math.hypot(...f); for (let i = 0; i < 3; i++) f[i] /= l;
     const rl = Math.hypot(f[0], f[2]) || 1, r = [-f[2] / rl, 0, f[0] / rl], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; cam.r = r; cam.u = u;
@@ -3281,7 +3307,7 @@ precision mediump float; void main(){}`);
   function render() {
     camStep(R.dt || 0.016); camUpdate();
     DS = dayNow(); for (let i = 0; i < 3; i++) sun[i] = DS.sun[i];
-    shadowPass(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.activeTexture(gl.TEXTURE0);
+    shadowPass(); if (!untenSicht()) dynPass(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, SD.tex); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, SH.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, LM.tex); gl.activeTexture(gl.TEXTURE0);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
@@ -3409,12 +3435,14 @@ ${GLSL_SH}
 ${GLSL_WINTER}
 uniform vec3 uSun; uniform vec3 uFog; uniform vec2 uFogR; uniform vec3 uEye; uniform vec3 uTint; uniform float uX; uniform float uTime; uniform float uSpec; uniform float uGla; uniform vec3 uRimC; uniform sampler2D uLm; uniform vec4 uLr; uniform float uNi; out vec4 o;
 void main(){ if(uX>1.5){ float nl=.55+.45*max(dot(normalize(vN),uSun),0.); o=vec4(mix(vC,uX>2.5?vec3(.35,.85,1.):vec3(1.,.6,.15),.3)*(.7+nl*.7),.9); return; } if(uX>0.){ o=vec4(.25,1.,.45,.55+.2*sin(uTime*6.)); return; }
- vec3 c=mix(vC,vC*uTint,.35); vec3 n0=normalize(vN); float sn=uX<-.5||uGla>0.?0.:(uSnA>.5?schneeAuto(vP,n0):schnee(vW,n0,uLr))*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+3.4) sn*=1.-step(.5,texture(uLm,(vW.xz-uLr.xy)*uLr.z).a); if(sn>0.) c=mix(c,vec3(.86,.9,.97)*(.96+.06*H(floor((uSnA>.5?vP:vW)*8.)))*(.78+.26*mix(.45,max(dot(n0,uSun),0.),uSt)),sn);
+ vec3 c=mix(vC,vC*uTint,.35); vec3 n0=normalize(vN); float sn=uX<-.5||uGla>0.?0.:(uSnA>.5?schneeAuto(vP,n0):schnee(vW,n0,uLr))*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+3.4) sn*=1.-step(.5,texture(uLm,(vW.xz-uLr.xy)*uLr.z).a); vec2 tr=uX<-.5||uGla>0.||uSnA>.5?vec2(0.):tritt(vW,uLr)*(1.-vE); if(sn>0.&&uSnA<.5&&vW.y<uLr.w+.16&&vW.y>uLr.w-.2) n0=normalize(mix(n0,vec3(0.,1.,0.),sn*(vW.y<uLr.w+.06?1.:.72)));   // Bordstein, Rillen und Markierungen verschwinden unter der Schneedecke, statt als Kanten durchzuscheinen
+ if(sn>0.) c=mix(c,vec3(.86,.9,.97)*(.96+.06*H(floor((uSnA>.5?vP:vW)*8.)))*(.78+.26*mix(.45,max(dot(n0,uSun),0.),uSt))*(1.-tr.x*vec3(.27,.23,.16)),sn);
+ if(sn<.5&&tr.x+tr.y>0.) c*=1.-.1*tr.x; if(tr.y>0.) c=mix(c*.86,vec3(.93,.95,.98),step(.86,H(floor(vW*20.)))*.75*tr.y*(1.-sn));   // nasser Boden mit Salzkörnern
  if(uPx>0.){ vec3 q=floor(vP*uPx+.01), fw=fwidth(vP)*uPx; float d=1.-smoothstep(.5,1.7,max(fw.x,max(fw.y,fw.z))); c*=1.+((floor(H(q)*4.)/3.-.5)*.11*uDet+(uPx<5.?(H(floor(vP+.01))-.5)*.05:0.))*d*(1.-vE); } if(uUnt>.5){ vec3 q=floor(vP*4.+.01); c*=1.+(floor(H(q)*4.)/3.-.5)*.05*(1.-vE); float dU=distance(vW,uEye);   // unter der Erde: Fliesen mit Fugen, Lichtinseln der Lampen, weiche Schatten an Kanten
   if(vE<.5&&uUnt>1.5){ vec2 g=abs(n0.y)>.6?vW.xz/1.:vec2(abs(n0.x)>.5?vW.z:vW.x,vW.y)/vec2(.5,.35); vec2 fg=fwidth(g), e=smoothstep(vec2(0.),fg*1.4+.03,abs(fract(g)-.0)); vec2 e2=smoothstep(vec2(0.),fg*1.4+.03,1.-fract(g)); float fu=min(min(e.x,e.y),min(e2.x,e2.y)); c*=mix(1.,.8+.2*fu,1.-smoothstep(.15,.5,max(fg.x,fg.y))); c*=1.+(H(vec3(floor(g),3.))-.5)*.045;
    if(n0.y>.6){ vec2 l=vec2(cos(vW.x*.785),cos(vW.z*.785)); c*=1.+.05*l.x*l.y; vec3 V=normalize(uEye-vW); float sp=pow(1.-max(V.y,0.),3.); c+=vec3(1.,.95,.85)*sp*.1*(.6+.4*sin(vW.x*1.57)*sin(vW.z*1.57)); } }
   vec3 L=vec3(1.1,1.05,.97)*(.9+.13*n0.y+.05*abs(n0.x)); float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.); o=vec4(mix(mix(c*L,vC,vE),vec3(.05,.065,.1),f*f*.8),1.); return; }
- float nd=dot(normalize(vN),uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+normalize(vN)*.08):0.;
+ float nd=dot(n0,uSun), sh=nd>.02&&uSt>.01?shadowAt(vW+n0*.06):0.;
  vec4 lm=texture(uLm,(vW.xz-uLr.xy)*uLr.z); float inn=uX<-.5?0.:step(.5,lm.a)*step(vW.y,uLr.w+3.4); vec3 lp=uNi>0.?lm.rgb*2.*uNi*(1.-inn)*exp(-max(vW.y-uLr.w-3.,0.)*.4)*(.7+.3*max(normalize(vN).y,0.)):vec3(0.);   // Laternenlicht aus der Lichtkarte
  c=mix(mix(grade(c,lightOf(nd,sh,.55)),c*vec3(1.,.94,.82)*(.8+.16*max(normalize(vN).y,0.)),inn)+c*lp,c,vE);
  if(sn>.5) c+=vec3(.9,.95,1.)*step(.988,H(floor(vW*14.)+floor(uEye*.6)))*(.12+.45*sh*uSt)*uLC;   // Schnee glitzert
@@ -3442,7 +3470,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     sc: (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]),
   };
   // Geschenkbombe: eigene Figuren (js/erzgeschenk.js). Explosionen laufen über die normale Warteschlange. gen 0,5 = Wichtel (ohne Volltreffer und Ketten), Finale zählt als echte Bombe.
-  const geschenk = createGeschenk({ R, m4, MOBILE, cam: { get tg() { return cam.tg; }, get r() { return cam.r; }, get dist() { return cam.dist; } }, welt: () => ({ W, D }), solid: solidC, oben: topVis, AC: () => AC, aus: () => master, stumm: () => S.mute, ton: sTone, part, fx: () => fxScale(), text: (...a) => floatText(...a),
+  const geschenk = createGeschenk({ R, m4, MOBILE, cam: { get tg() { return cam.tg; }, get r() { return cam.r; }, get dist() { return cam.dist; } }, welt: () => ({ W, D }), solid: solidC, oben: topVis, spur: (x, z) => winter.abdruck(x, z, 0.09), AC: () => AC, aus: () => master, stumm: () => S.mute, ton: sTone, part, fx: () => fxScale(), text: (...a) => floatText(...a),
     ziel: () => (R.hover && !R.look && !R.unten ? { x: R.hover.x + 0.5, z: R.hover.z + 0.5 } : null), anzahl: () => UX('gift', 'anz'), radius: () => UX('gift', 'rad'), finale: () => UX('gift', 'fin'), kraft: () => mechPow('gift'), sieht: (x, y, z) => !cam.vp || seen(x, y, z),
     knall: (x, y, z, r, d, gross, sub) => explode(x, y - 0.7, z, r, d, undefined, 1, gross ? (sub ? 0.6 : 0) : 0.5, 'gift'),
     farbe: () => new Float32Array(bombTint('gift', [1, 0.3, 0.35], isGold('gift')).flat()), glanz: () => (isGold('gift') ? { spec: 1.6, rim: [1, 0.78, 0.3], gl: 0 } : { spec: 0, rim: [0, 0, 0], gl: 0 }), teil: (k, M, t, o) => R.meshQ.push({ k, M, t, spec: o.spec, rim: o.rim, gl: o.gl }) });
@@ -3996,10 +4024,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     for (const id of S.story.q) { const w = whoOf(id); if (!(v && v.who === w && v.st !== 'out') && !VIS.q.some((e) => e.who === w)) storyHail(id); }   // offenes Gespräch ohne Figur → kommt
   }
   // ---------- Zeichnen ----------
-  let FLAT = false;   // true: Modelle als flachen Schatten zeichnen (flatDraw)
+  let FLAT = false;   // true: Modelle in die bewegliche Schattenkarte zeichnen (dynPass)
   function cityPart(k, M, tint) {
     const a = CITY.idx[k]; if (!a) return;
-    if (FLAT) { gl.uniformMatrix4fv(PFl.u.uM, false, M); gl.drawArrays(gl.TRIANGLES, a.o, a.n); return; }
+    if (FLAT) { gl.uniformMatrix4fv(PSm.u.uL, false, m4.mul(SD.L, M)); gl.drawArrays(gl.TRIANGLES, a.o, a.n); return; }
     gl.uniformMatrix4fv(PMg.u.uM, false, M); if (tint) gl.uniform3fv(PMg.u.uT, tint);
     gl.drawArrays(gl.TRIANGLES, a.o, a.n);
   }
@@ -4044,6 +4072,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'schuh') { l1 = -1.4; l2 = 0.42; lean = 0.82; a1 = -0.75 + S1(t * 9) * 0.07; a2 = -0.8 - S1(t * 8) * 0.07; tilt = 0.4; }
     else if (po === 'gaehn') { a2 = -2.05; lean = -0.06; tilt = -0.26; }
     else if (po === 'wippt') { tilt = 0.05 + S1(t * 7) * 0.05; a1 = 0.1; a2 = 0.12; lean = S1(t * 3.5) * 0.03; }
+    else if (po === 'rutscht') { const u = Math.sin(Math.min(1, t / 1.2) * Math.PI); a1 = -1.9 * u + S1(t * 19) * 0.5 * u; a2 = -1.9 * u - S1(t * 19) * 0.5 * u; l1 = -0.55 * u; l2 = 0.4 * u; lean = -0.3 * u + S1(t * 13) * 0.1 * u; dy = -0.05 * u; }   // rudert mit den Armen und fängt sich
+    else if (po === 'faellt') { const u = Math.min(1, t / 0.4), h = t < 2.1 ? 0 : Math.min(1, (t - 2.1) / 0.9), f = u * u * (1 - h * h * (3 - 2 * h)); dy = -0.66 * f; l1 = -1.45 * f; l2 = -1.3 * f; lean = -0.32 * f + (h > 0 && h < 1 ? 0.5 * Math.sin(h * Math.PI) : 0); a1 = t < 0.5 ? -2.4 * u : 0.55 * f; a2 = t < 0.5 ? -2.1 * u : 0.6 * f; tilt = t > 0.6 && t < 1.9 ? 0.3 * S1(t * 3) : 0; if (h >= 1) { a2 = -0.35 + S1(t * 11) * 0.3; a1 = 0.1; tilt = 0.3; } }   // landet auf dem Hosenboden, steht auf, klopft sich ab
+    else if (po === 'bauch') { a1 = a2 = t < 1.7 ? -2.5 : -0.5; tilt = t < 1.7 ? -0.5 : 0.2; if (t > 2.7) { a2 = -0.35 + S1(t * 11) * 0.3; a1 = -0.3 - S1(t * 11) * 0.3; } }
+    else if (po === 'rollt') { a1 = a2 = -1.25; lean = 0.55; tilt = -0.2; }
     else if (po === 'liegestuetz') { const u = 0.5 + 0.5 * S1(t * 3.6); dy = 0.1 + u * 0.2; a1 = a2 = -1.42 - (1 - u) * 0.25; tilt = -0.55; }
     else if (po === 'kniebeuge') { const u = 0.5 - 0.5 * Math.cos(t * 3.2); l1 = l2 = -1.35 * u; a1 = a2 = -0.3 - 1.25 * u; lean = 0.42 * u; tilt = -0.2 * u; }
     else if (po === 'schaufel') { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); lean = 0.28 + e * 0.38; a1 = -0.95 - e * 0.15; a2 = -0.6 + e * 0.1; tilt = 0.25; l1 = -0.35; l2 = 0.28; look2 = q > 0.55 && q < 0.85 ? 0.25 : 0; }
@@ -4087,7 +4119,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'fluestert') { lean = 0.26; tilt = 0.04; look2 = 0.2; }
     else if (po === 'streut') { tilt = 0.14; lean = 0.07; }
     else if (po === 'schimpft') { a2 = -1.45 + S1(t * 9) * 0.22; a1 = 0.3; lean = 0.17; tilt = 0.08; }
-    if (p.maeh || p.schieb) { a1 = a2 = -1.12; lean = 0.1; tilt = 0.18; } if (p.rechen && po !== 'rechen') a2 = -0.5;
+    if (p.maeh || p.schieb || p.streuw) { a1 = a2 = -1.12; lean = 0.1; tilt = 0.18; } if (p.rechen && po !== 'rechen') a2 = -0.5;
     const isst = !p.hid && (sb === 'essen' || po === 'eat'); let biss = 0, mundauf = 0, kau = 0, essen = null, essen0 = null, hub = 0; const su = Math.max(0, Math.min(1, (S1(t * 1.3) - 0.1) / 0.45)), schluck = su * su * (3 - 2 * su);   // 5.1: Bissen für Bissen – heben, abbeißen, kauen, absetzen
     if (isst) {
       const c = (t + p.lat * 3) % 3.6, hebt = c < 0.6 ? c / 0.6 : c < 1.15 ? 1 : c < 1.7 ? 1 - (c - 1.15) / 0.55 : 0, r = hebt * hebt * (3 - 2 * hebt), rest = p.rest !== undefined ? p.rest : po === 'eat' ? Math.max(0, 1 - t / 13) : 0.8, f = p.imbiss ? 'p_pommes_stk' : p.speise || (po === 'eat' ? (p.lat < 0.45 ? 'p_doener' : 'p_burger') : 'p_burger'), zwei = /doener|burger/.test(f);
@@ -4105,11 +4137,11 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     else if (po === 'droht') { a2 = -2.0 + S1(t * 9) * 0.16; a1 = 0.25; lean = 0.2; tilt = 0.15; }
     else if (po === 'kauert') { l1 = -1.75; l2 = -1.55; a1 = -2.5 + S1(t * 17) * 0.05; a2 = -2.6 - S1(t * 19) * 0.05; lean = 0.62; tilt = 0.35; }
     // 5.2: Knie und Ellbogen. Beim Gehen beugt sich das Bein, das nach vorn schwingt; im Sitzen hängen die Unterschenkel bei allen gleich nach unten.
-    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.schieb || p.akk || p.plakat || p.rechen || p.schaufel || p.carry || p.waffe || p.imbiss || k.box || k.bag);
+    const amp = Math.min(1, vv * 0.7) * ga, C1 = Math.cos(ph), geht = (l1 === sw || po === 'run' || po === 'marsch' || po === 'waffe' || po === 'dribbel') && vv > 0.15, vollA = !!(hold || essen || p.fern || p.lampe || p.schild || p.greif || p.putz || p.maeh || p.schieb || p.streuw || p.akk || p.plakat || p.rechen || p.schaufel || p.carry || p.waffe || p.imbiss || k.box || k.bag);
     if (geht && lauf) { const v = lauf * 0.2; l1 -= v; l2 -= v; if (!vollA && a1 === -sw) { a1 = -sw * (1 + lauf * 0.5) - lauf * 0.15; a2 = sw * (1 + lauf * 0.5) - lauf * 0.15; } }
     if (geht && po !== 'marsch') { dy = Math.abs(C1) * amp * (vv > 2.4 ? 0.07 : 0.035); if (!po) { lean += amp * (0.03 + lauf * 0.13); tilt -= amp * 0.02 * S1(p.ph * 2); } }
     let k1 = geht ? Math.max(0, -C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l1 < -0.5 ? -l1 : 0, k2 = geht ? Math.max(0, C1) * amp * (0.95 + lauf * 0.75) + 0.05 : l2 < -0.5 ? -l2 : 0;
-    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel' || po === 'schaufel') { k1 = 0.45; k2 = 0.15; } else if (po === 'schuh') { k1 = 1.5; k2 = 1.35; } else if (po === 'hockt') { k1 = 2.25; k2 = 2.1; } else if (po === 'kniebeuge') { k1 = k2 = -l1 * 1.72; } else if (po === 'liegestuetz') k1 = k2 = 0.05;
+    if (po === 'sit' || (p.veh && po !== null && po === 'sit')) { dy = -0.24; l1 = -1.5; l2 = -1.46; k1 = 1.5 + S1(t * 0.9 + p.lat * 9) * 0.05; k2 = 1.42 + (p.lat > 0.45 ? S1(t * 5) * 0.06 : 0); } else if (po === 'faellt') { const q = Math.max(0, -dy / 0.66); k1 = 0.25 * q; k2 = 0.6 * q; if (t > 2.1 && t < 3) { k1 = 0.9 * Math.sin((t - 2.1) / 0.9 * Math.PI) + 0.25 * q; k2 = k1; } } else if (po === 'duck') { k1 = k2 = 2.0; } else if (po === 'kauert') { k1 = 2.25; k2 = 2.15; } else if (po === 'knueppel' || po === 'schaufel') { k1 = 0.45; k2 = 0.15; } else if (po === 'schuh') { k1 = 1.5; k2 = 1.35; } else if (po === 'hockt') { k1 = 2.25; k2 = 2.1; } else if (po === 'kniebeuge') { k1 = k2 = -l1 * 1.72; } else if (po === 'liegestuetz') k1 = k2 = 0.05;
     if (geht || ['duck', 'kauert', 'spaeh', 'schleich', 'taumel', 'stoss', 'anlegen', 'zielen', 'rechen', 'knueppel', 'humpelt', 'schuh', 'hockt', 'kniebeuge', 'schaufel', 'stampft'].includes(po)) { const f = (l, k) => 0.4375 * (Math.cos(l) + Math.cos(l + k)); dy = Math.max(f(l1, k1), f(l2, k2)) - 0.875 + (geht ? Math.abs(C1) * lauf * 0.09 : 0); }   // das Standbein bleibt immer auf dem Boden
     const dreh = geht && !p.veh ? -sw * 0.32 : !po && !p.veh && !p.carry ? S1(t * 0.55 + p.lat * 9) * 0.07 : 0;   // Oberkörper dreht gegen die Beine, im Stehen verlagert sich das Gewicht
     let e1 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.5 : po === 'talkfrag' || po === 'zuckt' ? -0.95 : po === 'talkruf' ? -0.5 : po === 'hoert' ? (p.lat > 0.42 ? -1.35 : -0.1) : po === 'lacht' ? -1.1 : po === 'winkt' ? -0.1 : po === 'talk' || sb === 'talk' ? -0.75 + S1(t * 2.7) * 0.25 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.1 : po === 'cheer' ? -0.08 + S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, S1(ph)) * 0.32 * amp : -0.12, e2 = vollA ? 0 : po === 'liegestuetz' ? -(0.5 - 0.5 * S1(t * 3.6)) * 1.3 : po === 'schuh' ? -0.45 : po === 'kratz' ? -1.45 + S1(t * 15) * 0.16 : po === 'gaehn' ? -1.75 : po === 'talkfrag' ? -1.0 : po === 'talkruf' ? -0.55 : po === 'hoert' ? (p.lat > 0.42 ? -1.25 : -0.1) : po === 'lacht' ? -1.0 : po === 'winkt' ? -0.35 + S1(t * 11) * 0.45 : po === 'talk' || sb === 'talk' ? -0.9 + S1(t * 3.1) * 0.3 : (po === 'run' && p.lat <= 0.45) || (po !== 'run' && vv > 2.4) ? -1.45 : po === 'sit' ? -0.55 : po === 'kauert' ? -1.0 : po === 'cheer' ? -0.08 - S1(t * 9) * 0.08 : po === 'abwehr' ? -0.5 : geht ? -0.18 - Math.max(0, -S1(ph)) * 0.32 * amp : -0.12; if (po === 'mega') { a2 = -1.42; e2 = -0.75; } if (po === 'droht' || po === 'fist') e2 = -0.4;
@@ -4128,9 +4160,10 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
     if ((p.carry || k.box) && !po) { const b = p.carry && p.carry.startsWith('p_tablett') ? 0.33 : 0.29; g1 = [-b, 1.13, 0.34]; g2 = [b, 1.13, 0.34]; }
     if (p.megafon && po === 'mega') g2 = [0.03, 1.55, 0.47];
     if (p.fern && po !== 'liegt') { g1 = [-0.2, 1.8, 0.42]; g2 = [0.2, 1.8, 0.42]; }
-    if (p.maeh || p.schieb) { g1 = [-0.26, 1.24, 0.38]; g2 = [0.26, 1.24, 0.38]; }
+    if (p.maeh || p.schieb || p.streuw) { g1 = [-0.26, 1.24, 0.38]; g2 = [0.26, 1.24, 0.38]; }
     if (p.akk) { const q = 0.05 * S1(t * 2.6); g1 = [-0.4 - q, 1.2, 0.42]; g2 = [0.4 + q, 1.2, 0.42]; ding = m4.mul(m4.tr(0, 1.0, 0.32), m4.sc(1 + q * 2.4, 1, 1)); }
-    if (p.schaufel) { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); ding = m4.mul(m4.mul(m4.tr(0.06, 1.33 + e * 0.13, 0.2 + e * 0.05), m4.ry(q > 0.55 && q < 0.9 ? 0.5 * Math.sin((q - 0.55) / 0.35 * Math.PI) : 0)), m4.rx(-0.55 - (1 - e) * 0.65)); g2 = an(ding, -0.03, 0.06, 0.03); g1 = an(ding, -0.03, -0.36, 0.03); }
+    if (p.schaufel && po !== 'schaufel') { ding = m4.mul(m4.tr(0.37, 1.3, 0.26), m4.rx(2.2 + S1(ph * 2) * 0.03 * Math.min(1, vv))); g2 = an(ding, -0.03, -0.12, 0.03); }   // unterwegs liegt sie auf der Schulter
+    else if (p.schaufel) { const q = (t * 0.55) % 1, u = q < 0.45 ? q / 0.45 : q < 0.7 ? 1 - (q - 0.45) / 0.25 : 0, e = u * u * (3 - 2 * u); ding = m4.mul(m4.mul(m4.tr(0.06, 1.33 + e * 0.13, 0.2 + e * 0.05), m4.ry(q > 0.55 && q < 0.9 ? 0.5 * Math.sin((q - 0.55) / 0.35 * Math.PI) : 0)), m4.rx(-0.55 - (1 - e) * 0.65)); g2 = an(ding, -0.03, 0.06, 0.03); g1 = an(ding, -0.03, -0.36, 0.03); }
     else if (p.rechen) { if (po === 'rechen') { ding = m4.mul(m4.tr(0.02, 1.66, 0.08 + S1(t * 3.4) * 0.12), m4.rx(-0.62)); g2 = an(ding, 0.03, -0.3, 0.03); g1 = an(ding, 0.03, -0.62, 0.03); } else { ding = m4.mul(m4.tr(sr + 0.02, 1.92, 0.16), m4.rx(0.06)); g2 = an(ding, 0.03, -0.8, 0.03); } }
     if (p.waffe && p.waffe !== 'w_ruecken' && ['anlegen', 'praesent', 'waffe', 'marsch'].includes(po)) {
       const gross = p.waffe === 'w_werfer', rk = p.rueck || 0; waffeM = gross ? (po === 'anlegen' ? m4.mul(m4.tr(0.5, 1.46, 0.12 - rk * 0.09), m4.rx(-rk * 0.08)) : m4.mul(m4.tr(0.5, 1.46, 0), m4.rx(-0.35))) : po === 'anlegen' ? m4.mul(m4.tr(0.16, 1.42, 0.36 - rk * 0.07), m4.rx(-rk * 0.08)) : po === 'praesent' ? m4.mul(m4.tr(0, 1.02, 0.42), m4.rx(-1.5708)) : m4.mul(m4.mul(m4.tr(0.13, 1.06, 0.36), m4.ry(-1.15)), m4.rx(-0.55));
@@ -4152,7 +4185,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       }
       [dy, l1, l2, a1, a2, tilt, lean, k1, k2, e1, e2, dr, n1, n2, r1, r2] = A.cur; hold = A.hold;
     }
-    const lg = po === 'liegt' || po === 'liegestuetz' || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (po === 'liegt' || po === 'liegestuetz' ? 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
+    const liegt = po === 'liegt' || po === 'liegestuetz' || (po === 'bauch' && t < 1.6), lg = liegt || p.lg ? (p.lg = Math.max(0, Math.min(1, (p.lg || 0) + (liegt ? po === 'bauch' ? 1.6 : 1 : -1) * (FLAT ? 0 : R.dt || 0.016) * 1.8))) : 0;
     const root = m4.mul(m4.mul(m4.tr(p.x + (p.ox || 0), CITY.G + (p.gy === undefined ? 0.1 : p.gy) + dy + lg * 0.22, p.z + (p.oz || 0)), lg ? m4.mul(m4.ry(gier), m4.rx(lg * 1.5708)) : p.sz ? m4.mul(m4.ry(gier), m4.tr(0, 0, p.sz)) : m4.ry(gier)), m4.sc(k.w * k.h * (p.veh ? 0.84 : 1), k.h * (p.veh ? 0.96 : 1), k.w * k.h * (p.veh ? 0.84 : 1))), top0 = lean ? m4.mul(root, m4.mul(m4.mul(m4.tr(0, 0.86, 0), m4.rx(lean)), m4.tr(0, -0.86, 0))) : root, top = dr ? m4.mul(top0, m4.ry(dr)) : top0;
     const T4 = new Float32Array(k.tint.flat());
     const leg = k.suit ? 'p_leg_suit' : k.uni ? 'p_leg_trupp' : 'p_leg', arm = k.suit ? 'p_arm_suit' : k.uni && k.uni !== 'pol' ? 'p_arm_trupp' : 'p_arm';
@@ -4219,16 +4252,14 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
   }
   // Schatten von Menschen, Hunden und Autos (3.9): gleiche Haltung wie die Figur, Richtung und Länge von Sonne oder Mond.
   // Stencil: überlappende Körperteile dunkeln nur einmal ab.
-  function flatDraw(fogR) {
-    if (DS.st < 0.02) return; const far = sicht(PRO.flat), near = (q) => Math.hypot(q.x - cam.eye[0], q.z - cam.eye[2]) < far, u = PFl.u;
-    gl.useProgram(PFl.p); shadowUniforms(PFl); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform3f(u.uSd, sun[0] / sun[1], CITY.G + 0.125, sun[2] / sun[1]); gl.uniform3fv(u.uEye, cam.eye); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
-    gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.depthMask(false); FLAT = true;
-    for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) if (!c.hid && near(c)) cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)));
-    for (const p of CITY.peds) if (!p.hid && near(p)) { drawPerson(p, p); if (p.dog && p.hand) drawDog(p.dog); }
-    for (const w of CITY.walk) if (near(w)) { w.ph = w.ph || 0; w.v = w.wait || w.stay ? 0 : w.sp; drawPerson(w, Object.assign({}, LOOKS[w.who], { box: w.box })); }
-    for (const p of betrieb.acts) if (!p.hid && !p.veh && !p.room && (!p.plat || p.role === 'spion' && p.gy > -0.05 && p.gy < 0.05) && near(p)) drawPerson(p, p);
-    tiere.draw({ cityPart, m4, box }, true);
-    FLAT = false; gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.useProgram(PMg.p);
+  // Weicher Kontaktschatten unter Fahrzeugen: ein sanft auslaufender Fleck statt der früheren schwarzen Platte
+  const PKo = prog(gl, `#version 300 es
+uniform mat4 uVP; uniform vec4 uP; uniform vec2 uH; out vec2 vQ; void main(){ vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; vQ=q*(uH+.55); float s=sin(uP.w),c=cos(uP.w); gl_Position=uVP*vec4(uP.x+vQ.x*c+vQ.y*s,uP.y,uP.z-vQ.x*s+vQ.y*c,1.); }`, `#version 300 es
+precision highp float; in vec2 vQ; uniform vec2 uH; out vec4 o; void main(){ vec2 d=abs(vQ)-uH+.35; float l=length(max(d,0.))+min(max(d.x,d.y),0.); o=vec4(0.,0.,.02,.5*(1.-smoothstep(-.35,.75,l))); }`);
+  function kontakt() {
+    const u = PKo.u; gl.useProgram(PKo.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.bindVertexArray(VAO0); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
+    for (const c of [...(CITY.parked || []), ...CITY.cars, ...CITY.jagd]) { if (c.hid || !seen(c.x, CITY.G, c.z, 5) || Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > 160) continue; const b = CITY.idx[c.k].b; gl.uniform4f(u.uP, c.x, CITY.G + 0.035, c.z, c.yaw); gl.uniform2f(u.uH, Math.min(b[3], c.k === 'bus' ? 1.25 : 1.05), b[5] - 0.1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND); gl.useProgram(PMg.p);
   }
   // Nachts: Schein der Laternen, Scheinwerfer mit Lichtkegel, Rücklichter – alles in einem Zeichenaufruf
   const GLW = { n: 0, max: MOBILE ? 900 : 2400, d: new Float32Array((MOBILE ? 900 : 2400) * GSTRIDE), vao: gl.createVertexArray(), vb: gl.createBuffer() };
@@ -4305,7 +4336,7 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       gl.useProgram(GRAS.p.p); shadowUniforms(GRAS.p); gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniform1f(u.uTime, R.time); alltag.grasTex(gl, u); gl.uniform2fv(u.uP, A); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFog, fc); gl.uniform2fv(u.uFogR, [fogR[0] + 30, fogR[1] + 120]);
       gl.bindVertexArray(GRAS.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 15, GRAS.n); gl.useProgram(PMg.p);
     }
-    gl.bindVertexArray(CITY.vao); flatDraw(fogR); gl.uniform1f(PMg.u.uPx, 0); gl.uniform1f(PMg.u.uSnK, 0);   // Wolken, Vögel und Leute tragen keinen Schnee
+    kontakt(); gl.bindVertexArray(CITY.vao); gl.uniform1f(PMg.u.uPx, 0); gl.uniform1f(PMg.u.uSnK, 0);   // Wolken, Vögel und Leute tragen keinen Schnee
     const lum = Math.min(1, (fc[0] + fc[1] + fc[2]) / 3 * 1.15), cw = fc.map((q) => (q * (1 - lum) + lum) * 1.35), cloudT = new Float32Array([...cw, 1, 1, 1, 1, 1, 1, 1, 1, 1]);   // Wolken in der Stimmung der Mine
     for (const c of CITY.clouds || []) {
       const a = c.a + R.time * c.v, x = W / 2 + Math.cos(a) * c.r, y = CITY.G + c.y, z = D / 2 + Math.sin(a) * c.r, d = Math.hypot(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]), q = Math.max(0, Math.min(1, (d - 34) / 34)), k = c.s * q * q * (3 - 2 * q); if (k < 0.02) continue;
@@ -4318,17 +4349,17 @@ void main(){ float f=clamp((distance(vW,uEye)-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);
       cityPart(!glide && Math.sin(R.time * 11 + c.ph) > 0 ? 'vogel1' : 'vogel2', m4.mul(m4.mul(m4.tr(W / 2 + dx * l + dz * o, CITY.G + c.y + Math.sin(R.time * 0.6 + c.ph) * 1.8, D / 2 + dz * l - dx * o), m4.ry(a + tn)), m4.rz(-tn * 1.5)));
     }
     if (CITY.chim && CITY.chim.length && R.parts.length < 300 && Math.random() < (R.dt || 0.016) * 7) { const q = CITY.chim[(Math.random() * CITY.chim.length) | 0]; part({ k: 2, x: q[0], y: q[1] + 0.3, z: q[2], vx: 0.5, vy: 1.3, vz: 0.2, s: 0.55, c: [0.7, 0.7, 0.72], e: 0, life: 4.5, t: 0, rot: 0, rs: 0.3 }); }
-    const carBox = (c) => CITY.idx[c.k].b, under = (c) => { const b = carBox(c); cityPart('shadow', m4.mul(m4.mul(m4.tr(c.x, CITY.G + 0.03, c.z), m4.ry(c.yaw)), m4.sc(b[3] * 1.85, 1, b[5] * 1.95))); };
+    const carBox = (c) => CITY.idx[c.k].b;
     const wheels = (c, y0 = 0) => {   // vier Räder: rollen mit dem Tempo, vorn lenken sie ein
       if (Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) > (MOBILE ? 75 : 115)) return; const b = carBox(c), bus = c.k === 'bus', wz = b[5] - 0.875, wx = bus ? 1.08 : b[3] - 0.24, q = bus ? 1.12 : c.k === 'car_suv' || c.k === 'car_truck' || c.k === 'car_post2' || c.k === 'car_swat' ? 1.08 : 1, fein = Math.hypot(c.x - cam.eye[0], c.y || 0, c.z - cam.eye[2]) < (MOBILE ? 9 : 17) && Math.abs(cam.eye[1] - CITY.G) < 12 ? '_f' : '', k = bus ? 'rad_gross' : c.k === 'car_sport' || c.k === 'car_x' ? 'rad_sport' : 'rad', M = m4.mul(m4.tr(c.x, CITY.G + y0, c.z), m4.ry(c.yaw)), ro = m4.rx(c.roll || 0);
       for (const z of bus ? [2, -3.375] : [wz, -wz]) for (const x of [wx, -wx]) { let T = m4.mul(M, m4.tr(x, (bus ? 0.5 : 0.39) * (bus ? 1 : q), z)); if (z > 0) T = m4.mul(T, m4.ry(c.steer || 0)); T = m4.mul(T, ro); cityPart(k + fein, q === 1 ? T : m4.mul(T, m4.sc(1, q, q))); }
     };
-    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; under(c); winter.auto(PMg.u, c, true); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); gl.uniform1f(PMg.u.uSnA, 0); wheels(c); }
+    for (const c of CITY.parked || []) { if (!seen(c.x, CITY.G + 1, c.z, 4)) continue; winter.auto(PMg.u, c, true); cityPart(c.k, m4.mul(m4.tr(c.x, CITY.G - 0.02, c.z), m4.ry(c.yaw)), new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); gl.uniform1f(PMg.u.uSnA, 0); wheels(c); }
     for (const r of CITY.rotors || []) cityPart('rotor', m4.mul(m4.mul(m4.tr(r.x, r.y, r.z), m4.ry(r.yaw)), m4.mul(m4.rz(R.time * r.sp + r.ph), m4.sc(r.q, r.q, r.q))));
     const dt0 = Math.max(1e-3, R.dt || 0.016), T0 = new Float32Array(12).fill(1);
     for (const c of [...CITY.cars, ...CITY.jagd]) {
       if (c.hid) continue; const ds = c.v * dt0, dy = Math.atan2(Math.sin(c.yaw - (c.py === undefined ? c.yaw : c.py)), Math.cos(c.yaw - (c.py === undefined ? c.yaw : c.py))); c.py = c.yaw; c.roll = (c.roll || 0) + ds / 0.38; if (ds > 0.004) c.steer = (c.steer || 0) + (Math.max(-0.6, Math.min(0.6, dy / ds * c.hl * 1.5)) - (c.steer || 0)) * Math.min(1, dt0 * 8);
-      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; under(c); const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
+      if (!seen(c.x, CITY.G + 1, c.z, 6)) continue; const wk = c.k === 'bus' ? 0.35 : 1, ac = Math.max(-7, Math.min(5, (c.v - (c.vv === undefined ? c.v : c.vv)) / dt0)); c.vv = c.v; c.fk = (c.fk || 0) + (-ac * 0.005 * wk - (c.fk || 0)) * Math.min(1, dt0 * 5); c.fr = (c.fr || 0) + (Math.max(-0.06, Math.min(0.06, dy / dt0 * c.v * 0.012)) * wk - (c.fr || 0)) * Math.min(1, dt0 * 5);   // Federung: nickt beim Bremsen, neigt sich in der Kurve
       const M = c.KM = m4.mul(m4.mul(m4.tr(c.x, CITY.G - 0.02 + Math.sin(R.time * 9 + c.hl * 7) * 0.004 * Math.min(1, c.v), c.z), m4.ry(c.yaw)), m4.mul(m4.mul(m4.tr(0, 0.3, 0), m4.rx(c.fk)), m4.mul(m4.rz(c.fr), m4.tr(0, -0.3, 0)))); winter.auto(PMg.u, c, false); cityPart(c.k, M, new Float32Array([...c.col, 1, 1, 1, 1, 1, 1, 1, 1, 1])); gl.uniform1f(PMg.u.uSnK, 0); gl.uniform1f(PMg.u.uSnA, 0); wheels(c);
       if (c.post) {   // Fahrertür und Hecktüren mit eigenen Angeln
         const b = carBox(c), hw = b[3] - 0.125, L = b[5] - 0.125, a = c.post.tv || 0, e = (c.post.th || 0) * 2.1; cityPart(c.k + '_t', m4.mul(M, m4.mul(m4.tr(hw, 0, L - 0.625), m4.ry(-1.15 * a)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.tr(-hw, 0, -L), m4.ry(e)))); cityPart(c.k + '_h', m4.mul(M, m4.mul(m4.mul(m4.tr(hw, 0, -L), m4.ry(-e)), m4.sc(-1, 1, 1))));

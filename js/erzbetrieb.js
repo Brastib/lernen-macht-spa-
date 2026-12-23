@@ -16,7 +16,9 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   const turn = (p, a, dt, k = 8) => { p.yaw += angTo(p.yaw, a) * Math.min(1, dt * k); };
   function* wait(p, s, yaw) { p.v = 0; while (s > 0) { const dt = yield; s -= dt; if (yaw !== undefined) turn(p, yaw, dt); } }
   function* go(p, x, z, sp, weiter) {   // weiter = nur ein Zwischenpunkt: nicht abbremsen (vorher stockte der Gang an jedem Wegpunkt)
-    for (;;) { const dt = yield, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (CITY.net.alarm && !p.story && !p.trupp && CITY.net.road(p.x + dx / (d || 1) * 0.6, p.z + dz / (d || 1) * 0.6) && !CITY.net.road(p.x, p.z)) { p.v = 0; continue; } const v0 = (sp || p.sp) * (weiter ? 1 : Math.min(1, 0.45 + d)), v = p.v + (v0 - p.v) * Math.min(1, dt * 7); if (d > 0.02) turn(p, Math.atan2(dx, dz), dt); if (d <= Math.max(v * dt, 0.004)) { p.x = x; p.z = z; if (!weiter) p.v = 0; return; } p.x += dx / d * v * dt; p.z += dz / d * v * dt; p.v = v; }
+    let nah = 1e9, fest = 0;
+    for (;;) { const dt = yield, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < nah - 0.04) { nah = d; fest = 0; } else if ((fest += dt) > (d < 0.8 ? 0.6 : d < 2 ? 2 : 1e9)) { p.v = 0; return; }   // jemand steht auf dem Platz: daneben stehen bleiben statt endlos im Kreis zu laufen
+      if (CITY.net.alarm && !p.story && !p.trupp && CITY.net.road(p.x + dx / (d || 1) * 0.6, p.z + dz / (d || 1) * 0.6) && !CITY.net.road(p.x, p.z)) { p.v = 0; continue; } const v0 = (sp || p.sp) * (weiter ? 1 : Math.min(1, 0.45 + d)), v = p.v + (v0 - p.v) * Math.min(1, dt * 7); if (d > 0.02) turn(p, Math.atan2(dx, dz), dt); if (d <= Math.max(v * dt, 0.004)) { p.x = x; p.z = z; if (!weiter) p.v = 0; return; } p.x += dx / d * v * dt; p.z += dz / d * v * dt; p.v = v; }
   }
   function* path(p, pts, sp) { for (let i = 0; i < pts.length; i++) yield* go(p, pts[i][0], pts[i][1], sp, i < pts.length - 1); }
   function* ring(p, o, s1, sp) {   // auf dem Gehweg entlang, kurzer Weg
@@ -241,7 +243,8 @@ export function createBetrieb(X) {   // X: { CITY, R, MOBILE, newLook, ringLen, 
   function sim(dt) {
     for (const m of muell) m.t += dt;
     for (const p of acts) {
-      p.t += dt; p.gen.next(dt); p.ph += p.v * 4.2 * dt; const v = p.veh;
+      p.t += dt; if (p.re && /^(rutscht|faellt|bauch)$/.test(p.re.k)) { p.v = 0; if ((p.re.t += dt) > p.re.dur) p.re = null; } else p.gen.next(dt);   // wer ausrutscht, macht erst danach weiter
+      p.ph += p.v * 4.2 * dt; const v = p.veh;
       if (v) { if (v.wagen) X.bahnSitz(p); else { const [x, z] = world(v.v, v.lx, v.lz); p.x = x; p.z = z; p.yaw = v.v.yaw + v.ry; p.gy = v.y; } }
     }
     for (const p of acts) if (!p.hid && !p.veh && !p.room && !p.unt && p.spieler === undefined && p.v > 0.3) for (const q of [...acts, ...CITY.peds]) {   // Platz machen: wer sich zu nahe kommt, weicht zur Seite

@@ -107,10 +107,12 @@ export function createGeschenk(X) {
       if (e.plan === 'panik') e.wunsch += Math.sin(e.t * 7) * 5 * dt;
       if (e.plan === 'tanz') { e.yaw += dt * 9; if (e.boden && Math.random() < dt * 5) hoch = 5; } else if (e.plan !== 'guck') {
         e.ck = (e.ck || 0) - dt; if (e.boden && (e.ck <= 0 || e.ziel === undefined)) { e.ck = 0.14; const w = e.wunsch + (e.plan === 'zick' ? Math.sign(Math.sin(e.t * 6)) * 0.8 : 0); e.ziel = weit(e, w) > 1.5 ? w : richtung(e, w, true); if (e.plan === 'renn' && e.ziel !== w) e.wunsch = e.ziel; }
-        e.yaw = dreh(e.yaw, e.ziel === undefined ? e.yaw : e.ziel, dt * 11); v = e.sp; if (e.boden && Math.random() < dt * (panik ? 3.5 : 0.7)) hoch = 6; }
+        e.yaw = dreh(e.yaw, e.ziel === undefined ? e.yaw : e.ziel, dt * 8); v = e.sp; if (e.boden && Math.random() < dt * (panik ? 3.5 : 0.7)) hoch = 6; }
     }
-    if (e.boden) { const k = Math.min(1, dt * 12), s = Math.sin(e.yaw), c = Math.cos(e.yaw); e.vx += (s * v - e.vx) * k; e.vz += (c * v - e.vz) * k; if (v) { const x = e.x + s * 0.62, z = e.z + c * 0.62, y = e.y + 0.5; if (fest(x, y, z) && !fest(x, y + 1, z) && !fest(x, y + 1.9, z) && !fest(e.x, e.y + 2, e.z)) hoch = C.sprung; } if (hoch) { e.vy = hoch; e.boden = false; } }
-    bewege(e, dt); const tat = Math.hypot(e.vx, e.vz); e.v = tat; e.ph += tat * dt * 3.4 / e.g; e.lt += dt;
+    if (e.boden) { const s = Math.sin(e.yaw), c = Math.cos(e.yaw), schief = e.ziel === undefined ? 0 : Math.abs(Math.atan2(Math.sin(e.ziel - e.yaw), Math.cos(e.ziel - e.yaw))); e.tv = (e.tv || 0) + (v * Math.max(0.3, 1 - schief * 0.45) - (e.tv || 0)) * Math.min(1, dt * (v ? 7 : 12)); e.vx = s * e.tv; e.vz = c * e.tv;   // läuft immer dahin, wohin er schaut, und bremst in engen Kurven
+      if (v) { const x = e.x + s * 0.62, z = e.z + c * 0.62, y = e.y + 0.5; if (fest(x, y, z) && !fest(x, y + 1, z) && !fest(x, y + 1.9, z) && !fest(e.x, e.y + 2, e.z)) hoch = C.sprung; } if (hoch) { e.vy = hoch; e.boden = false; } }
+    const x0 = e.x, z0 = e.z; bewege(e, dt); const weg = Math.hypot(e.x - x0, e.z - z0), tat = weg / Math.max(dt, 1e-4); e.v = (e.v || 0) + (tat - (e.v || 0)) * Math.min(1, dt * 14); if (e.boden) { const h = Math.floor(e.ph * 2); if (h !== e.tr && weg > 0) { e.tr = h; const s = h ? 0.1 : -0.1; X.spur && X.spur(e.x + Math.cos(e.yaw) * s, e.z - Math.sin(e.yaw) * s); } e.ph = (e.ph + weg / schrittL(e)) % 1; if (tat < 0.3 && e.tv > 1) e.tv *= 0.5; }   // der Schrittzähler folgt dem wirklich gelaufenen Weg
+    e.lt += dt;
     if (e.lt > 0.7) {   // kommt er nicht voran, dreht er um, beim dritten Mal springt er mit einem Riesensatz aus der Enge
       const w = Math.hypot(e.x - e.lx, e.z - e.lz); if (v > 0 && w < 0.35) { e.hz++; stat.hilfe++; e.wunsch = e.ziel = richtung(e, e.yaw + Math.PI + rnd(-0.8, 0.8), true); if (e.plan !== 'panik') { e.plan = 'renn'; e.pt = 1; } if (e.hz > 1) { e.hz = 0; satz(e); } } else e.hz = 0; e.lx = e.x; e.lz = e.z; e.lt = 0; }
   }
@@ -118,7 +120,7 @@ export function createGeschenk(X) {
   function frei(e) {   // Decke über dem Kopf: Er taucht mit einer Schneewolke auf der nächsten freien Fläche wieder auf
     puff(e); for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, d = 1.5 + i * 0.25, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d, w = X.welt(); if (x < 1 || z < 1 || x > w.W - 1 || z > w.D - 1) continue; e.x = x; e.z = z; e.y = X.oben(x, z) + 1.02; e.vy = 7; e.boden = false; e.ziel = undefined; puff(e); return; } }
   function bewege(e, dt) {   // Stoß-Abfrage gegen die echten Blöcke, jede Achse einzeln
-    const C = GCFG, B = C.breite, frei = (x, y, z) => { for (const a of [-B, B]) for (const b of [-B, B]) for (const c of [0.05, 0.7, C.hoehe]) if (fest(x + a, y + c, z + b)) return false; return true; };
+    const C = GCFG, B = C.breite, frei = (x, y, z) => { for (const a of [-B, B]) for (const b of [-B, B]) for (const c of [0.002, 0.7, C.hoehe]) if (fest(x + a, y + c, z + b)) return false; return true; };
     if (!frei(e.x, e.y, e.z)) { for (let q = 0.25; q < 24; q += 0.25) if (frei(e.x, e.y + q, e.z)) { e.y += q; e.vy = 0; break; } }   // steckt er in einem Block (Gelände hat sich geändert), kommt er oben wieder heraus
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(e.vx), Math.abs(e.vy), Math.abs(e.vz)) * dt / 0.3)), d = dt / n;
     for (let i = 0; i < n; i++) {
@@ -128,6 +130,13 @@ export function createGeschenk(X) {
     }
     e.stauch = Math.max(0, (e.stauch || 0) - dt * 5);
   }
+
+  // ---------- Gang: ein Zyklus = zwei Schritte. In der Standphase bleibt der Fuß genau dort, wo er aufsetzt ----------
+  const BL = 2.8 * VOX, HUEFT = 6 * VOX, stand = (e) => 0.6 - 0.24 * Math.min(1, (e.v || 0) / 4.5), reich = (e) => (0.3 + 0.16 * Math.min(1, (e.v || 0) / 4)) * HUEFT * 2 * e.g, schrittL = (e) => reich(e) / stand(e);
+  function fuss(e, u) {   // u = 0…1: Fußpunkt vor/hinter der Hüfte und Höhe (in Körpergröße 1)
+    const d = stand(e), r = reich(e) / e.g / 2; u = ((u % 1) + 1) % 1; if (u < d) return [r - 2 * r * (u / d), 0]; const q = (u - d) / (1 - d), s = q * q * (3 - 2 * q); return [-r + 2 * r * s, Math.sin(q * Math.PI) * (0.13 + 0.12 * Math.min(1, (e.v || 0) / 4.5))]; }
+  function knie(z, y) {   // zwei gleich lange Beinteile bis zum Fußpunkt (z nach vorn, y nach oben von der Hüfte): Winkel für Hüfte und Knie, Knie zeigt nach vorn
+    const l = Math.min(Math.hypot(z, y), BL * 1.999), a = Math.acos(Math.min(1, l / (2 * BL))), w = Math.atan2(z, -y); return [-(w + a), 2 * a]; }
 
   // ---------- Ablauf ----------
   function sim(dt) {
@@ -162,18 +171,23 @@ export function createGeschenk(X) {
     }
   }
   function figur(e) {
-    if (X.sieht && !X.sieht(e.x, e.y + 0.8, e.z)) return; const S1 = Math.sin, v = Math.min(1, (e.v || 0) / 2.5), luft = !e.boden, panik = e.lunte < GCFG.panik, sw = S1(e.ph) * v * 0.95; let l1 = sw, l2 = -sw, a1 = -sw * 1.1, a2 = sw * 1.1, lean = v * 0.24, dy = Math.abs(Math.cos(e.ph)) * v * 0.07, ny = 0, roll = 0;
-    if (luft) { l1 = 0.7; l2 = -0.5; a1 = a2 = -2.5 + S1(e.t * 26) * 0.3; lean = e.vy > 0 ? -0.12 : 0.18; if (e.plan === 'raus') { l1 = l2 = -1; lean = S1(e.t * 8) * 0.4; } }
-    else if (e.plan === 'tanz') { a1 = -2.6 + S1(e.t * 14) * 0.5; a2 = -2.6 - S1(e.t * 14) * 0.5; l1 = Math.max(0, S1(e.t * 14)) * -0.9; l2 = Math.max(0, -S1(e.t * 14)) * -0.9; }
-    else if (e.plan === 'guck' || e.plan === 'land') { ny = S1(e.t * 5) * 0.8; a1 = -0.2; a2 = e.plan === 'guck' ? -2.2 + S1(e.t * 11) * 0.3 : -0.2; roll = S1(e.t * 3) * 0.05; }
-    else if (e.plan === 'jagd' || e.plan === 'fang') { a1 = -1.5 + S1(e.ph * 2) * 0.2; a2 = -1.5 - S1(e.ph * 2) * 0.2; lean += 0.12; }
-    if (panik && !luft) { a1 = -2.9 + S1(e.t * 30) * 0.35; a2 = -2.9 - S1(e.t * 30) * 0.35; }
-    const blink = panik ? 0.5 + 0.5 * S1(e.lunte * e.lunte * 26) : 0, st = (e.stauch || 0) * 0.3 - (panik ? (1 - e.lunte / GCFG.panik) * 0.22 : 0), g = e.g, o = { spec: 0, rim: [blink, blink * 0.8, blink * 0.35], gl: 0.5 + blink * 0.5 };
-    const top = m4.mul(m4.mul(m4.tr(e.x, e.y + dy, e.z), m4.mul(m4.ry(e.yaw), m4.mul(m4.rx(lean), m4.rz(roll)))), m4.sc(g * (1 + st * 0.7), g * (1 - st), g * (1 + st * 0.7))), T = e.T;
-    for (const [x, a] of [[-1, l1], [2, l2]]) X.teil('el_bein', m4.mul(top, m4.mul(m4.tr(x * VOX, 5.5 * VOX, 0), m4.rx(a - lean * 0.6))), T, o);
-    X.teil('el_rumpf', m4.mul(top, m4.tr(0, 5.8 * VOX, 0)), T, o);
-    for (const [x, a, s] of [[-3, a1, 1], [4, a2, -1]]) X.teil('el_arm', m4.mul(top, m4.mul(m4.tr(x * VOX, 10.6 * VOX, 0.5 * VOX), m4.mul(m4.rx(a), m4.rz(s * -0.12)))), T, o);
-    X.teil('el_kopf', m4.mul(top, m4.mul(m4.tr(0, 11.9 * VOX, 0), m4.mul(m4.ry(ny + (panik ? S1(e.t * 24) * 0.25 : 0)), m4.rx(-lean * 0.8 + S1(e.t * 4 + e.lat * 6) * 0.05)))), T, o);
+    if (X.sieht && !X.sieht(e.x, e.y + 0.8, e.z)) return; const S1 = Math.sin, v = Math.min(1, (e.v || 0) / 4.5), geht = Math.min(1, (e.v || 0) / 0.8), luft = !e.boden, panik = e.lunte < GCFG.panik, g = e.g; e.lu = (e.lu || 0) + ((luft ? 1 : 0) - (e.lu || 0)) * Math.min(1, (R.dt || 0.016) * 14);
+    const zw = e.ph * Math.PI * 2, hebe = Math.abs(S1(zw * 1 + 0.6)) * 0.055 * v * geht, tief = 0.05 + 0.05 * v * geht, H = HUEFT * (1 - tief) + hebe;   // Hüfte senkt sich beim Laufen etwas und federt zweimal je Zyklus
+    let f1 = fuss(e, e.ph), f2 = fuss(e, e.ph + 0.5); f1 = [f1[0] * geht, f1[1] * geht]; f2 = [f2[0] * geht, f2[1] * geht];
+    let arm = S1(zw + 0.9) * (0.35 + 0.75 * v) * geht, a1 = arm, a2 = -arm, lean = 0.05 + v * geht * 0.24, ny = 0, roll = S1(zw + 0.4) * 0.05 * geht, wind = S1(zw + 0.9) * 0.16 * geht, el = 0;
+    if (e.plan === 'tanz' && !luft) { a1 = -2.6 + S1(e.t * 14) * 0.5; a2 = -2.6 - S1(e.t * 14) * 0.5; f1 = [0.05, Math.max(0, S1(e.t * 14)) * 0.2]; f2 = [0.05, Math.max(0, -S1(e.t * 14)) * 0.2]; roll = S1(e.t * 14) * 0.1; }
+    else if ((e.plan === 'guck' || e.plan === 'land') && !luft) { ny = S1(e.t * 5) * 0.8; a1 = -0.15; a2 = e.plan === 'guck' ? -2.3 + S1(e.t * 11) * 0.3 : -0.15; roll = S1(e.t * 3) * 0.04; }
+    else if (e.plan === 'jagd' || e.plan === 'fang') { a1 = -1.45 + arm * 0.3; a2 = -1.45 - arm * 0.3; lean += 0.08; }
+    if (panik && !luft) { a1 = -2.8 + S1(e.t * 27) * 0.3; a2 = -2.8 - S1(e.t * 27) * 0.3; }
+    if (e.lu > 0.01) { const q = e.lu, h = e.vy > 0 ? 1 : 0.4, m = (a, b) => a + (b - a) * q; f1 = [m(f1[0], 0.12), m(f1[1], 0.2 * h + 0.05)]; f2 = [m(f2[0], -0.14), m(f2[1], 0.12 * h)]; a1 = m(a1, -2.3 + S1(e.t * 20) * 0.2); a2 = m(a2, -2.3 - S1(e.t * 20) * 0.2); lean = m(lean, e.plan === 'raus' ? S1(e.t * 8) * 0.35 : e.vy > 0 ? -0.05 : 0.14); }
+    const blink = panik ? 0.5 + 0.5 * S1(e.lunte * e.lunte * 26) : 0, st = (e.stauch || 0) * 0.22 - (panik ? (1 - e.lunte / GCFG.panik) * 0.2 : 0), o = { spec: 0, rim: [blink, blink * 0.8, blink * 0.35], gl: 0.5 + blink * 0.5 }, T = e.T;
+    const wurzel = m4.mul(m4.mul(m4.tr(e.x, e.y, e.z), m4.ry(e.yaw)), m4.sc(g * (1 + st * 0.7), g * (1 - st), g * (1 + st * 0.7))), huefte = m4.mul(wurzel, m4.tr(0, H, 0));
+    for (const [x, f] of [[-0.5, f1], [2.5, f2]]) {   // Knöchel liegt eine Sohlendicke über dem Fußpunkt; der Schuh bleibt am Boden flach und kippt nur in der Luft
+      const [w, k] = knie(f[0], f[1] - H + 1.5 * VOX), B = m4.mul(huefte, m4.mul(m4.tr(x * VOX, 0, 0.3 * VOX), m4.rx(w))), U = m4.mul(B, m4.mul(m4.tr(0, -BL, 0), m4.rx(k))), kipp = Math.min(0.7, f[1] * 3.4) * (f[0] < 0.05 ? 1 : -0.4);
+      X.teil('el_ober', m4.mul(B, m4.sc(1.06, 1, 1.06)), T, o); X.teil('el_unter', U, T, o); X.teil('el_schuh', m4.mul(U, m4.mul(m4.tr(0, -BL + 0.5 * VOX, 0), m4.rx(-w - k + kipp))), T, o); }
+    const rumpf = m4.mul(huefte, m4.mul(m4.rx(lean), m4.mul(m4.rz(roll), m4.ry(wind)))); X.teil('el_rumpf', m4.mul(rumpf, m4.tr(0, -0.2 * VOX, 0)), T, o);
+    for (const [x, a, s] of [[-3, a1, 1], [4, a2, -1]]) X.teil('el_arm', m4.mul(rumpf, m4.mul(m4.tr(x * VOX, 4.7 * VOX, 0.5 * VOX), m4.mul(m4.rx(a), m4.rz(s * -0.12)))), T, o);
+    X.teil('el_kopf', m4.mul(rumpf, m4.mul(m4.tr(0, 6 * VOX, 0), m4.mul(m4.ry(ny - wind + (panik ? S1(e.t * 24) * 0.25 : 0)), m4.rx(-lean * 0.85 + S1(zw * 2) * 0.03 * geht)))), T, o);
   }
-  return { fest, start, sim, draw, bombe, effekt, stat, clear: () => { P = []; }, get P() { return P; }, get HO() { return HO; }, stimme, CFG: GCFG };
+  return { fuss, knie, schrittL, stand, HUEFT, fest, start, sim, draw, bombe, effekt, stat, clear: () => { P = []; }, get P() { return P; }, get HO() { return HO; }, stimme, CFG: GCFG };
 }

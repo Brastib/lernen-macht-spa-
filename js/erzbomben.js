@@ -87,7 +87,9 @@ const BUILD = {
     o.fill(-1, 10, -6, 1, 12, -4, (x, y, z) => (Math.abs(x) + Math.abs(y - 11) + Math.abs(z + 5) < 3 ? GOLDH : null));
   },
   el_arm(o) { o.fill(-1, -4, -1, 0, 0, 0, (x, y) => (y === -4 ? 'm' : y === -3 ? SNOW : 'b')); },
-  el_bein(o) { o.fill(-1, -4, -1, 0, 0, 0, (x, y) => (y % 2 ? SNOW : 'a')); o.fill(-1, -5, -1, 0, -5, 2, () => 'b'); o.set(0, -4, 3, 'b'); o.set(-1, -4, 3, 'b'); o.set(0, -3, 3, GOLDH, 1, true); },
+el_ober(o) { o.fill(-1, -3, -1, 0, 0, 0, (x, y) => (y % 2 ? SNOW : 'a')); },   // Oberschenkel, Drehpunkt Hüfte
+  el_unter(o) { o.fill(-1, -2, -1, 0, 0, 0, (x, y) => (y % 2 ? 'a' : SNOW)); },   // Unterschenkel, Drehpunkt Knie
+  el_schuh(o) { o.fill(-1, -1, -1, 0, -1, 2, () => 'b'); o.fill(-1, 0, 2, 0, 0, 2, () => 'b'); o.set(0, 1, 2, GOLDH, 1, true); o.set(-1, 1, 2, GOLDH, 1, true); },   // Schnabelschuh mit Glöckchen, Drehpunkt Knöchel
 };
 BUILD.rain = BUILD.std;
 const FULL = { drill: ['drill', 'drillh'], gift: ['gift', 'gift_d'] }, HOCH = { gift_d: 4 };   // Icons aus mehreren Teilen
