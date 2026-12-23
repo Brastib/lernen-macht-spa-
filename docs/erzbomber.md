@@ -291,3 +291,4 @@ Nur beim Selbstlaufen (`R.ich`), in Ich-Sicht und von hinten. Beim Verlassen des
 - **Rüstung:** Soldaten (`panzer`, 100 Punkte) verlieren kein Glied, Bombe 20–60, Kugel 17; Polizisten Kugel 34.
 - **Sturmgewehr:** ausgeschaltete Soldaten lassen es liegen (90 s), +30 Schuss, höchstens 120; Knopf oder Taste G. Trifft nur Uniformierte, nie Zivilisten. Weg nach Festnahme oder Verlassen.
 - **Wumms:** `wirf`/`flieg` (Figuren fliegen, `plat` + `gy`), `zeug` (Helme, Ausrüstung), `einschlag` (Radius 0,45, höchstens alle 0,25 s, Teil der normalen Reparatur).
+- **Explosion (731):** `booms` (Feuerball, Druckwelle, Rauch), `wirf` bis 6,5 m mit Überschlag (`p.salto`); ab 3,2 m nur umgeworfen (`umgeworfen`).
