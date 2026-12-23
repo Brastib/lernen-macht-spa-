@@ -182,7 +182,7 @@ export function createLife(X) {
   function weich(p, dt) {   // Platz machen: seitlich ausweichen vor Leuten und Ampelmasten, nie vom Gehweg herunter
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); let z = 0;
     for (const q of ALLE) { if (q === p) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d > 1.9 || d < 1e-4) continue; const v = dx * fx + dz * fz, s = dz * fx - dx * fz; if (v < -0.35 || Math.abs(s) > 0.75) continue; z += (s > 0.02 ? -1 : 1) * (0.75 - Math.abs(s)) * (1.7 - d * 0.6); }
-    for (const m of CITY.lamps || []) { const dx = m.x - p.x, dz = m.z - p.z; if (Math.hypot(dx, dz) < 1.6) { const s = dz * fx - dx * fz; if (Math.abs(s) < 0.65) z += (s > 0 ? -1 : 1) * (0.75 - Math.abs(s)) * 1.7; } }
+    for (const l of [CITY.lamps, CITY.pfosten]) for (const m of l || []) { const dx = m.x - p.x, dz = m.z - p.z; if (Math.hypot(dx, dz) < 1.6) { const s = dz * fx - dx * fz; if (Math.abs(s) < 0.65) z += (s > 0 ? -1 : 1) * (0.75 - Math.abs(s)) * 1.7; } }
     p.aw = (p.aw || 0) + (Math.max(-1.4, Math.min(1.4, z)) - (p.aw || 0)) * Math.min(1, dt * (z ? 5 : 1.4)); return p.aw;
   }
   function simPed(p, dt) {
