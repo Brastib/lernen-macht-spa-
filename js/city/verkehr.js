@@ -40,7 +40,7 @@ export class Verkehr {
     const S = this.St.S, r = S.r, weg = []; this.sortiere();
     const sirenen = this.L.filter((f) => f.sirene);
     for (const liste of [...this.kanten.values()]) for (let i = 0; i < liste.length; i++) {
-      const f = liste[i], T = TYP[f.typ], L = laenge(f.a, f.b, r), sir = f.sirene, letzte = !f.w.length, z = letzte ? this.zielKante(f) : null; let soll = T.v * (S.wx.nass > 0.5 && !sir ? 0.82 : 1), frei = 1e9, latZ = 0; f.blink = 0; f.warn = false;
+      const f = liste[i], T = TYP[f.typ], L = laenge(f.a, f.b, r), sir = f.sirene, letzte = !f.w.length, z = letzte ? this.zielKante(f) : null; let soll = T.v * ((S.wx.nass > 0.5 || S.wx.decke > 0.4) && !sir ? 0.82 : 1), frei = 1e9, latZ = 0; f.blink = 0; f.warn = false;
       // abseits der Spur (ERR-TRAF-02): zurückfahren, nach 5 s auf den nächsten Knoten setzen
       const o = ort(f, r), ab = Math.hypot(f.x - o[0], f.z - o[1]);
       if (ab > 3) { f.ab = (f.ab || 0) + dt; if (f.ab > 5) { f.ab = 0; f.s = Math.max(EIN, Math.min(f.s, L - LINIE)); [f.x, f.z, f.d] = ort(f, r); this.St.warne('ERR-TRAF-02', 'High', 'Fahrzeug war neben der Spur, zurückgesetzt'); } f.v = 0; continue; } f.ab = 0;

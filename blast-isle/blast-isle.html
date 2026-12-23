@@ -71,13 +71,13 @@ const BOMBS=[];
 BOMBS[0]={n:'Bombe',r:1.2,cd:1,cost:0,up:{pow:25,fast:18,hold:31}};
 BOMBS[4]={n:'Streubombe',cap:4,r:1.8,cd:1.2,cost:2500,up:{pow:225,mini:50,fast:38,hold:75}};   // so groß wie die voll aufgewertete normale Bombe (1,2 + 5 x 0,12)
 BOMBS[6]={n:'Flummi-Bombe',cap:3,r:2.65,step:.07,cd:1.2,cost:4400,up:{pow:88,fast:63,hold:125,hops:500}};
-BOMBS[7]={n:'Säurebombe',cap:3,r:2.2,step:.06,cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
-BOMBS[8]={n:'Weihnachtsbombe',cap:2,r:3.27,step:.03,cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber kräftige Geschenke; step = Radius je Stufe
-BOMBS[9]={n:'Komet',cap:1,r:3.9,step:.21,cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
+BOMBS[7]={n:'Säurebombe',cap:3,r:3.4,step:.05,cd:1.4,cost:6000,up:{pow:113,fast:88,hold:175,acid:438,deep:875}};   // kleine Explosion, der Rest kommt von der Säure
+BOMBS[8]={n:'Weihnachtsbombe',cap:2,r:3.4,step:.02,cd:2.6,cost:7500,up:{pow:163,fast:113,hold:225,gifts:2250}};   // wenige, aber sehr kräftige Geschenke; step = Radius je Stufe
+BOMBS[9]={n:'Komet',cap:1,r:6.35,step:.06,cd:3/Math.pow(.9,5),cost:15000,up:{pow:325,fast:225,rocks:1875}};   // kein Vorrat, voll genau 3 s Ladezeit. Einschlag + bis zu 4 Brocken mit je 1/4 der Stärke; voll etwa 1,5-mal die Weihnachtsbombe
 const ISLES=[{n:'Weihnachten',cost:0,top:0xd6e2ec,mid:0x6e4a3a,stone:0x35546e,mult:1,xmas:true}];
 const ORES=[{c:0x20242a,v:2,p:.10},{c:0xf0a878,v:4,p:.06},{c:0xffd21f,v:7,p:.035},{c:0x35f0e0,v:17,p:.015}];
 const GROW=1.7,POW=.12,MINI=1.25,MINIUP=.04;   // Teilbomben der Streubombe: 1,25 bis 1,45
-const UPS=[{k:'pow',n:'Explosionsgröße',max:5,not:4},{k:'pow',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:5,only:4},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'hops',n:'Mehr Sprünge',max:3,only:6},{k:'gifts',n:'Mehr Geschenke',max:3,only:8},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:3,only:7},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
+const UPS=[{k:'pow',n:'Explosionsgröße',max:5,not:4},{k:'pow',n:'Mehr Teilbomben',max:2,only:4},{k:'mini',n:'Stärkere Teilbomben',max:5,only:4},{k:'fast',n:'Schneller nachladen',max:5},{k:'hold',n:'Bomben im Vorrat',max:4},{k:'hops',n:'Mehr Sprünge',max:2,only:6},{k:'gifts',n:'Mehr Geschenke',max:4,only:8},{k:'acid',n:'Mehr Säure',max:4,only:7},{k:'deep',n:'Säure ätzt tiefer',max:3,only:7},{k:'rocks',n:'Brocken um den Kometen',max:4,only:9}];
 // Quests: je Bombe eine, sie schaltet den goldenen Skin frei. Gezählt wird in count().
 const QUESTS=[];
 QUESTS[0]={n:'Alte Schule',d:'Sprenge # Blöcke mit der normalen Bombe',max:21000};
@@ -87,10 +87,12 @@ QUESTS[7]={n:'Alchemist',d:'Löse # Blöcke mit Säure auf',max:63000};
 QUESTS[8]={n:'Weihnachtshelfer',d:'Liefere # Geschenke aus',max:1100};
 QUESTS[9]={n:'Sternschnuppe',d:'Triff die Insel mit # Kometen und Brocken',max:850};
 const maxOf=(u,i)=>u.k=='hold'&&BOMBS[i].cap?BOMBS[i].cap-1:u.max;   // cap = höchster Vorrat der Bombe; eine Bombe hat man immer
-const price=(i,k,l)=>Math.round(BOMBS[i].up[k]*Math.pow(GROW,l));
+// Upgrade-Preise: Leiter mal Faktor der Bombe. Bei weniger als 5 Stufen gelten die teuersten. Nachladen kostet (außer bei der ersten Bombe) das 1,4-Fache.
+const LADDER=[20,50,80,100,150],PRICEF={0:1,4:5,6:8,7:11,8:14,9:25},
+  price=(i,k,l)=>{const u=UPS.find(u=>u.k==k&&(u.only==null||u.only==i)&&u.not!=i);return Math.round(LADDER[LADDER.length-maxOf(u,i)+l]*PRICEF[i]*(k=='fast'&&i?1.4:1))};
 
 // ---------- Spielstand: gehört zu diesem Gerät (localStorage), kein Konto, unabhängig vom Link ----------
-const VER=4,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
+const VER=5,fresh=()=>({v:VER,coins:0,bomb:0,isle:0,bombs:[0],isles:[0],gold:[],skin:[],up:{},q:{}});
 let back=0;   // was die letzte Umrechnung an Münzen erstattet hat
 const sum=(base,l)=>{let c=0;for(let i=0;i<l;i++)c+=Math.round(base*Math.pow(1.7,i));return c};
 function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
@@ -114,6 +116,10 @@ function clean(d){   // alte Spielstände umrechnen und Kaputtes geradebiegen
     for(const i of[4,6,7,8]){const l=o[i]?Math.max(0,Math.min(4,o[i].hold|0)):0,b=BOMBS[i].up.hold;p+=sum(b,l)-sum(b,Math.min(l,BOMBS[i].cap-1))}
     back+=p;S.coins+=p;
   }
+  if(!(d.v>=5)){   // Flummi springt jetzt von Anfang an 2-mal: die dritte Sprung-Stufe entfällt und wird zum gezahlten Preis erstattet
+    if(d.v>=4)back=0;const o=S.up&&typeof S.up=='object'?S.up:{};
+    if(o[6]&&o[6].hops>=3){const p=Math.round(625*1.7*1.7);back+=p;S.coins+=p}
+  }
   for(const k of['pow','fast','val','hold','mini','hop','name','pw'])delete S[k];
   const has=i=>Object.keys(BOMBS).includes(String(i));
   S.bombs=S.bombs.filter(has);if(!S.bombs.includes(0))S.bombs.unshift(0);if(!S.bombs.includes(S.bomb))S.bomb=0;
@@ -136,8 +142,8 @@ let S,real=null;
 const U=i=>{const u=S.up[i]||(S.up[i]={});for(const k of['pow','fast','hold','hops','gifts','mini','acid','deep','rocks'])u[k]=u[k]||0;return u};
 let saveOk=true;
 const save=()=>{try{S.t=Date.now();localStorage.setItem('blastisle',JSON.stringify(real==null?S:{...S,isle:real}));saveOk=true;return true}catch(e){if(saveOk){saveOk=false;note('Speichern geht hier nicht. Privater Modus?',6)}return false}};
-const GIFTB=.35,radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW))+(i==8?GIFTB*(1-U(8).gifts/3):0),   // GIFTB: ohne Geschenk-Upgrades ist jedes Geschenk etwas größer
-  clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>1+U(6).hops;
+const GIFTB=2,CHUNKF=.55,radius=i=>BOMBS[i].r+(i==4?0:U(i).pow*(BOMBS[i].step||POW))+(i==8?GIFTB*(1-U(8).gifts/4):0),   // GIFTB: ohne Geschenk-Upgrades ist jedes Geschenk etwas größer
+  clusters=()=>3+U(4).pow,mini=()=>MINI+U(4).mini*MINIUP,wait=i=>BOMBS[i].cd*Math.pow(.9,U(i).fast),bounces=()=>2+U(6).hops;
 let noteT=0;
 function note(t,sec=0){if(!sec&&performance.now()<noteT)return;noteT=performance.now()+sec*1000;$('#msg').textContent=t}   // wichtige Meldungen bleiben kurz stehen
 
@@ -283,13 +289,13 @@ function floorAt(x,z,wy){
   for(let y=H-1;y>=0;y--)if(y-H/2+.5<=wy&&blocks.has(key(cx,y,cz)))return y;
   return -1;
 }
-function drop(x,z){
+function drop(x,z,aim){
   if(stock(S.bomb).n<1)return;
   const top=floorAt(x-half,z-half,99);if(top<0)return;
   
   stock(S.bomb).n--;sfx(S.bomb==8?'bells':'drop');
   const i=S.bomb,gold=S.skin.includes(i);
-  if(i==9)return comet(x-half,z-half,top,gold);
+  if(i==9)return comet(x-half,z-half,top,gold,aim);
   if(i==8)return santa(x-half,top-H/2+.5,z-half,gold);
   spawn(i,i==4?'cluster':i==6?'bounce':i==7?'acid':'bomb',radius(i),x-half,H/2+8,z-half,0,0,0,gold);
 }
@@ -333,8 +339,8 @@ const MELT=.9,CROSS=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];
 let acid=new Map(),blobs=[],acidMats=null;
 const acidBusy=()=>acid.size+blobs.length>0;
 function acidClear(){for(const c of acid.values())scene.remove(c.slab,c.o);for(const b of blobs)scene.remove(b.o);acid.clear();blobs=[]}
-function splash(p,gold){   // verteilt 4 bis 8 Felder um den Einschlag, möglichst ohne Überlappung
-  const n=4+U(7).acid,deep=2+U(7).deep*2/3,cx=p.x+half,cz=p.z+half,spots=[];
+function splash(p,gold){   // verteilt 8 bis 12 Felder um den Einschlag, möglichst ohne Überlappung
+  const n=8+U(7).acid,deep=2+U(7).deep*2/3,cx=p.x+half,cz=p.z+half,spots=[];
   for(let i=0;i<500&&spots.length<n;i++){
     const a=Math.random()*6.283,d=Math.sqrt(Math.random())*(2.6+n*.18+i*.012),x=Math.round(cx+Math.cos(a)*d),z=Math.round(cz+Math.sin(a)*d);
     if(x<0||z<0||x>=W||z>=W||floorAt(x-half,z-half,99)<0||spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.2))continue;
@@ -412,18 +418,19 @@ function rock(gold,R){   // unrunder Brocken mit Rissen; beim goldenen Skin glü
   for(const q of rocks[k]){const o=new THREE.InstancedMesh(box,q.material,q.count);o.instanceMatrix=q.instanceMatrix;o.instanceColor=q.instanceColor;o.frustumCulled=false;g.add(o)}
   g.scale.setScalar(.3);scene.add(g);return g;
 }
-function comet(x,z,top,gold){
+function comet(x,z,top,gold,aim){   // aim: verdeckter Block, dann fliegt er auf der Tipp-Linie genau dorthin
   const h=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),r=radius(9);   // h zeigt zur Kamera: von dort kommt er
   const mark=new THREE.Group(),c=gold?0xffc61a:0xff3b1f;
   for(let i=0;i<16;i++){const a=i/16*6.2832;part(mark,Math.cos(a)*1.9,0,Math.sin(a)*1.9,.55,.1,.55,i%2?(gold?0xb36b00:0x7d0f0f):c,true)}
   for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])part(mark,i*.85,0,j*.85,i?.9:.25,.1,j?.9:.25,c,true);
   part(mark,0,0,0,.35,.1,.35,gold?0xb36b00:0x7d0f0f,true);mark.position.set(x,top-H/2+.6,z);scene.add(mark);
   const to=new THREE.Vector3(x,top-H/2+.5+HITR.main,z),from=to.clone().addScaledVector(h,30);from.y=H/2+42;   // Zielhöhe: hier berührt die Unterseite den Block
-  comets.push({o:rock(gold,5),mark,from,to,off:new THREE.Vector3(),t:0,dur:1.5,r,gold,main:true});
+  if(aim){to.copy(aim.point);from.copy(to).addScaledVector(aim.dir,55);mark.position.copy(to).addScaledVector(aim.dir,.3);mark.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),aim.dir)}   // die Sichtlinie ist frei
+  comets.push({o:rock(gold,5),mark,from,to,off:new THREE.Vector3(),t:0,dur:1.5,r,gold,main:true,aim});
   const n=U(9).rocks,turn=Math.random()*6.283;
   for(let i=0;i<n;i++){   // Brocken fliegen als Schweif auf derselben Bahn hinterher und fächern erst kurz vor dem Einschlag auf
     const a=turn+i/n*6.2832,c=v=>Math.max(-half,Math.min(half,v)),off=new THREE.Vector3(c(x+Math.cos(a)*r*.9)-x,0,c(z+Math.sin(a)*r*.9)-z);   // nie neben die Insel
-    comets.push({o:rock(gold,2),mark:new THREE.Group(),from:from.clone(),to:new THREE.Vector3(x,top-H/2+.5+HITR.chunk,z),off,t:-.11*(i+1),dur:1.5,r:r*.63,gold,main:false});   // 0,63 = dritte Wurzel aus 1/4
+    comets.push({o:rock(gold,2),mark:new THREE.Group(),from:from.clone(),to:aim?to.clone():new THREE.Vector3(x,top-H/2+.5+HITR.chunk,z),off,t:-.11*(i+1),dur:1.5,r:r*CHUNKF,gold,main:false});   // Brocken: 0,55 vom Radius des Kometen
   }
   sfx('comet');
 }
@@ -445,12 +452,14 @@ function cometStep(dt){
     const p=c.o.position,R=c.main?HITR.main:HITR.chunk,n=Math.max(1,Math.ceil(c.from.distanceTo(c.to)*1.45*dt/c.dur/.3));let hit=null;
     for(let i=0;i<n&&!hit;i++){
       c.t+=dt/c.dur/n;p.lerpVectors(c.from,c.to,c.t*(.55+.45*c.t)).addScaledVector(c.off,Math.min(1,Math.max(0,c.t))**5);
-      hit=rockHit(p,R);
+      const b=c.aim&&c.aim.block;
+      if(b&&blocks.has(key(b.x,b.y,b.z)))hit=c.t>=1?{p:new THREE.Vector3(b.x-half,b.y-H/2+.85,b.z-half),lower:0}:null;   // genau der angetippte Block
+      else hit=rockHit(p,R);
       if(p.y<-H){scene.remove(c.o,c.mark);return false}   // nichts getroffen: fällt unter die Insel und ist weg, ohne Explosion
     }
     if(!hit){
       c.o.rotation.x+=dt*2.2;c.o.rotation.y+=dt*3;
-      if(c.main){const q=1+Math.sin(c.t*30)*.09;c.mark.scale.set(q,1,q);c.mark.rotation.y+=dt*1.5}
+      if(c.main){const q=1+Math.sin(c.t*30)*.09;c.mark.scale.set(q,1,q);if(c.aim)c.mark.rotateY(dt*1.5);else c.mark.rotation.y+=dt*1.5}
       const back=c.from.clone().sub(c.to).normalize(),pal=c.gold?[0xffffff,0xffe566,0xffc61a,0xe09a00]:[0xfff2b0,0xffd21f,0xff7a00,0xd93b3b];
       for(let i=0,n=c.main?3:Math.random()<.5?1:0;i<n;i++){
         const w=c.main?1.3:.5,b=spark(p.x+back.x*w+(Math.random()-.5)*w*1.4,p.y+back.y*w+(Math.random()-.5)*w*1.4,p.z+back.z*w+(Math.random()-.5)*w*1.4,pal[rnd(4)],c.main?.95:.4,0,c.main?.55:.35,true);
@@ -482,7 +491,7 @@ function star(x,y,z,wait,size){   // großer Glitzerstern: wächst kurz, leuchte
   o.position.set(x,y,z);o.visible=false;scene.add(o);stars.push({o,t:0,wait,size});
 }
 function part(g,x,y,z,w,h,d,c,glow){const o=cube(1,c,glow,g);o.position.set(x,y,z);o.scale.set(w,h,d)}
-const GIFTR=2.6;   // Abstand der äußeren drei Geschenke vom mittleren
+const GIFTR=2.4;   // die äußeren Geschenke liegen in den 4 Ecken um das mittlere, je so weit in x und z
 function santa(x,y,z,gold){
   const g=new THREE.Group(),mark=new THREE.Group();
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)part(mark,i*.3,0,j*.3,.28,.08,.28,(i+j)%2?0xffffff:0xe02a2a,true);
@@ -499,7 +508,7 @@ function santa(x,y,z,gold){
   part(g,1.9,.35,0,1.4,.05,.05,0x3a2a1a);
   g.scale.setScalar(1.7);mark.scale.setScalar(1.5);g.position.set(-19,H/2+8.5,z);scene.add(g,mark);
   const looks=[[0x2aa84a,0xd92b2b],[0xd92b2b,0x2aa84a],[0x2b6fd6,0xffffff],[0x2aa84a,0xffd21f],[0xd92b2b,0xffffff]];
-  const todo=[[0,0],...[0,1,2].map(k=>[Math.cos(k*2.0944)*GIFTR,Math.sin(k*2.0944)*GIFTR])].slice(0,1+U(8).gifts).map(([i,j],n)=>({x:Math.max(-half,Math.min(half,x+i)),z:Math.max(-half,Math.min(half,z+j)),look:gold?[0xffc61a,0xd7dde3]:looks[n%5]}));
+  const todo=[[0,0],...[[1,1],[-1,-1],[1,-1],[-1,1]].map(([a,b])=>[a*GIFTR,b*GIFTR])].slice(0,1+U(8).gifts).map(([i,j],n)=>({x:Math.max(-half,Math.min(half,x+i)),z:Math.max(-half,Math.min(half,z+j)),look:gold?[0xffc61a,0xd7dde3]:looks[n%5]}));
   sleds.push({g,mark,todo,gold});
 }
 function present(q,y,sled){
@@ -687,7 +696,9 @@ el.onpointerup=e=>{
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);
     scene.updateMatrixWorld();
     const hit=ray.intersectObjects(meshes.concat(trees.filter(t=>t.g.visible).map(t=>t.g),[...acid.values()].flatMap(c=>c.o?[c.slab,c.o]:[c.slab])),true)[0];
-    if(hit){const b=hit.object.col||(hit.object.list?hit.object.list[hit.instanceId]:trees.find(t=>t.g==hit.object.parent));drop(b.x,b.z)}
+    if(hit){const b=hit.object.col||(hit.object.list?hit.object.list[hit.instanceId]:trees.find(t=>t.g==hit.object.parent));
+      const covered=S.bomb==9&&b.y!=null&&blocks.has(key(b.x,b.y,b.z))&&blocks.has(key(b.x,b.y+1,b.z));   // nur der Komet: liegt etwas darüber, gilt genau dieser Block
+      drop(b.x,b.z,covered?{block:b,point:hit.point.clone(),dir:ray.ray.direction.clone().negate()}:null)}
   }
   down=null;
 };

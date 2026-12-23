@@ -7,22 +7,34 @@ import { Geld } from './geld.js';
 import { Verkehr } from './verkehr.js';
 import { Bewohner, neueFelder, ST, TAG, STD, nameVon } from './bewohner.js';
 import { neuerAufzug, fahre } from './aufzug.js';
+import { Planung } from './planung.js';
 
-export const VERSION = '6.1.0', SCHRITT = 0.05, MONAT = TAG;
+export const VERSION = '6.1.0', SCHRITT = 0.05, MONAT = 60;   // abgerechnet wird jede Spielminute, nicht erst nach einem ganzen Tag
 export const MATP = [1800, 900, 3200, 1400, 2600];   // Cent je Stück
-export const WETTERN = { Sunny: 'Sonnig', Overcast: 'Bewölkt', LightRain: 'Nieselregen', HeavyRain: 'Starkregen', Storm: 'Gewitter', Night: 'Nacht' };
-const ZIEL = { Sunny: [0, 0, 0], Overcast: [0, 0, 0.7], LightRain: [0.6, 0.4, 0.8], HeavyRain: [1, 1, 1], Storm: [1, 1, 1] };   // Nässe, Regen, Wolken
-export const AUSBAU = [0, 0, 15000000, 60000000, 200000000];   // Cent für Stadtgröße 2, 3, 4
+export const WETTERN = { Sunny: 'Sonnig', Overcast: 'Bewölkt', LightRain: 'Nieselregen', HeavyRain: 'Starkregen', Storm: 'Gewitter', Night: 'Nacht', Snow: 'Schnee', Fog: 'Nebel', Windy: 'Windig' };
+const ZIEL = {   // Nässe, Regen, Wolken, Schnee, Nebel, Wind
+  Sunny: [0, 0, 0.1, 0, 0, 0.18], Overcast: [0, 0, 0.7, 0, 0.12, 0.3], LightRain: [0.6, 0.4, 0.8, 0, 0.15, 0.35], HeavyRain: [1, 1, 1, 0, 0.2, 0.6], Storm: [1, 1, 1, 0, 0.1, 1],
+  Snow: [0.25, 0, 0.85, 1, 0.2, 0.3], Fog: [0.2, 0, 0.55, 0, 1, 0.06], Windy: [0, 0, 0.35, 0, 0, 0.85],
+};
+// Wie oft welches Wetter kommt, je Jahreszeit (Summe 1): Frühling, Sommer, Herbst, Winter
+const WETTERPLAN = [
+  { Sunny: 0.42, Overcast: 0.18, LightRain: 0.2, Windy: 0.1, HeavyRain: 0.05, Fog: 0.05 }, { Sunny: 0.56, Overcast: 0.14, LightRain: 0.08, Windy: 0.06, HeavyRain: 0.06, Storm: 0.1 },
+  { Sunny: 0.26, Overcast: 0.18, LightRain: 0.16, Windy: 0.18, Fog: 0.12, HeavyRain: 0.07, Storm: 0.03 }, { Snow: 0.4, Sunny: 0.28, Overcast: 0.16, Fog: 0.1, Windy: 0.06 },
+];
+const WX0 = { st: 'Sunny', nass: 0, regen: 0, wolken: 0, schnee: 0, nebel: 0, wind: 0.18, decke: 0, bis: 260 };   // decke = liegender Schnee
+export const JAHRTAGE = 2;   // so viele Spieltage dauert eine Jahreszeit
+export const AUSBAU = [0, 0, 12000000, 45000000, 130000000];   // Cent für Stadtgröße 2, 3, 4
 // Materialanteil je Bauphase
 const ANTEIL = { 3: [0.6, 0, 0, 0, 0], 4: [0.4, 0.3, 1, 0.3, 0], 5: [0, 0.7, 0, 0, 1], 6: [0, 0, 0, 0.7, 0] };
 export const bedarf = (art, ph) => (ANTEIL[ph] || [0, 0, 0, 0, 0]).map((q, i) => Math.round(ARTEN[art].mat[i] * q));
 export const nachfrage = (cent) => { const d = cent / 100; return d <= 25 ? 1 : d >= 90 ? 0 : 1 - (d - 25) / 65; };
-export const BAUZEIT = (art) => ARTEN[art].dauer;
+export const BAUZEIT = (art) => ARTEN[art].dauer * 0.55;
 const brennCache = new Map();
 export function brennbar(art, seed) { const k = art + seed; let v = brennCache.get(k); if (v === undefined) { const p = plan(art, seed); let s = 0; for (const m of p.m) s += MAT[m] ? MAT[m].brand : 0; v = p.m.length ? s / p.m.length : 0; brennCache.set(k, v); } return v; }
 export const brandSchaden = (rate, brand, dt) => rate * brand * dt;   // 14.6.1
 
 export const ZIELE = [
+  ['zone1', 'Male ein Wohngebiet', 'Tippe unten auf „Gebiete“ und wische über freie Grundstücke.', 1000000, (Z) => Object.entries(Z.S.plan.zonen).filter(([k, z]) => z === 'W' && (!Z.S.haeuser[k] || Z.S.haeuser[k].phlog)).length >= 3],
   ['bau1', 'Baue dein erstes Einfamilienhaus', 'Tippe auf ein freies Grundstück.', 1500000, (Z) => Z.meine('haus').length > 0],
   ['miete1', 'Vermiete ein Haus', 'Tippe auf dein Haus und dann auf „Vermieten“.', 1000000, (Z) => Object.values(Z.S.haeuser).some((b) => b.besitz === 'du' && b.miete)],
   ['laden1', 'Eröffne einen Laden', 'Waren kommen am Anfang aus der Nachbarstadt.', 2000000, (Z) => Z.meine('laden').length + Z.meine('markt').length > 0],
@@ -30,19 +42,24 @@ export const ZIELE = [
   ['reno1', 'Renoviere ein Gebäude auf 100 %', 'Besserer Zustand, mehr Miete.', 1500000, (Z) => Z.S.stat.renoviert > 0],
   ['feuer1', 'Baue eine Feuerwache', 'Sonst kommt Hilfe von weit weg und kostet.', 3000000, (Z) => Z.meine('feuer').length > 0],
   ['kette1', 'Fabrik und Lagerhaus', 'Eigene Waren sind billiger als gekaufte.', 5000000, (Z) => Z.meine('fabrik').length && Z.meine('lager').length],
+  ['strom1', 'Baue ein Windrad oder Kraftwerk', 'Wächst die Stadt, reicht der Strom der Nachbarstadt nicht mehr.', 2000000, (Z) => Z.meine('wind').length + Z.meine('kraftwerk').length > 0],
+  ['wasser1', 'Baue einen Wasserturm', 'Ohne Wasser ziehen die Leute wieder weg.', 2000000, (Z) => Z.meine('wasserturm').length > 0],
+  ['laune70', 'Zufriedenheit auf 70 %', 'Parks, Polizei und Schulen helfen. Tippe auf „Karten“, um zu sehen, wo etwas fehlt.', 3000000, (Z) => Z.pop() > 60 && Z.plan.laune >= 70],
   ['pop50', '60 Einwohner', 'Mehr Wohnungen vermieten.', 5000000, (Z) => Z.pop() >= 60],
   ['stufe2', 'Erweitere die Stadt', 'Im Menü „Stadt“.', 6000000, (Z) => Z.S.r >= 2],
   ['buero1', 'Baue ein Bürohaus mit Aufzug', 'Tippe es an und schau hinein.', 6000000, (Z) => Z.meine('buero').length > 0],
   ['pop150', '150 Einwohner', '', 15000000, (Z) => Z.pop() >= 150],
   ['hoch1', 'Baue ein Hochhaus', 'Ab Stadtgröße 3.', 25000000, (Z) => Z.meine('hoch').length > 0],
   ['pop400', '400 Einwohner', 'Eine echte Großstadt.', 60000000, (Z) => Z.pop() >= 400],
+  ['pop1000', '1.000 Einwohner', 'Eine Weltstadt.', 200000000, (Z) => Z.pop() >= 1000],
 ];
 
 export class Stadt {
   constructor({ seed = 1, melde = null, zeichne = null, S = null, leer = false } = {}) {
     this.melde = melde || (() => {}); this.zeichne = zeichne || (() => {}); this.warnungen = []; this.sperren = new Map(); this.gesperrt = null; this.idx = new Map(); this.rest = 0; this.handicap = null; this.sekunde = 0;
-    this.S = S || { v: VERSION, modus: 'SP', seed, rng: seed >>> 0 || 1, nr: 1, t: TAG * 0.31, geld: 25000000, r: 1, haeuser: {}, mat: [120, 120, 40, 90, 45], npc: neueFelder(), fz: [], einsatz: [], wx: { st: 'Sunny', nass: 0, regen: 0, wolken: 0, bis: 260 }, kredit: { rest: 0, minus: 0 }, wz: { prod: 0, import: 0, verkauft: 0, verloren: 0 }, auto: { mat: true, miete: true }, ziel: {}, weggezogen: 0, monat: 0, kasse: [], stat: { gebaut: 0, gekauft: 0, renoviert: 0, braende: 0, kunden: 0, best: 0 } };
-    this.index(); this.verkehr = new Verkehr(this); this.leute = new Bewohner(this); if (!S && !leer) this.start();
+    this.S = S || { v: VERSION, modus: 'SP', seed, rng: seed >>> 0 || 1, nr: 1, t: TAG * 0.31, geld: 25000000, r: 1, haeuser: {}, mat: [120, 120, 40, 90, 45], npc: neueFelder(), fz: [], einsatz: [], wx: { ...WX0 }, kredit: { rest: 0, minus: 0 }, wz: { prod: 0, import: 0, verkauft: 0, verloren: 0 }, auto: { mat: true, miete: true }, ziel: {}, weggezogen: 0, monat: 0, kasse: [], stat: { gebaut: 0, gekauft: 0, renoviert: 0, braende: 0, kunden: 0, best: 0 } };
+    this.S.wx = { ...WX0, ...this.S.wx };   // ältere Spielstände kennen Schnee, Nebel und Wind noch nicht
+    this.index(); this.verkehr = new Verkehr(this); this.leute = new Bewohner(this); this.plan = new Planung(this); if (!S && !leer) this.start();
   }
   zufall() { let a = (this.S.rng = (this.S.rng + 0x6D2B79F5) >>> 0), t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   index() { this.idx.clear(); for (const k in this.S.haeuser) this.idx.set(this.S.haeuser[k].id, this.S.haeuser[k]); }
@@ -57,7 +74,7 @@ export class Stadt {
   besiedle(keys, anteil) {
     const wahl = ['haus', 'haus', 'mfh', 'laden', 'haus', 'deko', 'fabrik', 'mfh', 'haus', 'buero', 'park', 'laden', 'deko', 'lager'];
     const l = keys.filter((k) => !this.S.haeuser[k]).sort((a, b) => hash(slotVon(a).x0, slotVon(a).z0, this.S.seed + 5) - hash(slotVon(b).x0, slotVon(b).z0, this.S.seed + 5)).slice(0, Math.round(keys.length * anteil));
-    l.forEach((k, i) => { const art = wahl[i % wahl.length], b = this.leg(k, art, 'stadt'); b.ph = 8; b.zust = 45 + Math.floor(this.zufall() * 50); if (['haus', 'mfh', 'laden', 'deko'].includes(art) && i % 3 === 0) { b.verkauf = true; if (i === 0) b.zust = 45; } if (ARTEN[art].wohn) b.miete = { betrag: Geld.dollar(ARTEN[art].miete), kaution: 0, seit: 0, mahn: 0, fremd: true }; if (ARTEN[art].regal) { b.ware = 20; this.S.wz.import += 20; } this.zeichne(k); });
+    l.forEach((k, i) => { const art = wahl[i % wahl.length], b = this.leg(k, art, 'stadt'); b.ph = 8; b.zust = 45 + Math.floor(this.zufall() * 50); if (['haus', 'mfh', 'laden', 'deko'].includes(art) && i % 3 === 0) { b.verkauf = true; if (i === 0) b.zust = 45; } if (ARTEN[art].wohn) b.miete = { betrag: Geld.dollar(ARTEN[art].miete), kaution: 0, seit: 0, mahn: 0, fremd: true }; if (ARTEN[art].regal) { b.ware = 20; this.S.wz.import += 20; } this.plan.uebernimm(b); this.zeichne(k); });
   }
   leg(key, art, besitz) { const b = { id: this.S.nr++, key, art, seed: Math.floor(this.zufall() * 1e6), besitz, ph: 0, fort: 0, pause: null, zust: 100, schaden: 0, feuer: 0, ware: 0, preis: 3000, verkauf: false, miete: null, lift: hatAufzug(art) ? neuerAufzug() : null, eigen: null, frist: 0, alt: 0 }; this.S.haeuser[key] = b; this.idx.set(b.id, b); return b; }
 
@@ -72,14 +89,14 @@ export class Stadt {
   }
   weiter(b, naechste) {   // nur genau eine Phase weiter
     if (naechste !== b.ph + 1 || b.ph >= 8 || b.pause) return false; b.ph = naechste; b.fort = 0; (b.phlog = b.phlog || []).push(naechste); this.melde('phase', b);
-    if (b.ph === 8) { delete b.verbaut; delete b.bestellt; b.zust = 100; b.neu = this.S.t; if (ARTEN[b.art].wohn) b.frist = 12; this.S.stat.gebaut++; this.melde('fertig', b); } this.zeichne(b.key); return true;
+    if (b.ph === 8) { delete b.verbaut; delete b.bestellt; b.zust = 100; b.neu = this.S.t; if (ARTEN[b.art].wohn) { b.frist = 3; if (b.zone) b.miete = { betrag: this.mietwert(b), kaution: 0, seit: this.S.t, mahn: 0, fremd: true }; } if (b.zone && this.zufall() < 0.12) b.verkauf = true; this.S.stat.gebaut++; this.melde('fertig', b); } this.zeichne(b.key); return true;
   }
   bauTick(b, dt) {
-    if (b.pause === 'PlayerPaused') return; const need = bedarf(b.art, b.ph), ges = need.reduce((a, c) => a + c, 0), v = b.verbaut || (b.verbaut = [0, 0, 0, 0, 0]);
+    if (b.pause === 'PlayerPaused') return; const need = b.zone ? [0, 0, 0, 0, 0] : bedarf(b.art, b.ph), ges = need.reduce((a, c) => a + c, 0), v = b.verbaut || (b.verbaut = [0, 0, 0, 0, 0]);
     const zeit = BAUZEIT(b.art) * (b.ph < 2 ? 0.4 : 1), f = Math.min(1, b.fort + dt / zeit); let fehlt = false;
     if (ges) { for (let i = 0; i < 5; i++) { const soll = Math.ceil(need[i] * f); if (soll > v[i] && this.S.mat[i] < soll - v[i]) fehlt = true; } if (!fehlt) for (let i = 0; i < 5; i++) { const soll = Math.ceil(need[i] * f); if (soll > v[i]) { this.S.mat[i] -= soll - v[i]; v[i] = soll; } } }
-    if (fehlt) { if (b.pause !== 'NoMaterial') { b.pause = 'NoMaterial'; this.melde('pause', b); } if (this.S.auto.mat) this.nachbestellen(b); return; }
-    b.pause = null; const alt = Math.floor(b.fort * 10); b.fort = f;
+    if (fehlt) { if (b.pause !== 'NoMaterial') { b.pause = 'NoMaterial'; this.melde('pause', b); } if (this.S.auto.mat) { this.nachbestellen(b); b.wartet = (b.wartet || 0) + dt; if (b.wartet > 10) this.eilkauf(b); } return; }
+    b.pause = null; b.wartet = 0; const alt = Math.floor(b.fort * 10); b.fort = f;
     if (f >= 1) { b.verbaut = [0, 0, 0, 0, 0]; this.weiter(b, b.ph + 1); } else if (Math.floor(f * 10) !== alt && b.ph >= 2) this.zeichne(b.key);
   }
   abbrechen(b) {   // ERR-BUILD-01: Lieferungen stornieren, 50 % zurück, Grundstück leer
@@ -98,6 +115,9 @@ export class Stadt {
   // ---------- Material ----------
   unterwegs(i) { let n = 0; for (const f of this.S.fz) if (f.last && f.last.mat === i) n += f.last.n; return n; }
   nachbestellen(b) { for (let i = 0; i < 5; i++) { let q = 0; for (let p = b.ph; p < 8; p++) q += bedarf(b.art, p)[i]; q -= (b.verbaut || [])[i] || 0; q -= this.S.mat[i] + this.unterwegs(i); if (q > 0) this.bestelle(i, Math.min(80, Math.max(20, q)), b.key); } }
+  eilkauf(b) {   // Laster steht im Stau: Was für diese Phase fehlt, kommt nach 10 s per Eilkauf (25 % teurer), damit keine Baustelle hängen bleibt
+    const need = bedarf(b.art, b.ph), l = need.map((n, i) => Math.max(0, n - ((b.verbaut || [])[i] || 0) - this.S.mat[i])), p = Geld.mal(l.reduce((a, n, i) => a + n * MATP[i], 0), 1.25); if (this.S.geld < p) return; this.buche(-p, 'Eilkauf Baumaterial'); l.forEach((n, i) => { this.S.mat[i] += n; }); b.wartet = 0;
+  }
   bestelle(i, n, key) {
     n = Math.max(1, Math.min(80, Math.floor(n))); const wert = Geld.mal(MATP[i], n); if (!(i in MATP)) return { ok: false, grund: 'NotFound', text: 'Unbekanntes Material.' }; if (this.S.geld < wert) return { ok: false, grund: 'InsufficientFunds', text: 'Dafür reicht das Geld nicht.' };
     const ziel = key || (Object.values(this.S.haeuser).find((b) => b.besitz === 'du' && b.ph < 8) || this.meine()[0] || {}).key;
@@ -146,7 +166,7 @@ export class Stadt {
   kaufen(b) {
     if (!this.sperre('kauf:' + b.key)) return { ok: false, grund: 'Locked', text: 'Kauf läuft schon.' }; if (b.besitz === 'du') return { ok: false, grund: 'AlreadyOwned', text: 'Gehört dir schon.' }; if (!b.verkauf) return { ok: false, grund: 'InvalidState', text: 'Steht nicht zum Verkauf.' };
     const p = this.wert(b); if (this.S.geld < p) return { ok: false, grund: 'InsufficientFunds', text: 'Dafür reicht das Geld nicht.' };
-    this.buche(-p, 'Kauf: ' + ARTEN[b.art].n); b.besitz = 'du'; b.verkauf = false; b.bezahlt = p; this.S.stat.gekauft++; if (b.miete) b.miete.fremd = false; this.melde('gekauft', b); return { ok: true, preis: p };
+    this.buche(-p, 'Kauf: ' + ARTEN[b.art].n); b.besitz = 'du'; b.verkauf = false; b.zone = null; b.bezahlt = p; this.S.stat.gekauft++; if (b.miete) b.miete.fremd = false; this.melde('gekauft', b); return { ok: true, preis: p };
   }
   renoPreis(b) { return Geld.mal(Geld.dollar(ARTEN[b.art].preis), (100 - b.zust) / 100 * 0.45); }
   renovieren(b) { if (b.besitz !== 'du' || b.ph !== 8) return { ok: false, grund: 'InvalidState', text: 'Geht hier nicht.' }; if (b.feuer) return { ok: false, grund: 'InvalidState', text: 'Es brennt noch.' }; if (b.zust >= 100 || b.reno) return { ok: false, grund: 'InvalidState', text: 'Nichts zu tun.' }; const p = this.renoPreis(b); if (this.S.geld < p) return { ok: false, grund: 'InsufficientFunds', text: 'Dafür reicht das Geld nicht.' }; this.buche(-p, 'Renovierung'); b.reno = true; return { ok: true, preis: p }; }
@@ -166,15 +186,15 @@ export class Stadt {
   monatsende() {
     const S = this.S; S.monat++; let rein = 0, raus = 0;
     for (const b of [...this.idx.values()]) {
-      const A = ARTEN[b.art]; if (b.ph === 8 && !b.reno && A.wohn) b.zust = Math.max(5, b.zust - 1.5);
+      const A = ARTEN[b.art]; if (b.ph === 8 && !b.reno && A.wohn) b.zust = Math.max(b.zone ? 45 : 5, b.zust - 0.3);
       if (b.miete && !b.miete.fremd && b.besitz === 'du') {   // Miete genau einmal im Monat
-        if (b.insolvent || (this.zufall() < 0.05 && S.monat > 3)) { b.miete.mahn++; b.insolvent = b.miete.mahn < 3; this.melde('mahnung', b); if (b.miete.mahn >= 3) { this.raeumen(b); b.frist = 30; b.insolvent = false; } } else { b.miete.mahn = 0; b.miete.betrag = this.mietwert(b); rein += b.miete.betrag; }
+        if (b.insolvent || (this.zufall() < 0.006 && S.monat > 5)) { b.miete.mahn++; b.insolvent = b.miete.mahn < 3; this.melde('mahnung', b); if (b.miete.mahn >= 3) { this.raeumen(b); b.frist = 30; b.insolvent = false; } } else { b.miete.mahn = 0; b.miete.betrag = this.mietwert(b); rein += b.miete.betrag; }
       }
       if (b.besitz === 'du' && b.ph === 8 && A.unterhalt) raus += Geld.dollar(A.unterhalt);
     }
-    rein += this.pop() * 6000;   // Steuern
+    const st = this.plan.steuern(); rein += st.summe; raus += st.regeln;
     if (rein) this.buche(rein, 'Mieten und Steuern'); if (raus) this.buche(-raus, 'Unterhalt');
-    if (S.kredit.rest > 0) { const zins = Geld.mal(S.kredit.rest, 0.015), rate = Math.min(S.kredit.rest, Geld.mal(S.kredit.rest, 0.08)); this.buche(-zins, 'Zinsen'); this.buche(-rate, 'Rate'); S.kredit.rest -= rate; }
+    if (S.kredit.rest > 0) { const zins = Geld.mal(S.kredit.rest, 0.01), rate = Math.min(S.kredit.rest, Geld.mal(S.kredit.rest, 0.05)); this.buche(-zins, 'Zinsen'); this.buche(-rate, 'Rate'); S.kredit.rest -= rate; }
     if (S.geld < 0) { S.kredit.minus++; this.warne('ERR-ECO-03', 'High', 'Konto im Minus'); this.melde('minus', S.kredit.minus); if (S.kredit.minus >= 2) this.versteigern(); } else S.kredit.minus = 0;
     this.melde('monat', { rein, raus });
   }
@@ -214,8 +234,12 @@ export class Stadt {
   wetter(ziel) { if (!ZIEL[ziel]) return false; this.S.wx.st = ziel; this.S.wx.bis = this.S.t + 90 + this.zufall() * 200; this.melde('wetter', ziel); return true; }
   wetterTick(dt) {   // höchstens die Hälfte je Sekunde: jeder Wechsel dauert mindestens 2 s
     const w = this.S.wx, z = ZIEL[w.st], g = (a, b, v) => a + Math.max(-v * dt, Math.min(v * dt, b - a)); w.regen = g(w.regen, z[1], 0.4); w.wolken = g(w.wolken, z[2], 0.3); w.nass = g(w.nass, z[0], z[0] > w.nass ? 0.12 : 0.03);
-    if (this.S.t > w.bis) { const q = this.zufall(); this.wetter(q < 0.45 ? 'Sunny' : q < 0.7 ? 'Overcast' : q < 0.86 ? 'LightRain' : q < 0.96 ? 'HeavyRain' : 'Storm'); }
+    const t = this.S.t, boe = 0.8 + 0.13 * Math.sin(t * 0.21) + 0.1 * Math.sin(t * 0.53 + 1); w.schnee = g(w.schnee, z[3], 0.3); w.nebel = g(w.nebel, z[4], 0.1); w.wind = Math.min(1, g(w.wind, z[5] * boe, 0.15));
+    w.decke = w.schnee > 0.3 ? g(w.decke, 1, 0.022) : g(w.decke, 0, w.regen > 0.2 ? 0.05 : Math.floor(this.jahr) === 3 ? 0.003 : 0.025);
+    if (t > w.bis) { let q = this.zufall(), neu = 'Sunny'; for (const [k, p] of Object.entries(WETTERPLAN[Math.floor(this.jahr)])) { neu = k; if ((q -= p) < 0) break; } this.wetter(neu); }
   }
+  get jahr() { return (this.S.t / TAG / JAHRTAGE + (this.S.wx.versatz || 0)) % 4; }   // 0 Frühling, 1 Sommer, 2 Herbst, 3 Winter
+  get windRichtung() { const t = this.S.t; return 0.8 + 0.7 * Math.sin(t * 0.004) + 0.3 * Math.sin(t * 0.013); }   // Bogenmaß, wohin der Wind weht
   get stunde() { return (this.S.t % TAG) / STD; } get tag() { return Math.floor(this.S.t / TAG) + 1; }
   get nacht() { const h = this.stunde; return h < 5 || h > 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 19 ? (h - 19) / 2 : 0; }
   get wetterLage() { return this.nacht > 0.8 && this.S.wx.st === 'Sunny' ? 'Night' : this.S.wx.st; }
@@ -240,7 +264,7 @@ export class Stadt {
     if (Math.floor(S.t / MONAT) !== monat) this.monatsende();
   }
   sekundenTick() {
-    const S = this.S, h = this.stunde; this.dispatch();
+    const S = this.S, h = this.stunde; this.dispatch(); this.plan.sekunde();
     for (const b of this.idx.values()) {
       if (b.ph !== 8 || b.zust <= 0) continue; const A = ARTEN[b.art];
       if (b.besitz === 'du' && A.wohn && !b.miete && S.auto.miete && b.zust >= 20 && !b.feuer) { b.frist -= 1; if (b.frist <= 0) this.vermieten(b); }
@@ -253,10 +277,10 @@ export class Stadt {
     }
     const N = S.npc; for (let i = 0; i < N.n; i++) if (N.an[i] && N.st[i] === ST.Working && N.wo[i] === 1) N.geld[i] = Math.min(5e8, N.geld[i] + 260);
     if (Math.floor(S.t) % 3 === 0) this.logistik();
-    if (Math.floor(S.t) % 2 === 0) { const w = this.freieWohnung(); if (w && this.pop() < 560) { const i = this.leute.neu(w.id); if (i >= 0) { N.fl[i] = 0; N.wo[i] = 4; N.ziel[i] = w.id; N.haus[i] = -1; N.st[i] = ST.GoingHome; if (S.fz.length > 60 || !this.verkehr.neu('auto', 'tor', w.key, { npc: i, farbe: i })) { N.wo[i] = 1; N.haus[i] = w.id; N.ziel[i] = -1; } } } }
-    if (S.fz.length < 6 + this.pop() / 14 && h > 5.5 && h < 23) { const l = [...this.idx.values()].filter((b) => b.ph === 8); if (l.length > 1) { const a = l[Math.floor(this.zufall() * l.length)], b = l[Math.floor(this.zufall() * l.length)]; if (a !== b) this.verkehr.neu('auto', this.zufall() < 0.3 ? 'tor' : a.key, this.zufall() < 0.25 ? 'tor' : b.key, { npc: -1, farbe: S.nr }); } }
+    if (Math.floor(S.t) % 2 === 0 || this.pop() > 60) { const w = this.freieWohnung(); if (w && this.pop() < 1100) { const i = this.leute.neu(w.id); if (i >= 0) { N.fl[i] = 0; N.wo[i] = 4; N.ziel[i] = w.id; N.haus[i] = -1; N.st[i] = ST.GoingHome; if (S.fz.length > 40 || !this.verkehr.neu('auto', 'tor', w.key, { npc: i, farbe: i })) { N.wo[i] = 1; N.haus[i] = w.id; N.ziel[i] = -1; } } } }
+    if (S.fz.length < Math.min(34, 6 + this.pop() / 14) * (S.plan.regeln.bus ? 0.6 : 1) && h > 5.5 && h < 23) { const l = [...this.idx.values()].filter((b) => b.ph === 8); if (l.length > 1) { const a = l[Math.floor(this.zufall() * l.length)], b = l[Math.floor(this.zufall() * l.length)]; if (a !== b) this.verkehr.neu('auto', this.zufall() < 0.3 ? 'tor' : a.key, this.zufall() < 0.25 ? 'tor' : b.key, { npc: -1, farbe: S.nr }); } }
     if (this.ruhig !== true) {
-      if (S.t > TAG * 0.9 && this.zufall() < 0.0009 * (S.wx.nass > 0.5 ? 0.3 : 1) && !S.einsatz.some((e) => e.typ === 'feuer')) { const l = [...this.idx.values()].filter((b) => b.ph === 8 && b.zust > 0 && !ARTEN[b.art].frei && !b.feuer); if (l.length) this.entzuende(l[Math.floor(this.zufall() * l.length)]); }
+      if (S.t > TAG * 0.9 && this.zufall() < 0.0014 * (S.wx.nass > 0.5 ? 0.3 : 1) * (S.plan.regeln.rauchmelder ? 0.25 : 1) && !S.einsatz.some((e) => e.typ === 'feuer')) { const l = [...this.idx.values()].filter((b) => b.ph === 8 && b.zust > 0 && !ARTEN[b.art].frei && !b.feuer); if (l.length) this.entzuende(l[Math.floor(this.zufall() * l.length)]); }
       if (this.zufall() < 0.0012 && N.n) this.notfall(Math.floor(this.zufall() * N.n));
     }
     S.stat.best = Math.max(S.stat.best, this.vermoegen());
