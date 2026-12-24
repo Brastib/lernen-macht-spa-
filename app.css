@@ -213,3 +213,11 @@ body:has(.gamefx) .nav6, body:has(.planefx) .nav6 { visibility: hidden; }
 @media (max-width: 699px) { .bkbanner { flex-wrap: wrap; } .bkbanner > div, .bkbanner > span:not(:first-child) { flex: 1 1 60%; } }
 .bkbanner .btn.primary { justify-content: center; }
 @media (max-width: 699px) { .eyebrow { font-size: 14px; white-space: nowrap; } }
+
+/* Hilfe, Feedback, Rechtliches (js/info.js) */
+.infozeile { cursor: default; text-align: left; }
+.infofeld { display: block; margin: 0 0 10px; }
+.infofeld .input { width: 100%; box-sizing: border-box; font: inherit; }
+.infohaken { display: flex; gap: 12px; align-items: center; min-height: 44px; }
+.infohaken input { width: 22px; height: 22px; flex: none; }
+.infokopf { margin: 14px 0 4px; }

@@ -6,6 +6,7 @@
 - **Spiele**: `js/katalog.js` ist die einzige Liste (GAMES = Duelle, SOLO = Rekorde, LISTE = Kategorie und Arten: s allein, c Computer, d zu zweit, t Team). `js/spiele.js` = Seite, `js/spieler.js` = „Wer spielt?“, `js/games.js` = Ablauf (`starte(art)`), Turnier, Tic-Tac-Toe, Windflug, Papierflieger. Titelbilder: `img/spiele/`.
 - **Voxel City** (`js/city/`, Doku `docs/city/README.md`): Stadtbau-Spiel mit eigener Voxel-Engine, geladen erst beim Öffnen. Tests in `tests/city/`.
 - **Neues Spiel**: Eintrag in GAMES und/oder SOLO, Zeile in LISTE, Datei in `sw.js`.
+- **Tests und Stand**: `tests/app/test_app.py`, `docs/testbereit.md` (zuerst lesen). Einführung, Feedback, Rechtliches: `js/info.js`.
 - **Version**: `APP_VERSION` in `js/app.js` und `VERSION` in `sw.js` gleich hochzählen. Intern zählt es ab 600 weiter, angezeigt wird 1.0 (601 = 1.1).
 - Alles nur auf Deutsch.
 - **Spielezentrale** (`js/zentrale.js`): zeigt alle Spiele aus `SPIELE` und `FEST` (`js/katalog.js`) mit jedem Modus; Panzer-Modi kommen aus `js/tankdata.js`. Neues Spiel im Katalog = automatisch drin. Neuer Modus in Grubenfest = Zeile in `FEST` ergänzen.

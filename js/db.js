@@ -361,7 +361,9 @@ function b64ToBlob(b64, type) {
 }
 
 // localStorage: Spielstände, Rekorde, Profile, Einstellungen. Nicht mit dabei: was nur zu diesem Gerät gehört.
-const NUR_HIER = new Set(['backupCfg', 'zIce', 'ppPeerHost']);
+const NUR_HIER = new Set(['backupCfg', 'zIce', 'ppPeerHost', 'vplanDraft', 'fbFehler']);
+// Zugang zum Schulportal-Zwischenserver darf nie in eine Sicherungsdatei (die wird weitergegeben oder landet in der Cloud)
+const ohneGeheimes = (meta) => meta.map((m) => (m && m.id === 'vplancfg' ? { ...m, key: '' } : m));
 function leseLocal() {
   const o = {};
   try {
@@ -386,7 +388,7 @@ function schreibeLocal(o) {
 export async function exportAll(onProgress = () => {}) {
   const [subjects, books, pages] = await Promise.all([listSubjects(), listAllBooks(), listAllPages()]);
   const [homework, decks, cards, code, reminders, meta, exams, grades] = await Promise.all([listHomework(), listDecks(), listCards(), listCode(), listReminders(), listMeta(), listExams(), listGrades()]);
-  const out = { app: 'lernapp', version: 6, created: new Date().toISOString(), subjects, books, pages, homework, decks, cards, code, reminders, meta, exams, grades, images: {}, thumbs: {}, ink: {}, local: leseLocal() };
+  const out = { app: 'lernapp', version: 6, created: new Date().toISOString(), subjects, books, pages, homework, decks, cards, code, reminders, meta: ohneGeheimes(meta), exams, grades, images: {}, thumbs: {}, ink: {}, local: leseLocal() };
   let i = 0;
   for (const p of pages) {
     const [img, th, ink] = await Promise.all([getImage(p.id), getThumb(p.id), getInk(p.id)]);
@@ -401,18 +403,36 @@ export async function exportAll(onProgress = () => {}) {
 // Sicherung einspielen. Vorhandenes bleibt, gleiche Einträge werden überschrieben.
 export async function importAll(data) {
   if (!data || data.app !== 'lernapp' || !Array.isArray(data.pages)) throw new Error('Das ist keine Sicherung dieser App.');
+  const LISTEN = ['homework', 'decks', 'cards', 'code', 'reminders', 'meta', 'exams', 'grades', 'subjects', 'books', 'pages'];
+  // Erst alles prüfen und Bilder umwandeln, dann schreiben: eine kaputte Datei ändert gar nichts
+  const kaputt = () => new Error('Die Sicherung ist beschädigt. Es wurde nichts geändert.');
+  for (const st of LISTEN) if (data[st] != null && (!Array.isArray(data[st]) || data[st].some((it) => !it || typeof it.id !== 'string' || !it.id))) throw kaputt();
+  const images = [], thumbs = [];
+  try {
+    for (const p of data.pages) {
+      if (data.images && data.images[p.id]) images.push([p.id, b64ToBlob(data.images[p.id], p.type || 'image/jpeg')]);
+      if (data.thumbs && data.thumbs[p.id]) thumbs.push([p.id, b64ToBlob(data.thumbs[p.id], 'image/jpeg')]);
+    }
+  } catch (e) { throw kaputt(); }
+  const alt = await getMeta('vplancfg');   // Schlüssel auf diesem Gerät behalten (steht nicht in Sicherungen)
   const db = await openDB();
   const tx = db.transaction(['subjects', 'books', 'pages', 'images', 'thumbs', 'ink', 'homework', 'decks', 'cards', 'code', 'reminders', 'meta', 'exams', 'grades'], 'readwrite');
-  for (const st of ['homework', 'decks', 'cards', 'code', 'reminders', 'meta', 'exams', 'grades']) for (const it of data[st] || []) tx.objectStore(st).put(it);
-  for (const s of data.subjects || []) tx.objectStore('subjects').put(s);
-  for (const b of data.books || []) tx.objectStore('books').put(b);
-  for (const p of data.pages) {
-    tx.objectStore('pages').put(p);
-    if (data.images && data.images[p.id]) tx.objectStore('images').put(b64ToBlob(data.images[p.id], p.type || 'image/jpeg'), p.id);
-    if (data.thumbs && data.thumbs[p.id]) tx.objectStore('thumbs').put(b64ToBlob(data.thumbs[p.id], 'image/jpeg'), p.id);
-    tx.objectStore('ink').put((data.ink && data.ink[p.id]) || [], p.id);
+  const fertig = done(tx);
+  try {
+    for (const st of LISTEN) for (const it of data[st] || []) {
+      // Schulportal-Zugang: ein vorhandener bleibt, eine fremde Datei darf ihn nicht umlenken
+      if (st === 'meta' && it.id === 'vplancfg' && alt && alt.key) continue;
+      tx.objectStore(st).put(it);
+    }
+    for (const [id, blob] of images) tx.objectStore('images').put(blob, id);
+    for (const [id, blob] of thumbs) tx.objectStore('thumbs').put(blob, id);
+    for (const p of data.pages) tx.objectStore('ink').put((data.ink && data.ink[p.id]) || [], p.id);
+  } catch (e) {
+    fertig.catch(() => {});
+    tx.abort();
+    throw kaputt();
   }
-  await done(tx);
+  await fertig;
   const local = schreibeLocal(data.local);   // ältere Sicherungen haben das noch nicht
   return { subjects: (data.subjects || []).length, books: (data.books || []).length, pages: data.pages.length, cards: (data.cards || []).length, local };
 }

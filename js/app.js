@@ -1,10 +1,11 @@
 // Hauptteil: Bibliothek mit Fächern, Büchern und Seiten.
+import { ersterStart, introSheet, feedbackSheet, testSheet, rechtSheet } from './info.js';
 import { geraetSheet, geraetName } from './geraet.js';
 import { joelStart } from './joel.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '753';   // gleich wie VERSION in sw.js
+const APP_VERSION = '754';   // gleich wie VERSION in sw.js
 // Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
 const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
@@ -303,6 +304,13 @@ function renderSettings() {
       zeile('pen', 'Meine Schrift', 'Handschrift-Erkennung trainieren', async () => (await import('./myhand.js')).trainSheet()),
       zeile('bolt', 'Lokale KI', 'Lernkarten aus Text erstellen', async () => (await import('./autocards.js')).aiSettingsSheet())),
     gruppe('Spiele', zeile('game', 'Gerät für Spiele', geraetName(), async () => { await geraetSheet(); nochmal(); })),
+    gruppe('Hilfe und Rechtliches',
+      zeile('check', 'Feedback geben', 'Fehler oder Idee melden', () => feedbackSheet(SHOW_VERSION)),
+      zeile('book', 'Einführung', 'So funktioniert die App', () => introSheet()),
+      zeile('list', 'Testliste', 'Wichtige Funktionen durchprobieren', () => testSheet()),
+      zeile('search', 'Datenschutz', 'Was gespeichert wird', () => rechtSheet('datenschutz')),
+      zeile('page', 'Nutzungsbedingungen', 'Regeln für den Test', () => rechtSheet('nutzung')),
+      zeile('page', 'Impressum und Kontakt', 'Wer dahintersteckt', () => rechtSheet('impressum'))),
     belegt));
   db.storageInfo().then((est) => { if (est && est.usage != null) belegt.textContent = `${fmtBytes(est.usage)} auf diesem Gerät belegt`; });
 }
@@ -1149,7 +1157,7 @@ if ('serviceWorker' in navigator && !document.documentElement.dataset.artifact) 
 }
 db.askPersistent();
 // Vertretungsplan-Einrichtung war offen, als die App weg war (z. B. zum Kopieren)? Dann wieder öffnen.
-Promise.resolve(render()).then(() => resumeVplanSetup(render)).catch(() => {});
+Promise.resolve(render()).then(() => ersterStart(db)).then(() => resumeVplanSetup(render)).catch(() => {});
 // Erinnerungen prüfen, solange die App offen ist (Hinweis + Mitteilung, falls erlaubt)
 focusWatch();
 applyTheme();
