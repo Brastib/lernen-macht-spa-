@@ -160,6 +160,31 @@ export const SPIELE = [
   }),
   ...PARTY.map(([k, icon, name, sub, min]) => ({ id: k, name, icon, sub, kat: 'party', arten: [{ art: 'party:' + k, label: 'Reihum spielen', sub: `${min} bis 8 Spieler`, icon: 'party', min, max: 8 }] })),
 ];
+// Spiele in Grubenfest, für die Spielezentrale: [Kennung dort, Name, Untertitel, Symbol, min, max, Modi [Einstellungen, Name, Untertitel]].
+// Quelle ist SPIELE im Grubenfest-Quellcode; kommt dort etwas dazu, hier ergänzen (Prüfung: docs/grubenfest.md).
+export const FEST = [
+  ['brett', 'Block & Bargeld', 'Das Straßenspiel mitten in der Stadt', 'castle', 2, 6, [
+    [{ art: 'klassisch' }, 'Klassisch', 'Kaufen, bauen, Miete kassieren'], [{ art: 'speed' }, 'Turbowürfel', 'Dritter Würfel mit Rakete und Bus'], [{ art: 'schnell' }, 'Schnellziel', 'Wer das Siegziel zuerst schafft'],
+    [{ art: 'boerse' }, 'Börsenfieber', 'Preise steigen und fallen'], [{ art: 'team' }, 'Zwei gegen Zwei', 'Gemeinsame Kasse, genau 4 Spieler'], [{ art: 'chaos' }, 'Zufallschaos', 'Jede Runde fünf Chaoswürfel'],
+    [{ art: 'industrie' }, 'Industriestadt', 'Minen, Fabriken, Waren'], [{ art: 'unter' }, 'Untergrund', 'Heimlich betrügen, andere erwischen']]],
+  ['bid', 'Bieterkrieg', 'Verdeckt bieten, bluffen, Farben sammeln', 'cards', 2, 6],
+  ['schach', 'Stadtschach', 'Schach in 3D, auch im Team', 'chess', 1, 6, [[{ art: 'klassisch' }, 'Schach', 'Normale Regeln, 2 bis 6 Spieler'], [{ art: 'rogue' }, 'Königsweg', 'Roguelike, jeder Lauf ist anders']]],
+  ['leben', 'Stadtleben', 'Vom Schulabschluss bis zur Rente', 'car', 2, 6, [[{ laenge: 'normal' }, 'Ganzes Leben', ''], [{ laenge: 'kurz' }, 'Schnelles Leben', '']]],
+  ['kniffel', 'Würfelkönig', 'Kniffel mit Riesenwürfeln', 'dice', 2, 6, [[{ art: 'klassisch' }, 'Klassisch', '5 Würfel, 13 Felder'], [{ art: 'gross' }, 'Riesenspiel', '6 Würfel, 19 Felder'], [{ art: 'schnell' }, 'Schnell', '5 Würfel, 7 Felder']]],
+  ['arena', 'Rift Runners', 'Laufen, rammen, Bomben werfen', 'bomb', 2, 6, [[{ mode: 'kristall' }, 'Kristalljagd', 'Sammeln und heimbringen'], [{ mode: 'krone' }, 'Kronenlauf', 'Krone tragen bringt Punkte'], [{ mode: 'ueber' }, 'Letzter im Schacht', 'Jeder hat 3 Leben']]],
+  ['lunte', 'Kurze Lunte', 'Wer drückt zuerst bei JETZT?', 'bolt', 2, 6],
+  ['stollen', 'Stollenfieber', 'Weiter graben oder Beute sichern?', 'ore', 2, 6],
+  ['insel', 'Schiffbruch', 'Überlebt auf der Insel', 'ship', 2, 6],
+  ['casino', 'Casinoabend', 'Mit Spielgeld', 'cards', 2, 6, [[{ tisch: 'abend' }, 'Casinoabend', 'Alle Tische gemischt'], [{ tisch: 'poker' }, 'Nur Poker', ''], [{ tisch: 'blackjack' }, 'Nur Blackjack', ''], [{ tisch: 'roulette' }, 'Nur Roulette', ''], [{ tisch: 'wuerfel' }, 'Nur Würfeltisch', '']]],
+  ['reich', 'Königreich', 'Steuern, Schlachten, Verrat', 'castle', 2, 6],
+  ['moerder', 'Mörder unter uns', 'Einer von euch war es', 'lantern', 4, 6],
+  ['cham', 'Das Chamäleon', 'Alle kennen das Wort, nur einer nicht', 'mute', 3, 6, [[{ tippen: 'tippen' }, 'Hinweise eintippen', ''], [{ tippen: 'laut' }, 'Hinweise laut sagen', '']]],
+  ['wer', 'Wer bin ich?', 'Begriffe erraten', 'party', 2, 6, [[{ art: 'stirn' }, 'Stirnraten', 'Einer schaut weg, die anderen erklären'], [{ art: 'fragen' }, 'Ja oder Nein', 'Frag dich an deine Figur heran'], [{ art: 'hinweis' }, 'Hinweise', 'Früh raten bringt viele Punkte']]],
+  ['post', 'Stille Post', 'Malen, raten, weitergeben', 'pen', 2, 6],
+  ['lol', 'Wer zuletzt lacht', 'Andere zum Lachen bringen', 'party', 2, 6],
+  ['mut', 'Mach oder verliere', 'Aufgaben oder Punkte weg', 'bolt', 2, 6, [[{ stufe: 'harmlos' }, 'Harmlos', ''], [{ stufe: 'peinlich' }, 'Peinlich', ''], [{ stufe: 'wild' }, 'Wild', '']]],
+  ['rad', 'Glücksrad-Challenge', 'Aufgaben, Flüche, Jackpot', 'target', 2, 6, [[{ stufe: 'normal' }, 'Normal', ''], [{ stufe: 'wild' }, 'Auch wilde Aufgaben', '']]],
+];
 // Rekord als Text, oder '' ohne Rekord
 export function rekordText(sp) {
   if (sp.key) { const v = store.get(sp.key, 0); return v ? sp.fmt(v) : ''; }

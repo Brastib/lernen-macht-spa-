@@ -2,22 +2,27 @@
 // Online-Teil: js/online.js (Freunde, Räume, Spielersuche), Spiegel: js/mirror.js.
 import { $, h, icon, toast, menu, sheet, confirmSheet } from './ui.js';
 import { listProfiles, avatar, editProfile, pickPlayers, getProfile } from './profiles.js';
-import { GAMES, CPU_GAMES, zentraleApi, openFx } from './games.js';
+import { GAMES, CPU_GAMES, zentraleApi, openFx, starte } from './games.js';
 import * as on from './online.js';
 import { hasTurn, loadIce, testRelay } from './ice.js';
 import { PARTY } from './p8.js';
+import { SPIELE, KATEGORIEN, FEST } from './katalog.js';
+import { MODES as PANZER } from './tankdata.js';
+import { zeigeTurnier } from './spiele.js';
 
-// Alle Spiele der Lobby: Duell-Spiele + Partyspiele (Schlüssel p_…)
+// Alle Spiele der Zentrale kommen aus dem Katalog (js/katalog.js), jedes mit allen Modi.
+// Schlüssel: Kennung im Katalog, Partyspiele mit p_ davor, Spiele in Grubenfest mit f_ davor.
 const ALL = {
-  ...Object.fromEntries(Object.entries(GAMES).map(([k, g]) => [k, { name: g.name, icon: g.icon, sub: g.sub }])),
-  ...Object.fromEntries(Object.entries(PARTY).map(([k, g]) => ['p_' + k, { name: g.name, icon: g.ic, sub: g.sub, party: k, min: g.min }])),
+  ...Object.fromEntries(SPIELE.map((s) => { const p = PARTY[s.id] && s.arten[0].art.startsWith('party:'); return [p ? 'p_' + s.id : s.id, { name: s.name, icon: s.icon, sub: s.sub, kat: s.kat, arten: s.arten, ...(p ? { party: s.id, min: PARTY[s.id].min } : {}) }]; })),
+  ...Object.fromEntries(FEST.map(([k, name, sub, ic, min, max, modi]) => ['f_' + k, { name, sub, icon: ic, kat: 'fest', fest: k, min, max, modi: modi || [[{}, 'Normales Spiel', '']] }])),
 };
+Object.assign(ALL.fest, { fest: '', min: 2, max: 6, kat: 'gross', modi: [['turnier', 'Turnier', 'Mehrere Spiele, ein Pokal'], ['chaos', 'Random Chaos', 'Zufällige Spiele, keine Wahl'], ['', 'Menü öffnen', 'Selbst aussuchen']] });
 
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* egal */ } },
 };
-on.setGameNames((k) => (GAMES[k] ? GAMES[k].name : k));
+on.setGameNames((k) => (ALL[k] || GAMES[k] || { name: 'einem Spiel' }).name);
 
 // ---------- Wofür taugt welches Spiel? [Handy, PC, iPad]: 2 gut, 1 geht, 0 eher nicht ----------
 const DEV = {
@@ -36,17 +41,10 @@ const DEV = {
 };
 const DEVN = [['Handy', 'phone'], ['PC', 'pc'], ['iPad', 'ipad']];
 const RATE = ['eher nicht', 'geht', 'gut'];
-const CATS = [['', 'Alle'], ['denken', 'Denken'], ['tempo', 'Tempo'], ['geschick', 'Geschick'], ['kampf', 'Kampf'], ['malen', 'Malen']];
-const CAT = {
-  ttt: 'denken', four: 'denken', boxes: 'denken', chess: 'denken', dame: 'denken', muehle: 'denken', ships: 'denken', wall: 'denken', hang: 'denken', memo: 'denken', quiz: 'denken', double: 'denken', inkpath: 'denken',
-  wind: 'tempo', plane: 'tempo', run: 'tempo', snake: 'tempo', trail: 'tempo', race: 'tempo', parkour: 'tempo', kart: 'tempo',
-  react: 'geschick', blocks: 'geschick', brick: 'geschick', stack: 'geschick', golf: 'geschick', pool: 'geschick', bin: 'geschick', pick: 'geschick', archery: 'geschick', flipper: 'geschick',
-  arena: 'kampf', pong: 'kampf', hockey: 'kampf', kick: 'kampf', bombs: 'kampf', space: 'kampf', sumo: 'kampf', tower: 'kampf', erasers: 'kampf', tanks: 'kampf',
-  paint: 'malen',
-};
+const CATS = [['', 'Alle'], ['gross', 'Große Spiele'], ...KATEGORIEN.map(([k, l]) => [k, l]), ['fest', 'In Grubenfest']];
 const BOTS = ['Bot Kritzel', 'Bot Radiergummi', 'Bot Spitzer', 'Bot Tintenklecks', 'Bot Lineal', 'Bot Büroklammer', 'Bot Textmarker'];
 const botFor = () => ({ name: BOTS[(Math.random() * BOTS.length) | 0], color: '#8a8f98' });
-const modesOf = (k) => (ALL[k] && ALL[k].party ? { party: true } : { solo: zentraleApi.hasSolo(k), cpu: CPU_GAMES.includes(k), duel: k !== 'tanks' });
+const modesOf = (k) => { const g = ALL[k] || {}; return g.party ? { party: true } : { solo: zentraleApi.hasSolo(k), cpu: CPU_GAMES.includes(k), duel: !!GAMES[k] && k !== 'tanks', fest: g.fest != null }; };
 
 // ---------- Online im Hintergrund (Einladungen auch außerhalb der Zentrale) ----------
 let booted = false;
@@ -57,6 +55,7 @@ export function bootOnline() {
   on.ui.invite = inviteBanner;
   on.ui.joinedAsGuest = guestScreen;
   on.ui.panzer = panzerGuest;
+  on.ui.fest = (code) => import('./grubenfest.js').then((f) => f.festMitspielen(code, (on.mainProfile() || {}).name));
   if (store.get('zMe', null) && on.mainProfile()) on.goOnline();
 }
 
@@ -131,6 +130,7 @@ let leftTab = 'friends', cat = '', q = '', rankGame = '', rankWho = 'friends';
 export async function renderZentrale(ctx, opts = {}) {
   bootOnline();
   const again = () => renderZentrale(ctx);
+  zurSpieleSeite = () => ctx.go({ view: 'library' });
   ctx.setHeader({
     back: { label: 'Bibliothek', go: () => ctx.go({ view: 'library' }) },
     eyebrow: 'Online', title: 'Spielezentrale',
@@ -170,12 +170,45 @@ export async function renderZentrale(ctx, opts = {}) {
 }
 
 // ---------- Mitte: Profil, Spiel, Knöpfe ----------
+// Ein Knopf je Modus. Mit offenem Raum spielen die Gäste mit, wo das geht (netz), sonst schauen sie zu.
+let festModus = 0, festFuer = '';
+const zeile = (label, sub, ic, go, o = {}) => h('button.zmodus' + (o.an ? '.on' : ''), { disabled: !!o.aus, ...(o.an != null ? { 'aria-pressed': String(o.an) } : {}), on: { click: go } }, h('span.zmic', null, icon(ic)), h('span.zmtx', null, h('b', { text: label }), sub ? h('small', { text: sub }) : null), o.netz ? h('em', { text: 'Online' }) : null);
+function modiVon(k, me, room, again) {
+  const g = ALL[k], gast = !!(room && !room.host), mit = !!(room && room.host), wer = mit ? room.guests.map((x) => x.name) : [];
+  if (modesOf(k).fest) { if (festFuer !== k) { festFuer = k; festModus = 0; } return g.modi.map(([, l, s], i) => zeile(l, s, g.icon, () => { festModus = i; again(); }, { an: i === festModus })); }
+  if (k === 'tanks') {
+    const auf = (mode, tab) => (mit && !tab ? playTanks(mode) : zentraleApi.tanks({ mode, tab }));
+    return [...PANZER.map((x) => zeile(x.name, x.d.split('. ')[0], x.ic, () => (x.kind === 'solo' ? zentraleApi.tanks({ mode: x.id }) : auf(x.id)), { aus: gast, netz: mit && x.kind !== 'solo' })),
+      zeile('Kartenkrieg', 'Echtzeit mit Karten', 'cards', () => (mit ? playTanks('rogue') : zentraleApi.tanks({ tab: 'rogue' })), { aus: gast, netz: mit }), zeile('Story', 'Allein durch die Kapitel', 'page', () => zentraleApi.tanks({ tab: 'story' }), { aus: gast }), zeile('Liga', 'Saison mit Tabelle', 'trophy', () => zentraleApi.tanks({ tab: 'liga' }), { aus: gast })];
+  }
+  return g.arten.map((a) => {
+    const [typ, x] = a.art.split(':'), netz = mit && (['duell', 'party', 'chess3'].includes(typ)), unter = netz ? (typ === 'party' ? `Mit deinem Raum (${wer.length + 1})` : typ === 'chess3' ? 'Mit deinem Raum, freie Plätze spielt der Computer' : `Mit ${wer[0]}`) : a.sub || g.sub;
+    const go = async () => {
+      if (typ === 'rekord') return zentraleApi.solo(x, pl(me));
+      if (typ === 'computer') return zentraleApi.cpu(x, pl(me), botFor());
+      if (typ === 'duell') return mit ? playRoom(x) : localDuel(x);
+      if (typ === 'party') return playParty(mit);
+      if (typ === 'chess3' && mit) return (await import('./chess3.js')).chess3Start(openFx, async () => [pl(me), ...on.roomPlayers()].slice(0, 3));
+      if (typ === 'turnier') { if (await starte(a.art)) { zeigeTurnier(); zurSpieleSeite(); } return null; }
+      return starte(a.art);
+    };
+    return zeile(a.label, unter, a.icon, go, { aus: gast, netz });
+  });
+}
+let zurSpieleSeite = () => {};
+function festKnoepfe(g) {
+  const auf = (online) => { const w = g.modi[festFuer === selGame ? festModus : 0][0], ziel = g.fest ? { spiel: g.fest, opts: w } : w ? { spiel: w } : null; import('./grubenfest.js').then((f) => f.openGrubenfest({ online, ziel, code: (c) => on.sendFestCode(c) })); };
+  return [h('button.btn.primary.big.zmain', { on: { click: () => auf(true) } }, icon('share'), h('span', { text: 'Online-Raum öffnen' })),
+    h('div.zmodes', null, h('button.btn', { on: { click: () => auf(false) } }, icon('play'), h('span', { text: 'Hier spielen' })), h('button.btn', { on: { click: () => import('./grubenfest.js').then((f) => f.festBeitreten()) } }, icon('pairs'), h('span', { text: 'Mit Code' }))),
+    h('p.zdevnote', { text: `${g.min} bis ${g.max} Spieler. Freie Plätze können Bots übernehmen.` })];
+}
+
 function drawCenter(c, again) {
   const me = on.mainProfile();
   const sc = on.scoreOf(me.id), lv = on.levelOf(sc.tr);
   const st = on.status();
   const stTxt = { on: 'Online', connecting: 'Verbinde …', reconnecting: 'Verbinde neu …', twice: 'Schon auf einem anderen Gerät online', error: 'Offline (keine Verbindung)', off: 'Offline' }[st] || 'Offline';
-  const g = ALL[selGame], m = modesOf(selGame), dev = DEV[selGame] || [1, 1, 1];
+  const g = ALL[selGame], m = modesOf(selGame), dev = DEV[selGame];
   const room = on.roomInfo();
   const profs = listProfiles();
   c.replaceChildren(...[
@@ -192,21 +225,17 @@ function drawCenter(c, again) {
     room ? roomBar(room) : null,
     h('div.zgame', null,
       h('div.zgamehead', null, h('span.zgameic', null, icon(g.icon)), h('div', null, h('b', { text: g.name }), h('small', { text: g.sub }))),
-      h('div.zdev', null, ...DEVN.map(([n, k], i) => h('span.zdevb.r' + dev[i], { title: `${n}: ${RATE[dev[i]]}` }, h('i.zdevic.' + k), h('b', { text: n }), h('small', { text: RATE[dev[i]] })))),
-      dev[3] ? h('p.zdevnote', { text: dev[3] }) : null,
+      dev ? h('div.zdev', null, ...DEVN.map(([n, k], i) => h('span.zdevb.r' + dev[i], { title: `${n}: ${RATE[dev[i]]}` }, h('i.zdevic.' + k), h('b', { text: n }), h('small', { text: RATE[dev[i]] })))) : null,
+      dev && dev[3] ? h('p.zdevnote', { text: dev[3] }) : null,
       h('div.zplay', null,
-        room && room.host && m.duel ? h('button.btn.primary.big.zmain', { on: { click: () => playRoom() } }, icon('play'), h('span', { text: `Mit ${room.guests[0].name} spielen` })) : null,
-        m.party ? h('button.btn.primary.big.zmain', { disabled: !!(room && !room.host), on: { click: () => playParty(!!(room && room.host)) } }, icon('play'), h('span', { text: room && room.host ? `Mit deinem Raum spielen (${room.guests.length + 1})` : room ? 'Der Gastgeber startet' : 'Hier am Gerät spielen' })) : null,
-        m.party && !room ? h('p.zdevnote', { text: `Online: Lade Freunde in deinen Raum ein (links bei Freunden). Ab ${g.min} Spielern geht es los. Geheime Begriffe sieht dann nur, wer sie sehen darf.` }) : null,
-        selGame === 'tanks' ? h('button.btn.primary.big.zmain', { on: { click: () => playTanks() } }, icon('play'), h('span', { text: 'Pixel Panzer öffnen' })) : null,
-        selGame === 'tanks' && room && room.host ? h('button.btn.big.zmain', { on: { click: () => playTanks('rogue') } }, icon('cards'), h('span', { text: 'Kartenkrieg mit dem Raum' })) : null,
-        !m.party && (!room || !room.host) ? h('button.btn.primary.big.zmain', { disabled: room && !room.host, on: { click: () => startSearch() } }, icon('search'), h('span', { text: 'Spielersuche' })) : null,
-        h('div.zmodes', null,
-          m.solo ? h('button.btn', { on: { click: () => zentraleApi.solo(selGame, pl(me)) } }, icon('user'), h('span', { text: 'Allein' })) : null,
-          m.cpu ? h('button.btn', { on: { click: () => zentraleApi.cpu(selGame, pl(me), botFor()) } }, icon('bot'), h('span', { text: 'Gegen Bot' })) : null,
-          m.duel ? h('button.btn', { on: { click: () => localDuel() } }, icon('pairs'), h('span', { text: 'Zu zweit hier' })) : null))),
-    h('div.zfest', null, h('img', { src: './img/spiele/grubenfest.webp', alt: '' }), h('div', null, h('b', { text: 'Grubenfest online' }), h('small', { text: 'Spieleabend zu sechst, jeder an seinem Gerät' })),
-      h('button.btn', { text: 'Code eingeben', on: { click: () => import('./grubenfest.js').then((f) => f.festBeitreten()) } }), h('button.btn.primary', { text: 'Raum öffnen', on: { click: () => import('./grubenfest.js').then((f) => f.openGrubenfest({ online: true })) } })),
+        room && room.host && m.duel ? h('button.btn.primary.big.zmain', { on: { click: () => playRoom(selGame) } }, icon('play'), h('span', { text: `Mit ${room.guests[0].name} spielen` })) : null,
+        !m.party && m.duel && (!room || !room.host) ? h('button.btn.primary.big.zmain', { disabled: !!room, on: { click: () => startSearch() } }, icon('search'), h('span', { text: 'Spielersuche' })) : null,
+        m.fest ? festKnoepfe(g) : null,
+        m.party && !room ? h('p.zdevnote', { text: `Online: Lade Freunde in deinen Raum ein (links bei Freunden). Ab ${g.min} Spielern geht es los. Geheime Begriffe sieht dann nur, wer sie sehen darf.` }) : null),
+      h('h3.zmh', { text: m.fest ? 'Modus aussuchen' : 'Alle Modi' }),
+      h('div.zmodi', null, ...modiVon(selGame, me, room, again))),
+    m.fest ? null : h('div.zfest', null, h('img', { src: './img/spiele/grubenfest.webp', alt: '' }), h('div', null, h('b', { text: 'Grubenfest online' }), h('small', { text: 'Spieleabend zu sechst, jeder an seinem Gerät' })),
+      h('button.btn', { text: 'Code eingeben', on: { click: () => import('./grubenfest.js').then((f) => f.festBeitreten()) } }), h('button.btn.primary', { text: 'Raum öffnen', on: { click: () => import('./grubenfest.js').then((f) => f.openGrubenfest({ online: true, code: (c) => on.sendFestCode(c) })) } })),
     h('p.zhint', { text: 'Online: Wer einlädt, ist Gastgeber. Die anderen sehen sein Spiel und spielen mit, egal ob Handy, PC oder iPad.' })].filter(Boolean));
 }
 const stat = (n, l) => h('div.zstat', null, h('b', { text: String(n) }), h('small', { text: l }));
@@ -226,10 +255,10 @@ async function shareCode() {
   try { if (navigator.share) { await navigator.share({ title: 'Spielezentrale', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Code und Link kopiert.'); } catch (e) { toast(`Dein Code: ${on.myCode()}`); }
 }
-function playRoom() {
+function playRoom(k) {
   const me = on.mainProfile(), gs = on.roomPlayers();
   if (!gs.length) return;
-  zentraleApi.duel(selGame, pl(me), gs[0]);
+  zentraleApi.duel(k, pl(me), gs[0]);
 }
 function playParty(withRoom) {
   const me = on.mainProfile(), k = ALL[selGame].party;
@@ -237,9 +266,9 @@ function playParty(withRoom) {
   const all = withRoom ? [pl(me), ...on.roomPlayers(), ...local.filter((p) => p.id !== me.id)] : local;
   import('./p8.js').then((m) => m.party(k, openFx, all));
 }
-async function localDuel() {
-  const r = await pickPlayers({ title: `${GAMES[selGame].name}: Wer spielt?`, min: 2, max: 2, key: 'zduel' });
-  if (r && r.length === 2) zentraleApi.duel(selGame, r[0], r[1]);
+async function localDuel(k) {
+  const r = await pickPlayers({ title: `${GAMES[k].name}: Wer spielt?`, min: 2, max: 2, key: 'zduel' });
+  if (r && r.length === 2) zentraleApi.duel(k, r[0], r[1]);
 }
 async function playTanks(mode) {
   const room = on.roomInfo();
@@ -366,6 +395,8 @@ function worldPanel(sel, who) {
 }
 
 // ---------- Rechts: Spiele ----------
+const anzahlModi = (k) => (k === 'tanks' ? PANZER.length + 3 : (ALL[k].modi || ALL[k].arten).length);
+const suchText = (g) => [g.name, g.sub, ...(g.arten || []).map((a) => a.label), ...(g.modi || []).map((x) => x[1]), ...(g === ALL.tanks ? PANZER.map((x) => x.name) : [])].join(' ').toLowerCase();
 function drawRight(c, onPick) {
   const list = h('div.zglist');
   const search = h('input.zin', { type: 'text', enterkeyhint: 'search', placeholder: 'Spiel suchen', 'aria-label': 'Spiel suchen', value: q });
@@ -373,18 +404,18 @@ function drawRight(c, onPick) {
   const fill = () => {
     chips.replaceChildren(...CATS.map(([k, l]) => h('button.zcat' + (cat === k ? '.on' : ''), { text: l, on: { click: () => { cat = k; fill(); } } })));
     const n = q.trim().toLowerCase();
-    const ks = Object.keys(ALL).filter((k) => (!cat || (CAT[k] || (ALL[k].party ? 'malen' : '')) === cat) && (!n || ALL[k].name.toLowerCase().includes(n)));
+    const ks = Object.keys(ALL).filter((k) => (!cat || ALL[k].kat === cat) && (!n || suchText(ALL[k]).includes(n)));
     list.replaceChildren(...ks.map((k) => {
-      const g = ALL[k], d = DEV[k] || [1, 1, 1], m = modesOf(k);
+      const g = ALL[k], d = DEV[k], z = anzahlModi(k);
       return h('button.zgrow' + (k === selGame ? '.on' : ''), { on: { click: () => { selGame = k; store.set('zGame', k); fill(); onPick(); if (innerWidth < 900) document.querySelector('.zcenter')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
         h('span.zgic', null, icon(g.icon)),
-        h('span.zgtx', null, h('b', { text: g.name }), h('small', { text: m.party ? `Party · ${g.min} bis 8` : [m.cpu ? 'Bot' : '', m.solo ? 'Allein' : '', m.duel ? 'Zu zweit' : ''].filter(Boolean).join(' · ') || 'Eigener Bereich' })),
-        h('span.zgdev', { title: DEVN.map(([nm], i) => `${nm}: ${RATE[d[i]]}`).join(', ') }, ...d.slice(0, 3).map((r, i) => h('i.r' + r, { title: `${DEVN[i][0]}: ${RATE[r]}` }))));
+        h('span.zgtx', null, h('b', { text: g.name }), h('small', { text: g.fest || g.fest === '' ? `${g.min} bis ${g.max} Spieler${z > 1 ? ` · ${z} Modi` : ''}` : z > 1 ? `${z} Modi` : g.arten[0].label === 'Spielen' ? g.sub : g.arten[0].label })),
+        d ? h('span.zgdev', { title: DEVN.map(([nm], i) => `${nm}: ${RATE[d[i]]}`).join(', ') }, ...d.slice(0, 3).map((r, i) => h('i.r' + r, { title: `${DEVN[i][0]}: ${RATE[r]}` }))) : null);
     }));
     if (!ks.length) list.append(h('p.zcalm', { text: 'Kein Spiel gefunden.' }));
   };
   search.addEventListener('input', () => { q = search.value; fill(); });
-  c.replaceChildren(h('div.zpanel', null, h('h3.zhead', { text: 'Spiele' }), search, chips, list, h('p.zlegend', null, h('i.r2'), h('span', { text: 'gut' }), h('i.r1'), h('span', { text: 'geht' }), h('i.r0'), h('span', { text: 'eher nicht' }), h('span', { text: '· Handy, PC, iPad' }))));
+  c.replaceChildren(h('div.zpanel', null, h('h3.zhead', null, h('span', { text: 'Spiele' }), h('small', { text: `${Object.keys(ALL).length} Spiele, ${Object.keys(ALL).reduce((x, k) => x + anzahlModi(k), 0)} Modi` })), search, chips, list, h('p.zlegend', null, h('i.r2'), h('span', { text: 'gut' }), h('i.r1'), h('span', { text: 'geht' }), h('i.r0'), h('span', { text: 'eher nicht' }), h('span', { text: '· Handy, PC, iPad' }))));
   fill();
 }
 

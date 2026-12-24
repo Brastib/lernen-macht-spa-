@@ -323,6 +323,7 @@ function handle(conn, code, m) {
     case 'p': case 'k': case 'v': if (room && code && room.guests.has(code)) room.mirror.input(code, m); break;
     case 'res': if (guest && guest.conn === conn) { const p = mainProfile(); if (p && /^[a-z]{1,12}$/.test(m.game)) recordFor(p.id, m.game, m.f); emit('score'); setTimeout(() => uploadScore(true), 1500); } break;
     case 'pz': if (guest && guest.conn === conn && ui.panzer) ui.panzer(String(m.code || '').slice(0, 4)); break;
+    case 'fz': if (guest && guest.conn === conn && ui.fest && /^[A-Z0-9]{5}$/.test(m.code)) ui.fest(m.code); break;
     case 'mm': if (mm && mm.onAsk) mm.onAsk(conn, m); break;
     case 'mmok': if (mm && mm.onOk) mm.onOk(conn, m); break;
     case 'mmno': if (mm && mm.onNo) mm.onNo(conn); break;
@@ -334,6 +335,8 @@ function onGone(conn, code) {
   if (guest && guest.conn === conn) { ui.toast('Verbindung zum Gastgeber verloren.'); try { guest.view && guest.view.close(); } catch (e) { /* egal */ } guest = null; }
 }
 // Papierpanzer hat eigene Online-Technik: Gästen nur den Code schicken
+// Grubenfest: Gäste im Raum gehen mit dem Code direkt hinüber
+export function sendFestCode(code) { if (room) for (const g of room.guests.values()) send(g.conn, { t: 'fz', code }); }
 export function sendPanzerCode(code) { if (room) for (const g of room.guests.values()) send(g.conn, { t: 'pz', code }); }
 
 // Ergebnisse an Online-Gäste schicken, damit es auch in ihrer Rangliste zählt

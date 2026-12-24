@@ -732,5 +732,5 @@ export const zentraleApi = {
   cpu: (k, p, bot) => (k === 'chess' ? soloChess(p) : vsCpu(k, p, bot)),
   solo: (k, p) => (k === 'stack' ? soloStack(p) : soloScore(k, p)),
   hasSolo: (k) => k === 'stack' || !!SOLO[k],
-  tanks: () => openTankHub(),
+  tanks: (auto) => (auto ? openTankHubWith({ ...auto, still: true }) : openTankHub()),
 };
