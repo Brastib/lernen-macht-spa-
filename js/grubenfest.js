@@ -31,7 +31,7 @@ export function openGrubenfest(o = {}) {
     let D = null;
     const teilen = async () => { const url = festLink(raum.code), text = `Spiel mit bei Grubenfest! Code: ${raum.code}`; try { if (navigator.share) return await navigator.share({ title: 'Grubenfest', text, url }); } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(url); U.toast('Link kopiert.', 'gut'); } catch (e) { U.toast(url); } };
     const inhalt = () => { const G = raum.gaeste(), h = U.h; return h('div.dunkel', { 'data-nurhier': '' }, h('section.dlg', { role: 'dialog', 'aria-label': 'Dein Raum' }, h('h2', { text: 'Dein Raum' }), h('div.roll', null, h('output.netzcode', { text: raum.code }), h('p.netzinfo', { text: 'Freunde öffnen in der Lern-App Grubenfest, „Online spielen“, „Mit Code mitspielen“. Oder du schickst ihnen den Link.' }),
-      raum.relayAn || raum.wege.relay ? null : h('p.netzinfo', { text: 'Achtung: Der Weiterleiter läuft nicht. Gleiches WLAN geht, andere Netze klappen nur manchmal.' }),
+      raum.relayAn || raum.wege.relay ? null : h('p.netzinfo', { text: 'Der Weiterleiter-Server ist noch nicht eingerichtet. Im selben WLAN geht es, vom Mobilfunk oder aus anderen Netzen meistens nicht.' }), raum.relayAn || raum.wege.relay ? null : U.btn('Server einrichten (kostenlos)', () => w.open(EINRICHTEN, '_blank', 'noopener'), { k: 'server' }),
       h('ul.netzliste', null, G.length ? G.map((g) => h('li', null, h('b', { text: g.name }), h('span', { text: !g.da ? 'getrennt' : g.weg === 'direkt' ? 'direkt verbunden' : 'über Weiterleiter' }), g.da ? U.btn('Entfernen', () => raum.raus(g.id), { k: 'raus' + g.id }) : null)) : h('li', null, h('span', { text: 'Noch niemand da.' })))),
       h('div.zeile', null, U.btn('Raum schließen', () => { U.pop(D); D = null; raum.ende(); raum = null; stand(); U.toast('Der Raum ist zu.'); }, { c: 'rot' }), U.btn('Link schicken', teilen), U.btn(U.top()?.el.matches('.lobby') || d.querySelector('#ui .lobby') ? 'Weiter' : 'Spiel aussuchen', () => { U.pop(D); D = null; }, { c: 'haupt', start: true })))); };
     const raumDialog = () => { if (!raum || D?.el.isConnected || gf.lauf) return gf.lauf && raum && U.toast(raum.gaeste().filter((g) => g.da).map((g) => g.name).join(', ') || 'Gerade ist niemand online.'); D = U.push(inhalt(), { back: () => { U.pop(D); D = null; } }); };
@@ -54,7 +54,8 @@ export function openGrubenfest(o = {}) {
   });
 }
 
-const GRUND = { keinraum: 'Unter diesem Code ist kein Raum offen. Stimmt der Code, und ist der Raum noch offen?', voll: 'Der Raum ist voll.', netz: 'Die Verbindung klappt nicht. Prüfe dein Internet und probiere es nochmal.', ohnerelay: 'Eure Netze lassen keine direkte Verbindung zu, und der Weiterleiter läuft noch nicht. Im selben WLAN geht es.' };
+const EINRICHTEN = 'https://deploy.workers.cloudflare.com/?url=https://github.com/Brastib/lernen-macht-spa-/tree/main/worker/relay';
+const GRUND = { keinraum: 'Unter diesem Code ist kein Raum offen. Stimmt der Code, und ist der Raum noch offen?', voll: 'Der Raum ist voll.', netz: 'Die Verbindung klappt nicht. Prüfe dein Internet und probiere es nochmal.', ohnerelay: 'Dein Netz und das vom Gastgeber lassen sich nicht direkt verbinden (oft bei Mobilfunk). Dafür braucht ihr den Weiterleiter-Server, und der ist noch nicht eingerichtet. Bis dahin: Geh ins selbe WLAN wie der Gastgeber.' };
 export async function festBeitreten(start = '') {
   if (el) return; const { h, sheet } = await import('./ui.js'); await ladeName();
   const r = await sheet('Bei Grubenfest mitspielen', (body, close) => {
