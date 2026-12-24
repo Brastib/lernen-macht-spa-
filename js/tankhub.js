@@ -670,7 +670,8 @@ export function tankHub(openFx, players, me, auto = null) {
   }
 
   // Start aus der Online-Spielezentrale: Modus/Karte setzen, Bots auffüllen, Online-Spiel öffnen, Code zurückgeben
-  if (auto) {
+  if (auto && auto.still) { if (MODE[auto.mode]) { lob.mode = auto.mode; saveLob(); } tab = auto.tab || 'play'; }   // nur vorwählen, an diesem Gerät
+  else if (auto) {
     if (auto.mode === 'rogue') { const rs = store.get('tkRogue', null) || { pick: [], bots: 0, cpu: 2, target: 5, who: 'all' }; rs.pick = [ps[0].name]; rs.bots = Math.min(3, Math.max(0, auto.bots | 0)); store.set('tkRogue', rs); }
     else if (auto.mode && MODE[auto.mode] && MODE[auto.mode].kind !== 'solo') lob.mode = auto.mode;
     if (auto.map && (auto.map === 'random' || findMap(auto.map))) lob.map = auto.map;
@@ -679,7 +680,7 @@ export function tankHub(openFx, players, me, auto = null) {
     saveLob(); tab = auto.mode === 'rogue' ? 'rogue' : 'play';
   }
   render();
-  if (auto) openNet().then(() => { try { auto.onReady && auto.onReady(net ? { code: net.code, link: net.link } : null); } catch (e) { /* egal */ } });
+  if (auto && !auto.still) openNet().then(() => { try { auto.onReady && auto.onReady(net ? { code: net.code, link: net.link } : null); } catch (e) { /* egal */ } });
   return fx;
 }
 // Für die Online-Spielezentrale: Papierpanzer als Gastgeber öffnen und den Code für die Gäste liefern.

@@ -13,6 +13,7 @@ const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-
 const TABS = [['spiele', 'Alle Spiele'], ['turnier', 'Turnier'], ['spieler', 'Spieler']];
 const ANZAHL = [['0', 'Alle'], ['1', 'Allein'], ['2', 'Zu zweit'], ['3', 'Ab 3']];
 let tab = 'spiele', kat = 'alle', frage = '';
+export const zeigeTurnier = () => { tab = 'turnier'; };   // aus der Spielezentrale
 
 const vonArt = (art) => { for (const s of SPIELE) { const a = s.arten.find((x) => x.art === art); if (a) return { s, a }; } return null; };
 const zuletzt = () => store.get('gZuletzt', []).map(vonArt).filter(Boolean);

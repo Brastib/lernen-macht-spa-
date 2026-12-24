@@ -110,6 +110,7 @@ export async function starteRaum(win, info) {
   }
   const raeumeLobby = (nur) => S.set('lobby', (S.get('lobby', []) || []).filter((p) => p && !(netzId(p.dev) || String(p.id).startsWith('n-')) || (nur && p.id !== 'n-' + nur)));
   // Die Lobby liest ihre Liste nur beim Öffnen. Kommt jemand dazu, geht es unsichtbar einen Schritt zurück und wieder hinein; Einstellungen bleiben.
+  let stand = 0;   // zählt jeden Beitritt; eine Lobby, die davor geöffnet wurde, wird neu geladen, sobald sie oben liegt
   function lobbyNeu() {
     const L = U.top(); if (!L?.el.matches('.lobby')) return; const werte = Object.fromEntries([...L.el.querySelectorAll('.wahl[data-k]')].map((e) => [e.dataset.k, e.querySelector('.wert b')?.textContent])), v = vorLobby;
     const i = v ? [...v.el.querySelectorAll('.f')].indexOf(v.foc) : -1; if (i < 0 || !L.back) return U.toast('Geh einmal zurück und wieder rein, dann sind alle neuen Spieler dabei.');
@@ -123,7 +124,7 @@ export async function starteRaum(win, info) {
     if (!g) { const i = gaeste.length; g = { id, i, dev: { id: 'netz' + i, kind: 'xb', x: 0, y: 0, held: {}, prev: {}, hit: {}, rep: {}, live: true, idx: -1, now: {} } }; gaeste.push(g); I.devs.set(g.dev.id, g.dev); } else if (g.da && g.netz !== n) { const alt = g.netz; alt.g = null; alt.zu(); }
     const roh = String(m.name || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Gast'; Object.assign(g, { netz: n, da: true, bereit: true, name: roh, codecs: Array.isArray(m.codecs) ? m.codecs : [], html: '', hat: new Set(), mal: {}, x: 0, y: 0, gedr: {}, los: {}, quittung: 0, braucht: true, stau: 0, lage: '', gelesen: 0 });
     n.g = g; g.dev.name = roh + ' (online)'; g.dev.live = true; g.neuBild = true; const alt = doc.querySelectorAll('head style'); n.senden({ t: 'hallo', host: info.name, i: g.i, sv: new URL(doc.querySelector('link[href*="stil.css"]')?.href || 'x:').search, css: [...alt].map((s) => s.textContent).join('\n') });
-    const passt = setzeDazu(g); if (!passt) n.senden({ t: 'zuschauer' }); U.toast(`${roh} ist online dabei.`, 'gut'); if (!gf.lauf) lobbyNeu(); info.aend?.();
+    const passt = setzeDazu(g); if (!passt) n.senden({ t: 'zuschauer' }); U.toast(`${roh} ist online dabei.`, 'gut'); stand++; info.aend?.();
   }
   function weg(n) { const g = n.g; if (!g || g.netz !== n) return; g.da = false; g.gedr = {}; g.x = g.y = 0; g.dev.live = false; U.toast(`${g.name} ist getrennt.`, 'warn'); info.aend?.(); }
   function nachricht(n, m) { if (m.v && m.v.length) return; if (m.t === 'hier') return hallo(n, m); const g = n.g; if (!g || g.netz !== n) return; if (m.t === 'q') { if (m.n > g.quittung) g.quittung = m.n; if (m.k) g.braucht = true; return; } if (m.t === 'puls') return n.senden({ t: 'puls', z: m.z }); eingabe(g, m); }
@@ -135,6 +136,7 @@ export async function starteRaum(win, info) {
     try {
       const L = U.top(); if (gf.lauf && L?.el.classList.contains('spiel') && L !== basis && L.pad) basis = basis && basis.el.isConnected ? basis : L; if (!gf.lauf && lauf) { lauf = null; basis = null; blind = null; }
       if (L !== letzteEbene) { letzteEbene = L; if (L && !L.el.matches('.lobby, .dunkel')) vorLobby = L; if (!gf.lauf && !L?.el.matches('.lobby, .dunkel')) { const da = new Set((S.get('lobby', []) || []).map((p) => p?.id)); for (const g of gaeste) if (g.da && g.drin && !da.has('n-' + g.id) && !L?.el.matches('.regeln, .ergebnis')) setzeDazu(g); } }
+      if (!gf.lauf && L?.el.matches('.lobby')) { if (L._stand == null) L._stand = stand; else if (L._stand !== stand) { L._stand = stand; lobbyNeu(); } }
       wortSchutz(); const geh = geheimnis(), gG = geh && lebt(geh), w = basis?.el.querySelector('.weiter .f') || (geh && / schaut hin!$/.test(kopfVon(L)) ? L.el.querySelector('.zeile .f') : null);
       if (geh && w && !w._netz && (gG || lokale() === 1)) { w._netz = true; w.click(); }   // „Alle schauen weg“ ist unnötig, wenn hier niemand mitliest
       deckeZeigen(gG && !w ? `${name(geh)} sieht gerade etwas Geheimes.` : blind && !netzId(blind) && lokale() === 1 ? 'Augen zu! Die anderen sehen jetzt deinen Begriff.' : '');
@@ -150,7 +152,7 @@ export async function starteRaum(win, info) {
   netz = await festHost({ kommt: () => {}, geht: weg, msg: nachricht, wege: () => info.aend?.() });
   win.requestAnimationFrame(takt);
   const api = { code: netz.code, wege: netz.wege, relayAn: netz.relayAn, gaeste: () => gaeste.map((g) => ({ id: g.id, name: g.name, da: g.da, weg: g.netz.weg })),
-    raus(id) { const g = gaeste.find((x) => x.id === id); if (!g) return; const n = g.netz; n.senden({ t: 'raus' }); n.zu(); weg(n); raeumeLobby(id); if (!gf.lauf) lobbyNeu(); },
+    raus(id) { const g = gaeste.find((x) => x.id === id); if (!g) return; const n = g.netz; n.senden({ t: 'raus' }); n.zu(); weg(n); raeumeLobby(id); stand++; },
     ende() { if (zu) return; zu = true; netz.ende(); beob.disconnect(); video.ende(); deckeZeigen(''); for (const [g, f] of alteStarts) g.start = f; for (const g of gaeste) { g.dev.live = false; I.devs.delete(g.dev.id); } raeumeLobby(); }, test: { darf, geheimnis, gaeste, get lauf() { return lauf; }, get basis() { return basis; } } };
   return api;
 }

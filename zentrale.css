@@ -257,3 +257,13 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 /* Grubenfest online */
 .zfest { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; padding: 12px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .zfest img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; } .zfest > div { flex: 1 1 180px; min-width: 0; display: grid; } .zfest small { color: var(--muted); } .zfest .btn { flex: 1 1 auto; justify-content: center; }
+/* Alle Modi eines Spiels */
+.zhead { display: flex; align-items: baseline; } .zmh { margin: 4px 0 0; font-size: 15px; } .zhead small { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; }
+.zmodi { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+.zmodus { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.zmodus:hover { background: var(--surface-3); } .zmodus:active { transform: scale(.98); } .zmodus:disabled { opacity: .5; cursor: default; } .zmodus.on { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.zmic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface); color: var(--accent); } .zmic .ic { width: 20px; height: 20px; }
+.zmtx { flex: 1; min-width: 0; display: grid; } .zmtx small { color: var(--muted); font-size: 12.5px; line-height: 1.3; } .zmodus em { flex: none; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font: 700 11px var(--font); }
+/* Mitte bekommt den meisten Platz, dort stehen die Modi */
+@media (min-width: 1000px) { .zlobby { grid-template-columns: minmax(276px, .8fr) minmax(0, 1.6fr) minmax(250px, 1fr); } }
+@media (min-width: 1000px) and (max-width: 1400px) { .zleft .zftr { display: none; } }

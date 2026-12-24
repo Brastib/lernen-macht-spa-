@@ -21,3 +21,4 @@ Jeder spielt auf seinem eigenen Gerät, auch in verschiedenen Netzen. Das Bundle
 - **Weiterleiter einrichten:** `worker/ANLEITUNG.md`, letzter Teil. Ohne ihn geht nur die Direktverbindung.
 - **Tests:** localStorage `ppPeerHost`, `zRelay` (Adresse), `festWeg` (`relay` oder `direkt` erzwingen).
 - **Geprüft (nur Chromium, simulierte Geräte):** Beitritt über beide Wege, Wechsel auf den Weiterleiter ohne Vermittlung, 2 Gäste, Chamäleon, Stille Post mit Malen, Wer bin ich, Untergrund, Schach, Rift Runners, Würfelkönig, Wiederverbinden. **Nicht geprüft:** echte Geräte, Safari, echte verschiedene Netze, Bildrate mit echter Grafikkarte, ganze Partien.
+- **Direkt zu einem Spiel (2.52):** `openGrubenfest({ online, ziel: { spiel, opts } })`, benutzt von der Spielezentrale. Liste der Spiele und Modi: `FEST` in `js/katalog.js`. Nach neuen Spielen oder Modi in Grubenfest dort ergänzen.

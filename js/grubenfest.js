@@ -33,16 +33,24 @@ export function openGrubenfest(o = {}) {
     const inhalt = () => { const G = raum.gaeste(), h = U.h; return h('div.dunkel', { 'data-nurhier': '' }, h('section.dlg', { role: 'dialog', 'aria-label': 'Dein Raum' }, h('h2', { text: 'Dein Raum' }), h('div.roll', null, h('output.netzcode', { text: raum.code }), h('p.netzinfo', { text: 'Freunde öffnen in der Lern-App Grubenfest, „Online spielen“, „Mit Code mitspielen“. Oder du schickst ihnen den Link.' }),
       raum.relayAn || raum.wege.relay ? null : h('p.netzinfo', { text: 'Achtung: Der Weiterleiter läuft nicht. Gleiches WLAN geht, andere Netze klappen nur manchmal.' }),
       h('ul.netzliste', null, G.length ? G.map((g) => h('li', null, h('b', { text: g.name }), h('span', { text: !g.da ? 'getrennt' : g.weg === 'direkt' ? 'direkt verbunden' : 'über Weiterleiter' }), g.da ? U.btn('Entfernen', () => raum.raus(g.id), { k: 'raus' + g.id }) : null)) : h('li', null, h('span', { text: 'Noch niemand da.' })))),
-      h('div.zeile', null, U.btn('Raum schließen', () => { U.pop(D); D = null; raum.ende(); raum = null; stand(); U.toast('Der Raum ist zu.'); }, { c: 'rot' }), U.btn('Link schicken', teilen), U.btn('Spiel aussuchen', () => { U.pop(D); D = null; }, { c: 'haupt', start: true })))); };
+      h('div.zeile', null, U.btn('Raum schließen', () => { U.pop(D); D = null; raum.ende(); raum = null; stand(); U.toast('Der Raum ist zu.'); }, { c: 'rot' }), U.btn('Link schicken', teilen), U.btn(U.top()?.el.matches('.lobby') || d.querySelector('#ui .lobby') ? 'Weiter' : 'Spiel aussuchen', () => { U.pop(D); D = null; }, { c: 'haupt', start: true })))); };
     const raumDialog = () => { if (!raum || D?.el.isConnected || gf.lauf) return gf.lauf && raum && U.toast(raum.gaeste().filter((g) => g.da).map((g) => g.name).join(', ') || 'Gerade ist niemand online.'); D = U.push(inhalt(), { back: () => { U.pop(D); D = null; } }); };
-    async function oeffnen() {
+    async function oeffnen(leise) {
       if (raum) return raumDialog(); if (oeffnet) return; oeffnet = true; U.toast('Raum wird geöffnet …');
-      try { const { starteRaum } = await import('./festhost.js'); const r = await starteRaum(w, { name: hauptName || meinName() || 'Gastgeber', aend: () => stand() }); if (weg) return r.ende(); raum = r; stand(); raumDialog(); } catch (e) { console.error(e); U.toast(e.message || 'Das hat nicht geklappt.', 'warn'); } finally { oeffnet = false; }
+      try { const { starteRaum } = await import('./festhost.js'); const r = await starteRaum(w, { name: hauptName || meinName() || 'Gastgeber', aend: () => stand() }); if (weg) return r.ende(); raum = r; stand(); o.code?.(r.code); if (leise !== true) raumDialog(); } catch (e) { console.error(e); U.toast(e.message || 'Das hat nicht geklappt.', 'warn'); } finally { oeffnet = false; }
     }
     const online = () => { if (raum) return raumDialog(); U.dialog('Online spielen', U.h('p', { text: 'Jeder spielt auf seinem eigenen Gerät, egal in welchem Netz. Am besten telefoniert ihr dabei, bei vielen Spielen wird geredet.' }), [['Zurück'], ['Mit Code mitspielen', () => { zu(); festBeitreten(); }], ['Raum öffnen', oeffnen, 'haupt']], { start: 2 }); };
     w.__festTest = { oeffnen, get raum() { return raum; } };
     const knopf = () => { const m = d.querySelector('.menue'); if (!m || m.querySelector('[data-k="online"]')) return; const b = U.btn('Online spielen', online, { k: 'online', s: 'Jeder auf seinem Gerät' }), nach = [...m.children].find((x) => x.dataset?.k === 'chaos'); if (nach) nach.after(b); else m.append(b); };
-    knopf(); new w.MutationObserver(knopf).observe(d.getElementById('ui'), { childList: true }); if (o.online) oeffnen();
+    knopf(); new w.MutationObserver(knopf).observe(d.getElementById('ui'), { childList: true });
+    // Ziel aus der Spielezentrale: { spiel, opts }. Geht den normalen Weg durchs Menü, mit kleinen Pausen, damit der Online-Teil mitliest.
+    const zumSpiel = async ({ spiel, opts }) => {
+      const kurz = () => new Promise((r) => setTimeout(r, 140)), los = async (sel) => { const e = d.querySelector(sel); if (!e?._go) return false; U.setFoc(U.top(), e, true, true); e._go(null); await kurz(); return true; };
+      if (opts && gf.SPIELE[spiel]) store.set('opt-' + spiel, { ...gf.SPIELE[spiel].def, ...store.get('opt-' + spiel, {}), ...opts });
+      await kurz(); if (spiel === 'turnier') return los('.menue [data-k="Turnier"]'); if (spiel === 'chaos') return los('.menue [data-k="chaos"]');
+      const art = spiel === 'bid' ? 'bid' : opts?.art; return (await los('.menue [data-k="Spielen"]')) && (await los('.spielkarte.' + (spiel === 'bid' ? 'brett' : spiel))) && (!['brett', 'bid', 'schach'].includes(spiel) || !art || los(`.artkarte[data-k="${art}"]`));
+    };
+    if (o.online) await oeffnen(!!o.ziel); if (o.ziel && !weg) { await zumSpiel(o.ziel); if (o.online) raumDialog(); }
   });
 }
 
@@ -56,6 +64,8 @@ export async function festBeitreten(start = '') {
   });
   if (r) return gastAn(r);
 }
+// Aus einem offenen Raum der Spielezentrale: ohne Code-Eingabe
+export const festMitspielen = (code, name) => gastAn({ code: festCode(code), name: String(name || '').slice(0, 14) || 'Gast' });
 async function gastAn({ code, name }) {
   if (el) return; ls.set('festName', name); const zu = huelle(), e = el, bahn = document.createElement('div'), st = document.createElement('div'); bahn.style.cssText = 'flex:1;display:flex;min-width:0'; e.append(bahn, st);
   st.style.cssText = 'position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:28px;background:#141c40;color:#fff;text-align:center;font:600 19px/1.4 system-ui';
