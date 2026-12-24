@@ -62,7 +62,7 @@ export async function festHost(ev) {
   const relayAn = zwang() === 'direkt' ? false : await relayDa();
   if (zwang() !== 'relay') { await loadIce(ls('zSrv') ? JSON.parse(ls('zSrv')) : 'https://lernen.bastian-buchmann39.workers.dev').catch(() => {}); try { await loadPeer(); for (let k = 0; k < 5 && !peer; k++) { code = zufall(5); try { peer = await peerAuf(PRE + code); } catch (e) { if (e.type !== 'unavailable-id') break; } } } catch (e) { /* ohne PeerJS geht noch der Weiterleiter */ } }
   if (!peer && !relayAn) throw new Error('Keine Verbindung ins Internet, oder das Netz sperrt den Dienst.');
-  code = code || zufall(5); if (peer) { direkt(peer); melde('direkt', true); } if (relayAn) relay();
+  code = code || zufall(5); if (peer) { direkt(peer); melde('direkt', true); } if (relayAn) relay(); else if (zwang() !== 'direkt') { const suche = async () => { if (zu || ws) return; if (await relayDa()) { if (!zu) relay(); } else tR = setTimeout(suche, 60000); }; tR = setTimeout(suche, 60000); }   // wird er später eingerichtet, geht es ohne neuen Raum weiter
   const ende = () => { zu = true; clearTimeout(tR); clearInterval(puls); for (const g of gaeste.values()) g.senden({ t: 'ende' }); setTimeout(() => { peer?.destroy(); ws?.close(); }, 300); };
   return { code, wege, gaeste, relayAn, ende };
 }
@@ -76,7 +76,7 @@ async function gastDirekt(code, ev) {
   return new Promise((ja, nein) => {
     const c = peer.connect(PRE + code, { reliable: true, serialization: 'raw' }); let offen = false, aus = false;
     const schluss = (art) => { if (aus) return; aus = true; clearTimeout(t); setTimeout(() => peer.destroy(), 100); if (offen) ev.zu(); else nein(fehler(art)); };
-    const t = setTimeout(() => schluss('netz'), 9000);
+    const t = setTimeout(() => schluss('netz'), 22000);
     peer.on('error', (e) => { if (!offen) schluss(e.type === 'peer-unavailable' ? 'keinraum' : 'netz'); });
     c.on('data', leser(ev.msg)); c.on('close', () => schluss('netz')); c.on('error', () => schluss('netz'));
     c.peerConnection?.addEventListener('connectionstatechange', () => { if (c.peerConnection?.connectionState === 'failed') schluss('netz'); });
@@ -93,9 +93,17 @@ function gastRelay(code, id, ev) {
     w.onclose = () => schluss('netz'); w.onerror = () => schluss('netz');
   });
 }
+// Direkt und (kurz danach) über den Weiterleiter gleichzeitig; wer zuerst steht, gewinnt.
 export async function festGast(code, id, ev, status = () => {}) {
-  let art = 'netz';
-  if (zwang() !== 'relay') { status('Verbinde direkt …'); try { return await gastDirekt(code, ev); } catch (e) { art = e.art || 'netz'; } }
-  if (zwang() !== 'direkt') { status('Direkt geht nicht. Probiere den Weiterleiter …'); if (await relayDa()) return gastRelay(code, id, ev); if (art !== 'keinraum') throw fehler('ohnerelay'); }
-  throw fehler(art);
+  const Z = zwang(), daP = Z === 'direkt' ? Promise.resolve(false) : relayDa(); let fertig = false, art = 'netz';
+  // Nachrichten und das Ende des Verlierers interessieren niemanden mehr
+  const weg = (start) => { const e = { tot: false }; return start({ msg: (m) => { if (!e.tot) ev.msg(m); }, zu: () => { if (!e.tot) ev.zu(); } }).then((n) => { if (fertig) { e.tot = true; n.schliessen(); throw fehler('zuspaet'); } fertig = true; return n; }); };
+  status('Verbinde …'); let direktAus = null; const direktWeg = new Promise((r) => { direktAus = r; });
+  const direkt = Z === 'relay' ? Promise.reject(fehler('netz')) : weg((e) => gastDirekt(code, e));
+  direkt.catch((e) => { if (e.art === 'keinraum') art = 'keinraum'; direktAus(); });
+  const relay = (async () => { await Promise.race([direktWeg, new Promise((r) => setTimeout(r, 3500))]); if (fertig) throw fehler('zuspaet'); if (!(await daP)) throw fehler('ohnerelay'); status('Verbinde über den Weiterleiter …'); return weg((e) => gastRelay(code, id, e)); })();
+  relay.catch(() => {}); const langsam = setTimeout(() => { if (!fertig) status('Dauert etwas länger, ich probiere es weiter …'); }, 9000);
+  try { return await Promise.any([direkt, relay]); } catch (x) {
+    const g = (x.errors || []).map((e) => e.art); throw fehler(g.includes('voll') ? 'voll' : g.includes('keinraum') || art === 'keinraum' ? 'keinraum' : g.includes('ohnerelay') && Z !== 'direkt' ? 'ohnerelay' : 'netz');
+  } finally { clearTimeout(langsam); }
 }
