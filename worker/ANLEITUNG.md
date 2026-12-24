@@ -117,3 +117,16 @@ Cloudflare hat für TURN ein kostenloses Kontingent; für ein paar Freunde reich
 Die App findet den Server von selbst, wenn der Vertretungsplan verbunden ist (gleicher Name vor `.workers.dev`).
 Sonst: Spielezentrale → **•••** → **Server für Weltrangliste** → Adresse eintragen.
 Freunde bekommen die Adresse über deinen Einladungslink (Spielezentrale → Freundescode teilen). Deshalb den Link neu schicken, nachdem der Server läuft.
+
+
+# Weiterleiter für Grubenfest online (dritter Worker, `lernapp-relay`)
+
+Macht, dass Grubenfest online auch zwischen Netzen geht, die Direktverbindungen sperren. Kostenloser Tarif reicht. Speichert nichts.
+
+1. Diesen Link öffnen und bei Cloudflare anmelden:
+   https://deploy.workers.cloudflare.com/?url=https://github.com/Brastib/lernen-macht-spa-/tree/main/worker/relay
+2. GitHub-Konto auswählen. Den Namen **`lernapp-relay` nicht ändern**, sonst findet die App ihn nicht.
+3. **Erstellen und bereitstellen** drücken und etwa eine Minute warten.
+4. Test: https://lernapp-relay.bastian-buchmann39.workers.dev/ping muss `{"ok":true,"relay":1}` zeigen.
+
+Grenzen im kostenlosen Tarif: 100.000 Anfragen am Tag, 20 Nachrichten zählen als eine. Ist das Limit erreicht, geht es am nächsten Tag weiter.

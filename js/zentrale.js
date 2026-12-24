@@ -205,6 +205,8 @@ function drawCenter(c, again) {
           m.solo ? h('button.btn', { on: { click: () => zentraleApi.solo(selGame, pl(me)) } }, icon('user'), h('span', { text: 'Allein' })) : null,
           m.cpu ? h('button.btn', { on: { click: () => zentraleApi.cpu(selGame, pl(me), botFor()) } }, icon('bot'), h('span', { text: 'Gegen Bot' })) : null,
           m.duel ? h('button.btn', { on: { click: () => localDuel() } }, icon('pairs'), h('span', { text: 'Zu zweit hier' })) : null))),
+    h('div.zfest', null, h('img', { src: './img/spiele/grubenfest.webp', alt: '' }), h('div', null, h('b', { text: 'Grubenfest online' }), h('small', { text: 'Spieleabend zu sechst, jeder an seinem Gerät' })),
+      h('button.btn', { text: 'Code eingeben', on: { click: () => import('./grubenfest.js').then((f) => f.festBeitreten()) } }), h('button.btn.primary', { text: 'Raum öffnen', on: { click: () => import('./grubenfest.js').then((f) => f.openGrubenfest({ online: true })) } })),
     h('p.zhint', { text: 'Online: Wer einlädt, ist Gastgeber. Die anderen sehen sein Spiel und spielen mit, egal ob Handy, PC oder iPad.' })].filter(Boolean));
 }
 const stat = (n, l) => h('div.zstat', null, h('b', { text: String(n) }), h('small', { text: l }));

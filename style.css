@@ -3389,9 +3389,12 @@ body:has(#editor.lupeon:not([hidden])) .toast { bottom: calc(clamp(200px, 29vh, 
 .pfswatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .pfsw { width: 34px; height: 34px; border-radius: 50%; background: var(--pc); box-shadow: inset 0 0 0 2px rgba(0,0,0,.08); }
 .pfsw.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--pc); }
-.pfavs { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
-.pfavopt { height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 22px; }
+.pfav.bild { overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 62%, #fff), var(--pc) 75%); }
+.pfav.bild svg { width: 84%; height: 84%; display: block; }
+.pfavs { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 7px; }
+.pfavopt { height: 56px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 22px; }
 .pfavopt b { font-size: 18px; }
+.pfavopt .pfav b { font-size: inherit; }
 .pfavopt.on { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 /* Profil ansehen */
 .pfhead { display: flex; align-items: center; gap: 16px; min-width: 0; }
