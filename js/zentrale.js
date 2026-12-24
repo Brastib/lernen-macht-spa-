@@ -374,6 +374,8 @@ function rankPanel(redraw) {
 function worldPanel(sel, who) {
   const list = h('div.zrank', null, h('p.zcalm', { text: 'Lade Weltrangliste …' }));
   const box = h('div.zpanel', null, who, sel, list);
+  if (!on.inWorld()) box.append(h('p.zcalm', { text: 'Du stehst noch nicht drin. Wenn du mitmachst, sehen alle deinen Profilnamen, dein Profilbild und deine Punkte. Nimm keinen echten Nachnamen.' }),
+    h('button.btn', { text: 'In die Weltrangliste eintragen', on: { click: async (e) => { const knopf = e.currentTarget; knopf.disabled = true; if (await on.joinWorld()) { toast('Eingetragen.'); knopf.remove(); } else { knopf.disabled = false; toast('Das hat nicht geklappt.'); } } } }));
   const g = rankGame;
   on.uploadScore().then(() => on.worldTop(g)).then((r) => {
     if (!list.isConnected) return;

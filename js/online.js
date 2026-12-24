@@ -438,10 +438,13 @@ export function findServer() {
   return findP;
 }
 let upT = 0;
+export const inWorld = () => { const c = meCfg(); return !!(c.welt || c.secret); };
+export function joinWorld() { const c = meCfg(); c.welt = true; store.set('zMe', c); return uploadScore(true); }
 export async function uploadScore(force = false) {
   const u = await findServer();
   const card = myCard();
   if (!u || !card) return false;
+  if (!inWorld()) return false;   // Name und Punkte werden erst nach eigenem Ja öffentlich
   if (!force && Date.now() - upT < 15000) return true;
   upT = Date.now();
   const c = meCfg();
