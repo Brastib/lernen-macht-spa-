@@ -8,13 +8,13 @@
 // Gäste ({ guest: true, id: null }) und der Computer werden nie gespeichert.
 import { h, icon, sheet, toast, confirmSheet } from './ui.js';
 import { isJoel, openJoel } from './joel.js';
+import { AVATARE, istBild, bildSvg } from './avatare.js';
 
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('Kein Platz mehr zum Sichern.'); return false; } },
 };
 export const PCOLORS = ['#4f7cff', '#ff6b5a', '#2fbf71', '#f2b632', '#a46bff', '#ff7ac8', '#21b8c9', '#8a8f98', '#e07a2f', '#3a9d8f', '#c0476e', '#5b6bd6'];
-export const AVATARS = ['🦊', '🐼', '🐯', '🦉', '🐢', '🐙', '🦄', '🐸', '🐧', '🦁', '🐺', '🐲', '🚀', '⚡', '⭐', '🔥', '🎸', '⚽', '🎮', '👑'];
 const MAX = 24;
 const KEY = 'gProfiles', SKEY = 'gProfStats', DKEY = 'gProfData';
 const NAMED = ['gSkins', 'gHub', 'gFighters'];   // Speicher, die nach Namen (klein geschrieben) sortiert sind
@@ -149,8 +149,10 @@ export function setProfileData(id, ns, data) {
 
 // ---------- Anzeige ----------
 export function avatar(p, cls = '') {
-  const t = p.av || (p.name || '?').trim().slice(0, 1).toUpperCase();
-  return h('span.pfav' + (cls ? '.' + cls : '') + (p.av ? '.emo' : ''), { style: { '--pc': p.color }, 'aria-hidden': 'true' }, h('b', { text: t }));
+  const svg = bildSvg(p.av), attr = { style: { '--pc': p.color }, 'aria-hidden': 'true' };
+  if (svg) { const e = h('span.pfav.bild' + (cls ? '.' + cls : ''), attr); e.innerHTML = svg; return e; }
+  const emo = p.av && !istBild(p.av), t = emo ? p.av : (p.name || '?').trim().slice(0, 1).toUpperCase();   // alte Emojis gehen weiter
+  return h('span.pfav' + (cls ? '.' + cls : '') + (emo ? '.emo' : ''), attr, h('b', { text: t }));
 }
 let GAMEINFO = { names: {}, fmt: {} };
 // games.js meldet Namen, Icons und Rekord-Formate an (sonst gäbe es einen Import-Kreis)
@@ -160,6 +162,7 @@ export function registerGames(info) { GAMEINFO = info; }
 export function editProfile(p = null) {
   return sheet(p ? 'Profil bearbeiten' : 'Neues Profil', (body, close) => {
     const cur = { name: p ? p.name : '', color: p ? p.color : freeColor(), av: p ? p.av || '' : '' };
+    const alt = cur.av && !istBild(cur.av) ? cur.av : '';   // Emoji aus älteren Versionen bleibt wählbar
     const prev = h('div.pfprev');
     const input = h('input.field', { type: 'text', value: cur.name, placeholder: 'Name', maxlength: 18, autocomplete: 'off', on: { input: (e) => { cur.name = e.target.value; drawPrev(); } } });
     const sw = h('div.pfswatches'), avs = h('div.pfavs');
@@ -168,7 +171,8 @@ export function editProfile(p = null) {
       drawPrev();
       sw.replaceChildren(...PCOLORS.map((c) => h('button.pfsw' + (c === cur.color ? '.on' : ''), { style: { '--pc': c }, 'aria-label': 'Farbe', on: { click: () => { cur.color = c; draw(); } } })));
       avs.replaceChildren(h('button.pfavopt' + (!cur.av ? '.on' : ''), { title: 'Anfangsbuchstabe', on: { click: () => { cur.av = ''; draw(); } } }, h('b', { text: (cur.name.trim() || 'A').slice(0, 1).toUpperCase() })),
-        ...AVATARS.map((a) => h('button.pfavopt' + (a === cur.av ? '.on' : ''), { on: { click: () => { cur.av = a; draw(); } } }, h('span', { text: a }))));
+        ...(alt ? [h('button.pfavopt' + (cur.av === alt ? '.on' : ''), { title: 'Dein altes Bild', on: { click: () => { cur.av = alt; draw(); } } }, h('span', { text: alt }))] : []),
+        ...AVATARE.map((a) => h('button.pfavopt' + (a.id === cur.av ? '.on' : ''), { title: a.name, 'aria-label': a.name, 'aria-pressed': String(a.id === cur.av), on: { click: () => { cur.av = a.id; draw(); } } }, avatar({ av: a.id, color: cur.color }))));
     };
     const save = () => {
       const name = cur.name.trim().replace(/\s+/g, ' ');

@@ -19,7 +19,7 @@ export function loadPeer() {
   return libP;
 }
 // nur für Tests: eigener Vermittlungs-Server (localStorage ppPeerHost = "localhost:9000")
-function peerOpts() {
+export function peerOpts() {
   const o = { debug: 0, config: iceConfig() };   // TURN-Hilfe aus der Spielezentrale (js/ice.js), falls schon geholt
   try { const hs = localStorage.getItem('ppPeerHost'); if (hs) { const [host, port] = hs.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false }); } } catch (e) { /* egal */ }
   return o;

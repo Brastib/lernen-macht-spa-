@@ -8,4 +8,6 @@
 - **Neues Spiel**: Eintrag in GAMES und/oder SOLO, Zeile in LISTE, Datei in `sw.js`.
 - **Version**: `APP_VERSION` in `js/app.js` und `VERSION` in `sw.js` gleich hochzählen. Intern zählt es ab 600 weiter, angezeigt wird 1.0 (601 = 1.1).
 - Alles nur auf Deutsch.
+- **Profilbilder**: `js/avatare.js` (24 eigene SVGs, gespeichert als ein Zeichen ab U+E100; alte Emojis gehen weiter). Neue nur hinten anhängen.
+- **Grubenfest online**: `js/festnetz.js`, `js/festhost.js`, `js/festgast.js`, `fest.css`, `worker/relay`, siehe `docs/grubenfest.md`.
 - **Online**: `js/zentrale.js` (Lobby), `js/online.js` (Freunde, Räume, Suche), `js/ice.js` (TURN), `js/mirror.js` (Gast sieht das Spiel des Gastgebers). „Verbindung prüfen“ im Menü testet Vermittlung, Server und TURN wirklich. Auf localhost wird nie in die echte Weltrangliste geschrieben. Test mit eigenem Vermittler: localStorage `ppPeerHost` = `localhost:9000`.

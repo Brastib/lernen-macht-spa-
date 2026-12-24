@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v750';
+const VERSION = 'v751';
 const CACHE = 'lernapp-' + VERSION;
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
@@ -20,6 +20,7 @@ const FILES = [
   './app.css',
   './vendor/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2',
   './img/spiele/erzbomber.webp', './img/spiele/panzer.webp', './img/spiele/grubenfest.webp', './img/spiele/kruemelreich.webp', './img/spiele/chessforge.webp', './img/spiele/voxelcity.webp',
+  './js/avatare.js', './js/festnetz.js', './js/festhost.js', './js/festgast.js', './fest.css',
   './js/katalog.js', './js/spiele.js', './js/spieler.js', './js/tankfx.js',
   './manifest.webmanifest',
   './js/app.js',

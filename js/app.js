@@ -4,7 +4,7 @@ import { joelStart } from './joel.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '750';   // gleich wie VERSION in sw.js
+const APP_VERSION = '751';   // gleich wie VERSION in sw.js
 // Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
 const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
@@ -56,6 +56,9 @@ const INBOX = db.INBOX_BOOK;
 let nav = { view: 'library' };
 // Einladungslink der Spielezentrale: ?z=FREUNDESCODE öffnet direkt die Lobby
 try { const zq = new URLSearchParams(location.search).get('z'); if (zq != null) { nav = { view: 'zentrale', addFriend: zq.replace(/[^A-Za-z0-9]/g, '').slice(0, 6), srv: new URLSearchParams(location.search).get('s') || '' }; history.replaceState(null, '', location.pathname); } } catch (e) { /* egal */ }
+// Einladung zu Grubenfest: #fest=CODE
+const festEinladung = () => { const m = /^#fest=([A-Za-z0-9]{5})$/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); import('./grubenfest.js').then((f) => f.festBeitreten(m[1])); };
+addEventListener('hashchange', festEinladung); setTimeout(festEinladung, 700);
 let pages = [];               // Seiten der offenen Buch-Ansicht
 let selecting = false;
 const selected = new Set();

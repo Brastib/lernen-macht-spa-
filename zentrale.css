@@ -253,3 +253,7 @@ select.zin { appearance: none; -webkit-appearance: none; background-image: linea
 .zpr i { flex: none; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: var(--muted); }
 .zpr.ok i { background: #2f9e5b; } .zpr.mittel i { background: #e0a106; } .zpr.nein i { background: var(--danger); }
 .zpr b, .zpr small { display: block; } .zpr small { font-size: 14.5px; color: var(--muted); }
+
+/* Grubenfest online */
+.zfest { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; padding: 12px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.zfest img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; } .zfest > div { flex: 1 1 180px; min-width: 0; display: grid; } .zfest small { color: var(--muted); } .zfest .btn { flex: 1 1 auto; justify-content: center; }
