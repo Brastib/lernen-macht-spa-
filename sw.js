@@ -1,7 +1,8 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v754';
+const VERSION = 'v755';
 const CACHE = 'lernapp-' + VERSION;
+const CSHARP = 'lernapp-csharp-1';   // hochzählen, wenn vendor/csharp neu gebaut wird
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
   './',
@@ -46,7 +47,7 @@ const FILES = [
   './js/mathfn.js',
   './js/ocr.js',
   './js/code.js',
-  './js/code-examples.js',
+  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js',
   './js/reminders.js',
   './js/game.js',
   './js/play.js',
@@ -77,7 +78,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict' && k !== 'lernapp-grubenfest' && k !== 'lernapp-chessforge').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict' && k !== 'lernapp-grubenfest' && k !== 'lernapp-chessforge' && k !== CSHARP).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -98,6 +99,34 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // C#: Console.ReadLine() wartet hier, bis auf der Seite etwas eingegeben wurde (js/csharp.js). Nach höchstens 10 s „noch nichts“, dann fragt der Worker neu.
+  if (url.pathname.endsWith('/csharp-eingabe')) {
+    e.respondWith(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cl) => new Promise((ok) => {
+      const spaeter = () => ok(new Response(null, { status: 204 }));
+      const t = setTimeout(spaeter, 10000);
+      for (const c of cl) {
+        const k = new MessageChannel();
+        k.port1.onmessage = (m) => {
+          clearTimeout(t);
+          if (m.data.spaeter) spaeter();
+          else ok(new Response(m.data.text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Eingabe': '1' } }));
+        };
+        c.postMessage({ csEingabe: url.searchParams.get('id') }, [k.port2]);
+      }
+    })));
+    return;
+  }
+  // C#-Umgebung (ca. 27 MB): einmal laden, bleibt über App-Updates erhalten
+  if (url.pathname.includes('/vendor/csharp/')) {
+    e.respondWith(caches.open(CSHARP).then(async (c) => {
+      const hit = await c.match(req.url);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.status === 200) { try { await c.put(req.url, res.clone()); } catch (er) { /* Speicher voll: läuft trotzdem */ } }
+      return res;
+    }));
+    return;
+  }
   // Wörterbücher verwaltet js/lang.js selbst im Speicher 'lernapp-dict' (bleibt über Updates erhalten)
   if (url.pathname.includes('/dict/')) return;
   // Grubenfest (Ordner grubenfest/): eigener Speicher, bleibt über App-Updates erhalten.

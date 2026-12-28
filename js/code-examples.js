@@ -2,12 +2,14 @@
 export const LANG_INFO = {
   web: { label: 'HTML · CSS · JavaScript', short: 'Web', hint: 'Webseiten und Spiele mit Grafik' },
   python: { label: 'Python', short: 'Python', hint: 'Text-Programme, Rechnen, Raten' },
+  csharp: { label: 'C#', short: 'C#', hint: 'Sprache von Unity, für Programme und Spiele-Logik' },
   lua: { label: 'Lua', short: 'Lua', hint: 'Kleine, einfache Sprache' },
 };
 
 export const BLANK = {
   web: { html: '<h1>Hallo!</h1>\n<p>Tipp auf „Starten“.</p>\n', css: 'body {\n  font-family: system-ui, sans-serif;\n  padding: 20px;\n}\n', js: 'console.log("Los geht\'s");\n' },
   python: { code: 'name = input("Wie heißt du? ")\nprint("Hallo", name)\n' },
+  csharp: { code: 'Console.Write("Wie heißt du? ");\nstring name = Console.ReadLine();\nConsole.WriteLine($"Hallo {name}!");\n' },
   lua: { code: 'for i = 1, 5 do\n  print("Runde " .. i)\nend\n' },
 };
 
@@ -201,6 +203,35 @@ end
 for zahl = 1, 6 do
   print(zahl .. ": " .. string.rep("#", anzahl[zahl] // 5) .. " " .. anzahl[zahl])
 end
+`,
+  },
+  {
+    title: 'Zahlen raten (C#)', lang: 'csharp',
+    note: 'Der Computer denkt sich eine Zahl, du rätst. Zeigt Eingabe, Schleife und Farben in C#.',
+    code: `// Zahlen raten in C#
+// Probier zum Beispiel: größere Zahlen oder nur 7 Versuche.
+int geheim = Random.Shared.Next(1, 101);
+int versuche = 0;
+
+Console.WriteLine("Ich denke an eine Zahl von 1 bis 100.");
+
+while (true)
+{
+    Console.Write("Dein Tipp: ");
+    if (!int.TryParse(Console.ReadLine(), out int tipp))
+    {
+        Console.WriteLine("Das war keine Zahl.");
+        continue;
+    }
+    versuche++;
+
+    if (tipp < geheim) Console.WriteLine("Größer!");
+    else if (tipp > geheim) Console.WriteLine("Kleiner!");
+    else break;
+}
+
+Console.ForegroundColor = ConsoleColor.Green;
+Console.WriteLine($"Richtig! Du hast {versuche} Versuche gebraucht.");
 `,
   },
 ];
