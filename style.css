@@ -561,6 +561,7 @@ select.field { appearance: none; -webkit-appearance: none; }
 .codecard small { font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .codelang { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; color: #fff; background: #e4572e; flex: none; }
 .codelang.python { background: #3572a5; }
+.codelang.csharp { background: #68217a; }
 .codelang.lua { background: #4b4ba8; }
 .extarget { align-items: flex-start; padding: 10px 12px; }
 .extarget > span:last-child { display: flex; flex-direction: column; gap: 2px; }
@@ -595,6 +596,12 @@ select.field { appearance: none; -webkit-appearance: none; }
 .console .warn { color: #b7791f; }
 .console .sys { color: var(--muted); }
 .console .hint { color: var(--accent); }
+.csload { margin: 0; padding: 12px 16px; color: var(--muted); }
+.csline { font: inherit; font-weight: 700; padding: 4px 10px; margin: 3px 0; border: 0; border-radius: 8px; background: color-mix(in srgb, currentColor 12%, transparent); cursor: pointer; }
+/* Console.ForegroundColor: auf hellem und dunklem Grund lesbar */
+.console .cs1, .console .cs9 { color: #3b78d8; } .console .cs2, .console .cs10 { color: #2e9447; }
+.console .cs3, .console .cs11 { color: #1a93a5; } .console .cs4, .console .cs12 { color: #d9433a; }
+.console .cs5, .console .cs13 { color: #b04fc0; } .console .cs6, .console .cs14 { color: #b07d10; } .console .cs8 { color: var(--muted); }
 .console .in { color: var(--accent); font-weight: 600; }
 .console.webcon { display: none; max-height: 30%; overflow: auto; border-top: 1px solid var(--line); flex: none; }
 .console.webcon.has { display: block; }

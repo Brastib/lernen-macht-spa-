@@ -5,7 +5,7 @@ import { joelStart } from './joel.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '754';   // gleich wie VERSION in sw.js
+const APP_VERSION = '755';   // gleich wie VERSION in sw.js
 // Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
 const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
@@ -260,7 +260,7 @@ async function renderLibrary(nr) {
     }
     view.append(h('h2.section', { text: 'Sprache, Zeit und Code' }), h('div.ptiles.rowtiles', null,
       ...KIT_TABS.filter((t) => !used.has(t[0])).map(kitTile),
-      tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, Lua` : 'Web, Python, Lua', () => go({ view: 'code' }))));
+      tile('', 'code', 'Programmieren', nCode ? `${plural(nCode, 'Projekt', 'Projekte')} · Web, Python, C#, Lua` : 'Web, Python, C#, Lua', () => go({ view: 'code' }))));
   }
 
   if (tab === 'spiele') {

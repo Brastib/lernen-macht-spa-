@@ -1,10 +1,12 @@
 // Code-Bereich: programmieren und kleine Spiele bauen, alles offline auf dem Gerät.
 //   Web (HTML/CSS/JavaScript) läuft in einer abgeschotteten Vorschau (iframe ohne Zugriff auf die App-Daten).
 //   Python über Pyodide (vendor/pyodide, ca. 13 MB, wird erst beim ersten Start geladen).
+//   C# über .NET/Roslyn (vendor/csharp, ca. 27 MB, wird erst beim ersten Start geladen; siehe js/csharp.js und tools/csharp).
 //   Lua über Fengari (vendor/fengari-web.js, klein).
 import * as db from './db.js';
 import { $, h, icon, toast, plural, sheet, confirmSheet, promptSheet, menu } from './ui.js';
 import { LANG_INFO, BLANK, EXAMPLES } from './code-examples.js';
+import { runCsharp, stopCsharp } from './csharp.js';
 
 let proj = null, tab = 'code', onCloseCb = null, saveTimer = null, fontSize = 15;
 try { fontSize = +localStorage.getItem('codeFont') || 15; } catch (e) { /* egal */ }
@@ -23,7 +25,7 @@ export async function renderCodeList(ctx) {
   view.textContent = '';
   view.append(h('section.langinfo', null,
     ...Object.entries(LANG_INFO).map(([k, v]) => h('div.langchip', null, h('b', { text: v.label }), h('small', { text: v.hint }))),
-    h('p.calm', { text: 'Andere Sprachen wie C++, Java oder Swift gehen in einer Web-App ohne Server nicht.' })));
+    h('p.calm', { text: 'C# lädt beim ersten Start einmal rund 27 MB, danach geht es auch offline. Andere Sprachen wie C++, Java oder Swift gehen in einer Web-App ohne Server nicht.' })));
   if (!list.length) {
     view.append(h('section.empty', null,
       h('h2', { text: 'Noch keine Projekte' }),
@@ -158,7 +160,7 @@ function insert(text, back = 0) {
   if (back) ta.setSelectionRange(ta.selectionEnd - back, ta.selectionEnd - back);
   onInput();
 }
-const indentUnit = () => (proj && proj.lang === 'python' ? '    ' : '  ');
+const indentUnit = () => (proj && (proj.lang === 'python' || proj.lang === 'csharp') ? '    ' : '  ');
 
 function buildKeys() {
   const bar = $('cdKeys');
@@ -245,6 +247,7 @@ function stopRun() {
   runToken++;
   const f = $('cdOut').querySelector('iframe');
   if (f) f.remove();
+  stopCsharp();
   $('cdStop').hidden = true;
   $('cdRun').hidden = false;
 }
@@ -259,6 +262,7 @@ async function run() {
   $('cdRun').hidden = true; $('cdStop').hidden = false;
   try {
     if (proj.lang === 'python') await runPython(token);
+    else if (proj.lang === 'csharp') await runCs(token);
     else await runLua(token);
   } finally {
     if (token === runToken) { $('cdStop').hidden = true; $('cdRun').hidden = false; }
@@ -427,6 +431,38 @@ builtins.__los = __los
     const hint = PY_HINTS.find(([re]) => re.test(msg));
     if (hint) outLine('Tipp: ' + hint[1] + '\n', 'hint');
   }
+}
+
+// ---------- C# (.NET, läuft in einem Worker) ----------
+async function runCs(token) {
+  if (isArtifact()) { outLine('C# geht nur in der eigenen App unter brastib.github.io/lernen-macht-spa-, nicht in dieser Testversion.\n', 'err'); return; }
+  const da = () => token === runToken;
+  let lade = null;
+  await runCsharp(proj.code || '', {
+    aus: (t, k) => { if (da()) outLine(t, k); },
+    leeren: () => { if (da()) $('cdOut').textContent = ''; },
+    frage: () => (da() ? askInput('') : new Promise(() => {})),
+    laden: (n, von) => {
+      if (!da()) return;
+      if (n === null) { if (lade) lade.remove(); lade = null; return; }
+      if (!lade) { lade = h('p.csload'); $('cdOut').append(lade); }
+      lade.textContent = von ? `C# wird geladen … ${n} von ${von} Teilen` : 'C# wird geladen (beim ersten Mal ca. 27 MB) …';
+    },
+    // antippen springt zur Zeile
+    stelle: (z, sp, k) => {
+      if (!da() || !z) return;
+      outLine('', k);
+      $('cdOut').querySelector('pre.console').append(h('button.csline.' + k, { text: 'Zeile ' + z, on: { click: () => gotoLine(z, sp) } }), ' ');
+    },
+  });
+}
+function gotoLine(z, sp = 1) {
+  const ta = $('cdArea'), zeilen = ta.value.split('\n');
+  const von = zeilen.slice(0, z - 1).reduce((n, l) => n + l.length + 1, 0);
+  const pos = Math.min(ta.value.length, von + Math.min(sp - 1, (zeilen[z - 1] || '').length));
+  $('coder').classList.remove('fullout');
+  ta.focus(); ta.setSelectionRange(pos, pos);
+  ta.scrollTop = Math.max(0, (z - 4) * parseFloat(getComputedStyle(ta).lineHeight));
 }
 
 // ---------- Lua (Fengari) ----------

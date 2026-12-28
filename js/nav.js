@@ -73,7 +73,7 @@ export function features(a) {
     { id: 'autocorrect', area: 'Einstellungen', name: 'Autokorrektur', ic: 'check', kw: 'rechtschreibung korrektur ausschalten einschalten deutsch englisch duden', run: () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
     { id: 'fehler', area: 'Lernen', name: 'Fehler aus Arbeiten', ic: 'pen', kw: 'fehlertraining klassenarbeit verbesserung fehler wiederholen ka berichtigung', run: () => import('./fehler.js').then((m) => m.openFehler()) },
     ...COURSES.map((c) => ({ id: 'course-' + c.id, area: 'Lernen', name: c.name, ic: c.ic, kw: c.kw + ' kurs', run: c.open })),
-    { id: 'code', area: 'Werkzeuge', name: 'Programmieren', ic: 'code', kw: 'code python lua web', run: () => a.go({ view: 'code' }) },
+    { id: 'code', area: 'Werkzeuge', name: 'Programmieren', ic: 'code', kw: 'code python lua web c# csharp', run: () => a.go({ view: 'code' }) },
     { id: 'zentrale', area: 'Spiele', name: 'Spielezentrale online', ic: 'user', kw: 'online freunde lobby spielersuche rangliste scoreboard profil', run: () => a.go({ view: 'zentrale' }) },
     { id: 'games', area: 'Spiele', name: 'Alle Spiele', ic: 'game', kw: 'games alle spiele spielen pause turnier', run: () => a.tab('spiele') },
     { id: 'backup', area: 'Einstellungen', name: 'Sicherung', ic: 'save', kw: 'backup speichern wiederherstellen', run: a.backup },
