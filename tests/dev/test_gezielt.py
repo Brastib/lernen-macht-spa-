@@ -1,5 +1,6 @@
 # Test „Fehler → nächste Aufgabe übt genau das“ und Buch: python3 tests/dev/test_gezielt.py · Bilder /tmp/dg-*.png
 import asyncio, functools, http.server, json, os, re, threading
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 class Still(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +15,7 @@ def check(n, c, info=''):
     else: fail += 1; print('  FEHLT', n, '→', repr(info)[-600:])
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1180}, has_touch=True); pg = await c.new_page(); errs = []
+        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1180}, has_touch=True); pg = await c.new_page(); await pg.add_init_script(__import__('loeser').SICHER); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:300])); shot = lambda n: pg.screenshot(path=f'/tmp/dg-{n}.png')
         await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(1800); await pg.get_by_text('Überspringen').click()
         # Erzeugte Aufgaben gegen den echten Compiler

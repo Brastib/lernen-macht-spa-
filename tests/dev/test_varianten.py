@@ -1,5 +1,6 @@
 # Test der Knobel-Aufgaben, Bosse und Extra-Lektionen: python3 tests/dev/test_varianten.py · Bilder /tmp/va-*.png
 import asyncio, functools, http.server, os, threading
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 class Still(http.server.SimpleHTTPRequestHandler):
@@ -13,7 +14,7 @@ def check(n, c, info=''):
 VOR = "const V = await import('./js/dev/varianten.js'), A = await import('./js/dev/aufgaben.js'), X = await import('./js/dev/fehler.js'), K = await import('./js/dev/boss.js'), S = await import('./js/dev/stand.js'), k = await (await fetch('./js/dev/kurs.json')).json(), glatt = (s) => s.split('\\n').map((z) => z.trimEnd()).join('\\n').replace(/\\n+$/, '');"
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True); pg = await c.new_page(); errs = []; pg.set_default_timeout(15000)
+        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True); pg = await c.new_page(); await pg.add_init_script(__import__('loeser').SICHER); errs = []; pg.set_default_timeout(15000)
         pg.on('pageerror', lambda e: (errs.append(str(e)[:300]), print('  SEITE', str(e)[:300]))); shot = lambda n: pg.screenshot(path=f'/tmp/va-{n}.png')
         await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(1500); await pg.get_by_text('Überspringen').click()
         r = await pg.evaluate("async () => {" + VOR + '''const s = [], n = { detektiv: 0, puzzle: 0, werte: 0, neu: 0 }; let i = 0;

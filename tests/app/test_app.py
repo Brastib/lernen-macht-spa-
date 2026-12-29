@@ -48,7 +48,7 @@ async def main():
             print(name)
             c = await br.new_context(viewport={'width': w, 'height': h}, has_touch=name != 'PC', service_workers='block', accept_downloads=True)
             await c.route(lambda u: not u.startswith(URL), lambda r: r.abort())
-            pg = await c.new_page(); errs = []
+            pg = await c.new_page(); await pg.add_init_script("try { localStorage.setItem('checkin', JSON.stringify({ on: false })); } catch (e) { /* leere Seite */ }"); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
             await pg.goto(URL); await pg.wait_for_timeout(2000)
             check('Einführung beim ersten Start', await pg.get_by_text('Überspringen').count() == 1)
