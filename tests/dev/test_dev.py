@@ -8,6 +8,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Still,
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://localhost:{srv.server_port}/'
 K = json.load(open(ROOT + '/js/dev/kurs.json', encoding='utf8')); Q = {q['id']: q for k in K['kapitel'] for l in k['l'] for q in l['q']}
+DQ = [{**q, 'a': 'ausgabe', 'f': 'Was gibt das Programm genau aus?', 'id': f"denk.{d['id']}.{i}"} for d in json.load(open(ROOT + '/js/dev/denkfehler.json', encoding='utf8')) for i, f in enumerate(d['q']) for q in f]   # eingestreute Denkfehler-Aufgaben
 ok = fail = 0
 def check(n, c, info=''):
     global ok, fail
@@ -34,7 +35,7 @@ async def main():
             alle = await pg.evaluate("async () => (await import('./js/dev/aufgaben.js')).TITEL"); a = [k for k, v in alle.items() if v == art][0]
             glatt = lambda s: ''.join(ch for ch in s if ch.isalnum())
             code = await pg.evaluate("() => [...document.querySelectorAll('.dvaufgabe .dvcode .dvz > span, .dvaufgabe .dvfrei')].map(e => e.textContent).join('')")
-            kand = [q for q in Q.values() if q['a'] == a and glatt(q['f'].replace('`', '').replace('*', '')) == glatt(f)]
+            kand = [q for q in [*Q.values(), *DQ] if q['a'] == a and glatt(q['f'].replace('`', '').replace('*', '')) == glatt(f)]
             if a in ('ausgabe', 'fehler'): kand = [q for q in kand if glatt(q['c']) == glatt(code)] or kand
             if a == 'luecke': kand = [q for q in kand if glatt(code).startswith(glatt(q['c'][0])) and glatt(code).endswith(glatt(q['c'][1]))] or kand
             q = kand[0]

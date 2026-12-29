@@ -7,6 +7,7 @@ class Still(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Still, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 K = json.load(open(ROOT + '/js/dev/kurs.json', encoding='utf8')); L = {l['id']: l for k in K['kapitel'] for l in k['l']}; Q = {q['id']: q for l in L.values() for q in l['q']}
+DQ = [{**q, 'a': 'ausgabe', 'f': 'Was gibt das Programm genau aus?', 'id': f"denk.{d['id']}.{i}"} for d in json.load(open(ROOT + '/js/dev/denkfehler.json', encoding='utf8')) for i, f in enumerate(d['q']) for q in f]   # eingestreute Denkfehler-Aufgaben
 ok = fail = 0
 def check(n, c, info=''):
     global ok, fail
@@ -33,7 +34,7 @@ async def main():
             if art == 'Lies den Code' and await pg.evaluate(__import__('loeser').KNOBEL): await pg.locator('.dvurteil').wait_for(timeout=60000); return art   # Vorhersage aus einem Programm
             alle = await pg.evaluate("async () => (await import('./js/dev/aufgaben.js')).TITEL"); a = [k for k, v in alle.items() if v == art][0]
             code = glatt(await pg.evaluate("() => [...document.querySelectorAll('.dvaufgabe .dvcode .dvz > span, .dvaufgabe .dvfrei')].map(e => e.textContent).join('')"))
-            kand = [q for q in Q.values() if q['a'] == a and glatt(q['f'].replace('`', '').replace('*', '')) == glatt(tx)]
+            kand = [q for q in [*Q.values(), *DQ] if q['a'] == a and glatt(q['f'].replace('`', '').replace('*', '')) == glatt(tx)]
             if a in ('ausgabe', 'fehler'): kand = [q for q in kand if glatt(q['c']) == code] or kand
             if a == 'luecke': kand = [q for q in kand if code.startswith(glatt(q['c'][0])) and code.endswith(glatt(q['c'][1]))] or kand
             if a == 'code': kand = [q for q in kand if q['s'].strip() == (await pg.locator('.dvedit').input_value()).strip()] or kand

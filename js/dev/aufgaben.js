@@ -156,18 +156,19 @@ function wahl(q, { bereit }) {
   let sel = -1; const m = mischen(q.o.map((t, i) => ({ t, i })));
   const kn = m.map((o, n) => h('button.dvopt', { 'aria-pressed': 'false', on: { click: () => { sel = n; kn.forEach((k, j) => { k.classList.toggle('on', j === n); k.setAttribute('aria-pressed', j === n); }); bereit(true); } } }, h('span', null, ...inline(o.t))));
   return { el: h('div', null, q.c ? zeilen(q.c) : null, h('div.dvopts', null, ...kn)),
-    pruefen: () => ({ ok: m[sel].i === 0 }),
+    pruefen: () => ({ ok: m[sel].i === 0, wahl: m[sel].i, grund: q.u?.[m[sel].i - 1] }),
     sperren: (ok) => kn.forEach((k, j) => { k.disabled = true; if (m[j].i === 0) k.classList.add('gut'); else if (j === sel) k.classList.add('schlecht'); }) };
 }
 function ausgabe(q, { bereit, weiter }) {
-  const viele = q.x.includes('\n');
+  const viele = [q.x, q.falle || '', ...(q.g || []).map((g) => g[0])].some((x) => x.includes('\n'));   // auch wenn nur eine falsche Antwort mehrere Zeilen hätte: Das Feld soll nichts verraten
   const f = h(viele ? 'textarea.field.dvein' : 'input.field.dvein', { rows: viele ? 3 : null, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: false, placeholder: viele ? 'Ausgabe, jede Zeile neu' : 'Das steht auf dem Bildschirm', 'aria-label': 'Deine Antwort' });
   f.addEventListener('input', () => bereit(!!f.value.trim()));
   if (!viele) f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && f.value.trim()) { e.preventDefault(); weiter(); } });
   // Anführungszeichen, Leerzeichen am Rand und True/true sind keine echten Fehler; der Unterschied wird aber gezeigt
   const locker = (s) => eng(glatt(s).replace(/\n/g, ' ⏎ ')).replace(/^(true|false)$/i, (x) => x[0].toUpperCase() + x.slice(1).toLowerCase());
   return { el: h('div', null, zeilen(q.c), f), fokus: () => f.focus(),
-    pruefen: () => { const a = locker(f.value), b = locker(q.x); return { ok: a === b, genau: glatt(f.value) === q.x, loesung: q.x, arten: a === b ? [] : vergleiche(q.x, f.value, q.c, q.w) }; },
+    pruefen: () => { const a = locker(f.value), b = locker(q.x); const ok = a === b, wie = (s) => locker(s).replace(/(\d)\.(?=\d)/g, '$1,') === a.replace(/(\d)\.(?=\d)/g, '$1,');
+      return { ok, genau: glatt(f.value) === q.x, loesung: q.x, arten: ok ? [] : vergleiche(q.x, f.value, q.c, q.w), ein: glatt(f.value), falle: !ok && q.falle != null && wie(q.falle), wenn: ok ? null : q.g?.find((g) => wie(g[0])) }; },
     sperren: (ok) => { f.disabled = true; f.classList.add(ok ? 'gut' : 'schlecht'); } };
 }
 function luecke(q, { hilfe, bereit, weiter }) {
@@ -212,7 +213,7 @@ function code(q, { bereit, pruefung }) {
     erg.replaceChildren(h('p.csload', { text: 'Dein Programm wird getestet …' })); ed.out.hidden = true; ed.out.textContent = '';
     const src = ed.ta.value; versuche++;
     if (versuche >= 2) loes.hidden = false;
-    const reihen = []; let ok = true, arten = [];
+    const reihen = []; let ok = true, arten = [], codes = [];
     for (const [i, t] of q.t.entries()) {
       const ziel = i ? null : h('div'); if (ziel) erg.append(ziel);
       const r = await laufen(src, t.ein, ziel, ed.zeile, 8000); ziel?.remove();
@@ -221,6 +222,7 @@ function code(q, { bereit, pruefung }) {
       if (gut) { reihen.push(h('div.dvtest.gut', null, icon('check'), h('span', { text: q.t.length > 1 ? `Test ${i + 1} passt` : 'Die Ausgabe stimmt' }))); continue; }
       const ein = t.ein.length ? `Eingabe: ${t.ein.map((x) => x || '(leer)').join(' ⏎ ')}` : '';
       arten = r.zeit ? ['schleife'] : r.ok ? vergleiche(t.aus, r.aus, src, q.w) : ausCode(r.fehler, src, q.w);
+      codes = r.fehler.flatMap((x) => x.match(/CS\d{4}|\b\w+Exception\b/g) || []);
       if (r.zeit) reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm hört nicht auf.' }), h('small', { text: 'Wird die Bedingung deiner Schleife irgendwann falsch? ' + ein }))));
       else if (!r.ok) { const k = h('div.dvkons'); reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm läuft noch nicht.' }), ein ? h('small', { text: ein }) : null, k))); await laufen(src, t.ein, k, ed.zeile, 8000); }
       else reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: `Test ${i + 1} passt noch nicht` }), ein ? h('small', { text: ein }) : null, h('div.dvbsp', null, h('div', null, h('h4', { text: 'Soll' }), h('pre.dvout', { text: t.aus || '(nichts)' })), h('div', null, h('h4', { text: 'Deine Ausgabe' }), h('pre.dvout', { text: r.aus || '(nichts)' }))))));
@@ -229,7 +231,7 @@ function code(q, { bereit, pruefung }) {
     // Erst muss es laufen, dann zählt, ob der verlangte Weg benutzt wurde
     if (!arten.length || arten[0] !== 'zeichen') for (const [rx, was] of q.r || []) if (!new RegExp(rx).test(src)) { if (ok) arten = q.w.slice(0, 1); ok = false; reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, ...inline(was)))); }
     erg.replaceChildren(...reihen);
-    return { ok, offen: !ok, gezeigt, tipp: tippAuf, versuche, arten, src };
+    return { ok, offen: !ok, gezeigt, tipp: tippAuf, versuche, arten, codes, src };
   }
   return { el: h('div', null, zeigEin, ed.el, erg, pruefung ? null : h('div.dvbleiste', null, tipp, loes), mehr), pruefen, stand: () => ({ versuche, tipp: tippAuf, gezeigt }), sperren: () => { ed.ta.readOnly = true; } };
 }
