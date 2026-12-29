@@ -7,6 +7,7 @@ import * as db from './db.js';
 import { $, h, icon, toast, plural, sheet, confirmSheet, promptSheet, menu } from './ui.js';
 import { LANG_INFO, BLANK, EXAMPLES } from './code-examples.js';
 import { runCsharp, stopCsharp } from './csharp.js';
+import { spicker, spickerZu } from './dev/spicker.js';
 
 let proj = null, tab = 'code', onCloseCb = null, saveTimer = null, fontSize = 15;
 try { fontSize = +localStorage.getItem('codeFont') || 15; } catch (e) { /* egal */ }
@@ -88,6 +89,8 @@ export function openCoder(p, { onClose } = {}) {
       tabs.append(h('button' + (k === tab ? '.on' : ''), { text: l, 'data-tab': k, on: { click: () => switchTab(k) } }));
     }
   }
+  $('cdSpick').hidden = p.lang !== 'csharp';
+  spickerZu();
   buildKeys();
   loadTab();
   clearOutput();
@@ -128,6 +131,7 @@ async function saveNow() {
 async function closeCoder() {
   stopRun();
   await saveNow();
+  spickerZu();
   $('coder').hidden = true;
   document.body.classList.remove('coding');
   proj = null;
@@ -201,6 +205,8 @@ ta0.addEventListener('keydown', (e) => {
 });
 
 $('cdDone').addEventListener('click', closeCoder);
+$('cdSpick').addEventListener('click', () => spicker($('cdArea'), () => { updateGutter(); scheduleSave(); }));
+$('cdRun').addEventListener('click', spickerZu);   // beim Starten die Ausgabe zeigen
 $('cdRun').addEventListener('click', () => run());
 $('cdStop').addEventListener('click', stopRun);
 $('cdFull').addEventListener('click', () => $('coder').classList.toggle('fullout'));

@@ -1,0 +1,112 @@
+@start
+i Ein Kochrezept: erst Wasser, dann Nudeln, dann Soße. Vertauschst du die Schritte, wird es nichts. Der Computer ist ein Koch, der alles wörtlich nimmt und nie mitdenkt.
+x Das Semikolon vergessen. Es ist wie der Punkt am Satzende: Ohne ihn weiß C# nicht, wo der Befehl aufhört.
+k Befehle laufen von oben nach unten, jeder endet mit einem Semikolon.
+@schreiben
+i Eine Schreibmaschine: `Write` tippt nur. `WriteLine` tippt und schiebt danach das Papier eine Zeile hoch.
+x `WriteLine` nehmen und sich wundern, dass alles untereinander steht. Der Umbruch kommt immer **nach** dem Text.
+k Write bleibt in der Zeile, WriteLine geht danach in die nächste.
+@kommentar
+i Ein Kommentar ist ein Klebezettel am Code. Du liest ihn, der Computer nicht.
+x `console` statt `Console`. Für C# sind das zwei ganz verschiedene Wörter.
+k // schreibt eine Notiz, und Groß- und Kleinschreibung zählt immer.
+@fehler
+i Eine Fehlermeldung ist wie das Navi: Es sagt dir, wo du falsch abgebogen bist. Manchmal meldet es sich eine Kreuzung zu spät, darum schau auch eine Zeile höher.
+x Vor Schreck viel auf einmal ändern. Ändere **eine** Sache, starte neu, schau hin.
+k Zeile lesen, Text lesen, Zeile darüber prüfen, und beim ersten Fehler anfangen.
+@var1
+i Eine Kiste mit Aufkleber: Auf dem Aufkleber steht der Name, vorne steht, was hineindarf, und drin liegt genau **ein** Wert. Legst du etwas Neues hinein, ist das Alte weg.
+x `int` nochmal davorschreiben, wenn du den Wert nur ändern willst. Mit Typ heißt „neue Kiste“, ohne Typ heißt „neuer Inhalt“.
+k Typ Name = Wert; legt an. Name = Wert; ändert.
+@typen
+i Schubladen für Besteck: Ein Messer passt nicht ins Löffelfach. C# prüft das schon vor dem Start. Das ist gut, denn so fallen viele Fehler früh auf.
+x Ein Komma im Code schreiben: `3,5`. Im Code ist es immer ein Punkt.
+k int ganz, double Komma, decimal Geld, bool ja/nein, char ein Zeichen, string Text.
+@namen
+i Stell dir vor, im Kühlschrank stehen zehn Dosen, beschriftet mit a, b und c. Genau so liest sich Code mit schlechten Namen.
+x Denken, `var` könnte alles sein. C# legt den Typ beim Anlegen fest und bleibt dabei.
+k Namen sagen, was drin ist. var errät den Typ, const sperrt den Wert.
+@rechnen
+i `punkte = punkte + 5` klingt in Mathe falsch. Lies es von rechts: Nimm den Inhalt der Kiste, rechne plus 5, leg das Ergebnis zurück in die Kiste.
+x Bei `"Punkte: " + a + b` wird nicht gerechnet, sondern alles angehängt. Setz Klammern: `"Punkte: " + (a + b)`.
+k Punkt vor Strich, += ändert den eigenen Wert, und mit Text wird angehängt.
+@teilen
+i 7 Kekse für 2 Kinder: Jedes bekommt 3 ganze (`7 / 2`), einer bleibt übrig (`7 % 2`). Nur wenn du die Kekse brechen darfst, bekommt jedes 3,5.
+x `1 / 2` schreiben und 0,5 erwarten. Es kommt 0 heraus. Schreib `1 / 2.0`.
+k Ganz durch ganz schneidet ab, % gibt den Rest.
+@interpol
+i Ein Lückentext: Das `$` sagt „hier sind Lücken“, und in jede `{ }` kommt der aktuelle Wert.
+x Das `$` vergessen. Dann stehen die Klammern wörtlich im Text.
+k $"Text {wert:Format}" setzt Werte in den Text ein.
+@readline
+i Ein Kellner nimmt deine Bestellung auf. Er schreibt alles als Text auf den Zettel, auch „2 Cola“. Rechnen kann er damit noch nicht.
+x Die Eingabe lesen, aber nirgends speichern. Dann ist sie sofort wieder weg.
+k ReadLine wartet auf eine Zeile und gibt immer Text zurück.
+@parse
+i Auf einem Zettel steht „fünf Euro“ oder „5“. `Parse` ist die Person, die daraus eine echte Zahl macht. Bei „banane“ wirft sie das Handtuch.
+x Mit Text rechnen: `"5" + "6"` ist `"56"`, denn Text wird aneinandergeklebt.
+k int.Parse macht aus Text eine Zahl und stürzt ab, wenn es keine ist.
+@tryparse
+i `Parse` springt ins Becken, ohne zu schauen. `TryParse` hält erst den Zeh hinein und sagt dir, ob es geht.
+x Das `true` oder `false` nicht prüfen. Dann hältst du eine falsche Eingabe für eine echte 0.
+k TryParse sagt ob es ging und legt die Zahl in die out-Variable.
+@cast
+i Wasser von einem kleinen in ein großes Glas geht immer. Andersherum läuft etwas über. Mit dem Cast sagst du: „Ich weiß, dass etwas verloren geht, mach es trotzdem.“
+x Denken, `(int)7.9` rundet auf 8. Es schneidet ab, also 7.
+k (int) schneidet ab, Math.Round rundet, Ceiling geht hoch, Floor runter.
+@if
+i Ein Türsteher: Stimmt die Bedingung, geht der Weg in den ersten Raum, sonst in den zweiten. Durch beide Türen gleichzeitig geht niemand.
+x Klammern weglassen und später eine zweite Zeile dazuschreiben. Diese Zeile läuft dann immer, auch wenn sie eingerückt ist.
+k = legt hinein, == vergleicht, und { } hält zusammen.
+@elseif
+i Ein Sortierband mit Löchern: Das Paket fällt durch das erste passende Loch. Die Löcher dahinter erreicht es nicht mehr. Darum müssen die engen Löcher vorne sein.
+x Die lockerste Bedingung zuerst schreiben. Dann kommt nie ein anderer Fall dran.
+k Von oben nach unten, der erste Treffer gewinnt, also strenge Fälle zuerst.
+@logik
+i `&&` ist ein Tor mit zwei Schlössern: Beide müssen auf sein. `||` ist ein Haus mit zwei Türen: Eine offene reicht.
+x `tag == "Sa" || "So"` schreiben. Auf jeder Seite muss ein ganzer Vergleich stehen.
+k && beide, || mindestens eins, ! dreht um.
+@switch
+i Ein Fahrstuhl: Du drückst **einen** Knopf und landest direkt im richtigen Stock. Ein langes `if … else if` ist dagegen die Treppe, bei der du an jeder Tür fragst.
+x Das `break` vergessen oder keinen Fall für „alles andere“ haben.
+k switch vergleicht einen Wert mit festen Fällen, _ oder default fängt den Rest.
+@while
+i Abwaschen: **Solange** noch Teller da sind, nimm einen. Nimmst du nie einen weg, stehst du für immer an der Spüle.
+x In der Schleife vergessen, die Variable zu ändern, die in der Bedingung steht.
+k while prüft vorher, do-while nachher, und etwas muss die Bedingung beenden.
+@for
+i Runden auf dem Sportplatz: Du startest bei 0, läufst solange unter 5 und machst nach **jeder** Runde einen Strich. Die drei Teile von `for` sind genau das.
+x `<=` statt `<`. Dann läuft eine Runde zu viel. Bei Listen ist das ein Absturz.
+k Start; solange; nach jeder Runde. Ab 0 mit < ergibt genau n Runden.
+@break
+i Du suchst deinen Schlüssel in 10 Taschen. Gefunden? Dann hörst du auf (`break`). Tasche leer? Dann nächste Tasche (`continue`).
+x In einer `while`-Schleife `continue` vor dem `i++` benutzen. Dann wird nie weitergezählt und sie läuft endlos.
+k break hört ganz auf, continue nimmt die nächste Runde.
+@verschachtelt
+i Eine Uhr: Der Minutenzeiger (innen) läuft einmal komplett herum, dann rückt der Stundenzeiger (außen) **einen** Schritt weiter.
+x Beide Schleifen mit `i` benennen. Nimm `y` für Zeilen und `x` für Spalten.
+k Die innere Schleife läuft bei jedem Schritt der äußeren komplett durch.
+@zufall
+i Ein Zahlenband: Du schneidest vorne **an** der 1 und hinten **vor** der 7. Übrig bleiben 1 bis 6.
+x `Next(1, 6)` für einen Würfel. Die 6 kommt dann nie.
+k Next(von, bis): von ist dabei, bis nicht.
+@array
+i Schließfächer in einer Reihe: Die Anzahl steht fest, und das erste Fach hat die Nummer 0. Die Nummer sagt, wie viele Fächer du **überspringst**.
+x Bei Länge 3 auf Platz 3 zugreifen. Es gibt nur 0, 1 und 2.
+k Der erste Index ist 0, der letzte Length - 1.
+@foreach
+i Karten vom Stapel ziehen: `foreach` gibt dir eine nach der anderen in die Hand. Welche Nummer die Karte hat, verrät es nicht.
+x Den Startwert für das Größte auf 0 setzen. Bei lauter negativen Zahlen ist das falsch.
+k foreach zum Lesen, for wenn du den Index oder Änderungen brauchst.
+@list
+i Ein Array ist ein Eierkarton mit festen Plätzen. Eine Liste ist ein Zug, an den du immer noch einen Wagen hängen kannst.
+x Beim Durchgehen mit `foreach` etwas entfernen. Dann stürzt es ab.
+k List wächst mit: Add, Remove, Count.
+@dict
+i Die Kontakte im Handy: Du suchst nach dem **Namen** und bekommst die **Nummer**. Niemand merkt sich „Kontakt Nummer 37“.
+x Einen Schlüssel lesen, den es nicht gibt. Nimm `TryGetValue`, wenn du nicht sicher bist.
+k Schlüssel rein, Wert raus. TryGetValue schützt vor dem Absturz.
+@grid
+i Kinositze: erst die Reihe, dann der Platz. `feld[2, 5]` ist Reihe 2, Platz 5.
+x x und y vertauschen. Die **Zeile** (y) steht vorne.
+k feld[zeile, spalte], GetLength(0) Zeilen, GetLength(1) Spalten.

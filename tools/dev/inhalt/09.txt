@@ -1,0 +1,396 @@
+# Klassen und Objekte | Eigene Dinge bauen
+## klasse | Bauplan und Objekt
+Bis jetzt lagen `name`, `hp` und `level` einzeln herum. Eine **Klasse** bündelt, was zusammengehört. Sie ist ein **Bauplan**.
+```
+var a = new Spieler();
+a.Name = "Mia";
+a.Hp = 100;
+var b = new Spieler();
+b.Name = "Tom";
+b.Hp = 80;
+Console.WriteLine($"{a.Name}: {a.Hp}, {b.Name}: {b.Hp}");
+
+class Spieler
+{
+    public string Name;
+    public int Hp;
+}
+```
+`new Spieler()` baut ein **Objekt** nach dem Plan. Jedes Objekt hat seine **eigenen** Werte. Mit dem Punkt kommst du an die Teile.
+---
+Eigene Klassen stehen **unter** dem Hauptprogramm. Ihre Namen fangen **groß** an.
+Eine Klasse kann auch **Methoden** haben. Sie arbeiten mit den Werten genau dieses Objekts:
+```
+var s = new Slime();
+s.Treffer(3);
+s.Treffer(4);
+Console.WriteLine(s.Hp);
+
+class Slime
+{
+    public int Hp = 10;
+    public void Treffer(int schaden)
+    {
+        Hp -= schaden;
+    }
+}
+```
+i Eine Klasse ist die Ausstechform, Objekte sind die Plätzchen. Eine Form, beliebig viele Plätzchen, und jedes kannst du anders verzieren.
+x Die Klasse selbst benutzen wie ein Objekt: `Spieler.Hp = 5`. Du brauchst erst ein `new`.
+k Klasse = Bauplan, Objekt = ein gebautes Ding mit eigenen Werten.
+> Was wird ausgegeben?
+```
+var a = new Kiste();
+var b = new Kiste();
+a.Gold = 5;
+Console.WriteLine(a.Gold + b.Gold);
+class Kiste { public int Gold = 1; }
+```
+! `a` hat 5, `b` hat noch den Startwert 1.
+_ Baue ein Objekt.
+```
+var k = [[new]] Katze();
+k.Miau();
+class Katze { public void Miau() => Console.WriteLine("Miau"); }
+```
+~ make, class, void
+! `new` baut ein Objekt nach dem Plan.
+? Du hast eine Klasse `Gegner` und 20 Gegner im Spiel. Was stimmt?
++ 1 Klasse, 20 Objekte
+- 20 Klassen, 1 Objekt
+- 20 Klassen, 20 Objekte
+! Der Bauplan wird nur einmal geschrieben.
+* Wo ist der Fehler?
+```
+var t = new Tuer();
+t.Offen = true;
+Console.WriteLine(t.Farbe); //!
+class Tuer { public bool Offen; }
+```
+! Im Bauplan gibt es keine Farbe.
+% Bau eine Klasse `Hund` mit einem `Name` und einer Methode `Belle()`, die `Rex macht Wuff` ausgibt (mit dem echten Namen).
+```
+var h = new Hund();
+h.Name = Console.ReadLine();
+h.Belle();
+
+```
+```
+var h = new Hund();
+h.Name = Console.ReadLine();
+h.Belle();
+class Hund
+{
+    public string Name;
+    public void Belle() => Console.WriteLine($"{Name} macht Wuff");
+}
+```
+< Rex
+< Bello
+! class Hund { public string Name; public void Belle() { … } }
+## ctor | Konstruktor: richtig gestartet
+Ein **Konstruktor** läuft automatisch bei `new`. Er heißt **wie die Klasse** und hat keinen Rückgabetyp. Damit bekommt jedes Objekt sofort sinnvolle Werte:
+```
+var s = new Schwert("Eisen", 12);
+Console.WriteLine($"{s.Name} {s.Schaden}");
+
+class Schwert
+{
+    public string Name;
+    public int Schaden;
+    public Schwert(string name, int schaden)
+    {
+        Name = name;
+        Schaden = schaden;
+    }
+}
+```
+---
+Heißen Parameter und Feld gleich, hilft `this`. Es bedeutet „**dieses** Objekt hier“: `this.name = name;`
+Kürzer geht es mit dem **primären Konstruktor** direkt hinter dem Namen:
+```
+var p = new Punkt(3, 4);
+Console.WriteLine(p.Summe());
+class Punkt(int x, int y)
+{
+    public int Summe() => x + y;
+}
+```
+i Ein neues Handy: Beim ersten Einschalten musst du Sprache und Namen angeben. Ohne diese Angaben kommst du nicht weiter. Der Konstruktor ist dieser Einrichtungs-Schritt.
+x Einen eigenen Konstruktor schreiben und dann `new Schwert()` ohne Werte aufrufen. Den leeren gibt es dann nicht mehr von selbst.
+k Der Konstruktor heißt wie die Klasse und läuft bei jedem new.
+> Was wird ausgegeben?
+```
+Console.Write("A");
+var t = new Test();
+Console.Write("C");
+class Test { public Test() { Console.Write("B"); } }
+```
+! Der Konstruktor läuft genau in dem Moment, in dem `new` dransteht.
+_ Wie heißt der Konstruktor?
+```
+var a = new Auto(120);
+Console.WriteLine(a.Tempo);
+class Auto
+{
+    public int Tempo;
+    public [[Auto]](int t) { Tempo = t; }
+}
+```
+~ void, new, Konstruktor
+! Genau wie die Klasse, ohne `void`.
+* Wo ist der Fehler?
+```
+var a = new Ball("rot");
+var b = new Ball(); //!
+Console.WriteLine(a.Farbe);
+class Ball { public string Farbe; public Ball(string f) { Farbe = f; } }
+```
+! Der Bauplan verlangt jetzt eine Farbe.
+? Was bedeutet `this`?
++ Das Objekt, in dem der Code gerade läuft
+- Die Klasse
+- Das zuletzt gebaute Objekt
+! Rufst du `a.Treffer()` auf, ist `this` in der Methode `a`.
+## props | Eigenschaften und Schutz
+Sind alle Felder `public`, kann **jeder** Unsinn hineinschreiben, zum Beispiel −500 HP. Darum schützt man Daten mit `private` und erlaubt nur kontrollierte Wege. Das heißt **Kapselung**.
+```
+var k = new Konto();
+k.Einzahlen(50);
+k.Einzahlen(-999);
+Console.WriteLine(k.Stand);
+
+class Konto
+{
+    public int Stand { get; private set; }
+    public void Einzahlen(int betrag)
+    {
+        if (betrag <= 0) return;
+        Stand += betrag;
+    }
+}
+```
+---
+`Stand { get; private set; }` ist eine **Eigenschaft** (Property): Lesen darf jeder, Ändern nur die Klasse selbst.
+Eine Eigenschaft kann auch **prüfen** oder **rechnen**:
+```
+var h = new Held();
+h.Hp = 250;
+Console.WriteLine($"{h.Hp} {h.Lebt}");
+class Held
+{
+    int hp;                        // ohne Wort davor: private
+    public int Hp
+    {
+        get => hp;
+        set => hp = Math.Clamp(value, 0, 100);
+    }
+    public bool Lebt => hp > 0;    // wird jedes Mal berechnet
+}
+```
+`value` ist der Wert, den jemand hineinlegen will.
+i Ein Bankautomat: Du kommst nicht selbst an den Tresor. Du sagst, was du willst, und der Automat prüft erst, ob das geht.
+x Alles `public` machen, weil es schneller geht. Später weißt du nicht mehr, wer den Wert kaputt gemacht hat.
+k Daten private, Zugriff über Eigenschaften und Methoden, die aufpassen.
+> Was wird ausgegeben?
+```
+var t = new Thermo { Grad = 900 };
+Console.WriteLine(t.Grad);
+class Thermo { int g; public int Grad { get => g; set => g = value > 100 ? 100 : value; } }
+```
+! Der Setter lässt höchstens 100 hinein.
+* Wo ist der Fehler?
+```
+var u = new Uhr();
+Console.WriteLine(u.Stunde);
+u.Stunde = 5; //!
+class Uhr { public int Stunde { get; private set; } = 12; }
+```
+! Lesen geht von außen, Ändern nicht.
+_ Nur die Klasse selbst darf ändern.
+```
+var p = new P();
+Console.WriteLine(p.Level);
+class P { public int Level { get; [[private]] set; } = 1; }
+```
+~ public, static, const
+! So bleibt die Kontrolle in der Klasse.
+? Was ist Kapselung?
++ Daten schützen und nur kontrolliert ändern lassen
+- Code schneller machen
+- Mehrere Klassen in eine Datei schreiben
+! Fehler bleiben so an einer Stelle und breiten sich nicht aus.
+? Was macht `init` statt `set`?
++ Der Wert darf nur beim Erstellen gesetzt werden
+- Der Wert ist immer 0
+- Der Wert ist geheim
+! `new Held { Name = "Mia" }` geht, danach ist er fest.
+% Bau `Lampe`: Eigenschaft `An` (von außen nur lesbar, startet aus) und Methode `Schalter()`, die umschaltet.
+```
+var l = new Lampe();
+int n = int.Parse(Console.ReadLine());
+for (int i = 0; i < n; i++) l.Schalter();
+Console.WriteLine(l.An);
+
+```
+```
+var l = new Lampe();
+int n = int.Parse(Console.ReadLine());
+for (int i = 0; i < n; i++) l.Schalter();
+Console.WriteLine(l.An);
+class Lampe
+{
+    public bool An { get; private set; }
+    public void Schalter() => An = !An;
+}
+```
+< 0
+< 1
+< 4
+m private\s+set | An soll von außen nur lesbar sein: private set.
+! An = !An; dreht den Wert um.
+## static | static: gehört allen
+Normale Felder gehören **einem** Objekt. `static` gehört der **Klasse selbst**, also gibt es das nur **einmal** für alle:
+```
+new Gegner();
+new Gegner();
+new Gegner();
+Console.WriteLine(Gegner.Anzahl);
+
+class Gegner
+{
+    public static int Anzahl;
+    public Gegner() { Anzahl++; }
+}
+```
+Du sprichst es über den **Klassennamen** an, ohne `new`.
+---
+`Math.Max` und `Console.WriteLine` sind genau so gebaut. Für reine Helfer gibt es die `static class`:
+```
+Console.WriteLine(Umrechner.InMeter(5));
+static class Umrechner
+{
+    public const double Faktor = 1000;
+    public static double InMeter(double km) => km * Faktor;
+}
+```
+Eine statische Methode kennt **kein** `this`. Sie kann nicht auf normale Felder zugreifen, denn sie weiß nicht, welches Objekt gemeint ist.
+i Im Klassenzimmer hat jeder sein eigenes Heft (normales Feld). Die Tafel gibt es nur einmal, und alle sehen dasselbe (`static`).
+x `static` nehmen, um schnell überall heranzukommen. Dann kann auch jeder von überall etwas kaputt machen.
+k static gibt es einmal für alle und wird über den Klassennamen benutzt.
+> Was wird ausgegeben?
+```
+var a = new Z(); var b = new Z();
+a.Plus(); a.Plus(); b.Plus();
+Console.WriteLine($"{a.N} {b.N} {Z.Alle}");
+class Z { public int N; public static int Alle; public void Plus() { N++; Alle++; } }
+```
+! `N` hat jeder für sich, `Alle` zählt gemeinsam.
+_ Was fehlt?
+```
+Console.WriteLine(Helfer.Doppelt(4));
+class Helfer { public [[static]] int Doppelt(int x) => x * 2; }
+```
+~ const, void, new
+! Der Aufruf geht über den Klassennamen, also `static`.
+* Wo ist der Fehler?
+```
+Console.WriteLine(T.Lies());
+class T
+{
+    public int Wert = 5;
+    public static int Lies() => Wert; //!
+}
+```
+! Welches Objekt? Eine statische Methode hat keins.
+? Was sollte `static` sein?
++ Eine Umrechnung ohne eigenen Zustand
+- Die HP eines Gegners
+- Der Name eines Spielers
+! HP und Name hat jedes Objekt für sich.
+## tostring | ToString und Objekte in Listen
+Gibst du ein Objekt aus, steht dort nur der Klassenname. Mit `override ToString()` bestimmst du, was erscheint:
+```
+var items = new List<Item> { new("Trank", 25), new("Schwert", 100) };
+foreach (var i in items) Console.WriteLine(i);
+
+class Item(string name, int preis)
+{
+    public string Name => name;
+    public int Preis => preis;
+    public override string ToString() => $"{name} ({preis} Gold)";
+}
+```
+---
+Objekte liegen oft in Listen. So suchst du darin:
+```
+var l = new List<Gegner> { new() { Name = "Ork", Hp = 0 }, new() { Name = "Wolf", Hp = 8 } };
+Gegner g = l.Find(x => x.Hp > 0);
+Console.WriteLine(g.Name);
+l.RemoveAll(x => x.Hp == 0);
+Console.WriteLine(l.Count);
+class Gegner { public string Name; public int Hp; }
+```
+`x => x.Hp > 0` liest du so: „für jedes x: sind seine Hp größer als 0?“ Mehr dazu im Kapitel „Modernes C#“.
+i `ToString` ist das Namensschild am Hemd. Ohne Schild sieht man nur „Mensch“.
+x `Find` kann nichts finden. Dann kommt `null` zurück, und `g.Name` stürzt ab.
+k override ToString() bestimmt, wie ein Objekt als Text aussieht.
+> Was wird ausgegeben?
+```
+Console.WriteLine(new Muenze());
+class Muenze { public override string ToString() => "1 Euro"; }
+```
+! `WriteLine` ruft `ToString()` von selbst auf.
+_ Was fehlt?
+```
+Console.WriteLine($"{new T()}");
+class T { public [[override]] string ToString() => "T!"; }
+```
+~ static, new, void
+! `ToString` gibt es schon, du überschreibst es.
+> Was wird ausgegeben?
+```
+var l = new List<int> { 1, 5, 9, 12 };
+l.RemoveAll(x => x > 8);
+Console.WriteLine(string.Join(" ", l));
+```
+! 9 und 12 fliegen heraus.
+? Was gibt `Find` zurück, wenn nichts passt?
++ `null` (bei Klassen)
+- Einen Fehler
+- Das erste Element
+! Prüf also immer, ob du wirklich etwas bekommen hast.
+## p-haustier | Projekt: Haustier
+% Bau eine Klasse `Haustier(string name)` mit `Hunger` (startet bei 5, bleibt immer zwischen 0 und 10). `Fuettern()` senkt um 3, `Spielen()` erhöht um 2. Bei Hunger ab 8 ist die Laune `hungrig`, sonst `froh`. Die Ausgabe soll über `ToString` kommen: `Momo: Hunger 7, froh`.
+```
+var t = new Haustier("Momo");
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'f') t.Fuettern();
+    if (c == 's') t.Spielen();
+}
+Console.WriteLine(t);
+
+```
+```
+var t = new Haustier("Momo");
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'f') t.Fuettern();
+    if (c == 's') t.Spielen();
+}
+Console.WriteLine(t);
+class Haustier(string name)
+{
+    public int Hunger { get; private set; } = 5;
+    public string Laune => Hunger >= 8 ? "hungrig" : "froh";
+    public void Fuettern() => Hunger = Math.Max(0, Hunger - 3);
+    public void Spielen() => Hunger = Math.Min(10, Hunger + 2);
+    public override string ToString() => $"{name}: Hunger {Hunger}, {Laune}";
+}
+```
+< s
+< sssss
+< ff
+< fffs
+! Math.Max(0, …) und Math.Min(10, …) halten den Hunger in den Grenzen.

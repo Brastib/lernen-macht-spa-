@@ -1,0 +1,250 @@
+# Text bearbeiten | Suchen, zerlegen, umbauen
+## stringm | Die wichtigsten Text-Befehle
+Ein `string` bringt viele Befehle mit. Sie ändern den Text **nicht**, sondern geben einen **neuen** zurück:
+```
+string s = "  Hallo Welt ";
+Console.WriteLine(s.Trim());              // Ränder weg
+Console.WriteLine(s.ToUpper());           // GROSS
+Console.WriteLine(s.Replace("Welt", "Mia"));
+Console.WriteLine(s.Contains("Welt"));    // True
+Console.WriteLine(s.Length);              // 13
+```
+---
+Einzelne Zeichen und Teile holst du mit dem Index:
+```
+string w = "Drache";
+Console.WriteLine(w[0]);              // D
+Console.WriteLine(w.Substring(1, 3)); // ab 1, 3 Zeichen: rac
+Console.WriteLine(w[2..]);            // ab 2 bis Ende: ache
+Console.WriteLine(w[..2]);            // die ersten 2: Dr
+Console.WriteLine(w.IndexOf('c'));    // 3
+```
+i Ein String ist in Stein gemeißelt. Willst du etwas ändern, meißelt C# einen neuen Stein. Der alte bleibt, wie er ist.
+x `s.ToUpper();` schreiben und denken, `s` sei jetzt groß. Du musst das Ergebnis auffangen: `s = s.ToUpper();`
+k Text-Befehle geben einen neuen Text zurück, der alte bleibt gleich.
+> Was wird ausgegeben?
+```
+string s = "abc";
+s.ToUpper();
+Console.WriteLine(s);
+```
+! Das Ergebnis wurde nicht gespeichert.
+> Was wird ausgegeben?
+```
+Console.WriteLine("Programm"[..3]);
+```
+! Die ersten drei Zeichen.
+_ Entferne Leerzeichen am Rand.
+```
+string name = "  Kim ";
+Console.WriteLine("[" + name.[[Trim]]() + "]");
+```
+~ Cut, Remove, Strip
+! `Trim` macht nur die Ränder sauber, nicht die Mitte.
+> Was wird ausgegeben?
+```
+Console.WriteLine("banane".Replace("an", "o"));
+```
+! b-**an**-**an**-e: Jedes „an“ wird ersetzt.
+? Vergleichen, ohne auf Groß und klein zu achten. Was passt?
++ `a.Equals(b, StringComparison.OrdinalIgnoreCase)`
+- `a == b`
+- `a = b.ToLower()`
+! `ToLower()` auf beiden Seiten geht auch, macht aber zwei neue Texte.
+% Lies ein Wort ein und gib aus, ob es ein **Palindrom** ist (vorwärts und rückwärts gleich, Groß und klein egal): `ja` oder `nein`.
+```
+string w = Console.ReadLine().ToLower();
+
+```
+```
+string w = Console.ReadLine().ToLower();
+bool ok = true;
+for (int i = 0; i < w.Length / 2; i++) if (w[i] != w[w.Length - 1 - i]) ok = false;
+Console.WriteLine(ok ? "ja" : "nein");
+```
+< Anna
+< Haus
+< Reliefpfeiler
+! Vergleiche w[i] mit w[w.Length - 1 - i].
+## split | Zerlegen und zusammensetzen
+`Split` zerlegt einen Text an einem Trennzeichen in ein **Array**. `string.Join` setzt wieder zusammen:
+```
+string zeile = "Mia;15;Bad König";
+string[] teile = zeile.Split(';');
+Console.WriteLine(teile[0]);        // Mia
+Console.WriteLine(teile.Length);    // 3
+Console.WriteLine(string.Join(" | ", teile));
+```
+---
+So liest man oft Daten ein: eine Zeile, viele Werte.
+```
+string[] t = "3 7 5".Split(' ');
+int summe = 0;
+foreach (string x in t) summe += int.Parse(x);
+Console.WriteLine(summe);   // 15
+```
+Doppelte Leerzeichen machen leere Teile. `Split(' ', StringSplitOptions.RemoveEmptyEntries)` wirft sie weg.
+i Eine Tafel Schokolade: `Split` bricht an den Rillen auseinander. Die Rillen selbst, also die Trennzeichen, sind danach weg.
+x Vergessen, dass die Teile **Text** sind. Zum Rechnen brauchst du `int.Parse`.
+k Split macht aus Text ein Array, Join aus einem Array Text.
+> Was wird ausgegeben?
+```
+string[] t = "a,b,,c".Split(',');
+Console.WriteLine(t.Length);
+```
+! Zwischen den zwei Kommas liegt ein leerer Text. Er zählt mit.
+> Was wird ausgegeben?
+```
+Console.WriteLine(string.Join("-", new[] { 1, 2, 3 }));
+```
+! Join setzt das Zeichen nur **zwischen** die Teile.
+_ Was fehlt?
+```
+string[] w = "rot grün blau".[[Split]](' ');
+Console.WriteLine(w[1]);
+```
+~ Join, Cut, Parts
+! An jedem Leerzeichen wird geteilt.
+% Lies eine Zeile mit Wörtern ein und gib sie in **umgekehrter Reihenfolge** aus.
+```
+
+```
+```
+string[] w = Console.ReadLine().Split(' ');
+Array.Reverse(w);
+Console.WriteLine(string.Join(" ", w));
+```
+< eins zwei drei
+< Hallo
+! Split, Array.Reverse(…), string.Join.
+## sbuilder | StringBuilder und Zeichen
+Weil jeder Text neu gebaut wird, ist `s += "x"` in einer langen Schleife **langsam**. Für viele Änderungen gibt es `StringBuilder`:
+```
+using System.Text;
+
+var sb = new StringBuilder();
+for (int i = 0; i < 5; i++) sb.Append(i).Append(' ');
+Console.WriteLine(sb.ToString());
+```
+---
+Bei einzelnen Zeichen hilft `char`:
+```
+char c = 'g';
+Console.WriteLine(char.IsLetter(c));   // True
+Console.WriteLine(char.IsDigit('7'));  // True
+Console.WriteLine(char.ToUpper(c));    // G
+Console.WriteLine((int)'A');           // 65
+Console.WriteLine((char)('A' + 2));    // C
+```
+Hinter jedem Zeichen steckt eine **Nummer** (Unicode). Damit kann man rechnen.
+i Mit `+=` schreibst du bei jedem Wort den ganzen Brief neu ab. Der StringBuilder ist ein Blatt, auf dem du einfach weiterschreibst.
+x `'7'` ist nicht 7. Das Zeichen hat die Nummer 55. Die Zahl bekommst du mit `c - '0'`.
+k Viele Änderungen: StringBuilder. Hinter jedem char steckt eine Nummer.
+> Was wird ausgegeben?
+```
+char c = '8';
+Console.WriteLine(c - '0');
+```
+! Die Ziffern liegen in der Nummern-Tabelle direkt hintereinander.
+> Was wird ausgegeben?
+```
+Console.WriteLine((char)('a' + 1));
+```
+! Nach a kommt b.
+? Wann lohnt sich `StringBuilder`?
++ Wenn in einer Schleife sehr oft Text angehängt wird
+- Immer
+- Nur für Zahlen
+! Für zwei, drei Teile ist `$"…"` klarer und schnell genug.
+_ Hol den fertigen Text heraus.
+```
+var sb = new System.Text.StringBuilder();
+sb.Append("Le").Append("vel");
+string s = sb.[[ToString]]();
+Console.WriteLine(s);
+```
+~ Text, Build, Join
+! `ToString()` baut den endgültigen Text.
+% **Caesar-Geheimschrift**: Lies ein Wort aus kleinen Buchstaben und eine Zahl ein. Verschiebe jeden Buchstaben um die Zahl. Nach `z` geht es bei `a` weiter.
+```
+string wort = Console.ReadLine();
+int n = int.Parse(Console.ReadLine());
+
+```
+```
+string wort = Console.ReadLine();
+int n = int.Parse(Console.ReadLine());
+foreach (char c in wort) Console.Write((char)('a' + (c - 'a' + n) % 26));
+Console.WriteLine();
+```
+< hallo ; 3
+< xyz ; 3
+< code ; 13
+! (char)('a' + (c - 'a' + n) % 26). Das % 26 schickt dich nach z zurück zu a.
+## datum | Datum und Zeit
+`DateTime` ist ein Zeitpunkt, `TimeSpan` eine **Dauer**.
+```
+var weihnachten = new DateTime(2026, 12, 24);
+Console.WriteLine(weihnachten.ToString("dd.MM.yyyy"));
+Console.WriteLine(weihnachten.DayOfWeek);
+Console.WriteLine(weihnachten.AddDays(8).ToString("d.M.yy"));
+```
+Jetzt gerade: `DateTime.Now`. Nur der Tag: `DateTime.Today`.
+---
+Ziehst du zwei Zeitpunkte voneinander ab, bekommst du eine Dauer:
+```
+TimeSpan t = new DateTime(2027, 1, 1) - new DateTime(2026, 12, 24);
+Console.WriteLine(t.Days);         // 8
+Console.WriteLine(t.TotalHours);   // 192
+```
+Achtung beim Format: `MM` ist der Monat, `mm` sind Minuten.
+i Ein Punkt auf dem Zeitstrahl ist `DateTime`. Das Stück zwischen zwei Punkten ist `TimeSpan`.
+x `AddDays` aufrufen und nichts speichern. Wie beim Text kommt ein **neuer** Wert heraus.
+k Zeitpunkt minus Zeitpunkt ist eine Dauer. MM Monat, mm Minute.
+> Was wird ausgegeben?
+```
+var d = new DateTime(2026, 2, 28);
+Console.WriteLine(d.AddDays(1).ToString("dd.MM."));
+```
+! 2026 ist kein Schaltjahr. C# kennt den Kalender.
+_ Was fehlt?
+```
+var d = new DateTime(2026, 5, 9);
+Console.WriteLine(d.ToString("dd.[[MM]].yyyy"));
+```
+~ mm, M0, mo
+! Große Buchstaben für den Monat.
+? Was ergibt `DateTime - DateTime`?
++ `TimeSpan`
+- `DateTime`
+- `int`
+! Eine Dauer, zum Beispiel mit `.Days`.
+> Was wird ausgegeben?
+```
+var t = TimeSpan.FromMinutes(90);
+Console.WriteLine($"{t.Hours}:{t.Minutes}");
+```
+! 90 Minuten sind 1 Stunde und 30 Minuten.
+## p-text | Projekt: Wort-Statistik
+% Lies eine Zeile ein. Gib aus: Anzahl der Wörter, das längste Wort (bei Gleichstand das erste) und die Anzahl der Vokale (a, e, i, o, u, egal ob groß). Genau so:
+`Wörter: 4`
+`Längstes: Programm`
+`Vokale: 6`
+```
+string zeile = Console.ReadLine();
+
+```
+```
+string zeile = Console.ReadLine();
+string[] w = zeile.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+string lang = "";
+foreach (string x in w) if (x.Length > lang.Length) lang = x;
+int v = 0;
+foreach (char c in zeile.ToLower()) if ("aeiou".Contains(c)) v++;
+Console.WriteLine($"Wörter: {w.Length}");
+Console.WriteLine($"Längstes: {lang}");
+Console.WriteLine($"Vokale: {v}");
+```
+< Mein erstes Programm läuft
+< Eis essen
+! Drei kleine Aufgaben: erst Split, dann das Größte suchen, dann Zeichen zählen mit "aeiou".Contains(c).

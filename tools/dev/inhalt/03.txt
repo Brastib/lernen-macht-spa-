@@ -1,0 +1,210 @@
+# Eingaben und Umwandeln | Das Programm fragt, du antwortest
+## readline | Eingaben lesen
+`Console.ReadLine()` wartet, bis du etwas eintippst. Das Ergebnis ist **immer Text** (`string`).
+```
+Console.Write("Wie heißt du? ");
+string name = Console.ReadLine();
+Console.WriteLine($"Hallo {name}!");
+```
+? Welchen Typ liefert `Console.ReadLine()`?
++ `string`
+- `int`
+- Kommt auf die Eingabe an
+! Auch wenn du 42 eintippst, kommt der Text "42" an.
+_ Was fehlt?
+```
+string farbe = Console.[[ReadLine]]();
+Console.WriteLine(farbe);
+```
+~ WriteLine, Input, Read
+! `ReadLine` liest eine ganze Zeile.
+? Jemand tippt `5` ein. Was gibt `Console.ReadLine() + 1` ?
++ `51`
+- `6`
+- Einen Fehler
+! Text + Zahl hängt aneinander.
+= Erst fragen, dann lesen, dann antworten.
+```
+Console.Write("Dein Tier? ");
+string tier = Console.ReadLine();
+Console.WriteLine("Süß: " + tier);
+```
+! Eine Variable muss es geben, bevor du sie benutzt.
+% Lies einen Namen ein und gib `Willkommen, NAME!` aus. (Frag nicht extra, lies nur ein.)
+```
+
+```
+```
+string name = Console.ReadLine();
+Console.WriteLine($"Willkommen, {name}!");
+```
+< Mia
+< Tom
+! string name = Console.ReadLine(); und dann mit $ ausgeben.
+## parse | Aus Text wird eine Zahl
+Zum Rechnen musst du den Text **umwandeln**:
+```
+string eingabe = "42";
+int zahl = int.Parse(eingabe);
+Console.WriteLine(zahl + 1);   // 43
+```
+Genauso gibt es `double.Parse`, `decimal.Parse` und `bool.Parse`. Zurück zu Text geht es mit `.ToString()`.
+---
+Ist der Text **keine Zahl**, stürzt `Parse` ab: `FormatException`. Wie du das verhinderst, kommt in der nächsten Lektion.
+Oft steht alles in einer Zeile:
+```
+int alter = int.Parse(Console.ReadLine());
+```
+> Was wird ausgegeben?
+```
+string a = "5";
+string b = "6";
+Console.WriteLine(a + b);
+```
+! Zwei Texte werden aneinandergehängt.
+> Was wird ausgegeben?
+```
+string a = "5";
+string b = "6";
+Console.WriteLine(int.Parse(a) + int.Parse(b));
+```
+! Jetzt sind es Zahlen.
+_ Was fehlt?
+```
+int jahr = int.[[Parse]]("2010");
+Console.WriteLine(2026 - jahr);
+```
+~ ToString, Read, Number
+! `Parse` wandelt Text um.
+*r In welcher Zeile stürzt es ab?
+```
+string text = "zehn";
+Console.WriteLine("Start");
+int n = int.Parse(text); //!
+Console.WriteLine(n);
+```
+! „zehn“ ist keine Zahl in Ziffern.
+* Wo ist der Schreibfehler?
+```
+Console.WriteLine("Alter:");
+string eingabe = "15";
+int alter = eingabe; //!
+Console.WriteLine(alter);
+```
+! Text passt nicht in `int`. Nimm `int.Parse(eingabe)`.
+% Lies **zwei** ganze Zahlen ein (jede in einer eigenen Zeile) und gib die Summe aus.
+```
+
+```
+```
+int a = int.Parse(Console.ReadLine());
+int b = int.Parse(Console.ReadLine());
+Console.WriteLine(a + b);
+```
+< 3 ; 4
+< 100 ; -1
+! Zweimal int.Parse(Console.ReadLine()).
+## tryparse | Sicher umwandeln
+Nutzer tippen Unsinn. `TryParse` stürzt nicht ab, sondern sagt dir mit `true` oder `false`, ob es geklappt hat:
+```
+bool ok = int.TryParse("12x", out int zahl);
+Console.WriteLine(ok);     // False
+Console.WriteLine(zahl);   // 0
+```
+Die Zahl kommt über `out` heraus. Hat es nicht geklappt, ist sie 0.
+> Was wird ausgegeben?
+```
+bool ok = int.TryParse("33", out int z);
+Console.WriteLine($"{ok} {z}");
+```
+! `True` wird bei der Ausgabe groß geschrieben.
+> Was wird ausgegeben?
+```
+int.TryParse("abc", out int z);
+Console.WriteLine(z);
+```
+! Bei einem Fehlschlag ist der Wert 0.
+? Wann nimmst du `TryParse` statt `Parse`?
++ Wenn der Text von einem Menschen kommt
+- Wenn es schneller sein soll
+- Nur bei Kommazahlen
+! Bei Eingaben musst du immer mit Unsinn rechnen.
+_ Was fehlt?
+```
+int.TryParse("8", [[out]] int zahl);
+Console.WriteLine(zahl);
+```
+~ in, ref, var
+! `out` heißt: Hier kommt ein Wert heraus.
+? Was passiert bei `int.TryParse(" 7 ", out int z)`?
++ Klappt, z ist 7
+- Klappt nicht, z ist 0
+- Absturz
+! Leerzeichen am Rand sind erlaubt.
+## cast | Zahlen-Typen umwandeln
+Von **klein nach groß** geht es von selbst: Ein `int` passt in ein `double`.
+Von **groß nach klein** geht etwas verloren. Das musst du mit einem **Cast** erlauben:
+```
+double d = 7.9;
+int i = (int)d;
+Console.WriteLine(i);   // 7
+```
+Ein Cast **schneidet ab**, er rundet nicht.
+---
+Richtig runden geht mit `Math.Round`:
+```
+Console.WriteLine(Math.Round(7.9));      // 8
+Console.WriteLine(Math.Round(2.345, 1)); // 2,3
+```
+Achtung: `Math.Round(2.5)` ergibt **2**. C# rundet bei genau ,5 zur geraden Zahl. Schulrunden bekommst du mit `MidpointRounding.AwayFromZero`.
+Weitere Helfer: `Math.Max`, `Math.Min`, `Math.Abs`, `Math.Sqrt`, `Math.Pow`, `Math.Ceiling`, `Math.Floor`.
+> Was wird ausgegeben?
+```
+Console.WriteLine((int)9.99);
+```
+! Alles hinter dem Komma wird abgeschnitten.
+> Was wird ausgegeben?
+```
+int a = 7;
+int b = 2;
+Console.WriteLine((double)a / b);
+```
+! Erst wird `a` zur Kommazahl, dann geteilt.
+> Was wird ausgegeben?
+```
+Console.WriteLine(Math.Max(3, 8) - Math.Abs(-2));
+```
+! 8 − 2.
+* Wo ist der Fehler?
+```
+int klein = 5;
+double gross = klein;
+klein = gross; //!
+Console.WriteLine(klein);
+```
+! Von `double` zu `int` nur mit Cast: `(int)gross`.
+? Was ergibt `Math.Round(2.5)`?
++ 2
+- 3
+- 2,5
+! Bei genau ,5 nimmt C# die gerade Zahl. Das gleicht sich über viele Werte aus.
+_ 7 Kinder, 3 passen in ein Auto. Wie viele Autos? (aufrunden)
+```
+Console.WriteLine(Math.[[Ceiling]](7 / 3.0));
+```
+~ Floor, Round, Abs
+! `Ceiling` ist die Decke, also immer nach oben.
+## p-bmi | Projekt: Spritrechner
+% Lies die gefahrenen **Kilometer** und dann die getankten **Liter** ein (beides ganze Zahlen). Gib den Verbrauch auf 100 km mit einer Nachkommastelle aus, genau so: `Verbrauch: 6,5 l`
+```
+
+```
+```
+int km = int.Parse(Console.ReadLine());
+int liter = int.Parse(Console.ReadLine());
+double v = liter * 100.0 / km;
+Console.WriteLine($"Verbrauch: {v:F1} l");
+```
+< 600 ; 39
+< 250 ; 20
+! Verbrauch = Liter · 100 / km. Nimm 100.0, sonst fällt das Komma weg.

@@ -5,7 +5,7 @@ import { joelStart } from './joel.js';
 import { resumeVplanSetup, vplanCfg } from './vplan.js';
 import { renderMessages, unreadCount } from './messages.js';
 import * as db from './db.js';
-const APP_VERSION = '755';   // gleich wie VERSION in sw.js
+const APP_VERSION = '756';   // gleich wie VERSION in sw.js
 // Anzeige: Mit dem Neubau vom 23.12.2026 beginnt die Zählung bei 1.0 (intern 600). 601 = 1.1, 610 = 1.10, 700 = 2.0
 const SHOW_VERSION = Math.floor(+APP_VERSION / 100) - 5 + '.' + (+APP_VERSION % 100);
 import { openEditor } from './editor.js';
@@ -131,6 +131,7 @@ async function render() {
   if (nav.view === 'library') return renderLibrary(nr);
   if (nav.view === 'subject') return renderSubject();
   if (nav.view === 'code') return renderCodeList({ setHeader, btn, go });
+  if (nav.view === 'dev') return import('./dev/schule.js').then((m) => { if (nr === renderNr) return m.renderDev({ setHeader, btn, iconBtn, go }); });
   if (nav.view === 'reminders') return renderReminders({ setHeader, btn, go, saveFile });
   if (nav.view === 'settings') return renderSettings();
   if (nav.view === 'zentrale') { const addFriend = nav.addFriend, srv = nav.srv; delete nav.addFriend; delete nav.srv; return (srv ? import('./online.js').then((o) => o.serverFromLink(srv)) : Promise.resolve()).then(() => import('./zentrale.js')).then((m) => m.renderZentrale({ setHeader, btn, iconBtn, go }, { addFriend })); }
@@ -226,6 +227,9 @@ async function renderLibrary(nr) {
       view.append(h('h2.section', { text: 'Fächer' }), grid);
     }
     if (!subjects.length && inbox.length) view.append(inboxCard(inbox));
+    const dev = await import('./dev/schule.js').then((m) => m.kachelText()).catch(() => 'C# von null bis fortgeschritten');
+    if (nr !== renderNr) return;
+    view.append(h('h2.section', { text: 'Ausbildung' }), h('div.ptiles.rowtiles', null, tile('', 'code', 'Dev-Schule', dev, () => go({ view: 'dev' }))));
     view.append(h('h2.section', { text: 'Kurse' }), h('div.ptiles.rowtiles', null,
       ...COURSES.map((c) => tile('', c.ic, c.short, c.sub, () => c.open())),
       tile('', 'pen', 'Fehler aus Arbeiten', 'Einrahmen, wiederholen, ähnliche Aufgaben', () => import('./fehler.js').then((m) => m.openFehler()))));

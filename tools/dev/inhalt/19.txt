@@ -1,0 +1,212 @@
+# Tiefer hinein | Was unter der Haube passiert
+## speicher | Stack, Heap und Garbage Collector
+Der Speicher hat zwei Bereiche:
+**Stack**: für laufende Methoden und ihre Variablen. Sehr schnell, wird beim Verlassen automatisch frei.
+**Heap**: für Objekte von Klassen, Arrays und Texte. Aufgeräumt wird er vom **Garbage Collector** (GC).
+---
+Der GC sucht alles, was noch **erreichbar** ist, und gibt den Rest frei. Das kann das Spiel kurz anhalten, und du siehst einen Ruckler.
+Darum in heißen Schleifen wenig Neues anlegen: Listen wiederverwenden (`Clear()`), Object Pools, kleine Dinge als `struct`.
+```
+var l = new List<int>();
+for (int bild = 0; bild < 3; bild++)
+{
+    l.Clear();              // wiederverwenden statt new
+    l.Add(bild);
+}
+Console.WriteLine(l.Count);
+```
+Ein **Speicherleck** gibt es trotzdem: wenn du etwas nie loslässt, zum Beispiel eine statische Liste oder ein vergessenes Event.
+i Der Stack ist dein Schreibtisch: klein, alles griffbereit, abends leer. Der Heap ist das Lager. Dort räumt ab und zu jemand auf, und in der Zeit steht der Betrieb kurz still.
+x Selbst `GC.Collect()` aufrufen. Meistens wird es dadurch langsamer.
+k Stack räumt sich selbst, den Heap räumt der GC, und Aufräumen kann ruckeln.
+? Wo liegt ein `new Gegner()` (Klasse)?
++ Auf dem Heap
+- Auf dem Stack
+- In einer Datei
+! In der Variable steht nur der Verweis darauf.
+? Wann gibt der GC ein Objekt frei?
++ Wenn niemand mehr darauf zeigt
+- Nach 10 Sekunden
+- Wenn die Methode endet, egal wer es noch benutzt
+! Erreichbarkeit entscheidet.
+? Wie vermeidest du GC-Ruckler im Spiel?
++ Objekte wiederverwenden
+- Mehr Klassen benutzen
+- `GC.Collect()` in jedem Bild
+! Was nicht neu entsteht, muss niemand aufräumen.
+? Was ist ein typisches Speicherleck in C#?
++ Ein Event, bei dem du dich nie abgemeldet hast
+- Ein `int` in einer Methode
+- Ein `for` ohne Klammern
+! Der Sender hält den Zuhörer fest.
+## zahlen | Bits, Überlauf und Rundung
+Ein `int` hat 32 **Bits** und geht nur bis 2.147.483.647. Eins mehr, und er springt ohne Meldung ins Negative (**Überlauf**):
+```
+int max = int.MaxValue;
+Console.WriteLine(unchecked(max + 1));
+long gross = (long)max + 1;
+Console.WriteLine(gross);
+```
+Für große Zahlen nimm `long`, mit `checked(…)` bekommst du bei Überlauf einen Fehler.
+---
+`double` speichert binär und kann 0,1 nicht genau darstellen:
+```
+Console.WriteLine(0.1 + 0.2 == 0.3);
+Console.WriteLine(Math.Abs(0.1 + 0.2 - 0.3) < 0.0001);
+```
+Darum Kommazahlen nie mit `==` vergleichen, sondern mit einem kleinen Spielraum.
+**Bit-Tricks**: `&` und, `|` oder, `^` entweder-oder, `<<` schieben. Damit passen viele Schalter in eine Zahl:
+```
+int schalter = 0;
+schalter |= 1 << 2;                       // Schalter 2 an
+Console.WriteLine(schalter);              // 4
+Console.WriteLine((schalter & 4) != 0);   // ist er an?
+```
+i Ein alter Kilometerzähler mit sechs Stellen: Nach 999999 kommt 000000. Der `int` macht dasselbe, nur springt er ins Minus.
+x Geld mit `double` rechnen oder Kommazahlen mit `==` vergleichen.
+k int hat ein Ende, double ist ungenau, und in Bits stecken Schalter.
+> Was wird ausgegeben?
+```
+Console.WriteLine(6 & 3);
+```
+! 110 und 011: Nur das mittlere Bit ist in beiden an, also 010 = 2.
+> Was wird ausgegeben?
+```
+Console.WriteLine(1 << 5);
+```
+! Jedes Schieben nach links verdoppelt: 2, 4, 8, 16, 32.
+? Warum ist `0.1 + 0.2 == 0.3` falsch?
++ Diese Zahlen lassen sich binär nicht genau darstellen
+- C# hat einen Fehler
+- Weil Kommazahlen verboten sind
+! So wie 1/3 im Zehnersystem nie genau aufgeht.
+_ Vergleiche Kommazahlen richtig.
+```
+double a = 0.1 + 0.2, b = 0.3;
+Console.WriteLine(Math.[[Abs]](a - b) < 1e-9);
+```
+~ Max, Round, Sqrt
+! Der Abstand muss winzig sein, egal in welche Richtung.
+? Dein Punktestand wird bei 2,1 Milliarden plötzlich negativ. Warum?
++ Überlauf bei `int`
+- Der Speicher ist voll
+- Ein Hacker
+! `long` geht bis etwa 9 Trillionen.
+## compiler | Vom Text zum laufenden Programm
+Was passiert, wenn du auf Start drückst?
+**1.** Der **Compiler** (Roslyn) liest deinen Text, prüft ihn und baut **IL**, eine Zwischensprache in einer `.dll`.
+**2.** Die **Runtime** (.NET) startet und lädt sie.
+**3.** Der **JIT** übersetzt IL beim Laufen in echte Befehle für deinen Prozessor.
+Darum läuft dieselbe Datei auf Windows, Linux und Mac.
+---
+Mit **Reflection** schaut sich ein Programm selbst an. So finden JSON, Unity und Test-Programme deine Klassen:
+```
+foreach (var p in typeof(Item).GetProperties())
+    Console.WriteLine($"{p.PropertyType.Name} {p.Name}");
+class Item { public string Name { get; set; } public int Preis { get; set; } }
+```
+**Attribute** wie `[SerializeField]` oder `[Fact]` sind Zettel an deinem Code, die jemand mit Reflection liest.
+**Debug** ist zum Fehlersuchen, **Release** ist schneller und zum Weitergeben. Miss Tempo nur in Release.
+i Ein Buch wird erst in Esperanto übersetzt (IL). In jedem Land übersetzt ein Dolmetscher es live in die Landessprache (JIT).
+x Tempo in Debug messen und dann am falschen Ende optimieren.
+k C# → IL → Maschinencode. Der JIT übersetzt beim Laufen.
+? Was macht der Compiler?
++ Prüft den Code und übersetzt ihn in IL
+- Startet das Spiel
+- Räumt den Speicher auf
+! Findet er Schreibfehler, entsteht keine `.dll`.
+? Wofür ist Release gedacht?
++ Zum Weitergeben, es ist schneller
+- Zum Fehlersuchen
+- Zum Speichern
+! Debug behält dafür mehr Infos zum Fehlersuchen.
+? Woher weiß `JsonSerializer`, welche Eigenschaften deine Klasse hat?
++ Durch Reflection
+- Er liest deine .cs-Datei
+- Du musst es ihm sagen
+! Er fragt den Typ zur Laufzeit ab.
+= Der Weg vom Text zum Programm (hier als Ausgabe).
+```
+Console.WriteLine("Du schreibst C#");
+Console.WriteLine("Compiler macht IL");
+Console.WriteLine("Runtime lädt die DLL");
+Console.WriteLine("JIT macht Maschinencode");
+```
+! Erst der Compiler, beim Start dann Runtime und JIT.
+## weiter | Wie es weitergeht
+Du kennst jetzt die Sprache, die Denkweise und das Handwerk. Entwickler wirst du durch **fertige Projekte**.
+Dein Plan:
+**1.** Ein kleines Projekt pro Monat **fertig** machen und auf GitHub stellen.
+**2.** Eine README dazu: Was ist es, wie startet man es, ein Bild.
+**3.** Fremden Code lesen und an etwas Offenem mitmachen.
+**4.** Ein Gebiet vertiefen: Spiele (Unity), Web (ASP.NET), Apps (MAUI) oder Daten.
+---
+Für Bewerbungen zählen drei gute Projekte mehr als zwanzig angefangene. Sei bereit zu erklären, **warum** du etwas so gebaut hast und was du heute anders machen würdest.
+Und: Niemand weiß alles auswendig. Gute Entwickler können **nachschlagen, fragen und dranbleiben**.
+i Schwimmen lernst du nicht vom Zuschauen. Die Lektionen waren der Beckenrand, jetzt geht es ins Wasser.
+x Ein Tutorial nach dem anderen schauen, ohne selbst zu bauen. Nach jedem Tutorial etwas **Eigenes** verändern.
+k Klein, fertig, zeigen, wiederholen.
+? Was bringt dich am schnellsten weiter?
++ Eigene kleine Projekte fertigstellen
+- Noch zehn Tutorials schauen
+- Alle Befehle auswendig lernen
+! Beim Bauen stößt du auf die Fragen, die zählen.
+? Was gehört in eine gute README?
++ Was es ist, wie man es startet, ein Bild
+- Nur dein Name
+- Der ganze Code
+! Wer dein Projekt öffnet, entscheidet in Sekunden, ob er bleibt.
+? Du kommst nicht weiter. Was ist die beste Frage an andere?
++ „Ich erwarte X, bekomme Y, das habe ich schon versucht: …“
+- „Geht nicht, Hilfe!“
+- „Kann mir das jemand machen?“
+! Beim Aufschreiben findest du die Lösung oft schon selbst.
+## p-final | Abschlussprojekt: Text-Abenteuer
+% Dein Abschluss! Eine Welt mit drei Räumen: `Wald`, nördlich davon `Burg`, östlich vom Wald `Höhle`. In der Höhle liegt ein `Schlüssel`. Start ist der Wald. Befehle bis `ende`:
+`n` `s` `o` `w` gehen: gib den neuen Raum aus oder `Da geht es nicht weiter`.
+Die Burg ist ohne Schlüssel zu: `Verschlossen`.
+`nimm`: `Schlüssel genommen` oder `Hier ist nichts`.
+`inventar`: Dinge mit Komma getrennt oder `leer`.
+Unbekannt: `Verstehe ich nicht`. Betrittst du die Burg: danach `Gewonnen!` und Schluss.
+```
+// Plan: Klasse Raum mit Name, Ausgängen (Dictionary) und Dingen (Liste)
+
+```
+```
+var wald = new Raum("Wald"); var burg = new Raum("Burg"); var hoehle = new Raum("Höhle");
+wald.Wege["n"] = burg; wald.Wege["o"] = hoehle;
+burg.Wege["s"] = wald; hoehle.Wege["w"] = wald;
+hoehle.Dinge.Add("Schlüssel");
+var hier = wald;
+var inv = new List<string>();
+while (true)
+{
+    string b = Console.ReadLine();
+    if (b == "ende") break;
+    if (b is "n" or "s" or "o" or "w")
+    {
+        if (!hier.Wege.TryGetValue(b, out var ziel)) { Console.WriteLine("Da geht es nicht weiter"); continue; }
+        if (ziel == burg && !inv.Contains("Schlüssel")) { Console.WriteLine("Verschlossen"); continue; }
+        hier = ziel;
+        Console.WriteLine(hier.Name);
+        if (hier == burg) { Console.WriteLine("Gewonnen!"); break; }
+    }
+    else if (b == "nimm")
+    {
+        if (hier.Dinge.Count == 0) Console.WriteLine("Hier ist nichts");
+        else { foreach (var d in hier.Dinge) Console.WriteLine($"{d} genommen"); inv.AddRange(hier.Dinge); hier.Dinge.Clear(); }
+    }
+    else if (b == "inventar") Console.WriteLine(inv.Count == 0 ? "leer" : string.Join(", ", inv));
+    else Console.WriteLine("Verstehe ich nicht");
+}
+class Raum(string name)
+{
+    public string Name => name;
+    public Dictionary<string, Raum> Wege = new();
+    public List<string> Dinge = new();
+}
+```
+< n ; o ; nimm ; inventar ; w ; n
+< s ; nimm ; inventar ; tanz ; ende
+< o ; nimm ; nimm ; n ; ende
+! Fang mit den drei Räumen und dem Gehen an. Läuft das, kommt nimm dazu, dann die verschlossene Burg. Schritt für Schritt!

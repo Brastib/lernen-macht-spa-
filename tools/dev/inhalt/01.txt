@@ -1,0 +1,193 @@
+# Erste Schritte | Dein erstes Programm und wie du Fehler liest
+## start | Was ist ein Programm?
+Ein **Programm** ist eine Liste von Befehlen. Der Computer macht sie der Reihe nach, von oben nach unten, genau so wie sie dastehen.
+Du schreibst die Befehle in **C#** (gesprochen „C scharp“). Damit werden Apps, Webseiten und Spiele gebaut, zum Beispiel mit Unity.
+---
+Dieser Befehl schreibt einen Text auf den Bildschirm:
+```
+Console.WriteLine("Hallo Welt!");
+```
+`Console` ist das Textfenster. `WriteLine` heißt „schreib eine Zeile“. Der Text steht in **Anführungszeichen**. Am Ende steht ein **Semikolon** `;`.
+? In welcher Reihenfolge macht der Computer die Befehle?
++ Von oben nach unten
+- Alle gleichzeitig
+- Den kürzesten zuerst
+! Ein Programm läuft Zeile für Zeile. Später lernst du Befehle, mit denen du springen und wiederholen kannst.
+> Was steht auf dem Bildschirm?
+```
+Console.WriteLine("Hallo");
+```
+! Die Anführungszeichen gehören zum Code. Ausgegeben wird nur der Text dazwischen.
+_ Was fehlt?
+```
+Console.[[WriteLine]]("Guten Morgen");
+```
+~ Print, Schreibe, ReadLine
+! `WriteLine` schreibt eine Zeile.
+_ Was fehlt am Ende?
+```
+Console.WriteLine("Los geht's")[[;]]
+```
+~ :, ., !
+! Fast jeder Befehl in C# endet mit einem Semikolon.
+= Bring die Zeilen in die Reihenfolge, damit „1“, „2“, „3“ untereinander steht.
+```
+Console.WriteLine("1");
+Console.WriteLine("2");
+Console.WriteLine("3");
+```
+! Oben zuerst, unten zuletzt.
+% Schreib ein Programm, das genau `Ich lerne C#` ausgibt.
+```
+// Schreib hier deinen Befehl
+
+```
+```
+Console.WriteLine("Ich lerne C#");
+```
+! Console.WriteLine("…"); und dazwischen dein Text.
+## schreiben | Write, WriteLine und Zeichen
+`WriteLine` macht am Ende einen **Zeilenumbruch**. `Write` bleibt in derselben Zeile.
+```
+Console.Write("A");
+Console.Write("B");
+Console.WriteLine("C");
+Console.WriteLine("D");
+```
+Das ergibt `ABC` und darunter `D`.
+---
+Im Text gibt es **Sonderzeichen**, die mit `\` anfangen:
+`\n` neue Zeile, `\t` Abstand (Tab), `\"` ein Anführungszeichen, `\\` ein Backslash.
+```
+Console.WriteLine("Eins\nZwei");
+Console.WriteLine("Sie sagt \"Hi\"");
+```
+> Was wird ausgegeben?
+```
+Console.Write("Pi");
+Console.Write("xel");
+```
+! `Write` macht keinen Umbruch, darum klebt beides aneinander.
+> Was wird ausgegeben?
+```
+Console.WriteLine("Rot\nBlau");
+```
+! `\n` bricht die Zeile um.
+? Wie kommt ein Anführungszeichen in den Text?
++ `\"`
+- `""`
+- `/"`
+! Der Backslash sagt: Das nächste Zeichen ist besonders. Hier beendet das " den Text nicht.
+_ Beide Wörter sollen in einer Zeile stehen.
+```
+Console.[[Write]]("Game ");
+Console.WriteLine("Over");
+```
+~ WriteLine, ReadLine, Print
+! `Write` bleibt in der Zeile.
+> Was wird ausgegeben?
+```
+Console.WriteLine("A");
+Console.WriteLine();
+Console.WriteLine("B");
+```
+! `WriteLine()` ohne Text macht eine leere Zeile.
+% Gib mit nur **einem** `WriteLine` die Wörter `Start` und `Ziel` in zwei Zeilen aus.
+```
+
+```
+```
+Console.WriteLine("Start\nZiel");
+```
+m \\n | Benutze \n im Text.
+m ^(?!(?:[\s\S]*WriteLine){2}) | Nur ein WriteLine ist erlaubt.
+! Mit \n mitten im Text geht es in der nächsten Zeile weiter.
+## kommentar | Kommentare und Ordnung
+Ein **Kommentar** ist eine Notiz für Menschen. Der Computer überspringt sie.
+```
+// Ein Kommentar bis zum Zeilenende
+Console.WriteLine("Hi"); // geht auch hinten
+/* Ein Kommentar
+   über mehrere Zeilen */
+```
+---
+C# achtet auf **Groß- und Kleinschreibung**: `Console` ist richtig, `console` kennt es nicht. Leerzeichen und leere Zeilen sind dagegen egal. Benutze sie, damit dein Code gut lesbar ist.
+> Was wird ausgegeben?
+```
+Console.WriteLine("A");
+// Console.WriteLine("B");
+Console.WriteLine("C");
+```
+! Die mittlere Zeile ist ein Kommentar. So kannst du Code auch kurz ausschalten.
+? Wofür sind Kommentare gut?
++ Um zu erklären, warum etwas so gemacht ist
+- Um das Programm schneller zu machen
+- Um Text auszugeben
+! Gute Kommentare erklären das Warum. Das Was sieht man am Code.
+* In welcher Zeile ist der Fehler?
+```
+Console.WriteLine("Eins");
+console.WriteLine("Zwei"); //!
+Console.WriteLine("Drei");
+```
+! `console` ist klein geschrieben. C# kennt nur `Console`.
+_ Mach die Zeile zu einem Kommentar.
+```
+[[//]] Hier startet das Spiel
+Console.WriteLine("Start");
+```
+~ #, --, **
+! `//` macht den Rest der Zeile zum Kommentar.
+? Was passiert bei drei leeren Zeilen im Code?
++ Nichts, sie sind egal
+- Drei leere Zeilen in der Ausgabe
+- Ein Fehler
+! Leere Zeilen im Code sind nur für dein Auge.
+## fehler | Fehlermeldungen lesen
+Fehler sind normal, auch bei Profis. Es gibt drei Arten:
+**Schreibfehler** (Syntaxfehler): Das Programm startet gar nicht.
+**Absturz** (Laufzeitfehler): Es startet und bricht dann ab.
+**Denkfehler** (Logikfehler): Es läuft, macht aber das Falsche.
+---
+Lies eine Meldung in drei Schritten:
+**1.** Welche **Zeile**? **2.** Was sagt der **Text**? **3.** Stimmt die Zeile **darüber**? Ein vergessenes Semikolon wird oft erst eine Zeile später bemerkt.
+Fang immer beim **ersten** Fehler an. Die anderen sind oft nur Folgen davon.
+? Das Programm startet nicht. Welche Art Fehler ist das?
++ Schreibfehler
+- Absturz
+- Denkfehler
+! Der Compiler prüft den Code vor dem Start.
+? Dein Programm rechnet 5 + 3 = 2, ohne Meldung. Was ist das?
++ Denkfehler
+- Schreibfehler
+- Absturz
+! Der Computer macht, was da steht, nicht was du meinst.
+* Wo ist der Fehler?
+```
+Console.WriteLine("Bereit?");
+Console.WriteLine("Los!) ; //!
+Console.WriteLine("Fertig");
+```
+! Der Text wird nicht beendet, das zweite " fehlt.
+* Wo ist der Fehler?
+```
+Console.WriteLine("Level 1");
+Console.WriteLine("Level 2" ; //!
+Console.WriteLine("Level 3");
+```
+! Die schließende Klammer `)` fehlt.
+? Der Compiler zeigt 7 Fehler. Was machst du zuerst?
++ Den ersten Fehler beheben und neu starten
+- Den letzten Fehler beheben
+- Alles löschen
+! Ein Fehler oben löst oft viele weitere aus.
+% Repariere das Programm. Es soll `Hallo` und darunter `Welt` ausgeben.
+```
+Console.WriteLine("Hallo")
+console.WriteLine("Welt);
+```
+```
+Console.WriteLine("Hallo");
+Console.WriteLine("Welt");
+```
+! Es sind drei Fehler: ein Semikolon, ein großes C und ein Anführungszeichen.

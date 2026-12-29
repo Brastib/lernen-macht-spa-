@@ -1,0 +1,311 @@
+# Typen verstehen | Was im Speicher wirklich passiert
+## wertref | Werte und Verweise
+C# hat zwei Sorten von Typen, und dieser Unterschied erklärt sehr viele „Geisterfehler“:
+**Werttypen** (`int`, `double`, `bool`, `struct`): In der Variable liegt der **Wert selbst**. Beim Zuweisen entsteht eine **Kopie**.
+**Verweistypen** (`class`, Arrays, `List`): In der Variable liegt nur ein **Verweis**, also die Adresse. Beim Zuweisen zeigen **beide auf dasselbe** Objekt.
+```
+var a = new Punkt { X = 1 };
+var b = a;
+b.X = 99;
+Console.WriteLine(a.X);   // 99, dasselbe Objekt
+int i = 1;
+int j = i;
+j = 99;
+Console.WriteLine(i);     // 1, eine Kopie
+class Punkt { public int X; }
+```
+---
+Das gilt auch bei Methoden. Gibst du eine Liste hinein, kann die Methode deine Liste **verändern**:
+```
+void Fuege(List<int> l) => l.Add(7);
+var meine = new List<int>();
+Fuege(meine);
+Console.WriteLine(meine.Count);   // 1
+```
+`==` vergleicht bei Klassen, ob es **dasselbe Objekt** ist, nicht ob der Inhalt gleich ist.
+`string` ist eine Ausnahme: ein Verweistyp, der sich aber wie ein Wert verhält, weil er sich nie ändert.
+i Wert: Du gibst jemandem eine **Fotokopie** deines Zettels. Verweis: Du gibst jemandem den **Link** zum gemeinsamen Dokument. Schreibt er hinein, siehst du es auch.
+x Denken, `var kopie = liste;` macht eine Kopie. Eine echte bekommst du mit `new List<int>(liste)`.
+k Werttypen werden kopiert, Klassen teilen sich ein Objekt.
+> Was wird ausgegeben?
+```
+var a = new List<int> { 1 };
+var b = a;
+b.Add(2);
+Console.WriteLine(a.Count);
+```
+! Es gibt nur eine Liste mit zwei Namen.
+> Was wird ausgegeben?
+```
+var a = new List<int> { 1 };
+var b = new List<int>(a);
+b.Add(2);
+Console.WriteLine(a.Count);
+```
+! Jetzt ist es eine echte Kopie.
+> Was wird ausgegeben?
+```
+var a = new K(); var b = new K(); var c = a;
+Console.WriteLine($"{a == b} {a == c}");
+class K { public int X = 1; }
+```
+! `a` und `b` sehen gleich aus, sind aber zwei Objekte.
+? Welcher davon ist ein Werttyp?
++ `double`
+- `List<int>`
+- `int[]`
+! Alle Zahlen, `bool`, `char` und `struct` sind Werttypen.
+> Was wird ausgegeben?
+```
+void Setze(int[] f) { f[0] = 5; }
+int[] a = { 1, 2 };
+Setze(a);
+Console.WriteLine(a[0]);
+```
+! Der Verweis wird kopiert, aber er zeigt auf dasselbe Array.
+## null | null: nichts da
+`null` heißt: Hier ist **kein Objekt**. Greifst du trotzdem mit dem Punkt darauf zu, kommt der bekannteste Absturz der Welt: `NullReferenceException`.
+```
+string s = null;
+Console.WriteLine(s == null);   // True
+// s.Length würde abstürzen
+```
+---
+C# hat dafür kurze Helfer:
+`a?.B` nur zugreifen, wenn `a` nicht null ist, sonst null
+`a ?? b` nimm `b`, wenn `a` null ist
+`a ??= b` lege `b` hinein, wenn `a` null ist
+```
+string name = null;
+Console.WriteLine(name?.Length ?? 0);
+Console.WriteLine(name ?? "Unbekannt");
+```
+Zahlen können normalerweise nicht null sein. Mit `?` geht es: `int? alter = null;`
+In neuen Projekten warnt dich der Compiler: `string?` darf null sein, `string` nicht.
+i Eine Visitenkarte ohne Telefonnummer. Du kannst die Karte in der Hand halten, aber anrufen geht nicht. `?.` heißt: Ruf nur an, wenn eine Nummer draufsteht.
+x Überall `?.` hinschreiben, damit nichts abstürzt. Dann passiert still **nichts**, und du suchst ewig. Frag dich lieber, **warum** es null ist.
+k null = kein Objekt. ?. greift vorsichtig zu, ?? gibt einen Ersatz.
+> Was wird ausgegeben?
+```
+string a = null;
+Console.WriteLine(a ?? "leer");
+```
+! `a` ist null, also kommt der Ersatz.
+*r In welcher Zeile stürzt es ab?
+```
+string[] namen = new string[2];
+namen[0] = "Mia";
+Console.WriteLine(namen[0].Length);
+Console.WriteLine(namen[1].Length); //!
+```
+! In einem neuen `string[]` steht überall null.
+_ Greif vorsichtig zu.
+```
+string s = null;
+Console.WriteLine(s[[?.]]Length == null);
+```
+~ ., ->, ??
+! Mit `?.` kommt null heraus statt eines Absturzes.
+> Was wird ausgegeben?
+```
+int? a = null;
+int b = a ?? 5;
+Console.WriteLine(b + 1);
+```
+! Erst der Ersatz 5, dann plus 1.
+? `NullReferenceException` in Zeile 12. Was machst du?
++ Schauen, welche Variable vor einem Punkt null ist und warum
+- Überall `?.` einbauen
+- try/catch um alles
+! Meistens wurde etwas nie angelegt oder nicht gefunden.
+## enum | enum: feste Auswahl
+Ein `enum` ist ein eigener Typ mit einer **festen Liste** von Namen. Viel besser als Zahlen oder Texte, bei denen man sich vertippen kann:
+```
+Status s = Status.Pause;
+if (s == Status.Pause) Console.WriteLine("Pause!");
+s = Status.Spiel;
+Console.WriteLine(s);        // Spiel
+Console.WriteLine((int)s);   // 1
+
+enum Status { Menue, Spiel, Pause, Ende }
+```
+Dahinter stecken Zahlen: 0, 1, 2, 3.
+---
+Zusammen mit `switch` ist das unschlagbar:
+```
+Richtung r = Richtung.Links;
+var (dx, dy) = r switch
+{
+    Richtung.Hoch => (0, -1),
+    Richtung.Runter => (0, 1),
+    Richtung.Links => (-1, 0),
+    _ => (1, 0)
+};
+Console.WriteLine($"{dx} {dy}");
+enum Richtung { Hoch, Runter, Links, Rechts }
+```
+i Ein Ampel-Schalter mit genau drei Stellungen. „Lila“ lässt sich gar nicht erst einstellen.
+x Text nehmen: `status = "Pasue"`. Der Tippfehler fällt erst im Spiel auf. Bei `Status.Pasue` meckert der Compiler sofort.
+k Feste Auswahl? Dann enum statt Text oder Zahl.
+> Was wird ausgegeben?
+```
+Console.WriteLine((int)Farbe.Blau);
+enum Farbe { Rot, Gruen, Blau }
+```
+! Gezählt wird ab 0.
+_ Was fehlt?
+```
+Tag t = Tag.Mo;
+Console.WriteLine(t);
+[[enum]] Tag { Mo, Di, Mi }
+```
+~ class, switch, struct
+! Eine feste Liste von Namen.
+? Was ist der größte Vorteil gegenüber Text?
++ Tippfehler fallen schon vor dem Start auf
+- Es braucht keine Klammern
+- Man kann später beliebige Werte hineinschreiben
+! Der Compiler kennt alle erlaubten Werte.
+> Was wird ausgegeben?
+```
+var a = Enum.Parse<Rang>("Gold");
+Console.WriteLine(a > Rang.Silber);
+enum Rang { Bronze, Silber, Gold }
+```
+! Man kann sie auch vergleichen, denn dahinter stecken Zahlen.
+## struct | struct und record
+Ein `struct` ist wie eine kleine Klasse, aber ein **Werttyp**: Er wird kopiert. Gut für kleine Dinge wie Punkte und Farben. Unitys `Vector3` ist ein struct.
+```
+var a = new Vek { X = 1 };
+var b = a;
+b.X = 9;
+Console.WriteLine(a.X);   // 1, Kopie
+struct Vek { public float X, Y; }
+```
+---
+Ein `record` ist für **Daten**. Eine Zeile gibt dir Konstruktor, Eigenschaften, Vergleich nach **Inhalt** und schönes `ToString`:
+```
+var a = new Item("Trank", 25);
+var b = new Item("Trank", 25);
+Console.WriteLine(a == b);          // True, Inhalt gleich
+var c = a with { Preis = 30 };      // Kopie mit Änderung
+Console.WriteLine(c);
+record Item(string Name, int Preis);
+```
+Records ändert man normalerweise nicht, man macht mit `with` eine neue Version.
+i `class` ist ein Mensch: Zwei Zwillinge sind trotzdem zwei Personen. `record` ist ein Geldschein: Zehn Euro sind zehn Euro, egal welcher Schein.
+x Große, veränderliche structs bauen. Jede Weitergabe kopiert alles, und Änderungen landen in der Kopie.
+k struct wird kopiert, record vergleicht den Inhalt, class ist ein eigenes Ding.
+> Was wird ausgegeben?
+```
+var p = new P(1, 2);
+var q = p with { Y = 5 };
+Console.WriteLine($"{p.Y} {q.Y}");
+record P(int X, int Y);
+```
+! `with` ändert das Original nicht.
+? Zwei Records mit gleichem Inhalt: Was ergibt `==`?
++ `True`
+- `False`
+- Kommt auf den Speicher an
+! Records vergleichen den Inhalt.
+_ Was passt für eine reine Daten-Zeile?
+```
+var u = new User("Mia", 15);
+Console.WriteLine(u);
+[[record]] User(string Name, int Alter);
+```
+~ enum, interface, struct
+! Die Ausgabe `User { Name = Mia, Alter = 15 }` kommt gratis dazu.
+> Was wird ausgegeben?
+```
+void Heile(Held h) { h.Hp = 100; }
+var x = new Held { Hp = 5 };
+Heile(x);
+Console.WriteLine(x.Hp);
+struct Held { public int Hp; }
+```
+! Bei einem struct bekommt die Methode eine Kopie. Mit `class` wäre es 100.
+? Was nimmst du für einen Gegner, der HP verliert und sich bewegt?
++ `class`
+- `record`
+- `enum`
+! Er hat eine Identität und verändert sich.
+## generics | Generics: Bauplan mit Lücke
+`List<int>`, `List<string>`: dieselbe Liste für verschiedene Typen. Das `<T>` ist ein **Platzhalter** für einen Typ. So etwas kannst du selbst bauen:
+```
+var a = new Kiste<int>(5);
+var b = new Kiste<string>("Karte");
+Console.WriteLine(a.Inhalt + 1);
+Console.WriteLine(b.Inhalt.Length);
+
+class Kiste<T>(T inhalt)
+{
+    public T Inhalt { get; } = inhalt;
+}
+```
+---
+Auch Methoden können das. Mit `where` stellst du Bedingungen:
+```
+T Groesstes<T>(List<T> l) where T : IComparable<T>
+{
+    T best = l[0];
+    foreach (T x in l) if (x.CompareTo(best) > 0) best = x;
+    return best;
+}
+Console.WriteLine(Groesstes(new List<int> { 3, 9, 4 }));
+Console.WriteLine(Groesstes(new List<string> { "b", "z", "a" }));
+```
+Ohne `where` weiß C# nicht, ob man zwei `T` überhaupt vergleichen kann.
+i Eine Brotdose: Sie funktioniert für Brot, Obst und Kekse. Schreibst du „nur Obst“ drauf, passt danach auch nur noch Obst hinein.
+x `object` nehmen, damit alles passt. Dann merkt der Compiler nicht mehr, wenn das Falsche drin ist.
+k <T> ist ein Platzhalter für einen Typ, where stellt Bedingungen.
+> Was wird ausgegeben?
+```
+Console.WriteLine(Zweites(new[] { "a", "b", "c" }));
+T Zweites<T>(T[] f) => f[1];
+```
+! T wird hier zu `string`. C# findet das selbst heraus.
+_ Was fehlt?
+```
+var p = new Paar<int, string>(1, "x");
+Console.WriteLine(p.A + p.B);
+class Paar[[<T, U>|<T,U>]](T a, U b) { public T A => a; public U B => b; }
+```
+~ (T, U) ¦ [T, U] ¦ {T, U}
+! Mehrere Platzhalter trennt man mit Komma.
+? Was bringt `List<int>` gegenüber einer Liste aus `object`?
++ Falsche Typen fallen schon vor dem Start auf
+- Es passt mehr hinein
+- Sie sortiert sich selbst
+! Außerdem brauchst du keine Casts.
+* Wo ist der Fehler?
+```
+var l = new List<int>();
+l.Add(3);
+l.Add("vier"); //!
+Console.WriteLine(l.Count);
+```
+! Auf der Liste steht „nur int“.
+% Bau `Stapel<T>` mit `Rein(T x)`, `T Raus()` (nimmt das zuletzt hineingelegte) und `int Anzahl`. Benutze innen eine `List<T>`.
+```
+var s = new Stapel<string>();
+foreach (var w in Console.ReadLine().Split(' ')) s.Rein(w);
+while (s.Anzahl > 0) Console.Write(s.Raus() + " ");
+
+```
+```
+var s = new Stapel<string>();
+foreach (var w in Console.ReadLine().Split(' ')) s.Rein(w);
+while (s.Anzahl > 0) Console.Write(s.Raus() + " ");
+class Stapel<T>
+{
+    readonly List<T> l = new();
+    public int Anzahl => l.Count;
+    public void Rein(T x) => l.Add(x);
+    public T Raus() { T x = l[^1]; l.RemoveAt(l.Count - 1); return x; }
+}
+```
+< a b c
+< eins
+! Das Letzte ist l[^1]. Merk es dir, entferne es mit RemoveAt, gib es zurück.

@@ -1,0 +1,141 @@
+# Gleichzeitig arbeiten | async, await und Tasks
+## async | async und await
+Lädt dein Programm eine Datei aus dem Internet, soll es nicht einfrieren. Mit `await` **wartest** du auf etwas, aber die App bleibt dabei bedienbar.
+```
+Console.WriteLine("Lade…");
+string s = await Laden();
+Console.WriteLine(s);
+
+async Task<string> Laden()
+{
+    await Task.Delay(200);
+    return "Fertig!";
+}
+```
+`async` vor der Methode erlaubt `await` darin. `Task<string>` heißt: „Hier kommt **später** ein Text.“ Gibt es kein Ergebnis, nimm `Task`.
+---
+`await` packt das Ergebnis aus: Aus `Task<string>` wird `string`.
+Vergisst du `await`, läuft das Programm **sofort weiter**, und du hast nur das Versprechen in der Hand, nicht das Ergebnis.
+`Task.Delay` wartet freundlich. `Thread.Sleep` **blockiert** alles.
+i Du bestellst Pizza und stehst nicht zwei Stunden an der Tür. Du spielst weiter. Klingelt es, holst du sie. Die Bestellnummer ist der `Task`, die Pizza das Ergebnis.
+x `async void` schreiben. Darauf kann niemand warten, und Fehler darin kann niemand fangen. Erlaubt ist es nur bei Ereignissen.
+k await wartet ohne einzufrieren und packt das Ergebnis aus dem Task aus.
+> Was wird ausgegeben?
+```
+async Task<int> Rechne() { await Task.Delay(10); return 6; }
+int x = await Rechne();
+Console.WriteLine(x * 7);
+```
+! Nach `await` hast du einen normalen `int`.
+_ Was fehlt?
+```
+[[async]] Task Warte() { await Task.Delay(10); Console.WriteLine("da"); }
+await Warte();
+```
+~ static, await, void
+! Ohne `async` darf kein `await` in der Methode stehen.
+? Was ist `Task<int>`?
++ Ein Versprechen auf eine Zahl, die später kommt
+- Eine Liste von Zahlen
+- Eine Zahl
+! Erst `await` holt die Zahl heraus.
+? Warum nicht `Thread.Sleep` in einer App?
++ Die ganze App friert so lange ein
+- Es ist zu ungenau
+- Es gibt es in C# nicht
+! `await Task.Delay` gibt die Kontrolle in der Zeit ab.
+> Was wird ausgegeben?
+```
+async Task A() { Console.Write("1"); await Task.Delay(50); Console.Write("3"); }
+Task t = A();
+Console.Write("2");
+await t;
+```
+! `A` läuft bis zum ersten echten Warten, dann geht es draußen weiter. Am Ende wird auf den Rest gewartet.
+## whenall | Mehreres auf einmal
+Drei Downloads **nacheinander** dauern dreimal so lange. Starte sie alle und warte dann **gemeinsam**:
+```
+async Task<int> Lade(int n) { await Task.Delay(100); return n * 10; }
+var uhr = System.Diagnostics.Stopwatch.StartNew();
+int[] r = await Task.WhenAll(Lade(1), Lade(2), Lade(3));
+Console.WriteLine(string.Join(" ", r));
+Console.WriteLine(uhr.ElapsedMilliseconds < 250);
+```
+---
+`WhenAll` wartet auf **alle**, `WhenAny` auf den **ersten**.
+Abbrechen geht mit einem `CancellationToken`. Das ist ein Signal, das du weitergibst:
+```
+var stopp = new CancellationTokenSource(50);
+try { await Task.Delay(5000, stopp.Token); }
+catch (OperationCanceledException) { Console.WriteLine("abgebrochen"); }
+```
+i Drei Waschmaschinen im Waschsalon: Du wirfst alle gleichzeitig an und wartest einmal. Keiner wäscht erst die eine fertig, bevor er die zweite anstellt.
+x `await Lade(1); await Lade(2);` schreiben, obwohl beide nichts miteinander zu tun haben. Das läuft nacheinander.
+k Erst alle starten, dann mit WhenAll gemeinsam warten.
+? Drei Aufgaben zu je 1 Sekunde Warten mit `Task.WhenAll`. Wie lange dauert es?
++ Etwa 1 Sekunde
+- 3 Sekunden
+- 0 Sekunden
+! Sie warten gleichzeitig.
+_ Warte auf beide.
+```
+async Task<int> F(int n) { await Task.Delay(5); return n; }
+int[] r = await Task.[[WhenAll]](F(3), F(4));
+Console.WriteLine(r[0] + r[1]);
+```
+~ WhenAny, Delay, Run
+! Die Ergebnisse stehen in derselben Reihenfolge wie die Aufrufe.
+? Wofür ist ein `CancellationToken`?
++ Um laufende Arbeit sauber abzubrechen
+- Um Fehler zu verstecken
+- Um Tasks schneller zu machen
+! Die Arbeit muss das Signal selbst beachten.
+> Was wird ausgegeben?
+```
+async Task<string> W(string s, int ms) { await Task.Delay(ms); return s; }
+var erster = await Task.WhenAny(W("lang", 400), W("kurz", 20));
+Console.WriteLine(await erster);
+```
+! `WhenAny` nimmt den, der zuerst fertig ist.
+## threads | Threads und Wettläufe
+Ein **Thread** ist ein Arbeiter. Mit `Task.Run` gibst du schwere **Rechenarbeit** an einen anderen Arbeiter ab, damit die Oberfläche flüssig bleibt.
+Ändern zwei Arbeiter **gleichzeitig** dieselbe Variable, geht etwas verloren. Das heißt **Race Condition** (Wettlauf):
+`n++` sind in Wahrheit drei Schritte: lesen, plus 1, zurückschreiben. Lesen beide die 5, schreiben beide die 6. Ein Zähler ist weg.
+---
+Mit `lock` darf immer nur **einer** hinein:
+```
+int n = 0;
+var tuer = new object();
+void Plus() { lock (tuer) { n++; } }
+for (int i = 0; i < 5; i++) Plus();
+Console.WriteLine(n);
+```
+Noch besser: gar nichts teilen. Jeder rechnet für sich, und am Ende setzt du zusammen.
+In dieser App gibt es im Browser nur einen Arbeiter. Echte Wettläufe kannst du deshalb nur am PC sehen.
+i Zwei Leute schreiben gleichzeitig auf denselben Einkaufszettel. Beide lesen „Milch: 1“, beide schreiben „Milch: 2“. Gewollt waren 3.
+x Zwei Schlösser in verschiedener Reihenfolge nehmen. Dann wartet jeder auf den anderen, für immer. Das heißt **Deadlock**.
+k Geteilte Daten schützt lock, am besten teilt man gar nicht.
+? Was ist eine Race Condition?
++ Das Ergebnis hängt davon ab, wer zuerst drankommt
+- Zwei Programme laufen gleich schnell
+- Ein Schreibfehler im Code
+! Solche Fehler kommen nur manchmal. Darum sind sie so schwer zu finden.
+_ Was fehlt?
+```
+int n = 0;
+var o = new object();
+[[lock]] (o) { n++; }
+Console.WriteLine(n);
+```
+~ block, wait, using
+! Nur einer darf gleichzeitig hinein.
+? Was ist ein Deadlock?
++ Zwei warten für immer aufeinander
+- Ein beendeter Thread
+- Ein Absturz durch zu wenig Speicher
+! Immer in derselben Reihenfolge abschließen, dann passiert es nicht.
+? Wofür nimmst du `Task.Run`?
++ Für schwere Rechenarbeit im Hintergrund
+- Für jede kleine Methode
+- Um auf einen Download zu warten
+! Beim Warten auf einen Download reicht `await`, da rechnet ja niemand.

@@ -1,0 +1,229 @@
+# Fehler im Griff | Abstürze abfangen und Fehler finden
+## trycatch | try, catch und finally
+Manche Fehler kannst du nicht verhindern: Datei weg, kein Internet, Unsinn eingetippt. Eine **Exception** (Ausnahme) unterbricht dann das Programm. Mit `try` und `catch` fängst du sie auf:
+```
+try
+{
+    int x = int.Parse("abc");
+    Console.WriteLine("Das hier läuft nicht mehr");
+}
+catch (FormatException)
+{
+    Console.WriteLine("Keine Zahl!");
+}
+finally
+{
+    Console.WriteLine("Fertig");
+}
+```
+Beim Fehler **springt** das Programm sofort aus `try` in das passende `catch`. `finally` läuft **immer**, mit und ohne Fehler.
+---
+Schreib genau hin, **welchen** Fehler du erwartest. Mit einem Namen kommst du an die Meldung:
+```
+int[] a = new int[2];
+try { a[5] = 1; }
+catch (IndexOutOfRangeException e) { Console.WriteLine(e.GetType().Name); }
+```
+Fängt es niemand, wandert der Fehler von Methode zu Methode nach oben. Ganz oben stürzt das Programm ab.
+i Ein Netz unter dem Trapez: Fällt jemand, landet er im Netz statt auf dem Boden. Die Nummer ist trotzdem vorbei, es geht nicht oben auf dem Seil weiter.
+x Ein leeres `catch { }`. Der Fehler ist dann nicht weg, sondern nur **versteckt**.
+k Beim Fehler springt es ins catch, finally läuft immer.
+> Was wird ausgegeben?
+```
+try { Console.Write("A"); int.Parse("x"); Console.Write("B"); }
+catch { Console.Write("C"); }
+Console.Write("D");
+```
+! B wird übersprungen, nach dem `catch` geht es normal weiter.
+> Was wird ausgegeben?
+```
+try { Console.Write("1"); }
+catch { Console.Write("2"); }
+finally { Console.Write("3"); }
+```
+! Kein Fehler, also kein `catch`. `finally` läuft trotzdem.
+_ Fang genau den richtigen Fehler.
+```
+int n = 0;
+try { Console.WriteLine(5 / n); }
+catch ([[DivideByZeroException]]) { Console.WriteLine("durch 0"); }
+```
+~ FormatException, NullReferenceException, IndexOutOfRangeException
+! Teilen durch 0 bei ganzen Zahlen.
+? Warum ist ein leeres `catch { }` schlecht?
++ Fehler werden verschluckt und du merkst nichts
+- Es ist verboten
+- Es macht das Programm langsam
+! Mindestens melden oder aufschreiben.
+? Die Eingabe ist vielleicht keine Zahl. Was ist besser?
++ `int.TryParse`
+- `try` um `int.Parse`
+- Gar nichts
+! Was du erwartest, prüfst du. Exceptions sind für das Unerwartete.
+## throw | Selbst Alarm schlagen
+Bekommt deine Methode Unsinn, sag es **sofort** mit `throw`. Dann zeigt der Fehler auf die echte Ursache und nicht auf eine Folge zehn Zeilen später:
+```
+void SetzeAlter(int a)
+{
+    if (a < 0) throw new ArgumentException("Alter darf nicht negativ sein");
+    Console.WriteLine($"Alter: {a}");
+}
+SetzeAlter(15);
+try { SetzeAlter(-3); }
+catch (ArgumentException e) { Console.WriteLine(e.Message); }
+```
+---
+Du kannst auch **eigene** Fehlerarten bauen:
+```
+try { throw new ZuWenigGold(30); }
+catch (ZuWenigGold e) { Console.WriteLine($"Es fehlen {e.Fehlt}"); }
+class ZuWenigGold(int fehlt) : Exception("Zu wenig Gold")
+{
+    public int Fehlt => fehlt;
+}
+```
+Willst du einen Fehler nur aufschreiben und weitergeben, schreib im `catch` nur `throw;`. So bleibt die Stelle erhalten, an der er passiert ist.
+i Ein Rauchmelder: Er piept beim ersten Rauch und nicht erst, wenn das Haus brennt.
+x Bei Unsinn einfach `return` machen. Der Aufrufer denkt dann, alles hat geklappt.
+k Unsinn sofort mit throw melden, mit einer Nachricht, die hilft.
+> Was wird ausgegeben?
+```
+int Teile(int a, int b) => b == 0 ? throw new ArgumentException("b ist 0") : a / b;
+try { Console.WriteLine(Teile(8, 2)); Console.WriteLine(Teile(1, 0)); }
+catch (Exception e) { Console.WriteLine(e.Message); }
+```
+! Der erste Aufruf klappt, der zweite wirft.
+_ Was fehlt?
+```
+void Kauf(int gold) { if (gold < 10) [[throw]] new InvalidOperationException("arm"); }
+try { Kauf(5); } catch (InvalidOperationException e) { Console.WriteLine(e.Message); }
+```
+~ catch, return, new
+! `throw` wirft, `catch` fängt.
+? Welche Meldung hilft am meisten?
++ „Menge muss größer als 0 sein, war aber -4“
+- „Fehler“
+- „Ungültig“
+! Sag, was falsch ist und welcher Wert es war.
+? Warum `throw;` statt `throw e;` im `catch`?
++ Die ursprüngliche Fehlerstelle bleibt erhalten
+- Es ist kürzer
+- `throw e;` ist verboten
+! `throw e;` tut so, als wäre der Fehler erst hier passiert.
+## using | using: ordentlich aufräumen
+Dateien, Netzwerk und Datenbanken muss man wieder **schließen**. Solche Klassen erfüllen `IDisposable`. Mit `using` passiert das Aufräumen automatisch, auch bei einem Fehler:
+```
+using (var t = new Tuer())
+{
+    Console.WriteLine("drin");
+}
+Console.WriteLine("draußen");
+class Tuer : IDisposable
+{
+    public Tuer() => Console.WriteLine("auf");
+    public void Dispose() => Console.WriteLine("zu");
+}
+```
+---
+Kurz geht es auch ohne Klammern: `using var datei = new StreamReader("a.txt");` Aufgeräumt wird dann am Ende des Blocks.
+Normale Objekte brauchst du nicht aufzuräumen. Das macht der **Garbage Collector**: Er sucht Objekte, auf die niemand mehr zeigt, und gibt ihren Speicher frei.
+i Eine Tür mit Türschließer: Du gehst durch, und sie fällt von allein zu. Auch wenn du stolperst.
+x Dateien öffnen und nicht schließen. Dann sind sie gesperrt oder die letzten Zeilen fehlen.
+k using ruft am Ende immer Dispose auf, auch bei Fehlern.
+> Was wird ausgegeben?
+```
+using (var x = new R()) { Console.Write("2"); }
+Console.Write("4");
+class R : IDisposable { public R() => Console.Write("1"); public void Dispose() => Console.Write("3"); }
+```
+! Dispose läuft am Ende des Blocks.
+? Was macht der Garbage Collector?
++ Er gibt Speicher von Objekten frei, die keiner mehr braucht
+- Er löscht alte Dateien
+- Er findet Fehler im Code
+! Bei Dateien und Verbindungen weiß er nicht, wann du fertig bist. Dafür ist `using`.
+_ Was fehlt?
+```
+[[using]] var w = new StringWriter();
+w.Write("ok");
+Console.WriteLine(w.ToString());
+```
+~ use, open, with
+! Am Ende wird automatisch aufgeräumt.
+? Wann läuft `Dispose` bei einem Absturz im `using`-Block?
++ Trotzdem
+- Gar nicht
+- Erst beim nächsten Start
+! `using` ist innen ein `try` mit `finally`.
+## debug | Fehler suchen wie ein Profi
+Raten kostet Zeit. Geh wie ein Detektiv vor:
+**1. Nachmachen**: Finde Schritte, mit denen der Fehler **immer** kommt.
+**2. Eingrenzen**: Bis wohin stimmt noch alles? Teile den Weg immer in der Mitte.
+**3. Vermuten**: „Ich glaube, x ist hier 0.“
+**4. Prüfen**: Schau nach, statt es zu glauben.
+**5. Beheben** und **nochmal testen**, auch die Fälle, die vorher gingen.
+---
+Werkzeuge:
+**Ausgaben**: `Console.WriteLine($"i={i} summe={summe}");`
+**Haltepunkt** (Breakpoint) in Visual Studio: Klick links neben die Zeile, das Programm hält dort an. **F10** geht eine Zeile weiter, **F11** springt in die Methode hinein. Dabei siehst du alle Variablen.
+**Stack Trace**: Die Liste im Fehlerbericht zeigt, wer wen aufgerufen hat. Lies von oben, bis du **deine eigene** Datei siehst.
+**Gummiente**: Erkläre den Code laut, Zeile für Zeile. Beim Erklären fällt der Fehler oft auf.
+i Das Licht geht nicht. Du tauschst nicht das ganze Haus aus, sondern prüfst: Birne? Schalter? Sicherung? Immer eine Sache.
+x Drei Dinge gleichzeitig ändern. Geht es dann, weißt du nicht warum.
+k Nachmachen, eingrenzen, vermuten, prüfen, beheben, nochmal testen.
+? Was ist der erste Schritt?
++ Den Fehler sicher nachmachen können
+- Den Code neu schreiben
+- Eine Exception fangen
+! Sonst weißt du nie, ob er wirklich weg ist.
+*l Es soll 1+2+3 = 6 herauskommen, es kommt aber 3. Welche Zeile ist falsch?
+```
+int s = 0;
+for (int i = 1; i < 3; i++) //!
+{
+    s += i;
+}
+Console.WriteLine(s);
+```
+! Es muss `i <= 3` heißen. Der Klassiker: um eins daneben.
+*l Der Durchschnitt von 1 und 2 soll 1,5 sein, es kommt 1. Welche Zeile?
+```
+int a = 1;
+int b = 2;
+double d = (a + b) / 2; //!
+Console.WriteLine(d);
+```
+! Ganze Zahl durch ganze Zahl. Richtig ist `/ 2.0`.
+? Was macht ein Haltepunkt?
++ Das Programm hält dort an und du siehst alle Werte
+- Das Programm wird dort beendet
+- Der Fehler wird repariert
+! Danach gehst du mit F10 Zeile für Zeile weiter.
+? In einem Stack Trace stehen 15 Zeilen. Welche ist am wichtigsten?
++ Die oberste, die aus deinem eigenen Code stammt
+- Die letzte
+- Die längste
+! Darüber steht oft nur fremder Code, der mit deinen Werten nicht klarkam.
+% Repariere: Das Programm soll das **größte** Element ausgeben. Es stecken zwei Fehler drin.
+```
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int max = 0;
+for (int i = 0; i < a.Length - 1; i++)
+{
+    if (a[i] > max) max = a[i];
+}
+Console.WriteLine(max);
+```
+```
+int[] a = Array.ConvertAll(Console.ReadLine().Split(' '), int.Parse);
+int max = a[0];
+for (int i = 0; i < a.Length; i++)
+{
+    if (a[i] > max) max = a[i];
+}
+Console.WriteLine(max);
+```
+< 3 9 4
+< 1 2 8
+< -5 -2 -9
+! Was ist, wenn alle Zahlen negativ sind? Und schaut die Schleife auch das letzte Element an?

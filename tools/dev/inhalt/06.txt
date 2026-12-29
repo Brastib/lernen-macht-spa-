@@ -1,0 +1,338 @@
+# Listen und Sammlungen | Viele Werte auf einmal
+## array | Arrays
+Ein **Array** ist eine feste Reihe von Plätzen. Jeder Platz hat eine Nummer, den **Index**. Der erste ist **0**.
+```
+int[] punkte = { 10, 20, 30 };
+Console.WriteLine(punkte[0]);      // 10
+punkte[1] = 99;
+Console.WriteLine(punkte.Length);  // 3
+```
+---
+Ein leeres Array mit fester Länge: `new int[5]`. Alle Plätze sind dann 0 (bei `bool` false, bei `string` null).
+Der letzte Platz ist `Length - 1`, kurz `[^1]`.
+Ein Index, den es nicht gibt, führt zum Absturz: `IndexOutOfRangeException`.
+> Was wird ausgegeben?
+```
+int[] a = { 5, 6, 7 };
+Console.WriteLine(a[1]);
+```
+! Index 1 ist der zweite Platz.
+> Was wird ausgegeben?
+```
+string[] t = { "Hund", "Katze", "Maus" };
+Console.WriteLine(t[t.Length - 1]);
+```
+! Länge 3, letzter Index 2.
+*r In welcher Zeile stürzt es ab?
+```
+int[] a = new int[3];
+a[0] = 1;
+a[2] = 5;
+a[3] = 9; //!
+```
+! Bei Länge 3 gibt es nur 0, 1 und 2.
+_ Gib den letzten Wert aus.
+```
+int[] a = { 4, 8, 15 };
+Console.WriteLine(a[[[^1|2|a.Length-1|a.Length - 1]]]);
+```
+~ 3, 0, last
+! `^1` heißt „der erste von hinten“.
+> Was wird ausgegeben?
+```
+int[] a = { 1, 2 };
+int[] b = a;
+b[0] = 9;
+Console.WriteLine(a[0]);
+```
+! `b` ist keine Kopie. Beide Namen zeigen auf **dasselbe** Array. Mehr dazu bei „Werte und Verweise“.
+? Welche Werte stehen in `new int[4]`?
++ Vier Nullen
+- Nichts, es ist leer
+- Zufallswerte
+! C# räumt neue Arrays immer auf.
+## foreach | Durch alles durchgehen
+`foreach` nimmt sich **jedes Element** der Reihe nach:
+```
+string[] team = { "Mia", "Tom", "Kim" };
+foreach (string name in team)
+{
+    Console.WriteLine(name);
+}
+```
+Brauchst du die **Nummer** oder willst du etwas **ändern**, nimm `for`:
+```
+int[] a = { 1, 2, 3 };
+for (int i = 0; i < a.Length; i++) a[i] *= 10;
+```
+---
+Muster zum Merken: das **Größte** finden. Fang mit dem ersten Element an und merk dir den besten Wert.
+```
+int[] a = { 4, 9, 2 };
+int max = a[0];
+foreach (int x in a) if (x > max) max = x;
+Console.WriteLine(max);
+```
+> Was wird ausgegeben?
+```
+int s = 0;
+foreach (int x in new[] { 2, 4, 6 }) s += x;
+Console.WriteLine(s);
+```
+! 2 + 4 + 6.
+_ Was fehlt?
+```
+string[] a = { "x", "y" };
+foreach (var e [[in]] a) Console.Write(e);
+```
+~ of, :, from
+! „für jedes e in a“.
+? Du willst jedes Element verdoppeln. Was nimmst du?
++ `for` mit Index
+- `foreach`
+- `switch`
+! In `foreach` darfst du die Laufvariable nicht ändern.
+? Warum startet `max` mit `a[0]` und nicht mit 0?
++ Weil alle Zahlen negativ sein könnten
+- Weil es schneller ist
+- Weil 0 verboten ist
+! Bei { -5, -2 } käme sonst fälschlich 0 heraus.
+> Was wird ausgegeben?
+```
+int[] a = { 3, 8, 5, 8 };
+int n = 0;
+foreach (int x in a) if (x == 8) n++;
+Console.WriteLine(n);
+```
+! Hier wird gezählt, wie oft die 8 vorkommt.
+% Lies 5 Zahlen ein (jede Zeile eine). Gib den **Durchschnitt** mit einer Nachkommastelle aus.
+```
+int[] a = new int[5];
+
+```
+```
+int[] a = new int[5];
+int s = 0;
+for (int i = 0; i < a.Length; i++) { a[i] = int.Parse(Console.ReadLine()); s += a[i]; }
+Console.WriteLine($"{s / 5.0:F1}");
+```
+< 1 ; 2 ; 3 ; 4 ; 5
+< 2 ; 2 ; 2 ; 3 ; 3
+! Teile die Summe durch 5.0, nicht durch 5.
+## list | List: wächst mit
+Ein Array hat eine feste Länge. Eine `List<T>` kann **wachsen**. In den spitzen Klammern steht der Typ.
+```
+var items = new List<string>();
+items.Add("Schwert");
+items.Add("Trank");
+Console.WriteLine(items.Count);   // 2
+Console.WriteLine(items[0]);      // Schwert
+```
+---
+Die wichtigsten Befehle:
+`Add(x)` hinten anhängen · `Insert(i, x)` einfügen
+`Remove(x)` entfernt den ersten Treffer · `RemoveAt(i)` entfernt Platz i
+`Contains(x)` ist es drin? · `IndexOf(x)` wo? (−1 = nirgends)
+`Sort()` sortieren · `Reverse()` umdrehen · `Clear()` leeren
+Beim Array heißt die Größe `Length`, bei der Liste `Count`.
+> Was wird ausgegeben?
+```
+var l = new List<int> { 5, 3, 9 };
+l.Sort();
+Console.WriteLine(l[0]);
+```
+! Nach dem Sortieren steht das Kleinste vorne.
+> Was wird ausgegeben?
+```
+var l = new List<string> { "a", "b", "c" };
+l.RemoveAt(0);
+Console.WriteLine(l[0] + l.Count);
+```
+! Nach dem Entfernen rutscht alles nach vorne.
+_ Was fehlt?
+```
+var l = new List<int>();
+l.[[Add]](7);
+Console.WriteLine(l.Count);
+```
+~ Push, Append, Insert
+! `Add` hängt hinten an.
+> Was wird ausgegeben?
+```
+var l = new List<string> { "Holz", "Stein" };
+Console.WriteLine(l.IndexOf("Gold"));
+```
+! −1 heißt „nicht gefunden“.
+*r In welcher Zeile stürzt es ab?
+```
+var l = new List<int> { 1, 2, 3 };
+foreach (var x in l) //!
+{
+    if (x == 2) l.Remove(x);
+}
+```
+! Während `foreach` läuft, darf man die Liste nicht verändern. Geh rückwärts mit `for` oder nimm `RemoveAll`. (Hier merkt es C# beim Weitergehen, also in der foreach-Zeile.)
+% Lies Namen ein, bis eine **leere Zeile** kommt. Gib sie sortiert aus, jeder in einer Zeile.
+```
+
+```
+```
+var l = new List<string>();
+while (true)
+{
+    string s = Console.ReadLine();
+    if (string.IsNullOrEmpty(s)) break;
+    l.Add(s);
+}
+l.Sort();
+foreach (var s in l) Console.WriteLine(s);
+```
+< Tom ; Mia ; Ben ; 
+< Zoe ; 
+! Leere Zeile: string.IsNullOrEmpty(s) oder s == "".
+## dict | Dictionary: nachschlagen
+Ein `Dictionary` ist wie ein Wörterbuch: Zu jedem **Schlüssel** gehört ein **Wert**.
+```
+var preis = new Dictionary<string, int>();
+preis["Schwert"] = 100;
+preis["Trank"] = 25;
+Console.WriteLine(preis["Trank"]);   // 25
+```
+Jeder Schlüssel kommt nur **einmal** vor. Schreibst du ihn nochmal, wird der Wert ersetzt.
+---
+Gibt es den Schlüssel nicht, stürzt das Lesen ab (`KeyNotFoundException`). Sicher geht es so:
+```
+var d = new Dictionary<string, int> { ["a"] = 1 };
+if (d.TryGetValue("b", out int w)) Console.WriteLine(w);
+else Console.WriteLine("nicht da");
+foreach (var (k, v) in d) Console.WriteLine($"{k}: {v}");
+```
+> Was wird ausgegeben?
+```
+var d = new Dictionary<string, int>();
+d["x"] = 1;
+d["x"] = 5;
+Console.WriteLine($"{d["x"]} {d.Count}");
+```
+! Der Wert wird ersetzt, es bleibt ein Eintrag.
+_ Prüfe, ob der Schlüssel da ist.
+```
+var d = new Dictionary<string, int> { ["hp"] = 5 };
+Console.WriteLine(d.[[ContainsKey]]("hp"));
+```
+~ Contains, HasKey, Find
+! `ContainsKey` fragt nach dem Schlüssel.
+*r In welcher Zeile stürzt es ab?
+```
+var d = new Dictionary<string, int>();
+d["gold"] = 10;
+Console.WriteLine(d["gold"]);
+Console.WriteLine(d["silber"]); //!
+```
+! Den Schlüssel gibt es nicht. Nimm `TryGetValue`.
+? Wofür passt ein Dictionary am besten?
++ Spielername und Punktzahl
+- Die Zahlen von 1 bis 10
+- Ein einzelner Text
+! Immer wenn du über einen Namen etwas nachschlagen willst.
+> Was wird ausgegeben?
+```
+var z = new Dictionary<char, int>();
+foreach (char c in "abba")
+    z[c] = z.GetValueOrDefault(c) + 1;
+Console.WriteLine(z['b']);
+```
+! So zählt man, wie oft etwas vorkommt. `GetValueOrDefault` gibt 0, wenn es noch nichts gibt.
+% Lies eine Zahl `n` und dann `n` Wörter ein. Lies danach ein Suchwort ein und gib aus, **wie oft** es vorkam (auch 0).
+```
+int n = int.Parse(Console.ReadLine());
+var anzahl = new Dictionary<string, int>();
+
+```
+```
+int n = int.Parse(Console.ReadLine());
+var anzahl = new Dictionary<string, int>();
+for (int i = 0; i < n; i++)
+{
+    string w = Console.ReadLine();
+    anzahl[w] = anzahl.GetValueOrDefault(w) + 1;
+}
+Console.WriteLine(anzahl.GetValueOrDefault(Console.ReadLine()));
+```
+< 4 ; ja ; nein ; ja ; ja ; ja
+< 2 ; a ; b ; c
+! anzahl[w] = anzahl.GetValueOrDefault(w) + 1;
+## grid | 2D-Arrays: Spielfelder
+Ein Array mit **zwei** Nummern ist ein Gitter: `feld[zeile, spalte]`.
+```
+char[,] feld = new char[3, 4];   // 3 Zeilen, 4 Spalten
+feld[1, 2] = 'X';
+Console.WriteLine(feld.GetLength(0));   // 3 Zeilen
+Console.WriteLine(feld.GetLength(1));   // 4 Spalten
+```
+---
+Ausgeben mit zwei Schleifen:
+```
+int[,] f = { { 1, 2 }, { 3, 4 } };
+for (int y = 0; y < f.GetLength(0); y++)
+{
+    for (int x = 0; x < f.GetLength(1); x++) Console.Write(f[y, x]);
+    Console.WriteLine();
+}
+```
+Daneben gibt es `int[][]`: ein Array **aus Arrays**. Dort darf jede Zeile anders lang sein.
+> Was wird ausgegeben?
+```
+int[,] f = { { 1, 2, 3 }, { 4, 5, 6 } };
+Console.WriteLine(f[1, 0]);
+```
+! Zeile 1 ist die zweite, Spalte 0 die erste.
+> Was wird ausgegeben?
+```
+int[,] f = new int[5, 8];
+Console.WriteLine(f.Length);
+```
+! `Length` zählt alle Felder: 5 · 8.
+_ Wie viele Spalten hat das Feld?
+```
+int[,] f = new int[2, 9];
+Console.WriteLine(f.GetLength([[1]]));
+```
+~ 0, 2, 9
+! 0 sind die Zeilen, 1 die Spalten.
+? Du stehst auf `[y, x]`. Welches Feld ist rechts daneben?
++ `[y, x + 1]`
+- `[y + 1, x]`
+- `[y, x - 1]`
+! Rechts ist eine Spalte mehr. Prüf vorher, ob du noch im Feld bist.
+? Welche Prüfung verhindert den Absturz am Rand?
++ `x >= 0 && x < breite`
+- `x > 0 && x <= breite`
+- `x != breite`
+! Erlaubt sind 0 bis breite − 1.
+## p-inventar | Projekt: Inventar
+% Bau ein Inventar. Es kommen Befehle, bis `ende` kommt:
+`+Holz` legt ein Holz hinein. `-Holz` nimmt eins heraus (ist keins da: `Fehlt: Holz`).
+Am Ende alles alphabetisch ausgeben, zum Beispiel `Holz x2`. Was auf 0 steht, wird nicht gezeigt.
+```
+var inv = new SortedDictionary<string, int>();   // sortiert die Schlüssel von selbst
+
+```
+```
+var inv = new SortedDictionary<string, int>();
+while (true)
+{
+    string s = Console.ReadLine();
+    if (s == "ende") break;
+    string item = s.Substring(1);
+    inv.TryGetValue(item, out int n);
+    if (s[0] == '+') inv[item] = n + 1;
+    else if (n == 0) Console.WriteLine("Fehlt: " + item);
+    else inv[item] = n - 1;
+}
+foreach (var (k, v) in inv) if (v > 0) Console.WriteLine($"{k} x{v}");
+```
+< +Holz ; +Holz ; +Erz ; ende
+< -Gold ; +Gold ; -Gold ; ende
+< +B ; +A ; -B ; +A ; ende
+! s[0] ist das Zeichen, s.Substring(1) der Rest. TryGetValue gibt dir 0, wenn noch nichts da ist.
