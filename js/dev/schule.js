@@ -6,6 +6,8 @@ import * as db from '../db.js';
 import { h, icon, sheet, toast, confirmSheet, plural } from '../ui.js';
 import { stopCsharp } from '../csharp.js';
 import * as S from './stand.js';
+import * as W from './wissen.js';
+import { oeffne as zeigWissen } from './diagnose.js';
 import * as X from './fehler.js';
 import * as B from './buch.js';
 import { openCoder } from '../code.js';
@@ -18,14 +20,18 @@ import { auftrag } from './auftraege.js';
 import { oeffneLabor, zeigSchritte, zeigReview } from './labor.js';
 import { text, inline, zeilen, beispiel, schritte, aufgabe, TITEL, istCode } from './aufgaben.js';
 
-let kurs = null, st = null, ctx = null, loesungen = {}, grund = 0;   // loesungen: eigene Lösungen je Aufgabe (meta 'devloesungen') · grund: so viele Kapitel hat die Grundausbildung
+let kurs = null, st = null, ctx = null, loesungen = {}, grund = 0, prot = null, pr = [];   // loesungen: eigene Lösungen je Aufgabe (meta 'devloesungen') · grund: so viele Kapitel hat die Grundausbildung
 const heute = () => S.tagVon(new Date());
 async function laden() {
   for (const [id, f] of [['devcss', 'dev'], ['studiocss', 'studio']]) if (!document.getElementById(id)) document.head.append(h('link', { id, rel: 'stylesheet', href: new URL(`./${f}.css`, import.meta.url).href }));
   if (!kurs) { const r = await fetch(new URL('./kurs.json', import.meta.url)); if (!r.ok) throw new Error('Kurs nicht geladen'); kurs = await r.json(); }
   const m = await db.getMeta('devschule'); st = { ...S.neuerStand(), ...(m?.stand || {}) }; S.nachtragen(st, kurs); grund = kurs.kapitel.findIndex((k) => k.p); loesungen = (await db.getMeta('devloesungen'))?.code || {};
+  const pm = await db.getMeta('devprotokoll'); prot = pm?.p || W.ausAltem(st, kurs); if (!pm && m) await protSichern();
+  if (!pr.length) pr = await fetch(new URL('./pruefung.json', import.meta.url)).then((r) => (r.ok ? r.json() : [])).catch(() => []);
 }
 const sichern = () => db.putItems('meta', { id: 'devschule', stand: st, updated: Date.now() }).catch(() => toast('Konnte nicht gespeichert werden. Ist der Speicher voll?', 5000));
+const protSichern = () => db.putItems('meta', { id: 'devprotokoll', p: prot, updated: Date.now() }).catch(() => {});   // eigener Eintrag: der Lernstand bleibt klein
+const merk = (o) => { W.eintrag(prot, o); protSichern(); };
 const setze = (el, ...k) => el.replaceChildren(...k.filter(Boolean));   // null wäre sonst als Text zu sehen
 const vorschlag = () => S.vorschlag(st, kurs, heute(), B.dran(st, kurs, Date.now()));
 const merkLoesung = (id, src) => { loesungen[id] = src; db.putItems('meta', { id: 'devloesungen', code: loesungen, updated: Date.now() }).catch(() => {}); };
@@ -55,7 +61,7 @@ function zeichne(view = document.getElementById('view')) {
   const alle = S.alleLektionen(kurs), n = alle.filter((l) => st.lek[l.id]).length, ser = S.serie(st);
   ctx.setHeader({ back: { label: 'Lernen', go: () => ctx.go({ view: 'library' }) }, title: 'Dev-Schule', meta: `${n} von ${alle.length} Lektionen${ser > 1 ? ` · ${ser} Wochen in Folge` : ''}`,
     actions: [ctx.btn('Merkzettel', 'memo', merkzettel), ctx.iconBtn('sliders', 'Ziel einstellen', () => zielSheet())] });
-  view.replaceChildren(h('div.dv', null, wocheKarte(), ...steine(), ...(st.buch ? buchKarte() : []), ...spass(), karteKachel(), h('h2.section', { text: 'Dein Weg' }), ...weg()));
+  view.replaceChildren(h('div.dv', null, wocheKarte(), ...steine(), ...(st.buch ? buchKarte() : []), ...spass(), karteKachel(), wissenKachel(), h('h2.section', { text: 'Dein Weg' }), ...weg()));
 }
 
 const ZIEL = {
@@ -119,7 +125,7 @@ function spass() {
 // Studio öffnen, auf Wunsch gleich mit dem Auftrag zu einer Lektion
 function studio(id = null) {
   import('./studio.js').then((q) => q.oeffneStudio({ fehler: studioFehler, zu: () => { if (!document.querySelector('.dvlauf')) zeichne(); }, auftrag: id, fertig: st.au ||= {}, gelernt: gelernt(), geschafft: async (a) => {
-    if (st.au[a]) return; st.au[a] = heute(); S.geschrieben(st, a + '.au', heute()); const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.r++; if (S.zaehle(st, 'code')) toast('Damit ist dein Wochenziel geschafft!'); await sichern();
+    if (st.au[a]) return; st.au[a] = heute(); S.geschrieben(st, a + '.au', heute()); merk({ lek: a, art: 'auftrag', erg: 1, ort: 'a' }); const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.r++; if (S.zaehle(st, 'code')) toast('Damit ist dein Wochenziel geschafft!'); await sichern();
   } })).catch(() => toast('Das Studio konnte nicht geladen werden. Beim ersten Mal brauchst du Internet.', 5000));
 }
 async function mine(art = null) { const R = await import('./roboter.js'); R.oeffneMine({ st, heute, sichern, zu: () => zeichne(), zeit: (min) => { const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.min += min; }, geschafft: () => { const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.r++; if (S.zaehle(st, 'code')) toast('Damit ist dein Wochenziel geschafft!'); } }, art); }
@@ -229,6 +235,20 @@ const TSTUFE = ['kommt noch', 'gelernt', 'selbst programmiert', 'sitzt'];
 const themenZahl = () => { const z = [0, 0, 0, 0]; for (const t of kurs.karte.flatMap((b) => b[1])) z[themaStufe(t[1])]++; return z; };
 const themenBalken = (z) => h('div.tkbalken', { role: 'img', 'aria-label': TSTUFE.map((t, i) => `${z[i]} ${t}`).join(', ') }, ...[3, 2, 1, 0].filter((i) => z[i]).map((i) => h('i.tk' + i, { style: { flexGrow: String(z[i]) } })));
 function karteKachel() { const z = themenZahl(), n = z.reduce((a, b) => a + b, 0); return h('button.dvtk', { on: { click: themenkarte } }, h('span', null, h('b', { text: 'Themenkarte' }), h('small', { text: z[2] + z[3] ? `${z[2] + z[3]} von ${n} Themen selbst programmiert` : `${n} Themen, vom ersten Befehl bis zur eigenen Engine` })), icon('right'), themenBalken(z)); }
+// ---------- Mein Wissen: was gemessen wurde und was die App daraus schätzt ----------
+function wissenKachel() {
+  const dran = W.pruefungDran(st, pr, heute()), l = W.luecken(W.profil(prot), kurs.karte.flatMap((b) => b[1]), 1)[0];
+  return h('button.dvtk', { on: { click: wissen } }, h('span', null, h('b', { text: 'Mein Wissen' }), h('small', { text: dran ? (st.sp?.length ? 'Die nächste Standortprüfung ist dran' : 'Neu: Startprüfung, wo stehst du wirklich?') : l ? `Größte Lücke: ${l.t}` : 'Was du kannst, was wackelt und ob dein Gefühl stimmt' })), icon('right'));
+}
+function wissen() { zeigWissen({ st, kurs, A: W.profil(prot), P: prot, pr, heute: heute(), lektion, blatt: lekSheet, pruefung: standortPruefung, schalter: (an) => { st.sicherAus = !an; sichern(); }, zu: () => zeichne() }); }
+// Prüfung mit eigenen Aufgaben, ohne Tipps und ohne Lösungen, damit dieselben Aufgabenarten später wieder messen können
+function standortPruefung() {
+  const auf = W.pruefungAufgaben(st, pr); st.spv = (st.spv ?? (st.sp?.length || 0)) + 1; sichern(); const e = new Map(auf.map((x) => [x.q.id, x.fam]));
+  runde({ titel: st.sp?.length ? 'Standortprüfung' : 'Startprüfung', test: true, pruefung: true, teile: auf.map((x) => ({ q: x.q, id: x.id, hilfe: false })), ende: ({ liste }) => {
+    (st.sp ||= []).push({ t: heute(), e: liste.map(([id, ok, si]) => [e.get(id), ok, si]) }); const v = W.pruefungVergleich(st), g = liste.filter((x) => x[1]).length, c = liste.filter((x) => x[0].split('.')[2] === 'c');
+    return { titel: `${g} von ${liste.length} richtig`, text: v ? `Bei denselben ${v.n} Aufgabenarten waren es vorher ${v.vorher}, jetzt ${v.jetzt}.` : `Programme: ${c.filter((x) => x[1]).length} von ${c.length}. Das ist dein Startwert. In 4 Wochen siehst du, was sich verändert hat.`, ohneQuote: true, nochmal: wissen, nochmalText: 'Mein Wissen ansehen' };
+  } });
+}
 async function themenkarte() {
   const L = new Map(S.alleLektionen(kurs).map((l) => [l.id, l])), alle = kurs.karte.flatMap((b) => b[1]), z = themenZahl();
   const w = await sheet('Themenkarte', (b, close) => b.append(h('p.calm', { text: `${alle.length} Themen, jedes mit eigener Lektion und eigenem Programmieren. Tipp eins an.` }),
@@ -286,7 +306,7 @@ async function zielSheet() {
     body.append(h('p.calm', { text: `Zum Mitlesen passt „${kurs.buch.titel}“, ${kurs.buch.auflage}.` }), h('h4', { text: 'Tage pro Woche' }), seg('tage', [2, 3, 5, 7], ''), h('h4', { text: 'Minuten am Stück' }), seg('min', [10, 20, 30, 45], ''), h('p.calm', { text: 'Die Ziele dieser Woche werden neu berechnet. Was du schon geschafft hast, bleibt.' }),
       h('div.dvwahl', null, h('button.btn.primary', { on: { click: () => close(z) } }, h('span', { text: 'Übernehmen' })), h('button.btn', { on: { click: () => close('buch') } }, h('span', { text: st.buch ? 'Buch ausblenden' : 'Ich habe das Buch' })), h('button.btn.danger', { on: { click: () => close('weg') } }, h('span', { text: 'Dev-Schule zurücksetzen' }))));
   });
-  if (r === 'weg') { if (await confirmSheet('Alles zurücksetzen?', 'Dein ganzer Fortschritt in der Dev-Schule wird gelöscht. Das geht nicht rückgängig.', 'Zurücksetzen')) { st = S.neuerStand(); await sichern(); ctx.go({ view: 'dev' }); } return; }
+  if (r === 'weg') { if (await confirmSheet('Alles zurücksetzen?', 'Dein ganzer Fortschritt in der Dev-Schule wird gelöscht. Das geht nicht rückgängig.', 'Zurücksetzen')) { st = S.neuerStand(); prot = W.neuesProtokoll(); loesungen = {}; await Promise.all([sichern(), protSichern(), db.putItems('meta', { id: 'devloesungen', code: {}, updated: Date.now() })]); ctx.go({ view: 'dev' }); } return; }
   if (r === 'buch') { st.buch = !st.buch; S.wocheNeu(st, kurs, heute(), true); await sichern(); zeichne(); return; }
   if (r) { st.ziel = r; S.wocheNeu(st, kurs, heute(), true); await sichern(); zeichne(); }
 }
@@ -304,19 +324,20 @@ function karte(teile) {
 // ---------- Runde ----------
 // Häufen sich Fehler einer Art, übt die nächste Aufgabe genau das (fehler.js). Bei vielen Fehlern steht davor eine kurze Erklärung.
 // schritte: [{ karte, titel } | { q, id: Lektion, wdh?: true, hilfe? }]. Falsche Aufgaben kommen am Ende nochmal.
-function runde({ titel, teile, test = false, kampf = null, ende }) {
+function runde({ titel, teile, test = false, kampf = null, pruefung = false, ende }) {
   const patzer = {}, gesamt = {}, geuebt = {}, erklaert = new Set(); let naechste = null;   // Fehler je Art: seit der letzten Übung / in der ganzen Runde / eingeschobene Aufgaben
-  let i = 0, F = null, geprueft = false, richtig = 0, falsch = 0; const erg = {}, extra = new Set(), t0 = Date.now(); let warte = 0, letzte = Date.now();
+  let i = 0, F = null, geprueft = false, richtig = 0, falsch = 0; const erg = {}, extra = new Set(), t0 = Date.now(); let warte = 0, letzte = Date.now(), seit = Date.now(), weg0 = 0; const liste = [];   // seit: Beginn der Aufgabe, ohne die Zeit mit ausgeschaltetem Bildschirm
   const balken = h('i'), body = h('div.dvrbody'), fuss = h('div.dvfuss'), kopf = h('span.dvrt', { text: titel });
   const el = h('section.dvlauf', { role: 'dialog', 'aria-modal': 'true', 'aria-label': titel }, h('div.dvrkopf', null, h('button.icbtn', { 'aria-label': 'Schließen', on: { click: raus } }, icon('close')), h('div.dvbalken', null, balken), kopf), kampf?.el || null, body, fuss); if (kampf) el.classList.add('dvkampf');
-  document.body.append(el); document.body.classList.add('dvoffen'); addEventListener('keydown', taste);
+  document.body.append(el); document.body.classList.add('dvoffen'); addEventListener('keydown', taste); document.addEventListener('visibilitychange', sicht);
+  function sicht() { if (document.hidden) weg0 = Date.now(); else if (weg0) { seit += Date.now() - weg0; weg0 = 0; } }
   function taste(e) {
     if (document.querySelector('.dlgscrim')) return;
     if (e.key === 'Escape') raus();
     if (e.key === 'Enter' && !/TEXTAREA|INPUT|BUTTON|SUMMARY/.test(e.target.tagName)) { const b = fuss.querySelector('.dvhaupt'); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
   }
   const zeit = () => { const j = Date.now(); warte += Math.min(j - letzte, 180000); letzte = j; };
-  function zu() { stopCsharp(); el.remove(); document.body.classList.remove('dvoffen'); removeEventListener('keydown', taste); }
+  function zu() { stopCsharp(); el.remove(); document.body.classList.remove('dvoffen'); removeEventListener('keydown', taste); document.removeEventListener('visibilitychange', sicht); }
   async function raus() { if (i > 0 && i < teile.length && !(await confirmSheet('Wirklich aufhören?', kampf ? 'Der Boss ist dann wieder bei voller Kraft.' : test ? 'Der Test zählt dann nicht.' : 'Diese Runde zählt dann noch nicht. Deine Antworten bleiben für die Wiederholung gespeichert.', 'Aufhören'))) return; zu(); await sichern(); zeichne(); }
   const haupt = (t, fn, cls = '') => h('button.dvhaupt' + cls, { on: { click: fn } }, h('span', { text: t }));
   function zeig() {
@@ -331,19 +352,26 @@ function runde({ titel, teile, test = false, kampf = null, ende }) {
     }
     if (t.karte) { body.replaceChildren(h('div.dvinnen', null, t.warum ? h('p.dvwarum', null, icon('target'), h('span', { text: t.warum })) : null, t.titel ? h('h2', { text: t.titel }) : null, karte(t.karte))); fuss.replaceChildren(haupt('Weiter', weiter)); body.scrollTop = 0; return; }
     const p = haupt(istCode(t.q) ? 'Testen' : 'Prüfen', pruefen); V.gesehen(st, t.q.id, heute()); p.disabled = true;
-    F = aufgabe(t.q, { hilfe: t.hilfe !== false, bereit: (b) => { p.disabled = !b; }, weiter: () => { if (!geprueft) pruefen(); } });
+    seit = Date.now(); F = aufgabe(t.q, { pruefung, hilfe: t.hilfe !== false, bereit: (b) => { p.disabled = !b; }, weiter: () => { if (!geprueft) pruefen(); } });
     body.replaceChildren(h('div.dvinnen', null, h('div.dvart', null, h('span', { text: TITEL[t.q.a] }), t.gezielt ? h('em.dvgz', null, icon('target'), h('span', { text: X.ARTEN[t.gezielt][0] })) : t.nochmal ? h('em', { text: 'Nochmal' }) : t.wdh ? h('em', { text: `Wiederholung: ${lekName(t.id)}` }) : null), F.el));
-    setze(fuss, t.q.a === 'werte' ? null : p, istCode(t.q) && !test ? h('button.btn.quiet', { on: { click: () => { F = null; if (kampf) { kampf.angriff(); } planen(); weiter(); } } }, h('span', { text: kampf ? 'Aufgeben (kostet ein Herz)' : 'Später machen' })) : null);
+    setze(fuss, t.q.a === 'werte' ? null : p, istCode(t.q) && !test ? h('button.btn.quiet', { on: { click: () => { protokoll(t, -1, F.stand()); F = null; if (kampf) { kampf.angriff(); } planen(); weiter(); } } }, h('span', { text: kampf ? 'Aufgeben (kostet ein Herz)' : 'Später machen' })) : null);
     body.scrollTop = 0; if (matchMedia('(hover: hover)').matches) F.fokus?.();
   }
+  // Eine Zeile ins Protokoll: nur, was gemessen wurde
+  function protokoll(t, erg, r = {}) { const q = t.q; merk({ lek: t.id, art: q.a === 'luecke' && t.hilfe !== false ? 'chips' : q.a, erg, versuche: Math.max(1, r.versuche || 1), hilfe: r.gezeigt ? 2 : r.tipp ? 1 : 0, sek: (Date.now() - seit) / 1000, sicher: t.sicher ?? null, ort: pruefung ? 's' : t.nochmal ? 'n' : kampf ? 'k' : test ? 't' : t.gezielt ? 'g' : t.wdh ? 'w' : 'l', fehler: erg === 0 ? r.arten?.[0] || q.w[0] : null, id: q.id }); }
+  // Sicher oder geraten? Nach der Antwort, vor dem Ergebnis. In der Standortprüfung immer, sonst bei jeder dritten Aufgabe
+  const fragSicher = (t) => { if (t.sicher !== undefined || kampf || t.nochmal || t.q.a === 'werte' || (st.sicherAus && !pruefung)) return false; if (pruefung) return true; st.sz = (st.sz || 0) + 1; if (st.sz % 3) { t.sicher = null; return false; } return true; };
+  const wieSicher = (t) => new Promise((los) => { const alt = [...fuss.childNodes]; fuss.replaceChildren(h('div.dvsicher', { role: 'group', 'aria-label': 'Wie sicher bist du dir?' }, h('b', { text: 'Wie sicher bist du dir?' }), h('div', null, ...[[2, 'Sicher'], [1, 'Unsicher'], [0, 'Geraten']].map(([w, x]) => h('button', { text: x, on: { click: () => { t.sicher = w; fuss.replaceChildren(...alt); los(); } } }))))); fuss.querySelector('button').focus({ preventScroll: true }); });
   async function pruefen() {
     if (geprueft) return; geprueft = true;
+    if (fragSicher(teile[i])) { const t = teile[i]; await wieSicher(t); if (!el.isConnected || teile[i] !== t) return; }
     const t = teile[i], b = fuss.querySelector('.dvhaupt') || haupt('Weiter', weiter); b.disabled = true; if (t.q.a === 'puzzle') b.firstChild.textContent = 'Wird geprüft …';
     const r = await F.pruefen(); if (!el.isConnected || teile[i] !== t) return;
-    if (!r.ok) merke(r.arten?.length ? r.arten : t.q.w.slice(0, 1));
+    if (!r.ok && !pruefung) merke(r.arten?.length ? r.arten : t.q.w.slice(0, 1));
     if (r.offen) { geprueft = false; b.disabled = false; b.firstChild.textContent = 'Nochmal testen'; if (kampf && r.versuche % 3 === 0) { kampf.angriff(); if (kampf.verloren) { i = teile.length; setTimeout(zeig, 900); } } if (!test || r.versuche < VERSUCHE) { if (test) b.firstChild.textContent = r.versuche === VERSUCHE - 1 ? 'Letzter Versuch' : 'Nochmal testen'; return; } }   // Code: so oft probieren, wie man will. Im Test dreimal
     F.sperren(r.ok);
-    const ok = r.ok && !r.gezeigt;
+    const ok = r.ok && !r.gezeigt; protokoll(t, ok ? 1 : 0, r); if (pruefung) liste.push([t.q.id, ok ? 1 : 0, t.sicher ?? null]);
+    if (pruefung) { ok ? richtig++ : falsch++; geprueft = true; urteil(t, r); sichern(); return; }   // misst nur: ändert weder Stufen noch Stolpersteine
     if (ok) X.gut(st, t.q, heute(), t.gezielt);
     if (t.gezielt && ok) patzer[t.gezielt] = 0;
     if (kampf) ok ? kampf.treffer(K.schaden(t.q)) : kampf.angriff();
@@ -378,6 +406,7 @@ function runde({ titel, teile, test = false, kampf = null, ende }) {
     const l = S.alleLektionen(kurs).find((x) => x.id === t.id), q = t.q;
     fuss.className = 'dvfuss ' + (r.ok ? 'gut' : 'schlecht');
     const box = h('div.dvurteil', { role: 'status' }, h('b', { text: r.ok ? LOB[Math.floor(Math.random() * LOB.length)] : test ? 'Leider falsch' : 'Noch nicht' }));
+    if (pruefung) { box.append(h('p.calm', { text: 'Lösungen gibt es hier nicht, sonst misst die Prüfung beim nächsten Mal nichts mehr.' })); setze(fuss, box, haupt('Weiter', weiter)); fuss.querySelector('.dvhaupt').focus({ preventScroll: true }); return; }
     if (q.a === 'puzzle' && !r.ok) box.append(h('p', { text: 'So gehört es zusammen:' }), zeilen(q.l)); else if (!r.ok && r.loesung != null) box.append(h('p', null, 'Richtig ist: ', h('code', { text: r.loesung || '(nichts)' })));
     if (r.ok && r.genau === false) box.append(h('p', null, 'Ganz genau steht da: ', h('code', { text: r.loesung })));
     if (q.a === 'detektiv') box.append(...text(q.erkl)); else if (q.a !== 'code') box.append(...text(q.e));
@@ -397,11 +426,11 @@ function runde({ titel, teile, test = false, kampf = null, ende }) {
   async function fertig() {
     zeit(); const tag = heute(), t = st.tage[tag] || (st.tage[tag] = { r: 0, f: 0, min: 0 }); t.min += Math.max(1, Math.round(warte / 60000));
     const quote = richtig + falsch ? richtig / (richtig + falsch) : 1;
-    const e = ende({ erg, quote, richtig, falsch, code: extra }) || {}; await sichern();
+    const e = ende({ erg, quote, richtig, falsch, code: extra, liste }) || {}; await sichern();
     balken.style.width = '100%';
     body.replaceChildren(h('div.dvinnen.dvende', null, h('div.dvring' + (e.schlecht ? '.schlecht' : ''), null, icon(e.schlecht ? 'redo' : 'check')), h('h2', { text: e.titel || 'Geschafft!' }), e.text ? h('p', { text: e.text }) : null,
       e.merk ? h('div.dvmerk', null, h('small', { text: 'Merk dir' }), h('p', null, ...inline(e.merk))) : null,
-      richtig + falsch ? h('p.calm', { text: `${richtig} von ${richtig + falsch} beim ersten Versuch richtig` }) : null, h('div', null, ...hakt()), e.woche ? h('p.dvwok', null, icon('trophy'), h('span', { text: 'Damit ist dein Wochenziel geschafft!' })) : null, ...(e.mehr || [])));
+      richtig + falsch && !e.ohneQuote ? h('p.calm', { text: `${richtig} von ${richtig + falsch} beim ersten Versuch richtig` }) : null, h('div', null, ...hakt()), e.woche ? h('p.dvwok', null, icon('trophy'), h('span', { text: 'Damit ist dein Wochenziel geschafft!' })) : null, ...(e.mehr || [])));
     const nx = vorschlag();
     fuss.className = 'dvfuss'; setze(fuss, haupt('Fertig', () => { zu(); zeichne(); scrollTo(0, 0); }), e.nochmal ? h('button.btn.quiet', { on: { click: () => { zu(); e.nochmal(); } } }, h('span', { text: e.nochmalText || 'Nochmal' })) : nx.art === 'lektion' ? h('button.btn.quiet', { on: { click: () => { zu(); lektion(nx.l); } } }, h('span', { text: 'Gleich weiter: ' + nx.l.t })) : nx.art === 'buch' ? h('button.btn.quiet', { on: { click: () => { zu(); buchAufgabe(); } } }, h('span', { text: `Als Nächstes im Buch: ${seitenText(B.abschnitt(st, kurs))}` })) : null, nx.art === 'buch' ? pauseKnopf(() => { zu(); zeichne(); }) : null);
   }

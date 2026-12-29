@@ -14,7 +14,7 @@ JS = '''async (id) => { const A = await import('./js/dev/auftraege.js'), L = awa
 async def main():
     fail = 0
     async with async_playwright() as pw:
-        b = await pw.chromium.launch(); pg = await b.new_page(); await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(800)
+        b = await pw.chromium.launch(); pg = await b.new_page(); await pg.add_init_script("try { localStorage.setItem('checkin', JSON.stringify({ on: false })); } catch (e) { /* leere Seite */ }"); await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(800)
         ids = await pg.evaluate("async () => (await import('./js/dev/auftraege.js')).AUFTRAEGE.map((a) => a.id)")
         kurs = await pg.evaluate("async () => { const k = await (await fetch('./js/dev/kurs.json')).json(); return k.kapitel.flatMap((c) => c.l).filter((l) => l.k.flat().some((t) => t[0] === 'u')).map((l) => l.id); }")
         if set(ids) != set(kurs): fail += 1; print('  FEHLT Aufträge und Studio-Kästen passen nicht zusammen', set(ids) ^ set(kurs))

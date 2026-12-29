@@ -1,0 +1,1208 @@
+@schreiben
+> Was gibt das Programm genau aus?
+```
+Console.Write("§a§");
+Console.WriteLine("§b§");
+Console.Write("§c§");
+Console.WriteLine();
+Console.WriteLine("Ende");
+```
+= a=Hol ; b=z ; c=Stein
+= a=Erd ; b=e ; c=Gold
+= a=San ; b=d ; c=Eisen
+@kommentar
+% Gib genau zwei Zeilen aus: erst `§a§`, dann `§b§`. Die Zeile mit `Test` soll im Code stehen bleiben, aber nicht mehr laufen.
+```
+Console.WriteLine("Test");
+```
+```
+// Console.WriteLine("Test");
+Console.WriteLine("§a§");
+Console.WriteLine("§b§");
+```
+m //.*Test | Die Zeile mit Test soll als Kommentar stehen bleiben.
+= a=Level 3 ; b=Geschafft
+= a=Runde 5 ; b=Gewonnen
+= a=Welle 8 ; b=Überlebt
+@teilen
+> Was gibt das Programm aus?
+```
+int a = §a§;
+int b = §b§;
+Console.WriteLine(a / b);
+Console.WriteLine(a % b);
+Console.WriteLine(a / b * b);
+```
+= a=17 ; b=5
+= a=23 ; b=6
+= a=29 ; b=8
+@rechnen
+% In eine Kiste passen §k§ Flaschen. Es gibt §f§ Flaschen. Gib in der ersten Zeile aus, wie viele Kisten ganz voll werden, und in der zweiten, wie viele Flaschen übrig bleiben. Lass den Computer rechnen.
+```
+int flaschen = §f§;
+int kiste = §k§;
+```
+```
+int flaschen = §f§;
+int kiste = §k§;
+Console.WriteLine(flaschen / kiste);
+Console.WriteLine(flaschen % kiste);
+```
+m / | Die Anzahl der Kisten soll gerechnet werden.
+m % | Für den Rest gibt es ein eigenes Rechenzeichen.
+= k=6 ; f=45
+= k=8 ; f=59
+= k=7 ; f=61
+@parse
+> Was gibt das Programm aus?
+```
+string a = "§a§";
+string b = "§b§";
+Console.WriteLine(a + b);
+Console.WriteLine(int.Parse(a) + int.Parse(b));
+```
+= a=12 ; b=7
+= a=30 ; b=4
+= a=15 ; b=9
+@tryparse
+% Lies eine Zeile ein. Ist sie eine ganze Zahl, gib das §w§ davon aus. Sonst gib `§s§` aus. Das Programm darf bei falscher Eingabe nicht abstürzen.
+```
+string eingabe = Console.ReadLine();
+```
+```
+string eingabe = Console.ReadLine();
+if (int.TryParse(eingabe, out int zahl))
+    Console.WriteLine(zahl * §n§);
+else
+    Console.WriteLine("§s§");
+```
+< 8
+< Hallo
+< -3
+= w=Doppelte ; n=2 ; s=Keine Zahl
+= w=Dreifache ; n=3 ; s=Ungültig
+= w=Vierfache ; n=4 ; s=Falsche Eingabe
+@logik
+> Was gibt das Programm aus?
+```
+int leben = §a§;
+bool schild = §b§;
+bool tot = leben <= 0 && !schild;
+bool gefahr = leben < 20 || !schild;
+Console.WriteLine(tot);
+Console.WriteLine(gefahr);
+Console.WriteLine(!(tot || gefahr));
+```
+= a=0 ; b=true
+= a=50 ; b=true
+= a=0 ; b=false
+@elseif
+% Lies eine Punktzahl ein (ganze Zahl). Ab §x§ Punkten kommt `Gold`, ab §y§ `Silber`, ab §z§ `Bronze`, darunter `Nichts`.
+```
+int punkte = int.Parse(Console.ReadLine());
+```
+```
+int punkte = int.Parse(Console.ReadLine());
+if (punkte >= §x§) Console.WriteLine("Gold");
+else if (punkte >= §y§) Console.WriteLine("Silber");
+else if (punkte >= §z§) Console.WriteLine("Bronze");
+else Console.WriteLine("Nichts");
+```
+< §x§
+< §y§
+< §z§
+< 5
+< 999
+= x=90 ; y=60 ; z=30
+= x=80 ; y=50 ; z=20
+= x=75 ; y=45 ; z=15
+@for
+> Was gibt das Programm aus?
+```
+int summe = 0;
+for (int i = §a§; i <= §b§; i += §c§)
+{
+    summe += i;
+}
+Console.WriteLine(summe);
+```
+= a=1 ; b=9 ; c=3
+= a=2 ; b=11 ; c=4
+= a=3 ; b=12 ; c=3
+@while
+% Ein Guthaben startet bei §a§. Jedes Jahr wird es verdoppelt. Gib aus, nach wie vielen Jahren es zum ersten Mal größer als §z§ ist. Benutz eine Schleife.
+```
+int guthaben = §a§;
+```
+```
+int guthaben = §a§;
+int jahre = 0;
+while (guthaben <= §z§)
+{
+    guthaben *= 2;
+    jahre++;
+}
+Console.WriteLine(jahre);
+```
+m \b(while|for|do)\b | Bitte mit einer Schleife lösen.
+= a=5 ; z=300
+= a=3 ; z=500
+= a=7 ; z=400
+@array
+> Was gibt das Programm aus?
+```
+int[] z = { §a§ };
+z[1] = z[z.Length - 1] + z[0];
+Console.WriteLine(z[1]);
+Console.WriteLine(z.Length);
+```
+= a=4, 7, 1, 9
+= a=6, 2, 8, 3
+= a=5, 1, 2, 7
+@dict
+% Zähle, wie oft jedes Wort in `woerter` vorkommt. Gib in der Reihenfolge des ersten Auftauchens je eine Zeile aus, zum Beispiel `§x§: 2`.
+```
+string[] woerter = { §w§ };
+```
+```
+string[] woerter = { §w§ };
+var zahl = new Dictionary<string, int>();
+foreach (string w in woerter)
+{
+    if (zahl.ContainsKey(w)) zahl[w]++;
+    else zahl[w] = 1;
+}
+foreach (var p in zahl) Console.WriteLine($"{p.Key}: {p.Value}");
+```
+= x=Holz ; w="Holz", "Stein", "Holz", "Gold", "Stein"
+= x=Apfel ; w="Birne", "Apfel", "Birne", "Apfel", "Birne", "Kiwi"
+= x=Rot ; w="Rot", "Blau", "Blau", "Rot", "Grün", "Blau"
+@refout
+> Was gibt das Programm aus?
+```
+int a = §a§;
+int b = §b§;
+Aendern(a, ref b);
+Console.WriteLine(a);
+Console.WriteLine(b);
+
+void Aendern(int x, ref int y)
+{
+    x += 10;
+    y += x;
+}
+```
+= a=5 ; b=3
+= a=7 ; b=2
+= a=4 ; b=6
+@return
+% Schreib eine Methode `Rabatt`, die einen Preis (int) bekommt und den Preis nach Abzug zurückgibt: Ab §g§ Euro gibt es §r§ Euro weniger, sonst bleibt er gleich. Der Aufruf unten soll laufen.
+```
+Console.WriteLine(Rabatt(§g§));
+Console.WriteLine(Rabatt(§g§ - 1));
+Console.WriteLine(Rabatt(200));
+```
+```
+Console.WriteLine(Rabatt(§g§));
+Console.WriteLine(Rabatt(§g§ - 1));
+Console.WriteLine(Rabatt(200));
+
+int Rabatt(int preis)
+{
+    if (preis >= §g§) return preis - §r§;
+    return preis;
+}
+```
+m \breturn\b | Die Methode soll etwas zurückgeben.
+= g=50 ; r=5
+= g=80 ; r=10
+= g=60 ; r=8
+@split
+> Was gibt das Programm aus?
+```
+string zeile = "§a§";
+string[] teile = zeile.Split(';');
+Console.WriteLine(teile.Length);
+Console.WriteLine(teile[1].Trim().ToUpper());
+```
+= a=Mia; schwert ;12;ok
+= a=Tom; bogen ;7
+= a=Ali; schild ;30;neu;x
+@sbuilder
+% Lies ein Wort ein und gib es rückwärts aus. Danach in einer zweiten Zeile, wie oft der Buchstabe `§b§` darin vorkommt.
+```
+string wort = Console.ReadLine();
+```
+```
+string wort = Console.ReadLine();
+var sb = new System.Text.StringBuilder();
+int n = 0;
+for (int i = wort.Length - 1; i >= 0; i--)
+{
+    sb.Append(wort[i]);
+    if (wort[i] == '§b§') n++;
+}
+Console.WriteLine(sb);
+Console.WriteLine(n);
+```
+< §t§
+< xyz
+= b=e ; t=lebewesen
+= b=a ; t=ananas
+= b=n ; t=kennen
+@static
+> Was gibt das Programm aus?
+```
+var a = new Gegner(§a§);
+var b = new Gegner(§b§);
+a.Treffer(4);
+Console.WriteLine(a.Leben);
+Console.WriteLine(b.Leben);
+Console.WriteLine(Gegner.Anzahl);
+
+class Gegner
+{
+    public static int Anzahl;
+    public int Leben;
+    public Gegner(int leben) { Leben = leben; Anzahl++; }
+    public void Treffer(int n) => Leben -= n;
+}
+```
+= a=20 ; b=15
+= a=30 ; b=12
+= a=25 ; b=18
+@props
+% Baue die Klasse `Tank` fertig: `Fuellen(int n)` erhöht `Inhalt`, aber nie über §m§. `Inhalt` darf von außen nur gelesen werden.
+```
+var t = new Tank();
+t.Fuellen(§a§);
+Console.WriteLine(t.Inhalt);
+t.Fuellen(§b§);
+Console.WriteLine(t.Inhalt);
+
+class Tank
+{
+}
+```
+```
+var t = new Tank();
+t.Fuellen(§a§);
+Console.WriteLine(t.Inhalt);
+t.Fuellen(§b§);
+Console.WriteLine(t.Inhalt);
+
+class Tank
+{
+    public int Inhalt { get; private set; }
+    public void Fuellen(int n) { Inhalt += n; if (Inhalt > §m§) Inhalt = §m§; }
+}
+```
+m private\s+set|Inhalt\s*=>|Inhalt\s*\{\s*get\s*\{|Inhalt\s*\{\s*get\s*=> | Inhalt soll von außen nur lesbar sein.
+= m=50 ; a=30 ; b=40
+= m=80 ; a=45 ; b=60
+= m=60 ; a=25 ; b=55
+@poly
+> Was gibt das Programm aus?
+```
+Figur[] team = { new §x§(), new §y§(), new Figur() };
+foreach (Figur f in team) Console.WriteLine(f.Ruf());
+
+class Figur { public virtual string Ruf() => "..."; }
+class Ritter : Figur { public override string Ruf() => "Angriff!"; }
+class Magier : Figur { public override string Ruf() => "Feuer " + base.Ruf(); }
+class Dieb : Figur { }
+```
+= x=Magier ; y=Dieb
+= x=Dieb ; y=Ritter
+= x=Ritter ; y=Magier
+@interface
+% Schreib die beiden Klassen `§x§` und `§y§`, die `IPreis` erfüllen. `§x§` kostet §a§, `§y§` kostet §b§.
+```
+IPreis[] korb = { new §x§(), new §y§(), new §x§() };
+int summe = 0;
+foreach (IPreis p in korb) summe += p.Preis();
+Console.WriteLine(summe);
+
+interface IPreis { int Preis(); }
+```
+```
+IPreis[] korb = { new §x§(), new §y§(), new §x§() };
+int summe = 0;
+foreach (IPreis p in korb) summe += p.Preis();
+Console.WriteLine(summe);
+
+interface IPreis { int Preis(); }
+class §x§ : IPreis { public int Preis() => §a§; }
+class §y§ : IPreis { public int Preis() => §b§; }
+```
+= x=Trank ; y=Schwert ; a=12 ; b=40
+= x=Pfeil ; y=Bogen ; a=3 ; b=55
+= x=Brot ; y=Helm ; a=4 ; b=35
+@wertref
+> Was gibt das Programm aus?
+```
+var a = new Kiste { Gold = §a§ };
+var b = a;
+b.Gold += 5;
+int x = a.Gold;
+x += 100;
+b = new Kiste { Gold = §b§ };
+Console.WriteLine(a.Gold);
+Console.WriteLine(b.Gold);
+
+class Kiste { public int Gold; }
+```
+= a=10 ; b=1
+= a=20 ; b=3
+= a=15 ; b=2
+@enum
+% Leg ein enum `Richtung` mit `Norden`, `Osten`, `Sueden`, `Westen` an und schreib `Drehe`, das im Uhrzeigersinn die nächste Richtung zurückgibt. Nach `Westen` kommt `Norden`.
+```
+var r = Richtung.§a§;
+for (int i = 0; i < §n§; i++) r = Drehe(r);
+Console.WriteLine(r);
+```
+```
+var r = Richtung.§a§;
+for (int i = 0; i < §n§; i++) r = Drehe(r);
+Console.WriteLine(r);
+
+Richtung Drehe(Richtung x) => (Richtung)(((int)x + 1) % 4);
+
+enum Richtung { Norden, Osten, Sueden, Westen }
+```
+= a=Osten ; n=5
+= a=Sueden ; n=7
+= a=Westen ; n=6
+@trycatch
+> Was gibt das Programm aus?
+```
+int[] z = { 1, 2, 3 };
+try
+{
+    Console.WriteLine("A");
+    Console.WriteLine(z[§a§]);
+    Console.WriteLine("B");
+}
+catch (IndexOutOfRangeException)
+{
+    Console.WriteLine("C");
+}
+finally
+{
+    Console.WriteLine("§f§");
+}
+Console.WriteLine("E");
+```
+= a=3 ; f=D
+= a=1 ; f=X
+= a=5 ; f=Z
+@throw
+% Schreib `Abheben(int stand, int betrag)`. Ist der Betrag größer als der Stand, wirf eine `InvalidOperationException` mit dem Text `§t§`. Sonst gib den neuen Stand zurück.
+```
+Console.WriteLine(Abheben(100, §a§));
+try { Abheben(20, 21); }
+catch (InvalidOperationException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(Abheben(20, 20));
+```
+```
+Console.WriteLine(Abheben(100, §a§));
+try { Abheben(20, 21); }
+catch (InvalidOperationException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(Abheben(20, 20));
+
+int Abheben(int stand, int betrag)
+{
+    if (betrag > stand) throw new InvalidOperationException("§t§");
+    return stand - betrag;
+}
+```
+m \bthrow\b | Hier soll ein Fehler geworfen werden.
+= t=Zu wenig Geld ; a=30
+= t=Konto leer ; a=45
+= t=Nicht genug ; a=62
+@lambda
+> Was gibt das Programm aus?
+```
+int bonus = §a§;
+Func<int, int> f = x => x * 2 + bonus;
+Console.WriteLine(f(3));
+bonus = §b§;
+Console.WriteLine(f(3));
+```
+= a=1 ; b=10
+= a=4 ; b=20
+= a=2 ; b=30
+@linq1
+% Gib alle Namen mit mindestens §n§ Punkten aus, die besten zuerst, jeden in einer eigenen Zeile. Benutz LINQ.
+```
+var liste = new[] { (Name: "Mia", Punkte: 40), (Name: "Tom", Punkte: 75), (Name: "Ali", Punkte: 62), (Name: "Eva", Punkte: 90), (Name: "Jan", Punkte: 51) };
+```
+```
+var liste = new[] { (Name: "Mia", Punkte: 40), (Name: "Tom", Punkte: 75), (Name: "Ali", Punkte: 62), (Name: "Eva", Punkte: 90), (Name: "Jan", Punkte: 51) };
+foreach (var x in liste.Where(p => p.Punkte >= §n§).OrderByDescending(p => p.Punkte))
+    Console.WriteLine(x.Name);
+```
+m \.Where\(|\bwhere\b | Zum Filtern gibt es Where.
+m OrderBy|orderby | Zum Sortieren gibt es OrderBy oder OrderByDescending.
+= n=60
+= n=50
+= n=70
+@async
+> In welcher Reihenfolge erscheinen die Zeilen?
+```
+Task t = Arbeit();
+Console.WriteLine("§a§");
+await t;
+Console.WriteLine("§b§");
+
+async Task Arbeit()
+{
+    Console.WriteLine("Start");
+    await Task.Delay(50);
+    Console.WriteLine("Fertig");
+}
+```
+= a=Warte ; b=Ende
+= a=Weiter ; b=Schluss
+= a=Nebenbei ; b=Aus
+@whenall
+% `Lade` braucht jeweils etwas Zeit. Starte alle drei Ladevorgänge gleichzeitig, warte auf alle und gib die Summe der Ergebnisse aus.
+```
+int[] nummern = { §a§ };
+
+async Task<int> Lade(int n)
+{
+    await Task.Delay(30);
+    return n * §f§;
+}
+```
+```
+int[] nummern = { §a§ };
+int[] erg = await Task.WhenAll(nummern.Select(Lade));
+Console.WriteLine(erg.Sum());
+
+async Task<int> Lade(int n)
+{
+    await Task.Delay(30);
+    return n * §f§;
+}
+```
+m WhenAll | Gleichzeitig warten geht mit Task.WhenAll.
+= a=2, 5, 7 ; f=10
+= a=3, 4, 9 ; f=5
+= a=1, 6, 8 ; f=20
+@bigo
+> Wie oft wird gezählt?
+```
+int n = §n§;
+int zaehler = 0;
+for (int i = 0; i < n; i++)
+    for (int j = i; j < n; j++)
+        zaehler++;
+for (int k = n; k > 1; k /= 2)
+    zaehler++;
+Console.WriteLine(zaehler);
+```
+= n=4
+= n=5
+= n=6
+@stackqueue
+% Lies eine Zeile mit runden und eckigen Klammern ein. Gib `ok` aus, wenn jede Klammer richtig geschlossen wird, sonst `kaputt`.
+```
+string s = Console.ReadLine();
+```
+```
+string s = Console.ReadLine();
+var st = new Stack<char>();
+bool gut = true;
+foreach (char c in s)
+{
+    if (c == '(' || c == '[') st.Push(c);
+    else if (c == ')' || c == ']')
+    {
+        if (st.Count == 0) { gut = false; break; }
+        char auf = st.Pop();
+        if ((c == ')') != (auf == '(')) { gut = false; break; }
+    }
+}
+Console.WriteLine(gut && st.Count == 0 ? "ok" : "kaputt");
+```
+< §a§
+< §b§
+< (
+< )(
+= a=([x])[] ; b=([)]
+= a=[a(b)c] ; b=[(])
+= a=()[()] ; b=(]
+@json
+> Was gibt das Programm aus?
+```
+string text = "{\"Name\":\"§a§\",\"Level\":§b§,\"Tasche\":[1,2,§c§]}";
+var h = System.Text.Json.JsonSerializer.Deserialize<Held>(text);
+Console.WriteLine(h.Name.Length + h.Level);
+Console.WriteLine(h.Tasche.Sum());
+
+class Held
+{
+    public string Name { get; set; }
+    public int Level { get; set; }
+    public List<int> Tasche { get; set; }
+}
+```
+= a=Mia ; b=7 ; c=3
+= a=Paul ; b=5 ; c=8
+= a=Leonie ; b=2 ; c=6
+@datei
+% Schreib die Zeilen aus `zeilen` in die Datei `§d§`, lies sie wieder ein und gib nur die Zeilen aus, die mit `§p§` anfangen.
+```
+string[] zeilen = { "info: Start", "warnung: Akku", "fehler: Netz", "info: Ende", "warnung: Platz", "fehler: Datei" };
+```
+```
+string[] zeilen = { "info: Start", "warnung: Akku", "fehler: Netz", "info: Ende", "warnung: Platz", "fehler: Datei" };
+File.WriteAllLines("§d§", zeilen);
+foreach (string z in File.ReadAllLines("§d§"))
+    if (z.StartsWith("§p§")) Console.WriteLine(z);
+```
+m File\.|StreamWriter | Die Zeilen sollen wirklich in einer Datei landen.
+= d=log.txt ; p=warnung
+= d=protokoll.txt ; p=fehler
+= d=ablauf.txt ; p=info
+@muster
+> Was gibt das Programm aus?
+```
+var quelle = new Quelle();
+quelle.Melde += x => Console.WriteLine("A" + x);
+Action<int> b = x => Console.WriteLine("B" + x * 2);
+quelle.Melde += b;
+quelle.Los(§a§);
+quelle.Melde -= b;
+quelle.Los(§b§);
+
+class Quelle
+{
+    public event Action<int> Melde;
+    public void Los(int x) => Melde?.Invoke(x);
+}
+```
+= a=1 ; b=5
+= a=3 ; b=8
+= a=4 ; b=7
+@tests
+% `Mittel` hat einen Fehler. Finde ihn mit den Prüfungen unten und reparier nur die Methode. Am Ende sollen drei Zeilen `ok` stehen.
+```
+Pruefe(Mittel(new[] { §a§ }), §m§);
+Pruefe(Mittel(new[] { 1, 2 }), 1.5);
+Pruefe(Mittel(new int[0]), 0);
+
+double Mittel(int[] z)
+{
+    int summe = 0;
+    foreach (int x in z) summe += x;
+    return summe / z.Length;
+}
+void Pruefe(double ist, double soll) => Console.WriteLine(ist == soll ? "ok" : "falsch");
+```
+```
+Pruefe(Mittel(new[] { §a§ }), §m§);
+Pruefe(Mittel(new[] { 1, 2 }), 1.5);
+Pruefe(Mittel(new int[0]), 0);
+
+double Mittel(int[] z)
+{
+    if (z.Length == 0) return 0;
+    int summe = 0;
+    foreach (int x in z) summe += x;
+    return (double)summe / z.Length;
+}
+void Pruefe(double ist, double soll) => Console.WriteLine(ist == soll ? "ok" : "falsch");
+```
+m Pruefe\(Mittel\(new int\[0\]\), 0\) | Die Prüfungen sollen so bleiben, wie sie sind.
+= a=3, 4 ; m=3.5
+= a=1, 4 ; m=2.5
+= a=5, 8 ; m=6.5
+@kollision
+> Was gibt das Programm aus?
+```
+Console.WriteLine(Trifft(0, 0, 10, 10, §a§, §b§, 5, 5));
+Console.WriteLine(Trifft(0, 0, 10, 10, §c§, §b§, 5, 5));
+
+bool Trifft(int x1, int y1, int b1, int h1, int x2, int y2, int b2, int h2)
+    => x1 < x2 + b2 && x2 < x1 + b1 && y1 < y2 + h2 && y2 < y1 + h1;
+```
+= a=9 ; b=9 ; c=10
+= a=-5 ; b=3 ; c=-4
+= a=12 ; b=2 ; c=-6
+@vektor
+% Ein Gegner steht bei (§a§, §b§), das Ziel bei (§c§, §d§). Er geht pro Schritt genau 1 weit direkt auf das Ziel zu. Gib seine Position nach einem Schritt aus, jede Zahl mit zwei Nachkommastellen in einer eigenen Zeile.
+```
+double x = §a§, y = §b§;
+double zx = §c§, zy = §d§;
+```
+```
+double x = §a§, y = §b§;
+double zx = §c§, zy = §d§;
+double dx = zx - x, dy = zy - y;
+double l = Math.Sqrt(dx * dx + dy * dy);
+Console.WriteLine((x + dx / l).ToString("0.00"));
+Console.WriteLine((y + dy / l).ToString("0.00"));
+```
+m Math\.(Sqrt|Hypot)|Vector2 | Für die Richtung brauchst du die Länge der Strecke.
+= a=0 ; b=0 ; c=3 ; d=4
+= a=1 ; b=1 ; c=7 ; d=9
+= a=2 ; b=0 ; c=2 ; d=5
+@zahlen
+> Was gibt das Programm aus?
+```
+byte b = §a§;
+b += §b§;
+Console.WriteLine(b);
+Console.WriteLine(0.1 + 0.2 == 0.3);
+Console.WriteLine(0.1m + 0.2m == 0.3m);
+```
+= a=250 ; b=10
+= a=255 ; b=3
+= a=240 ; b=30
+@compiler
+% Schreib einen kleinen Rechner für eine Zeile wie `§e§`. Es gibt nur ganze Zahlen, `+` und `-`, alles mit Leerzeichen getrennt. Gib das Ergebnis aus.
+```
+string[] w = Console.ReadLine().Split(' ');
+```
+```
+string[] w = Console.ReadLine().Split(' ');
+int e = int.Parse(w[0]);
+for (int i = 1; i < w.Length; i += 2)
+    e = w[i] == "+" ? e + int.Parse(w[i + 1]) : e - int.Parse(w[i + 1]);
+Console.WriteLine(e);
+```
+< §e§
+< 7
+< 1 - 5 - 6
+= e=12 + 5 - 3
+= e=20 - 8 + 4
+= e=9 + 9 - 13
+@record
+> Was gibt das Programm aus?
+```
+var a = new Punkt(§a§, §b§);
+var b = a with { Y = §c§ };
+Console.WriteLine(a == b);
+Console.WriteLine(a == new Punkt(§a§, §b§));
+Console.WriteLine(b.X + b.Y);
+
+record Punkt(int X, int Y);
+```
+= a=1 ; b=2 ; c=9
+= a=4 ; b=3 ; c=3
+= a=5 ; b=6 ; c=1
+@iterator
+% Schreib den Iterator `Zahlen(int bis)` mit `yield return`: alle Zahlen von 1 bis `bis`, die durch §t§ teilbar sind.
+```
+foreach (int z in Zahlen(§b§)) Console.WriteLine(z);
+```
+```
+foreach (int z in Zahlen(§b§)) Console.WriteLine(z);
+
+IEnumerable<int> Zahlen(int bis)
+{
+    for (int i = 1; i <= bis; i++)
+        if (i % §t§ == 0) yield return i;
+}
+```
+m yield\s+return | Der Iterator soll yield return benutzen.
+= t=3 ; b=11
+= t=4 ; b=18
+= t=5 ; b=22
+@leben
+> Was gibt das Programm aus?
+```
+var c = new Behaelter();
+var a = c.Einmal();
+var b = c.Einmal();
+var x = c.Jedesmal();
+var y = c.Jedesmal();
+a.Wert = §a§;
+x.Wert = §b§;
+Console.WriteLine(b.Wert);
+Console.WriteLine(y.Wert);
+
+class Dienst { public int Wert; }
+class Behaelter
+{
+    Dienst nur;
+    public Dienst Einmal() => nur ??= new Dienst();
+    public Dienst Jedesmal() => new Dienst();
+}
+```
+= a=5 ; b=9
+= a=8 ; b=3
+= a=7 ; b=4
+@di
+% `Melder` baut sich seinen Kanal selbst. Bau ihn um: Er soll einen `IKanal` im Konstruktor bekommen, damit unten beide Aufrufe laufen.
+```
+new Melder(new Mail()).Sage("§t§");
+new Melder(new Funk()).Sage("§t§");
+
+interface IKanal { void Sende(string t); }
+class Mail : IKanal { public void Sende(string t) => Console.WriteLine("§a§ " + t); }
+class Funk : IKanal { public void Sende(string t) => Console.WriteLine("§b§ " + t); }
+class Melder
+{
+    Mail kanal = new Mail();
+    public void Sage(string t) => kanal.Sende(t);
+}
+```
+```
+new Melder(new Mail()).Sage("§t§");
+new Melder(new Funk()).Sage("§t§");
+
+interface IKanal { void Sende(string t); }
+class Mail : IKanal { public void Sende(string t) => Console.WriteLine("§a§ " + t); }
+class Funk : IKanal { public void Sende(string t) => Console.WriteLine("§b§ " + t); }
+class Melder
+{
+    readonly IKanal kanal;
+    public Melder(IKanal k) => kanal = k;
+    public void Sage(string t) => kanal.Sende(t);
+}
+```
+m IKanal\s+\w+\s*[;)={] | Der Melder soll nur die Schnittstelle kennen.
+= t=Hallo ; a=Mail: ; b=Funk:
+= t=Alarm ; a=Post: ; b=Radio:
+= t=Pause ; a=Brief: ; b=Welle:
+@zeitschritt
+> Wie viele feste Schritte laufen insgesamt, und was bleibt im Topf?
+```
+int topf = 0, schritte = 0;
+int[] bilder = { §a§ };
+foreach (int ms in bilder)
+{
+    topf += ms;
+    while (topf >= 20) { topf -= 20; schritte++; }
+}
+Console.WriteLine(schritte);
+Console.WriteLine(topf);
+```
+= a=16, 33, 16
+= a=30, 17, 25
+= a=50, 10, 15
+@kacheln
+% Eine Kachel ist §k§ Pixel groß. Lies x und y (ganze Zahlen, je eine Zeile) und gib `Spalte Zeile` der Kachel aus. Auch negative Pixel müssen stimmen: x = -1 liegt in Spalte -1.
+```
+int x = int.Parse(Console.ReadLine());
+int y = int.Parse(Console.ReadLine());
+```
+```
+int x = int.Parse(Console.ReadLine());
+int y = int.Parse(Console.ReadLine());
+Console.WriteLine($"{(int)Math.Floor(x / §k§.0)} {(int)Math.Floor(y / §k§.0)}");
+```
+< 100 ; 35
+< -1 ; 0
+< §k§ ; -§k§
+= k=16
+= k=32
+= k=24
+@boxing
+> Was gibt das Programm aus?
+```
+int z = §a§;
+object kiste = z;
+z += §b§;
+int raus = (int)kiste;
+raus++;
+Console.WriteLine(z);
+Console.WriteLine(kiste);
+Console.WriteLine(raus);
+```
+= a=5 ; b=3
+= a=8 ; b=2
+= a=11 ; b=4
+@pool
+% Schreib einen `Vorrat` für `Schuss`: `Nimm()` gibt einen zurückgelegten Schuss heraus oder baut einen neuen, `Zurueck` legt ihn wieder hinein. Gib nicht mehr neue Schüsse aus als nötig.
+```
+var v = new Vorrat();
+for (int i = 0; i < §n§; i++)
+{
+    var a = v.Nimm();
+    var b = v.Nimm();
+    v.Zurueck(a);
+    v.Zurueck(b);
+}
+Console.WriteLine(Schuss.Gebaut);
+
+class Schuss { public static int Gebaut; public Schuss() => Gebaut += §f§; }
+```
+```
+var v = new Vorrat();
+for (int i = 0; i < §n§; i++)
+{
+    var a = v.Nimm();
+    var b = v.Nimm();
+    v.Zurueck(a);
+    v.Zurueck(b);
+}
+Console.WriteLine(Schuss.Gebaut);
+
+class Schuss { public static int Gebaut; public Schuss() => Gebaut += §f§; }
+class Vorrat
+{
+    readonly Stack<Schuss> frei = new();
+    public Schuss Nimm() => frei.Count > 0 ? frei.Pop() : new Schuss();
+    public void Zurueck(Schuss s) => frei.Push(s);
+}
+```
+= n=5 ; f=1
+= n=8 ; f=10
+= n=6 ; f=100
+@il
+> Die kleine Stapelmaschine arbeitet wie IL. Was gibt sie aus?
+```
+var st = new Stack<int>();
+foreach (string b in "§a§".Split(' '))
+{
+    if (b == "add") st.Push(st.Pop() + st.Pop());
+    else if (b == "mul") st.Push(st.Pop() * st.Pop());
+    else if (b == "dup") st.Push(st.Peek());
+    else st.Push(int.Parse(b));
+}
+Console.WriteLine(st.Pop());
+Console.WriteLine(st.Count);
+```
+= a=2 3 add dup mul
+= a=4 1 3 mul add dup
+= a=5 dup add 2 mul
+@lexer
+% Zerlege die Zeile in Wörter und gib je Zeile `Z` und die Zahl oder `O` und das Zeichen aus. Zahlen können mehrere Ziffern haben, Leerzeichen werden übersprungen. Beispiel `4+20`: `Z 4`, `O +`, `Z 20`.
+```
+string s = Console.ReadLine();
+```
+```
+string s = Console.ReadLine();
+int i = 0;
+while (i < s.Length)
+{
+    if (s[i] == ' ') { i++; continue; }
+    if (char.IsDigit(s[i]))
+    {
+        int von = i;
+        while (i < s.Length && char.IsDigit(s[i])) i++;
+        Console.WriteLine("Z " + s[von..i]);
+    }
+    else Console.WriteLine("O " + s[i++]);
+}
+```
+< §a§
+< 7
+< 10 *  (2
+= a=12+ 3*45
+= a=8 -100/4
+= a=(33+1) *90
+@hashtab
+> Die Tabelle hat 5 Fächer. Was gibt das Programm aus?
+```
+var faecher = new List<int>[5];
+for (int i = 0; i < 5; i++) faecher[i] = new List<int>();
+foreach (int z in new[] { §a§ }) faecher[z % 5].Add(z);
+Console.WriteLine(faecher[§b§].Count);
+Console.WriteLine(faecher.Max(f => f.Count));
+```
+= a=7, 12, 3, 20, 22 ; b=2
+= a=9, 14, 6, 4, 11 ; b=1
+= a=13, 8, 5, 10, 18 ; b=1
+@graph
+% Gib die kürzeste Zahl an Schritten von `§v§` nach `§n§` aus, mit einer Breitensuche.
+```
+var g = new Dictionary<string, string[]>
+{
+    ["A"] = new[] { "B", "C" }, ["B"] = new[] { "D" }, ["C"] = new[] { "D", "E" },
+    ["D"] = new[] { "F" }, ["E"] = new[] { "F", "G" }, ["F"] = new[] { "H" }, ["G"] = new string[0], ["H"] = new[] { "A" }
+};
+```
+```
+var g = new Dictionary<string, string[]>
+{
+    ["A"] = new[] { "B", "C" }, ["B"] = new[] { "D" }, ["C"] = new[] { "D", "E" },
+    ["D"] = new[] { "F" }, ["E"] = new[] { "F", "G" }, ["F"] = new[] { "H" }, ["G"] = new string[0], ["H"] = new[] { "A" }
+};
+var weit = new Dictionary<string, int> { ["§v§"] = 0 };
+var q = new Queue<string>(); q.Enqueue("§v§");
+while (q.Count > 0)
+{
+    string k = q.Dequeue();
+    foreach (string n in g[k]) if (!weit.ContainsKey(n)) { weit[n] = weit[k] + 1; q.Enqueue(n); }
+}
+Console.WriteLine(weit["§n§"]);
+```
+m Queue|Enqueue | Für die Breitensuche brauchst du eine Warteschlange.
+= v=A ; n=H
+= v=B ; n=G
+= v=D ; n=E
+@binaer
+> Was gibt das Programm aus?
+```
+int a = 0b§a§;
+Console.WriteLine(a);
+Console.WriteLine(a << 1);
+Console.WriteLine(a & 0b0011);
+Console.WriteLine(Convert.ToString(a | 0b0001, 2));
+```
+= a=1010
+= a=1100
+= a=0110
+@boole
+% Ein Halbaddierer hat zwei Eingänge und zwei Ausgänge. Schreib `Addiere(bool a, bool b)`, das `(summe, uebertrag)` zurückgibt, ohne `+` zu benutzen. Lies zweimal `0` oder `1` ein und gib `Summe Übertrag` als 0 und 1 aus, davor `§t§`.
+```
+bool a = Console.ReadLine() == "1";
+bool b = Console.ReadLine() == "1";
+```
+```
+bool a = Console.ReadLine() == "1";
+bool b = Console.ReadLine() == "1";
+var (s, u) = Addiere(a, b);
+Console.WriteLine($"§t§ {(s ? 1 : 0)} {(u ? 1 : 0)}");
+
+(bool summe, bool uebertrag) Addiere(bool a, bool b) => (a ^ b, a && b);
+```
+< 0 ; 0
+< 1 ; 0
+< 0 ; 1
+< 1 ; 1
+m Addiere\s*\( | Die Methode soll Addiere heißen.
+= t=Bits
+= t=Aus
+= t=Ergebnis
+@partikel
+> Was gibt das Programm aus?
+```
+var p = new List<(int x, int leben)> { (0, §a§), (5, §b§), (9, 1) };
+for (int t = 0; t < 2; t++)
+{
+    for (int i = p.Count - 1; i >= 0; i--)
+    {
+        p[i] = (p[i].x + 1, p[i].leben - 1);
+        if (p[i].leben <= 0) p.RemoveAt(i);
+    }
+}
+Console.WriteLine(p.Count);
+Console.WriteLine(p.Sum(q => q.x));
+```
+= a=3 ; b=2
+= a=2 ; b=4
+= a=5 ; b=3
+@ecs
+% Schreib `Bewegen`: Alle Wesen, die ein Tempo haben, bekommen `Pos += Tempo`. Wesen ohne Eintrag in `tempo` bleiben stehen.
+```
+var pos = new Dictionary<int, int> { [1] = §a§, [2] = 10, [3] = 20 };
+var tempo = new Dictionary<int, int> { [1] = §t§, [3] = -4 };
+Bewegen();
+Bewegen();
+foreach (var p in pos.OrderBy(p => p.Key)) Console.WriteLine(p.Value);
+```
+```
+var pos = new Dictionary<int, int> { [1] = §a§, [2] = 10, [3] = 20 };
+var tempo = new Dictionary<int, int> { [1] = §t§, [3] = -4 };
+Bewegen();
+Bewegen();
+foreach (var p in pos.OrderBy(p => p.Key)) Console.WriteLine(p.Value);
+
+void Bewegen()
+{
+    foreach (var t in tempo) pos[t.Key] += t.Value;
+}
+```
+= a=0 ; t=3
+= a=5 ; t=2
+= a=1 ; t=7
+@sicher
+> Was gibt das Programm aus?
+```
+int sicher = 0;
+object schloss = new();
+var ts = Enumerable.Range(0, §a§).Select(i => Task.Run(() =>
+{
+    for (int k = 0; k < §b§; k++) lock (schloss) sicher++;
+})).ToArray();
+await Task.WhenAll(ts);
+Console.WriteLine(sicher);
+Console.WriteLine(ts.All(t => t.IsCompleted));
+```
+= a=4 ; b=100
+= a=5 ; b=200
+= a=3 ; b=300
+@abbruch
+% Die Schleife soll nach §n§ Runden abbrechen, weil jemand `quelle.Cancel()` ruft. Bau die Prüfung auf das Token ein und gib am Ende `Abgebrochen` aus. Das Programm darf nicht abstürzen.
+```
+var quelle = new CancellationTokenSource();
+await Arbeite(quelle.Token);
+
+async Task Arbeite(CancellationToken token)
+{
+    for (int i = 1; i <= 100; i++)
+    {
+        Console.WriteLine(i);
+        if (i == §n§) quelle.Cancel();
+        await Task.Delay(1);
+    }
+}
+```
+```
+var quelle = new CancellationTokenSource();
+try { await Arbeite(quelle.Token); }
+catch (OperationCanceledException) { Console.WriteLine("Abgebrochen"); }
+
+async Task Arbeite(CancellationToken token)
+{
+    for (int i = 1; i <= 100; i++)
+    {
+        Console.WriteLine(i);
+        if (i == §n§) quelle.Cancel();
+        await Task.Delay(1, token);
+    }
+}
+```
+m token\.|,\s*token\s*\) | Das Token muss geprüft oder weitergegeben werden.
+= n=3
+= n=5
+= n=4
+@mock
+% Teste `Kasse` ohne echte Bank: Schreib `FakeBank`, die jeden Betrag in `Liste` merkt und immer `true` zurückgibt.
+```
+var bank = new FakeBank();
+var kasse = new Kasse(bank);
+kasse.Verkaufe(§a§);
+kasse.Verkaufe(§b§);
+Console.WriteLine(string.Join(",", bank.Liste));
+Console.WriteLine(kasse.Umsatz);
+
+interface IBank { bool Buche(int betrag); }
+class Kasse
+{
+    readonly IBank bank; public int Umsatz;
+    public Kasse(IBank b) => bank = b;
+    public void Verkaufe(int n) { if (bank.Buche(n)) Umsatz += n; }
+}
+```
+```
+var bank = new FakeBank();
+var kasse = new Kasse(bank);
+kasse.Verkaufe(§a§);
+kasse.Verkaufe(§b§);
+Console.WriteLine(string.Join(",", bank.Liste));
+Console.WriteLine(kasse.Umsatz);
+
+interface IBank { bool Buche(int betrag); }
+class Kasse
+{
+    readonly IBank bank; public int Umsatz;
+    public Kasse(IBank b) => bank = b;
+    public void Verkaufe(int n) { if (bank.Buche(n)) Umsatz += n; }
+}
+class FakeBank : IBank
+{
+    public List<int> Liste = new();
+    public bool Buche(int betrag) { Liste.Add(betrag); return true; }
+}
+```
+= a=10 ; b=25
+= a=7 ; b=40
+= a=12 ; b=30
+@bezug
+> Was gibt das Programm aus?
+```
+var spieler = new[] { (Id: 1, Name: "Mia"), (Id: 2, Name: "Tom"), (Id: 3, Name: "Ali") };
+var items = new[] { (Von: §a§, Gold: 10), (Von: 3, Gold: 4), (Von: §a§, Gold: 6) };
+var q = from s in spieler
+        join i in items on s.Id equals i.Von into g
+        select (s.Name, Summe: g.Sum(x => x.Gold));
+foreach (var z in q) Console.WriteLine($"{z.Name} {z.Summe}");
+```
+= a=1
+= a=2
+= a=3
+@tcp
+> Die Nachrichten kommen am Stück an, vor jeder steht ihre Länge. Was gibt das Programm aus?
+```
+string strom = "§a§";
+int i = 0;
+while (i < strom.Length)
+{
+    int n = strom[i] - '0';
+    Console.WriteLine(strom.Substring(i + 1, n));
+    i += n + 1;
+}
+```
+= a=5Hallo2du3Tom
+= a=3Hey4Mia!1x
+= a=2Ja6Servus3Neu
+@hash
+% Lies ein Passwort und danach einen Versuch ein. Vergleiche nur die SHA256-Prüfsummen (als Text) von `§s§` + Eingabe und gib `offen` oder `zu` aus.
+```
+string passwort = Console.ReadLine();
+string versuch = Console.ReadLine();
+```
+```
+string passwort = Console.ReadLine();
+string versuch = Console.ReadLine();
+string gemerkt = Summe(passwort);
+Console.WriteLine(Summe(versuch) == gemerkt ? "offen" : "zu");
+
+string Summe(string t) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("§s§" + t)));
+```
+< igel7 ; igel7
+< igel7 ; Igel7
+< x ; y
+m SHA256 | Bitte mit SHA256 vergleichen.
+= s=salz
+= s=pfeffer
+= s=zimt
+@binding
+> Was gibt das Programm aus?
+```
+var m = new Modell();
+string anzeige = "leer";
+int mal = 0;
+m.PropertyChanged += (_, e) => { anzeige = e + "=" + m.Name; mal++; };
+m.Name = "§a§";
+m.Name = "§a§";
+m.Name = "§b§";
+Console.WriteLine(anzeige);
+Console.WriteLine(mal);
+
+class Modell
+{
+    public event Action<object, string> PropertyChanged;
+    string name = "";
+    public string Name { get => name; set { if (name == value) return; name = value; PropertyChanged?.Invoke(this, "Name"); } }
+}
+```
+= a=Mia ; b=Tom
+= a=Eva ; b=Ali
+= a=Jan ; b=Kim
+@webapi
+% Schreib `Antwort(string methode, string pfad)`: `GET /§p§` gibt `200 Liste`, `POST /§p§` gibt `201 Neu`, jeder andere Pfad `404 Fehlt`, jede andere Methode auf `/§p§` `405 Nein`. Lies Methode und Pfad ein und gib die Antwort aus.
+```
+string methode = Console.ReadLine();
+string pfad = Console.ReadLine();
+```
+```
+string methode = Console.ReadLine();
+string pfad = Console.ReadLine();
+Console.WriteLine(Antwort(methode, pfad));
+
+string Antwort(string methode, string pfad) => (methode, pfad) switch
+{
+    ("GET", "/§p§") => "200 Liste",
+    ("POST", "/§p§") => "201 Neu",
+    (_, "/§p§") => "405 Nein",
+    _ => "404 Fehlt"
+};
+```
+< GET ; /§p§
+< POST ; /§p§
+< DELETE ; /§p§
+< GET ; /nix
+< DELETE ; /nix
+= p=spieler
+= p=karten
+= p=welten

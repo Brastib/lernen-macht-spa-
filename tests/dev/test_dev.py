@@ -17,7 +17,7 @@ import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from
 bilder = {}; knobel = []
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1366}, has_touch=True); pg = await c.new_page(); errs = []
+        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1366}, has_touch=True); pg = await c.new_page(); await pg.add_init_script(__import__('loeser').SICHER); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
         shot = lambda n: pg.screenshot(path=f'/tmp/dv-{n}.png')
         await pg.goto(URL); await pg.wait_for_timeout(2000); await pg.get_by_text('Überspringen').click()

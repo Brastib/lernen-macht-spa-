@@ -147,9 +147,9 @@ export const TITEL = { wahl: 'Wähle aus', ausgabe: 'Lies den Code', luecke: 'F�
 export const istCode = (q) => q.a === 'code' || q.a === 'detektiv';   // wird mit dem Compiler getestet, beliebig viele Versuche
 
 // Jede Aufgabe: { el, pruefen() → { ok, loesung? } | null (noch nichts gewählt), sperren(), zeigen() }. bereit(b) schaltet den Prüfen-Knopf.
-export function aufgabe(q, { hilfe = true, bereit = () => {}, weiter = () => {} } = {}) {
+export function aufgabe(q, { hilfe = true, bereit = () => {}, weiter = () => {}, pruefung = false } = {}) {
   const kopf = h('div.dvfrage', null, ...text(q.f));
-  const F = { wahl, ausgabe, luecke, ordnen, fehler, code, puzzle, werte, detektiv: code }[q.a](q, { hilfe, bereit, weiter });
+  const F = { wahl, ausgabe, luecke, ordnen, fehler, code, puzzle, werte, detektiv: code }[q.a](q, { hilfe, bereit, weiter, pruefung });
   return { ...F, el: h('div.dvaufgabe', null, kopf, F.el) };
 }
 function wahl(q, { bereit }) {
@@ -201,13 +201,13 @@ function fehler(q, { bereit }) {
   return { el: h('div', null, h('small.dvtipp', { text: 'Tipp auf die Zeile.' }), c), pruefen: () => ({ ok: sel === q.x, loesung: `Zeile ${q.x + 1}`, meldung: q.n?.[0] }),
     sperren: () => [...c.children].forEach((e, j) => { e.disabled = true; e.classList.remove('on'); if (j === q.x) e.classList.add('gut'); else if (j === sel) e.classList.add('schlecht'); }) };
 }
-function code(q, { bereit }) {
+function code(q, { bereit, pruefung }) {
   const ed = editor(q.s), erg = h('div.dvtests'), mehr = h('div'); let versuche = 0;
   const t0 = q.t[0], zeigEin = q.a === 'detektiv' ? h('div.dvauftrag', null, h('small', { text: 'So sollte es sein' }), q.soll.startsWith('Dieses') ? null : h('p', null, ...inline(q.soll)), t0.ein.length ? h('p', null, 'Eingabe zum Beispiel: ', h('code', { text: t0.ein.map((x) => x || '(leer)').join(' ⏎ ') })) : null, h('pre.dvout', { text: t0.aus || '(nichts)' })) : t0.ein.length ? h('div.dvbsp', null, h('div', null, h('h4', { text: 'Eingabe zum Beispiel' }), h('pre.dvout', { text: t0.ein.map((x) => x || '(leere Zeile)').join('\n') })), h('div', null, h('h4', { text: 'Erwartete Ausgabe' }), h('pre.dvout', { text: t0.aus || '(nichts)' }))) : null;
   bereit(true);
-  const tipp = h('button.btn.small.quiet', { on: { click: () => mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'Tipp' }), ...text(q.e))) } }, icon('bolt'), h('span', { text: 'Tipp' }));
+  const tipp = h('button.btn.small.quiet', { on: { click: () => { tippAuf = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'Tipp' }), ...text(q.e))); } } }, icon('bolt'), h('span', { text: 'Tipp' }));
   const loes = h('button.btn.small.quiet', { hidden: true, on: { click: () => { gezeigt = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'So kann man es lösen' }), zeilen(q.l), h('p', { text: 'Lies sie Zeile für Zeile. Schreib sie danach selbst, ohne zu kopieren. Es gibt auch andere richtige Wege.' }))); } } }, icon('eye'), h('span', { text: 'Lösung ansehen' }));
-  let gezeigt = false;
+  let gezeigt = false, tippAuf = false;
   async function pruefen() {
     erg.replaceChildren(h('p.csload', { text: 'Dein Programm wird getestet …' })); ed.out.hidden = true; ed.out.textContent = '';
     const src = ed.ta.value; versuche++;
@@ -229,9 +229,9 @@ function code(q, { bereit }) {
     // Erst muss es laufen, dann zählt, ob der verlangte Weg benutzt wurde
     if (!arten.length || arten[0] !== 'zeichen') for (const [rx, was] of q.r || []) if (!new RegExp(rx).test(src)) { if (ok) arten = q.w.slice(0, 1); ok = false; reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, ...inline(was)))); }
     erg.replaceChildren(...reihen);
-    return { ok, offen: !ok, gezeigt, versuche, arten, src };
+    return { ok, offen: !ok, gezeigt, tipp: tippAuf, versuche, arten, src };
   }
-  return { el: h('div', null, zeigEin, ed.el, erg, h('div.dvbleiste', null, tipp, loes), mehr), pruefen, sperren: () => { ed.ta.readOnly = true; } };
+  return { el: h('div', null, zeigEin, ed.el, erg, pruefung ? null : h('div.dvbleiste', null, tipp, loes), mehr), pruefen, stand: () => ({ versuche, tipp: tippAuf, gezeigt }), sperren: () => { ed.ta.readOnly = true; } };
 }
 // Code-Puzzle: Zeilen in die richtige Reihenfolge bringen, falsche Zeilen bleiben übrig. Andere richtige Reihenfolgen zählen auch, dafür läuft das Programm wirklich.
 function puzzle(q, { bereit }) {

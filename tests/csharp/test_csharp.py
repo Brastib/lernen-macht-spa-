@@ -47,7 +47,7 @@ async def main():
     async with async_playwright() as pw:
         br = await pw.chromium.launch()
         c = await br.new_context(viewport={'width': 1366, 'height': 1024}, has_touch=True)
-        pg = await c.new_page(); errs = []
+        pg = await c.new_page(); await pg.add_init_script("try { localStorage.setItem('checkin', JSON.stringify({ on: false })); } catch (e) { /* leere Seite */ }"); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
         await pg.goto(URL); await pg.wait_for_timeout(2500)
         await pg.get_by_text('Überspringen').click()

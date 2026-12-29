@@ -1,5 +1,6 @@
 # Vertiefungen, Themenkarte, Labor, Studio-Auftrag, Tests mit Programmieren: python3 tests/dev/test_academy.py · Bilder /tmp/ac-*.png
 import asyncio, functools, http.server, json, os, threading
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 class Still(http.server.SimpleHTTPRequestHandler):
@@ -16,7 +17,7 @@ SEED = '''async ([n, mehr]) => { const db = await import('./js/db.js'), S = awai
 STAND = "async () => (await (await import('./js/db.js')).getMeta('devschule')).stand"
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1366}, has_touch=True); pg = await c.new_page(); errs = []; pg.set_default_timeout(30000)
+        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1366}, has_touch=True); pg = await c.new_page(); await pg.add_init_script(__import__('loeser').SICHER); errs = []; pg.set_default_timeout(30000)
         pg.on('pageerror', lambda e: errs.append(str(e)[:300])); shot = lambda n: pg.screenshot(path=f'/tmp/ac-{n}.png'); haupt = pg.locator('.dvhaupt')
         await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(1500); await pg.get_by_text('Überspringen').click()
         async def auf(n, mehr=()):
@@ -76,7 +77,7 @@ async def main():
         # Eigene Lösung liegt in der Lektion
         await kap(22).locator('li.done button').first.click(); await pg.locator('.dvarchiv').first.click(); check('Eigene Lösung ist aufgehoben', await pg.locator('.dvarchiv .dvz').count() > 3); await shot('archiv'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         # Themenkarte
-        await pg.locator('.dvtk').click(); await pg.wait_for_timeout(300); check('Themenkarte zeigt 193 Themen', await pg.locator('.tkbereich button').count() == 193); await pg.locator('.tkbereich button.tk2').first.click(); await pg.locator('.dvbliste button').first.wait_for(); check('Thema führt zur Lektion', await pg.locator('.dvbliste button:enabled').count() >= 1); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.locator('.dvtk', has_text='Themenkarte').click(); await pg.wait_for_timeout(300); check('Themenkarte zeigt 193 Themen', await pg.locator('.tkbereich button').count() == 193); await pg.locator('.tkbereich button.tk2').first.click(); await pg.locator('.dvbliste button').first.wait_for(); check('Thema führt zur Lektion', await pg.locator('.dvbliste button:enabled').count() >= 1); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         if await pg.locator('.dlgscrim').count(): await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         # Kapitel-Test einer Vertiefung: zwei Programme, höchstens drei Versuche
         await auf(17, [l['id'] for l in K['kapitel'][28]['l']]); await kap(29).locator('summary').click(); await kap(29).locator('li.test button').click(); await pg.locator('.dvlauf').wait_for(); arten = await durch(); check('Test mit zwei Programmen', arten.count('code') == 2, arten); check('Test bestanden', 'Kapitel 29 geschafft' in await pg.locator('.dvende').inner_text(), await pg.locator('.dvende').inner_text()); await haupt.click(); await pg.wait_for_timeout(300)
@@ -102,7 +103,7 @@ async def main():
           await M.schrittAnsicht(z, 'string n = Console.ReadLine();\\nConsole.WriteLine("Hi " + n);', ['Basti']); out.schritte = z.innerText; await M.durchsehen(z, 'for (int i = 0; i < 9; i++) { string sql = "SELECT * FROM t WHERE n = \\'" + Console.ReadLine() + "\\'"; Console.WriteLine(sql); }'); out.review = z.innerText; z.remove(); return out; }''')
         check('Vergleich misst richtig', r['schnell'][0] and 'dasselbe' in r['schnell'][1] and 'so schnell' in r['schnell'][1], r['schnell']); check('Vergleich nennt Lösung und Zeile', 'Lösung B, Zeile 2' in r['fehler'], r['fehler']); check('Vergleich: Endlosschleife', 'hört nicht auf' in r['endlos'], r['endlos']); check('Vergleich: Absturz', 'Lösung A stürzt ab: IndexOutOfRange' in r['absturz'], r['absturz']); check('Schritte mit Eingabe', '3' in r['schritte'] and 'Zeile 1' in r['schritte'], r['schritte']); check('Reviewer findet zusammengeklebtes SQL', 'Wichtig' in r['review'], r['review'])
         await pg.set_viewport_size({'width': 390, 'height': 780}); await pg.wait_for_timeout(300); b = await pg.evaluate('document.documentElement.scrollWidth'); check('Handy: nichts ragt heraus', b <= 390, b)
-        await pg.evaluate("document.documentElement.dataset.theme = 'dark'"); await pg.locator('.dvtk').click(); await pg.wait_for_timeout(400); await shot('karte-dunkel'); check('Themenkarte passt aufs Handy', await pg.evaluate("document.querySelector('.dlgbody').scrollWidth <= document.querySelector('.dlgbody').clientWidth + 1")); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.documentElement.dataset.theme = 'dark'"); await pg.locator('.dvtk', has_text='Themenkarte').click(); await pg.wait_for_timeout(400); await shot('karte-dunkel'); check('Themenkarte passt aufs Handy', await pg.evaluate("document.querySelector('.dlgbody').scrollWidth <= document.querySelector('.dlgbody').clientWidth + 1")); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         await pg.locator('.dvknobel', has_text='Labor').click(); await pg.locator('.lbreiter button', has_text='Wörter').click(); await pg.get_by_role('button', name='Zerlegen', exact=True).click(); await pg.locator('.lbwoerter').wait_for(timeout=60000); await shot('labor-dunkel'); check('Labor passt aufs Handy', await pg.evaluate("document.querySelector('.lblabor .dvrbody').scrollWidth <= 390"))
         check('Keine Fehler auf der Seite', not errs, errs); await br.close()
     print(f'{ok} ok, {fail} Fehler'); raise SystemExit(1 if fail else 0)

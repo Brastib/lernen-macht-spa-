@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v758';
+const VERSION = 'v759';
 const CACHE = 'lernapp-' + VERSION;
 const CSHARP = 'lernapp-csharp-2';   // hochzählen, wenn vendor/csharp neu gebaut wird
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
@@ -47,7 +47,7 @@ const FILES = [
   './js/mathfn.js',
   './js/ocr.js',
   './js/code.js',
-  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/fehler.js', './js/dev/buch.js', './js/dev/spicker.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/dev.css', './js/dev/varianten.js', './js/dev/boss.js', './js/dev/pixel.js', './js/dev/roboter.js', './js/dev/roboterlevel.js', './js/dev/studio.js', './js/dev/studiolauf.js', './js/dev/bausteine.js', './js/dev/spielvorlagen.js', './js/dev/auftraege.js', './js/dev/labor.js', './js/dev/studio.css', './js/dev/cs/engine.cs', './js/dev/cs/roboter.cs',
+  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/fehler.js', './js/dev/buch.js', './js/dev/spicker.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/wissen.js', './js/dev/diagnose.js', './js/dev/pruefung.json', './js/dev/dev.css', './js/dev/varianten.js', './js/dev/boss.js', './js/dev/pixel.js', './js/dev/roboter.js', './js/dev/roboterlevel.js', './js/dev/studio.js', './js/dev/studiolauf.js', './js/dev/bausteine.js', './js/dev/spielvorlagen.js', './js/dev/auftraege.js', './js/dev/labor.js', './js/dev/studio.css', './js/dev/cs/engine.cs', './js/dev/cs/roboter.cs',
   './js/reminders.js',
   './js/game.js',
   './js/play.js',

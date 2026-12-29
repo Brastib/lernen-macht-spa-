@@ -17,6 +17,14 @@ C#-Ausbildung von null bis zum Profi: 32 Kapitel, 245 Lektionen, 907 Aufgaben, d
 - **Labor** `js/dev/labor.js` + `tools/csharp/Labor.cs`: Schritte für eigenen Code, Code-Reviewer (feste Regeln), Wörter/Baum/Zwischencode, Vergleich zweier Lösungen (Zeit, Speicher).
 - **Studio-Aufträge** `js/dev/auftraege.js`: 20 Aufträge, je einer pro Lektion mit Kasten „Im Studio“ (`u `). Die App prüft sie selbst, geschafft steht in `st.au`. Neue Lektion mit `u ` braucht einen Auftrag und eine Lösung in `tests/dev/auftrag_loesungen.mjs`.
 
+## Messen und Wissensprofil (seit v759, Phase 1 des Lerntrainers)
+- **Protokoll**: `meta` id `devprotokoll`, eine Zeile je Antwort (`eintrag` in `js/dev/wissen.js`): Minute, Lektion, Art, Ergebnis, Versuche, Hilfe, Sekunden, Sicherheit, Ort, Fehlerart, Aufgabe. Ab 4000 Zeilen werden die ältesten 1000 je Lektion zusammengezählt (`P.alt`). Alter Fortschritt aus `st.q` wird einmal übernommen (`ausAltem`).
+- **Profil** wird immer aus dem Protokoll gerechnet, nie extra gespeichert. Prozente sind gemessen, „sicher/teilweise/unsicher“ ist geschätzt (`schaetze`: letzte Ergebnisse, ab 80 % sicher, ab 50 % teilweise, unter 3 Antworten keine Aussage). Erkannt, selbst erinnert und programmiert zählen getrennt. Transfer wird noch nicht geprüft und steht auch so da.
+- **„Wie sicher bist du dir?“**: etwa jede dritte Aufgabe, vor dem Ergebnis, abschaltbar (`st.sicherAus`). Ändert nichts an Stufen und Punkten.
+- **Start- und Standortprüfung**: 12 Aufgaben, die Hälfte Programme, alle 28 Tage. Aufgaben nur in `tools/dev/inhalt/pruefung.txt` → `python3 tools/dev/pruefung.py` → `js/dev/pruefung.json`. Sie kommen nie zum Üben, zeigen keine Lösung und ändern weder Stufen noch Stolpersteine. Jede hat 3 Fassungen.
+- Format `pruefung.txt`: `@lektion`, dann `> ` (Ausgabe eintippen) oder `% ` (Programmieren), Platzhalter `§name§`, `m ` Pflicht, `< ` Eingaben, danach drei Zeilen `= a=… ; b=…`.
+- **Seite „Mein Wissen“** `js/dev/diagnose.js`, erreichbar über die Startseite.
+
 ## Regeln
 - Falsch beantwortete Aufgaben kommen am Ende der Runde nochmal. Jede Lektion mischt bis zu 3 ältere Fragen ein.
 - Wiederholung je Thema: Stufe 0–6 mit 1, 2, 5, 12, 25, 50, 90 Tagen Abstand. Fehler: morgen wieder.
@@ -60,7 +68,8 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 ## Tests
 `python3 tests/dev/test_academy.py` (Vertiefungen, Themenkarte, Labor, Tests mit Programmieren) · `test_auftraege.py` (Lösung zu jedem Studio-Auftrag) · `test_inhalt_app.py` (jedes Beispiel und jede Lösung in der App, ca. 10 Min.). Einzeln laufen lassen, gleichzeitig werden sie zu langsam.
 `python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
+`node tests/dev/test_wissen.mjs` (Protokoll, Profil, Prüfungswahl) · `python3 tests/dev/test_diagnose.py` (Mein Wissen, Startprüfung, Sicherheits-Frage)
 `node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)
 
 ## Offen
-iPad/Safari ungetestet. Ideen aus dem Ausbauplan, noch nicht gebaut: „sicher oder geraten“ zu jeder Antwort, Code-Golf, automatische Tests bei GitHub.
+iPad/Safari ungetestet. Ideen aus dem Ausbauplan, noch nicht gebaut: Code-Golf, automatische Tests bei GitHub.

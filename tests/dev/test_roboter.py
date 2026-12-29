@@ -13,7 +13,7 @@ def check(n, c, info=''):
     else: fail += 1; print('  FEHLT', n, '→', repr(info)[-1200:])
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True); pg = await c.new_page(); errs = []; pg.set_default_timeout(20000)
+        br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True); pg = await c.new_page(); await pg.add_init_script("try { localStorage.setItem('checkin', JSON.stringify({ on: false })); } catch (e) { /* leere Seite */ }"); errs = []; pg.set_default_timeout(20000)
         pg.on('pageerror', lambda e: errs.append(str(e)[:300])); shot = lambda n: pg.screenshot(path=f'/tmp/rb-{n}.png')
         await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(1500); await pg.get_by_text('Überspringen').click()
         r = await pg.evaluate('''async () => { const R = await import('./js/dev/roboter.js'), L = await import('./js/dev/roboterlevel.js'), schl = [], leicht = [], regel = []; let n = 0;
