@@ -50,7 +50,7 @@
 .dvstart .calm { margin: 22px 0; max-width: 60ch; }
 
 /* Runde (ganzer Bildschirm) */
-body.dvoffen { overflow: hidden; }
+body.dvoffen { overflow: hidden; } body.dvoffen .bbfab { display: none; }
 .dvlauf { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
 .dvrkopf { display: flex; align-items: center; gap: 14px; padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px)); }
 .dvbalken { flex: 1; height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; } .dvbalken i { display: block; height: 100%; width: 0; border-radius: 6px; background: #ffc42e; transition: width .3s ease; }
