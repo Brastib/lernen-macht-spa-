@@ -24,6 +24,15 @@ C#-Ausbildung von null bis fortgeschritten: 19 Kapitel, 104 Lektionen, 468 Aufga
 ## Buch
 „Schrödinger programmiert C#“, 4. Auflage (Regler oben rechts → „Ich habe das Buch“, `st.buch`). Buch-Aufgaben (`js/dev/buch.js`, Test `tests/dev/test_buch.mjs`): lesen, dann Fragen zum Abschnitt. Die Stufe (`st.b.stufe`, 0–6) bestimmt 2 bis 12 Seiten und 3 bis 10 Fragen: ab 80 % richtig eine Stufe länger, unter 60 % kürzer, unter 40 % dieselbe Stelle einmal nochmal. Obergrenze nach eingestellter Zeit. Sie wechseln sich mit den Lektionen ab und sind ein Wochenziel. Knopf „15 Min. keine Buch-Aufgaben“: solange kommen keine von selbst, danach automatisch wieder. In `themen.py` stehen nur Kapitel- und Seitenzahlen und eigene Kurznamen, keine Texte aus dem Buch.
 
+## Üben mit Spaß (Startseite)
+- **Knobel-Aufgaben** `js/dev/varianten.js`: macht aus vorhandenen Aufgaben drei neue Arten. `puzzle` (Zeilen ordnen, falsche bleiben übrig; andere richtige Reihenfolgen zählen, weil das Programm wirklich läuft), `werte` („Sei der Computer“, aus der Schritt-Ansicht `q.p` oder frisch erzeugt), `detektiv` (ein eingebauter Fehler, `q.b`).
+- `q.b` entsteht beim Bauen: `tools/dev/mutanten.py` baut Fehler in richtige Programme ein, der Compiler prüft, ob wirklich etwas schiefgeht.
+- Sie kommen in jeder Lektion (eine), in der Wiederholung (bis zu 2), beim gezielten Üben (`gezielt()` in fehler.js, etwa 40 %) und einzeln über die Startseite. `st.va` merkt sich, was wann dran war.
+- **Bosse** `js/dev/boss.js`: ein Boss je Kapitel, offen, sobald alle Lektionen gemacht sind (vor oder nach dem Test). 12 Kraft, 3 Herzen; Schaden 1 bis 3 je nach Aufgabe. Freiwillig, `st.boss = { Kapitel: Tag }`.
+- **Extra-Lektionen**: Ab 3,5 Punkten bei einer Schwäche kommt eine eigene Lektion auf den Weg (`st.extra`, höchstens 2 offen, frühestens 3 Tage nach der letzten). Ab 60 % richtig gilt sie als geschafft.
+- **Roboter-Mine** `js/dev/roboter.js`, Level in `roboterlevel.js`, Roboter in C# `cs/roboter.cs`. 8 Techniken, 31 Level, Trainings-Stollen aus der größten Schwäche (`TRAINING`), Freie Mine. Fehler dort zählen mit (`st.w`). Stand in `st.m`.
+- **Spiele-Studio**: siehe `docs/spiele-studio.md`. Schreibfehler und Abstürze in eigenen Skripten zählen ebenfalls mit.
+
 ## Sandbox und Spicker (`js/dev/spicker.js`)
 Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spicker“ steht in jedem C#-Projekt des freien Editors, nie in Aufgaben oder Tests. Er zeigt nur gelernte Lektionen, oben „Passt gerade“ (letzter Fehler, aktuelle Zeile). Muster in `tools/dev/inhalt/spick.txt`: `@lektion`, dann Code (wird geprüft) oder `@lektion !` für reinen Text. „Einfügen“ setzt using nach oben und Klassen ans Ende.
 
@@ -38,7 +47,8 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 - `! ` Erklärung oder Tipp (immer nötig)
 
 ## Tests
+`python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
 `node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)
 
 ## Offen
-iPad/Safari ungetestet. Ideen: Zeichenfläche für eigene Spiele, eigene Projekte in den Weg einbauen, weitere Kapitel (Web, Unity vertieft).
+iPad/Safari ungetestet. Ideen: eigene Projekte in den Weg einbauen, weitere Kapitel (Web, Unity vertieft).

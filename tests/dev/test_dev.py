@@ -13,7 +13,8 @@ def check(n, c, info=''):
     global ok, fail
     if c: ok += 1; print('  ok   ', n)
     else: fail += 1; print('  FEHLT', n, '→', repr(info)[-700:])
-bilder = {}
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from loeser import KNOBEL
+bilder = {}; knobel = []
 async def main():
     async with async_playwright() as pw:
         br = await pw.chromium.launch(); c = await br.new_context(viewport={'width': 1024, 'height': 1366}, has_touch=True); pg = await c.new_page(); errs = []
@@ -28,6 +29,7 @@ async def main():
             f = (await pg.locator('.dvfrage').inner_text()).strip(); cs = (await pg.locator('.dvaufgabe').inner_text())
             return f, cs
         async def loese(falsch=False):
+            if not falsch and (neu := await pg.evaluate(KNOBEL)): knobel.append(neu); await pg.locator('.dvurteil').wait_for(timeout=60000); return neu, {'id': neu}, 'gut' in (await pg.locator('.dvfuss').get_attribute('class'))
             art = await pg.locator('.dvart span').first.inner_text(); f = (await pg.locator('.dvfrage').inner_text()).strip()
             alle = await pg.evaluate("async () => (await import('./js/dev/aufgaben.js')).TITEL"); a = [k for k, v in alle.items() if v == art][0]
             glatt = lambda s: ''.join(ch for ch in s if ch.isalnum())
@@ -64,7 +66,7 @@ async def main():
             elif not gut and a == 'code': pass
             elif not gut: check('Richtige Antwort zählt: ' + q['id'], False)
             await haupt.click(); await pg.wait_for_timeout(120)
-        check('Lektion 1 durchgespielt, Falsches kam nochmal', n == 7, n); await shot('ende')
+        check('Lektion 1 durchgespielt, Falsches kam nochmal', n == 7 + len(knobel) and len(knobel) == 1, [n, knobel]); await shot('ende')
         await pg.locator('.dvhaupt').click(); await pg.wait_for_timeout(500); await shot('home')
         lab = await pg.locator('.dvzielz .dvpunkte').first.get_attribute('aria-label'); check('1 neuer Schritt', lab.startswith('1 von'), lab)
         # Gespeichert?
@@ -107,7 +109,7 @@ async def main():
                     if not gut: check('richtig gewertet ' + q['id'], False)
                 await haupt.click(); await pg.wait_for_timeout(80)
             return m
-        await pg.locator('.dvzielz', has_text='iederholen').first.click(); await pg.wait_for_timeout(200); m = await durch(); check('Wiederholung durchgespielt', m == 12, m); await pg.locator('.dvhaupt').click()
+        await pg.locator('.dvzielz', has_text='iederholen').first.click(); await pg.wait_for_timeout(200); m = await durch(); check('Wiederholung durchgespielt', 12 <= m <= 14, m); await pg.locator('.dvhaupt').click()
         await pg.locator('.dvcommits li.test.jetzt button').click(); await durch(); t = await pg.locator('.dvende').inner_text(); check('Kapitel-Test bestanden', 'Kapitel 3 geschafft' in t, t); await pg.locator('.dvhaupt').click()
         await pg.evaluate("window.__x = 1"); w = pg.locator('.dvzielz', has_text='Werkstatt')
         if await w.count(): await w.click(); a, q, g2 = await loese(falsch=True); check('Falsches Programm: Fehler wird erklärt', a == 'code'); a, q, gut = await loese(); check('Werkstatt: Lösung läuft', gut); await haupt.click(); await pg.locator('.dvhaupt').click()

@@ -1,6 +1,6 @@
 // Test der Fehler-Auswertung: node tests/dev/test_fehler.mjs
 import fs from 'fs';
-const lade = (p) => import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(new URL(p, import.meta.url), 'utf8')).toString('base64'));
+import { modul as lade } from './modul.mjs';
 const F = await lade('../../js/dev/fehler.js'), kurs = JSON.parse(fs.readFileSync(new URL('../../js/dev/kurs.json', import.meta.url), 'utf8'));
 let ok = 0, fail = 0; const check = (n, c, i = '') => { c ? ok++ : fail++; console.log(c ? '  ok   ' : '  FEHLT', n, c ? '' : JSON.stringify(i)); };
 const alle = kurs.kapitel.flatMap((k) => k.l), T = '2026-12-29', W = ['klasse'];

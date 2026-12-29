@@ -2,6 +2,7 @@
 //   1. diagnose… erkennt, WAS schiefging (Compiler-Meldung, Absturz, falsche Ausgabe) → Schwächen aus ARTEN
 //   2. st.w[art] = [Punkte, Tag] sammelt das; Punkte verblassen (halb nach 10 Tagen), richtige Antworten bauen sie ab
 //   3. gezielt() sucht die passende nächste Aufgabe: aus gelernten Lektionen oder frisch erzeugt (NEU)
+import { variante, neueWerte, wuerfel, TYPEN } from './varianten.js';
 export const ARTEN = {   // [Name, Lektion mit der Erklärung]
   zeichen: ['Semikolon, Klammern und Anführungszeichen', 'fehler'], namen: ['Namen genau schreiben', 'kommentar'], ausgabe: ['Die Ausgabe genau lesen', 'schreiben'], variable: ['Variablen verfolgen', 'var1'],
   typen: ['Typen und Umwandeln', 'parse'], rechnen: ['Rechnen, Teilen und Rest', 'teilen'], bedingung: ['Bedingungen', 'elseif'], schleife: ['Schleifen und ihre Grenzen', 'for'], index: ['Listen und der richtige Index', 'array'],
@@ -61,6 +62,12 @@ export function gezielt(st, kurs, art, erlaubt, ohne, zufall = Math.random) {
   const kand = kurs.kapitel.flatMap((k) => k.l).filter((l) => erlaubt.has(l.id)).flatMap((l) => l.q.filter((q) => q.a !== 'code' && q.w.includes(art) && !ohne.has(q.id)).map((q) => {
     const v = st.q[q.id]; return { q, id: l.id, haupt: q.w[0] === art, neu: !v, w: (q.w[0] === art ? 0 : 4) + (v ? (v[3] ? 3 : 1) : 0) + zufall() };
   })).sort((a, b) => a.w - b.w);
+  // Abwechslung: jede dritte Übung ist ein Puzzle, ein „Sei der Computer“ oder ein Detektiv-Fall genau zu dieser Schwäche
+  if (zufall() < 0.4) {
+    const l = kurs.kapitel.flatMap((k) => k.l).filter((x) => erlaubt.has(x.id)).flatMap((x) => x.q.filter((q) => q.a === 'code' || q.a === 'ausgabe').map((q) => [q, x.id])).sort((a, b) => (st.va?.['var.' + a[0].id] || '').localeCompare(st.va?.['var.' + b[0].id] || '') || zufall() - 0.5);
+    const typ = TYPEN[Math.floor(zufall() * TYPEN.length)], w = typ === 'werte' && zufall() < 0.5 && erlaubt.has({ schleife: 'while', variable: 'var1', bedingung: 'elseif' }[art]) ? neueWerte(art, wuerfel(zufall)) : null; if (w) return { q: { ...w, id: 'var.werte.neu.' + art, erzeugt: true }, id: ARTEN[art][1], neu: true };
+    for (const [q, lek] of l) { const v = variante(q, { art, typ, zufall, lek }); if (v && !ohne.has(v.id)) return { q: v, id: lek, neu: true }; }
+  }
   const frisch = kand.find((k) => k.haupt && k.neu);
   if (frisch && zufall() < 0.6) return frisch;
   const g = erzeuge(art, erlaubt, zufall);

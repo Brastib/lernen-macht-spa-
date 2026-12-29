@@ -74,13 +74,14 @@ function empfang(d) {
   if (!jetzt) { if (d.kaputt) weg(); return; }
   const { ui } = jetzt;
   if (d.lade !== undefined) ui.laden(d.lade, d.von);
+  else if (d.farbe === 99) { ui.raus(); ui.roh?.(d.text); }   // Daten statt Text: Roboter und Spiele-Studio
   else if (d.text !== undefined && !d.kaputt) ui.aus(d.text, 'cs' + d.farbe);
   else if (d.leeren) ui.leeren();
   else if (d.lesen) {
     const id = d.lesen;
     jetzt.ids.add(id);
     ui.frage().then((t) => { if (!jetzt || !jetzt.ids.has(id)) return; antworten.set(id, t); const f = wartende.get(id); if (f) { wartende.delete(id); f(t); } });
-  } else if (d.fertig) { zeigen(d.fertig, ui); ende(); }
+  } else if (d.fertig) { if (ui.fertig) ui.fertig(d.fertig); else zeigen(d.fertig, ui); ende(); }
   else if (d.kaputt) {
     weg();
     if (d.kaputt === 'laden') ui.aus('C# konnte nicht geladen werden. Beim ersten Mal brauchst du Internet.\n' + (d.text ? '(' + d.text + ')\n' : ''), 'err');
@@ -110,12 +111,15 @@ function zeigen(r, ui) {
 
 // ui: { aus(text, klasse), laden(n, von), leeren(), frage() → Promise<string>, stelle(zeile, spalte, klasse) }
 // eingaben: Liste fertiger Eingaben; ohne sie wird auf der Seite gefragt
-export function runCsharp(code, ui, eingaben = null) {
+// live: Startzustand für Spiele; danach schickt liveCsharp() Tasten und Zeiger. ui.roh(text) bekommt die Bilder, ui.fertig(r) das Ergebnis
+export const liveCsharp = (t) => { if (jetzt && bereit) w.postMessage({ live: t }); };
+export const tippZu = (id) => HINWEISE[id] || '';
+export function runCsharp(code, ui, eingaben = null, live = null) {
   if (jetzt) stopCsharp();
   return new Promise((los) => {
     jetzt = { ui: gesammelt(ui), los, ids: new Set() };
     if (!w) neuerWorker();
     if (!bereit) jetzt.ui.laden(0, 0);
-    w.postMessage({ code, eingaben });
+    w.postMessage({ code, eingaben, live });
   });
 }

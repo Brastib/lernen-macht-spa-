@@ -28,7 +28,14 @@ async def main():
         await pg.evaluate('''async () => { const db = await import('./js/db.js'), S = await import('./js/dev/stand.js'), k = await (await fetch('./js/dev/kurs.json')).json(), st = S.neuerStand(), h = S.tagVon(new Date()); st.ziel = { tage: 3, min: 20 }; for (let i = 0; i < 6; i++) S.ueberspringen(st, k, i, h); S.wocheNeu(st, k, h); await db.putItems('meta', { id: 'devschule', stand: st }); }''')
         async def heim(): await pg.locator('#nav .navb[data-k="faecher"]').click(); await pg.wait_for_timeout(300); await pg.get_by_text('Dev-Schule').first.click(); await pg.locator('.dvwoche').wait_for()
         haupt = pg.locator('.dvhaupt')
+        async def weiter():   # nach einer übersprungenen Detektiv-Aufgabe ist man schon weiter
+            if await pg.locator('.dvurteil').count() or not await pg.locator('.dvaufgabe').count(): await haupt.click()
         async def falsch():
+            if await pg.locator('.dvwfrage').count():
+                while await pg.locator('.dvwfrage .dvein').count(): await pg.locator('.dvwfrage .dvein').fill('999'); await pg.locator('.dvwfrage .btn').click()
+                await pg.locator('.dvurteil').wait_for(); return
+            if await pg.locator('.dvedit').count():
+                await haupt.click(); await pg.locator('.dvtest.schlecht').first.wait_for(timeout=60000); await pg.get_by_text('Später machen').click(); await pg.wait_for_timeout(100); return
             if await pg.locator('.dvopts').count():
                 for b in await pg.locator('.dvopt').all():
                     if (await b.inner_text()).strip() not in RICHTIG: await b.click(); break
@@ -49,13 +56,13 @@ async def main():
             await haupt.click()
         t = await pg.locator('.dvurteil').inner_text(); check('Zwei Fehler einer Art: nächste Aufgabe wird angekündigt', m in (2, 3) and 'übt genau das' in t, [m, t]); await shot('ansage'); await haupt.click()
         g = pg.locator('.dvgz'); check('Nächste Aufgabe ist gezielt', await g.count() == 1 and 'Schleifen' in await g.inner_text(), await pg.locator('.dvart').inner_text()); await shot('gezielt')
-        await falsch(); await haupt.click(); await pg.wait_for_timeout(100); t = await pg.locator('.dvinnen').inner_text(); check('Drei Fehler: kurze Erklärung davor', 'Kurz durchatmen' in t and 'Typischer Fehler' in t, t); await shot('erklaert'); await haupt.click(); check('Danach wieder gezielt', await g.count() == 1)
+        await falsch(); await weiter(); await pg.wait_for_timeout(100); t = await pg.locator('.dvinnen').inner_text(); check('Drei Fehler: kurze Erklärung davor', 'Kurz durchatmen' in t and 'Typischer Fehler' in t, t); await shot('erklaert'); await haupt.click(); check('Danach wieder gezielt', await g.count() == 1)
         n = 0
-        while await pg.locator('.dvende').count() == 0 and n < 30: n += 1; (await falsch()) if await pg.locator('.dvaufgabe').count() else None; await haupt.click(); await pg.wait_for_timeout(60)
+        while await pg.locator('.dvende').count() == 0 and n < 30: n += 1; (await falsch()) if await pg.locator('.dvaufgabe').count() else None; await weiter(); await pg.wait_for_timeout(60)
         check('Runde endet, auch wenn alles falsch ist', n < 30, n); t = await pg.locator('.dvende').inner_text(); check('Ende zeigt, woran es hakte', 'Daran hakte es' in t and 'Schleifen und ihre Grenzen' in t, t); await shot('ende'); await haupt.click()
         await pg.locator('.dvsteine').wait_for(); await shot('home'); await pg.locator('.dvsteine button').first.click(); await pg.wait_for_timeout(150); await haupt.click(); check('Stolperstein öffnet eigene Runde', await g.count() == 1); await pg.locator('.dvrkopf button').click(); await pg.wait_for_timeout(200); await pg.locator('.dlgscrim button', has_text='Aufhören').click(); await pg.wait_for_timeout(300)
         # Neue Lektion wärmt mit der Baustelle auf
-        await pg.locator('.dvcommits li.jetzt button').first.click(); await pg.wait_for_timeout(150); check('Neue Lektion beginnt mit der größten Baustelle', await g.count() == 1); await pg.locator('.dvrkopf button').click(); await pg.wait_for_timeout(300)
+        await pg.locator('.dvcommits li.jetzt:not(.extra, .dvboss) button').first.click(); await pg.wait_for_timeout(150); check('Neue Lektion beginnt mit der größten Baustelle', await g.count() == 1); await pg.locator('.dvrkopf button').click(); await pg.wait_for_timeout(300)
         # Programmieren: Fehler werden aus den Compiler-Meldungen erkannt
         await pg.locator('.dvzielz', has_text='Werkstatt').click(); await pg.locator('.dvedit').wait_for()
         vor = await pg.evaluate("async () => (await (await import('./js/db.js')).getMeta('devschule')).stand.w.zeichen || null")
@@ -80,7 +87,7 @@ async def main():
         while await pg.locator('.dvende').count() == 0 and n < 12: n += 1; await loese(); await haupt.click(); await pg.wait_for_timeout(60)
         t = await pg.locator('.dvende').inner_text(); check('Alles richtig: 4 Fragen, nächste wird länger', n == 4 and 'länger' in t, [n, t]); await shot('buchende'); await haupt.click(); t = await buch.inner_text(); check('Mehr Seiten und Fragen', 'Seite 68 bis 71' in t and '5 Fragen' in t, t)
         await buch.get_by_text('Buch-Aufgabe starten').click(); await haupt.click(); n = 0
-        while await pg.locator('.dvende').count() == 0 and n < 30: n += 1; (await falsch()) if await pg.locator('.dvaufgabe').count() else None; await haupt.click(); await pg.wait_for_timeout(60)
+        while await pg.locator('.dvende').count() == 0 and n < 30: n += 1; (await falsch()) if await pg.locator('.dvaufgabe').count() else None; await weiter(); await pg.wait_for_timeout(60)
         await haupt.click(); t = await buch.inner_text(); check('Alles falsch: gleiche Stelle, kürzer', 'Seite 68 bis 70' in t and '4 Fragen' in t, t)
         # Pause
         await buch.get_by_text('15 Min. keine Buch-Aufgaben').click(); await pg.wait_for_timeout(200); t = await pg.locator('.dv').inner_text(); check('Pause läuft', 'noch 15 Min. keine Buch-Aufgaben' in t and 'Buch-Aufgabe starten' not in t, t[:500]); await shot('pause')
