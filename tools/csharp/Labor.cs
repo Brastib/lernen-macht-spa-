@@ -163,6 +163,10 @@ public static partial class Umgebung
                 case AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.AddAssignmentExpression } z when mod.GetTypeInfo(z.Left).Type?.SpecialType == SpecialType.System_String && Schleife(z): Sag(n, "Tempo", $"Text mit += in einer Schleife kopiert jedes Mal alles. Nimm einen StringBuilder für {z.Left}.", 2); break;
                 case VariableDeclaratorSyntax { Parent.Parent: LocalDeclarationStatementSyntax } v when v.Identifier.Text.Length == 1 && !"xyzijnabrst".Contains(v.Identifier.Text): Sag(n, "Namen", $"Was ist {v.Identifier.Text}? Ein Name wie „punkte“ erklärt sich selbst.", 1); break;
                 case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.Text: "Sleep" } } s: Sag(s, "Tempo", "Thread.Sleep hält alles an. In asynchronem Code nimm await Task.Delay.", 2); break;
+                case BinaryExpressionSyntax { RawKind: (int)SyntaxKind.AddExpression, Parent: not BinaryExpressionSyntax } v when Sql(v.ToString()) && v.DescendantNodes().Any(x => x is IdentifierNameSyntax or InvocationExpressionSyntax):
+                case InterpolatedStringExpressionSyntax { Parent: not BinaryExpressionSyntax } i2 when Sql(i2.ToString()) && i2.Contents.OfType<InterpolationSyntax>().Any():
+                    Sag(n, "Sicherheit", "Hier landet eine Eingabe direkt im SQL-Befehl (SQL-Injection). Nimm Parameter wie @name.", 3); break;
+                case IdentifierNameSyntax { Identifier.Text: "MD5" or "SHA1" } h: Sag(n, "Sicherheit", $"{h.Identifier.Text} gilt als geknackt. Für Passwörter Rfc2898DeriveBytes.Pbkdf2, sonst SHA256.", 3); break;
                 case BlockSyntax b when Tief(b) == 4: Sag(n, "Aufbau", "Sehr tief verschachtelt. Früh mit return aussteigen oder eine Methode auslagern.", 2); break;
             }
         foreach (var g in w.DescendantNodes().OfType<LiteralExpressionSyntax>().Where(l => l.IsKind(SyntaxKind.NumericLiteralExpression) && l.Token.Text.Length > 1 && l.Token.ValueText is not ("10" or "100" or "1000" or "0.5") && l.FirstAncestorOrSelf<FieldDeclarationSyntax>() == null).GroupBy(l => l.Token.Text).Where(g => g.Count() >= 3))
@@ -178,6 +182,7 @@ public static partial class Umgebung
             if (parameter > 4) Sag(n, "Aufbau", $"{name} hat {parameter} Parameter. Gehören einige davon zusammen in eine Klasse?", 2);
         }
         static string Bool(StatementSyntax s) { if (s is BlockSyntax { Statements.Count: 1 } b) s = b.Statements[0]; return s is ReturnStatementSyntax { Expression: LiteralExpressionSyntax l } && l.Token.ValueText is "true" or "false" ? ((s as ReturnStatementSyntax).Expression as LiteralExpressionSyntax).Token.ValueText : null; }
+        static bool Sql(string t) => System.Text.RegularExpressions.Regex.IsMatch(t, "\"\\s*(SELECT|INSERT|UPDATE|DELETE)\\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         static bool Schleife(SyntaxNode n) => n.Ancestors().TakeWhile(a => a is not (MethodDeclarationSyntax or LocalFunctionStatementSyntax)).Any(a => a is ForStatementSyntax or WhileStatementSyntax or ForEachStatementSyntax or DoStatementSyntax);
         static int Tief(SyntaxNode n) => n.AncestorsAndSelf().TakeWhile(a => a is not (MethodDeclarationSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)).Count(a => a is BlockSyntax { Parent: IfStatementSyntax or ForStatementSyntax or WhileStatementSyntax or ForEachStatementSyntax or ElseClauseSyntax });
     }

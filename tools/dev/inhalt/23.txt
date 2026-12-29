@@ -184,7 +184,7 @@ int jung = GC.GetGeneration(o);
 GC.Collect();
 int alt = GC.GetGeneration(o);
 Console.WriteLine(jung == 0);
-Console.WriteLine(alt > jung);
+Console.WriteLine(alt >= jung);
 GC.KeepAlive(o);
 ```
 Wie er arbeitet: Er startet bei den **Wurzeln** (Variablen, statische Felder), markiert alles Erreichbare und schiebt den Rest zusammen. **Mark, Sweep, Compact.**

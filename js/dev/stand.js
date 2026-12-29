@@ -1,8 +1,10 @@
 // Dev-Schule: Lernstand, Wiederholungs-Plan und Wochenziele. Reine Rechnung ohne Oberfläche (Test: tests/dev/test_stand.mjs).
 // Stand: { v, ziel: {tage, min}, lek: {id: Tag}, test: {kapitelNr: Tag}, k: {lektionsId: {s: Stufe 0–6, f: fällig am}},
 //          q: {frageId: [richtig, falsch, Tag, zuletzt richtig?]}, tage: {Tag: {r, f, min}}, plan: Wochenplan, wochen: [{id, erf}],
-//          w: {Schwäche: [Punkte, Tag]} (js/dev/fehler.js), buch: true, wenn man das Buch hat, b: Lesestand (js/dev/buch.js) }
+//          w: {Schwäche: [Punkte, Tag]} (js/dev/fehler.js), buch: true, wenn man das Buch hat, b: Lesestand (js/dev/buch.js),
+//          g: {lektionsId: Tag} = dort selbst programmiert, kap: Kapitel, bei dem es weitergehen soll (Vertiefungen), au: {Studio-Auftrag: Tag} }
 export const ABSTAND = [1, 2, 5, 12, 25, 50, 90];   // Tage bis zur nächsten Wiederholung je Stufe
+export const OHNE_CODE = 3;   // höchste Stufe („gut“), solange man in einer Lektion noch nichts selbst programmiert hat
 export const TEST_OK = 0.7, ABK_OK = 0.8;
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -12,20 +14,23 @@ export const plusTage = (tag, n) => tagVon(alsDatum(tag, n));
 export const wochentag = (tag) => (alsDatum(tag).getDay() + 6) % 7;   // 0 = Montag
 export const montag = (tag) => plusTage(tag, -wochentag(tag));
 
-export const neuerStand = () => ({ v: 1, ziel: null, lek: {}, test: {}, k: {}, q: {}, tage: {}, plan: null, wochen: [], w: {}, buch: false, b: null });
+export const neuerStand = () => ({ v: 1, ziel: null, lek: {}, test: {}, k: {}, q: {}, tage: {}, plan: null, wochen: [], w: {}, buch: false, b: null, g: {}, kap: null, au: {} });
 
 // ---------- Weg ----------
 export const alleLektionen = (kurs) => kurs.kapitel.flatMap((k, n) => k.l.map((l) => ({ ...l, kap: n })));
 export const lekVon = (qid) => qid.slice(0, qid.lastIndexOf('.'));
 export const kapFertig = (st, kurs, n) => n < 0 || (!!st.test[n] && kurs.kapitel[n].l.every((l) => st.lek[l.id]));
-export const kapOffen = (st, kurs, n) => n === 0 || kapFertig(st, kurs, n - 1);
-// nächster Schritt auf dem Weg: Lektion oder Kapitel-Test
+// Grundausbildung (Kapitel 1–19): eins nach dem anderen. Vertiefungen (k.p) öffnen, sobald ihre Voraussetzungen (k.v) geschafft sind.
+export const brauchtNoch = (st, kurs, n) => (kurs.kapitel[n].v || (n ? [n - 1] : [])).filter((v) => !kapFertig(st, kurs, v));
+export const kapOffen = (st, kurs, n) => !brauchtNoch(st, kurs, n).length;
+const reihe = (st, kurs) => { const alle = kurs.kapitel.map((_, n) => n); return st.kap != null && kurs.kapitel[st.kap] ? [st.kap, ...alle.filter((n) => n !== st.kap)] : alle; };
+export function schrittIn(st, kurs, n) {
+  const l = kurs.kapitel[n].l.find((x) => !st.lek[x.id]);
+  return l ? { art: 'lektion', kap: n, l } : st.test[n] ? null : { art: 'test', kap: n };
+}
+// nächster Schritt auf dem Weg: Lektion oder Kapitel-Test. Zuerst im Kapitel, das man sich ausgesucht hat
 export function naechstes(st, kurs) {
-  for (let n = 0; n < kurs.kapitel.length; n++) {
-    const l = kurs.kapitel[n].l.find((x) => !st.lek[x.id]);
-    if (l) return { art: 'lektion', kap: n, l };
-    if (!st.test[n]) return { art: 'test', kap: n };
-  }
+  for (const n of reihe(st, kurs)) if (kapOffen(st, kurs, n)) { const s = schrittIn(st, kurs, n); if (s) return s; }
   return null;
 }
 
@@ -45,10 +50,13 @@ export function werten(st, erg, tag, neu = null) {
     const k = st.k[id];
     if (!k) continue;
     if (f) { k.s = Math.max(0, k.s - (r ? 1 : 2)); k.f = plusTage(tag, 1); }
-    else if (r && k.f <= tag) { k.s = Math.min(ABSTAND.length - 1, k.s + 1); k.f = plusTage(tag, ABSTAND[k.s]); }
+    else if (r && k.f <= tag) { k.s = Math.min(st.g?.[id] ? ABSTAND.length - 1 : OHNE_CODE, k.s + 1); k.f = plusTage(tag, ABSTAND[k.s]); }
   }
   if (neu && !st.k[neu] && !istProjekt(neu)) { const [r, f] = erg[neu] || [1, 0]; st.k[neu] = { s: f > r ? 0 : 1, f: plusTage(tag, 1) }; }
 }
+// Selbst programmiert zählt als Nachweis. Ohne ihn bleibt ein Thema höchstens „gut“
+export const geschrieben = (st, qid, tag) => { (st.g ||= {})[lekVon(qid)] ||= tag; };
+export function nachtragen(st, kurs) { if (st.g && Object.keys(st.g).length) return; st.g = {}; for (const l of alleLektionen(kurs)) for (const q of l.q) if (q.a === 'code' && st.q[q.id]?.[0]) st.g[l.id] ||= st.q[q.id][2]; }
 export const staerke = (st, id) => (st.k[id] ? Math.min(1, st.k[id].s / 5) : 0);
 export const kapStaerke = (st, kap) => { const l = kap.l.filter((x) => !istProjekt(x.id)); return l.reduce((a, x) => a + staerke(st, x.id), 0) / l.length; };
 // Thema mit den meisten Fehlern (mindestens 5 Antworten, unter 75 % richtig)
@@ -67,7 +75,8 @@ export function waehle(st, kurs, ids, n, zufall = Math.random) {
   const L = new Map(alleLektionen(kurs).map((l) => [l.id, l]));
   const stapel = ids.map((id) => (L.get(id)?.q || []).filter((q) => q.a !== 'code').map((q) => {
     const v = st.q[q.id];
-    return { q, w: v ? (v[3] ? 2 : 0) : 1, tag: v ? v[2] : '', z: zufall() };
+    return { q, w: (v ? (v[3] ? 2 : 0) : 1) + (q.a === 'wahl' ? 0.5 : 0),   // Ankreuzen kommt erst nach allem anderen dran
+      tag: v ? v[2] : '', z: zufall() };
   }).sort((a, b) => a.w - b.w || a.tag.localeCompare(b.tag) || a.z - b.z).map((x) => x.q));
   const out = [];
   while (out.length < n && stapel.some((s) => s.length)) for (const s of stapel) if (s.length && out.length < n) out.push(s.shift());
@@ -122,7 +131,7 @@ export function wochenplan(st, kurs, tag) {
 // Bis zu welchem Schritt führt das Wochenziel?
 function bisWohin(st, kurs, n) {
   const s = [];
-  kurs.kapitel.forEach((k, i) => { for (const l of k.l) if (!st.lek[l.id]) s.push(l.t); if (!st.test[i]) s.push(`Kapitel-Test ${i + 1}`); });
+  for (const i of reihe(st, kurs)) { for (const l of kurs.kapitel[i].l) if (!st.lek[l.id]) s.push(l.t); if (!st.test[i]) s.push(`Kapitel-Test ${i + 1}`); }
   return s[Math.min(n, s.length) - 1] || null;
 }
 // Beim Öffnen: neue Woche? Dann die alte abschließen und neu planen. Gibt true zurück, wenn sich etwas geändert hat.
@@ -166,6 +175,8 @@ export function vorschlag(st, kurs, tag, buch = false) {
 // arten: Schwächen, die zuerst drankommen sollen
 export const werkstatt = (st, kurs, arten = []) => alleLektionen(kurs).filter((l) => st.lek[l.id]).flatMap((l) => l.q.filter((q) => q.a === 'code').map((q) => ({ q, l })))
   .sort((a, b) => { const x = st.q[a.q.id], y = st.q[b.q.id]; const s = (z) => (z.w.some((w) => arten.includes(w)) ? 0 : 1); return (x?.[0] ? 1 : 0) - (y?.[0] ? 1 : 0) || s(a.q) - s(b.q) || (x?.[2] || '').localeCompare(y?.[2] || ''); });
+// Programmier-Aufgaben für Wiederholung und Tests: zuerst Themen, in denen noch nichts selbst geschrieben wurde, dann die ältesten
+export const codeFuer = (st, kurs, ids, n) => werkstatt(st, kurs).filter((x) => ids.includes(x.l.id) && !istProjekt(x.l.id)).sort((a, b) => (st.g?.[a.l.id] ? 1 : 0) - (st.g?.[b.l.id] ? 1 : 0)).filter((x, i, a) => a.findIndex((y) => y.l.id === x.l.id) === i).slice(0, n).map((x) => x.q);
 // Kapitel überspringen (Abkürzung oder Einstufung): gilt als gelernt, wird aber in den nächsten Wochen nachgeprüft
 export function ueberspringen(st, kurs, n, tag) {
   kurs.kapitel[n].l.forEach((l, i) => {

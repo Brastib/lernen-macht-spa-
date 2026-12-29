@@ -1,12 +1,21 @@
 # Dev-Schule – zuerst lesen
 
-C#-Ausbildung von null bis fortgeschritten: 19 Kapitel, 104 Lektionen, 468 Aufgaben. Zu finden unter Lernen → Ausbildung. Unabhängig von den Fach-Kursen.
+C#-Ausbildung von null bis zum Profi: 32 Kapitel, 245 Lektionen, 907 Aufgaben, davon 356 zum Selberprogrammieren. Kapitel 1–19 sind die Grundausbildung (der Reihe nach), 20–32 die Vertiefungen (öffnen mit ihren Voraussetzungen). Zu finden unter Lernen → Ausbildung. Unabhängig von den Fach-Kursen.
 
 ## Dateien
 - `js/dev/schule.js` Seiten und Runden · `js/dev/aufgaben.js` Aufgaben, Schritt-Ansicht, Editor · `js/dev/stand.js` Rechnung (Wiederholung, Wochenziele) · `js/dev/dev.css`
 - `tools/dev/inhalt/NN.txt` Lehrstoff, `plus.txt` Vergleiche, Fehler und Merksätze zu Kapitel 1–6 → `python3 tools/dev/bauen.py` → `js/dev/kurs.json` (nie von Hand ändern)
 - `bauen.py` lässt jedes Beispiel und jede Aufgabe mit dem echten Compiler laufen (`tools/dev/pruefer`), rechnet die Antworten selbst aus und bricht bei Fehlern ab.
 - Lernstand: Datenbank `meta`, id `devschule` (steht in der Sicherung).
+
+## Vertiefungen, Themenkarte, Labor (seit v758)
+- **193 Themen** stehen in `tools/dev/themen.py` (`KARTE`). `bauen.py` bricht ab, wenn ein Thema keine Lektion mit eigenem Programmieren hat. In der App: Themenkarte (Startseite), Stufen kommt noch → gelernt → selbst programmiert → sitzt.
+- Kapitelkopf `# Titel | Untertitel | Pfad | 11,13` = braucht Kapitel 11 und 13 (`k.p`, `k.v` in kurs.json, dort ab 0 gezählt). „Hier weitermachen“ setzt `st.kap`.
+- **Meistern**: Ohne eigenes Programm bleibt eine Lektion höchstens „gut“ (`OHNE_CODE`, Vermerk `st.g`), auf dem Weg steht dann „Code offen“.
+- **Weniger Ankreuzen**: höchstens eine Ankreuz-Frage je Lektion, in der Wiederholung zuletzt. Jede Wiederholung endet mit einem Programm, jeder Kapitel-Test enthält eins (Vertiefungen zwei, je 3 Versuche).
+- Eigene Lösungen: `meta` id `devloesungen`, zu sehen im Blatt der Lektion.
+- **Labor** `js/dev/labor.js` + `tools/csharp/Labor.cs`: Schritte für eigenen Code, Code-Reviewer (feste Regeln), Wörter/Baum/Zwischencode, Vergleich zweier Lösungen (Zeit, Speicher).
+- **Studio-Aufträge** `js/dev/auftraege.js`: 20 Aufträge, je einer pro Lektion mit Kasten „Im Studio“ (`u `). Die App prüft sie selbst, geschafft steht in `st.au`. Neue Lektion mit `u ` braucht einen Auftrag und eine Lösung in `tests/dev/auftrag_loesungen.mjs`.
 
 ## Regeln
 - Falsch beantwortete Aufgaben kommen am Ende der Runde nochmal. Jede Lektion mischt bis zu 3 ältere Fragen ein.
@@ -37,7 +46,9 @@ C#-Ausbildung von null bis fortgeschritten: 19 Kapitel, 104 Lektionen, 468 Aufga
 Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spicker“ steht in jedem C#-Projekt des freien Editors, nie in Aufgaben oder Tests. Er zeigt nur gelernte Lektionen, oben „Passt gerade“ (letzter Fehler, aktuelle Zeile). Muster in `tools/dev/inhalt/spick.txt`: `@lektion`, dann Code (wird geprüft) oder `@lektion !` für reinen Text. „Einfügen“ setzt using nach oben und Klassen ans Ende.
 
 ## Format der Inhalte
-`# Kapitel | Untertitel` · `## id | Lektion` (Projekte: id mit `p-`) · `---` neue Karte · ``` Code · `i ` Stell dir vor · `x ` Typischer Fehler · `k ` Merksatz
+`# Kapitel | Untertitel` · `## id | Lektion` (Projekte: id mit `p-`) · `---` neue Karte · ``` Code · `i ` Stell dir vor · `x ` Typischer Fehler · `k ` Merksatz · `w ` Am PC · `u ` Im Studio (braucht einen Studio-Auftrag) · „```text“ Block ohne Prüfung · „```s“ Muster für den Spicker
+- `mehr.txt`: `@lektion` + weitere Aufgaben für ältere Lektionen
+- `bauen.py --teil --nur=20,21` prüft nur diese Kapitel und schreibt nichts
 - `? ` Auswahl: `+ ` richtig, zweimal `- ` falsch
 - `> ` Ausgabe eintippen (Antwort wird berechnet)
 - `_ ` Lücke `[[richtig|auch richtig]]`, `~ a, b, c` drei falsche (oder mit ` ¦ ` getrennt)
@@ -47,8 +58,9 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 - `! ` Erklärung oder Tipp (immer nötig)
 
 ## Tests
+`python3 tests/dev/test_academy.py` (Vertiefungen, Themenkarte, Labor, Tests mit Programmieren) · `test_auftraege.py` (Lösung zu jedem Studio-Auftrag) · `test_inhalt_app.py` (jedes Beispiel und jede Lösung in der App, ca. 10 Min.). Einzeln laufen lassen, gleichzeitig werden sie zu langsam.
 `python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
 `node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)
 
 ## Offen
-iPad/Safari ungetestet. Ideen: eigene Projekte in den Weg einbauen, weitere Kapitel (Web, Unity vertieft).
+iPad/Safari ungetestet. Ideen aus dem Ausbauplan, noch nicht gebaut: „sicher oder geraten“ zu jeder Antwort, Code-Golf, automatische Tests bei GitHub.

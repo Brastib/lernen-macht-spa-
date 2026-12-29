@@ -137,7 +137,7 @@ function spiele(k, lv, danach, weiter = null) {
   async function abspielen(schritte, dauer) { b.laeuft(!!dauer); let aus = ''; for (const s of schritte) { if (stopp || !el.isConnected) return; if (s.aus) { aus += s.aus; konsole.hidden = false; konsole.textContent = aus; continue; } if (dauer) markiere(s.zeile); await b.schritt(s, dauer); zeigAkku(s.akku); if (s.art === 'ab' || s.art === 'geld') zeigBeutel(); } b.laeuft(false); }
   const sage = (gut, kopf, ...mehr) => meld.replaceChildren(h('div.dvtest' + (gut ? '.gut' : '.schlecht'), null, icon(gut ? 'check' : 'close'), h('span', null, h('b', { text: kopf }), ...mehr.filter(Boolean))));
   async function renne() {
-    if (laeuft) return; laeuft = true; stopp = false; unten.replaceChildren(); konsole.hidden = true; konsole.textContent = ''; ed.ta.blur(); los.classList.add('an'); los.lastChild.textContent = 'Stopp'; los.firstChild.replaceWith(icon('stop')); meld.replaceChildren(h('p.csload', { text: csharpBereit() ? 'Der Roboter liest deinen Code …' : 'C# wird geladen (nur beim ersten Mal, ca. 26 MB) …' }));
+    if (laeuft) return; laeuft = true; stopp = false; unten.replaceChildren(); konsole.hidden = true; konsole.textContent = ''; ed.ta.blur(); los.classList.add('an'); los.lastChild.textContent = 'Stopp'; los.firstChild.replaceWith(icon('stop')); meld.replaceChildren(h('p.csload', { text: csharpBereit() ? 'Der Roboter liest deinen Code …' : 'C# wird geladen (nur beim ersten Mal, ca. 27 MB) …' }));
     const code = ed.ta.value; let gut = true;
     try {
       // Erst alle Stollen rechnen, dann den ersten zeigen, der nicht klappt (sonst den aktuellen)

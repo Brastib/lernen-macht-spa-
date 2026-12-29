@@ -95,7 +95,7 @@ Schnelle Kugeln springen manchmal durch dünne Wände (**Tunneling**). Dagegen h
 i Billard: Die weiße Kugel trifft, bleibt liegen, und die andere rollt weiter. Genau dieser Tausch.
 x Nur das Tempo umdrehen, aber die Dinge ineinander stecken lassen. Im nächsten Bild prallen sie wieder „ab“ und zittern fest.
 k Erst auseinanderschieben (kleinste Überlappung), dann das Tempo ändern.
-u Lass im Studio zwei Kisten mit verschiedener Masse zusammenstoßen und vergleiche mit deiner Rechnung.
+u Lass im Studio eine Kiste fallen und bau das Abprallen selbst: in `OnCollisionEnter2D` das Tempo nach oben umdrehen, mal 0,6.
 ```s
 double tx = 1.5, ty = 0.5;                    // Überlappung
 double schieb = Math.Min(tx, ty);             // kleinste gewinnt
@@ -422,7 +422,6 @@ Console.WriteLine(sb);
 i Die Großküche: Gemüse wird morgens geputzt und geschnitten. Abends beim Kochen geht es dann schnell.
 x Fertige Dateien mit der Hand ändern. Beim nächsten Bauen sind sie überschrieben. Ändere immer die **Quelle**.
 k Assets werden beim Bauen vorbereitet, und ein Hash entscheidet, was neu gebaut werden muss.
-u Exportiere ein Bild aus dem Studio-Malfeld im Kopf als Text: Jedes Zeichen eine Farbe. Genau so speichert das Studio deine Bilder.
 ```s
 var alt = new Dictionary<string, int>();
 bool Neu(string name, string inhalt) { int h = inhalt.Length * 31 + inhalt[0]; bool n = alt.GetValueOrDefault(name, -1) != h; alt[name] = h; return n; }

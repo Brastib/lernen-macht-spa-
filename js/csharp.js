@@ -126,11 +126,11 @@ export function runCsharp(code, ui, eingaben = null, live = null) {
   });
 }
 // Labor: art = 'Schritte' (eigener Code mit Schritt-Ansicht), 'Zerlegen' (Wörter, Baum, Zwischencode), 'Durchsehen' (Code-Reviewer). Siehe tools/csharp/Labor.cs
-export function laborCsharp(art, code, ms = 20000) {
+export function laborCsharp(art, code, ms = 20000, eingaben = []) {
   if (jetzt) stopCsharp();
   return new Promise((los) => {
     const nr = ++laborNr; if (!w) neuerWorker(); const da = bereit;
     const t = setTimeout(() => { if (labore.has(nr)) weg(); }, da ? ms : ms + 60000);
-    labore.set(nr, (x) => { clearTimeout(t); los(x); }); w.postMessage({ labor: art, nr, code });
+    labore.set(nr, (x) => { clearTimeout(t); los(x); }); w.postMessage({ labor: art, nr, code, eingaben });
   });
 }

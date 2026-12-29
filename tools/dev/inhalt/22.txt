@@ -302,7 +302,7 @@ Vorsicht, **Todesspirale**: Dauert das Rechnen länger als die Zeit, die vergeht
 i Ein Metronom tickt gleichmäßig, egal wie hektisch die Leute im Raum sind.
 x Einen Tastendruck in `FixedUpdate` abfragen. Zwischen zwei Takten geht er manchmal verloren.
 k Zeit sammeln und in gleich großen Schritten abarbeiten, dann ist die Physik überall gleich.
-u Schreib im Studio ein Skript mit `FixedUpdate` und `Update`, die beide mitzählen, und gib nach 2 Sekunden beide Zahlen mit `Debug.Log` aus.
+u Bau im Studio in `Update` deinen eigenen festen Takt: `Time.deltaTime` sammeln, in Schritten zu 0,02 Sekunden abarbeiten und mitzählen. Nach 2 Sekunden sollten es etwa 100 Schritte sein.
 ```s
 double rest = 0; const double Fest = 0.02;
 rest += Math.Min(0.05, 0.25);          // dt, gedeckelt

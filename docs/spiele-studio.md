@@ -22,3 +22,6 @@ Datenbank `meta`, id `devstudio`: `{ projekte: [...] }` (steht in der Sicherung)
 
 ## Offen
 iPad/Safari ungetestet. Ideen: mehrere Szenen, eigene Töne, Spiel mit Freunden teilen, Export für Unity.
+
+## Aufträge der Dev-Schule
+`js/dev/auftraege.js`: `p.auftrag` = Lektions-id, `p.lief` = lief seit der letzten Änderung mindestens 2 Sekunden ohne Fehler. `pruefe(p)` gibt `[[Schritt, geschafft?], …]`. Test: `python3 tests/dev/test_auftraege.py`.

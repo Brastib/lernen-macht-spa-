@@ -51,7 +51,7 @@ start.catch((e) => postMessage({ kaputt: 'laden', text: String(e && e.message ||
 
 addEventListener('message', async (e) => {
   // Labor (Dev-Schule): Schritte, Zerlegen, Durchsehen. Antwort als JSON-Text
-  if (e.data.labor) { vorrat = []; try { await start; postMessage({ labor: e.data.nr, erg: await api[e.data.labor](e.data.code) }); } catch (er) { postMessage({ labor: e.data.nr, erg: JSON.stringify({ art: 'geht nicht', text: String(er && er.message || er) }) }); } return; }
+  if (e.data.labor) { vorrat = (e.data.eingaben || []).slice(); try { await start; postMessage({ labor: e.data.nr, erg: await api[e.data.labor](e.data.code) }); } catch (er) { postMessage({ labor: e.data.nr, erg: JSON.stringify({ art: 'geht nicht', text: String(er && er.message || er) }) }); } return; }
   if (e.data.code === undefined) { if (e.data.live !== undefined && live !== null) { const [a, b] = e.data.live.split('|'); live = a + '|' + (live.split('|')[1] || '') + (b || ''); } return; }
   live = e.data.live ?? null;
   vorrat = e.data.eingaben ? e.data.eingaben.slice() : null;
