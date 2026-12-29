@@ -65,6 +65,8 @@ Console.WriteLine(ok ? "ja" : "nein");
 < Anna
 < Haus
 < Reliefpfeiler
+< abbc
+< Radar
 ! Vergleiche w[i] mit w[w.Length - 1 - i].
 ## split | Zerlegen und zusammensetzen
 `Split` zerlegt einen Text an einem Trennzeichen in ein **Array**. `string.Join` setzt wieder zusammen:

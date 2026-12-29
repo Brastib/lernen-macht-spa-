@@ -91,7 +91,7 @@ export function kopfListe(st, kurs, tag, pause = 3) {
   const l = []; for (const k of kurs.kapitel) for (const le of k.l) for (const q of le.q) { const s = st.q[q.id]; if (q.a !== 'code' || !s?.[0]) continue; const start = kopfStart(q); l.push({ q, lek: le.id, t: s[2], reif: s[2] <= plusTage(tag, -pause), start, n: start === null ? 1 : 0 }); }
   return l.sort((a, b) => b.reif - a.reif || a.n - b.n || a.t.localeCompare(b.t));
 }
-export const kopfAufgabe = (x) => ({ ...x.q, s: x.start === null ? x.q.s : x.start ? x.start + '\n' : '', f: x.q.f + (x.start === null ? '\nDas Gerüst bleibt stehen, den Rest schreibst du ohne Hilfe.' : x.start ? '' : `\nDer Editor ist leer. Schreib alles selbst${/ReadLine/.test(x.q.l) ? ', auch das Einlesen' : ''}.`), ohneTipp: true });
+export const kopfAufgabe = (x) => ({ ...x.q, s: x.start === null ? x.q.s : x.start ? x.start + '\n' : '', f: x.q.f + (x.start === null ? '\nDas Gerüst bleibt stehen, den Rest schreibst du ohne Hilfe.' : x.start ? '' : `\nDer Editor ist leer. Schreib alles selbst${/ReadLine/.test(x.q.l) ? ', auch das Einlesen' : ''}.`), ohneTipp: true, art: 'kopf' });
 
 // ---------- Auswahl und Merken ----------
 export const offen = (st, l) => l.filter((d) => st.lek[d.lek]);

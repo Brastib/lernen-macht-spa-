@@ -248,6 +248,7 @@ Console.WriteLine(Fest(15, 15));
 Console.WriteLine(Fest(25, 15));
 Console.WriteLine(Fest(-1, 5));
 Console.WriteLine(Fest(5, 500));
+Console.WriteLine(Fest(5, 35));
 bool Fest(int px, int py) => false;
 ```
 ```
@@ -256,6 +257,7 @@ Console.WriteLine(Fest(15, 15));
 Console.WriteLine(Fest(25, 15));
 Console.WriteLine(Fest(-1, 5));
 Console.WriteLine(Fest(5, 500));
+Console.WriteLine(Fest(5, 35));
 bool Fest(int px, int py)
 {
     int x = (int)Math.Floor(px / 10.0), y = (int)Math.Floor(py / 10.0);
@@ -427,7 +429,7 @@ m 0\.6 | Nach dem Aufprall bleiben 60 % Tempo, in die andere Richtung.
 var leicht = new Koerper(1); var schwer = new Koerper(4);
 foreach (var k in new[] { leicht, schwer })
 {
-    k.Kraft(8);
+    k.Kraft(5); k.Kraft(3);
     k.Schritt(1); k.Schritt(1);
     Console.WriteLine(k.X);
 }
@@ -436,7 +438,7 @@ foreach (var k in new[] { leicht, schwer })
 var leicht = new Koerper(1); var schwer = new Koerper(4);
 foreach (var k in new[] { leicht, schwer })
 {
-    k.Kraft(8);
+    k.Kraft(5); k.Kraft(3);
     k.Schritt(1); k.Schritt(1);
     Console.WriteLine(k.X);
 }
@@ -687,13 +689,13 @@ Console.WriteLine(Lerp(20, 40, 0.25));
 ! Ein Viertel des Weges von 20 nach 40.
 % Schreib `BildNr(zeit, anzahl, proSekunde, schleife)`. Mit Schleife beginnt sie von vorn, ohne bleibt sie auf dem letzten Bild stehen.
 ```
-Console.WriteLine(BildNr(1.0, 4, 5, true));
+Console.WriteLine(BildNr(1.2, 4, 5, true));
 Console.WriteLine(BildNr(1.0, 4, 5, false));
 Console.WriteLine(BildNr(0.3, 4, 5, false));
 int BildNr(double zeit, int anzahl, double proSekunde, bool schleife) => 0;
 ```
 ```
-Console.WriteLine(BildNr(1.0, 4, 5, true));
+Console.WriteLine(BildNr(1.2, 4, 5, true));
 Console.WriteLine(BildNr(1.0, 4, 5, false));
 Console.WriteLine(BildNr(0.3, 4, 5, false));
 int BildNr(double zeit, int anzahl, double proSekunde, bool schleife)
@@ -785,7 +787,7 @@ m Clamp|Min | Begrenze die Summe, zum Beispiel mit Math.Clamp.
 % Verwalte 2 Kanäle: `Spiele(name, wichtig)`. Ist kein Platz, fliegt der **unwichtigste** raus, aber nur, wenn der neue wichtiger ist. Gib am Ende die laufenden Töne aus.
 ```
 var t = new Mischer();
-t.Spiele("Schritt", 1); t.Spiele("Münze", 3); t.Spiele("Explosion", 9); t.Spiele("Blatt", 0);
+t.Spiele("Münze", 3); t.Spiele("Schritt", 1); t.Spiele("Explosion", 9); t.Spiele("Blatt", 0);
 Console.WriteLine(string.Join(", ", t.Laufend));
 class Mischer
 {
@@ -795,7 +797,7 @@ class Mischer
 ```
 ```
 var t = new Mischer();
-t.Spiele("Schritt", 1); t.Spiele("Münze", 3); t.Spiele("Explosion", 9); t.Spiele("Blatt", 0);
+t.Spiele("Münze", 3); t.Spiele("Schritt", 1); t.Spiele("Explosion", 9); t.Spiele("Blatt", 0);
 Console.WriteLine(string.Join(", ", t.Laufend));
 class Mischer
 {

@@ -1,0 +1,417 @@
+@namensraum | namespace
+f Dein Projekt hat 60 Dateien. Im Kampf und im Menü gibt es je eine Klasse `Timer`. Was machst du?
++ Zwei Namespaces: `Spiel.Kampf` und `Spiel.Menue`
+- Beide in eine Klasse `Timer` zusammenlegen # Dann hängen Kampf und Menü aneinander, obwohl sie nichts miteinander zu tun haben.
+- Eine davon in `Timer2` umbenennen # Geht, aber niemand weiß später, welcher Timer welcher ist.
+g Gleiche Namen stören sich in verschiedenen Namespaces nicht
+g Am Namen sieht man, wohin etwas gehört
+n Das Programm läuft dadurch schneller # Namespaces gibt es nur für die Ordnung, das Tempo bleibt gleich.
+n Klassen in Namespaces brauchen kein `public` # Sichtbarkeit und Namespace sind zwei verschiedene Dinge.
+! In einem Programm mit drei Klassen wäre das zu viel Ordnung.
+
+@recordwahl | record
+f Du liest Wetterdaten: Ort, Zeit, Temperatur. Sie werden nur gelesen und oft verglichen. Womit baust du sie?
++ Mit einem `record`
+- Mit einer `class` und öffentlichen Feldern # Der Vergleich mit `==` prüft dann nur, ob es dasselbe Objekt ist.
+- Mit einem `string`, durch Kommas getrennt # Dann musst du bei jedem Zugriff zerlegen und umwandeln.
+g `==` vergleicht den Inhalt
+g Die Werte ändern sich nach dem Anlegen nicht mehr
+n Ein `record` kann keine Methoden haben, das ist sicherer # Er kann Methoden haben.
+n Records brauchen keinen Speicher auf dem Heap # Ein normaler `record` ist eine Klasse und liegt auf dem Heap.
+! Hätte das Objekt ein Eigenleben, wie ein Gegner mit wechselndem Leben, wäre eine `class` besser.
+
+@tupelwahl | tupel
+f Eine Methode soll das kleinste und das größte Element liefern. Sie wird nur an einer Stelle benutzt. Was gibst du zurück?
++ Ein Tupel `(int min, int max)`
+- Ein Array mit zwei Zahlen # Dann muss man wissen, dass Platz 0 das Kleinste ist.
+- Zwei `static`-Felder, die man danach liest # Jeder andere Aufruf überschreibt sie. Das gibt schwer zu findende Fehler.
+g Beide Werte haben einen Namen
+g Für einen einzigen Aufruf lohnt sich kein eigener Typ
+n Tupel können beliebig viele Methoden bekommen # Tupel haben keine eigenen Methoden.
+n Eine Methode darf sonst nur einmal `return` enthalten # Mehrere `return` sind erlaubt, das hat damit nichts zu tun.
+! Taucht dieselbe Gruppe überall auf, bekommt sie besser einen eigenen `record`.
+
+@delegatwahl | delegat
+f Eine Methode sortiert Karten. Mal nach Farbe, mal nach Wert, später vielleicht anders. Wie sagst du ihr, wie?
++ Du gibst ihr eine Methode mit, als `Func<Karte, Karte, int>`
+- Du gibst ihr eine Zahl: 1 heißt Farbe, 2 heißt Wert # Jede neue Art braucht dann eine Änderung in der Methode.
+- Du kopierst die Methode für jede Art # Dann steht derselbe Code mehrmals da, samt seinen Fehlern.
+g Neue Arten gehen, ohne die Methode anzufassen
+g Der Aufrufer entscheidet, die Methode sortiert nur
+n Delegates sind schneller als ein `if` # Ein Aufruf über einen Delegate ist eher etwas langsamer.
+n Eine Methode mit Delegate kann nicht abstürzen # Die übergebene Methode kann natürlich Fehler werfen.
+! Gibt es sicher nur zwei Arten für immer, reicht auch ein `bool`.
+
+@iteratorwahl | iterator
+f Du brauchst aus einer Datei mit 2 Millionen Zeilen die ersten 10, in denen „Fehler“ steht. Wie liest du?
++ Zeile für Zeile, mit `yield return`
+- Alles in eine Liste laden und dann suchen # Dann liegen 2 Millionen Zeilen im Speicher, um 10 zu finden.
+- Die Datei zehnmal von vorn durchsuchen # Das liest dieselben Zeilen immer wieder.
+g Es liegt immer nur eine Zeile im Speicher
+g Nach dem zehnten Treffer wird gar nicht weitergelesen
+n Mit `yield` läuft das Lesen auf mehreren Kernen # `yield` ist nicht parallel, es liefert nur nacheinander.
+n `yield` sortiert die Zeilen gleich mit # Die Reihenfolge bleibt, wie sie ist.
+! Brauchst du die Daten mehrmals, ist eine Liste besser. Sonst wird jedes Mal neu gelesen.
+
+@operatorwahl | operator
+f Dein Spiel rechnet ständig mit Vektoren. Lohnt es sich, `+` und `*` für `Vektor` zu bauen?
++ Ja, `ort + tempo * zeit` liest sich dann wie Mathe
+- Nein, `ort.Plus(tempo.Mal(zeit))` ist übersichtlicher # Bei längeren Formeln verliert man schnell den Faden.
+- Ja, und `+` auch gleich für `Spieler` # Was soll Spieler plus Spieler sein? Das errät niemand.
+g Bei Vektoren weiß jeder, was `+` bedeutet
+g Lange Formeln bleiben lesbar
+n Eigene Operatoren rechnen genauer # Es sind normale Methoden mit einem Zeichen als Namen.
+n Nur mit Operatoren kann man Vektoren addieren # Eine Methode `Plus` kann dasselbe.
+! Ein Operator passt nur, wenn die Bedeutung sofort klar ist.
+
+@reflexionwahl | reflexion reflintern
+f Ein Editor soll alle Felder jeder beliebigen Klasse anzeigen, auch von Klassen, die es noch gar nicht gibt. Wie?
++ Mit Reflection die Felder zur Laufzeit abfragen
+- Für jede Klasse eine eigene Anzeige schreiben # Bei jeder neuen Klasse müsstest du den Editor ändern.
+- Alle Felder in einem `Dictionary` statt in Klassen halten # Dann prüft der Compiler keine Namen und Typen mehr.
+g Der Editor kennt die Klassen beim Schreiben noch nicht
+g Beim Anzeigen stört das langsamere Tempo nicht
+n Reflection ist schneller als ein direkter Zugriff # Sie ist deutlich langsamer.
+n Mit Reflection findet der Compiler Tippfehler früher # Im Gegenteil: Namen als Text prüft er nicht.
+! In der Spielschleife, 60-mal pro Sekunde für tausend Objekte, wäre es zu langsam.
+
+@lebenwahl | leben finalizer
+f Deine Klasse hält eine geöffnete Datei. Wer soll sie schließen?
++ Die Klasse bekommt `Dispose`, dazu `using`
+- Der Garbage Collector, er räumt ja auf # Er kommt irgendwann. So lange ist die Datei für andere gesperrt.
+- Niemand, Windows schließt sie beim Beenden # Läuft das Programm stundenlang, bleibt sie stundenlang offen.
+g Die Datei wird genau dann frei, wenn man fertig ist
+g `using` schließt auch, wenn ein Fehler auftritt
+n `Dispose` löscht das Objekt sofort aus dem Speicher # Den Speicher räumt weiter der Garbage Collector auf.
+n Ohne `Dispose` lässt sich die Klasse nicht übersetzen # Der Compiler besteht nicht darauf.
+! Für Klassen, die nur Zahlen und Texte halten, brauchst du kein `Dispose`.
+
+@boxingwahl | boxing
+f Du sammelst eine Million Zahlen. `ArrayList` nimmt `object`, `List<int>` nur `int`. Was nimmst du?
++ `List<int>`
+- `ArrayList`, weil alles hineinpasst # Jede Zahl wird dafür in ein eigenes Objekt gepackt.
+- `List<object>`, das ist der Mittelweg # Auch hier wird jede Zahl verpackt.
+g Die Zahlen liegen direkt in der Liste, ohne Verpackung
+g Der Compiler lässt nichts anderes als Zahlen hinein
+n In eine `ArrayList` passen höchstens 1000 Einträge auf einmal # Eine feste Grenze von 1000 gibt es nicht.
+n `List<int>` sortiert die Zahlen von selbst # Sortiert wird erst mit `Sort()`.
+! `object` brauchst du nur, wenn wirklich ganz verschiedene Dinge zusammen sollen.
+
+@spanwahl | span
+f Du liest aus einer sehr langen Zeile viele kleine Zahlen heraus, tausendmal pro Sekunde. Wie nimmst du die Stücke?
++ Mit `AsSpan` und Ausschnitten daraus
+- Mit `Substring` für jedes Stück # Jedes Stück wird ein neuer Text, den der Garbage Collector wegräumen muss.
+- Mit `Split`, das ist am kürzesten # Es ist kurz, legt aber für jedes Stück einen neuen Text an.
+g Ein Span schaut auf den vorhandenen Text, ohne zu kopieren
+g Der Garbage Collector hat dann fast nichts zu tun
+n Einen `Span` kann man beliebig lange in Klassen aufheben # Gerade das geht nicht, er lebt nur kurz auf dem Stack.
+n Ein `Span` macht den Text kleiner # Der Text bleibt, wie er ist.
+! Läuft es nur einmal beim Start, nimm `Split`. Da zählt, dass es gut lesbar ist.
+
+@stackwahl | stackalloc
+f Eine Methode braucht kurz Platz für 64 Zahlen und wird sehr oft aufgerufen. Woher kommt der Platz?
++ `Span<int> p = stackalloc int[64];`
+- `new int[64]` bei jedem Aufruf # Das legt jedes Mal ein Array an, das wieder weggeräumt werden muss.
+- `stackalloc int[10_000_000]`, dann reicht es sicher # Der Stack ist klein. So viel auf einmal lässt das Programm abstürzen.
+g Am Ende der Methode ist der Platz von selbst frei
+g 64 Zahlen sind klein genug für den Stack
+n Der Stack hat viel mehr Platz als der ganze Heap # Umgekehrt: Der Stack ist viel kleiner.
+n Den Platz kann man danach zurückgeben # Nach der Methode ist er weg, man darf ihn nicht nach draußen geben.
+! Ist die Größe unbekannt oder groß, nimm ein Array oder einen Pool.
+
+@zeigerwahl | zeiger
+f Du willst ein Bild schneller umrechnen und liest von `unsafe` und Pointern. Was machst du zuerst?
++ Erst messen, dann `Span` versuchen, Pointer nur zur Not
+- Gleich alles mit Pointern schreiben # Fehler darin zerstören fremden Speicher, oft ohne sofortigen Absturz.
+- `unsafe` überall hinschreiben, das macht C# schneller # Das Wort allein macht gar nichts schneller.
+g Mit Pointern prüft niemand mehr, ob du im Array bleibst
+g `Span` ist oft fast genauso schnell und bleibt sicher
+n Pointer funktionieren nur unter Windows, sonst nirgends # Sie gehen auf jedem System.
+n In `unsafe`-Code gibt es keine Schleifen # Alles Normale geht dort auch.
+! Beim Reden mit C-Bibliotheken kommst du manchmal nicht um Pointer herum.
+
+@layoutwahl | layout
+f Ein `struct` mit `byte`, `double`, `byte` belegt 24 Byte. Du hast 5 Millionen davon. Was tust du?
++ Die Felder umsortieren, `double` zuerst
+- Aus dem `struct` eine `class` machen # Dann kommt zu jedem noch ein Kopf und ein Verweis dazu, es wird mehr.
+- Alle Felder zu `double` machen, dann passt es # Das sind ebenfalls 24 Byte, gewonnen ist nichts.
+g Große Felder zuerst lassen weniger Lücken
+g Bei Millionen Stück sind 8 Byte weniger spürbar
+n Der Compiler darf die Felder eines Structs frei umsortieren # Bei Structs bleibt die Reihenfolge normalerweise so, wie du sie schreibst.
+n Lücken im Speicher machen das Ergebnis ungenau # Sie kosten nur Platz.
+! Bei zehn Stück lohnt sich das Nachdenken darüber nicht.
+
+@astwahl | ast parser
+f Dein Taschenrechner soll `2 + 3 * (4 - 1)` ausrechnen. Wie gehst du vor?
++ Erst einen Baum bauen, dann den Baum ausrechnen
+- Von links nach rechts durchgehen und gleich rechnen # Dann wird 2 + 3 zuerst gerechnet, und das ist falsch.
+- Mit `Replace` die Klammern entfernen # Ohne Klammern ist es eine andere Rechnung.
+g Im Baum steckt schon, was zuerst gerechnet wird
+g Mit demselben Baum kann man auch anzeigen oder vereinfachen
+n Ein Baum braucht viel weniger Speicher als der reine Text # Er braucht mehr. Dafür ist der Aufbau klar.
+n Rechnen kann man in C# nur mit Bäumen # Es geht auch anders, zum Beispiel mit zwei Stapeln.
+! Für nur eine Rechenart ohne Klammern reicht eine einfache Schleife.
+
+@ilwahl | il clr
+f Warum übersetzt C# erst in Zwischencode (IL) und nicht gleich für deinen Prozessor?
++ Damit dieselbe DLL überall läuft
+- Weil Prozessoren IL direkt verstehen # Kein üblicher Prozessor kann das. Beim Start wird nochmal übersetzt.
+- Damit niemand den Code lesen kann # IL lässt sich sogar recht gut zurückübersetzen.
+g Erst auf dem Gerät ist klar, welcher Prozessor da ist
+g Die Laufzeit kann den Code beim Starten prüfen und anpassen
+n IL läuft schneller als Maschinencode, weil es kürzer ist # IL läuft gar nicht direkt, es wird erst übersetzt.
+n Ohne IL gäbe es keine Klassen # Auch Sprachen ohne Zwischencode haben Klassen.
+! Muss ein Programm sofort da sein, übersetzt man es mit AOT schon vorher.
+
+@semaphorwahl | semaphor
+f Dein Programm soll 500 Bilder laden. Der Server erlaubt höchstens 5 gleichzeitig. Wie machst du das?
++ Alle starten, davor ein `SemaphoreSlim(5)`
+- Alle 500 mit `Task.WhenAll` auf einmal laden # Der Server lehnt ab oder sperrt dich.
+- Eins nach dem anderen laden # Geht, ist aber etwa fünfmal so langsam wie nötig.
+g Es laufen immer bis zu 5, nie mehr
+g Ist eins fertig, rückt sofort das nächste nach
+n Ein `lock` könnte genauso 5 durchlassen # Ein `lock` lässt immer nur einen hinein.
+n Mit Semaphore braucht man kein `finally` # Doch: Bei einem Fehler bliebe der Platz sonst für immer belegt.
+! Darf nur einer gleichzeitig hinein, reicht ein `lock` oder ein Semaphore mit 1.
+
+@gemeinsam | concurrent
+f Acht Threads zählen Wörter in ein gemeinsames Wörterbuch. Was nimmst du?
++ `ConcurrentDictionary` mit `AddOrUpdate`
+- `Dictionary`, es greift ja meist nur einer zu # „Meist“ reicht nicht. Zwei gleichzeitige Änderungen können es zerstören.
+- Acht `Dictionary` ohne Zusammenführen # Dann hat am Ende niemand das ganze Ergebnis.
+g Lesen, Erhöhen und Schreiben gehört hier zusammen
+g Threads stören sich nur, wenn sie dieselbe Stelle brauchen
+n Ein `ConcurrentDictionary` ist in jedem Fall das schnellere # Mit nur einem Thread ist das normale schneller.
+n Damit braucht man nie wieder ein `lock` # Mehrere zusammengehörige Schritte brauchen es weiterhin.
+! Acht eigene Wörterbücher, die am Ende zusammengezählt werden, sind oft sogar noch schneller.
+
+@hashwahl | hashtab
+f Du benutzt einen eigenen Typ `Feld` mit X und Y als Schlüssel im Dictionary, und nichts wird gefunden. Was tust du?
++ `Equals` und `GetHashCode` bauen, oder ein `record`
+- Den Schlüssel erst in eine Liste legen und dort suchen # Damit ist der ganze Vorteil des Dictionary weg.
+- Mehr Speicher für das Dictionary reservieren # Am Platz liegt es nicht.
+g Sonst zählt nur, ob es genau dasselbe Objekt ist
+g Gleiche Felder müssen denselben Hashcode liefern
+n Ein Hashcode darf auf der ganzen Welt nur einmal vorkommen # Doppelte sind erlaubt, dann wird mit `Equals` verglichen.
+n Eigene Typen sind als Schlüssel verboten # Sie sind erlaubt, wenn der Vergleich stimmt.
+! Ein `record` oder `struct`-Record bringt beides schon richtig mit.
+
+@heapwahl | heap
+f Im Spiel kommen ständig neue Ereignisse mit Zeitpunkt dazu, und du brauchst immer das nächste. Worin hältst du sie?
++ In einer `PriorityQueue`
+- In einer Liste, die du nach jedem Einfügen neu sortierst # Bei jedem neuen Ereignis alles zu sortieren kostet viel zu viel.
+- In einer `Queue` # Die gibt das zuerst Hineingelegte heraus, nicht das zeitlich nächste.
+g Das kleinste Element liegt immer griffbereit oben
+g Einfügen braucht auch bei Tausenden nur wenige Schritte
+n In einem Heap ist immer alles von vorn bis hinten sortiert # Nur das oberste steht fest, der Rest ist nur grob geordnet.
+n Ein Heap findet jedes beliebige Element sofort # Nur das oberste. Andere muss man suchen.
+! Steht alles vorher fest und ändert sich nicht, sortier einmal und geh der Reihe nach durch.
+
+@dynwahl | dynprog
+f Dein rekursives Fibonacci braucht für `Fib(45)` viele Sekunden. Was hilft?
++ Schon berechnete Ergebnisse merken
+- Einen schnelleren Computer kaufen # Schon wenige Zahlen weiter wäre auch der zu langsam.
+- Alles mit `async` schreiben # Es wird gerechnet, nicht gewartet. `async` hilft da nicht.
+g Dieselben Teilaufgaben kommen millionenfach vor
+g Mit Merken wird jede nur einmal gerechnet
+n Rekursion ist bei jeder Aufgabe furchtbar langsam # Nur, wenn dabei dasselbe immer wieder gerechnet wird.
+n Das Merken macht das Ergebnis ungenauer # Es kommt genau dasselbe heraus.
+! Kommen die Teilaufgaben nie doppelt vor, bringt das Merken nichts.
+
+@repowahl | repo
+f Deine Highscores liegen in einer Datei, später vielleicht in einer Datenbank. Wie greift das Spiel darauf zu?
++ Über ein Interface `IHighscores`, dahinter die Datei
+- Überall direkt mit `File.ReadAllText` # Beim Wechsel müsstest du jede dieser Stellen finden und ändern.
+- Gleich beides einbauen und mit `if` umschalten # Das macht jede Stelle doppelt so lang.
+g Beim Wechsel ändert sich nur eine Klasse
+g Zum Testen reicht eine Liste im Speicher
+n Interfaces machen Dateizugriffe schneller # Das Tempo ändert sich nicht.
+n Datenbanken kann man nur über ein Interface benutzen # Es geht auch direkt, nur tauscht man dann schwerer.
+! Für ein winziges Programm, das du nächste Woche wegwirfst, ist es zu viel Aufwand.
+
+@messen | benchmark profil
+f Du glaubst, `for` sei schneller als `foreach`, und willst es genau wissen. Wie misst du?
++ Mit BenchmarkDotNet, im Release-Modus
+- Mit einer Stoppuhr, ein Durchlauf im Debugger # Der erste Lauf enthält das Übersetzen, und im Debugger ist alles langsamer.
+- Gar nicht, das steht bestimmt im Internet # Es hängt von deinem Code und der .NET-Version ab.
+g Ein Aufwärmen sorgt dafür, dass fertig übersetzter Code gemessen wird
+g Viele Wiederholungen gleichen Störungen aus
+n Ein einziger Lauf ist am ehrlichsten, der Rest ist geschönt # Ein Lauf kann durch Zufall langsam oder schnell sein.
+n Im Debug-Modus sind die Zahlen genauer # Dort sind die Verbesserungen des Compilers ausgeschaltet.
+! Willst du wissen, wo ein ganzes Programm hängt, nimm zuerst einen Profiler.
+
+@bits | binaer hexa
+f Ein Gegner hat 6 Zustände, die alle gleichzeitig gelten können: brennt, vergiftet, unsichtbar … Wie speicherst du sie platzsparend für 100 000 Gegner?
++ Als Bits in einer einzigen Zahl
+- Als Text: `"brennt,vergiftet"` # Das braucht viel Speicher und muss jedes Mal zerlegt werden.
+- Als eine Zahl von 1 bis 6 # Damit kann immer nur ein Zustand gelten.
+g Jedes Bit ist ein eigenes Ja oder Nein
+g Alle Zustände passen in ein einziges Byte
+n Bits sind genauer als `bool` # Beide kennen genau zwei Werte.
+n Mit Bits kann man höchstens 6 Zustände speichern # Ein `int` hat 32 Bits, also 32 Zustände.
+! Bei zehn Gegnern nimm sechs `bool`-Felder. Das ist leichter zu lesen.
+
+@bedingungen | boole gatter
+f In deinem Code steht `if (!(tot == false && pause == false))`. Was machst du?
++ Umformen zu `if (tot || pause)`
+- Einen Kommentar darüber schreiben # Besser als nichts, aber der Code bleibt schwer zu lesen.
+- Zwei verschachtelte `if` daraus machen # Das wird länger und nicht klarer.
+g Beide Fassungen sind in allen vier Fällen gleich
+g Verneinungen von Verneinungen liest man leicht falsch
+n Die kurze Fassung prüft weniger genau, reicht hier aber aus # Sie liefert immer dasselbe Ergebnis.
+n `||` ist nur bei Zahlen erlaubt # Es verbindet Wahrheitswerte, keine Zahlen.
+! Eine Wahrheitstabelle mit vier Zeilen beweist, dass beides gleich ist.
+
+@dateien | dateisystem datei
+f Dein Spiel überschreibt den Spielstand. Mitten im Schreiben geht der Strom aus. Wie verhinderst du, dass alles weg ist?
++ Erst eine zweite Datei schreiben, dann umbenennen
+- Einfach öfter speichern, zum Beispiel jede Minute # Dann passiert es sogar öfter mitten im Schreiben.
+- Die Datei vorher löschen, damit Platz ist # Dann ist der alte Stand schon weg, bevor der neue da ist.
+g Bis zum Umbenennen bleibt der alte Stand heil
+g Das Umbenennen geht in einem Schritt
+n Das Umbenennen kopiert alle Daten nochmal # Auf demselben Laufwerk wird nur der Eintrag geändert.
+n Zwei Dateien belegen für immer doppelt Platz # Nach dem Umbenennen gibt es wieder nur eine.
+! Für unwichtige Dateien, die man neu berechnen kann, reicht einfaches Überschreiben.
+
+@speicherwahl | verwalter ram
+f Ein Programm fordert 50 GB an, dein PC hat 16 GB RAM. Warum stürzt es oft trotzdem nicht sofort ab?
++ Weil der Speicher nur virtuell ist
+- Weil der Garbage Collector den Rest löscht # Er löscht nur, was niemand mehr braucht, und schafft keinen neuen Platz.
+- Weil 50 GB gepackt in 16 GB passen # Darauf kann man sich nicht verlassen.
+g Echter Speicher wird erst beim Benutzen zugeteilt
+g Selten Benutztes kann auf die Festplatte ausgelagert werden
+n Virtueller Speicher ist schneller als echter und nie zu Ende # Ausgelagertes ist viel langsamer.
+n Jedes Programm sieht den Speicher aller anderen # Gerade nicht, jedes sieht nur seinen eigenen.
+! Benutzt das Programm wirklich alles, wird der PC sehr langsam oder das Programm endet.
+
+@spritewahl | sprite render
+f Dein Spiel hat 200 kleine Figuren-Bilder. Wie lieferst du sie der Grafikkarte?
++ Alle auf einem großen Bild, einem Atlas
+- Jedes Bild einzeln laden und wechseln # Jeder Wechsel kostet Zeit, und das 200-mal pro Bild.
+- Als Text mit Farbwerten # Der müsste erst umgerechnet werden und ist riesig.
+g Die Grafikkarte muss das Bild nicht ständig wechseln
+g Viele Figuren können in einem Rutsch gemalt werden
+n Ein Atlas macht die Bilder schärfer und die Farben kräftiger # Die Pixel bleiben genau gleich.
+n Ein Bild darf höchstens eine Figur enthalten # Gerade das ist nicht so.
+! Riesige Hintergründe lässt man besser als eigene Bilder.
+
+@kachelwahl | kacheln
+f Dein Level ist 200 × 50 Felder groß und besteht aus 12 verschiedenen Bausteinen. Wie speicherst du es?
++ Als 2D-Array mit der Nummer des Bausteins
+- Als 10 000 einzelne Objekte mit Bild und Position # Das braucht viel mehr Speicher, obwohl die Position schon im Platz steckt.
+- Als ein großes, fertig gemaltes Bild # Dann weiß das Spiel nicht, wo eine Wand ist.
+g Aus dem Platz im Array ergibt sich die Position
+g Ob dort eine Wand ist, weiß man mit einem einzigen Zugriff
+n Ein 2D-Array kann nur quadratische Level speichern # 200 × 50 geht genauso.
+n Mit Nummern kann man das Level nicht mehr ändern # Eine Zahl ändern reicht, und der Baustein ist ein anderer.
+! Ist die Welt riesig und fast leer, passt ein Dictionary mit den belegten Feldern besser.
+
+@physikwahl | physik kollision
+f Ein schneller Pfeil fliegt manchmal durch eine dünne Wand hindurch. Was ist die beste Abhilfe?
++ Den ganzen Weg des Pfeils prüfen
+- Die Wand unsichtbar dicker machen # Dann bleibt der Spieler an Luft hängen.
+- Den Pfeil langsamer machen # Das ändert das Spiel, nur um den Fehler zu verstecken.
+g Zwischen zwei Bildern springt der Pfeil weiter, als die Wand dick ist
+g So klappt es bei jedem Tempo
+n Der Fehler liegt an der Rundung von `float` # Es liegt am großen Schritt, nicht am Runden.
+n Mit mehr Farben würde man den Pfeil besser treffen # Farben haben mit der Kollision nichts zu tun.
+! Für langsame Dinge reicht der Endpunkt, das spart Rechenzeit.
+
+@kraftwahl | kraft zeitschritt
+f Auf einem schnellen PC springt deine Figur höher als auf einem langsamen. Was änderst du?
++ Die Physik läuft in festen Zeitschritten
+- Das Spiel auf schnellen PCs bremsen # Dann ruckelt es dort ohne Grund.
+- Die Sprungkraft für jeden PC einzeln einstellen # Das kann niemand für alle Geräte ausprobieren.
+g Gleiche Schritte ergeben überall denselben Sprung
+g Bilder und Physik dürfen verschieden schnell laufen
+n Feste Schritte brauchen eine stärkere Grafikkarte # Mit der Grafik hat das nichts zu tun.
+n Die Schwerkraft ist auf schnellen PCs größer # Nur die Rechenschritte sind anders groß.
+! Für reine Anzeige, etwa ein Aufblinken, reicht `deltaTime`.
+
+@animationwahl | animation zustand
+f Deine Figur soll laufen, springen und schlagen. Wie bestimmst du, welche Animation läuft?
++ Mit einem Zustand und festen Übergängen
+- Mit fünf `bool`: `laeuft`, `springt`, `schlaegt` … # Mehrere können gleichzeitig wahr sein, und keiner weiß, was gilt.
+- Immer die zuletzt gedrückte Taste nehmen # Dann bricht ein Schlag ab, sobald man losläuft.
+g Es gilt immer genau ein Zustand
+g Man sieht an einer Stelle, was worauf folgen darf
+n Ein Zustandsautomat braucht keine Bilder # Bilder brauchst du trotzdem, er wählt sie nur aus.
+n Mit `enum` laufen Animationen flüssiger # Flüssig wird es durch mehr Bilder oder Übergänge.
+! Bei einer Münze, die sich nur dreht, reicht eine einfache Schleife.
+
+@listewahl | list array
+f Du brauchst die Namen der 12 Monate. Array oder `List`?
++ Array
+- `List`, die ist moderner # Um modern geht es nicht. Hier wächst nichts.
+- Zwölf einzelne Variablen # Dann kannst du nicht mit einer Schleife darüber gehen.
+g Die Anzahl steht für immer fest
+g Es zeigt jedem Leser: Hier kommt nichts dazu
+n Eine `List` kann keine Texte speichern # Doch, `List<string>` geht problemlos.
+n Arrays beginnen bei 1, das passt zu Monaten # Auch Arrays beginnen bei 0.
+! Kommen Einträge dazu oder verschwinden, nimm eine `List`.
+
+@variablenwahl | var1 namen
+f Der Mehrwertsteuersatz kommt an 14 Stellen in deinem Programm vor. Was tust du?
++ Eine `const` mit gutem Namen anlegen
+- An jeder Stelle `0.19` schreiben # Ändert sich der Satz, vergisst man leicht eine Stelle.
+- Eine Variable `m` anlegen # Was `m` bedeutet, weiß in einem Monat niemand mehr.
+g Beim Ändern gibt es nur eine Stelle
+g Der Name erklärt, was die Zahl bedeutet
+n `const` macht jede Rechnung mit der Zahl genauer # Der Wert ist derselbe.
+n Zahlen im Code sind verboten # Erlaubt sind sie, nur schwer zu verstehen.
+! Zahlen wie 0, 1 oder 2 dürfen stehen bleiben, wenn der Sinn sofort klar ist.
+
+@ifwahl | if elseif switch
+f Je nach Wochentag soll ein anderer Text kommen, sieben Fälle. Was ist am übersichtlichsten?
++ Ein `switch`-Ausdruck
+- Sieben `if` untereinander, ohne `else` # Alle werden geprüft, und man sieht nicht, dass nur einer gelten kann.
+- Ein `if` mit sieben Bedingungen und `||` # Dann ist der Text für alle Tage derselbe.
+g Alle Fälle hängen an demselben Wert
+g Fall und Ergebnis stehen direkt nebeneinander
+n `switch` geht nur mit Zahlen # Texte, `enum` und Muster gehen auch.
+n Bei `if` darf man höchstens drei Fälle haben # So eine Grenze gibt es nicht.
+! Hängt jeder Fall an einer anderen Bedingung, passt `if` und `else if` besser.
+
+@methodenwahl | parameter return mehr-param methode
+f Dieselben acht Zeilen, die einen Schaden ausrechnen, stehen an drei Stellen, nur mit anderen Zahlen. Was tust du?
++ Eine Methode mit Parametern, die den Schaden zurückgibt
+- So lassen, es funktioniert ja # Einen Fehler darin musst du dann dreimal finden.
+- Eine Methode ohne Parameter, die globale Variablen liest # Dann muss man vor jedem Aufruf die richtigen Variablen setzen.
+g Ein Fehler wird an einer Stelle behoben
+g Die verschiedenen Zahlen kommen als Parameter hinein
+n Methoden brauchen immer drei Parameter, das passt hier genau # Es können auch null oder einer sein.
+n Kopierter Code läuft langsamer # Am Tempo liegt es nicht, sondern am Pflegen.
+! Zwei Zeilen, die nur zufällig gleich aussehen, muss man nicht zusammenlegen.
+
+@textwahl | interpol split
+f Du baust Sätze wie „Mia hat 3 von 5 Punkten“. Wie schreibst du das?
++ `$"{name} hat {p} von {max} Punkten"`
+- `name + " hat " + p + " von " + max + " Punkten"` # Es klappt, aber ein Leerzeichen vergisst man leicht.
+- Mit `Replace` in einem Mustertext # Umständlich, und ein Name mit dem Platzhalter darin macht Ärger.
+g Man liest den Satz so, wie er herauskommt
+g Leerzeichen und Zeichen dazwischen sieht man sofort
+n Nur mit `$` kann man Zahlen in Text einbauen # Mit `+` geht es auch.
+n Mit `$` wird der Text automatisch übersetzt # Eine Übersetzung musst du selbst einbauen.
+! Für Tausende Stücke in einer Schleife nimm einen `StringBuilder`.
+
+@rechenwahl | rechnen parse
+f Du rechnest Preise zusammen, zum Beispiel 0,10 € und 0,20 €. Welcher Typ?
++ `decimal`
+- `double` # Dann kommt 0,30000000000000004 heraus.
+- `int` in ganzen Euro # Dann gehen die Cent verloren.
+g Zehntel und Hundertstel werden genau gespeichert
+g Bei Geld fällt auch ein winziger Fehler irgendwann auf
+n `decimal` rechnet von allen Zahlentypen am schnellsten # Es ist langsamer als `double`.
+n Mit `decimal` kann man nicht runden # `Math.Round` geht auch damit.
+! Ganze Cent in einem `int` oder `long` gehen auch, und zwar genau.
+
+@linqwahl | linq1 linq2
+f Aus einer Liste von Gegnern brauchst du die Namen aller lebenden, alphabetisch. Wie?
++ `Where`, `OrderBy` und `Select` aneinanderhängen
+- Eine Schleife mit Hilfsliste und eigenem Sortieren # Das geht, sind aber viele Zeilen für eine einfache Frage.
+- Die Toten aus der Liste löschen und dann ausgeben # Dann fehlen sie auch überall sonst im Spiel.
+g Jeder Schritt sagt, was er tut
+g Die ursprüngliche Liste bleibt, wie sie ist
+n LINQ ist immer schneller als eine Schleife # Oft ist es etwas langsamer. Hier zählt die Lesbarkeit.
+n `OrderBy` sortiert die Liste selbst um # Es liefert eine neue Reihenfolge, die Liste bleibt.
+! In der Spielschleife mit Tausenden Objekten kann eine einfache `for`-Schleife besser sein.

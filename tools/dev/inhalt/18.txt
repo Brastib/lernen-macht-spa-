@@ -121,6 +121,8 @@ else Console.WriteLine($"{p[0] + dx / l * s:F2} {p[1] + dy / l * s:F2}");
 < 0 0 ; 3 4 ; 3
 < 0 0 ; 3 4 ; 9
 < 1 1 ; 1 1 ; 2
+< 1 5 ; 1 9 ; 2
+< 6 2 ; 0 2 ; 1,5
 ! Ist die Länge kleiner oder gleich s, bist du da. Das verhindert auch das Teilen durch 0.
 ## kollision | Kollision
 **Zwei Kreise** berühren sich, wenn ihr Abstand kleiner ist als beide Radien zusammen.
@@ -314,4 +316,6 @@ Console.WriteLine($"Lebt, Länge {schlange.Count}");
 < 3 3 ; 9 9 ; RRR
 < 5 5 ; 1 0 ; RRL
 < 4 4 ; 0 1 ; UURO
+< 4 4 ; 3 3 ; RO
+< 4 4 ; 3 3 ; UL
 ! Neuer Kopf = alter Kopf + Richtung. Frisst sie nicht, fällt das letzte Stück weg. Dann erst auf Wand und Körper prüfen.

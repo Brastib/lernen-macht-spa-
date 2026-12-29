@@ -226,4 +226,5 @@ Console.WriteLine(max);
 < 3 9 4
 < 1 2 8
 < -5 -2 -9
+< 7 3 1
 ! Was ist, wenn alle Zahlen negativ sind? Und schaut die Schleife auch das letzte Element an?
