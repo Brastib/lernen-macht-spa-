@@ -72,6 +72,17 @@ Rechnung `js/dev/verstehen.js`, Zeichnung `js/dev/speicher.js`, Inhalte `js/dev/
 ## Buch
 „Schrödinger programmiert C#“, 4. Auflage (Regler oben rechts → „Ich habe das Buch“, `st.buch`). Buch-Aufgaben (`js/dev/buch.js`, Test `tests/dev/test_buch.mjs`): lesen, dann Fragen zum Abschnitt. Die Stufe (`st.b.stufe`, 0–6) bestimmt 2 bis 12 Seiten und 3 bis 10 Fragen: ab 80 % richtig eine Stufe länger, unter 60 % kürzer, unter 40 % dieselbe Stelle einmal nochmal. Obergrenze nach eingestellter Zeit. Sie wechseln sich mit den Lektionen ab und sind ein Wochenziel. Knopf „15 Min. keine Buch-Aufgaben“: solange kommen keine von selbst, danach automatisch wieder. In `themen.py` stehen nur Kapitel- und Seitenzahlen und eigene Kurznamen, keine Texte aus dem Buch.
 
+## Aufgaben-Fabrik (Phase 5, ab 2.63)
+Rechnung `js/dev/fabrik.js`, Inhalte `js/dev/fabrik.json` (aus `tools/dev/inhalt/blind.txt` und `entscheiden.txt`, gebaut mit `python3 tools/dev/fabrik.py`).
+- **Neue Aufgabe** (`kombi`): Quelle + Filter + Umbau + Ergebnis, gewürfelt nur aus Gelerntem. Jeder Baustein hat C# und dieselbe Rechnung in JavaScript. `guete()` verwirft Aufgaben, bei denen ein Baustein oder eine Grenze keinen Unterschied macht. `fabrik.py` vergleicht bei jedem Bauen 600 Stück mit dem echten Compiler.
+- **Blind Coding** (`blind`): 22 ausgearbeitete Aufträge, danach auch gewürfelte. Nur das erste Beispiel ist zu sehen, von den anderen Tests nur der Name. „Test zeigen“ zählt als Hilfe.
+- **Rückwärts** (`rueck`): 3 bis 4 Beispiele, die Regel findet man selbst. Passt sie bei einem geheimen Test nicht, kommt der als Beispiel dazu. Falsch raten zählt nicht als Stolperstein.
+- **Begründen**: 38 ausgearbeitete Entscheidungen (`begruenden`: wählen, dann 2 gute Gründe von 4), sonst aus den Ankreuz-Fragen (`widerlegen`: zu jeder falschen Antwort der passende Einwand). Zu allen 193 Themen gibt es etwas.
+- **Hilfe ausblenden**: `hilfe()` gibt 0, 1 oder 2. Ab dem ersten eigenen Programm kommt der Tipp erst nach einem Versuch, ab Stufe 3 ist der Editor leer (Gerüste bleiben). Ging es zuletzt schief, ist alles wieder da. „Hilfe dazuholen“ geht immer und zählt wie ein Tipp.
+- **Stufe 4**: neue Aufgabe ohne Hilfe, fremder Fehler, eins davon frühestens 21 Tage nach dem ersten Mal, eine Entscheidung begründet. Bei 134 Themen (z. B. SQL, Shader) kann die Fabrik nichts Neues würfeln. Dort zählt ein Programm aus dem Kopf (`kopf`). Das zeigt weniger als eine wirklich neue Aufgabe.
+- „Aufgabe unklar?“ sortiert die Bauart aus (`st.unklar`). `st.fab` merkt sich die letzten 60 Bauarten, `st.vs['blind.…']` und `st.vs['warumwahl.…']`, was wann dran war. Kennzeichen neuer Aufgaben: `q.frisch` (nicht `neu`, das ist bei `wenn` die geänderte Zeile).
+- **Güte der Tests**: `python3 tools/dev/guete.py` baut Fehler in alle Musterlösungen ein und zeigt, welche kein Test bemerkt. Durchgesehene Ausnahmen stehen in `inhalt/harmlos.txt`.
+
 ## Üben mit Spaß (Startseite)
 - **Knobel-Aufgaben** `js/dev/varianten.js`: macht aus vorhandenen Aufgaben drei neue Arten. `puzzle` (Zeilen ordnen, falsche bleiben übrig; andere richtige Reihenfolgen zählen, weil das Programm wirklich läuft), `werte` („Sei der Computer“, aus der Schritt-Ansicht `q.p` oder frisch erzeugt), `detektiv` (ein eingebauter Fehler, `q.b`).
 - `q.b` entsteht beim Bauen: `tools/dev/mutanten.py` baut Fehler in richtige Programme ein, der Compiler prüft, ob wirklich etwas schiefgeht.
@@ -100,6 +111,7 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 `python3 tests/dev/test_academy.py` (Vertiefungen, Themenkarte, Labor, Tests mit Programmieren) · `test_auftraege.py` (Lösung zu jedem Studio-Auftrag) · `test_inhalt_app.py` (jedes Beispiel und jede Lösung in der App, ca. 10 Min.). Einzeln laufen lassen, gleichzeitig werden sie zu langsam.
 `python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
 `node tests/dev/test_planer.mjs` (Gedächtnis, Voraussetzungen, Stufen, Planer, Simulationen) · `python3 tests/dev/test_planer.py` (in der App)
+`node tests/dev/test_fabrik.mjs` (Würfeln, Stufe 4, Hilfe) · `python3 tests/dev/test_fabrik.py` (in der App, spielt jede Begründung durch)
 `node tests/dev/test_verstehen.mjs` (Vorhersagen, Speicherbild, Ketten, Duelle) · `python3 tests/dev/test_verstehen.py` (in der App) · `python3 tests/csharp/test_uebernahme.py` (Offline-Speicher der Laufzeit)
 `node tests/dev/test_dna.mjs` (Denkfehler, Gründe, Simulation) · `python3 tests/dev/test_dna.py` (Nachfrage bis Kontrolle in der App)
 `node tests/dev/test_wissen.mjs` (Protokoll, Profil, Prüfungswahl) · `python3 tests/dev/test_diagnose.py` (Mein Wissen, Startprüfung, Sicherheits-Frage)
