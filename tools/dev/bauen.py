@@ -118,6 +118,22 @@ def prueflauf(auftraege):
         if z.startswith('{'): r = json.loads(z); erg[r['id']] = r
     return erg, p
 
+LAUNE = re.compile(r'Random|Zufall|\.Now|UtcNow|Ticks|Stopwatch|GetTotal|GetHashCode|NewGuid|ProcessorCount|Environment|Collect\(|Thread|Parallel|Task\.Run|WhenAny|DateTime')
+def was_wenn(q, test, ms, erg):
+    """„Was wäre, wenn?“: Umbauten mit bekannter Wirkung. [[Zeile, neue Zeile, Art, Wirkung, neue Ausgabe]] · Wirkung: x andere Ausgabe, g gleiche, a stürzt ab, c startet nicht"""
+    aus = test['aus'].rstrip(); code = q.get('l') if q['a'] == 'code' else q['c']
+    klein = lambda t: t.count('\n') < 4 and len(t) <= 70
+    if LAUNE.search(code) or not aus or not klein(aus) or code.count('\n') > 22: return None
+    out, da, je = [], {aus.strip()}, {}
+    for n, m in enumerate(ms):
+        r = erg.get(f"{q['id']}~{n}~0")
+        if m[0] in ('zeichen', 'namen') or not r or r['absturz'] == 'ZEITLIMIT': continue   # Tippfehler sagen nichts übers Verstehen
+        neu = r['aus'].rstrip(); w = 'c' if r['fehler'] else 'a' if r['absturz'] else 'g' if neu == aus else 'x'
+        if w == 'x' and (not klein(neu) or not neu.strip() or neu.strip() in da): continue
+        if je.get(w, 0) >= (3 if w == 'x' else 1): continue
+        je[w] = je.get(w, 0) + 1; da.add(neu.strip()); out.append([m[2], m[3], m[1], w, *([neu] if w == 'x' else [r['absturz']] if w == 'a' else [r['fehler'][0][1]] if w == 'c' else [])])
+    return sorted(out, key=lambda x: 'xagc'.index(x[3]))[:4] or None
+
 def kaputt(kap):
     """Fehler in richtige Programme einbauen (mutanten.py) und prüfen, ob sie wirklich etwas kaputt machen"""
     auftr, zu = [], {}
@@ -149,6 +165,8 @@ def kaputt(kap):
                 r = erg.get(f'{i}~{n}~0'); a = r and r['ok'] and r['aus'].rstrip()
                 if a and a.strip() not in da and len(a) <= 60: da.add(a.strip()); g.append([a, m[2], m[3].strip(), m[1]])
             if g: q['g'] = g[:6]
+        wn = was_wenn(q, tests[0], ms, erg)
+        if wn: q['wn'] = wn
         b = mutanten.waehle(q, gut)
         if b: q['b'] = b; anz += len(b)
     return anz, len(auftr)

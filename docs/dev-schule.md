@@ -44,6 +44,18 @@ C#-Ausbildung von null bis zum Profi: 32 Kapitel, 245 Lektionen, 907 Aufgaben, d
 - `q.g` in kurs.json: falsche Ausgabe → Zeile, die dafür anders aussehen müsste („Deine Antwort käme heraus, wenn Zeile 3 so aussähe“).
 - Simulation (`test_dna.mjs`, erdachte Lernende, keine echten): 58 von 60 Denkfehlern gefunden, im Mittel nach 6 Runden. Ohne Denkfehler, aber mit 20 % Zufallsfehlern: 3 falsche Funde bei 40 Lernenden.
 
+## Verstehen (seit v762, Phase 4 des Lerntrainers)
+Rechnung `js/dev/verstehen.js`, Zeichnung `js/dev/speicher.js`, Inhalte `js/dev/verstehen.json`. Keine eigene Lernwelt: Alles läuft durch dieselbe Runde, dasselbe Protokoll und denselben Planer.
+- **Was wäre, wenn?** (`wenn`): eine geänderte Zeile, vorhersagen, was passiert. Daten `q.wn` in kurs.json = `[Zeile, neue Zeile, Art, Wirkung, neue Ausgabe]`, Wirkung `x` anders, `g` gleich, `a` Absturz, `c` startet nicht. `bauen.py` hat beide Fassungen laufen lassen. Zu ungelösten Programmier-Aufgaben kommt nie eine Frage (würde die Lösung verraten).
+- **Speicherbild** (`bild`): Stack, Heap und Pfeile. `Spur.Bild` in `tools/csharp/Schritte.cs` schreibt je Schritt `[Stapel, Heap]` mit, eine Zahl als Wert ist die Nummer eines Objekts. Die Fragen leitet `bildFragen` aus dem Unterschied zweier Schritte ab. Für eigenen Code: Labor oder „Schritt für Schritt“, Umschalter „Speicherbild“. Texte stehen zur Übersicht direkt in der Variable, obwohl sie Objekte sind. Wartende Methoden zeigen den Stand beim Aufruf.
+- **Warum-Kette**: 3 bis 5 Fragen, jede tiefer, am Ende eigene Worte mit Checkliste (`st.worte`, wird nicht bewertet).
+- **Begriffs-Duell** (`zuordnen`): 6 Fälle zuordnen, danach ein Programm mit der richtigen Wahl.
+- **Aus dem Kopf**: eine gelöste Aufgabe nochmal, ohne Tipp und Lösung. Der Startcode fällt weg, außer er enthält Werte, die nicht im Auftrag stehen, oder ist ein ganzes Gerüst (`kopfStart`).
+- **Erklär deinen Code** (`mein`): Fragen zum eigenen Programm aus der Schritt-Ansicht, auch über „Fragen dazu“ nach einer gelösten Aufgabe.
+- **Stufe 2** braucht jetzt zusätzlich eine vorhergesagte Änderung, ein Speicherbild, ein Duell oder erklärten eigenen Code. Wer die alte Stufe 2 hatte, behält sie (`P.vx`).
+- **Inhalte ändern**: `tools/dev/inhalt/warum.txt`, `duell.txt`, `bild.txt` (Format oben in `tools/dev/verstehen.py`) → `python3 tools/dev/verstehen.py -v`. Der Test achtet darauf, dass die richtige Antwort nicht die längste ist.
+- **C#-Laufzeit neu gebaut**: `CSHARP` in sw.js hochzählen. Unveränderte Dateien übernimmt `csharpUebernehmen`, neu geladen wird nur der Rest (dieses Mal 1,2 von 27 MB).
+
 ## Regeln
 - Falsch beantwortete Aufgaben kommen am Ende der Runde nochmal. Jede Lektion mischt bis zu 3 ältere Fragen ein.
 - Wiederholung je Thema: Stufe 0–6 mit 1, 2, 5, 12, 25, 50, 90 Tagen Abstand. Fehler: morgen wieder.
@@ -88,6 +100,7 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 `python3 tests/dev/test_academy.py` (Vertiefungen, Themenkarte, Labor, Tests mit Programmieren) · `test_auftraege.py` (Lösung zu jedem Studio-Auftrag) · `test_inhalt_app.py` (jedes Beispiel und jede Lösung in der App, ca. 10 Min.). Einzeln laufen lassen, gleichzeitig werden sie zu langsam.
 `python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
 `node tests/dev/test_planer.mjs` (Gedächtnis, Voraussetzungen, Stufen, Planer, Simulationen) · `python3 tests/dev/test_planer.py` (in der App)
+`node tests/dev/test_verstehen.mjs` (Vorhersagen, Speicherbild, Ketten, Duelle) · `python3 tests/dev/test_verstehen.py` (in der App) · `python3 tests/csharp/test_uebernahme.py` (Offline-Speicher der Laufzeit)
 `node tests/dev/test_dna.mjs` (Denkfehler, Gründe, Simulation) · `python3 tests/dev/test_dna.py` (Nachfrage bis Kontrolle in der App)
 `node tests/dev/test_wissen.mjs` (Protokoll, Profil, Prüfungswahl) · `python3 tests/dev/test_diagnose.py` (Mein Wissen, Startprüfung, Sicherheits-Frage)
 `node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)

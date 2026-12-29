@@ -1,0 +1,512 @@
+@gleich | = | == | if
+k Ein `=` speichert, zwei `==` vergleichen.
+a Die Punkte sollen 0 werden | Hier wird ein Wert gespeichert.
+b Prüfen, ob das Passwort stimmt | Es wird verglichen, nichts gespeichert.
+a Einer neuen Variable den Startwert 5 geben | Jede Variable bekommt ihren Wert mit einem `=`.
+b In einem `if` fragen, ob `leben` genau 0 ist | Im `if` steht eine Frage, also `==`.
+b Das Ergebnis ist `true` oder `false` | Nur ein Vergleich liefert wahr oder falsch.
+a Danach steht in der Variable etwas anderes als vorher | Vergleichen ändert nichts, speichern schon.
+% Lies eine Zahl ein. Ist sie genau 7, setz `text` auf `Treffer`, sonst bleibt `daneben`. Gib `text` aus.
+```
+int zahl = int.Parse(Console.ReadLine());
+string text = "daneben";
+```
+```
+int zahl = int.Parse(Console.ReadLine());
+string text = "daneben";
+if (zahl == 7) text = "Treffer";
+Console.WriteLine(text);
+```
+< 7
+< 8
+! Im `if` vergleichst du, dahinter speicherst du.
+
+@schleifen | for | while | for
+k `for`, wenn man vorher weiß, wie oft. `while`, wenn etwas anderes entscheidet.
+a Die Zahlen von 1 bis 50 ausgeben | Die Anzahl steht vorher fest.
+b Nachfragen, bis die Eingabe stimmt | Niemand weiß, wie viele Versuche es werden.
+b Würfeln, bis eine 6 kommt | Das kann einmal dauern oder zwanzigmal.
+a Jeden Platz eines Arrays mit seiner Nummer ausgeben | `Length` sagt, wie oft.
+b Eine Zahl halbieren, bis sie unter 1 ist | Die Bedingung entscheidet, nicht ein Zähler.
+a Genau dreimal Hallo sagen | Dreimal ist eine feste Anzahl.
+% Lies Zahlen ein, bis eine 0 kommt. Gib aus, wie viele es vor der 0 waren.
+```
+int anzahl = 0;
+```
+```
+int anzahl = 0;
+while (int.Parse(Console.ReadLine()) != 0) anzahl++;
+Console.WriteLine(anzahl);
+```
+< 4 ; 9 ; 0
+< 0
+< 1 ; 1 ; 1 ; 5 ; 0
+! Du weißt vorher nicht, wie viele Zahlen kommen.
+
+@brechen | break | continue | break
+k `break` verlässt die Schleife, `continue` überspringt nur den Rest dieser Runde.
+a Beim ersten Treffer mit dem Suchen aufhören | Der Rest interessiert nicht mehr.
+b Leere Zeilen auslassen, alle anderen bearbeiten | Es geht mit der nächsten Zeile weiter.
+b Nur die geraden Zahlen zusammenzählen, ungerade überspringen | Danach kommt noch mehr.
+a Bei der Eingabe `ende` die Schleife beenden | Danach soll keine Runde mehr kommen.
+a Der Spieler hat kein Leben mehr, die Runden sind vorbei | Die Schleife ist ganz zu Ende.
+b Einen besiegten Gegner in der Liste nicht mehr bewegen | Die anderen Gegner sind noch dran.
+% Lies Zahlen ein. Bei `0` ist Schluss. Negative Zahlen zählen nicht mit. Gib die Summe der übrigen aus.
+```
+int summe = 0;
+while (true)
+{
+    int n = int.Parse(Console.ReadLine());
+
+    summe += n;
+}
+Console.WriteLine(summe);
+```
+```
+int summe = 0;
+while (true)
+{
+    int n = int.Parse(Console.ReadLine());
+    if (n == 0) break;
+    if (n < 0) continue;
+    summe += n;
+}
+Console.WriteLine(summe);
+```
+< 5 ; -3 ; 2 ; 0
+< 0
+< -1 ; -2 ; 8 ; 0
+! Zwei Zeilen fehlen: eine zum Aufhören, eine zum Überspringen.
+
+@reihen | Array | List | list
+k Ein Array hat eine feste Größe, eine `List` wächst mit.
+a Die 7 Wochentage | Es werden immer 7 bleiben.
+b Gegner, die im Spiel kommen und verschwinden | Die Anzahl ändert sich ständig.
+a Ein Schachbrett mit 64 Feldern | Die Größe steht fest.
+b Alles, was der Nutzer eintippt, bis er fertig ist | Du weißt vorher nicht, wie viel es wird.
+b Du willst `Add` und `Remove` benutzen | Diese Methoden hat nur die Liste.
+a Die Anzahl heißt `Length` | Bei der Liste heißt sie `Count`.
+% Lies Wörter ein, bis `fertig` kommt. Gib sie danach in umgekehrter Reihenfolge aus, jedes in einer Zeile.
+```
+string wort = Console.ReadLine();
+```
+```
+string wort = Console.ReadLine();
+var worte = new List<string>();
+while (wort != "fertig")
+{
+    worte.Add(wort);
+    wort = Console.ReadLine();
+}
+for (int i = worte.Count - 1; i >= 0; i--) Console.WriteLine(worte[i]);
+```
+< Holz ; Stein ; Erz ; fertig
+< fertig
+< eins ; fertig
+! Du weißt nicht, wie viele Wörter kommen. Also brauchst du etwas, das wächst.
+
+@nachschlagen | List | Dictionary | dict
+k In der `List` sucht man nach Platz, im `Dictionary` nach einem Schlüssel.
+b Zu einem Namen die Telefonnummer finden | Der Name ist der Schlüssel.
+a Die Reihenfolge der Spieler am Tisch | Hier zählt der Platz.
+b Zählen, wie oft jedes Wort vorkommt | Das Wort ist der Schlüssel, die Anzahl der Wert.
+a Eine Playlist, die der Reihe nach läuft | Die Reihenfolge ist wichtig, Lieder dürfen doppelt sein.
+b Zu jedem Gegenstand seinen Preis merken | Du fragst mit dem Gegenstand nach dem Preis.
+a Alle Messwerte von heute, auch doppelte | Ein Schlüssel darf nur einmal vorkommen, ein Messwert öfter.
+% Lies drei Wörter ein. Gib danach aus, wie oft das **erste** Wort dabei war. Zähl alle Wörter mit einem `Dictionary`.
+```
+var zahl = new Dictionary<string, int>();
+string erstes = null;
+```
+```
+var zahl = new Dictionary<string, int>();
+string erstes = null;
+for (int i = 0; i < 3; i++)
+{
+    string w = Console.ReadLine();
+    erstes ??= w;
+    zahl[w] = zahl.GetValueOrDefault(w) + 1;
+}
+Console.WriteLine(zahl[erstes]);
+```
+< ja ; nein ; ja
+< a ; b ; c
+< x ; x ; x
+m zahl\[ | Benutz das Dictionary `zahl` zum Zählen.
+! `zahl[wort]` ist der Zähler zu diesem Wort. Beim ersten Mal ist noch keiner da.
+
+@zurueckgeben | return | WriteLine | return
+k `return` gibt dem Programm etwas zurück, `WriteLine` zeigt dem Menschen etwas.
+a Mit dem Ergebnis soll danach weitergerechnet werden | Nur ein zurückgegebener Wert lässt sich weiterverwenden.
+b Der Spieler soll seinen Punktestand sehen | Das ist etwas für den Bildschirm.
+a Die Methode ist danach sofort zu Ende | Nach `WriteLine` läuft sie weiter.
+b Eine `void`-Methode soll etwas anzeigen | `void` gibt nichts zurück, anzeigen darf sie trotzdem.
+a `int x = Doppelt(4);` soll klappen | Ohne `return` gibt es nichts, was in `x` könnte.
+b Der Text soll in der Konsole stehen | Dafür ist `WriteLine` da.
+% Schreib `Doppelt`, das das Doppelte **zurückgibt**. Das Programm rechnet damit weiter.
+```
+int n = int.Parse(Console.ReadLine());
+Console.WriteLine(Doppelt(Doppelt(n)) + 1);
+int Doppelt(int x)
+{
+
+}
+```
+```
+int n = int.Parse(Console.ReadLine());
+Console.WriteLine(Doppelt(Doppelt(n)) + 1);
+int Doppelt(int x)
+{
+    return x * 2;
+}
+```
+< 3
+< 10
+! Das Ergebnis wird draußen weiterverwendet. Also darf die Methode es nicht nur anzeigen.
+
+@umwandeln | Parse | TryParse | tryparse
+k `Parse` stürzt bei Unsinn ab, `TryParse` sagt dir, ob es geklappt hat.
+b Ein Mensch tippt sein Alter ein | Menschen vertippen sich.
+a Der Text `"42"` steht fest in deinem Code | Hier kann nichts schiefgehen.
+b Bei einer falschen Eingabe soll nochmal gefragt werden | Dafür musst du wissen, ob es geklappt hat.
+b Eine Datei kann kaputte Zeilen enthalten | Kaputte Zeilen sollen das Programm nicht beenden.
+a Eine falsche Zahl wäre ein Programmierfehler, und du willst ihn sofort sehen | Dann ist ein Absturz mit Meldung genau richtig.
+a Du hast den Text gerade selbst mit `ToString()` aus einer Zahl gemacht | Er ist ganz sicher eine Zahl.
+% Lies eine Eingabe ein. Ist sie eine Zahl, gib ihr Doppeltes aus, sonst `keine Zahl`.
+```
+string text = Console.ReadLine();
+```
+```
+string text = Console.ReadLine();
+if (int.TryParse(text, out int n)) Console.WriteLine(n * 2);
+else Console.WriteLine("keine Zahl");
+```
+< 21
+< hallo
+< -4
+! Frag erst, ob es klappt, und benutz dann die Zahl.
+
+@staticduell | static | Objekt | static
+k `static` gibt es einmal für alle, Objekt-Sachen gibt es für jedes Objekt.
+b Das Leben eines Gegners | Jeder Gegner hat sein eigenes.
+a Wie viele Gegner es insgesamt schon gab | Das ist eine Zahl für alle.
+a `Math.Sqrt(9)` | Dafür braucht man kein Objekt.
+b Der Name einer Katze | Jede Katze heißt anders.
+a Eine Methode, die nur aus ihren Parametern rechnet | Sie muss sich nichts merken.
+b Eine Methode, die `Hp` verringert | Sie muss wissen, wessen `Hp`.
+% Bau `Ticket`: Jedes neue Ticket bekommt automatisch die nächste Nummer, beginnend bei 1. `Nr` gehört zum einzelnen Ticket.
+```
+int n = int.Parse(Console.ReadLine());
+Ticket t = null;
+for (int i = 0; i < n; i++) t = new Ticket();
+var letztes = new Ticket();
+Console.WriteLine($"{t.Nr} {letztes.Nr}");
+class Ticket
+{
+    public int Nr;
+}
+```
+```
+int n = int.Parse(Console.ReadLine());
+Ticket t = null;
+for (int i = 0; i < n; i++) t = new Ticket();
+var letztes = new Ticket();
+Console.WriteLine($"{t.Nr} {letztes.Nr}");
+class Ticket
+{
+    static int zaehler;
+    public int Nr;
+    public Ticket() { zaehler++; Nr = zaehler; }
+}
+```
+< 1
+< 5
+! Du brauchst beides: einen gemeinsamen Zähler und eine eigene Nummer.
+
+@wertduell | class | struct | struct
+k Eine `class` wird geteilt, ein `struct` wird kopiert.
+b Ein Punkt mit X und Y | Zwei gleiche Punkte sind austauschbar.
+a Ein Spieler, den Karte, Kampf und Anzeige kennen | Alle sollen denselben sehen.
+b Eine Farbe aus Rot, Grün und Blau | Klein, und nur die Werte zählen.
+a Es soll davon erben können | Von einem `struct` kann man nicht erben.
+a `b = a`, und beide zeigen danach auf dasselbe | Kopiert wird nur der Verweis.
+b `b = a`, und danach sind beide unabhängig | Kopiert werden die Daten.
+% Mach aus `Punkt` den richtigen Typ, damit `b` eine echte Kopie ist und `a` stehen bleibt.
+```
+int x = int.Parse(Console.ReadLine());
+var a = new Punkt { X = x };
+var b = a;
+b.X += 5;
+Console.WriteLine($"{a.X} {b.X}");
+class Punkt { public int X; }
+```
+```
+int x = int.Parse(Console.ReadLine());
+var a = new Punkt { X = x };
+var b = a;
+b.X += 5;
+Console.WriteLine($"{a.X} {b.X}");
+struct Punkt { public int X; }
+```
+< 1
+< 20
+m struct Punkt | Ändere den Typ, nicht das Programm darüber.
+! Ein Wort reicht.
+
+@istoderhat | erben | Feld | komposition
+k „Ist ein“ spricht fürs Erben, „hat ein“ für ein Feld.
+a Hund und Tier | Ein Hund ist ein Tier.
+b Auto und Motor | Ein Auto hat einen Motor.
+b Spieler und Inventar | Ein Spieler hat ein Inventar.
+a Kreis und Form | Ein Kreis ist eine Form.
+b Die Waffe soll man im Spiel wechseln können | Ein Feld kann man neu setzen, die Eltern nicht.
+a `Boss` soll überall dort gehen, wo ein `Gegner` erwartet wird | Das geht, wenn er einer ist.
+% Ein `Auto` **hat** einen `Motor`. Gib dem Auto ein Feld dafür und lass `Fahr()` die PS des Motors ausgeben.
+```
+int ps = int.Parse(Console.ReadLine());
+var a = new Auto { Motor = new Motor { Ps = ps } };
+a.Fahr();
+a.Motor = new Motor { Ps = ps * 2 };
+a.Fahr();
+class Motor { public int Ps; }
+class Auto
+{
+
+}
+```
+```
+int ps = int.Parse(Console.ReadLine());
+var a = new Auto { Motor = new Motor { Ps = ps } };
+a.Fahr();
+a.Motor = new Motor { Ps = ps * 2 };
+a.Fahr();
+class Motor { public int Ps; }
+class Auto
+{
+    public Motor Motor;
+    public void Fahr() => Console.WriteLine($"{Motor.Ps} PS");
+}
+```
+< 90
+< 150
+! Das Feld heißt `Motor`, genau wie im Programm oben. Ausgabe zum Beispiel `90 PS`.
+
+@vertrag | interface | abstrakte Klasse | interface
+k Ein Interface verspricht nur. Eine abstrakte Klasse bringt schon etwas mit.
+a Eine Klasse soll mehrere davon erfüllen | Eltern gibt es nur eine, Interfaces beliebig viele.
+b Alle Gegner teilen sich das Feld `Hp` und die Methode `Treffer` | Gemeinsamer Zustand gehört in eine Elternklasse.
+a Tür, Truhe und Gegner sollen alle „benutzbar“ sein, sonst haben sie nichts gemeinsam | Eine Fähigkeit, die ganz verschiedene Dinge haben.
+b Es gibt ein halb fertiges Grundgerüst, nur ein Schritt fehlt | Fertiger Code und eine Lücke: `abstract`.
+b Es braucht einen Konstruktor, der Felder füllt | Ein Interface hat keinen Konstruktor.
+a Beim Testen soll eine Attrappe hinein | Sie muss nur das Versprechen erfüllen.
+% `Tuer` und `Truhe` haben nichts gemeinsam, außer dass man sie benutzen kann. Bau `IBenutzbar` mit `string Benutze()` und lass beide es erfüllen. Die Tür liefert `offen`, die Truhe `Gold`.
+```
+int n = int.Parse(Console.ReadLine());
+var dinge = new List<IBenutzbar> { new Tuer(), new Truhe() };
+Console.WriteLine(dinge[n].Benutze());
+class Tuer { }
+class Truhe { }
+```
+```
+int n = int.Parse(Console.ReadLine());
+var dinge = new List<IBenutzbar> { new Tuer(), new Truhe() };
+Console.WriteLine(dinge[n].Benutze());
+interface IBenutzbar { string Benutze(); }
+class Tuer : IBenutzbar { public string Benutze() => "offen"; }
+class Truhe : IBenutzbar { public string Benutze() => "Gold"; }
+```
+< 0
+< 1
+m interface\s+IBenutzbar | Bau ein `interface` mit dem Namen `IBenutzbar`.
+! Erst das Versprechen aufschreiben, dann beide Klassen damit verbinden.
+
+@texte | string | StringBuilder | sbuilder
+k `string` für feste Texte, `StringBuilder` für viele kleine Stücke.
+a Vorname und Nachname verbinden | Bei zwei Teilen lohnt sich nichts anderes.
+b In einer Schleife 5000 Zeilen zusammenbauen | Sonst wird jedes Mal alles kopiert.
+a Als Schlüssel in einem Dictionary | Ein Schlüssel darf sich nicht ändern.
+b Zeichen mitten im Text ändern | Ein `string` ist unveränderlich.
+a Jede Methode liefert einen neuen Text | So ist es bei `ToUpper` oder `Replace`.
+b `Append` hängt an, ohne etwas Neues zu bauen | Solange der Vorrat reicht.
+% Bau aus den Zahlen 1 bis `n` einen Text wie `1-2-3-` und gib ihn aus. Nimm den passenden Typ für viele Stücke.
+```
+using System.Text;
+int n = int.Parse(Console.ReadLine());
+```
+```
+using System.Text;
+int n = int.Parse(Console.ReadLine());
+var sb = new StringBuilder();
+for (int i = 1; i <= n; i++) sb.Append(i).Append('-');
+Console.WriteLine(sb.ToString());
+```
+< 3
+< 12
+m new\s+StringBuilder|StringBuilder\s+\w+\s*=\s*new | Nimm einen `StringBuilder`.
+! Anlegen, in der Schleife mit `Append` füllen, am Ende ausgeben.
+
+@alarm | if | Exception | throw
+k `if` für Dinge, die normal vorkommen. Eine Exception für das, was nicht passieren darf.
+a Der Nutzer tippt eine zu kleine Zahl | Das passiert ständig und ist kein Notfall.
+b Eine Methode bekommt `null`, obwohl das verboten ist | Der Aufrufer hat etwas falsch gemacht.
+a Die Suche findet nichts | Ein normales Ergebnis.
+b Das Laden der wichtigsten Datei schlägt fehl, ohne sie geht nichts | Hier kann die Stelle selbst nichts mehr retten.
+a Der Spieler hat nicht genug Gold | Das gehört zum Spiel.
+b Jemand legt ein Rechteck mit der Breite −5 an | So ein Objekt darf es gar nicht geben.
+% `Rechteck` darf keine Breite unter 1 haben. Wirf dann im Konstruktor eine `ArgumentException`.
+```
+int b = int.Parse(Console.ReadLine());
+try { Console.WriteLine(new Rechteck(b).Breite); }
+catch (ArgumentException) { Console.WriteLine("geht nicht"); }
+class Rechteck
+{
+    public int Breite;
+    public Rechteck(int breite)
+    {
+        Breite = breite;
+    }
+}
+```
+```
+int b = int.Parse(Console.ReadLine());
+try { Console.WriteLine(new Rechteck(b).Breite); }
+catch (ArgumentException) { Console.WriteLine("geht nicht"); }
+class Rechteck
+{
+    public int Breite;
+    public Rechteck(int breite)
+    {
+        if (breite < 1) throw new ArgumentException("Breite zu klein");
+        Breite = breite;
+    }
+}
+```
+< 4
+< -5
+< 0
+< 1
+! Erst prüfen, dann speichern.
+
+@linqduell | Where | Select | linq1
+k `Where` lässt welche weg, `Select` macht aus jedem etwas anderes.
+a Nur die Gegner mit mehr als 50 Leben | Es werden weniger, sie bleiben Gegner.
+b Von allen Spielern nur die Namen | Es bleiben gleich viele, aber jetzt sind es Texte.
+b Jede Zahl verdoppeln | Aus jeder wird genau eine neue.
+a Alle leeren Texte loswerden | Welche fallen weg.
+a In den Klammern steht eine Frage mit Ja oder Nein | Die Antwort entscheidet, wer bleibt.
+b Danach sind es immer genauso viele wie vorher | `Select` lässt keinen weg.
+% Die Zahlen stehen in einer Zeile. Nimm nur die geraden, verdopple sie und gib sie mit Leerzeichen getrennt aus.
+```
+var zahlen = Console.ReadLine().Split(' ').Select(int.Parse);
+```
+```
+var zahlen = Console.ReadLine().Split(' ').Select(int.Parse);
+Console.WriteLine(string.Join(" ", zahlen.Where(x => x % 2 == 0).Select(x => x * 2)));
+```
+< 1 2 3 4
+< 10 7 8
+m \.Where\( | Lass die ungeraden mit `Where` weg.
+! Erst weglassen, dann umwandeln.
+
+@stapel | Stack | Queue | stackqueue
+k Der `Stack` gibt das Neueste zuerst, die `Queue` das Älteste.
+a Rückgängig machen | Zuerst kommt der letzte Schritt dran.
+b Eine Warteschlange an der Kasse | Wer zuerst da war, ist zuerst dran.
+b Aufträge der Reihe nach abarbeiten | Der älteste Auftrag zuerst.
+a Der Zurück-Knopf im Browser | Die letzte Seite zuerst.
+a Offene Klammern prüfen: Die letzte offene muss zuerst zu | Das Neueste zuerst.
+b Wege finden, Feld für Feld nach außen (BFS) | Die zuerst gefundenen Felder sind zuerst dran.
+% Lies Befehle ein: Jedes Wort wird gemerkt, `zurück` nimmt das **letzte** wieder weg, `ende` hört auf. Gib aus, was oben liegt, oder `leer`.
+```
+string b = Console.ReadLine();
+```
+```
+string b = Console.ReadLine();
+var s = new Stack<string>();
+while (b != "ende")
+{
+    if (b != "zurück") s.Push(b);
+    else if (s.Count > 0) s.Pop();
+    b = Console.ReadLine();
+}
+Console.WriteLine(s.Count > 0 ? s.Peek() : "leer");
+```
+< a ; b ; zurück ; ende
+< a ; zurück ; ende
+< x ; y ; z ; ende
+! Welcher von beiden gibt das Neueste zuerst heraus?
+
+@wartenrechnen | await | Task.Run | async
+k `await` allein ist fürs Warten, `Task.Run` holt jemanden zum Rechnen dazu.
+a Eine Webseite laden | Das meiste ist Warten auf die Antwort.
+b Zwei Sekunden lang eine schwere Rechnung machen, ohne dass das Fenster hängt | Hier muss jemand rechnen, also ein anderer Thread.
+a Eine Datei mit `ReadAllTextAsync` lesen | Die Methode ist schon fürs Warten gebaut.
+b Eine Million Primzahlen prüfen | Reine Rechenarbeit.
+a Eine Antwort aus der Datenbank | Dein Programm wartet nur.
+b Ein großes Bild Pixel für Pixel umrechnen | Der Prozessor hat gut zu tun.
+% Rechne `Summe(n)` mit `Task.Run` nebenher aus und warte dann auf das Ergebnis. Vorher soll `läuft` erscheinen, danach die Summe.
+```
+int n = int.Parse(Console.ReadLine());
+
+int Summe(int k) { int s = 0; for (int i = 1; i <= k; i++) s += i; return s; }
+```
+```
+int n = int.Parse(Console.ReadLine());
+Task<int> t = Task.Run(() => Summe(n));
+Console.WriteLine("läuft");
+Console.WriteLine(await t);
+int Summe(int k) { int s = 0; for (int i = 1; i <= k; i++) s += i; return s; }
+```
+< 10
+< 1000
+m Task\.Run\( | Starte die Rechnung mit `Task.Run`.
+! Starten, `läuft` ausgeben, dann mit `await` das Ergebnis holen.
+
+@mengen | List | HashSet | stackqueue
+k Eine `List` merkt sich Reihenfolge und Doppelte, ein `HashSet` nur, was dabei ist.
+b Merken, welche Räume schon besucht sind | Es zählt nur: ja oder nein.
+a Eine Einkaufsliste in fester Reihenfolge | Ein `HashSet` verspricht keine Reihenfolge.
+b Wie viele verschiedene Wörter hat der Text? | Doppelte fallen von selbst weg.
+a Du brauchst das dritte Element | Ein `HashSet` hat keine Plätze.
+b Sehr oft fragen: Ist das schon dabei? | Das geht dort sofort, in der Liste wird durchgesucht.
+a Dieselbe Zahl darf mehrmals vorkommen | Ein `HashSet` speichert sie nur einmal.
+% In einer Zeile stehen Wörter. Gib aus, wie viele **verschiedene** es sind.
+```
+string[] worte = Console.ReadLine().Split(' ');
+```
+```
+string[] worte = Console.ReadLine().Split(' ');
+var schon = new HashSet<string>(worte);
+Console.WriteLine(schon.Count);
+```
+< a b a c
+< x x x
+< eins zwei drei
+! Welche Sammlung wirft Doppelte von selbst weg?
+
+@ueberschreiben | override | new | poly
+k Bei `override` entscheidet das Objekt, bei `new` der Typ der Variable.
+a `Tier t = new Hund(); t.Laut();` soll bellen | Es soll das Objekt entscheiden.
+b Die Methode der Eltern wird nur verdeckt | Beide gibt es weiter, unter demselben Namen.
+a Die Eltern haben die Methode mit `virtual` freigegeben | Ohne `virtual` geht `override` nicht.
+b Über eine Variable vom Elterntyp läuft weiter die alte Fassung | Dort zählt der Typ der Variable.
+a Eine Schleife über `List<Gegner>`, und jeder greift auf seine Art an | Dafür ist Vererbung mit `virtual` da.
+b Der Compiler warnt, wenn du das Wort weglässt und die Methode gleich heißt | Mit `new` sagst du: Das Verdecken ist Absicht.
+% Sorg dafür, dass jeder Gegner in der Liste seinen eigenen Angriff benutzt.
+```
+int n = int.Parse(Console.ReadLine());
+var liste = new List<Gegner> { new Gegner(), new Drache() };
+Console.WriteLine(liste[n].Angriff());
+class Gegner { public string Angriff() => "Schlag"; }
+class Drache : Gegner { public new string Angriff() => "Feuer"; }
+```
+```
+int n = int.Parse(Console.ReadLine());
+var liste = new List<Gegner> { new Gegner(), new Drache() };
+Console.WriteLine(liste[n].Angriff());
+class Gegner { public virtual string Angriff() => "Schlag"; }
+class Drache : Gegner { public override string Angriff() => "Feuer"; }
+```
+< 0
+< 1
+! Zwei Wörter ändern: eins bei den Eltern, eins beim Kind.

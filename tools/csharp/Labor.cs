@@ -37,7 +37,7 @@ public static partial class Umgebung
             using var dll = new MemoryStream();
             if (!c2.Emit(dll).Success) return JsonSerializer.Serialize(new { art = "geht nicht", text = "Für dieses Programm gibt es keine Schritt-Ansicht." });
             var sw = new StringWriter { NewLine = "\n" }; string absturz = null;
-            Spur.Schritte.Clear(); Spur.Grenze = 400; Spur.Laenge = () => sw.GetStringBuilder().Length;
+            Spur.Neu(); Spur.Bild = true; Spur.Grenze = 400; Spur.Laenge = () => sw.GetStringBuilder().Length;
             Konsole.Neu(); Konsole.SetOut(sw);
             try
             {
