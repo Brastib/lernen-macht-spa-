@@ -2,7 +2,7 @@
 //   Lauf und Zeichnen: studiolauf.js · Funktionen: bausteine.js · Beispielspiele: spielvorlagen.js · Engine in C#: cs/engine.cs · Doku: docs/spiele-studio.md
 //   Gespeichert in der Datenbank (meta, 'devstudio'), damit auch in jeder Sicherung.
 import * as db from '../db.js';
-import { h, icon, sheet, toast, confirmSheet, promptSheet } from '../ui.js';
+import { h, icon, sheet, toast, confirmSheet, promptSheet, plural } from '../ui.js';
 import { editor, zeilen } from './aufgaben.js';
 import { FARBEN, ZEICHEN, leer, leinwand, zeigeBild, BILDER } from './pixel.js';
 import { BAUSTEINE, baustein, felder, lesbar, NEUES_SKRIPT } from './bausteine.js';
@@ -29,7 +29,7 @@ export async function oeffneStudio({ fehler = null, zu = null } = {}) {
   function zeig() {
     inhalt.replaceChildren(h('div.stinnen', null,
       alle.length ? h('h2.section', { text: 'Deine Spiele' }) : null,
-      alle.length ? h('div.stkacheln', null, ...alle.slice().sort((a, b) => b.zeit - a.zeit).map((p) => h('div.stkachel', null, h('button.stauf', { on: { click: () => auf(p) } }, vorschau(p), h('b', { text: p.titel }), h('small', { text: `${p.dinge.length} Dinge, ${p.skripte.length} eigene Skripte` })), h('button.icbtn', { 'aria-label': `${p.titel}: mehr`, on: { click: () => mehr(p) } }, icon('more'))))) : null,
+      alle.length ? h('div.stkacheln', null, ...alle.slice().sort((a, b) => b.zeit - a.zeit).map((p) => h('div.stkachel', null, h('button.stauf', { on: { click: () => auf(p) } }, vorschau(p), h('b', { text: p.titel }), h('small', { text: `${plural(p.dinge.length, 'Ding', 'Dinge')}, ${plural(p.skripte.length, 'eigenes Skript', 'eigene Skripte')}` })), h('button.icbtn', { 'aria-label': `${p.titel}: mehr`, on: { click: () => mehr(p) } }, icon('more'))))) : null,
       h('h2.section', { text: alle.length ? 'Neues Spiel' : 'Womit willst du anfangen?' }),
       alle.length ? null : h('p.calm', { text: 'Nimm ein fertiges Spiel und bau es um. Das ist der schnellste Weg, um zu verstehen, wie es funktioniert.' }),
       h('div.stkacheln', null, ...VORLAGEN.map((v) => h('button.stauf.stneu', { on: { click: async () => { const p = { ...v.neu(), id: neuId(), zeit: Date.now() }; alle.push(p); await sichern(); auf(p); } } }, h('span.stbild', { style: { background: v.neu().himmel } }, zeigeBild(BILDER[v.bild], 72)), h('b', { text: v.titel }), h('small', { text: v.info })))),
