@@ -19,10 +19,11 @@ public class Einbau(SemanticModel m) : CSharpSyntaxRewriter
         var da = m.LookupSymbols(pos).Where(x => x is ILocalSymbol or IParameterSymbol && SymbolEqualityComparer.Default.Equals(x.ContainingSymbol, wo) && x.Name != "args" && x.Name != "value" && x.Name != "").ToList();
         da = da.Where(x => SymbolEqualityComparer.Default.Equals(x.ContainingSymbol, wo) && (x is ILocalSymbol { IsConst: true } ? x.Locations[0].SourceSpan.End <= pos : gut.Contains(x, SymbolEqualityComparer.Default)) && !((x as ILocalSymbol)?.Type ?? (x as IParameterSymbol).Type).IsRefLikeType && ((x as ILocalSymbol)?.Type ?? (x as IParameterSymbol).Type) is not IPointerTypeSymbol)
             .OrderBy(x => x.Locations[0].SourceSpan.Start).ToList();
-        var teile = da.Select(x => $"(\"{x.Name}\", (object){x.Name})").ToList();
+        var teile = da.Select(x => $"(\"{(x is IParameterSymbol { RefKind: RefKind.Ref or RefKind.Out } ? "ref " : "")}{x.Name}\", (object){x.Name})").ToList();
+        string name = wo is IMethodSymbol me ? me.Name.StartsWith('<') || me.Name == "Main" ? "Programm" : me.MethodKind switch { MethodKind.Constructor => "new " + me.ContainingType.Name, MethodKind.AnonymousFunction => "Lambda", MethodKind.PropertyGet or MethodKind.PropertySet => me.AssociatedSymbol?.Name ?? me.Name, _ => me.Name } : "Programm";
         if (wo is IMethodSymbol { IsStatic: false, ContainingType: { TypeKind: TypeKind.Class, IsRecord: false } ct } ms && ms.MethodKind != MethodKind.LocalFunction && !ct.IsImplicitlyDeclared && ct.Name != "Program") teile.Insert(0, "(\"this\", (object)this)");
         int z = danach ? 0 : s.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-        return ParseStatement($"global::Spur.Z({z}{string.Concat(teile.Select(t => ", " + t))});\n");
+        return ParseStatement($"global::Spur.Z({z}, \"{name}\"{string.Concat(teile.Select(t => ", " + t))});\n");
     }
     static bool Egal(StatementSyntax s) => s is LocalFunctionStatementSyntax or BlockSyntax or EmptyStatementSyntax;
     SyntaxList<StatementSyntax> Liste(SyntaxList<StatementSyntax> l) => List(l.SelectMany(s => Egal(s) ? new[] { (StatementSyntax)Visit(s) } : new[] { Punkt(s), (StatementSyntax)Visit(s) }));
@@ -54,12 +55,59 @@ public static class Spur
     public static readonly List<object[]> Schritte = new();
     public static Func<int> Laenge;
     public static int Grenze = 70;
-    // Schritt: [zeile, [[name, wert]…], Länge der Ausgabe bis hier]
-    public static void Z(int zeile, params (string n, object w)[] v)
+    public static bool Bild;   // auch das Speicherbild mitschreiben (Stack, Heap, Verweise)
+    // Schritt: [zeile, [[name, wert]…], Länge der Ausgabe bis hier, Speicherbild?]
+    public static void Z(int zeile, string methode, params (string n, object w)[] v)
     {
         if (Schritte.Count >= Grenze) return;
-        Schritte.Add([zeile, v.Select(x => new[] { x.n, Zeig(x.w, 0) }).ToArray(), Laenge?.Invoke() ?? 0]);
+        var s = new List<object> { zeile, v.Select(x => new[] { x.n.Replace("ref ", ""), Zeig(x.w, 0) }).ToArray(), Laenge?.Invoke() ?? 0 };
+        if (Bild) s.Add(Speicher(new System.Diagnostics.StackTrace(false).FrameCount, methode, v));
+        Schritte.Add(s.ToArray());
     }
+
+    // ---------- Speicherbild: [Stapel, Heap] ----------
+    //   Stapel: [[Methode, [[Name, Wert]…]]…], die laufende zuletzt · Heap: [[Nummer, Typ, [[Feld, Wert]…], mehr?]…] · Wert: Text oder Zahl = Nummer eines Objekts
+    static readonly List<(int tief, string name, (string n, object w)[] v)> stapel = new();
+    static readonly Dictionary<object, int> nummern = new(ReferenceEqualityComparer.Instance);
+    public static void Neu() { Schritte.Clear(); stapel.Clear(); nummern.Clear(); }
+    static object[] Speicher(int tief, string methode, (string n, object w)[] v)
+    {
+        while (stapel.Count > 0 && (stapel[^1].tief > tief || stapel[^1].tief == tief && stapel[^1].name != methode)) stapel.RemoveAt(stapel.Count - 1);
+        if (stapel.Count > 0 && stapel[^1].tief == tief) stapel[^1] = (tief, methode, v); else stapel.Add((tief, methode, v));
+        var offen = new Queue<object>(); var da = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        object W(object o)
+        {
+            if (!Objekt(o)) return Zeig(o, 0);
+            if (!nummern.TryGetValue(o, out int n)) nummern[o] = n = nummern.Count + 1;
+            if (da.Add(o)) offen.Enqueue(o);
+            return n;
+        }
+        var st = stapel.Select(r => new object[] { r.name, r.v.Select(x => new[] { x.n, W(x.w) }).ToArray() }).ToArray();
+        var heap = new List<object[]>();
+        while (offen.Count > 0 && heap.Count < 16)
+        {
+            var o = offen.Dequeue(); var t = o.GetType(); List<object[]> f; int mehr = 0;
+            if (o is IDictionary d) { f = new(); foreach (DictionaryEntry e in d) { if (f.Count < 6) f.Add([Zeig(e.Key, 1), W(e.Value)]); else mehr++; } }
+            else if (o is IEnumerable en && !Eigen(t)) { f = new(); int i = 0; foreach (var x in en) { if (i < 6) f.Add([i.ToString(), W(x)]); else mehr++; i++; } }
+            else f = Felder(t).Take(8).Select(x => new object[] { Kurz(x.Name), W(x.GetValue(o)) }).ToList();
+            heap.Add(mehr > 0 ? [nummern[o], Typ(t), f, mehr] : [nummern[o], Typ(t), f]);
+        }
+        return [st, heap.OrderBy(x => (int)x[0]).ToArray()];
+    }
+    static bool Eigen(Type t) => t.Assembly.GetName().Name is { } an && System.Text.RegularExpressions.Regex.IsMatch(an, @"^P(rogramm)?\d+$");
+    // Eigene Klassen, Arrays und Sammlungen liegen als Kasten auf dem Heap. Texte sind auch Objekte, stehen aber zur Übersicht direkt da, weil man sie nicht ändern kann.
+    static bool Objekt(object o)
+    {
+        if (o is null or string or Delegate or ValueType or Task) return false; var t = o.GetType();
+        return o is Array { Rank: 1 } || (Eigen(t) ? !t.Name.StartsWith('<') : o is IEnumerable && t.Namespace == "System.Collections.Generic" && !t.IsNested && t.GetProperty("Count") != null);
+    }
+    static IEnumerable<FieldInfo> Felder(Type t)
+    {
+        var l = new List<FieldInfo>(); for (var x = t; x != null && x != typeof(object); x = x.BaseType) l.InsertRange(0, x.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)); return l;
+    }
+    static string Kurz(string n) => n[0] == '<' ? n[1..n.IndexOf('>')] : n;
+    static readonly Dictionary<Type, string> namen = new() { [typeof(int)] = "int", [typeof(string)] = "string", [typeof(double)] = "double", [typeof(bool)] = "bool", [typeof(char)] = "char", [typeof(long)] = "long", [typeof(float)] = "float", [typeof(decimal)] = "decimal", [typeof(byte)] = "byte", [typeof(object)] = "object" };
+    static string Typ(Type t) => namen.TryGetValue(t, out var n) ? n : t.IsArray ? Typ(t.GetElementType()) + "[]" : t.IsGenericType ? t.Name.Split('`')[0] + "<" + string.Join(", ", t.GetGenericArguments().Select(Typ)) + ">" : t.Name;
     static string Zeig(object o, int tief)
     {
         switch (o)

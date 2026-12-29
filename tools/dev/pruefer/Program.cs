@@ -1,5 +1,5 @@
 // Prüfer der Dev-Schule: lässt jedes Beispiel wirklich laufen. Liest Aufträge als JSON-Zeilen, schreibt Ergebnisse als JSON-Zeilen.
-// Auftrag: { id, code, ein: [..], spur: true }  Ergebnis: { id, ok, aus, fehler: [[zeile, id, text]], absturz, zeile, spur }
+// Auftrag: { id, code, ein: [..], spur: true, bild: true (mit Speicherbild) }  Ergebnis: { id, ok, aus, fehler: [[zeile, id, text]], absturz, zeile, spur }
 using System.Collections;
 using System.Diagnostics;
 using System.Globalization;
@@ -66,7 +66,7 @@ while (rein.ReadLine() is { } l)
             var neu = new Einbau(c.GetSemanticModel(baum)).Visit(baum.GetRoot());
             var t2 = CSharpSyntaxTree.ParseText(neu.ToFullString(), po, "Spur.cs", Encoding.UTF8);
             var c2 = Komp(t2).AddReferences(MetadataReference.CreateFromFile(typeof(Spur).Assembly.Location));
-            Spur.Schritte.Clear();
+            Spur.Neu(); Spur.Bild = j.TryGetProperty("bild", out var sb) && sb.GetBoolean();
             var r2 = Lauf(c2, ein);
             if (r2.ok && r2.aus == r.aus && Spur.Schritte.Count > 1) spur = Spur.Schritte.ToArray();
             else spurFehler = r2.fehler.Length > 0 ? $"{r2.fehler[0][1]} {r2.fehler[0][2]}" : r2.absturz ?? (r2.aus == r.aus ? null : "andere Ausgabe");

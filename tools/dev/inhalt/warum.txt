@@ -1,0 +1,789 @@
+@teilen | Warum ergibt 7 / 2 nur 3? | teilen
+> Was gibt das Programm aus?
+```
+Console.WriteLine(7 / 2);
+Console.WriteLine(7 / 2.0);
+```
+! Zwei ganze Zahlen ergeben beim Teilen wieder eine ganze Zahl. Ist eine Kommazahl dabei, bleibt das Komma.
+? Warum fällt bei `7 / 2` das `,5` weg?
++ Beide sind `int`, also auch das Ergebnis
+- `WriteLine` rundet Kommazahlen beim Ausgeben # `WriteLine` rundet hier nichts. Bei `7 / 2.0` siehst du das Komma ja.
+- 3,5 wird auf die nächste ganze Zahl gerundet # Gerundet wäre es 4. Der Rest wird einfach abgeschnitten.
+! Der Typ des Ergebnisses steht schon fest, bevor gerechnet wird: `int` durch `int` ist `int`.
+? Warum hilft es nicht, das Ergebnis in ein `double` zu legen: `double d = 7 / 2;`?
++ Geteilt wird zuerst, da ist das `,5` schon weg
+- Ein `double` kann keine halben Zahlen speichern # Doch, genau dafür ist `double` da.
+- Der Compiler lehnt die Zeile ab, sie startet nicht # Sie läuft. In `d` steht danach nur 3.
+! Die rechte Seite wird zuerst fertig gerechnet. Sie weiß nicht, wohin das Ergebnis kommt.
+> Warum kommt hier trotzdem 3,5 heraus? Sag zuerst, was da steht.
+```
+int a = 7;
+int b = 2;
+double d = (double)a / b;
+Console.WriteLine(d);
+```
+! `(double)a` macht aus der 7 eine 7,0, bevor geteilt wird. Dann ist eine Kommazahl dabei.
+w Warum ergibt 7 / 2 in C# nur 3, und wie bekommst du 3,5?
+c Zwei `int` ergeben wieder ein `int`
+c Der Rest wird abgeschnitten, nicht gerundet
+c Eine der beiden Zahlen muss vor dem Teilen eine Kommazahl sein
+
+@textplus | Warum ergibt "5" + 3 etwas Komisches? | parse
+> Was gibt das Programm aus?
+```
+string alter = "5";
+Console.WriteLine(alter + 3);
+```
+! Es steht 53 da, nicht 8.
+? Warum wird hier nicht gerechnet?
++ `alter` ist ein Text, da hängt `+` nur an
+- Die 5 und die 3 sind verschiedene Zahlentypen # `"5"` ist gar keine Zahl, sondern ein Zeichen in Anführungszeichen.
+- `WriteLine` kann nicht rechnen # Doch: `WriteLine(5 + 3)` gibt 8 aus.
+! Was `+` tut, hängt vom Typ ab: Zahlen werden addiert, Texte aneinandergehängt.
+? Warum liefert `Console.ReadLine()` überhaupt einen Text und keine Zahl?
++ Man kann auch Wörter eintippen. Text passt immer
+- Weil beim Tippen von Zahlen etwas verloren gehen kann # Die Ziffern sind alle da, nur eben als Zeichen.
+- Weil `ReadLine` älter ist als `int` # Das hat mit dem Alter nichts zu tun.
+! Erst dein Programm weiß, ob eine Zahl gemeint ist. Darum wandelst du selbst um.
+> Was kommt nach dem Umwandeln heraus?
+```
+string alter = "5";
+int zahl = int.Parse(alter);
+Console.WriteLine(zahl + 3);
+```
+! Nach `int.Parse` ist es eine Zahl, und `+` addiert.
+w Warum musst du eine Eingabe umwandeln, bevor du mit ihr rechnest?
+c `ReadLine` liefert immer einen Text
+c Bei Text hängt `+` nur an
+c `int.Parse` macht aus den Ziffern eine Zahl
+
+@kurzschluss | Warum stürzt das nicht ab? | logik
+> Was gibt das Programm aus?
+```
+int teiler = 0;
+if (teiler != 0 && 10 / teiler > 2)
+    Console.WriteLine("ja");
+else
+    Console.WriteLine("nein");
+```
+! Es steht nein da, obwohl `10 / 0` abstürzen würde.
+? Warum wird `10 / teiler` hier nie gerechnet?
++ Links ist es falsch, damit steht das Ergebnis fest
+- C# erkennt das Teilen durch 0 und überspringt es # Nein. Allein geschrieben stürzt `10 / teiler` ab.
+- Bei `if` wird immer nur der erste Vergleich gerechnet # Wäre die linke Seite wahr, käme die rechte dran.
+! Falsch und irgendwas ist immer falsch. Darum schaut C# rechts gar nicht mehr nach.
+? Was passiert, wenn du die beiden Seiten vertauschst: `10 / teiler > 2 && teiler != 0`?
++ Das Programm stürzt ab
+- Es kommt dasselbe heraus, weil die Reihenfolge bei „und“ egal ist # In Mathe ja. Hier wird aber zuerst links gerechnet.
+- Der Compiler meldet einen Fehler # Er sieht den Wert von `teiler` nicht vorher.
+! Links wird immer zuerst gerechnet. Die Prüfung muss also vor der Gefahr stehen.
+? Wann schaut C# bei `||` rechts nicht mehr nach?
++ Wenn die linke Seite wahr ist
+- Wenn die linke Seite falsch ist # Dann hängt alles an der rechten Seite, sie muss gerechnet werden.
+- Nie, bei `||` werden immer beide gerechnet # Wahr oder irgendwas ist immer wahr, also wird gespart.
+! Wahr oder irgendwas ist wahr. Das Ergebnis steht dann schon fest.
+w Warum darf man `x != null && x.Length > 0` schreiben, aber nicht umgekehrt?
+c Links wird zuerst geprüft
+c Ist links falsch, wird rechts nicht mehr gerechnet
+c Umgekehrt würde schon `x.Length` abstürzen
+
+@ueberschritten | Warum steht nach der Schleife eine Zahl mehr da? | for
+> Was gibt das Programm aus?
+```
+int i;
+for (i = 0; i < 3; i++) { }
+Console.WriteLine(i);
+```
+! Es steht 3 da, obwohl die Schleife nur mit 0, 1 und 2 gelaufen ist.
+? Warum steht am Ende 3 in `i` und nicht 2?
++ Erst bei 3 ist `i < 3` falsch und Schluss
+- Die Schleife läuft einmal zu viel # Sie läuft genau dreimal: mit 0, 1 und 2.
+- `i` wird nach dem Ende der Schleife nochmal erhöht # Nach der Schleife passiert mit `i` nichts mehr.
+! Nach jeder Runde kommt `i++`, dann die Prüfung. Die Prüfung mit 3 beendet die Schleife.
+? In welcher Reihenfolge läuft `for (A; B; C) D`?
++ A, dann B, D, C, B, D, C, B …
+- A, dann B, C, D, B, C, D … # Dann würde `i` schon vor der ersten Runde erhöht.
+- A, dann D, B, C, D, B, C … # Dann liefe die Schleife mindestens einmal, auch wenn B gleich falsch ist.
+! Start einmal, dann immer: prüfen, Runde, weiterzählen.
+> Wie oft läuft die Schleife hier?
+```
+int n = 0;
+for (int i = 5; i < 5; i++) n++;
+Console.WriteLine(n);
+```
+! Die Prüfung kommt vor der ersten Runde. `5 < 5` ist sofort falsch.
+w Warum hat `i` nach `for (i = 0; i < 3; i++)` den Wert 3?
+c Nach jeder Runde wird weitergezählt
+c Danach wird geprüft
+c Aufgehört wird erst, wenn die Bedingung falsch ist
+
+@abnull | Warum beginnt ein Array bei 0? | array
+> Was gibt das Programm aus?
+```
+int[] z = { 10, 20, 30 };
+Console.WriteLine(z[1]);
+```
+! Platz 1 ist der zweite, weil bei 0 gezählt wird.
+? Was bedeutet die Zahl in den eckigen Klammern eigentlich?
++ Wie weit man vom Anfang aus geht
+- Den wievielten Wert man haben möchte # Dann wäre `z[1]` die 10.
+- Welcher Wert gesucht wird # Nach Werten sucht man anders, zum Beispiel mit `Array.IndexOf`.
+! Die Werte liegen im Speicher direkt hintereinander. Der erste liegt genau am Anfang, also 0 Plätze weiter.
+? Warum ist `z[z.Length]` immer falsch?
++ Der letzte Platz ist einer weniger als die Anzahl
+- `Length` zählt den leeren Platz am Ende mit # Einen leeren Platz am Ende gibt es nicht.
+- Man darf in den Klammern nicht rechnen # Doch, `z[z.Length - 1]` ist der übliche Weg zum letzten Wert.
+! Bei 3 Werten heißen die Plätze 0, 1 und 2.
+? Warum ist der Zugriff auf `z[900000]` genauso schnell wie auf `z[0]`?
++ Der Ort wird ausgerechnet: Anfang plus Platz mal Größe
+- Der Computer merkt sich alle Plätze in einer Tabelle # Eine Tabelle braucht es nicht, die Rechnung reicht.
+- Er ist nicht gleich schnell, es wird von vorn gezählt # So ist es bei einer verketteten Liste, nicht beim Array.
+! Eine Malaufgabe und eine Plusaufgabe, egal wie weit hinten der Platz liegt.
+w Warum hat der erste Platz im Array die Nummer 0?
+c Die Zahl sagt, wie weit es vom Anfang ist
+c Der erste Wert liegt direkt am Anfang
+c Darum ist der letzte Platz `Length - 1`
+
+@foreachweg | Warum darf man in foreach nichts entfernen? | list
+? Was passiert, wenn du in `foreach (var x in liste)` ein `liste.Remove(x);` ausführst und die Schleife dann weiterläuft?
++ Das Programm stürzt mit einer Meldung ab
+- Der Wert ist weg, und alles läuft normal weiter # Schön wäre es. Beim nächsten Schritt merkt `foreach`, dass sich die Liste geändert hat.
+- Der Compiler meldet einen Fehler # Der Compiler sieht das nicht. Es fällt erst beim Laufen auf.
+! Die Meldung heißt `InvalidOperationException`: Die Sammlung wurde geändert.
+> Warum wäre Weitermachen gefährlich? Sieh dir an, was mit `for` passiert.
+```
+var l = new List<int> { 1, 2, 2, 3 };
+for (int i = 0; i < l.Count; i++)
+    if (l[i] == 2) l.RemoveAt(i);
+Console.WriteLine(string.Join(" ", l));
+```
+! Eine 2 ist übrig: Nach dem Entfernen rutscht alles nach vorn, `i` geht trotzdem weiter und überspringt sie.
+? Warum klappt es, wenn man mit `for` von hinten nach vorn läuft?
++ Es rutscht nur nach, was schon geprüft ist
+- Weil am Ende der Liste keine Lücke entsteht # Eine Lücke entsteht nie, es rutscht immer nach. Nur eben Geprüftes.
+- Weil `for` rückwärts schneller ist # Um Tempo geht es hier nicht.
+! Was hinter `i` liegt, ist schon erledigt. Dass es umzieht, stört nicht mehr.
+w Warum verbietet `foreach` das Ändern der Liste, und wie löst du es?
+c Beim Entfernen rutschen die Plätze nach
+c Dabei würde ein Wert übersprungen
+c Rückwärts mit `for` oder gleich mit `RemoveAll`
+
+@parameter | Warum bleibt die Zahl draußen gleich? | parameter
+> Was gibt das Programm aus?
+```
+int leben = 10;
+Heile(leben);
+Console.WriteLine(leben);
+void Heile(int n) { n += 5; }
+```
+! Es bleibt bei 10. Die Methode hat nur ihre eigene Zahl geändert.
+? Warum merkt `leben` nichts davon?
++ `n` ist eine eigene Variable, die nur den Wert 10 bekommen hat
+- Die Methode läuft gar nicht # Sie läuft. Nur sieht man draußen nichts davon.
+- Weil sie anders heißen. Mit gleichem Namen würde es klappen # Auch dann wären es zwei Variablen. Der Name verbindet nichts.
+! Beim Aufruf wird der Wert kopiert.
+> Und hier? Was steht am Ende da?
+```
+var l = new List<int> { 1 };
+Dazu(l);
+Console.WriteLine(l.Count);
+void Dazu(List<int> x) { x.Add(2); }
+```
+! Jetzt sieht man die Änderung draußen.
+? Kopiert wird doch immer. Warum wirkt es bei der Liste trotzdem nach draußen?
++ Kopiert wird nur, wo die Liste liegt. Beide zeigen auf dieselbe
+- Listen werden beim Aufruf nicht kopiert, sondern verschoben # Verschoben wird nichts. `l` zeigt ja weiter auf die Liste.
+- `Add` ist ein besonderer Befehl, der nach draußen wirkt # `Add` ist eine normale Methode. Es liegt an der gemeinsamen Liste.
+! Zwei Zettel mit derselben Adresse: Wer dort etwas ändert, ändert es für beide.
+w Warum ändert eine Methode eine `int`-Variable von draußen nicht, eine Liste aber schon?
+c Beim Aufruf wird immer kopiert, was in der Variable steht
+c Bei `int` ist das die Zahl selbst
+c Bei der Liste ist es der Verweis, also dieselbe Liste
+
+@rekursion | Warum braucht Rekursion ein Ende? | rekursion
+> Was gibt das Programm aus?
+```
+Console.WriteLine(Summe(4));
+int Summe(int n)
+{
+    if (n == 0) return 0;
+    return n + Summe(n - 1);
+}
+```
+! 4 + 3 + 2 + 1 + 0 = 10.
+? Warum weiß jeder Aufruf noch sein eigenes `n`?
++ Jeder Aufruf hat seinen eigenen Platz auf dem Stack
+- Es gibt nur ein `n`, das hoch und runter zählt # Dann wäre `n` nach dem inneren Aufruf 0, und es käme 0 heraus.
+- C# schreibt die Rechnung vorher als `4 + 3 + 2 + 1` aus # Der Compiler weiß gar nicht, wie tief es geht.
+! Jeder Aufruf legt einen neuen Zettel mit seinem `n` oben auf den Stapel.
+? Was passiert, wenn die Zeile mit `n == 0` fehlt?
++ Die Zettel stapeln sich, bis der Platz voll ist. Absturz
+- Die Methode läuft für immer im Kreis, ohne dass etwas passiert # Anders als bei `while` braucht jeder Aufruf neuen Platz. Der ist irgendwann alle.
+- C# hört bei 0 von selbst auf # Die 0 ist für C# eine Zahl wie jede andere.
+! Das heißt `StackOverflowException`. Der Stack ist nur wenige Megabyte groß oder kleiner.
+? Warum reicht es nicht, nur irgendein Ende hinzuschreiben?
++ Jeder Aufruf muss ihm auch näher kommen
+- Man braucht immer genau zwei verschiedene Enden # Eins reicht oft. Bei Fibonacci sind es zwei, das ist aber keine Regel.
+- Das Ende muss immer 0 heißen # Es kann jeder Fall sein, den man ohne neuen Aufruf lösen kann.
+! `Summe(n + 1)` würde am Ende bei 0 einfach vorbeilaufen.
+w Was braucht jede Rekursion, damit sie funktioniert, und warum?
+c Einen Fall, der ohne neuen Aufruf fertig ist
+c Jeder Aufruf kommt diesem Fall näher
+c Sonst wird der Stack voll
+
+@textneu | Warum tut ToUpper scheinbar nichts? | stringm
+> Was gibt das Programm aus?
+```
+string name = "mia";
+name.ToUpper();
+Console.WriteLine(name);
+```
+! Es bleibt klein: mia.
+? Was macht `name.ToUpper()` dann überhaupt?
++ Es liefert einen neuen Text, den keiner auffängt
+- Es läuft nicht, weil etwas in den Klammern fehlt # Die Klammern dürfen leer sein. Es läuft.
+- Es ändert `name` erst nach dem `WriteLine` # Geändert wird `name` nie.
+! Ein Ergebnis, das niemand speichert, ist sofort wieder weg.
+? Warum ändert C# nicht einfach den Text selbst?
++ Texte sind so gebaut: Sie ändern sich nie
+- Weil Texte zum Ändern meistens viel zu groß sind # Auch ein Text mit einem Buchstaben ist unveränderlich.
+- Weil `name` kein `var` ist # `var` ändert nur die Schreibweise, nicht das Verhalten.
+! `string` ist so gebaut, dass keine Methode ihn verändern kann.
+? Was hat man davon, dass Texte sich nie ändern?
++ Viele dürfen sich gefahrlos denselben Text teilen
+- Sie brauchen dadurch überhaupt keinen Speicher mehr # Speicher brauchen sie, teilen ihn aber gefahrlos.
+- Man kann sie schneller zusammenkleben # Gerade das ist langsam, weil jedes Mal ein neuer Text entsteht.
+! Deshalb fühlt sich `string` an wie ein einfacher Wert, obwohl es ein Verweis ist.
+w Warum musst du `name = name.ToUpper();` schreiben?
+c Texte ändern sich nie selbst
+c Die Methode gibt einen neuen Text zurück
+c Erst durch das `=` zeigt die Variable auf den neuen
+
+@baumeister | Warum ist StringBuilder schneller? | sbuilder
+? Du hängst in einer Schleife 10 000-mal mit `s += "x"` etwas an. Was passiert bei jedem Anhängen?
++ Ein neuer Text entsteht, alles wird kopiert
+- Der Text wird hinten um ein Zeichen länger # Ein `string` kann nicht wachsen, er ist unveränderlich.
+- Es wird nur gemerkt, dass ein x dazukommt # So arbeitet eher der `StringBuilder`.
+! Je länger der Text schon ist, desto mehr muss jedes Mal kopiert werden.
+> Zähl nach: Wie viele Zeichen werden kopiert, wenn viermal ein Zeichen angehängt wird?
+```
+int laenge = 0, kopiert = 0;
+for (int i = 0; i < 4; i++)
+{
+    kopiert += laenge;
+    laenge++;
+}
+Console.WriteLine(kopiert);
+```
+! 0 + 1 + 2 + 3 = 6. Bei 10 000 Zeichen sind es schon rund 50 Millionen.
+? Warum muss der `StringBuilder` nicht jedes Mal kopieren?
++ Er hat freien Platz auf Vorrat
+- Er speichert den Text gepackt wie ein Zip # Gepackt wird nichts.
+- Er schreibt direkt auf den Bildschirm # Er sammelt nur. Den Text bekommst du mit `ToString()`.
+! Erst wenn der Vorrat voll ist, holt er neuen Platz, und zwar gleich viel auf einmal.
+? Wann lohnt sich der `StringBuilder` nicht?
++ Bei zwei oder drei festen Teilen
+- Bei sehr langen Texten mit vielen Zeilen # Gerade dort lohnt er sich.
+- In Schleifen, die oft laufen # Gerade dort lohnt er sich.
+! Für drei Teile ist `$"{a} {b}"` kürzer und schnell genug.
+w Warum wird `s += "x"` in einer langen Schleife immer langsamer?
+c Texte können nicht wachsen
+c Jedes Mal entsteht ein neuer, und der alte wird kopiert
+c Der `StringBuilder` hat Platz auf Vorrat
+
+@private | Warum macht man Felder private? | props
+> Was gibt das Programm aus?
+```
+var k = new Konto();
+k.Stand = -500;
+Console.WriteLine(k.Stand);
+class Konto { public int Stand; }
+```
+! Ein Konto mit −500, und niemand hat es verhindert.
+? Warum konnte das passieren?
++ Ein öffentliches Feld darf jeder auf jeden Wert setzen
+- `int` erlaubt keine negativen Zahlen, das ist ein Fehler # Doch, `int` kann negativ sein.
+- Weil `Konto` keinen Konstruktor hat # Auch mit Konstruktor könnte man das Feld danach ändern.
+! Die Klasse bekommt gar nicht mit, dass etwas geändert wurde.
+> Jetzt mit Schutz. Was steht da?
+```
+var k = new Konto();
+k.Einzahlen(50);
+k.Einzahlen(-500);
+Console.WriteLine(k.Stand);
+class Konto
+{
+    public int Stand { get; private set; }
+    public void Einzahlen(int b) { if (b > 0) Stand += b; }
+}
+```
+! Nur die Methode kommt an den Wert, und sie prüft vorher.
+? Was gewinnst du, wenn nur eine einzige Stelle den Stand ändern darf?
++ Fehler suchst du nur noch dort
+- Das Programm läuft spürbar schneller # Schneller wird es dadurch nicht.
+- Niemand kann den Quellcode mehr lesen # `private` schützt vor Versehen, nicht vor Lesern.
+! Bei einem öffentlichen Feld müsstest du das ganze Programm durchsuchen.
+w Warum ist `private` mehr als nur Ordnung?
+c Von außen kann niemand unsinnige Werte setzen
+c Die Klasse prüft an einer Stelle
+c Fehler findet man schneller
+
+@static | Warum teilen sich alle dieselbe Zahl? | static
+> Was gibt das Programm aus?
+```
+new Gegner(); new Gegner(); new Gegner();
+Console.WriteLine(Gegner.Anzahl);
+class Gegner
+{
+    public static int Anzahl;
+    public Gegner() { Anzahl++; }
+}
+```
+! Alle drei haben dieselbe Zahl erhöht.
+? Warum hat nicht jeder Gegner seine eigene `Anzahl`?
++ `static` gibt es genau einmal, für die Klasse
+- Weil der Konstruktor für alle nur einmal läuft # Er läuft dreimal, darum steht da 3.
+- Weil die Gegner keinen Namen haben # Ob es eine Variable dazu gibt, spielt keine Rolle.
+! Die Zahl hängt am Bauplan, nicht an den gebauten Dingen.
+? Warum kann eine `static`-Methode nicht einfach `Hp` eines Gegners benutzen?
++ Sie weiß nicht, welcher Gegner gemeint ist
+- `static` darf überhaupt keine Zahlen benutzen # Doch, zum Beispiel `static`-Felder und Parameter.
+- `Hp` ist dafür zu geheim # Auch ein öffentliches `Hp` geht nicht.
+! Ohne Objekt gibt es kein `this`. Du musst ihr einen Gegner mitgeben.
+? Warum hat `Math.Max` kein Objekt nötig?
++ Es muss sich nichts merken
+- Weil `Math` schon ein Objekt ist # `Math` ist eine `static`-Klasse. Davon gibt es kein Objekt.
+- Weil es so kurz ist # Die Länge spielt keine Rolle.
+! Wer sich nichts merken muss, braucht kein Objekt.
+w Wann passt `static`, und wann nicht?
+c `static` gibt es nur einmal für alle
+c Es passt, wenn nichts zu einem einzelnen Objekt gehört
+c Werte wie Leben gehören ins Objekt
+
+@virtual | Warum bellt das Tier? | poly
+> Was gibt das Programm aus?
+```
+Tier t = new Hund();
+Console.WriteLine(t.Laut());
+class Tier { public virtual string Laut() => "..."; }
+class Hund : Tier { public override string Laut() => "Wuff"; }
+```
+! Es bellt, obwohl die Variable vom Typ `Tier` ist.
+? Woher weiß das Programm, dass es ein Hund ist?
++ Das Objekt selbst merkt sich, was es ist
+- Der Compiler hat `new Hund()` gesehen und den Typ von `t` geändert # `t` bleibt ein `Tier`. Der Typ einer Variable ändert sich nie.
+- Es nimmt immer die Methode, die zuletzt geschrieben wurde # Die Reihenfolge im Code spielt keine Rolle.
+! Beim Aufruf wird im Objekt nachgesehen, welche Fassung gilt.
+> Und ohne `virtual` und `override`?
+```
+Tier t = new Hund();
+Console.WriteLine(t.Laut());
+class Tier { public string Laut() => "..."; }
+class Hund : Tier { public new string Laut() => "Wuff"; }
+```
+! Jetzt entscheidet der Typ der Variable. Es sind zwei verschiedene Methoden mit gleichem Namen.
+? Wozu ist das gut, wenn du 50 verschiedene Gegner in einer Liste hast?
++ Ein Aufruf für alle, jeder greift anders an
+- Alle Gegner brauchen dann weniger Speicher # Mit Speicher hat das nichts zu tun.
+- Man spart sich die Klassen der Gegner # Die Klassen brauchst du, dort steht ja der eigene Angriff.
+! Ein neuer Gegner kommt dazu, und die Schleife bleibt, wie sie ist.
+w Warum ruft `t.Laut()` die Methode des Hundes auf?
+c Das Objekt weiß, was es ist
+c `virtual` erlaubt eine eigene Fassung, `override` schreibt sie
+c Beim Aufruf entscheidet das Objekt, nicht die Variable
+
+@schnittstelle | Wozu ein Interface, das nichts kann? | interface
+? In einem `interface` steht `void Speichern();` ohne Inhalt. Was sagt das aus?
++ Wer es erfüllt, hat garantiert diese Methode
+- Die Methode tut nichts # Was sie tut, steht in der Klasse, die das Interface erfüllt.
+- Der Inhalt kommt später automatisch dazu # Automatisch passiert nichts. Fehlt die Methode in der Klasse, meldet der Compiler das.
+! Ein Interface ist ein Versprechen: was da ist, nicht wie es geht.
+> Was gibt das Programm aus?
+```
+Melde(new Konsole());
+Melde(new Leise());
+void Melde(IMelder m) => m.Sag("Hallo");
+interface IMelder { void Sag(string t); }
+class Konsole : IMelder { public void Sag(string t) => Console.WriteLine(t); }
+class Leise : IMelder { public void Sag(string t) { } }
+```
+! Nur einer schreibt etwas. `Melde` musste dafür nichts wissen.
+? Warum ist es gut, dass `Melde` die Klassen gar nicht kennt?
++ Neue Melder gehen, ohne dass man `Melde` anfasst
+- Das Programm startet dadurch schneller # Um Tempo geht es nicht.
+- So kann niemand eine falsche Klasse schreiben # Falsch rechnen kann eine Klasse trotzdem.
+! Der Code hängt nur am Versprechen. Alles dahinter ist austauschbar.
+? Warum hilft das beim Testen?
++ Man kann eine Attrappe hineinstecken
+- Automatische Tests laufen nur mit Interfaces # Es geht auch ohne, ist nur oft umständlicher.
+- Das Interface prüft sich selbst # Prüfen musst du weiterhin selbst.
+! Die Attrappe erfüllt dasselbe Versprechen, tut aber nichts Echtes.
+w Was bringt ein Interface, obwohl kein Code darin steht?
+c Es verspricht, welche Methoden da sind
+c Der andere Code kennt nur das Versprechen
+c Man kann Klassen austauschen, auch gegen Attrappen
+
+@verweis | Warum ändern sich beide? | wertref
+> Was gibt das Programm aus?
+```
+var a = new Held { Hp = 100 };
+var b = a;
+b.Hp = 10;
+Console.WriteLine(a.Hp);
+class Held { public int Hp; }
+```
+! Über `b` geändert, über `a` gesehen.
+? Warum ist `a` auch betroffen?
++ Beide zeigen auf denselben Helden
+- `b = a` verbindet die Variablen für immer # Setzt du `b` auf einen anderen Helden, bleibt `a`, wo es ist.
+- `Hp` ist für alle Helden gleich # Ein zweites `new Held()` hätte sein eigenes `Hp`.
+! `new` steht nur einmal da. Also gibt es nur ein Objekt.
+? Warum ist das bei `int` anders?
++ In der Variable steht die Zahl selbst
+- Zahlen sind im Speicher viel kleiner als Objekte # Es liegt nicht an der Größe, sondern an der Art des Typs.
+- `int` ist älter als `class` # Das spielt keine Rolle.
+! Kopiert wird immer der Inhalt der Variable. Das ist einmal die Zahl und einmal der Verweis.
+? Warum kopiert C# bei Klassen nicht einfach das ganze Objekt?
++ Dann könnte man nichts mehr gemeinsam nutzen
+- Weil Objekte gar nicht kopiert werden können # Man kann, muss es aber selbst schreiben oder `with` bei Records nehmen.
+- Weil der Speicher dafür nie reicht # Meist würde er reichen. Es wäre nur unnötig viel Arbeit.
+! Ein Gegner soll ja derselbe sein, egal wer ihn gerade anschaut.
+w Warum ändert `b.Hp = 10` auch `a.Hp`, wenn vorher `b = a` stand?
+c Mit einem `new` gibt es nur ein Objekt
+c In den Variablen steht nur, wo es liegt
+c `b = a` kopiert nur diesen Verweis
+
+@null | Warum ist null so gefährlich? | null
+? In `string name = null;` steht was in der Variable?
++ Gar kein Objekt
+- Ein leerer Text ohne Zeichen # Der leere Text `""` ist ein echter Text mit Länge 0.
+- Die Zahl 0 # `null` ist keine Zahl.
+! Der Zettel ist da, aber es steht keine Adresse darauf.
+> Was gibt das Programm aus?
+```
+string a = "";
+string b = null;
+Console.WriteLine(a.Length);
+Console.WriteLine(b == null);
+```
+! Einen leeren Text kann man nach seiner Länge fragen, `null` nicht.
+? Warum stürzt `b.Length` ab, statt einfach 0 zu liefern?
++ Es gibt niemanden, den man fragen könnte
+- Weil `Length` bei kurzen Texten nicht geht # Bei `""` geht es und liefert 0.
+- Weil `b` schon gelöscht wurde # Es war nie etwas da.
+! Ein stiller falscher Wert wäre schlimmer. So merkst du den Fehler sofort.
+> Und mit `?.` und `??`?
+```
+string b = null;
+Console.WriteLine(b?.Length ?? 0);
+```
+! `?.` fragt nur, wenn etwas da ist. `??` liefert den Ersatz.
+w Was ist der Unterschied zwischen `null` und `""`, und wie schützt du dich?
+c `""` ist ein Text, `null` ist gar kein Objekt
+c Etwas von `null` abzufragen stürzt ab
+c Vorher prüfen oder `?.` und `??` benutzen
+
+@structkopie | Warum bleibt der Punkt stehen? | struct
+> Was gibt das Programm aus?
+```
+var a = new Punkt { X = 1 };
+var b = a;
+b.X = 9;
+Console.WriteLine(a.X);
+struct Punkt { public int X; }
+```
+! Bei einem `struct` ist `b` eine echte Kopie.
+? Warum ist das anders als bei `class`?
++ Die Daten selbst werden kopiert
+- Ein `struct` darf nicht verändert werden # `b.X = 9` hat ja geklappt.
+- `struct` macht heimlich `new` # Ein neues Objekt auf dem Heap entsteht nicht. Es werden nur die Daten kopiert.
+! `struct` verhält sich wie `int`: ein Wert, kein Verweis.
+? Wofür passt ein `struct` gut?
++ Für kleine reine Werte, zum Beispiel einen Punkt
+- Für einen Gegner, den viele Stellen kennen sollen # Dann hätte jede Stelle ihre eigene Kopie. Dafür nimmst du `class`.
+- Für alles, denn Kopien sind sicherer # Große Structs ständig zu kopieren kostet Zeit.
+! Zwei Punkte mit gleichen Zahlen sind dasselbe. Zwei Gegner mit gleichem Leben nicht.
+? Warum benutzt Unity für Positionen (`Vector3`) ein `struct`?
++ Viele kleine Werte, und nichts zum Aufräumen
+- Weil Klassen keine Kommazahlen speichern können # Doch, das können sie.
+- Weil Positionen sich nie ändern # Sie ändern sich ständig.
+! Jedes `new` einer Klasse landet auf dem Heap und muss später aufgeräumt werden.
+w Wann nimmst du `struct` und wann `class`?
+c `struct` wird kopiert, `class` wird geteilt
+c `struct` für kleine reine Werte
+c `class` für Dinge, die man gemeinsam benutzt
+
+@faul | Warum rechnet LINQ erst später? | linq1
+> Was gibt das Programm aus?
+```
+var l = new List<int> { 1, 2, 3 };
+var gross = l.Where(x => x > 1);
+l.Add(4);
+Console.WriteLine(gross.Count());
+```
+! Die 4 ist dabei, obwohl sie erst nach dem `Where` dazukam.
+? Warum ist die 4 dabei?
++ Gesucht wird erst bei `Count()`
+- `Where` läuft jedes Mal mit, wenn sich die Liste ändert # Beim `Add` passiert nichts. Erst `Count()` fragt.
+- `gross` ist dieselbe Liste wie `l` # Dann wäre auch die 1 dabei.
+! In `gross` steht keine Liste, sondern ein Rezept.
+? Was macht `ToList()` am Ende anders?
++ Es sucht sofort und hält das Ergebnis fest
+- Es sortiert das Ergebnis nach der Größe # Sortieren macht `OrderBy`.
+- Nichts, es ist nur schöner # Danach würde die 4 fehlen.
+! Ab dann ist es ein fertiges Ergebnis, das sich nicht mehr ändert.
+> Wie oft wird hier geprüft?
+```
+int n = 0;
+var q = new[] { 1, 2, 3 }.Where(x => { n++; return x > 1; });
+q.Count();
+q.Count();
+Console.WriteLine(n);
+```
+! Zweimal gefragt, zweimal komplett gesucht.
+w Was bedeutet es, dass LINQ „faul“ ist, und wann brauchst du `ToList()`?
+c `Where` und `Select` merken sich nur, was zu tun ist
+c Gerechnet wird erst beim Durchgehen, und jedes Mal neu
+c `ToList()` rechnet einmal und hält das Ergebnis fest
+
+@fangen | Warum springt das Programm? | trycatch
+> Was gibt das Programm aus?
+```
+try
+{
+    Console.Write("A");
+    int.Parse("x");
+    Console.Write("B");
+}
+catch { Console.Write("C"); }
+Console.Write("D");
+```
+! Das B fehlt. Nach dem Fehler geht es im `catch` weiter.
+? Warum kommt B nicht mehr dran, obwohl der Fehler gefangen wurde?
++ Nach dem Fehler ist der Rest vom `try` verloren
+- Weil `Write` nach einem Fehler erst einmal gesperrt ist # C und D werden ja geschrieben.
+- Weil `catch` alles nach sich überspringt # D kommt nach dem `catch` ganz normal.
+! B könnte sich auf das Ergebnis von `Parse` verlassen. Das gibt es aber nicht.
+? Was passiert, wenn in einer Methode ein Fehler auftritt und sie kein `catch` hat?
++ Er wandert zu dem, der sie aufgerufen hat
+- Er wird vergessen, und es geht weiter # Vergessen wird nichts. Findet sich kein `catch`, endet das Programm.
+- Die Methode fängt nochmal von vorn an # Von selbst wiederholt sich nichts.
+! So kann eine Stelle weiter oben entscheiden, die mehr weiß.
+? Warum ist ein leeres `catch { }` gefährlich?
++ Der Fehler verschwindet ohne Spur
+- Der Compiler kann es nicht übersetzen # Leider doch.
+- Es macht das Programm langsam # Das Problem ist das Schweigen, nicht das Tempo.
+! Fang nur, womit du etwas anfangen kannst. Sonst schreib den Fehler wenigstens auf.
+w Was passiert genau, wenn im `try` ein Fehler auftritt?
+c Der Rest vom `try` wird übersprungen
+c Es geht im passenden `catch` weiter und danach normal
+c Ohne `catch` wandert der Fehler zum Aufrufer
+
+@warten | Warum macht await das Programm nicht langsam? | async
+? Dein Programm holt eine Datei aus dem Internet, das dauert 2 Sekunden. Was tut der Prozessor dabei?
++ Fast nichts, er wartet auf Antwort
+- Er rechnet 2 Sekunden lang # Die Zeit vergeht im Netz, nicht im Prozessor.
+- Er lädt die Datei selbst Stück für Stück herunter # Das übernimmt die Netzwerkkarte.
+! Warten ist keine Arbeit. Genau darum geht es bei `async`.
+? Was macht `await` in dieser Zeit?
++ Es gibt den Thread frei, bis die Antwort da ist
+- Es hält das ganze Programm an # So wäre es ohne `await`, zum Beispiel mit `.Result`.
+- Es startet einen zweiten Thread, der wartet # Zum Warten braucht man gar keinen Thread.
+! In einem Fenster-Programm bleibt so die Oberfläche bedienbar.
+> In welcher Reihenfolge erscheint das?
+```
+var t = Holen();
+Console.Write("2");
+await t;
+Console.Write("4");
+async Task Holen()
+{
+    Console.Write("1");
+    await Task.Delay(50);
+    Console.Write("3");
+}
+```
+! Bis zum ersten `await` läuft `Holen` sofort. Dann geht es draußen weiter.
+? Warum hilft `async` nicht, wenn eine Rechnung 2 Sekunden dauert?
++ Es gibt kein Warten, jemand muss rechnen
+- Doch, mit `async` läuft jede Rechnung schneller # `async` rechnet kein bisschen schneller.
+- Weil `await` nur mit Dateien geht # Es geht mit allem, was ein `Task` ist.
+! Für echte Rechenarbeit nimmst du `Task.Run` und damit einen anderen Thread.
+w Was passiert bei `await`, und wann hilft es nicht?
+c Beim Warten wird der Thread frei
+c Danach geht es genau an dieser Stelle weiter
+c Bei reiner Rechenarbeit hilft `async` allein nicht
+
+@halbieren | Warum braucht die binäre Suche nur 20 Schritte? | suche
+> Wie oft kann man 1000 halbieren, bis nur noch 1 übrig ist?
+```
+int n = 1000, schritte = 0;
+while (n > 1) { n /= 2; schritte++; }
+Console.WriteLine(schritte);
+```
+! Nach 9-mal Halbieren ist von 1000 noch 1 übrig.
+? Warum darf die Suche bei jedem Schritt die Hälfte wegwerfen?
++ Rechts von einer zu großen Mitte ist alles zu groß
+- Weil in der weggeworfenen Hälfte meistens nichts steht # „Meistens“ reicht nicht. Es muss sicher sein.
+- Weil der gesuchte Wert immer vorn steht # Er kann überall stehen.
+! Ein Vergleich entscheidet über Tausende Werte auf einmal.
+? Was passiert bei einer unsortierten Liste?
++ Sie kann den Wert übersehen
+- Sie findet ihn, ist nur etwas langsamer # Sie ist gleich schnell, aber das Ergebnis kann falsch sein.
+- Sie sortiert vorher von selbst # Das macht sie nicht.
+! Ohne Ordnung sagt die Mitte nichts über den Rest.
+? Die Liste wird doppelt so lang. Wie viele Schritte mehr braucht die Suche höchstens?
++ Einen
+- Doppelt so viele # So ist es beim Suchen von vorn nach hinten.
+- Zehn # Zehn Schritte mehr reichen für das Tausendfache.
+! Einmal mehr halbieren. Für eine Million Werte reichen etwa 20 Schritte.
+w Warum ist die binäre Suche so schnell, und was braucht sie dafür?
+c Jeder Schritt halbiert den Rest
+c Das geht nur, wenn die Daten sortiert sind
+c Doppelt so viele Daten kosten nur einen Schritt mehr
+
+@hashen | Warum findet ein Dictionary sofort? | hashtab
+? Wie findet ein `Dictionary` den Eintrag zu `"mia"` unter einer Million anderen?
++ Es rechnet aus `"mia"` eine Zahl und schaut nur in dem Fach nach
+- Es geht alle Einträge schnell durch # Dann wäre es bei einer Million deutlich langsamer als bei zehn.
+- Es hält die Schlüssel sortiert und halbiert immer wieder # So arbeitet `SortedDictionary` ungefähr, nicht das normale.
+! Diese Zahl heißt Hashcode. Aus ihr ergibt sich das Fach.
+> In welchem von 4 Fächern landen diese Zahlen?
+```
+int[] zahlen = { 5, 8, 13 };
+foreach (int z in zahlen) Console.Write(z % 4 + " ");
+```
+! 5 und 13 landen beide in Fach 1. Das heißt Kollision.
+? Was tut das Dictionary bei einer Kollision?
++ Es vergleicht dort die Schlüssel selbst
+- Der neue Eintrag überschreibt den alten # Nur wenn der Schlüssel wirklich gleich ist.
+- Es meldet einen Fehler # Kollisionen sind ganz normal.
+! Solange nur wenige im selben Fach liegen, bleibt es schnell.
+? Warum darf sich ein Schlüssel nicht verändern, während er im Dictionary liegt?
++ Man würde danach im falschen Fach suchen
+- Weil Schlüssel immer Texte sein müssen # Auch Zahlen und eigene Typen gehen.
+- Weil dann alle anderen Einträge verschwinden # Nur dieser eine wird unauffindbar.
+! Der Eintrag ist noch da, aber keiner schaut mehr dort nach.
+w Warum ist `Dictionary` so schnell, und was ist eine Kollision?
+c Aus dem Schlüssel wird das Fach ausgerechnet
+c Es wird nur in diesem einen Fach gesucht
+c Kollision: zwei Schlüssel im selben Fach, dann wird verglichen
+
+@muell | Warum räumt C# selbst auf? | speicher
+? Wann darf der Garbage Collector ein Objekt wegräumen?
++ Wenn es von nirgendwo mehr erreichbar ist
+- Sobald die Methode fertig ist, die es gebaut hat # Wird es zurückgegeben oder gespeichert, lebt es weiter.
+- Wenn es länger nicht benutzt wurde # Wie lange das her ist, spielt keine Rolle. Es zählt nur, ob es noch erreichbar ist.
+! Er fängt bei den lebenden Variablen an und folgt allen Verweisen. Was er nicht erreicht, ist Müll.
+> Wie viele Listen sind am Ende noch erreichbar?
+```
+var a = new List<int> { 1 };
+var b = new List<int> { 2 };
+b = a;
+a = null;
+Console.WriteLine(b.Count + b[0]);
+```
+! `b` zeigt auf die erste Liste. Die zweite erreicht niemand mehr, sie wird irgendwann weggeräumt.
+? Was würde schiefgehen, wenn du Speicher selbst freigeben müsstest?
++ Man gibt zu früh frei oder vergisst es
+- Nichts, das wäre nur ein bisschen mehr Tipparbeit # In C und C++ sind genau das häufige und teure Fehler.
+- Der Speicher wäre dann kleiner # Die Größe bleibt gleich.
+! Der Garbage Collector nimmt dir diese beiden Fehlerarten ab.
+? Warum ruckelt ein Spiel manchmal trotzdem wegen des Aufräumers?
++ Zum Aufräumen hält er das Programm kurz an
+- Weil er alle Objekte auf einmal löscht # Er löscht nur die unerreichbaren.
+- Weil er nur in Spielen läuft # Er läuft in jedem C#-Programm.
+! Darum legt man in der Spielschleife möglichst wenig Neues an.
+w Woher weiß der Garbage Collector, was weg kann, und was kostet das?
+c Er folgt den Verweisen von den lebenden Variablen aus
+c Was er nicht erreicht, kann weg
+c Dafür hält er das Programm immer wieder kurz an
+
+@wettlauf | Warum kommt nicht immer 2000 heraus? | threads
+? Zwei Threads machen je 1000-mal `n++` auf dieselbe Variable. Was kann am Ende in `n` stehen?
++ Auch weniger
+- Immer genau 2000 # Das wäre nur mit Schutz sicher.
+- Mehr als 2000 # Es gehen höchstens Schritte verloren, dazu kommen keine.
+! Und es kann bei jedem Start etwas anderes sein.
+? Warum geht dabei etwas verloren?
++ `n++` besteht aus drei Schritten
+- Weil `int` zu klein ist # 2000 passt locker hinein.
+- Weil Threads manchmal einfach aufhören # Sie laufen beide bis zum Ende.
+! Lesen, plus 1, zurückschreiben: Lesen beide dieselbe 5, schreiben beide eine 6. Ein Schritt ist weg.
+> Spiel es nach: Beide lesen, dann schreiben beide.
+```
+int n = 5;
+int a = n;
+int b = n;
+n = a + 1;
+n = b + 1;
+Console.WriteLine(n);
+```
+! Zweimal gezählt, aber nur eins mehr.
+? Warum hilft `lock`?
++ Es darf immer nur einer hinein
+- Es macht `n++` schneller # Es wird sogar etwas langsamer.
+- Es gibt jedem Thread sein eigenes `n` # Es bleibt ein gemeinsames `n`.
+! Aus drei Schritten wird einer, den niemand unterbrechen kann.
+w Was ist ein Wettlauf zwischen Threads, und wie verhinderst du ihn?
+c `n++` besteht aus mehreren Schritten
+c Ein anderer Thread kann dazwischen kommen
+c `lock` lässt immer nur einen hinein
+
+@binaerkomma | Warum ist 0.1 + 0.2 nicht genau 0.3? | zahlen
+> Was gibt das Programm aus?
+```
+Console.WriteLine(0.1 + 0.2 == 0.3);
+Console.WriteLine(0.1m + 0.2m == 0.3m);
+```
+! Mit `double` stimmt es nicht, mit `decimal` schon.
+? Warum kann `double` die 0,1 nicht genau speichern?
++ Im Zweiersystem hört sie nie auf
+- `double` hat nur zwei Stellen nach dem Komma # Es sind ungefähr 15 bis 17 Stellen insgesamt.
+- Weil 0,1 zu klein ist # Viel kleinere Zahlen gehen. Es liegt nicht an der Größe.
+! Gespeichert wird die nächstgelegene Zahl, die geht. Der Fehler ist winzig, aber da.
+? Warum geht 0,5 dagegen ganz genau?
++ Halbe gibt es im Zweiersystem
+- Weil 5 eine gerade Zahl ist # 5 ist ungerade, und darum geht es auch nicht.
+- Weil sie nur eine Stelle hat # 0,1 hat auch nur eine.
+! Genau gehen nur Summen aus Halben, Vierteln, Achteln und so weiter.
+? Warum nimmt man für Geld `decimal`?
++ Damit gehen Cent genau auf
+- Es ist schneller als `double` # Es ist langsamer. Bei Geld zählt aber die Genauigkeit.
+- Es kann größere Zahlen speichern # `double` kann viel größere, nur weniger genau.
+! Für Messwerte und Spiele reicht `double` oder `float`.
+w Warum vergleicht man Kommazahlen nicht mit `==`, und was nimmt man für Geld?
+c Viele Kommazahlen lassen sich im Zweiersystem nur ungefähr speichern
+c Darum prüft man, ob der Abstand klein genug ist
+c Für Geld nimmt man `decimal`
+
+@erben | Warum lieber zusammensetzen als erben? | komposition
+? Ein `Spieler` soll ein `Schwert` haben. Warum ist `class Spieler : Schwert` falsch?
++ Er ist kein Schwert, er hat eins
+- Von einer Klasse darf man nicht erben # Darf man schon, nur passt es hier nicht.
+- Weil `Schwert` zu klein ist # Die Größe ist egal. Es geht um „ist ein“ oder „hat ein“.
+! Erben heißt „ist ein“. Ein Feld heißt „hat ein“.
+> Was gibt das Programm aus?
+```
+var s = new Spieler { Waffe = new Waffe("Schwert") };
+Console.WriteLine(s.Waffe.Name);
+s.Waffe = new Waffe("Bogen");
+Console.WriteLine(s.Waffe.Name);
+record Waffe(string Name);
+class Spieler { public Waffe Waffe; }
+```
+! Mitten im Spiel die Waffe gewechselt.
+? Warum ginge das mit Erben nicht?
++ Was ein Objekt ist, steht beim `new` fest
+- Doch, man kann den Elterntyp später wechseln # Der Typ eines Objekts ändert sich nie.
+- Weil Felder schneller sind # Um Tempo geht es nicht.
+! Ein Feld kann man jederzeit neu setzen, die Eltern nicht.
+? Es gibt fliegende, schwimmende und schießende Gegner und alle Mischungen. Was passiert mit Erben?
++ Jede Mischung braucht eine eigene Klasse
+- Man erbt dann einfach von allen drei Klassen # In C# kann eine Klasse nur von einer Klasse erben.
+- Nichts, eine Klasse reicht # Dann steckt alles in einer Riesenklasse mit vielen `if`.
+! Mit Bausteinen steckst du die Fähigkeiten zusammen. So arbeitet auch Unity mit Komponenten.
+w Woran erkennst du, ob du erben oder zusammensetzen sollst?
+c „Ist ein“ spricht fürs Erben, „hat ein“ für ein Feld
+c Bausteine kann man später tauschen
+c Man kann sie frei mischen

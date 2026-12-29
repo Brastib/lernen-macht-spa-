@@ -1,0 +1,262 @@
+@kopiezahl | Zwei Zahlen | var1
+```
+int a = 5;
+int b = a;
+b = 9;
+Console.WriteLine(a);
+```
+! Zahlen liegen direkt in der Variable. Auf dem Heap entsteht nichts.
+
+@arrayzeiger | Ein Array, zwei Namen | array
+```
+int[] a = { 1, 2, 3 };
+int[] b = a;
+b[0] = 9;
+Console.WriteLine(a[0]);
+```
+! Nur ein Array, zwei Pfeile darauf.
+
+@arraykopie | Echte Kopie | array
+```
+int[] a = { 1, 2 };
+int[] b = new int[2];
+b[0] = a[0];
+b[1] = a[1];
+b[0] = 7;
+Console.WriteLine(a[0]);
+```
+! Erst ein zweites `new` macht eine zweite Sammlung.
+
+@listezeiger | Dieselbe Liste | list
+```
+var a = new List<int> { 4 };
+var b = a;
+b.Add(5);
+a = new List<int> { 1 };
+Console.WriteLine(b.Count);
+```
+! `a` zeigt danach woandershin. `b` und seine Liste stört das nicht.
+
+@dictzeiger | Liste im Dictionary | dict
+```
+var rucksack = new List<string> { "Seil" };
+var alle = new Dictionary<string, List<string>>();
+alle["Mia"] = rucksack;
+alle["Mia"].Add("Lampe");
+Console.WriteLine(rucksack.Count);
+```
+! Im Dictionary liegt nur der Verweis, nicht die Liste selbst.
+
+@aufrufzahl | Zahl als Parameter | parameter
+```
+int leben = 10;
+Heile(leben);
+Console.WriteLine(leben);
+void Heile(int n)
+{
+    n += 5;
+    Console.WriteLine(n);
+}
+```
+! Jeder Aufruf bekommt eigene Variablen. Nach dem Ende sind sie weg.
+
+@aufrufliste | Liste als Parameter | parameter
+```
+var l = new List<int> { 1 };
+Dazu(l);
+Console.WriteLine(l.Count);
+void Dazu(List<int> x)
+{
+    x.Add(2);
+    x = new List<int>();
+    x.Add(3);
+}
+```
+! `x.Add` ändert die gemeinsame Liste. `x = new …` lässt nur `x` woandershin zeigen.
+
+@stapelruf | Methoden stapeln sich | scope
+```
+int e = Aussen(2);
+Console.WriteLine(e);
+int Aussen(int n)
+{
+    int m = Innen(n + 1);
+    return m * 10;
+}
+int Innen(int k)
+{
+    int q = k * k;
+    return q;
+}
+```
+! Jeder Aufruf legt sich oben auf den Stack. Wer fertig ist, verschwindet zuerst.
+
+@fakultaet | Rekursion auf dem Stack | rekursion
+```
+Console.WriteLine(Fak(3));
+int Fak(int n)
+{
+    if (n <= 1) return 1;
+    int rest = Fak(n - 1);
+    return n * rest;
+}
+```
+! Dreimal dieselbe Methode, aber jede hat ihr eigenes `n`.
+
+@tauschen | ref greift nach draußen | refout
+```
+int a = 1;
+int b = 2;
+Tausche(ref a, ref b);
+Console.WriteLine(a);
+void Tausche(ref int x, ref int y)
+{
+    int t = x;
+    x = y;
+    y = t;
+}
+```
+! Mit `ref` arbeitet die Methode mit den Variablen des Aufrufers.
+
+@zweihelden | Zwei Helden | klasse
+```
+var a = new Held { Hp = 100 };
+var b = new Held { Hp = 80 };
+b = a;
+b.Hp = 50;
+Console.WriteLine(a.Hp);
+class Held { public int Hp; }
+```
+! Nach `b = a` erreicht niemand mehr den zweiten Helden. Er darf weg.
+
+@baumeister | Im Konstruktor | ctor
+```
+var h = new Hund("Rex");
+Console.WriteLine(h.Name);
+class Hund
+{
+    public string Name;
+    public int Alter;
+    public Hund(string name)
+    {
+        Name = name;
+        Alter = 1;
+    }
+}
+```
+! `new` legt das Objekt an, dann füllt der Konstruktor es.
+
+@freunde | Objekte zeigen aufeinander | klasse
+```
+var a = new Person { Name = "Mia" };
+var b = new Person { Name = "Tom" };
+a.Freund = b;
+b.Name = "Tim";
+Console.WriteLine(a.Freund.Name);
+class Person { public string Name; public Person Freund; }
+```
+! In `Freund` steht nur, wo die andere Person liegt.
+
+@listeobjekte | Objekte in der Liste | tostring
+```
+var g = new Gegner { Hp = 5 };
+var l = new List<Gegner> { g, new Gegner { Hp = 8 } };
+l[0].Hp = 0;
+l.RemoveAt(1);
+Console.WriteLine(g.Hp);
+class Gegner { public int Hp; }
+```
+! In der Liste liegen Verweise. Was herausfällt und sonst niemand kennt, darf weg.
+
+@structkopie | struct wird kopiert | struct
+```
+var a = new Punkt { X = 1 };
+var b = a;
+b.X = 9;
+Punkt[] feld = { a, b };
+feld[0].X = 4;
+Console.WriteLine(a.X);
+struct Punkt { public int X; }
+```
+! Ein `struct` liegt mit seinen Daten direkt da, wo die Variable ist.
+
+@structklasse | Beides im Vergleich | wertref
+```
+var k1 = new Kiste { Zahl = 1 };
+var k2 = k1;
+k2.Zahl = 2;
+int z1 = k1.Zahl;
+int z2 = z1;
+z2 = 7;
+Console.WriteLine(z1);
+class Kiste { public int Zahl; }
+```
+! Beim Objekt wird der Weg kopiert, bei der Zahl die Zahl.
+
+@nullzeiger | null: Pfeil ins Nichts | null
+```
+Person p = new Person { Name = "Ada" };
+Person q = p;
+p = null;
+Console.WriteLine(q.Name);
+class Person { public string Name; }
+```
+! `p = null` löscht nur den einen Pfeil. Das Objekt bleibt, solange `q` darauf zeigt.
+
+@muell | Was darf der Aufräumer holen? | speicher
+```
+var a = new Bild { Nr = 1 };
+var b = new Bild { Nr = 2 };
+a = b;
+b = new Bild { Nr = 3 };
+a = null;
+Console.WriteLine(b.Nr);
+class Bild { public int Nr; }
+```
+! Ohne Pfeil kein Weg dorthin: Der Garbage Collector darf es wegräumen.
+
+@verkettet | Eine Kette aus Gliedern | kette
+```
+var c = new Glied { Wert = 3 };
+var b = new Glied { Wert = 2, Weiter = c };
+var a = new Glied { Wert = 1, Weiter = b };
+a.Weiter = c;
+b = null;
+Console.WriteLine(a.Weiter.Wert);
+class Glied { public int Wert; public Glied Weiter; }
+```
+! Ein Pfeil umgehängt, und das mittlere Glied ist aus der Kette.
+
+@mitwith | with macht ein neues Objekt | record
+```
+var a = new Held("Kim", 10);
+var b = a with { Hp = 5 };
+var c = a;
+Console.WriteLine(a.Hp + b.Hp + c.Hp);
+record Held(string Name, int Hp);
+```
+! `with` baut ein neues Objekt mit einer Änderung. Das alte bleibt.
+
+@feldimfeld | Array aus Arrays | grid
+```
+int[][] g = new int[2][];
+int[] zeile = { 0, 0 };
+g[0] = zeile;
+g[1] = zeile;
+g[1][0] = 5;
+Console.WriteLine(g[0][0]);
+```
+! Beide Zeilen sind dasselbe Array. Ein beliebter Fehler beim Bauen von Spielfeldern.
+
+@leckbild | Vergessen loszulassen | leck
+```
+var liste = new List<Gegner>();
+var g = new Gegner { Hp = 9 };
+liste.Add(g);
+g = null;
+Console.WriteLine(liste.Count);
+liste.Clear();
+Console.WriteLine(liste.Count);
+class Gegner { public int Hp; }
+```
+! Solange die Liste ihn hält, bleibt der Gegner im Speicher.

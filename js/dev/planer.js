@@ -5,6 +5,7 @@ import * as S from './stand.js';
 import * as G from './gedaechtnis.js';
 import * as W from './wissen.js';
 import * as V from './varianten.js';
+import { wenn } from './verstehen.js';
 
 const zw = (x, a, b) => Math.min(b, Math.max(a, x));
 export const GEWICHT = { vergessen: 3, falsch: 1.4, nachweis: 2, stein: 2, bedeutung: 1.5, probe: 1.6 };
@@ -21,8 +22,8 @@ export const wackelt = (st, id, tag) => !!st.k[id] && G.seit(st, id, tag) >= 1 &
 export const schwacheGrundlagen = (st, kurs, l, tag) => (l.v || []).filter((id) => wackelt(st, id, tag));
 
 const vorTagen = (n) => (n === 1 ? 'gestern' : `vor ${n} Tagen`);
-const FEHLT = { abruf: 'Zu Stufe 1 fehlen noch richtige Antworten.', frei: 'Zu Stufe 1 fehlt eine Antwort ohne Vorgaben.', verstehen: 'Zu Stufe 2 fehlt noch, dass du fremden Code liest und verstehst.', programm: 'Zu Stufe 3 fehlt noch ein eigenes Programm ohne Hilfe.', programm2: 'Zu Stufe 3 fehlt ein zweites Programm nach einer Pause.', detektiv: 'Zu Stufe 4 fehlt noch, dass du einen fremden Fehler findest.' };
-const passt = { abruf: () => true, frei: (q) => /^(ausgabe|luecke|werte|code)$/.test(q.a), verstehen: (q) => /^(ausgabe|werte|fehler)$/.test(q.a), programm: (q) => q.a === 'code', programm2: (q) => q.a === 'code', detektiv: (q) => q.a === 'detektiv' };
+const FEHLT = { abruf: 'Zu Stufe 1 fehlen noch richtige Antworten.', frei: 'Zu Stufe 1 fehlt eine Antwort ohne Vorgaben.', verstehen: 'Zu Stufe 2 fehlt noch, dass du fremden Code liest und verstehst.', erklaeren: 'Zu Stufe 2 fehlt noch, dass du vorhersagst, was eine Änderung bewirkt.', programm: 'Zu Stufe 3 fehlt noch ein eigenes Programm ohne Hilfe.', programm2: 'Zu Stufe 3 fehlt ein zweites Programm nach einer Pause.', detektiv: 'Zu Stufe 4 fehlt noch, dass du einen fremden Fehler findest.' };
+const passt = { abruf: () => true, frei: (q) => /^(ausgabe|luecke|werte|code|wenn|bild)$/.test(q.a), verstehen: (q) => /^(ausgabe|werte|fehler|wenn|bild)$/.test(q.a), erklaeren: (q) => /^(wenn|bild)$/.test(q.a), programm: (q) => q.a === 'code', programm2: (q) => q.a === 'code', detektiv: (q) => q.a === 'detektiv' };
 
 // Alles, was der Nutzen über ein Thema wissen muss
 function lage(st, kurs, A, id, tag, bald) {
@@ -49,10 +50,11 @@ export function runde(st, kurs, A, { ids, n = 12, codes = 1, steine = [], tag, o
   for (const id of ids) {
     const l = M.get(id); if (!l) continue; const L = { ...lage(st, kurs, A, id, tag, bald), t: l.t };
     const qs = [...l.q, ...V.vorhersagen(st, l).sort(() => zufall() - 0.5).slice(0, 2)]; for (const typ of V.TYPEN) { const v = l.q.slice().sort(() => zufall() - 0.5).map((q) => V.variante(q, { typ, lek: id, zufall })).find(Boolean); if (v) qs.push(v); }
-    if (extra) qs.push(...extra(id));   // weitere Lese-Aufgaben, bei denen man einen Denkfehler erkennt (dna.js)
+    qs.push(...wenn(st, l, { zufall }));   // „Was wäre, wenn?“
+    if (extra) qs.push(...extra(id));   // weitere Lese-Aufgaben, bei denen man einen Denkfehler erkennt (dna.js), und Speicherbilder (verstehen.js)
     for (const q of qs) if (!ohne.has(q.id) && (!nur || nur.test(q.a))) { const u = nutzen(st, q, L, steine, tag); kand.push({ q, id, ...u, n: u.n + zufall() * 0.2, art: q.a }); }
   }
-  const aus = [], zahl = (f) => aus.filter(f).length, frei = (k) => !aus.includes(k) && (k.art === 'code' ? zahl((x) => x.art === 'code') < codes : true) && !(k.art === 'detektiv' && zahl((x) => x.art === 'detektiv') >= 1) && !(k.art === 'puzzle' && zahl((x) => x.art === 'puzzle') >= 2) && !(k.q.von && aus.some((x) => x.q.id === k.q.von)) && !aus.some((x) => x.q.von === k.q.id);
+  const aus = [], zahl = (f) => aus.filter(f).length, frei = (k) => !aus.includes(k) && (k.art === 'code' ? zahl((x) => x.art === 'code') < codes : true) && !(k.art === 'detektiv' && zahl((x) => x.art === 'detektiv') >= 1) && !(k.art === 'puzzle' && zahl((x) => x.art === 'puzzle') >= 2) && !(k.art === 'wenn' && zahl((x) => x.art === 'wenn') >= 2) && !(k.art === 'bild' && zahl((x) => x.art === 'bild') >= 1) && !(k.q.von && aus.some((x) => x.q.id === k.q.von || x.q.von === k.q.von)) && !aus.some((x) => x.q.von === k.q.id);
   const nimm = (l) => { let b = null, bn = -Infinity; for (const k of l) if (frei(k)) { const v = k.n - 0.8 * zahl((x) => x.id === k.id) - 0.35 * zahl((x) => x.art === k.art); if (v > bn) { bn = v; b = k; } } if (b) aus.push(b); return b; };
   for (const id of ids) if (aus.length < n) nimm(kand.filter((k) => k.id === id && !/^(code|detektiv)$/.test(k.art))) ||   // Fragen entscheiden, wann ein Thema wiederkommt
     nimm(kand.filter((k) => k.id === id));

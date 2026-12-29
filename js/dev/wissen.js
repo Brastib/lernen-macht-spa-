@@ -7,22 +7,23 @@
 import { lekVon, alleLektionen, plusTage, montag } from './stand.js';
 
 export const FAEH = { wissen: 'Wissen', verstehen: 'Verstehen', anwenden: 'Anwenden', transfer: 'Transfer' };
-const VON = { wahl: 'wissen', luecke: 'wissen', chips: 'wissen', ordnen: 'verstehen', ausgabe: 'verstehen', werte: 'verstehen', fehler: 'verstehen', puzzle: 'verstehen', code: 'anwenden', detektiv: 'anwenden', auftrag: 'anwenden' };
-const FORM = { wahl: 'e', chips: 'e', ordnen: 'e', fehler: 'e', puzzle: 'e', luecke: 'r', ausgabe: 'r', werte: 'r', code: 'p', detektiv: 'p', auftrag: 'p' };
+const VON = { wahl: 'wissen', luecke: 'wissen', chips: 'wissen', ordnen: 'verstehen', ausgabe: 'verstehen', werte: 'verstehen', fehler: 'verstehen', puzzle: 'verstehen', wenn: 'verstehen', bild: 'verstehen', mein: 'verstehen', zuordnen: 'verstehen', code: 'anwenden', detektiv: 'anwenden', auftrag: 'anwenden' };
+const FORM = { wahl: 'e', chips: 'e', ordnen: 'e', fehler: 'e', puzzle: 'e', zuordnen: 'e', wenn: 'r', bild: 'r', mein: 'r', luecke: 'r', ausgabe: 'r', werte: 'r', code: 'p', detektiv: 'p', auftrag: 'p' };
 export const FORMEN = { e: 'erkannt', r: 'selbst erinnert', p: 'programmiert' };
 export const MAX = 4000, PACK = 1000, LETZTE = 8, GENUG = 3;
 const p2 = (n) => String(n).padStart(2, '0');
 export const tagAus = (min) => { const d = new Date(min * 60000); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 
-const nachweis = () => ({ w: [0, '', '', 0], v: {}, p: {}, u: '', d: '' });
+const ERKLAERT = /^(wenn|bild|mein|zuordnen)$/;
+const nachweis = () => ({ w: [0, '', '', 0], v: {}, p: {}, u: '', d: '', x: '' });
 const akte = () => ({ e: null, z: null, n: 0, s: {}, fo: {}, h: [0, 0, 0, 0], d: {}, si: [0, 0, 0, 0, 0, 0], fa: {}, nw: nachweis() });
 //   e erster Tag · z letzter Tag · n Antworten · s Fähigkeit → [richtig, falsch, Tag, letzte Ergebnisse] · fo Form → [richtig, falsch]
 //   h [Tipps, gezeigte Lösungen, zusätzliche Versuche, übersprungen] · d Art → Sekunden · si [geraten r, f, unsicher r, f, sicher r, f] · fa Fehlerart → Anzahl
-//   nw Nachweise für die vier Stufen: w [richtige Antworten, erster, letzter Tag, davon ohne Vorgaben] · v, p Aufgabe → [erster, letzter Tag] (verstanden / selbst programmiert, je ohne Hilfe) · u unbekannte Aufgabe der Prüfung · d fremder Fehler
+//   nw Nachweise für die vier Stufen: w [richtige Antworten, erster, letzter Tag, davon ohne Vorgaben] · v, p Aufgabe → [erster, letzter Tag] (verstanden / selbst programmiert, je ohne Hilfe) · u unbekannte Aufgabe der Prüfung · d fremder Fehler · x Änderung vorhergesagt, Speicherbild oder eigenen Code erklärt
 const merkTag = (o, id, t) => { const x = o[id]; if (x) { if (t > x[1]) x[1] = t; if (t < x[0]) x[0] = t; } else if (Object.keys(o).length < 8) o[id] = [t, t]; };
 function belege(a, art, hilfe, ort, tag, id) {
   const n = a.nw ||= nachweis(); n.w[0]++; if (!n.w[1] || tag < n.w[1]) n.w[1] = tag; if (tag > n.w[2]) n.w[2] = tag; if (FORM[art] !== 'e') n.w[3]++;
-  if (hilfe) return; if (/^(ausgabe|werte|fehler)$/.test(art)) merkTag(n.v, id || art, tag); if (/^(code|auftrag)$/.test(art)) merkTag(n.p, id || art, tag); if (art === 'detektiv') n.d ||= tag; if (ort === 's' && art === 'code') n.u ||= tag;
+  if (hilfe) return; if (ERKLAERT.test(art)) n.x ||= tag; if (ERKLAERT.test(art) || /^(ausgabe|werte|fehler)$/.test(art)) merkTag(n.v, id || art, tag); if (/^(code|auftrag)$/.test(art)) merkTag(n.p, id || art, tag); if (art === 'detektiv') n.d ||= tag; if (ort === 's' && art === 'code') n.u ||= tag;
 }
 function dazu(A, ev) {
   const [min, lek, art, erg, vers, hilfe, sek, sicher, ort, fa, id] = ev; if (ort === 'n' || !VON[art]) return;
@@ -36,7 +37,7 @@ function dazu(A, ev) {
   if (sicher !== null && sicher !== undefined) a.si[sicher * 2 + (erg ? 0 : 1)]++;
   if (!erg && fa) a.fa[fa] = (a.fa[fa] || 0) + 1;
 }
-export const neuesProtokoll = () => ({ v: 2, alt: {}, e: [] });
+export const neuesProtokoll = () => ({ v: 3, alt: {}, e: [] });
 export function eintrag(P, { zeit = Date.now(), lek, art, erg, versuche = 1, hilfe = 0, sek = 0, sicher = null, ort = 'l', fehler = null, id = '' }) {
   P.e.push([Math.floor(zeit / 60000), lek, art, erg, versuche, hilfe, Math.min(900, Math.round(sek)), sicher, ort, fehler, id]);
   if (P.e.length > MAX) for (const ev of P.e.splice(0, PACK)) dazu(P.alt, ev);
@@ -44,10 +45,13 @@ export function eintrag(P, { zeit = Date.now(), lek, art, erg, versuche = 1, hil
 // Was vor dem Protokoll gemessen wurde (st.q: je Aufgabe richtig, falsch, letzter Tag, letztes Ergebnis). Zeit, Hilfen und Sicherheit gab es da noch nicht.
 const altBeleg = (a, st, lek, id, r, art, tag) => { const erst = st.lek[lek] && st.lek[lek] < tag && r > 1 ? st.lek[lek] : tag; belege(a, art, 0, 'l', erst, id); if (r > 1) belege(a, art, 0, 'l', tag, id); a.nw.w[0] += Math.max(0, r - 2); };
 // Protokolle aus Version 2.59 kennen die Nachweise der Zeit davor noch nicht. Einmal nachtragen, was nicht schon als Ereignis dasteht
-export function ergaenze(P, st, kurs) {
-  if (P.v >= 2) return false; const da = new Set(P.e.map((e) => e[10])), q = new Map(alleLektionen(kurs).flatMap((l) => l.q.map((x) => [x.id, x])));
+export function ergaenze(P, st, kurs) { if (P.v >= 3) return false; if (!(P.v >= 2)) nachweiseNachtragen(P, st, kurs); altVerstanden(P); P.v = 3; return true; }
+// Seit 2.62 gehört zu Stufe 2, eine Änderung vorherzusagen oder Code zu erklären. Wer die alte Stufe 2 schon hatte, behält sie (P.vx)
+const zweimal = (v) => v.length > 1 || v.some(([x, y]) => x !== y);
+function altVerstanden(P) { const l = Object.entries(profil(P)).filter(([, a]) => zweimal(Object.values(a.nw?.v || {}))).map(([id]) => id); if (l.length) P.vx = l; }
+function nachweiseNachtragen(P, st, kurs) {
+  const da = new Set(P.e.map((e) => e[10])), q = new Map(alleLektionen(kurs).flatMap((l) => l.q.map((x) => [x.id, x])));
   for (const [id, [r, , tag]] of Object.entries(st.q)) { const x = q.get(id), lek = lekVon(id), a = P.alt[lek]; if (x && r && a && !da.has(id)) altBeleg(a, st, lek, id, r, x.a === 'luecke' ? 'chips' : x.a, tag); }
-  P.v = 2; return true;
 }
 export function ausAltem(st, kurs) {
   const P = neuesProtokoll(), q = new Map(alleLektionen(kurs).flatMap((l) => l.q.map((x) => [x.id, x])));
@@ -57,9 +61,9 @@ export function ausAltem(st, kurs) {
     const s = a.s[VON[x.a]] || (a.s[VON[x.a]] = [0, 0, '', '']); s[0] += r; s[1] += f; s[2] = tag; s[3] = (s[3] + (gut ? 1 : 0)).slice(-LETZTE);
     const art = x.a === 'luecke' ? 'chips' : x.a, fo = a.fo[FORM[art]] || (a.fo[FORM[art]] = [0, 0]); fo[0] += r; fo[1] += f; if (r) altBeleg(a, st, lek, id, r, art, tag);   // Lücken gab es mit und ohne Vorgaben: vorsichtig als „erkannt“ gezählt
   }
-  return P;
+  altVerstanden(P); return P;
 }
-export function profil(P) { const A = structuredClone(P.alt); for (const ev of P.e) dazu(A, ev); return A; }
+export function profil(P) { const A = structuredClone(P.alt); for (const ev of P.e) dazu(A, ev); for (const id of P.vx || []) if (A[id]?.nw) A[id].nw.x ||= A[id].e; return A; }
 // Mehrere Lektionen zu einer Akte (Thema oder Bereich)
 export function zusammen(A, leks) {
   const o = akte();
@@ -70,7 +74,7 @@ export function zusammen(A, leks) {
     a.h.forEach((x, i) => { o.h[i] += x; }); a.si.forEach((x, i) => { o.si[i] += x; });
     for (const [k, d] of Object.entries(a.d)) o.d[k] = [...(o.d[k] || []), ...d]; for (const [k, n] of Object.entries(a.fa)) o.fa[k] = (o.fa[k] || 0) + n;
     const n = a.nw, m = o.nw; if (!n) continue; m.w[0] += n.w[0]; m.w[3] += n.w[3]; if (n.w[1] && (!m.w[1] || n.w[1] < m.w[1])) m.w[1] = n.w[1]; if (n.w[2] > m.w[2]) m.w[2] = n.w[2];
-    for (const k of ['v', 'p']) for (const [id, t] of Object.entries(n[k])) m[k][id] = t; for (const k of ['u', 'd']) if (n[k] && (!m[k] || n[k] < m[k])) m[k] = n[k];
+    for (const k of ['v', 'p']) for (const [id, t] of Object.entries(n[k])) m[k][id] = t; for (const k of ['u', 'd', 'x']) if (n[k] && (!m[k] || n[k] < m[k])) m[k] = n[k];
   }
   return o;
 }
@@ -90,10 +94,10 @@ export const STUFEN = ['Noch kein Nachweis', 'Wissen', 'Verständnis', 'Anwendun
 const tage = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 export function stufe(a, programme = 2) {
   const n = a.nw || nachweis(), v = Object.values(n.v), p = Object.values(n.p), wackelt = (k) => { const l = (a.s[k]?.[3] || '').slice(-4); return l.length === 4 && [...l].filter((x) => x === '0').length >= 3; };
-  const vTage = v.length > 1 || v.some(([x, y]) => x !== y), p2 = p.some(([x], i) => p.some(([, y], j) => (i !== j || programme < 2) && tage(x, y) >= PAUSE)), lang = [n.u, n.d].some((t) => t && a.e && tage(a.e, t) >= LANGE);
+  const vTage = zweimal(v), p2 = p.some(([x], i) => p.some(([, y], j) => (i !== j || programme < 2) && tage(x, y) >= PAUSE)), lang = [n.u, n.d].some((t) => t && a.e && tage(a.e, t) >= LANGE);
   const teile = [
     { k: 'wissen', punkte: [[n.w[0] >= 3, '3-mal richtig geantwortet', 'abruf'], [!!n.w[1] && n.w[1] !== n.w[2], 'an 2 verschiedenen Tagen', 'abruf'], [n.w[3] > 0, 'einmal ohne Vorgaben', 'frei']] },
-    { k: 'verstehen', punkte: [[v.length > 0, 'eine Ausgabe oder einen Fehler richtig erkannt', 'verstehen'], [vTage, 'noch eine andere, oder dieselbe an einem anderen Tag', 'verstehen']] },
+    { k: 'verstehen', punkte: [[v.length > 0, 'eine Ausgabe oder einen Fehler richtig erkannt', 'verstehen'], [vTage, 'noch eine andere, oder dieselbe an einem anderen Tag', 'verstehen'], [!!n.x, 'eine Änderung vorhergesagt oder eigenen Code erklärt', 'erklaeren']] },
     { k: 'anwenden', punkte: [[p.length > 0, 'ein eigenes Programm ohne Hilfe', 'programm'], [p2, `${programme < 2 ? 'dasselbe nochmal' : 'ein zweites'}, frühestens ${PAUSE} Tage später`, 'programm2']] },
     { k: 'transfer', punkte: [[!!n.u, 'eine unbekannte Aufgabe in der Standortprüfung gelöst', 'pruefung'], [!!n.d, 'einen fremden Fehler gefunden und repariert', 'detektiv'], [lang, `davon eins frühestens ${LANGE} Tage nach dem ersten Mal`, 'spaeter'], [false, 'eine Entscheidung begründet (kommt mit Phase 5)', 'offen']] },
   ];

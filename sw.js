@@ -1,8 +1,8 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v761';
+const VERSION = 'v762';
 const CACHE = 'lernapp-' + VERSION;
-const CSHARP = 'lernapp-csharp-2';   // hochzählen, wenn vendor/csharp neu gebaut wird
+const CSHARP = 'lernapp-csharp-3';   // hochzählen, wenn vendor/csharp neu gebaut wird. Unveränderte Teile werden übernommen (csharpUebernehmen)
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
 const FILES = [
   './',
@@ -47,7 +47,7 @@ const FILES = [
   './js/mathfn.js',
   './js/ocr.js',
   './js/code.js',
-  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/fehler.js', './js/dev/buch.js', './js/dev/spicker.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/wissen.js', './js/dev/gedaechtnis.js', './js/dev/planer.js', './js/dev/dna.js', './js/dev/denkfehler.json', './js/dev/diagnose.js', './js/dev/pruefung.json', './js/dev/dev.css', './js/dev/varianten.js', './js/dev/boss.js', './js/dev/pixel.js', './js/dev/roboter.js', './js/dev/roboterlevel.js', './js/dev/studio.js', './js/dev/studiolauf.js', './js/dev/bausteine.js', './js/dev/spielvorlagen.js', './js/dev/auftraege.js', './js/dev/labor.js', './js/dev/studio.css', './js/dev/cs/engine.cs', './js/dev/cs/roboter.cs',
+  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/fehler.js', './js/dev/buch.js', './js/dev/spicker.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/wissen.js', './js/dev/gedaechtnis.js', './js/dev/planer.js', './js/dev/dna.js', './js/dev/denkfehler.json', './js/dev/verstehen.js', './js/dev/verstehen.json', './js/dev/speicher.js', './js/dev/diagnose.js', './js/dev/pruefung.json', './js/dev/dev.css', './js/dev/varianten.js', './js/dev/boss.js', './js/dev/pixel.js', './js/dev/roboter.js', './js/dev/roboterlevel.js', './js/dev/studio.js', './js/dev/studiolauf.js', './js/dev/bausteine.js', './js/dev/spielvorlagen.js', './js/dev/auftraege.js', './js/dev/labor.js', './js/dev/studio.css', './js/dev/cs/engine.cs', './js/dev/cs/roboter.cs',
   './js/reminders.js',
   './js/game.js',
   './js/play.js',
@@ -75,9 +75,14 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
+// Neue C#-Laufzeit: Die Dateien tragen eine Prüfsumme im Namen. Was gleich heißt, ist gleich geblieben und muss nicht nochmal geladen werden (27 MB)
+async function csharpUebernehmen() {
+  const alt = (await caches.keys()).find((k) => k.startsWith('lernapp-csharp-') && k !== CSHARP); if (!alt) return; const a = await caches.open(alt), n = await caches.open(CSHARP);
+  for (const r of await a.keys()) if (/\.[a-z0-9]{10}\.\w+$/.test(new URL(r.url).pathname) && !r.url.includes('LernCs.') && !(await n.match(r))) { const x = await a.match(r); if (x) { await n.put(r, x); await a.delete(r); } }
+}
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys()
+    csharpUebernehmen().catch(() => {}).then(() => caches.keys())
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lernapp-') && k !== CACHE && k !== 'lernapp-cdn' && k !== 'lernapp-dict' && k !== 'lernapp-grubenfest' && k !== 'lernapp-chessforge' && k !== CSHARP).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );

@@ -24,7 +24,7 @@ async def main():
         await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(1500); await pg.get_by_text('Überspringen').click(); await pg.evaluate(ALT)
         await pg.locator('#nav .navb[data-k="faecher"]').click(); await pg.wait_for_timeout(300); await pg.get_by_text('Dev-Schule').first.click(); await pg.locator('.dvwoche').wait_for(); await pg.wait_for_timeout(400)
         t = await pg.locator('.dvwoche').inner_text(); await shot('start'); check('Startseite: erst auffrischen, mit Grund', 'Erst auffrischen' in t and 'baut darauf auf' in t, t)
-        p = (await pg.evaluate(META, 'devprotokoll'))['p']; check('Altes Protokoll ergänzt', p['v'] == 2 and p['alt']['for'].get('nw'), p['v'])
+        p = (await pg.evaluate(META, 'devprotokoll'))['p']; check('Altes Protokoll ergänzt', p['v'] == 3 and p['alt']['for'].get('nw'), p['v'])
         await pg.get_by_text('Etwas anderes', exact=True).click(); await pg.wait_for_timeout(400); t = await pg.locator('.dlg').inner_text(); await shot('anderes'); check('Etwas anderes: Lektion trotzdem, Wiederholen, Werkstatt', all(x in t for x in ('Trotzdem weiter', 'Wiederholen', 'Werkstatt')), t); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         # Auffrischen vor der Lektion
         await pg.locator('.dvweiter').click(); await pg.locator('.dvaufgabe').wait_for(); t = await pg.locator('.dvinnen').inner_text(); await shot('aufgabe'); check('Über der Aufgabe steht, warum sie kommt', 'gleich für „Vererbung“' in t, t[:300])

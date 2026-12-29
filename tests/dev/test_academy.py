@@ -28,7 +28,7 @@ async def main():
         async def schritt(falsch=False):
             if await pg.locator('.dvurteil').count() or not await pg.locator('.dvaufgabe').count(): await haupt.click(); await pg.wait_for_timeout(60); return None
             art = await pg.locator('.dvart span').first.inner_text(); tx = (await pg.locator('.dvfrage').inner_text()).strip(); glatt = lambda s: ''.join(x for x in s if x.isalnum())
-            if art in ('Code-Puzzle', 'Sei der Computer', 'Fehler-Detektiv'): 
+            if art in ('Code-Puzzle', 'Sei der Computer', 'Fehler-Detektiv', 'Was wäre, wenn?', 'Speicherbild', 'Begriffs-Duell'): 
                 from loeser import KNOBEL
                 await pg.evaluate(KNOBEL); await pg.locator('.dvurteil').wait_for(timeout=60000); return art
             if art == 'Lies den Code' and await pg.evaluate(__import__('loeser').KNOBEL): await pg.locator('.dvurteil').wait_for(timeout=60000); return art   # Vorhersage aus einem Programm
