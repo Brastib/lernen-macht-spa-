@@ -15,7 +15,7 @@ for n, k in enumerate(kurs['kapitel'], 1):
     for l in k['l']:
         for a, karte in enumerate(l['k']):
             for t in karte:
-                if t[0] == 'c' and len(t) > 2: auftr.append((f"{l['id']}/k{a}", t[1], [], t[2].rstrip('\n')))
+                if t[0] == 'c' and len(t) > 2 and 'Random.Shared' not in t[1]: auftr.append((f"{l['id']}/k{a}", t[1], [], t[2].rstrip('\n')))
         for q in l['q']:
             if q['a'] == 'ausgabe': auftr.append((q['id'], q['c'], [], q['x']))
             if q['a'] == 'code':

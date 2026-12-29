@@ -11,6 +11,7 @@ import * as G from './gedaechtnis.js';
 import * as P from './planer.js';
 import { oeffne as zeigWissen, stufenListe } from './diagnose.js';
 import * as X from './fehler.js';
+import * as DN from './dna.js';
 import * as B from './buch.js';
 import { openCoder } from '../code.js';
 import * as V from './varianten.js';
@@ -22,20 +23,21 @@ import { auftrag } from './auftraege.js';
 import { oeffneLabor, zeigSchritte, zeigReview } from './labor.js';
 import { text, inline, zeilen, beispiel, schritte, aufgabe, TITEL, istCode } from './aufgaben.js';
 
-let kurs = null, st = null, ctx = null, loesungen = {}, grund = 0, prot = null, pr = [];   // loesungen: eigene Lösungen je Aufgabe (meta 'devloesungen') · grund: so viele Kapitel hat die Grundausbildung
+let kurs = null, st = null, ctx = null, loesungen = {}, grund = 0, prot = null, pr = [], DK = [];   // loesungen: eigene Lösungen je Aufgabe (meta 'devloesungen') · grund: so viele Kapitel hat die Grundausbildung
 const heute = () => S.tagVon(new Date());
 async function laden() {
   for (const [id, f] of [['devcss', 'dev'], ['studiocss', 'studio']]) if (!document.getElementById(id)) document.head.append(h('link', { id, rel: 'stylesheet', href: new URL(`./${f}.css`, import.meta.url).href }));
   if (!kurs) { const r = await fetch(new URL('./kurs.json', import.meta.url)); if (!r.ok) throw new Error('Kurs nicht geladen'); kurs = await r.json(); }
   const m = await db.getMeta('devschule'); st = { ...S.neuerStand(), ...(m?.stand || {}) }; S.nachtragen(st, kurs); G.nachtragen(st); grund = kurs.kapitel.findIndex((k) => k.p); loesungen = (await db.getMeta('devloesungen'))?.code || {};
   const pm = await db.getMeta('devprotokoll'); prot = pm?.p || W.ausAltem(st, kurs); if (W.ergaenze(prot, st, kurs) || (!pm && m)) await protSichern();
+  if (!DK.length) DK = await fetch(new URL('./denkfehler.json', import.meta.url)).then((r) => (r.ok ? r.json() : [])).catch(() => []);
   if (!pr.length) pr = await fetch(new URL('./pruefung.json', import.meta.url)).then((r) => (r.ok ? r.json() : [])).catch(() => []);
 }
 const sichern = () => db.putItems('meta', { id: 'devschule', stand: st, updated: Date.now() }).catch(() => toast('Konnte nicht gespeichert werden. Ist der Speicher voll?', 5000));
 const protSichern = () => db.putItems('meta', { id: 'devprotokoll', p: prot, updated: Date.now() }).catch(() => {});   // eigener Eintrag: der Lernstand bleibt klein
 const merk = (o) => { W.eintrag(prot, o); protSichern(); };
 const setze = (el, ...k) => el.replaceChildren(...k.filter(Boolean));   // null wäre sonst als Text zu sehen
-const vorschlag = () => P.naechster(st, kurs, S.vorschlag(st, kurs, heute(), B.dran(st, kurs, Date.now())), heute());
+const vorschlag = () => denkDran() || P.naechster(st, kurs, S.vorschlag(st, kurs, heute(), B.dran(st, kurs, Date.now())), heute());
 let profilNr = '', profilA = {};   // Wissensprofil, neu gerechnet nur, wenn etwas dazukam
 const profil = () => { const n = [prot.e.length, prot.e.at(-1)?.[0], prot.e.at(-1)?.[10]].join(); if (n !== profilNr) { profilNr = n; profilA = W.profil(prot); } return profilA; };
 const merkLoesung = (id, src) => { loesungen[id] = src; db.putItems('meta', { id: 'devloesungen', code: loesungen, updated: Date.now() }).catch(() => {}); };
@@ -77,7 +79,7 @@ const ZIEL = {
 };
 function wocheKarte() {
   const ex = offeneExtras()[0], v0 = vorschlag(), v = ex && /lektion|test|code/.test(v0.art) ? { art: 'extra', a: ex } : v0, fertig = S.erfuellt(st.plan) >= 1, rest = 7 - S.wochentag(heute());
-  const was = { extra: () => [`Extra: ${X.ARTEN[v.a][0]}`, 'Für dich eingebaut, weil es zuletzt hakte', () => extraLektion(v.a)], voraus: () => [v.ids.length === 1 ? lekName(v.ids[0]) : v.ids.slice(0, 2).map((id) => `„${lekName(id)}“`).join(' und '), 'Erst auffrischen', () => voraus(v)], lektion: () => [v.l.t, 'Nächste Lektion', () => lektion(v.l)], test: () => [`Kapitel-Test: ${kurs.kapitel[v.kap].t}`, 'Zeig, was sitzt', () => kapTest(v.kap)],
+  const was = { extra: () => [`Extra: ${X.ARTEN[v.a][0]}`, 'Für dich eingebaut, weil es zuletzt hakte', () => extraLektion(v.a)], denk: () => [v.kurz, v.titel, () => denkRunde(v)], voraus: () => [v.ids.length === 1 ? lekName(v.ids[0]) : v.ids.slice(0, 2).map((id) => `„${lekName(id)}“`).join(' und '), 'Erst auffrischen', () => voraus(v)], lektion: () => [v.l.t, 'Nächste Lektion', () => lektion(v.l)], test: () => [`Kapitel-Test: ${kurs.kapitel[v.kap].t}`, 'Zeig, was sitzt', () => kapTest(v.kap)],
     wdh: () => ['Wiederholen', 'Gemischt aus allem, was dran ist', wiederholen], fokus: () => [`„${lekName(v.id)}“ festigen`, 'Kurz erklärt, dann üben', () => fokus(v.id)], code: () => ['Werkstatt', 'Selbst programmieren', werkstatt], buch: () => [seitenText(B.abschnitt(st, kurs)), 'Buch-Aufgabe', buchAufgabe] }[v.art]();
   const ziele = h('ul.dvziele', null, ...st.plan.ziele.map((z) => {
     const [ic, t, sub] = ZIEL[z.a](z), ok = z.ist >= z.soll;
@@ -97,6 +99,7 @@ async function etwasAnderes(v) {
   const d = S.faellige(st, heute()).length, n = S.naechstes(st, kurs), sw = X.stolpersteine(st, heute(), 1)[0], lu = W.luecken(profil(), kurs.karte.flatMap((b) => b[1]), 1)[0], w = [];
   if (v.art === 'voraus') w.push([v.l.t, 'Trotzdem weiter, ohne vorher aufzufrischen', 'book', () => { (st.vorab ||= {})[v.l.id] = heute(); sichern(); lektion(v.l); }]);
   else if (n && v.art !== n.art) w.push(n.art === 'test' ? [`Kapitel-Test: ${kurs.kapitel[n.kap].t}`, 'Alle Lektionen des Kapitels sind geschafft', 'check', () => kapTest(n.kap)] : [n.l.t, 'Die nächste Lektion auf deinem Weg', 'book', () => lektion(n.l)]);
+  if (v.art !== 'denk') for (const { d, e } of DN.liste(st, DK, 'ja').slice(0, 1)) w.push([`„${d.t}“`, `Denkfehler, Schritt ${e.p + 1} von 3 vorziehen`, 'target', () => denkRunde({ id: d.id, was: ['verstehen', 'anwenden', 'kontrolle'][e.p], d })]);
   if (v.art !== 'wdh') w.push(['Wiederholen', d ? `${plural(d, 'Thema ist', 'Themen sind')} dran` : 'Nichts fällig, du arbeitest vor', 'redo', wiederholen]);
   if (lu) w.push([lu.t, `Deine größte Lücke: ${W.FAEH[lu.wo]}`, 'target', () => themaUeben(lu.t, lu.leks)]);
   if (sw) w.push([sw.name, 'Da hakte es zuletzt am öftesten', 'target', () => ueben(sw.art)]);
@@ -258,7 +261,7 @@ function wissenKachel() {
   const dran = W.pruefungDran(st, pr, heute()), l = W.luecken(profil(), kurs.karte.flatMap((b) => b[1]), 1)[0];
   return h('button.dvtk', { on: { click: wissen } }, h('span', null, h('b', { text: 'Mein Wissen' }), h('small', { text: dran ? (st.sp?.length ? 'Die nächste Standortprüfung ist dran' : 'Neu: Startprüfung, wo stehst du wirklich?') : l ? `Größte Lücke: ${l.t}` : 'Was du kannst, was wackelt und ob dein Gefühl stimmt' })), icon('right'));
 }
-function wissen() { zeigWissen({ st, kurs, A: profil(), P: prot, ueben: themaUeben, pr, heute: heute(), lektion, blatt: lekSheet, pruefung: standortPruefung, schalter: (an) => { st.sicherAus = !an; sichern(); }, zu: () => zeichne() }); }
+function wissen() { zeigWissen({ st, kurs, A: profil(), P: prot, DK, ueben: themaUeben, denk: (d, was) => denkRunde({ id: d.id, was, d }), pr, heute: heute(), lektion, blatt: lekSheet, pruefung: standortPruefung, schalter: (an) => { st.sicherAus = !an; sichern(); }, zu: () => zeichne() }); }
 // Prüfung mit eigenen Aufgaben, ohne Tipps und ohne Lösungen, damit dieselben Aufgabenarten später wieder messen können
 function standortPruefung() {
   const auf = W.pruefungAufgaben(st, pr); st.spv = (st.spv ?? (st.sp?.length || 0)) + 1; sichern(); const e = new Map(auf.map((x) => [x.q.id, x.fam]));
@@ -334,6 +337,8 @@ function karte(teile) {
   return h('div.dvkarte', null, ...teile.map(([a, x, aus, spur]) => a === 'c' ? beispiel(x, aus, spur)
     : a === 'i' ? h('div.dvbild', null, h('b', { text: 'Stell dir vor' }), ...text(x))
     : a === 'x' ? h('div.dvfalle', null, h('b', { text: 'Typischer Fehler' }), ...text(x))
+    : a === 'd' ? h('div.dvfalle', null, h('b', { text: 'So denkt man leicht' }), ...text(x))
+    : a === 'r' ? h('div.dvbild.dvso', null, h('b', { text: 'So ist es wirklich' }), ...text(x))
     : a === 't' ? h('pre.dvcode.dvroh', { text: x })
     : a === 'w' ? h('div.dvampc', null, h('b', null, icon('code'), 'Am PC'), ...text(x))
     : a === 'u' ? h('div.dvampc.studio2', null, h('b', null, icon('game'), 'Im Studio'), ...text(x), h('small', { text: 'Den Auftrag dazu findest du am Ende der Lektion und im Studio.' })) : h('div.dvtext', null, ...text(x))));
@@ -342,9 +347,9 @@ function karte(teile) {
 // ---------- Runde ----------
 // Häufen sich Fehler einer Art, übt die nächste Aufgabe genau das (fehler.js). Bei vielen Fehlern steht davor eine kurze Erklärung.
 // schritte: [{ karte, titel } | { q, id: Lektion, wdh?: true, hilfe? }]. Falsche Aufgaben kommen am Ende nochmal.
-function runde({ titel, teile, test = false, kampf = null, pruefung = false, tausch = null, ende }) {
+function runde({ titel, teile, test = false, kampf = null, pruefung = false, tausch = null, spaet = false, ende }) {
   const patzer = {}, gesamt = {}, geuebt = {}, erklaert = new Set(); let naechste = null;   // Fehler je Art: seit der letzten Übung / in der ganzen Runde / eingeschobene Aufgaben
-  let i = 0, F = null, geprueft = false, richtig = 0, falsch = 0; const erg = {}, extra = new Set(), t0 = Date.now(); let warte = 0, letzte = Date.now(), seit = Date.now(), weg0 = 0; const liste = [];   // seit: Beginn der Aufgabe, ohne die Zeit mit ausgeschaltetem Bildschirm
+  let i = 0, F = null, geprueft = false, richtig = 0, falsch = 0; const erg = {}, extra = new Set(), t0 = Date.now(); let warte = 0, letzte = Date.now(), seit = Date.now(), weg0 = 0; const liste = [], antworten = []; let halt = null;   // halt: erster Fehlversuch, der vielleicht nur Flüchtigkeit war · seit: Beginn der Aufgabe, ohne die Zeit mit ausgeschaltetem Bildschirm
   const balken = h('i'), body = h('div.dvrbody'), fuss = h('div.dvfuss'), kopf = h('span.dvrt', { text: titel });
   const el = h('section.dvlauf', { role: 'dialog', 'aria-modal': 'true', 'aria-label': titel }, h('div.dvrkopf', null, h('button.icbtn', { 'aria-label': 'Schließen', on: { click: raus } }, icon('close')), h('div.dvbalken', null, balken), kopf), kampf?.el || null, body, fuss); if (kampf) el.classList.add('dvkampf');
   document.body.append(el); document.body.classList.add('dvoffen'); addEventListener('keydown', taste); document.addEventListener('visibilitychange', sicht);
@@ -356,7 +361,11 @@ function runde({ titel, teile, test = false, kampf = null, pruefung = false, tau
   }
   const zeit = () => { const j = Date.now(); warte += Math.min(j - letzte, 180000); letzte = j; };
   function zu() { stopCsharp(); el.remove(); document.body.classList.remove('dvoffen'); removeEventListener('keydown', taste); document.removeEventListener('visibilitychange', sicht); }
-  async function raus() { if (i > 0 && i < teile.length && !(await confirmSheet('Wirklich aufhören?', kampf ? 'Der Boss ist dann wieder bei voller Kraft.' : test ? 'Der Test zählt dann nicht.' : 'Diese Runde zählt dann noch nicht. Deine Antworten bleiben für die Wiederholung gespeichert.', 'Aufhören'))) return; zu(); await sichern(); zeichne(); }
+  const sitzt = (id) => (st.k[id]?.s ?? 0) >= 3 || W.schaetze(profil()[id]?.s.anwenden) === 3;
+  // Ein Fehler zählt für die Stolpersteine und als Spur für die Fehler-DNA
+  function fehl(t, r) { merke(r.arten?.length ? r.arten : t.q.w.slice(0, 1)); DN.melde(st, DN.spuren(DK, st, t.q, t.id, r, t.sicher ?? null), t.q.id, heute()); }
+  const haltLos = () => { if (halt) { const [t, r] = halt; halt = null; fehl(t, r); } };
+  async function raus() { if (i > 0 && i < teile.length && !(await confirmSheet('Wirklich aufhören?', kampf ? 'Der Boss ist dann wieder bei voller Kraft.' : test ? 'Der Test zählt dann nicht.' : 'Diese Runde zählt dann noch nicht. Deine Antworten bleiben für die Wiederholung gespeichert.', 'Aufhören'))) return; haltLos(); zu(); await sichern(); zeichne(); }
   const haupt = (t, fn, cls = '') => h('button.dvhaupt' + cls, { on: { click: fn } }, h('span', { text: t }));
   function zeig() {
     zeit(); stopCsharp(); geprueft = false; F = null; balken.style.width = Math.round((i / teile.length) * 100) + '%'; fuss.className = 'dvfuss';
@@ -372,20 +381,22 @@ function runde({ titel, teile, test = false, kampf = null, pruefung = false, tau
     const p = haupt(istCode(t.q) ? 'Testen' : 'Prüfen', pruefen); V.gesehen(st, t.q.id, heute()); p.disabled = true;
     seit = Date.now(); F = aufgabe(t.q, { pruefung, hilfe: t.hilfe !== false, bereit: (b) => { p.disabled = !b; }, weiter: () => { if (!geprueft) pruefen(); } });
     body.replaceChildren(h('div.dvinnen', null, h('div.dvart', null, h('span', { text: TITEL[t.q.a] }), t.gezielt ? h('em.dvgz', null, icon('target'), h('span', { text: X.ARTEN[t.gezielt][0] })) : t.nochmal ? h('em', { text: 'Nochmal' }) : t.wdh ? h('em', { text: `Wiederholung: ${lekName(t.id)}` }) : null), t.grund && !t.nochmal && !t.gezielt ? h('p.dvweil', null, icon('target'), h('span', { text: t.grund })) : null, F.el));
-    setze(fuss, t.q.a === 'werte' ? null : p, istCode(t.q) && !test ? h('button.btn.quiet', { on: { click: () => { protokoll(t, -1, F.stand()); F = null; if (kampf) { kampf.angriff(); } planen(); weiter(); } } }, h('span', { text: kampf ? 'Aufgeben (kostet ein Herz)' : 'Später machen' })) : tausch && t.plan && !t.nochmal && !t.gezielt ? h('button.btn.quiet', { on: { click: () => { const x = tausch(t, teile); if (!x) { toast('Dazu gibt es gerade keine andere Aufgabe.'); return; } teile[i] = x; zeig(); } } }, h('span', { text: 'Andere Aufgabe' })) : null);
+    setze(fuss, t.q.a === 'werte' ? null : p, istCode(t.q) && !test ? h('button.btn.quiet', { on: { click: () => { haltLos(); protokoll(t, -1, F.stand()); F = null; if (kampf) { kampf.angriff(); } planen(); weiter(); } } }, h('span', { text: kampf ? 'Aufgeben (kostet ein Herz)' : 'Später machen' })) : tausch && t.plan && !t.nochmal && !t.gezielt ? h('button.btn.quiet', { on: { click: () => { const x = tausch(t, teile); if (!x) { toast('Dazu gibt es gerade keine andere Aufgabe.'); return; } teile[i] = x; zeig(); } } }, h('span', { text: 'Andere Aufgabe' })) : null);
     body.scrollTop = 0; if (matchMedia('(hover: hover)').matches) F.fokus?.();
   }
   // Eine Zeile ins Protokoll: nur, was gemessen wurde
   function protokoll(t, erg, r = {}) { const q = t.q; merk({ lek: t.id, art: q.a === 'luecke' && t.hilfe !== false ? 'chips' : q.a, erg, versuche: Math.max(1, r.versuche || 1), hilfe: r.gezeigt ? 2 : r.tipp ? 1 : 0, sek: (Date.now() - seit) / 1000, sicher: t.sicher ?? null, ort: pruefung ? 's' : t.nochmal ? 'n' : kampf ? 'k' : test ? 't' : t.gezielt ? 'g' : t.wdh ? 'w' : 'l', fehler: erg === 0 ? r.arten?.[0] || q.w[0] : null, id: q.id }); }
   // Sicher oder geraten? Nach der Antwort, vor dem Ergebnis. In der Standortprüfung immer, sonst bei jeder dritten Aufgabe
-  const fragSicher = (t) => { if (t.sicher !== undefined || kampf || t.nochmal || t.q.a === 'werte' || (st.sicherAus && !pruefung)) return false; if (pruefung) return true; st.sz = (st.sz || 0) + 1; if (st.sz % 3) { t.sicher = null; return false; } return true; };
+  const fragSicher = (t) => { if (t.sicher !== undefined || kampf || spaet || t.nochmal || t.q.a === 'werte' || (st.sicherAus && !pruefung)) return false; if (pruefung) return true; st.sz = (st.sz || 0) + 1; if (st.sz % 3) { t.sicher = null; return false; } return true; };
   const wieSicher = (t) => new Promise((los) => { const alt = [...fuss.childNodes]; fuss.replaceChildren(h('div.dvsicher', { role: 'group', 'aria-label': 'Wie sicher bist du dir?' }, h('b', { text: 'Wie sicher bist du dir?' }), h('div', null, ...[[2, 'Sicher'], [1, 'Unsicher'], [0, 'Geraten']].map(([w, x]) => h('button', { text: x, on: { click: () => { t.sicher = w; fuss.replaceChildren(...alt); los(); } } }))))); fuss.querySelector('button').focus({ preventScroll: true }); });
   async function pruefen() {
     if (geprueft) return; geprueft = true;
     if (fragSicher(teile[i])) { const t = teile[i]; await wieSicher(t); if (!el.isConnected || teile[i] !== t) return; }
     const t = teile[i], b = fuss.querySelector('.dvhaupt') || haupt('Weiter', weiter); b.disabled = true; if (t.q.a === 'puzzle') b.firstChild.textContent = 'Wird geprüft …';
     const r = await F.pruefen(); if (!el.isConnected || teile[i] !== t) return;
-    if (!r.ok && !pruefung) merke(r.arten?.length ? r.arten : t.q.w.slice(0, 1));
+    if (spaet) { protokoll(t, r.ok ? 1 : 0, r); antworten.push({ ok: r.ok, falle: r.falle, ein: r.ein, c: t.q.c, x: t.q.x, e: t.q.e, p: t.q.p }); r.ok ? richtig++ : falsch++; F.sperren?.(true); setze(fuss, h('div.dvurteil', { role: 'status' }, h('b', { text: 'Gemerkt' }), h('p.calm', { text: 'Die Auflösung kommt am Ende.' })), haupt('Weiter', weiter)); fuss.querySelector('.dvhaupt').focus({ preventScroll: true }); sichern(); return; }
+    if (!r.ok && !pruefung) { if (istCode(t.q) && r.offen && r.versuche === 1 && !test && !kampf && sitzt(t.id)) halt = [t, r, Date.now()]; else { haltLos(); if (!t.nochmal) fehl(t, r); else merke(r.arten?.length ? r.arten : t.q.w.slice(0, 1)); } }
+    else if (halt) { if (DN.fluechtig(true, (Date.now() - halt[2]) / 1000, r.versuche)) { st.fl = (st.fl || 0) + 1; r.fluechtig = true; halt = null; } else haltLos(); }
     if (r.offen) { geprueft = false; b.disabled = false; b.firstChild.textContent = 'Nochmal testen'; if (kampf && r.versuche % 3 === 0) { kampf.angriff(); if (kampf.verloren) { i = teile.length; setTimeout(zeig, 900); } } if (!test || r.versuche < VERSUCHE) { if (test) b.firstChild.textContent = r.versuche === VERSUCHE - 1 ? 'Letzter Versuch' : 'Nochmal testen'; return; } }   // Code: so oft probieren, wie man will. Im Test dreimal
     F.sperren(r.ok);
     const ok = r.ok && !r.gezeigt; protokoll(t, ok ? 1 : 0, r); if (pruefung) liste.push([t.q.id, ok ? 1 : 0, t.sicher ?? null]);
@@ -426,6 +437,10 @@ function runde({ titel, teile, test = false, kampf = null, pruefung = false, tau
     const box = h('div.dvurteil', { role: 'status' }, h('b', { text: r.ok ? LOB[Math.floor(Math.random() * LOB.length)] : test ? 'Leider falsch' : 'Noch nicht' }));
     if (pruefung) { box.append(h('p.calm', { text: 'Lösungen gibt es hier nicht, sonst misst die Prüfung beim nächsten Mal nichts mehr.' })); setze(fuss, box, haupt('Weiter', weiter)); fuss.querySelector('.dvhaupt').focus({ preventScroll: true }); return; }
     if (q.a === 'puzzle' && !r.ok) box.append(h('p', { text: 'So gehört es zusammen:' }), zeilen(q.l)); else if (!r.ok && r.loesung != null) box.append(h('p', null, 'Richtig ist: ', h('code', { text: r.loesung || '(nichts)' })));
+    if (!r.ok && r.grund) box.append(h('p.dvgrundf', null, h('b', { text: 'Deine Antwort passt nicht: ' }), ...inline(r.grund)));
+    if (!r.ok && r.wenn) box.append(h('p.dvgrundf', null, h('b', { text: 'Deine Antwort käme heraus, ' }), `wenn Zeile ${r.wenn[1] + 1} so aussähe: `, h('code', { text: r.wenn[2] })));
+    if (!r.ok && r.falle && st.dna?.[q.denk]?.z === 'ja') box.append(h('p.dvgrundf', null, h('b', { text: 'Da war er wieder: ' }), `„${DN.finde(DK, q.denk).t}“`));
+    if (r.fluechtig) box.append(h('p.calm', { text: 'Den Tippfehler hast du sofort selbst gefunden. Er zählt nicht als Schwäche.' }));
     if (r.ok && r.genau === false) box.append(h('p', null, 'Ganz genau steht da: ', h('code', { text: r.loesung })));
     if (q.a === 'detektiv') box.append(...text(q.erkl)); else if (q.a !== 'code') box.append(...text(q.e));
     if (istCode(q) && (r.ok || test)) box.append(h('details', null, h('summary', { text: r.gezeigt || !r.ok ? 'Musterlösung' : 'Mit der Musterlösung vergleichen' }), beispiel(q.l, null, null)));
@@ -444,13 +459,13 @@ function runde({ titel, teile, test = false, kampf = null, pruefung = false, tau
   async function fertig() {
     zeit(); const tag = heute(), t = st.tage[tag] || (st.tage[tag] = { r: 0, f: 0, min: 0 }); t.min += Math.max(1, Math.round(warte / 60000));
     const quote = richtig + falsch ? richtig / (richtig + falsch) : 1;
-    const e = ende({ erg, quote, richtig, falsch, code: extra, liste }) || {}; await sichern();
+    const e = ende({ erg, quote, richtig, falsch, code: extra, liste, antworten }) || {}; await sichern();
     balken.style.width = '100%';
     body.replaceChildren(h('div.dvinnen.dvende', null, h('div.dvring' + (e.schlecht ? '.schlecht' : ''), null, icon(e.schlecht ? 'redo' : 'check')), h('h2', { text: e.titel || 'Geschafft!' }), e.text ? h('p', { text: e.text }) : null,
       e.merk ? h('div.dvmerk', null, h('small', { text: 'Merk dir' }), h('p', null, ...inline(e.merk))) : null,
       richtig + falsch && !e.ohneQuote ? h('p.calm', { text: `${richtig} von ${richtig + falsch} beim ersten Versuch richtig` }) : null, h('div', null, ...hakt()), e.woche ? h('p.dvwok', null, icon('trophy'), h('span', { text: 'Damit ist dein Wochenziel geschafft!' })) : null, ...(e.mehr || [])));
     const nx = vorschlag();
-    fuss.className = 'dvfuss'; setze(fuss, haupt('Fertig', () => { zu(); zeichne(); scrollTo(0, 0); }), e.nochmal ? h('button.btn.quiet', { on: { click: () => { zu(); e.nochmal(); } } }, h('span', { text: e.nochmalText || 'Nochmal' })) : nx.art === 'lektion' ? h('button.btn.quiet', { on: { click: () => { zu(); lektion(nx.l); } } }, h('span', { text: 'Gleich weiter: ' + nx.l.t })) : nx.art === 'voraus' ? h('button.btn.quiet', { on: { click: () => { zu(); voraus(nx); } } }, h('span', { text: `Als Nächstes auffrischen: ${lekName(nx.ids[0])}` })) : nx.art === 'buch' ? h('button.btn.quiet', { on: { click: () => { zu(); buchAufgabe(); } } }, h('span', { text: `Als Nächstes im Buch: ${seitenText(B.abschnitt(st, kurs))}` })) : null, nx.art === 'buch' ? pauseKnopf(() => { zu(); zeichne(); }) : null);
+    fuss.className = 'dvfuss'; setze(fuss, haupt('Fertig', () => { zu(); zeichne(); scrollTo(0, 0); }), e.nochmal ? h('button.btn.quiet', { on: { click: () => { zu(); e.nochmal(); } } }, h('span', { text: e.nochmalText || 'Nochmal' })) : nx.art === 'lektion' ? h('button.btn.quiet', { on: { click: () => { zu(); lektion(nx.l); } } }, h('span', { text: 'Gleich weiter: ' + nx.l.t })) : nx.art === 'denk' ? h('button.btn.quiet', { on: { click: () => { zu(); denkRunde(nx); } } }, h('span', { text: `Als Nächstes: ${nx.was === 'frage' ? 'drei kurze Fragen' : nx.titel}` })) : nx.art === 'voraus' ? h('button.btn.quiet', { on: { click: () => { zu(); voraus(nx); } } }, h('span', { text: `Als Nächstes auffrischen: ${lekName(nx.ids[0])}` })) : nx.art === 'buch' ? h('button.btn.quiet', { on: { click: () => { zu(); buchAufgabe(); } } }, h('span', { text: `Als Nächstes im Buch: ${seitenText(B.abschnitt(st, kurs))}` })) : null, nx.art === 'buch' ? pauseKnopf(() => { zu(); zeichne(); }) : null);
   }
   function hakt() {
     const a = Object.entries(gesamt).filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).slice(0, 3); if (!a.length) return [];
@@ -483,8 +498,9 @@ function lektion(l) {
 }
 // ---------- Geplante Runden: Der Planer sucht die Aufgaben aus und sagt, warum ----------
 const planTeil = (x) => ({ q: x.q, id: x.id, wdh: true, hilfe: false, grund: x.grund, plan: true });
-const steinListe = () => X.stolpersteine(st, heute(), 1);
-function geplant(ids, n, codes = 1) { return P.runde(st, kurs, profil(), { ids, n, codes, steine: steinListe(), tag: heute() }).map(planTeil); }
+const steinListe = () => [...DN.steine(st, DK), ...X.stolpersteine(st, heute(), 1)];
+const denkExtra = (id) => DK.filter((d) => d.lek === id && !['frage', 'ja'].includes(st.dna?.[d.id]?.z)).flatMap((d) => DN.aufgaben(d, 1)).sort(() => Math.random() - 0.5).slice(0, 2);
+function geplant(ids, n, codes = 1) { return P.runde(st, kurs, profil(), { ids, n, codes, steine: steinListe(), tag: heute(), extra: denkExtra }).map(planTeil); }
 // „Andere Aufgabe“: das Nächstbeste zum selben Thema, sonst aus den übrigen Themen der Runde
 const andere = (ids) => (t, teile) => { const ohne = new Set(teile.map((x) => x.q?.id).filter(Boolean)); for (const i of [[t.id], ids.filter((x) => x !== t.id)]) { const x = P.runde(st, kurs, profil(), { ids: i, n: 1, codes: 0, steine: steinListe(), tag: heute(), ohne })[0]; if (x) return planTeil(x); } return null; };
 function wiederholen() {
@@ -500,6 +516,38 @@ function voraus(v) {
   const n = Math.min(8, 3 * v.ids.length + 1);
   runde({ titel: 'Auffrischen', teile: geplant(v.ids, n, 0).map((t) => ({ ...t, grund: `Weil du „${lekName(t.id)}“ gleich für „${v.l.t}“ brauchst.` })), tausch: andere(v.ids), ende: ({ erg, quote }) => { S.werten(st, erg, heute()); const w = S.zaehle(st, 'wdh');
     return { titel: quote >= 0.6 ? 'Wieder da!' : 'Gut, dass du nachgeschaut hast', text: quote >= 0.6 ? `Jetzt passt „${v.l.t}“.` : 'Die Themen kommen morgen nochmal. Die nächste Lektion kannst du trotzdem anfangen.', woche: w, nochmal: () => lektion(v.l), nochmalText: `Weiter: ${v.l.t}` }; } });
+}
+// ---------- Fehler-DNA: nachfragen, verstehen, anwenden, kontrollieren (Rechnung: dna.js) ----------
+function denkDran() {
+  const f = DN.faellig(st, DK, heute()); if (!f) return null; const d = DN.finde(DK, f.id), v = { art: 'denk', was: f.art, id: f.id, d };
+  if (f.art === 'frage') return { ...v, titel: 'Kurze Nachfrage', kurz: 'Drei kleine Fragen', grund: 'Bei deinen letzten Fehlern möchte ich etwas genauer hinschauen. Dauert etwa zwei Minuten.' };
+  return { ...v, titel: `Denkfehler auflösen, Schritt ${st.dna[f.id].p + 1} von 3`, kurz: `„${d.t}“`, grund: { verstehen: 'Den hast du gerade. Danach fallen mehrere Fehler auf einmal weg.', anwenden: 'Verstanden hast du es. Jetzt mit eigenem Code.', kontrolle: 'Drei neue Fragen zeigen, ob er wirklich weg ist.' }[f.art] };
+}
+// Auflösung nach Nachfrage und Kontrolle: jede Aufgabe mit deiner und der richtigen Antwort
+const aufloesung = (antw) => [h('div.dvaufl', null, ...antw.map((a) => h('details' + (a.ok ? '.gut' : '.schlecht'), { open: !a.ok }, h('summary', null, icon(a.ok ? 'check' : 'close'), h('span', { text: a.ok ? `Richtig: ${a.x.replace(/\n/g, ' ⏎ ')}` : `Deine Antwort: ${a.ein.replace(/\n/g, ' ⏎ ') || '(nichts)'}. Richtig: ${a.x.replace(/\n/g, ' ⏎ ')}` })), beispiel(a.c, a.x + '\n', a.p || null), h('p', null, ...inline(a.e)))))];
+function denkRunde({ id, was, d = DN.finde(DK, id) }) {
+  const tag = heute(), e = st.dna[id], mischen = (l) => l.sort(() => Math.random() - 0.5), fragen = (n) => mischen(DN.aufgaben(d, n)).map((q) => ({ q, id: d.lek, hilfe: false }));
+  if (was === 'frage') return runde({ titel: 'Kurze Nachfrage', spaet: true, teile: fragen(0), ende: ({ antworten }) => {
+    const r = DN.werteFrage(st, id, antworten, heute()), mehr = aufloesung(antworten);
+    if (r.z === 'ja') return { schlecht: true, titel: 'Gefunden!', text: `Dahinter steckt ein Denkfehler: „${d.t}“. In drei Schritten löst du ihn auf.`, ohneQuote: true, mehr, nochmal: () => denkRunde({ id, was: 'verstehen' }), nochmalText: 'Denkfehler auflösen' };
+    return { titel: r.z === 'nein' ? 'Das sitzt!' : 'Danke, das hilft', text: r.z === 'nein' ? 'Kein Denkfehler dahinter. Die Fehler waren einfach Fehler.' : 'Ein festes Muster ist nicht zu sehen. Ich behalte es im Blick.', ohneQuote: true, mehr };
+  } });
+  if (was === 'verstehen') {
+    const b = e.bel?.[0], q0 = d.q.flat().find((x) => x.c === b?.[1]) || d.q[0][0];
+    return runde({ titel: 'Denkfehler auflösen', teile: [{ titel: `„${d.t}“`, karte: [['d', d.d], ['r', d.r], ['i', d.b]] }, { titel: 'Dein Beispiel nochmal', karte: [['p', b ? `Du hattest hier \`${b[2].replace(/\n/g, ' ⏎ ') || '(nichts)'}\`. Lass es laufen und geh es Schritt für Schritt durch.` : 'Lass es laufen und geh es Schritt für Schritt durch.'], ['c', q0.c, q0.x + '\n', q0.p], ['p', q0.e]] }, ...fragen(1)], ende: ({ quote }) => {
+      const gut = quote >= 0.6; if (gut) DN.weiter(st, id, heute());
+      return { schlecht: !gut, titel: gut ? 'Verstanden!' : 'Noch nicht ganz', text: gut ? 'Morgen wendest du es mit eigenem Code an. In ein paar Tagen prüfen drei neue Fragen, ob es hält.' : 'Lies die Erklärung nochmal in Ruhe und lass das Beispiel Schritt für Schritt laufen.', merk: d.b, ohneQuote: false, nochmal: gut ? null : () => denkRunde({ id, was }), nochmalText: 'Nochmal' };
+    } });
+  }
+  if (was === 'anwenden') {
+    const l = S.alleLektionen(kurs).find((x) => x.id === d.lek), code = l.q.filter((q) => q.a === 'code').sort((a, b) => (st.q[a.id]?.[0] || 0) - (st.q[b.id]?.[0] || 0))[0], det = V.runde(st, kurs, 'detektiv', gelernt(), 1, d.w).filter((q) => d.w.includes(q.w[0]));
+    return runde({ titel: 'Selbst anwenden', teile: [{ titel: `„${d.t}“`, karte: [['r', d.r], ['i', d.b]] }, ...det.map((q) => ({ q, id: q.lek, hilfe: false })), frageTeil(code, false)], ende: ({ code: fertig }) => {
+      if (fertig.size) DN.weiter(st, id, heute()); return { schlecht: !fertig.size, titel: fertig.size ? 'Angewendet!' : 'Bleibt offen', text: fertig.size ? 'In 3 Tagen kommen noch drei Kontrollfragen.' : 'Der Schritt wartet auf dich.', merk: d.b, woche: fertig.size > 0 && S.zaehle(st, 'code'), ohneQuote: true };
+    } });
+  }
+  return runde({ titel: 'Kontrolle', spaet: true, teile: fragen(2), ende: ({ antworten }) => {
+    const gut = DN.werteKontrolle(st, id, antworten, heute()); return { schlecht: !gut, titel: gut ? 'Denkfehler überwunden!' : 'Er ist noch da', text: gut ? `Drei neue Fragen, und „${d.t}“ kam nicht mehr vor. Taucht er wieder auf, fragt die Dev-Schule nach.` : 'Das ist normal, alte Gedanken sind zäh. Der Weg beginnt nochmal, diesmal geht es schneller.', ohneQuote: true, mehr: aufloesung(antworten), nochmal: gut ? null : () => denkRunde({ id, was: 'verstehen' }), nochmalText: 'Gleich nochmal auflösen' };
+  } });
 }
 function themaUeben(t, leks) {
   const ids = leks.filter((id) => st.lek[id]); if (!ids.length) return;

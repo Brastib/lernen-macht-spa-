@@ -33,6 +33,17 @@ C#-Ausbildung von null bis zum Profi: 32 Kapitel, 245 Lektionen, 907 Aufgaben, d
 - **Vier Stufen** (`stufe` in wissen.js): 1 Wissen (3-mal richtig, 2 Tage, einmal ohne Vorgaben), 2 Verständnis (2 Lese-Aufgaben ohne Hilfe), 3 Anwendung (2 Programme ohne Hilfe, 7 Tage Abstand; gibt es nur eins, dann dasselbe nochmal), 4 Meisterschaft (Standortprüfung, fremder Fehler, 21 Tage, Begründung; das Letzte kommt mit Phase 5, bis dahin ist 3 das Höchste). Ein Fehler senkt keine Stufe, 3 von 4 falsch schon. Grenzwerte sind ein Vorschlag, keine Studie.
 - **Vorhersage-Aufgaben** (`vorhersagen` in varianten.js): „Was gibt das Programm aus?“ aus Beispielen und aus schon gelösten Aufgaben. Die Ausgabe hat der Compiler beim Bauen berechnet. Ungelöste Aufgaben werden nie verraten.
 
+## Fehler-DNA (seit v761, Phase 3 des Lerntrainers)
+- **Drei Ebenen**: Symptom (die falsche Antwort) → Fehlerart (`fehler.js`) → Denkfehler (52 Stück). Rechnung in `js/dev/dna.js`, Stand in `st.dna[id]` = `z` (leer = nur Spuren, frage, ja, weg), `s` Spuren, `p` Schritt, `bel` Belege.
+- **Vom Verdacht zum Beweis**: Eine Antwort, die genau zu einem Denkfehler passt, oder Hinweise aus 2 verschiedenen Aufgaben ergeben nur einen Verdacht. Dann kommt „Drei kleine Fragen“, ohne den Verdacht zu nennen und mit Auflösung erst am Ende. Erst zwei passende Antworten bestätigen ihn.
+- **Trainingspfad**: Verstehen → nach 1 Tag selbst anwenden → nach 3 Tagen Kontrolle mit neuen Werten. Alle drei richtig = überwunden. Kommt er wieder, beginnt der Verdacht neu.
+- **Flüchtigkeit** (`st.fl`): Fehler in einem sicheren Thema, im zweiten Versuch und binnen 90 Sekunden selbst behoben. Zählt nicht als Schwäche.
+- Geplante Runden streuen höchstens zwei Denkfehler-Aufgaben ein (`denkExtra`), damit auch Denkfehler auffallen, die sonst keine Aufgabe zeigt.
+- **`tools/dev/inhalt/denkfehler.txt`** → `python3 tools/dev/denkfehler.py` → `js/dev/denkfehler.json`: `@id | Satz | Lektion | Fehlerarten | Spuren`, `d ` warum man so denkt, `r ` wie es ist, `b ` Merkhilfe, dann 3 Aufgaben: `: Namen`, Code mit `§name§`, `f ` Antwort des Denkfehlers (`{{…}}` wird gerechnet), `e ` Erklärung, drei Zeilen `= Werte` (Nachfrage, Training, Kontrolle). Der Compiler rechnet die richtige Antwort aus. Das Skript bricht ab, wenn der Denkfehler auch richtig wäre.
+- **`tools/dev/inhalt/gruende.txt`**: Grund für jede falsche Antwort beim Ankreuzen (`id | Grund | Grund #denkfehler`). `bauen.py` bricht ab, wenn einer fehlt. Neue `? `-Aufgabe = neue Zeile dort.
+- `q.g` in kurs.json: falsche Ausgabe → Zeile, die dafür anders aussehen müsste („Deine Antwort käme heraus, wenn Zeile 3 so aussähe“).
+- Simulation (`test_dna.mjs`, erdachte Lernende, keine echten): 58 von 60 Denkfehlern gefunden, im Mittel nach 6 Runden. Ohne Denkfehler, aber mit 20 % Zufallsfehlern: 3 falsche Funde bei 40 Lernenden.
+
 ## Regeln
 - Falsch beantwortete Aufgaben kommen am Ende der Runde nochmal. Jede Lektion mischt bis zu 3 ältere Fragen ein.
 - Wiederholung je Thema: Stufe 0–6 mit 1, 2, 5, 12, 25, 50, 90 Tagen Abstand. Fehler: morgen wieder.
@@ -77,6 +88,7 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 `python3 tests/dev/test_academy.py` (Vertiefungen, Themenkarte, Labor, Tests mit Programmieren) · `test_auftraege.py` (Lösung zu jedem Studio-Auftrag) · `test_inhalt_app.py` (jedes Beispiel und jede Lösung in der App, ca. 10 Min.). Einzeln laufen lassen, gleichzeitig werden sie zu langsam.
 `python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
 `node tests/dev/test_planer.mjs` (Gedächtnis, Voraussetzungen, Stufen, Planer, Simulationen) · `python3 tests/dev/test_planer.py` (in der App)
+`node tests/dev/test_dna.mjs` (Denkfehler, Gründe, Simulation) · `python3 tests/dev/test_dna.py` (Nachfrage bis Kontrolle in der App)
 `node tests/dev/test_wissen.mjs` (Protokoll, Profil, Prüfungswahl) · `python3 tests/dev/test_diagnose.py` (Mein Wissen, Startprüfung, Sicherheits-Frage)
 `node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)
 

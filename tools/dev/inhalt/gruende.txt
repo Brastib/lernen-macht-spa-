@@ -1,0 +1,256 @@
+start.0 | Es gibt nur einen, der die Zeilen abarbeitet. Zwei gleichzeitig ist ein Thema für viel später. | Die Länge ist egal. Es zählt nur, was weiter oben steht.
+schreiben.2 | Das erste `"` würde den Text schon beenden. | Der Schrägstrich muss andersherum: `\`. Mit `/` endet der Text einfach.
+kommentar.1 | Der Compiler wirft Kommentare weg. Schneller wird dadurch nichts. | Ausgegeben wird nur, was in `Console.Write` steht.
+kommentar.4 | Leere Zeilen im Code sind nur für dich. Für die Ausgabe bräuchte es `Console.WriteLine()`. | C# überliest leere Zeilen einfach.
+fehler.0 | Bei einem Absturz ist das Programm vorher gestartet. | Mit einem Denkfehler startet es und rechnet nur falsch.
+fehler.1 | Dann gäbe es eine Meldung und das Programm würde nicht starten. | Bei einem Absturz bricht das Programm mit einer Meldung ab.
+fehler.4 | Spätere Fehler sind oft nur Folgen vom ersten. | Meistens ist es nur eine Kleinigkeit in einer Zeile.
+typen.0 | `int` ist für Zahlen. Hier gibt es nur ja oder nein. | Ein Text ginge, aber dann musst du Wörter vergleichen und dich nicht vertippen.
+typen.4 | `double` rundet Kommazahlen winzig falsch. Bei Geld fällt das auf. | `int` kennt keine Cent.
+namen.0 | Ein Name darf nicht mit einer Ziffer anfangen. | Leerzeichen sind in Namen verboten.
+namen.1 | In zwei Wochen weiß niemand mehr, was x war. | Den versteht nur, wer ihn gerade erfunden hat.
+namen.3 | Der Punkt in 5.0 macht daraus eine Kommazahl. | `var` ist kein Typ. Es heißt nur: C#, nimm den passenden.
+teilen.4 | C# erfindet kein Ergebnis. Durch 0 geht bei ganzen Zahlen nicht. | Unendlich gibt es nur bei `double`, nicht bei `int`.
+readline.0 | Auch wenn jemand 5 tippt: Es kommt immer Text an. | C# schaut nicht nach, was getippt wurde. Es ist immer Text.
+readline.2 | Dafür müsste die 5 eine Zahl sein. Sie ist aber Text. #textzahl | Text plus Zahl ist erlaubt. Die Zahl wird dann zu Text.
+tryparse.2 | Um Tempo geht es nicht, sondern um Eingaben, die keine Zahl sind. | Es geht genauso für ganze Zahlen.
+tryparse.4 | Leerzeichen am Rand stören beim Umwandeln nicht. | `TryParse` stürzt nie ab. Darum gibt es das.
+cast.4 | So kennst du es aus der Schule. C# rundet genau die Mitte aber zur geraden Zahl. | Dann wäre es nicht gerundet.
+elseif.2 | Doch: Ein neues `if` wird immer geprüft, auch wenn das erste schon gepasst hat. #einzelif | Es ist nicht nur Schreibweise. Das Programm verhält sich anders.
+logik.2 | `"So"` allein ist keine Bedingung. Links davon fehlt nochmal `tag ==`. | Ein Tag kann nicht beides gleichzeitig sein. Das wäre nie wahr.
+logik.5 | Damit beide falsch sein müssen, ist zu streng. Es reicht, wenn eins nicht stimmt. | Setz a und b auf true: Links kommt false heraus, hier true.
+while.4 | Ohne Klammern gehört nur eine Zeile dazu. Enden kann sie trotzdem. | Rückwärts zählen ist völlig in Ordnung.
+for.1 | Von 1 bis 10 wären es 10. Hier beginnt es bei 0. | Zähl die 0 und die 10 mit: Beide sind dabei.
+break.2 | An den Anfang geht es bei `continue`. #weiter | Es endet nur die Schleife, danach läuft das Programm weiter.
+verschachtelt.3 | `break` kennt nur die Schleife, in der es direkt steht. | Das Programm läuft weiter, sogar die äußere Schleife.
+zufall.0 | Die zweite Zahl ist nie dabei. #grenze | Die erste Zahl ist die kleinste, also 1.
+zufall.1 | Dann kommt die 9 nie vor. #grenze | Dann fehlt die 0.
+zufall.4 | Das trifft nur genau eine von 100 Zahlen, also 1 %. | Zahlen unter 25 sind immer kleiner als 100. Das passiert jedes Mal.
+array.5 | Die Plätze gibt es sofort, und sie haben einen Startwert. | C# räumt vorher auf. Zufall gibt es da nicht.
+foreach.2 | In `foreach` darfst du das Element nicht überschreiben. #herausgeholt | `switch` wählt zwischen Fällen, es geht nichts durch.
+foreach.3 | Tempo spielt keine Rolle. | 0 ist erlaubt, aber falsch, wenn alles darunter liegt.
+dict.3 | Dafür reicht eine Liste oder ein Array. | Dafür reicht ein string.
+grid.3 | y ist die Zeile. y + 1 ist das Feld darunter. | x - 1 ist links.
+grid.4 | Damit fehlt die 0, und `breite` selbst wäre schon draußen. #letzter | Minus 1 oder breite + 5 kämen da durch.
+methode.3 | Schneller wird es dadurch nicht, nur übersichtlicher. | Variablen brauchst du weiterhin, auch in Methoden.
+return.4 | Erlaubt ist es. Das Ergebnis wird nur nicht benutzt. | Ausgegeben wird nur mit `Console.Write`. #zeigtan
+scope.2 | Speicher braucht jede Variable, auch eine kurzlebige. | C# erlaubt auch große Bereiche. Es ist nur schwerer zu lesen.
+refout.3 | Das geht, aber beim Aufruf sieht man nicht, was hinein- und was herauskommt. | Den Text müsste man wieder zerlegen, und ein `;` im Namen macht alles kaputt.
+rekursion.3 | Ein Ergebnis gibt es nie, weil es nie aufhört. | C# prüft das nicht vorher.
+stringm.4 | `==` unterscheidet Groß und klein. | Ein einzelnes `=` vergleicht nicht, es überschreibt a.
+sbuilder.2 | Bei zwei, drei Texten ist `+` einfacher und genauso gut. | Es geht um Text, nicht um Zahlen.
+datum.2 | Ein Datum minus ein Datum ist kein neuer Tag, sondern eine Dauer. | Eine nackte Zahl wüsste nicht, ob es Tage oder Stunden sind.
+klasse.2 | Andersherum: Der Plan existiert einmal, gebaut wird oft. | Für jeden Gegner einen eigenen Plan zu schreiben wäre viel Arbeit.
+ctor.3 | Die Klasse ist nur der Plan. `this` ist ein bestimmtes Objekt. | Es ist das Objekt, dessen Methode gerade läuft, egal wann es gebaut wurde.
+props.3 | Mit Tempo hat es nichts zu tun. | Wie viele Klassen in einer Datei stehen, ist egal.
+props.4 | Du gibst den Wert ja beim Erstellen an. | Lesen darf ihn jeder, nur nicht mehr ändern.
+static.3 | Jeder Gegner hat seine eigenen HP. Mit static hätten alle dieselben. #gemeinsam | Jeder Spieler heißt anders. Mit static gäbe es nur einen Namen. #gemeinsam
+tostring.3 | `Find` beschwert sich nicht. Du musst selbst prüfen. | Das wäre gefährlich, denn es passt ja gar nicht.
+erben.2 | Ein Held **hat** ein Schwert, er ist keins. | Ein Haus **hat** eine Tür.
+erben.3 | Das wäre `public`. | Das wäre `private`.
+poly.3 | Speicher spart es nicht. | Schleifen brauchst du weiter, zum Beispiel über alle Gegner.
+poly.4 | Verwandeln geht nicht. Es wird nur nachgeschaut, was es schon ist. | Boss ist ein Typ, kein Name.
+abstrakt.2 | Um Tempo geht es hier nicht. | Doch: Eine abstrakte Methode **muss** jedes Kind selbst schreiben.
+interface.2 | Ein Händler ist keine Tür. Das passt nicht als Vererbung. | Für jedes neue Ding müsstest du den Spieler ändern.
+interface.3 | Viele Interfaces ja, aber nur eine Elternklasse. | In C# ist bei einer Schluss.
+komposition.0 | Dateien haben damit nichts zu tun. | Es heißt: Bausteine sind meistens die bessere erste Wahl.
+komposition.1 | Das ist Vererbung: Ein Auto **ist** kein Motor. | Auch das ist Vererbung, und sie passt nicht.
+komposition.3 | Es geht um den Aufbau von Objekten. | Ein Menü hat mit Bausteinen am Objekt nichts zu tun.
+wertref.3 | Eine List ist eine Klasse, also ein Verweis. #kopie | Auch ein Array ist ein Verweis, egal was darin steht. #kopie
+null.4 | Dann stürzt es nicht mehr ab, aber der Fehler bleibt versteckt. | Damit siehst du ihn nur nicht mehr. Die Ursache bleibt.
+enum.2 | Klammern haben damit nichts zu tun. | Gerade nicht: Es gehen nur die Werte aus deiner Liste.
+struct.1 | So wäre es bei einer normalen Klasse. Ein record vergleicht den Inhalt. | Bei records zählt nur der Inhalt, nicht der Ort.
+struct.4 | Ein record passt für feste Daten. Der Gegner ändert sich ständig. | Ein enum ist nur eine Auswahl aus festen Namen.
+generics.2 | Die Größe ist gleich. | Sortieren musst du selbst.
+trycatch.3 | Erlaubt ist es, darum ist es so gefährlich. | Langsam ist nicht das Problem, sondern dass du nichts mitbekommst.
+trycatch.4 | Geht auch, ist aber umständlich. Eine falsche Eingabe ist nichts Besonderes. | Dann stürzt es beim ersten Vertippen ab.
+throw.2 | Daraus erfährt man nichts. | Was ist ungültig, und warum? Das fehlt.
+throw.3 | Kürzer ist es, aber das ist nicht der Grund. | Verboten ist es nicht. Man verliert nur, wo der Fehler herkam.
+using.1 | Mit Dateien auf der Festplatte hat er nichts zu tun. | Er räumt nur auf, er prüft nichts.
+using.3 | Genau dafür ist `using` da: Es räumt auch beim Absturz auf. #finallynur | Dann bliebe die Datei bis dahin gesperrt.
+debug.0 | Ohne zu wissen, was los ist, baust du ihn vielleicht wieder ein. | Damit verschwindet nur die Meldung.
+debug.3 | Es macht nur Pause und geht danach weiter. | Reparieren musst du selbst. Du siehst nur besser, was los ist.
+debug.4 | Ganz unten steht der Start des Programms. Das hilft selten. | Die Länge sagt nichts.
+lambda.2 | Andersherum: Der letzte Typ ist das, was herauskommt. | Das wäre `Action<string, int>`.
+events.2 | Mit Tempo hat es nichts zu tun. | Hat sich jemand angemeldet, ist es nicht null.
+events.3 | Alle laufen nacheinander, nicht gleichzeitig. | Klassen brauchst du weiter.
+linq2.3 | Es gibt keinen, der dagegen spricht. Darum gilt: alle erfüllt. | Eine leere Liste ist für LINQ kein Problem.
+linq2.4 | Dann nimmst du die ersten drei und sortierst nur die. | Das sucht alle mit genau 3 Punkten.
+pattern.3 | Es wird nichts wiederholt. | Zeit spielt keine Rolle.
+extend.3 | Das Programm läuft normal weiter. | C# erkennt das nicht. Es wird nur nicht weitergefragt.
+async.2 | Es ist nur eine Zahl, und sie ist noch nicht da. | Die Zahl bekommst du erst mit `await`.
+async.3 | Genau genug wäre es. | Doch, es gibt es. Es hält nur alles an.
+whenall.0 | So lange dauert es, wenn man nacheinander wartet. | Warten muss man trotzdem, nur gleichzeitig.
+whenall.2 | Fehler sollst du sehen, nicht verstecken. | Schneller wird dadurch nichts.
+threads.0 | Um gleiches Tempo geht es nicht, sondern um die Reihenfolge. | Der Code ist richtig geschrieben. Nur der Zeitpunkt ist Glückssache.
+threads.2 | Beendet wäre gut. Hier warten beide für immer. | Speicher ist genug da.
+threads.3 | Für Kleinkram kostet der Wechsel mehr, als er bringt. | Beim Warten reicht `await`, dafür braucht es keinen Thread.
+bigo.0 | O(1) heißt: gleich schnell, egal wie viele. Die Schleife wird aber länger. | Dafür bräuchte es zwei Schleifen ineinander.
+bigo.1 | Für **jeden** Gegner geht es nochmal durch alle. #doppelt | O(log n) gibt es, wenn man immer halbiert.
+bigo.2 | Die Liste schaut im schlimmsten Fall jeden Eintrag an. | Das ist noch langsamer als eine.
+bigo.4 | Das ändert nichts am Tempo. | Vielleicht ist LINQ gar nicht das Problem.
+suche.0 | Gerade bei vielen lohnt sie sich. | Mit Wörtern geht es genauso, Hauptsache sortiert.
+suche.2 | So viele wären es im Schnitt, wenn man vorne anfängt. | Das wäre die einfache Suche von vorne.
+sortieren.0 | Dafür braucht es mehrere Runden. | Getauscht wird nach hinten. Das Größte wandert ganz durch.
+sortieren.3 | So langsam wäre Bubble Sort. | Einmal ansehen muss man jedes Element mindestens.
+stackqueue.2 | Dann würde der älteste Schritt zuerst rückgängig gemacht. #stapel | Ein HashSet kennt keine Reihenfolge.
+stackqueue.3 | Beim Stack käme der neueste zuerst dran. #stapel | Ein Dictionary findet etwas über einen Schlüssel, es ist keine Warteschlange.
+baum.1 | Rechts steht, was größer ist. | Darüber kommt nur etwas, wenn die 10 nicht die Wurzel wäre.
+baum.2 | Jeder Ordner liegt in genau einem anderen: ein Baum. | Jedes Untermenü gehört zu einem Menü: ein Baum.
+wege.0 | Gleich schnell sind beide. Es geht um die Reihenfolge. | Mit einem Stack läuft die Suche erst weit weg und findet nicht den kürzesten Weg. #stapel
+wege.1 | Doch: Feld A schickt zu B, und B wieder zu A. | Sie besucht dieselben Felder immer wieder.
+wege.2 | BFS zählt nur Felder. Der Sumpf wäre für sie genauso teuer. | Damit sortiert man, einen Weg findet es nicht.
+datei.3 | Kürzer ist es nicht. | Anlegen musst du den Ordner selbst.
+json.3 | Die Namen brauchen in JSON Anführungszeichen. | JSON trennt mit `:` und `,`, nicht mit `=` und `;`.
+sql.0 | Löschen wäre `DELETE`. | Ändern wäre `UPDATE`.
+sql.1 | Doch, und zwar überall. Ohne `WHERE` sind alle gemeint. | Eine Grenze steht nirgends.
+sql.2 | Die Schreibweise hält niemanden auf. | Der Name der Datenbank ist egal.
+sql.3 | `Where` filtert, es sortiert nicht. | Das sortiert nach dem Namen und dazu aufsteigend.
+web.0 | Das wäre eine Nummer ab 500. | Das wäre 200.
+web.1 | `GET` holt nur etwas ab. | `DELETE` löscht.
+web.2 | Verschlüsselt wird mit https, nicht mit `await`. | Was herauskommt, entscheidet der Server.
+web.3 | Dort kann ihn jeder lesen, auch noch nach dem Löschen. | Ein Kommentar steht genauso offen im Code.
+clean.0 | Was tut `DoIt`? Man muss erst hineinschauen. | Eine Nummer sagt nichts.
+clean.1 | Tempo ist kein Problem. | Vergleichen darf man, nur versteht keiner die 37.
+clean.2 | Dann musst du bei jeder Änderung weiter an vier Stellen denken. | Beim nächsten Fehler vergisst du bestimmt eine Stelle.
+clean.4 | Kommentare sind ein anderes Thema. | Tests sind gut, aber das heißt es nicht.
+git.0 | Ein Fehler wäre ein Bug. | Der Server ist zum Beispiel GitHub.
+git.1 | Geht es schief, ist der gute Stand mit kaputt. | Dann ist auch die Vergangenheit weg.
+git.2 | Welche Änderungen? | In einem Monat weißt du das nicht mehr.
+git.3 | Das ist `git push`. | Der Branch bleibt.
+git.4 | Doch, genau dafür ist Git da. | Die gehört hinein, sie erklärt das Projekt.
+tests.0 | Das ist der normale Fall, an den denkt man. | Auch ein normaler Fall.
+tests.1 | Ohne Test merkst du nicht, wenn er wiederkommt. | Dann fehlt sie dem Rest vom Programm.
+tests.2 | Es geht um die Reihenfolge beim Programmieren. | Mit Commits hat es nichts zu tun.
+solid.0 | Bei L geht es darum, ob ein Kind die Eltern ersetzen kann. | Doch: Sie hat vier Gründe, sich zu ändern.
+solid.1 | static macht genau das Austauschen schwer. | Das wäre Kopieren, kein Hineingeben.
+solid.2 | Dann wird das Problem nur größer. | Das löst nichts am Aufbau.
+muster.0 | Singleton heißt: Es gibt nur eins. Hier brauchst du Hunderte. | Observer meldet Ereignisse weiter.
+muster.1 | Factory baut Objekte. | Singleton sorgt nur dafür, dass es eins gibt.
+muster.2 | Ein Pool verwendet Objekte wieder. | Factory baut etwas, sie tauscht kein Verhalten.
+muster.3 | Der Speicher ist kaum betroffen. | Mehrere verschiedene sind erlaubt. Genau das passiert ja.
+projekt.0 | Schreiben tust du in Visual Studio oder VS Code. | Es ist etwas Nützliches.
+projekt.1 | Dafür ist Git da. | Gelöscht wird nichts.
+projekt.2 | Menüs sind schnell gemacht, aber dann weißt du nicht, ob das Spiel Spaß macht. | Vielleicht gibt es die Level nie.
+projekt.4 | Geht etwas kaputt, weißt du nicht, warum. | Benutzen darfst du sie. Nur blind übernehmen nicht.
+loop.0 | Das wäre `Time.time`. | Das ist der Kehrwert: 1 geteilt durch deltaTime.
+loop.3 | Dann siehst du immer das Bild von vorhin. | Es passiert nacheinander, nur sehr schnell.
+loop.4 | Um Aussehen geht es nicht, sondern um gleiche Ergebnisse. | Unity könnte es anders, es wäre nur unberechenbar.
+vektor.1 | Falsch herum gerechnet: Ziel minus Start, nicht umgekehrt. | Das ist addiert statt abgezogen.
+vektor.2 | Drehen ist etwas anderes. | Es wird sogar etwas mehr gerechnet.
+vektor.3 | Dann wäre es positiv. | Über Leben sagt es nichts.
+kollision.1 | Genauer wird es nicht, nur schneller. | Abstände sind nie negativ.
+kollision.2 | Malen ändert nichts an der Berechnung. | Das hat mit der Wand nichts zu tun.
+zustand.0 | Es werden eher mehr. | Schneller ist nicht der Punkt.
+zustand.2 | Am Tempo ändert es nichts. | Das ist Absicht.
+unity.0 | `Awake` läuft nur einmal beim Start. | `OnDestroy` läuft erst, wenn alles vorbei ist.
+unity.1 | Gespeichert wird es in der Szene, nicht als Spielstand. | Ändern kannst du es weiter.
+unity.2 | Dann sucht es sogar doppelt so oft. | `OnGUI` läuft oft mehrmals pro Bild.
+unity.3 | `Add` legt etwas in eine Liste, es baut nichts. | Hier wird nichts entschieden.
+unity.4 | Genauer wird es nicht, nur gleichmäßig. | Vector3 funktioniert auch ohne.
+speicher.0 | Auf dem Stack liegt nur der Verweis darauf. | Dateien liegen auf der Festplatte.
+speicher.1 | Eine feste Zeit gibt es nicht. | Wird es noch benutzt, bleibt es.
+speicher.2 | Mehr Klassen bedeuten eher mehr Müll. | Dann ruckelt es in jedem Bild.
+speicher.3 | Ein `int` verschwindet mit der Methode. | Das kostet keinen Speicher.
+zahlen.2 | So rechnet jede Sprache mit double. | Erlaubt sind sie, nur nicht ganz genau.
+zahlen.4 | Dann gäbe es eine Fehlermeldung. #ueberlauf | Es ist nur die Grenze von int. #ueberlauf
+compiler.0 | Starten passiert erst danach. | Das macht der Garbage Collector.
+compiler.1 | Dafür ist Debug da. | Gespeichert wird in beiden.
+compiler.2 | Die .cs-Datei gibt es beim Spieler gar nicht. | Es findet sie von allein.
+weiter.0 | Zuschauen fühlt sich gut an, aber selbst bauen bringt mehr. | Befehle kann man nachschlagen.
+weiter.1 | Damit weiß niemand, was es ist. | Der Code steht schon in den Dateien.
+weiter.2 | Damit kann niemand helfen, es fehlt alles. | So lernst du nichts, und keiner hat Lust.
+nrt.0 | Es hilft nur beim Schreiben, nicht beim Laufen. | Mit dem `?` darf er sogar ausdrücklich null sein.
+attribut.0 | Es ändert nichts, solange niemand es liest. | Gestartet wird nichts.
+ausdruck.0 | Vergleichen kann `Func` sehr gut, nur nicht zeigen, was darin steht. | Eher langsamer. Es geht ums Lesen.
+uml.0 | Ein Auto ist kein Motor. | Doch: Ohne Motor fährt es nicht.
+di.0 | Speicher spart es nicht. | Interfaces brauchst du dabei sogar öfter.
+mvc.0 | Die View zeigt nur an. | Der Controller gibt nur weiter, was der Spieler will.
+mvvm.0 | Langsam ist es nicht, es hat nur niemand Bescheid gesagt. | XAML zeigt Zahlen ohne Probleme.
+schichten.0 | Die Datenbank gehört nach außen. | Das Fenster gehört nach außen.
+render.0 | Auch eine langsame Figur würde schmieren. | Mit Farben hat es nichts zu tun.
+zeitschritt.0 | `Update` läuft mal öfter, mal seltener. Dann wäre die Kraft ungleich. | `Awake` läuft nur einmal.
+eingabe.0 | Das gilt nur in dem einen Bild, in dem die Taste heruntergeht. | Das gilt nur beim Loslassen.
+szenen.0 | Zu sehen ist davon nichts. | `Rein` läuft genau einmal.
+klang.0 | Beide werden addiert, nicht ausgesucht. | Zusammen wird es lauter.
+spielstand.0 | Es dauert sogar etwas länger. | Die zweite Datei ist nur für den Moment.
+alloc.0 | Beim Zusammensetzen entsteht ein neuer Text. | `ToList` baut eine neue Liste.
+gen.0 | Sie ist die kleinste. | Alte Objekte halten gerade lange.
+finalizer.0 | Das Ende der Methode löst nichts aus. | `Dispose` rufst du selbst auf. Der Finalizer kommt vom GC.
+leck.0 | Das Event zeigt noch auf das Fenster, darum darf er nicht. | Das Event gehört zu `Einstellungen` und bleibt.
+pool.0 | Dann würde ein neuer Schuss gebaut, mit voller Energie. | Der GC räumt weg, er halbiert nichts.
+lexer.0 | Der Lexer nimmt immer das längste passende Stück: `a1` und `>=`. | Dann hätte der Parser nichts zu sortieren.
+parser.0 | Das Alphabet ist C# egal. | Um Tempo geht es nicht, sondern um die Reihenfolge beim Rechnen.
+assembly.0 | Nur, wenn sich etwas Öffentliches ändert. | Die Sprache spielt keine Rolle.
+metadaten.0 | Die braucht man zum Aufrufen, also stehen sie drin. | Texte bleiben lesbar. Darum gehören dort keine Passwörter hin.
+jit.0 | Der GC läuft, wenn Speicher knapp wird. | Die Datei ist längst geladen.
+aot.0 | Schnell genug ist es. Es ist eine Regel von Apple. | C# läuft auch ohne Windows.
+roslyn.0 | Der Baum ist viel größer als der Text. | Gehen würde sie, sie trifft nur zu viel.
+srcgen.0 | Da ist der Code schon fertig übersetzt. | Zur Laufzeit gibt es ihn gar nicht mehr.
+reflintern.0 | Eine Klasse entsteht dabei nicht. | Der Compiler ist nicht beteiligt.
+nuget.0 | Das wäre die letzte Zahl, zum Beispiel 4.8.3. | Über Tempo sagt die Nummer nichts.
+kette.0 | Dafür muss man tausendmal weitergehen. Ein Array springt sofort hin. | Sortieren geht mit Arrays besser.
+bst.0 | Gleichmäßig wird es nur, wenn die Reihenfolge gemischt ist. | Jede neue Zahl ist größer, und größer geht nach rechts.
+graph.0 | Die Tiefensuche läuft erst einen Weg bis zum Ende. | Zu sortieren gibt es hier nichts.
+dijkstra.0 | Kreise sind kein Problem, fertige Orte werden nicht nochmal besucht. | Mehr Orte dauern länger, falsch wird es nicht.
+astern.0 | Einen Weg findet er trotzdem. | Ohne Schätzung sucht er in alle Richtungen, also langsamer.
+backtrack.0 | Variablen machen nichts schneller. | Das kostet nur Speicher.
+hexa.1 | Hex zählt bis F, nicht nur bis 9. | Das wären nur 10 Bits, es sind aber 24.
+gatter.0 | Summe 1 gibt es nur, wenn genau eins von beiden 1 ist. | Das wäre 3.
+cpu.0 | Speicher braucht ein `if` fast keinen. | Der GC hat damit nichts zu tun.
+ram.0 | 1000 Zugriffe dauern nur etwa 0,1 Millisekunden. | Eine SSD ist viel schneller als der Weg durchs Internet.
+cache.0 | Geholt wird immer eine ganze Cache-Zeile. | Für ein großes Array ist gar kein Platz.
+os.0 | Am Tempo liegt es nicht. | Die SSD kennt kein Betriebssystem.
+prozess.0 | Dann wären kurz alle weg. | Gerade weil sie ihn nicht teilen, bleiben die anderen heil.
+zeitscheibe.0 | Wer wartet, bekommt keine Zeit zugeteilt. | Er bekommt gar keine, bis die Antwort da ist.
+netztechnik.0 | Schneller wird dadurch nichts. | Mit Passwörtern hat DNS nichts zu tun.
+ecs.0 | Das wäre Vererbung. In ECS gibt es nur Bausteine. | Das System ist für alle da, es muss den Baum nicht kennen.
+partikel.0 | Der CPU ist die Richtung egal. | Um die Reihenfolge geht es nicht. #luecke
+culling.0 | Er reicht 2 nach jeder Seite, also ragt er noch hinein. | Ob er sich bewegt, ist egal.
+ressourcen.0 | Gleich aussehen dürfen sie. | Mit Farben hat es nichts zu tun.
+assets.0 | Aussehen tut es gleich. | PNG lesen ist kein Problem, es dauert nur.
+leveledit.0 | Nach etwas Neuem passt der alte Weg nicht mehr. | Abstürzen muss da nichts.
+shader.0 | Die GHz sind sogar niedriger. | Sie hat sogar eigenen Speicher.
+tempo.0 | Da ist höchstens 1 ms zu holen. | Dann weißt du nicht, was geholfen hat.
+threadpool.0 | Jeder Thread kostet Speicher, und alle würden nur warten. | `Sleep` hält den Thread fest.
+synccontext.0 | Auch mit schnellem Internet warten beide aufeinander. | Es gibt es, darum passiert es ja.
+sicher.0 | Eine normale Liste geht kaputt, wenn zwei gleichzeitig schreiben. | `public` heißt nur, dass jeder darankommt.
+mutex.0 | Ein `lock` gilt nur im eigenen Programm. | `async` schützt vor nichts.
+deadlock.0 | Mehr Threads machen es eher schlimmer. | Je länger, desto größer die Gefahr.
+plinq.0 | Bei wenig Arbeit kostet das Verteilen mehr, als es bringt. | Beim Warten rechnet niemand. Dafür ist `await` da.
+kanal.0 | Dann läuft das Band voll, bis der Speicher weg ist. | Mit dem Stack hat der Channel nichts zu tun.
+abbruch.0 | Von außen beendet niemand den Thread. | Es ist nur eine Bitte, kein Fehler.
+logbuch.0 | Was für ein Fehler, und wo? | Morgen weißt du nicht mehr, wo „hier 2“ war.
+integtest.0 | Speichern allein war ja schon richtig. | Am Tempo liegt es nicht.
+mock.0 | Die sind immer gleich und schnell. Die nimmt man echt. | Dann testest du die Attrappe statt der Klasse.
+profil.0 | Selbst braucht es nur 0,1 ms. | Beides stimmt: mit und ohne die aufgerufenen Methoden.
+github.0 | Das wäre `git clone`. | Löschen macht er nicht.
+doku.0 | Das sieht man am Code. | Das steht schon in der Zeile selbst.
+review.0 | Das kann ein Werkzeug automatisch prüfen. | Nett, aber nicht das Wichtigste.
+cicd.0 | Er kann es, sonst wäre er immer rot. | Launen haben Tests nicht. Es gibt immer einen Grund.
+docker.0 | Docker ist die Reihenfolge egal, nur der Cache wird sonst wertlos. | Mit Sicherheit hat es nichts zu tun.
+bezug.0 | Dann könnte jeder Spieler nur in einer Gilde sein. | Dann kannst du sie gar nicht verbinden.
+dbdesign.0 | Eine Liste in einem Feld gibt es hier nicht. | Doch: Zieht die PLZ um, stimmt der Ort bei vielen Kunden nicht mehr.
+sqlite.0 | Genau das verhindert die Transaktion. | Der alte Stand bleibt heil.
+efcore.0 | Niemand wartet hier auf den anderen. | Überlauf gibt es bei zu großen Zahlen.
+migration.0 | Bei wem sie schon gelaufen ist, der bekommt die Änderung nie. | Das macht niemand mit.
+paket.0 | C# sieht nur Bytes und kann nichts erkennen. | Auch der Rest danach ist verschoben.
+clientserver.0 | Dann kann jeder schummeln. | Löschen kann er auf dem anderen Rechner nichts.
+tcp.0 | TCP verdoppelt nichts. Es waren wirklich zwei „Hi“. | Die Reihenfolge stimmt genau.
+udp.0 | Geht das Paket verloren, ist der Kauf weg. | Eine fehlende Nachricht würde man bemerken.
+websocket.0 | Schneller wird sie nicht. | HTTP ist da schon vorbei.
+mehrspieler.0 | Der Server schickt genauso viel. | Schummler hält das nicht auf.
+hash.0 | Entschlüsseln geht bei einem Hash nie. | Der Login wird nicht schneller.
+krypto.0 | Den gibst du niemandem, sonst kann jeder alles lesen. | Ein Passwort verrät man nie.
+anmelden.0 | Eingeloggt sind viele. Löschen darf nicht jeder. | Die Adresse kann jeder eintippen, auch ohne Knopf.
+angriff.0 | Es gibt viele andere Wege. Verbotslisten haben immer Lücken. | Das schützt das Konto, nicht die Abfrage.
+solution.0 | Das Fenster darf die Logik kennen, es zeigt sie ja an. | Tests müssen das kennen, was sie testen.
+uievents.0 | Dann passiert noch mehr auf einmal. | Die Größe ändert nichts daran, dass der Klick weiterwandert.
+xaml.0 | Das wäre es bei gleichen Anteilen. | `2*` heißt zwei Anteile, nicht zwei Pixel.
+wpf.0 | Die Länge ist egal. Es geht darum, wer schreibt. | Ein `lock` ändert nicht, auf welchem Thread es läuft.
+binding.0 | Mit der Größe hat es nichts zu tun. | Doch, sie zeigen nur den Stand vom Anfang.
+befehl.0 | Der Klick kommt gar nicht so weit. | Er fragt nur nicht nochmal nach.
+winui.0 | WPF läuft nur auf Windows. | WinUI 3 läuft nur auf Windows.
+uiarch.0 | Er darf so groß sein, wie er will. | Ein Knopf zum Aktualisieren versteckt das Problem nur.
+aspnet.0 | Dann ist die Seite schon ausgeliefert, bevor jemand prüft. | Rechte kann man erst prüfen, wenn klar ist, wer da ist.
+webapi.0 | 500 heißt: Der Server hat einen Fehler gemacht. Hier war es die Eingabe. | 200 heißt: Alles hat geklappt.

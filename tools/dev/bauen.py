@@ -142,9 +142,28 @@ def kaputt(kap):
             sym = 'c' if rs[0]['fehler'] else 'a' if any(r['absturz'] for r in rs) else 'x' if any(r['aus'].rstrip('\n') != t['aus'] for r, t in zip(rs, tests)) else None
             if sym == 'c' and m[2] + 1 not in [f[0] for f in rs[0]['fehler']] and m[0] in ('zeichen', 'namen'): continue
             if sym: gut.append([*m, sym])
+        # Lese-Aufgaben: Welche falsche Ausgabe gehört zu welchem Umbau? Daraus sagt die App, wie eine falsche Antwort zustande kommt.
+        if q['a'] == 'ausgabe':
+            g, da = [], {q['x'].strip()}
+            for n, m in enumerate(ms):
+                r = erg.get(f'{i}~{n}~0'); a = r and r['ok'] and r['aus'].rstrip()
+                if a and a.strip() not in da and len(a) <= 60: da.add(a.strip()); g.append([a, m[2], m[3].strip(), m[1]])
+            if g: q['g'] = g[:6]
         b = mutanten.waehle(q, gut)
         if b: q['b'] = b; anz += len(b)
     return anz, len(auftr)
+
+def gruende(kap):
+    """Warum ist diese Antwort falsch? inhalt/gruende.txt: Aufgabe | Grund zu Antwort 2 | Grund zu Antwort 3, am Ende #Denkfehler"""
+    G = {(t := re.split(r' \| ', z))[0]: t[1:] for z in open(os.path.join(HIER, 'inhalt/gruende.txt'), encoding='utf8').read().split('\n') if z.strip()}
+    D = set(re.findall(r'^@(\w+) \|', open(os.path.join(HIER, 'inhalt/denkfehler.txt'), encoding='utf8').read(), re.M))
+    for q in (q for k in kap for l in k['l'] for q in l['q'] if q['a'] == 'wahl'):
+        g = G.pop(q['id'], [])
+        if len(g) != len(q['o']) - 1: fehler.append(f"gruende.txt: {q['id']} braucht {len(q['o']) - 1} Gründe"); continue
+        q['u'] = [re.sub(r' #\w+$', '', x) for x in g]; d = [(re.findall(r' #(\w+)$', x) or [0])[0] for x in g]
+        if any(d): q['ud'] = d
+        fehler.extend(f"gruende.txt: {q['id']}: Denkfehler {x} gibt es nicht" for x in d if x and x not in D)
+    fehler.extend(f'gruende.txt: Aufgabe {i} gibt es nicht' for i in G)
 
 def main():
     kap = lesen(); auftr = {}; nach = []; muster = spick()
@@ -243,7 +262,7 @@ def main():
             elif not any(x in mitcode for x in ls): (fehler if not TEIL else offen).append(f'Themenkarte {b}: {t} ohne Programmieren')
     for i in ids:
         if i not in mitcode: (fehler if not TEIL else offen).append(i + ': keine Programmieraufgabe')
-    if not NUR and not TEIL: fehler.extend(voraus.pruefe(kap))
+    if not NUR and not TEIL: fehler.extend(voraus.pruefe(kap)); gruende(kap)
     if offen: print(f'{len(offen)} noch offen')
     if len(set(ids)) != len(ids): fehler.append('doppelte Lektion')
     erg, p = prueflauf([auftr[i] for i, _ in nach])

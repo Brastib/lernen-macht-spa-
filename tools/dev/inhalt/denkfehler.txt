@@ -1,0 +1,1808 @@
+@zeile | Write macht eine neue Zeile | schreiben | ausgabe
+d Jeder Befehl steht im Code in einer eigenen Zeile. Da liegt es nahe, dass auch jede Ausgabe eine eigene Zeile bekommt.
+r `Write` bleibt in der Zeile stehen. Nur `WriteLine` geht nach dem Text in die nächste.
+b Write ist wie Weiterschreiben. WriteLine ist Weiterschreiben und dann Enter.
+: a b
+Console.Write("§a§");
+Console.Write("§b§");
+Console.WriteLine("!");
+f §a§\n§b§\n!
+e Zweimal Write: Alles klebt in einer Zeile zusammen.
+= Holz | Erz
+= Gold | Fisch
+= Feuer | Stein
+: a b c
+Console.WriteLine("§a§");
+Console.Write("§b§");
+Console.WriteLine("§c§");
+f §a§\n§b§\n§c§
+e Nach §b§ kommt kein Enter, darum hängt §c§ direkt dahinter.
+= Start | Hau | sboot
+= Los | Baum | haus
+= Menü | Wind | rad
+: a b
+Console.Write("§a§");
+Console.WriteLine();
+Console.Write("§b§");
+f §a§\n\n§b§
+e Das leere WriteLine beendet nur die angefangene Zeile. Eine Leerzeile entsteht nicht.
+= eins | zwei
+= oben | unten
+= vorne | hinten
+@verbunden | Nach b = a bleiben beide Variablen verbunden | var1 | variable
+d In Mathe gilt ein Gleichheitszeichen für immer. Darum wirkt es so, als wären a und b ab jetzt dasselbe.
+r `b = a` holt sich einmal den Wert, den a gerade hat. Danach haben die beiden nichts mehr miteinander zu tun.
+b Lies `=` als „bekommt jetzt den Wert von“.
+: a b
+int a = §a§;
+int b = a;
+a = §b§;
+Console.WriteLine(b);
+f §b§
+e b hat §a§ bekommen, als a noch §a§ war. Was danach mit a passiert, ist b egal.
+= 3 | 7
+= 12 | 4
+= 25 | 60
+: a b
+string held = "§a§";
+string sieger = held;
+held = "§b§";
+Console.WriteLine(sieger);
+f §b§
+e sieger hat sich „§a§“ geholt. Der neue Name in held kommt dort nicht an.
+= Mia | Tom
+= Kim | Ali
+= Leo | Eva
+: a b
+int punkte = §a§;
+int rekord = punkte;
+rekord = §b§;
+Console.WriteLine(punkte);
+f §b§
+e Nur rekord wird geändert. punkte behält §a§.
+= 40 | 90
+= 15 | 77
+= 8 | 31
+@tauschen | a = b und b = a tauscht zwei Werte | var1 | variable
+d Die beiden Zeilen sehen aus wie ein Tausch, der gleichzeitig passiert.
+r Die Zeilen laufen nacheinander. Nach der ersten ist der alte Wert von a weg, und beide haben denselben.
+b Zwei volle Gläser tauschst du nur mit einem dritten, leeren Glas.
+: a b
+int a = §a§;
+int b = §b§;
+a = b;
+b = a;
+Console.WriteLine(a);
+Console.WriteLine(b);
+f §b§\n§a§
+e Nach a = b steht in beiden §b§. Die §a§ ist überschrieben und kommt nicht zurück.
+= 1 | 2
+= 5 | 9
+= 30 | 10
+: a b
+string links = "§a§";
+string rechts = "§b§";
+links = rechts;
+rechts = links;
+Console.WriteLine(rechts);
+f §a§
+e links ist schon „§b§“, wenn rechts seinen Wert daraus holt.
+= Rot | Blau
+= Schwert | Schild
+= Nord | Süd
+: a b c
+int x = §a§;
+int y = §b§;
+int z = §c§;
+x = y;
+y = z;
+z = x;
+Console.WriteLine(z);
+f §a§
+e x wurde in der ersten Zeile schon zu §b§. Diesen neuen Wert bekommt z.
+= 1 | 2 | 3
+= 4 | 8 | 6
+= 11 | 22 | 33
+@rechnetmit | Rechnen mit einer Variable verändert sie | rechnen | variable rechnen
+d Wenn man gold - preis rechnet, wird das Gold im Kopf gleich weniger.
+r Rechnen liest nur. Eine Variable ändert sich erst, wenn links von einem `=` ihr Name steht, oder bei `+=` und `++`.
+b Nur wer links steht, bekommt etwas Neues.
+: a b
+int a = §a§;
+int b = a + §b§;
+Console.WriteLine(a);
+f {{a+b}}
+e Das Ergebnis landet in b. a wurde nur gelesen und ist weiter §a§.
+= 5 | 3
+= 10 | 7
+= 21 | 4
+: a b
+int gold = §a§;
+int preis = §b§;
+Console.WriteLine(gold - preis);
+Console.WriteLine(gold);
+f {{a-b}}\n{{a-b}}
+e Die erste Zeile zeigt nur das Ergebnis. gold steht nirgends links, also bleibt es §a§.
+= 50 | 20
+= 80 | 35
+= 33 | 11
+: a
+int x = §a§;
+int doppelt = x * 2;
+x++;
+Console.WriteLine(x);
+f {{2*a+1}}
+e x * 2 steckt nur in doppelt. x wird erst durch x++ um 1 größer.
+= 4
+= 10
+= 7
+@spaeter | Eine berechnete Variable rechnet sich später von selbst neu aus | rechnen | variable
+d In Excel ist es so: Ändert sich eine Zelle, rechnet die Summe neu.
+r In C# wird genau einmal gerechnet, in dem Moment, in dem die Zeile läuft. Gespeichert wird nur das Ergebnis.
+b Die Variable merkt sich die Zahl, nicht die Rechnung.
+: a b c
+int a = §a§;
+int b = §b§;
+int summe = a + b;
+a = §c§;
+Console.WriteLine(summe);
+f {{c+b}}
+e summe wurde mit a = §a§ gerechnet. Die Änderung danach kommt zu spät.
+= 2 | 3 | 10
+= 5 | 5 | 1
+= 7 | 1 | 20
+: a b c
+int preis = §a§;
+int menge = §b§;
+int gesamt = preis * menge;
+menge = §c§;
+Console.WriteLine(gesamt);
+f {{a*c}}
+e Gerechnet wurde mit menge = §b§. Für den neuen Wert müsste die Rechnung nochmal dastehen.
+= 3 | 2 | 10
+= 5 | 4 | 6
+= 8 | 1 | 3
+: a b
+int x = §a§;
+int y = x + 1;
+int z = y + 1;
+x = §b§;
+Console.WriteLine(z);
+f {{b+2}}
+e z ist aus dem alten x entstanden: §a§ + 1 + 1.
+= 1 | 50
+= 6 | 20
+= 14 | 3
+@reihenfolge | Es wird einfach von links nach rechts gerechnet | rechnen | rechnen
+d Lesen geht von links nach rechts, also rechnet man auch so.
+r Mal, Geteilt und `%` kommen vor Plus und Minus. Erst bei gleichem Rang geht es von links nach rechts.
+b Punkt vor Strich gilt auch im Code. Klammern machen es eindeutig.
+: a b c
+Console.WriteLine(§a§ + §b§ * §c§);
+f {{(a+b)*c}}
+e Erst §b§ * §c§, dann §a§ dazu.
+= 2 | 3 | 4
+= 5 | 2 | 6
+= 1 | 7 | 3
+: a b c
+int rest = §a§ - §b§ * §c§;
+Console.WriteLine(rest);
+f {{(a-b)*c}}
+e Erst §b§ * §c§, das wird von §a§ abgezogen.
+= 20 | 3 | 2
+= 50 | 4 | 5
+= 30 | 6 | 3
+: a b c d
+int x = §a§ * §b§ + §c§ * §d§;
+Console.WriteLine(x);
+f {{(a*b+c)*d}}
+e Beide Mal-Rechnungen sind zuerst dran, dann wird addiert.
+= 2 | 3 | 4 | 5
+= 3 | 3 | 2 | 4
+= 5 | 2 | 1 | 6
+@ganzteil | 7 / 2 ergibt 3,5 | teilen | rechnen typen
+d Auf dem Taschenrechner kommt 3,5 heraus.
+r Sind beide Zahlen ganz, ist auch das Ergebnis ganz. Alles hinter dem Komma fällt weg, es wird nicht gerundet.
+b Ganz durch ganz bleibt ganz. Eine Kommazahl darin, zum Beispiel `7 / 2.0`, ändert das.
+: a b k
+Console.WriteLine(§a§ / §b§);
+f §k§
+e §b§ passt {{a//b}}-mal in §a§. Der Rest fällt weg.
+= 7 | 2 | 3,5
+= 9 | 4 | 2,25
+= 19 | 5 | 3,8
+: a b k
+double d = §a§ / §b§;
+Console.WriteLine(d);
+f §k§
+e Gerechnet wird vor dem Speichern, und zwar mit ganzen Zahlen. In den double kommt nur noch {{a//b}}.
+= 9 | 2 | 4,5
+= 15 | 2 | 7,5
+= 11 | 4 | 2,75
+: a b
+int a = §a§;
+int b = §b§;
+Console.WriteLine(a / b * b);
+f §a§
+e a / b ist {{a//b}}, mal §b§ sind {{a//b*b}}. Der Rest ist beim Teilen verloren gegangen.
+= 7 | 2
+= 17 | 5
+= 23 | 4
+@rest | Das Prozentzeichen teilt oder rechnet Prozent | teilen | rechnen | teilen
+d Das Zeichen kennt man nur von Prozent, und es steht dort, wo sonst das Geteilt steht.
+r `a % b` ist der Rest, der beim Teilen übrig bleibt.
+b 17 Bonbons für 5 Kinder: Jedes bekommt 3, und 2 bleiben liegen. `17 % 5` ist die 2.
+: a b
+Console.WriteLine(§a§ % §b§);
+f {{a//b}}
+e §b§ passt {{a//b}}-mal in §a§, das sind {{a//b*b}}. Übrig bleiben {{a%b}}.
+= 17 | 5
+= 23 | 4
+= 38 | 7
+: a b
+Console.WriteLine(§a§ % §b§);
+f 0
+e §b§ passt gar nicht in §a§. Dann bleibt alles übrig.
+= 3 | 5
+= 4 | 9
+= 6 | 10
+: a
+int zahl = §a§;
+Console.WriteLine(zahl % 10);
+f {{a//10}}
+e Der Rest beim Teilen durch 10 ist immer die letzte Ziffer.
+= 47
+= 82
+= 36
+@abschneiden | (int) rundet auf die nächste Zahl | cast | typen rechnen
+d Aus 3,9 macht man im Alltag 4.
+r `(int)` schneidet alles hinter dem Komma ab. Runden macht `Math.Round`.
+b (int) ist eine Schere, kein Rechner.
+: a k
+double d = §a§;
+Console.WriteLine((int)d);
+f §k§
+e Alles hinter dem Komma wird abgeschnitten, egal wie nah die nächste Zahl ist.
+= 3.9 | 4
+= 7.6 | 8
+= 12.99 | 13
+: a k
+int prozent = (int)(§a§ * 10);
+Console.WriteLine(prozent);
+f §k§
+e Erst wird mal 10 gerechnet, dann der Rest hinter dem Komma abgeschnitten.
+= 2.79 | 28
+= 4.58 | 46
+= 1.67 | 17
+: a k
+Console.WriteLine((int)-§a§);
+f -§k§
+e Auch bei Minus wird nur abgeschnitten, also zur 0 hin.
+= 2.7 | 3
+= 5.9 | 6
+= 8.6 | 9
+@textzahl | Ein Text mit Ziffern ist eine Zahl | parse | typen | CS0029 CS1503 CS0019
+d "5" sieht aus wie eine 5.
+r Anführungszeichen machen daraus Text. Mit `+` wird Text aneinandergehängt. Rechnen geht erst nach `int.Parse`.
+b "5" ist das Bild einer Fünf, kein Wert.
+: a b
+string a = "§a§";
+string b = "§b§";
+Console.WriteLine(a + b);
+f {{a+b}}
+e Zwei Texte werden hintereinander gehängt: §a§ und §b§.
+= 5 | 3
+= 12 | 4
+= 7 | 20
+: a
+string s = "§a§";
+Console.WriteLine(s + 1);
+f {{a+1}}
+e s ist Text, also wird auch die 1 zu Text und hinten angehängt.
+= 8
+= 41
+= 19
+: a b
+int n = int.Parse("§a§");
+string t = "§b§";
+Console.WriteLine(n + n + t);
+f {{a+a+b}}
+e n + n sind zwei Zahlen, das gibt {{a+a}}. Dann kommt Text dazu, und es wird angehängt.
+= 4 | 4
+= 3 | 5
+= 6 | 1
+@einzelif | Nach einem Treffer werden die nächsten if übersprungen | elseif | bedingung
+d Einmal gefunden, fertig. So liest man eine Liste von Fällen.
+r Jedes einzelne `if` wird für sich geprüft. Übersprungen wird nur, was mit `else` daran hängt.
+b Ohne else weiß das zweite if nichts vom ersten.
+: x p q
+int x = §x§;
+if (x > 5) Console.Write("§p§");
+if (x > 10) Console.Write("§q§");
+f §p§
+e §x§ ist größer als 5 und größer als 10. Beide if stimmen, beide laufen.
+= 20 | A | B
+= 15 | rot | grün
+= 11 | Hü | hott
+: a b
+int hp = §a§;
+if (hp < 50) hp += §b§;
+if (hp < 50) hp += §b§;
+Console.WriteLine(hp);
+f {{a+b}}
+e Nach dem ersten if sind es {{a+b}}, das ist immer noch unter 50. Also läuft auch das zweite.
+= 20 | 10
+= 5 | 15
+= 12 | 20
+: x p q
+int punkte = §x§;
+if (punkte >= 50) Console.Write("§p§ ");
+if (punkte >= 80) Console.Write("§q§ ");
+if (punkte >= 200) Console.Write("Weltrekord ");
+f §p§
+e Die ersten beiden stimmen für §x§, nur das dritte nicht.
+= 100 | Bronze | Gold
+= 90 | gut | super
+= 120 | Stufe1 | Stufe2
+@alleif | Bei else if laufen alle passenden Zweige | elseif | bedingung
+d Wenn zwei Bedingungen stimmen, müsste doch beides passieren.
+r In einer Kette aus if, else if und else läuft höchstens ein Zweig: der erste, der passt.
+b Wie Abzweigungen auf einem Weg: Bist du abgebogen, siehst du die nächsten nicht mehr.
+: x p q
+int x = §x§;
+if (x > 5) Console.Write("§p§");
+else if (x > 10) Console.Write("§q§");
+f §p§§q§
+e x > 5 stimmt schon. Den Rest der Kette schaut C# nicht mehr an.
+= 20 | A | B
+= 12 | Ei | mer
+= 99 | Tag | Nacht
+: x p q r
+int alter = §x§;
+if (alter >= 6) Console.Write("§p§ ");
+else if (alter >= 12) Console.Write("§q§ ");
+else Console.Write("§r§ ");
+f §p§ §q§
+e Der erste Treffer gewinnt. Darum gehört bei solchen Ketten die größte Grenze nach oben.
+= 14 | Kind | Teen | Baby
+= 30 | halb | voll | frei
+= 12 | klein | groß | winzig
+: x a b
+int summe = §x§;
+int rabatt = 0;
+if (summe > 10) rabatt += §a§;
+else if (summe > 50) rabatt += §b§;
+Console.WriteLine(rabatt);
+f {{a+b}}
+e Nur der erste passende Zweig läuft, also kommen nur §a§ dazu.
+= 60 | 5 | 10
+= 80 | 2 | 20
+= 55 | 1 | 7
+@genau | Größer als nimmt die Zahl selbst mit | if | bedingung
+d „Ab 18“ und „über 18“ klingt im Alltag fast gleich.
+r `x > 18` stimmt erst ab 19. Soll die 18 mitzählen, heißt es `>=`.
+b Setz genau die Grenze ein und schau: Ist 18 größer als 18? Nein.
+: x p q
+int x = §x§;
+if (x > §x§) Console.Write("§p§");
+else Console.Write("§q§");
+f §p§
+e §x§ ist nicht größer als §x§, sondern gleich. Also läuft else.
+= 18 | ja | nein
+= 5 | auf | zu
+= 100 | voll | leer
+: p q
+int leben = 0;
+if (leben < 0) Console.Write("§p§");
+else Console.Write("§q§");
+f §p§
+e 0 ist nicht kleiner als 0. Mit <= wäre es anders.
+= tot | lebt
+= aus | an
+= weg | da
+: a b
+int gold = §a§;
+int preis = §a§;
+if (gold > preis) gold -= preis;
+Console.WriteLine(gold);
+f 0
+e Gleich viel ist nicht mehr. Der Kauf klappt nicht, das Gold bleibt.
+= 30 | 0
+= 75 | 0
+= 12 | 0
+@oder | Oder heißt: genau eins von beiden | logik | bedingung
+d „Tee oder Kaffee?“ Da nimmt man auch nur eins.
+r `||` ist zufrieden, wenn mindestens eine Seite stimmt. Beide zusammen ist auch in Ordnung.
+b Bei || reicht eins. Mehr schadet nicht.
+: n m
+bool §n§ = true;
+bool §m§ = true;
+Console.WriteLine(§n§ || §m§);
+f False
+e Mindestens eine Seite ist true, also ist das Ganze True.
+= regen | schnee
+= karte | chef
+= schwert | bogen
+: x p q
+int x = §x§;
+if (x > 3 || x % 2 == 0) Console.Write("§p§");
+else Console.Write("§q§");
+f §q§
+e §x§ ist größer als 3 und auch gerade. Beides darf stimmen.
+= 8 | drin | draußen
+= 6 | warm | kalt
+= 10 | links | rechts
+: a b
+int siege = §a§;
+int sterne = §b§;
+if (siege >= 3 || sterne >= 3) Console.Write("Bonus");
+else Console.Write("nichts");
+f nichts
+e Beide Bedingungen stimmen. Für || ist das genug und nicht zu viel.
+= 5 | 4
+= 3 | 9
+= 7 | 3
+@einrueck | Was eingerückt ist, gehört zum if | if | bedingung zeichen
+d Beim Lesen sieht man an der Einrückung, was zusammengehört.
+r C# beachtet Einrückungen nicht. Ohne `{ }` gehört nur die eine nächste Anweisung zum if.
+b Die Klammern zählen, nicht der Platz davor.
+: x a b c
+int x = §x§;
+if (x > 5)
+    Console.Write("§a§");
+    Console.Write("§b§");
+Console.Write("§c§");
+f §c§
+e Zum if gehört nur die Zeile mit §a§. Die Zeile mit §b§ läuft immer.
+= 1 | A | B | C
+= 3 | rot | grün | blau
+= 5 | Eis | Tee | Saft
+: x a
+int x = §x§;
+if (x > 100)
+    x = 0;
+    x += §a§;
+Console.WriteLine(x);
+f §x§
+e Nur x = 0 hängt am if. Das Plus läuft in jedem Fall.
+= 20 | 5
+= 64 | 6
+= 9 | 1
+: a t
+int gold = §a§;
+if (gold < 0)
+    Console.Write("§t§ ");
+    gold = 0;
+Console.WriteLine(gold);
+f §a§
+e gold = 0 sieht nur so aus, als gehörte es dazu. Es läuft immer.
+= 40 | Pleite
+= 15 | Schulden
+= 7 | Minus
+@grenze | i < 5 nimmt die 5 noch mit | for | schleife | grenze
+d Die 5 steht ja da, also zählt sie auch mit.
+r Bei `<` ist die Grenze selbst nicht dabei. Von 0 bis `< 5` sind es genau fünf Runden: 0, 1, 2, 3, 4.
+b Bei `i = 0; i < n` läuft die Schleife genau n-mal.
+: a
+for (int i = 1; i < §a§; i++)
+    Console.Write(i);
+f {{''.join(str(i) for i in range(1,a+1))}}
+e Bei i = §a§ stimmt i < §a§ nicht mehr. Die letzte Zahl ist {{a-1}}.
+= 5
+= 4
+= 7
+: a
+int runden = 0;
+for (int i = 0; i < §a§; i++)
+    runden++;
+Console.WriteLine(runden);
+f {{a+1}}
+e i geht von 0 bis {{a-1}}. Das sind genau §a§ Runden.
+= 6
+= 10
+= 3
+: a
+int summe = 0;
+for (int i = 1; i < §a§; i++)
+    summe += i;
+Console.WriteLine(summe);
+f {{sum(range(1,a+1))}}
+e Addiert wird 1 bis {{a-1}}, die §a§ ist nicht dabei.
+= 4
+= 5
+= 6
+@mittendrin | while hört sofort auf, wenn die Bedingung falsch wird | while | schleife
+d „Solange x größer als 0 ist“ klingt, als würde ständig aufgepasst.
+r Geprüft wird nur oben, vor jeder Runde. Eine angefangene Runde läuft immer ganz durch.
+b Der Türsteher steht nur am Eingang, nicht im Raum.
+: a b
+int x = §a§;
+while (x > 0)
+{
+    x -= §b§;
+    Console.Write(x + " ");
+}
+f {{' '.join(str(a-b*i) for i in range(1,a//b+1) if a-b*i>0)}}
+e x wird mitten in der Runde zu {{a-b*(a//b+1)}}. Ausgegeben wird trotzdem noch, erst danach wird geprüft.
+= 8 | 5
+= 7 | 3
+= 10 | 4
+: a g
+int n = 1;
+while (n < §g§)
+{
+    n *= §a§;
+    Console.Write(n + " ");
+}
+f {{' '.join(str(a**i) for i in range(1,9) if a**i<g)}}
+e Die letzte Runde beginnt noch unter §g§ und gibt den großen Wert mit aus.
+= 3 | 10
+= 2 | 10
+= 4 | 20
+: a t
+int runde = 0;
+while (runde < §a§)
+{
+    runde++;
+    Console.Write("§t§");
+}
+f {{t*(a-1)}}
+e Wenn runde §a§ wird, ist die Runde schon im Gang. Der Text kommt noch.
+= 3 | R
+= 4 | ha
+= 2 | tick
+@nachher | Nach der Schleife steht noch der letzte gültige Wert drin | while | schleife variable
+d Die Schleife geht bis 4, also ist es am Ende 4.
+r Eine Schleife endet erst, wenn die Bedingung nicht mehr stimmt. Danach steht genau der Wert drin, der sie beendet hat.
+b Frag dich: Bei welchem Wert sagt die Bedingung nein? Der bleibt übrig.
+: a
+int i = 0;
+while (i < §a§)
+    i++;
+Console.WriteLine(i);
+f {{a-1}}
+e Bei {{a-1}} stimmt i < §a§ noch. Erst §a§ beendet die Schleife.
+= 5
+= 8
+= 12
+: a g
+int x = 1;
+while (x < §g§)
+    x *= §a§;
+Console.WriteLine(x);
+f {{max(a**i for i in range(9) if a**i<g)}}
+e Es wird weiter malgenommen, bis x nicht mehr kleiner als §g§ ist.
+= 2 | 20
+= 3 | 30
+= 5 | 50
+: a b
+int k = §a§;
+while (k > 0)
+    k -= §b§;
+Console.WriteLine(k);
+f {{a%b}}
+e Bei {{a%b}} stimmt k > 0 noch, also wird nochmal abgezogen.
+= 10 | 3
+= 9 | 4
+= 17 | 5
+@weiter | continue beendet die Schleife | break | schleife
+d continue und break stehen an derselben Stelle und sehen ähnlich aus.
+r `continue` überspringt nur den Rest dieser Runde, dann geht es mit der nächsten weiter. `break` beendet die ganze Schleife.
+b continue heißt „weitermachen“.
+: n a
+for (int i = 1; i <= §n§; i++)
+{
+    if (i == §a§) continue;
+    Console.Write(i);
+}
+f {{''.join(str(i) for i in range(1,a))}}
+e Nur die §a§ fehlt. Danach geht es normal weiter.
+= 5 | 3
+= 6 | 4
+= 7 | 2
+: n a
+int s = 0;
+for (int i = 1; i <= §n§; i++)
+{
+    if (i == §a§) continue;
+    s += i;
+}
+Console.WriteLine(s);
+f {{sum(range(1,a))}}
+e Alles wird addiert, nur die §a§ nicht.
+= 4 | 2
+= 5 | 3
+= 6 | 5
+: n
+for (int i = 1; i <= §n§; i++)
+{
+    if (i % 2 == 0) continue;
+    Console.Write(i + " ");
+}
+f 1
+e Jede gerade Zahl wird ausgelassen, die ungeraden kommen alle.
+= 5
+= 7
+= 9
+@innen | Die innere Schleife läuft nur einmal | verschachtelt | schleife
+d Man liest den Code einmal von oben nach unten, also kommt auch die innere Schleife einmal vor.
+r Für jede einzelne Runde außen läuft die innere Schleife komplett von vorne bis hinten.
+b Wie bei der Uhr: In jeder Stunde laufen alle 60 Minuten durch.
+: a b
+int n = 0;
+for (int i = 0; i < §a§; i++)
+    for (int j = 0; j < §b§; j++)
+        n++;
+Console.WriteLine(n);
+f {{a+b}}
+e §a§-mal läuft die innere Schleife mit §b§ Runden: §a§ * §b§.
+= 3 | 4
+= 2 | 5
+= 6 | 3
+: a b
+for (int i = 0; i < §a§; i++)
+{
+    for (int j = 0; j < §b§; j++)
+        Console.Write(j);
+}
+f {{''.join(str(i) for i in range(b))}}
+e In jeder Runde außen fängt j wieder bei 0 an.
+= 2 | 3
+= 3 | 2
+= 2 | 4
+: n
+for (int a = 1; a <= §n§; a++)
+    for (int b = 1; b <= §n§; b++)
+        Console.Write(a * b + " ");
+f {{' '.join(str(i*i) for i in range(1,n+1))}}
+e a und b laufen nicht nebeneinander her. Zu jedem a kommen alle b.
+= 2
+= 3
+= 4
+@abnull | Der erste Platz hat die Nummer 1 | array | index | IndexOutOfRangeException
+d Im Alltag fängt Zählen bei 1 an.
+r Plätze in Arrays, Listen und Texten zählen ab 0. `a[1]` ist das zweite Element.
+b Die Nummer sagt, wie viele davor stehen. Vor dem ersten steht keiner: 0.
+: a b c
+int[] a = { §a§, §b§, §c§ };
+Console.WriteLine(a[1]);
+f §a§
+e a[0] ist §a§, a[1] ist §b§.
+= 10 | 20 | 30
+= 7 | 3 | 9
+= 45 | 12 | 60
+: a b c
+string[] team = { "§a§", "§b§", "§c§" };
+Console.WriteLine(team[2]);
+f §b§
+e Platz 2 ist der dritte Name.
+= Mia | Tom | Kim
+= Rot | Grün | Blau
+= Erz | Holz | Gold
+: a b c d
+int[] a = { §a§, §b§, §c§, §d§ };
+Console.WriteLine(a[1] + a[2]);
+f {{a+b}}
+e a[1] ist §b§ und a[2] ist §c§.
+= 1 | 5 | 10 | 50
+= 2 | 4 | 8 | 16
+= 9 | 1 | 6 | 3
+@letzter | Der letzte Platz hat die Nummer Length | array | index | IndexOutOfRangeException
+d Es sind 4 Dinge, also ist das letzte Nummer 4.
+r Weil ab 0 gezählt wird, ist der letzte Platz immer `Length - 1`. `a[a.Length]` stürzt ab.
+b Vier Plätze: 0, 1, 2, 3.
+: a b c d
+int[] a = { §a§, §b§, §c§, §d§ };
+Console.WriteLine(a[a.Length - 1]);
+f §c§
+e Length ist 4, also Platz 3. Das ist das letzte Element.
+= 3 | 6 | 9 | 12
+= 8 | 1 | 5 | 7
+= 20 | 40 | 10 | 30
+: a b c d
+string[] a = { "§a§", "§b§", "§c§", "§d§" };
+int n = a.Length;
+Console.WriteLine(a[n - 2]);
+f §b§
+e n ist 4, n - 2 ist Platz 2. Das ist das dritte, also vorletzte Element.
+= Mo | Di | Mi | Do
+= Nord | Ost | Süd | West
+= eins | zwei | drei | vier
+: a b c
+int[] a = { §a§, §b§, §c§ };
+for (int i = a.Length - 1; i > 0; i--)
+    Console.Write(a[i] + " ");
+f §b§ §a§
+e i startet bei 2, das ist §c§. Bei i = 0 ist Schluss, darum fehlt §a§.
+= 4 | 5 | 6
+= 7 | 8 | 1
+= 30 | 20 | 90
+@herausgeholt | Ein herausgeholter Wert bleibt mit dem Array verbunden | array | index variable
+d Man hat den Wert ja aus dem Array genommen, also gehört er noch dazu.
+r Bei Zahlen und Texten ist `int x = a[0]` eine Kopie. Das Array ändert sich nur, wenn links `a[...]` steht.
+b Du hast die Zahl abgeschrieben, nicht herausgenommen.
+: a b n
+int[] a = { §a§, §b§ };
+int x = a[0];
+x = §n§;
+Console.WriteLine(a[0]);
+f §n§
+e Nur x wurde geändert. In a steht weiter §a§.
+= 5 | 8 | 99
+= 12 | 3 | 1
+= 40 | 41 | 7
+: a b n
+int[] a = { §a§, §b§ };
+int merk = a[1];
+a[1] = §n§;
+Console.WriteLine(merk);
+f §n§
+e merk hat sich §b§ geholt, bevor der Platz überschrieben wurde.
+= 1 | 2 | 50
+= 6 | 9 | 0
+= 15 | 25 | 35
+: a b n
+int[] a = { §a§, §b§ };
+int summe = a[0] + a[1];
+a[0] = §n§;
+Console.WriteLine(summe);
+f {{n+b}}
+e Die Summe wurde vorher gerechnet und bleibt so.
+= 3 | 4 | 100
+= 10 | 5 | 1
+= 8 | 8 | 20
+@luecke | Nach dem Entfernen bleibt eine Lücke | list | index
+d Nimmt man ein Buch aus dem Regal, bleibt der Platz leer.
+r Eine Liste schließt die Lücke sofort. Alles dahinter rutscht einen Platz nach vorne, und Count wird kleiner.
+b Wie eine Warteschlange: Geht einer, rücken alle auf.
+: a b c
+var l = new List<string> { "§a§", "§b§", "§c§" };
+l.RemoveAt(0);
+Console.WriteLine(l[1]);
+f §b§
+e Übrig sind §b§ und §c§. §b§ steht jetzt auf Platz 0, §c§ auf Platz 1.
+= Holz | Erz | Gold
+= A | B | C
+= Hund | Katze | Maus
+: a b c
+var l = new List<string> { "§a§", "§b§", "§c§" };
+l.Remove("§b§");
+l.Remove("§a§");
+Console.WriteLine(l.Count);
+f 3
+e Zwei sind weg, einer ist übrig. Leere Plätze gibt es nicht.
+= Apfel | Birne | Kirsche
+= rot | gelb | grün
+= Bus | Bahn | Rad
+: a b c d
+var l = new List<int> { §a§, §b§, §c§, §d§ };
+l.RemoveAt(1);
+Console.WriteLine(l[2]);
+f §c§
+e Ohne §b§ heißt die Liste §a§, §c§, §d§. Platz 2 ist §d§.
+= 10 | 20 | 30 | 40
+= 5 | 1 | 7 | 9
+= 2 | 4 | 6 | 8
+@schluessel | Die Zahl in d[1] ist die Platznummer | dict | index | KeyNotFoundException
+d Bei Arrays und Listen ist es genau so.
+r In einem Dictionary steht in den Klammern der Schlüssel. Er sagt, welcher Eintrag gemeint ist, egal wo er steht.
+b Ein Dictionary ist ein Telefonbuch: Du suchst den Namen, nicht die Zeile.
+: a b c
+var d = new Dictionary<int, string> { [1] = "§a§", [5] = "§b§", [9] = "§c§" };
+Console.WriteLine(d[1]);
+f §b§
+e Gesucht ist der Schlüssel 1, und dahinter steht §a§.
+= Erz | Holz | Gold
+= Mia | Tom | Kim
+= rot | blau | grün
+: a b c
+var d = new Dictionary<int, string> { [2] = "§a§", [0] = "§b§", [7] = "§c§" };
+Console.WriteLine(d[2]);
+f §c§
+e Der Schlüssel 2 gehört zu §a§, auch wenn er vorne steht.
+= Süd | Nord | West
+= Tee | Saft | Milch
+= Bogen | Axt | Stab
+: a b
+var d = new Dictionary<int, string> { [3] = "§a§", [0] = "§b§" };
+Console.WriteLine(d[0]);
+f §a§
+e Nicht der erste Eintrag, sondern der mit dem Schlüssel 0.
+= Start | Ende
+= oben | unten
+= Tag | Nacht
+@hinschreiben | Eine Methode läuft schon dort, wo sie steht | methode | methode
+d Code läuft von oben nach unten, also auch die Methode, wenn man an ihr vorbeikommt.
+r Eine Methode hinschreiben ist nur eine Beschreibung. Sie läuft erst, wenn man sie mit Namen und Klammern aufruft.
+b Ein Rezept im Kochbuch macht noch niemanden satt.
+: a b
+void Gruss()
+{
+    Console.Write("§a§");
+}
+Console.Write("§b§");
+f §a§§b§
+e Gruss wird nirgends aufgerufen, also passiert darin nichts.
+= Hallo | Ende
+= Moin | Tschau
+= Huhu | Stopp
+: a b c
+Console.Write("§a§");
+void Mitte() { Console.Write("§b§"); }
+Console.Write("§c§");
+Mitte();
+f §a§§b§§c§§b§
+e Beim Aufruf in der letzten Zeile läuft Mitte, vorher nicht.
+= 1 | 2 | 3
+= x | y | z
+= la | le | lu
+: a b
+void Eins() { Console.Write("§a§"); }
+void Zwei() { Console.Write("§b§"); }
+Zwei();
+f §a§§b§§b§
+e Aufgerufen wird nur Zwei, und das einmal.
+= A | B
+= Tick | Tack
+= Pling | Bumm
+@draussen | Eine Methode ändert die Variable von draußen | parameter | methode
+d Man gibt x hinein, und die Methode macht etwas damit. Dann müsste x anders sein.
+r Bei Zahlen und Texten bekommt die Methode eine Kopie des Werts. Draußen bleibt alles, wie es war.
+b Du gibst eine Fotokopie ab. Kritzelt jemand darauf, bleibt dein Original sauber.
+: a b
+void Mehr(int n) { n += §b§; }
+int x = §a§;
+Mehr(x);
+Console.WriteLine(x);
+f {{a+b}}
+e n ist eine eigene Variable der Methode. x bleibt §a§.
+= 5 | 10
+= 30 | 1
+= 7 | 7
+: a
+void Heile(int leben) { leben = 100; }
+int leben = §a§;
+Heile(leben);
+Console.WriteLine(leben);
+f 100
+e Gleicher Name, aber zwei verschiedene Variablen. Geändert wird nur die in der Methode.
+= 20
+= 55
+= 1
+: a b
+void Tausche(int a, int b) { int t = a; a = b; b = t; }
+int p = §a§;
+int q = §b§;
+Tausche(p, q);
+Console.WriteLine(p + " " + q);
+f §b§ §a§
+e Getauscht werden nur die Kopien. p und q merken davon nichts.
+= 1 | 2
+= 8 | 5
+= 13 | 31
+@zeigtan | return schreibt das Ergebnis auf den Bildschirm | return | methode
+d Man schreibt return hin und erwartet, dass man das Ergebnis sieht.
+r `return` gibt den Wert nur an die Stelle zurück, die aufgerufen hat. Zu sehen ist er erst mit `Console.Write`.
+b return drückt dir das Ergebnis in die Hand. Vorlesen musst du es selbst.
+: a b t
+int Plus(int a, int b) { return a + b; }
+Plus(§a§, §b§);
+Console.Write("§t§");
+f {{a+b}}§t§
+e Das Ergebnis wird ausgerechnet und dann weggeworfen. Niemand gibt es aus.
+= 2 | 3 | Ende
+= 10 | 5 | fertig
+= 4 | 4 | Stopp
+: a t
+string Ruf() { return "§a§"; }
+Ruf();
+Ruf();
+Console.Write("§t§");
+f §a§§a§§t§
+e Zweimal aufgerufen, zweimal wird der Text nicht benutzt.
+= Hi | !
+= Buh | Ende
+= Muh | Kuh
+: a
+int Quadrat(int x) { return x * x; }
+Console.Write("A");
+Quadrat(§a§);
+Console.Write("B");
+f A{{a*a}}B
+e Quadrat(§a§) liefert {{a*a}}, aber es steht kein Console.Write davor.
+= 4
+= 3
+= 9
+@nachreturn | Nach return geht die Methode weiter | return | methode
+d Darunter steht ja noch Code, der muss auch noch laufen.
+r `return` beendet die Methode sofort. Was darunter steht, wird in diesem Aufruf nicht mehr erreicht.
+b return ist die Tür nach draußen.
+: x a b
+int F(int x)
+{
+    if (x > 5) return §a§;
+    return §b§;
+}
+Console.WriteLine(F(§x§));
+f §b§
+e §x§ > 5 stimmt, also ist nach dem ersten return Schluss.
+= 9 | 1 | 2
+= 7 | 50 | 10
+= 6 | 33 | 44
+: p a b c
+string Note(int p)
+{
+    if (p >= 50) return "§a§";
+    if (p >= 20) return "§b§";
+    return "§c§";
+}
+Console.WriteLine(Note(§p§));
+f §c§
+e Der erste Treffer gibt „§a§“ zurück und beendet die Methode.
+= 80 | gut | okay | schlecht
+= 65 | Gold | Silber | Holz
+= 50 | hell | matt | dunkel
+: a b
+void Zeig(int n)
+{
+    Console.Write("§a§");
+    if (n < 0) return;
+    Console.Write("§b§");
+}
+Zeig(-1);
+Zeig(1);
+f §a§§b§§a§§b§
+e Beim ersten Aufruf ist nach §a§ Schluss, beim zweiten kommt beides.
+= A | B
+= x | o
+= Ping | Pong
+@gleichername | Gleicher Name heißt gleiche Variable | scope | scope variable | CS0103 CS0136 CS0128
+d Beide heißen x, also ist es doch dasselbe x.
+r Eine Variable lebt nur in den Klammern, in denen sie angelegt wurde. Zwei mit gleichem Namen an verschiedenen Orten sind zwei verschiedene.
+b Zwei Kinder in zwei Klassen können beide Tim heißen.
+: a b
+int x = §a§;
+void F() { int x = §b§; x++; }
+F();
+Console.WriteLine(x);
+f {{b+1}}
+e In F entsteht ein eigenes x. Es verschwindet wieder, wenn F fertig ist.
+= 1 | 5
+= 20 | 7
+= 3 | 90
+: a b c
+void A() { int n = §a§; Console.Write(n + " "); }
+void B() { int n = §b§; Console.Write(n + " "); }
+int n = §c§;
+A();
+B();
+Console.Write(n);
+f §a§ §b§ §b§
+e Es gibt drei verschiedene n. Das äußere hat niemand geändert.
+= 10 | 3 | 7
+= 1 | 2 | 9
+= 40 | 50 | 6
+: a
+for (int i = 0; i < 3; i++)
+{
+    int s = 0;
+    s += §a§;
+    Console.Write(s + " ");
+}
+f {{a}} {{2*a}} {{3*a}}
+e s wird in jeder Runde neu angelegt und fängt wieder bei 0 an.
+= 2
+= 5
+= 7
+@rueckweg | Rekursion läuft nur in eine Richtung | rekursion | methode
+d Man sieht den Aufruf mit n - 1 und zählt im Kopf herunter: 3, 2, 1.
+r Nach dem Selbstaufruf geht es in der Methode weiter. Der innerste Aufruf ist zuerst fertig, dann der davor.
+b Wie Bücher stapeln: Das letzte oben kommt als erstes wieder herunter.
+: n
+void R(int n)
+{
+    if (n == 0) return;
+    R(n - 1);
+    Console.Write(n);
+}
+R(§n§);
+f {{''.join(str(i) for i in range(n,0,-1))}}
+e Erst ruft sich R bis 0 durch. Geschrieben wird auf dem Rückweg, also die 1 zuerst.
+= 3
+= 4
+= 5
+: n
+void R(int n)
+{
+    if (n == 0) return;
+    Console.Write(n);
+    R(n - 1);
+    Console.Write(n);
+}
+R(§n§);
+f {{''.join(str(i) for i in range(n,0,-1))}}
+e Auf dem Hinweg herunter, auf dem Rückweg wieder herauf.
+= 2
+= 3
+= 4
+: n
+string W(int n) => n == 0 ? "" : W(n - 1) + n;
+Console.WriteLine(W(§n§));
+f {{''.join(str(i) for i in range(n,0,-1))}}
+e Vorne steht, was W(n - 1) liefert. Das n wird erst danach angehängt.
+= 3
+= 4
+= 6
+@unveraendert | ToUpper und Replace ändern den Text selbst | stringm | text variable
+d Man ruft es am Text auf, also ändert sich der Text.
+r Ein string ändert sich nie. Die Methode gibt einen neuen Text zurück, und den muss man speichern: `s = s.ToUpper();`
+b Du bekommst eine neue Karte. Die alte bleibt, wie sie ist.
+: a
+string s = "§a§";
+s.ToUpper();
+Console.WriteLine(s);
+f {{a.upper()}}
+e Der neue Text wird nirgends gespeichert. s ist weiter „§a§“.
+= drache
+= pixel
+= rakete
+: a b c
+string s = "§a§";
+s.Replace("§b§", "§c§");
+Console.WriteLine(s);
+f {{a.replace(b,c)}}
+e Replace liefert einen neuen Text, aber s = fehlt davor.
+= Haus | H | M
+= Tisch | T | F
+= Hund | H | M
+: a
+string s = "§a§";
+string t = s.ToUpper();
+Console.WriteLine(s);
+f {{a.upper()}}
+e Groß geschrieben ist nur t. s wurde nicht angefasst.
+= level
+= boss
+= schatz
+@bisplatz | [1..3] nimmt Platz 3 noch mit | stringm | text index
+d Von 1 bis 3, das sind doch 1, 2 und 3.
+r Das Ende ist nie dabei. `[1..3]` nimmt Platz 1 und 2.
+b Ende minus Anfang ist die Länge: 3 - 1 = 2 Zeichen.
+: a
+string w = "§a§";
+Console.WriteLine(w[1..3]);
+f {{a[1:4]}}
+e Platz 1 und Platz 2, dann ist Schluss.
+= Drache
+= Computer
+= Rakete
+: a n
+string w = "§a§";
+Console.WriteLine(w[..§n§]);
+f {{a[:n+1]}}
+e Die ersten §n§ Zeichen, also Platz 0 bis {{n-1}}.
+= Burgtor | 4
+= Schleife | 3
+= Zauberer | 5
+: a n
+string w = "§a§";
+Console.WriteLine(w[..§n§] + w[§n§..]);
+f {{a[:n+1]+a[n:]}}
+e Das erste Stück hört vor Platz §n§ auf, das zweite fängt dort an. Kein Buchstabe kommt doppelt vor.
+= Held | 2
+= Pixel | 3
+= Goblin | 4
+@geteilt | Alle Objekte einer Klasse teilen sich die Werte | klasse | klasse
+d Hp steht nur einmal in der Klasse.
+r Die Klasse ist der Bauplan. Jedes `new` baut ein eigenes Objekt mit eigenen Werten.
+b Zwei Häuser nach demselben Plan. Streichst du eins rot, bleibt das andere weiß.
+: a b
+var a = new Held();
+var b = new Held();
+a.Hp = §a§;
+b.Hp = §b§;
+Console.WriteLine(a.Hp);
+class Held { public int Hp; }
+f §b§
+e a und b sind zwei Helden. b.Hp ändert nichts an a.
+= 50 | 80
+= 10 | 99
+= 33 | 7
+: a b
+var x = new Kiste();
+var y = new Kiste();
+x.Gold += §a§;
+x.Gold += §a§;
+y.Gold += §b§;
+Console.WriteLine(y.Gold);
+class Kiste { public int Gold; }
+f {{2*a+b}}
+e In y kam nur einmal etwas hinein: §b§.
+= 5 | 3
+= 10 | 1
+= 7 | 20
+: a
+var a = new Gegner();
+var b = new Gegner();
+a.Treffer();
+Console.WriteLine(b.Hp);
+class Gegner
+{
+    public int Hp = 100;
+    public void Treffer() { Hp -= §a§; }
+}
+f {{100-a}}
+e Getroffen wurde nur a. b hat noch volle 100.
+= 10
+= 35
+= 60
+@gemeinsam | Mit static hat jedes Objekt seinen eigenen Wert | static | klasse | CS0120 CS0176
+d Felder gehören zum Objekt, also auch dieses.
+r `static` gibt es genau einmal, für die ganze Klasse. Alle Objekte sehen denselben Wert.
+b Die Uhr an der Wand im Klassenzimmer: eine für alle.
+: k
+§k§
+Console.WriteLine(Gegner.Anzahl);
+class Gegner
+{
+    public static int Anzahl;
+    public Gegner() { Anzahl++; }
+}
+f 1
+e Es gibt nur eine Anzahl, und jedes new zählt sie weiter.
+= new Gegner(); new Gegner(); new Gegner();
+= new Gegner(); new Gegner();
+= new Gegner(); new Gegner(); new Gegner(); new Gegner();
+: a b
+var x = new Topf();
+var y = new Topf();
+x.Rein(§a§);
+y.Rein(§b§);
+Console.WriteLine(y.Zeig());
+class Topf
+{
+    static int gold;
+    public void Rein(int n) { gold += n; }
+    public int Zeig() { return gold; }
+}
+f §b§
+e x und y werfen in denselben Topf.
+= 5 | 3
+= 20 | 1
+= 7 | 7
+: s
+new Ticket();
+new Ticket();
+var t = new Ticket();
+Console.WriteLine(t.Nr);
+class Ticket
+{
+    static int naechste = §s§;
+    public int Nr;
+    public Ticket() { Nr = naechste; naechste++; }
+}
+f §s§
+e naechste zählt über alle Tickets hinweg weiter. Beim dritten sind es {{s+2}}.
+= 1
+= 100
+= 50
+@elternstart | Der Konstruktor der Eltern läuft beim Kind nicht mit | erben | erben klasse
+d Man baut ja einen Boss, keinen Gegner.
+r Jedes Kind enthält alles von den Eltern. Darum läuft zuerst deren Konstruktor und dann der eigene.
+b Erst das Fundament, dann das Dach.
+: a b
+new Boss();
+class Gegner { public Gegner() { Console.Write("§a§"); } }
+class Boss : Gegner { public Boss() { Console.Write("§b§"); } }
+f §b§
+e Vor dem Konstruktor von Boss läuft der von Gegner.
+= G | B
+= klein | groß
+= 1 | 2
+: a b
+Console.WriteLine(new Hund().Hp);
+class Tier { public int Hp; public Tier() { Hp = §a§; } }
+class Hund : Tier { public Hund() { Hp += §b§; } }
+f §b§
+e Tier setzt Hp auf §a§, danach gibt Hund §b§ dazu.
+= 10 | 5
+= 50 | 25
+= 8 | 1
+: a b c
+new C();
+class A { public A() { Console.Write("§a§"); } }
+class B : A { public B() { Console.Write("§b§"); } }
+class C : B { public C() { Console.Write("§c§"); } }
+f §c§
+e Ganz oben geht es los: A, dann B, dann C.
+= x | y | z
+= Ei | Küken | Huhn
+= 3 | 2 | 1
+@variablentyp | Es zählt der Typ der Variable, nicht das echte Objekt | poly | erben | override
+d Links steht Tier, also verhält es sich wie ein Tier.
+r Bei `virtual` und `override` entscheidet, was wirklich mit `new` gebaut wurde.
+b Auf der Kiste steht „Tier“. Machst du sie auf, bellt trotzdem ein Hund.
+: a b
+Tier t = new Hund();
+Console.WriteLine(t.Laut());
+class Tier { public virtual string Laut() => "§a§"; }
+class Hund : Tier { public override string Laut() => "§b§"; }
+f §a§
+e Gebaut wurde ein Hund, also läuft die Version von Hund.
+= ... | Wuff
+= Hm | Wau
+= ? | Kläff
+: a b
+Waffe[] w = { new Waffe(), new Bogen() };
+foreach (Waffe x in w)
+    Console.Write(x.Schaden() + " ");
+class Waffe { public virtual int Schaden() => §a§; }
+class Bogen : Waffe { public override int Schaden() => §b§; }
+f §a§ §a§
+e Beide stehen als Waffe im Array. Der zweite ist aber wirklich ein Bogen.
+= 5 | 8
+= 1 | 20
+= 12 | 9
+: a b
+void Zeig(Form f) { Console.Write(f.Name()); }
+Zeig(new Form());
+Zeig(new Kreis());
+class Form { public virtual string Name() => "§a§"; }
+class Kreis : Form { public override string Name() => "§b§"; }
+f §a§§a§
+e Der Parameter heißt Form, hineingegeben wurde beim zweiten Mal aber ein Kreis.
+= F | K
+= eckig | rund
+= 0 | 1
+@kopie | Eine Zuweisung kopiert das ganze Objekt | wertref | verweis
+d Bei Zahlen ist es genau so: b = a, und jeder hat seinen Wert.
+r Bei Klassen, Listen und Arrays steht in der Variable nur, wo das Objekt liegt. `b = a` kopiert diese Adresse. Beide zeigen auf dasselbe Objekt.
+b Zwei Fernbedienungen für einen Fernseher.
+: a b c
+var a = new List<int> { §a§, §b§ };
+var b = a;
+b.Add(§c§);
+Console.WriteLine(a.Count);
+f 2
+e Es gibt nur eine Liste mit zwei Namen. Über b kommt auch bei a etwas dazu.
+= 1 | 2 | 3
+= 5 | 6 | 7
+= 10 | 20 | 30
+: a b
+var a = new Held { Hp = §a§ };
+Held b = a;
+b.Hp = §b§;
+Console.WriteLine(a.Hp);
+class Held { public int Hp; }
+f §a§
+e Es gibt nur einen Held. a und b zeigen beide auf ihn.
+= 100 | 10
+= 50 | 75
+= 30 | 1
+: a b n
+int[] a = { §a§, §b§ };
+int[] b = a;
+b[0] = §n§;
+Console.WriteLine(a[0]);
+f §a§
+e Auch Arrays werden nicht kopiert. a[0] und b[0] sind derselbe Platz.
+= 1 | 2 | 99
+= 8 | 9 | 0
+= 4 | 5 | 44
+@objektparam | Auch bei Objekten bekommt die Methode eine Kopie | wertref | verweis methode
+d Bei int n war es so: Die Methode ändert nur ihre Kopie.
+r Kopiert wird auch hier, aber nur die Adresse. Die Methode arbeitet am echten Objekt, und du siehst die Änderung draußen.
+b Du gibst jemandem deinen Hausschlüssel. Streicht er die Wand, ist deine Wand gestrichen.
+: a b
+void Heile(Held h) { h.Hp += §b§; }
+var k = new Held { Hp = §a§ };
+Heile(k);
+Console.WriteLine(k.Hp);
+class Held { public int Hp; }
+f §a§
+e h zeigt auf denselben Held wie k.
+= 50 | 20
+= 10 | 5
+= 70 | 30
+: a b
+void Rein(List<string> l) { l.Add("§b§"); }
+var tasche = new List<string> { "§a§" };
+Rein(tasche);
+Rein(tasche);
+Console.WriteLine(tasche.Count);
+f 1
+e Die Methode legt wirklich etwas in deine Tasche, zweimal.
+= Seil | Trank
+= Karte | Kerze
+= Brot | Apfel
+: a b
+void Leere(int[] a) { a[0] = 0; }
+int[] z = { §a§, §b§ };
+Leere(z);
+Console.WriteLine(z[0] + z[1]);
+f {{a+b}}
+e Der erste Platz ist jetzt wirklich 0, übrig bleibt §b§.
+= 5 | 7
+= 20 | 3
+= 11 | 9
+@inhaltgleich | == vergleicht bei Klassen den Inhalt | wertref | verweis klasse
+d Beide haben dieselben Werte, also sind sie gleich.
+r Bei Klassen und Arrays fragt `==`: Ist es dasselbe Objekt? Zwei mit gleichem Inhalt sind trotzdem zwei. Nur string und record vergleichen den Inhalt.
+b Zwillinge sehen gleich aus und sind trotzdem zwei Menschen.
+: a
+var a = new Punkt { X = §a§ };
+var b = new Punkt { X = §a§ };
+Console.WriteLine(a == b);
+class Punkt { public int X; }
+f True
+e Zweimal new, also zwei verschiedene Objekte.
+= 1
+= 5
+= 9
+: a
+var a = new Karte { Wert = §a§ };
+var b = new Karte { Wert = §a§ };
+var c = a;
+Console.WriteLine((a == b) + " " + (a == c));
+class Karte { public int Wert; }
+f True True
+e a und c sind dasselbe Objekt. b wurde extra gebaut.
+= 7
+= 3
+= 10
+: a b p q
+int[] a = { §a§, §b§ };
+int[] b = { §a§, §b§ };
+Console.WriteLine(a == b ? "§p§" : "§q§");
+f §p§
+e Zwei Arrays, auch wenn dasselbe darin steht.
+= 1 | 2 | gleich | anders
+= 4 | 4 | ja | nein
+= 9 | 8 | eins | zwei
+@leernull | null ist dasselbe wie 0 oder ein leerer Text | null | verweis | NullReferenceException
+d Nichts ist nichts.
+r `""` ist ein Text mit Länge 0. `null` heißt: Da ist gar kein Text. Wer mit null etwas machen will, bekommt einen Absturz.
+b Ein leeres Glas ist nicht dasselbe wie kein Glas.
+: v
+string §v§ = null;
+Console.WriteLine(§v§ == "");
+f True
+e null ist kein Text, auch kein leerer.
+= s
+= name
+= wort
+: a
+string s = null;
+Console.WriteLine(s?.Length ?? §a§);
+f 0
+e s ist null, darum gibt ?. null weiter, und ?? nimmt §a§.
+= -1
+= 99
+= 7
+: a b
+string x = null;
+string y = "";
+Console.WriteLine((x ?? "§a§") + (y ?? "§b§"));
+f §a§§b§
+e ?? springt nur bei null ein. y ist leer, aber nicht null.
+= A | B
+= Gast | Chef
+= rot | blau
+@structwie | Ein struct verhält sich wie eine Klasse | struct | verweis
+d Beide sehen gleich aus: Felder, Methoden, new.
+r Ein struct ist ein Wert, so wie int. Beim Zuweisen und Übergeben wird alles kopiert.
+b class ist ein Link zur Datei, struct ist die Datei als Kopie.
+: a b
+var a = new Vek { X = §a§ };
+var b = a;
+b.X = §b§;
+Console.WriteLine(a.X);
+struct Vek { public int X; }
+f §b§
+e b ist eine eigene Kopie. a bleibt §a§.
+= 1 | 9
+= 20 | 5
+= 7 | 70
+: a b
+Vek[] z = { new Vek { X = §a§ } };
+var p = z[0];
+p.X = §b§;
+Console.WriteLine(z[0].X);
+struct Vek { public int X; }
+f §b§
+e p ist eine Kopie aus dem Array. Der Platz im Array bleibt gleich.
+= 3 | 8
+= 15 | 1
+= 40 | 44
+: a b
+void Schieb(Vek v) { v.X += §b§; }
+var o = new Vek { X = §a§ };
+Schieb(o);
+Console.WriteLine(o.X);
+struct Vek { public int X; }
+f {{a+b}}
+e Die Methode bekommt eine Kopie. Das Original bewegt sich nicht.
+= 0 | 5
+= 10 | 3
+= 6 | 60
+@imtry | Nach catch geht es im try weiter | trycatch | ausnahme
+d Der Fehler ist behandelt, also kann es dort weitergehen.
+r Beim Fehler springt das Programm sofort aus dem try heraus. Der Rest darin wird nie nachgeholt. Weiter geht es hinter dem catch.
+b Wie beim Stolpern auf der Treppe: Du landest unten und stehst nicht wieder auf derselben Stufe.
+: a b c d t
+try
+{
+    Console.Write("§a§");
+    int.Parse("§t§");
+    Console.Write("§b§");
+}
+catch { Console.Write("§c§"); }
+Console.Write("§d§");
+f §a§§c§§b§§d§
+e „§t§“ ist keine Zahl. Ab da wird der Rest im try übersprungen.
+= A | B | C | D | x
+= 1 | 2 | 3 | 4 | zwei
+= la | li | lo | lu | 5a
+: a b c
+int x = 0;
+try
+{
+    x = §a§;
+    int[] z = new int[2];
+    z[5] = 1;
+    x = §b§;
+}
+catch { x += §c§; }
+Console.WriteLine(x);
+f §b§
+e x = §b§ wird nie erreicht. Es bleibt bei §a§ + §c§.
+= 1 | 2 | 10
+= 5 | 9 | 100
+= 3 | 7 | 20
+: a b
+int gut = 0;
+foreach (string s in new[] { "§a§", "x", "§b§" })
+{
+    try { int.Parse(s); gut++; }
+    catch { Console.Write("- "); }
+}
+Console.WriteLine(gut);
+f - 3
+e Bei „x“ wird gut++ übersprungen. Die Schleife selbst läuft weiter.
+= 1 | 2
+= 8 | 9
+= 30 | 40
+@finallynur | finally läuft nur, wenn etwas schiefging | trycatch | ausnahme
+d Es steht bei catch, also gehört es zum Fehlerfall.
+r `finally` läuft immer: mit Fehler, ohne Fehler und sogar nach einem return.
+b Aufräumen musst du nach jeder Party, egal wie sie war.
+: a b c
+try { Console.Write("§a§"); }
+catch { Console.Write("§b§"); }
+finally { Console.Write("§c§"); }
+f §a§
+e Kein Fehler, also kein catch. finally kommt trotzdem.
+= A | B | C
+= gut | schlecht | Ende
+= 1 | 2 | 3
+: a t
+int F()
+{
+    try { return §a§; }
+    finally { Console.Write("§t§ "); }
+}
+Console.Write(F());
+f §a§
+e Bevor F wirklich zurückkehrt, läuft noch finally.
+= 1 | zu
+= 42 | fertig
+= 7 | weg
+: n z
+for (int i = 0; i < §n§; i++)
+{
+    try { Console.Write(i); }
+    finally { Console.Write("§z§"); }
+}
+f {{''.join(str(i) for i in range(n))}}
+e Nach jedem try kommt finally, also in jeder Runde.
+= 3 | -
+= 2 | !
+= 4 | .
+@faul | LINQ rechnet sofort und merkt sich das Ergebnis | linq1 | linq
+d Die Zeile mit Where ist gelaufen, also ist das Ergebnis fertig.
+r `Where` und `Select` sind nur eine Anleitung. Gerechnet wird erst beim Abholen, zum Beispiel mit Count, foreach oder ToList.
+b Ein Rezept, kein fertiges Essen. Gekocht wird, wenn jemand Hunger hat.
+: a b c n
+var l = new List<int> { §a§, §b§, §c§ };
+var gross = l.Where(x => x > 3);
+l.Add(§n§);
+Console.WriteLine(gross.Count());
+f {{sum(x>3 for x in (a,b,c))}}
+e Gezählt wird erst in der letzten Zeile. Da ist die §n§ schon in der Liste.
+= 1 | 5 | 8 | 9
+= 2 | 3 | 4 | 10
+= 7 | 8 | 9 | 5
+: a b c g h
+int[] a = { §a§, §b§, §c§ };
+int grenze = §g§;
+var q = a.Where(x => x > grenze);
+grenze = §h§;
+Console.WriteLine(string.Join(" ", q));
+f {{' '.join(str(x) for x in (a,b,c) if x>g)}}
+e Beim Abholen ist die Grenze schon §h§.
+= 2 | 5 | 9 | 5 | 1
+= 4 | 7 | 8 | 7 | 5
+= 10 | 20 | 30 | 25 | 15
+: a b n
+var l = new List<int> { §a§, §b§ };
+var doppelt = l.Select(x => x * 2);
+l[0] = §n§;
+Console.WriteLine(doppelt.First());
+f {{2*a}}
+e Erst First rechnet, und da steht vorne schon §n§.
+= 1 | 2 | 10
+= 4 | 5 | 50
+= 7 | 8 | 3
+@listeselbst | Where und Select ändern die Liste selbst | linq1 | linq index
+d l.Where(...) klingt wie: Wirf aus l alles andere heraus.
+r LINQ lässt die Quelle in Ruhe und liefert etwas Neues. Benutzt du es nicht, passiert nichts.
+b Ein Filter für ein Foto: Das Original bleibt, wie es ist.
+: a b c
+var l = new List<int> { §a§, §b§, §c§ };
+l.Where(x => x > 3);
+Console.WriteLine(l.Count);
+f {{sum(x>3 for x in (a,b,c))}}
+e Das Ergebnis von Where wird nicht benutzt. In l sind weiter drei Zahlen.
+= 1 | 5 | 8
+= 2 | 3 | 9
+= 10 | 1 | 2
+: a b
+var l = new List<int> { §a§, §b§ };
+var neu = l.Select(x => x * 10).ToList();
+Console.WriteLine(l[0]);
+f {{10*a}}
+e Die großen Zahlen stehen in neu. l bleibt gleich.
+= 4 | 5
+= 7 | 1
+= 3 | 9
+: a b
+string[] w = { "§a§", "§b§" };
+var gross = w.Select(x => x.ToUpper());
+Console.WriteLine(string.Join(" ", w));
+f {{a.upper()}} {{b.upper()}}
+e Ausgegeben wird w, und das hat niemand geändert.
+= ei | tee
+= rot | blau
+= erz | gold
+@eingefroren | Ein Lambda merkt sich den Wert vom Anlegen | lambda | linq variable
+d Als das Lambda entstand, war x noch 1.
+r Ein Lambda merkt sich die Variable, nicht ihren Wert. Beim Aufruf schaut es nach, was gerade darin steht.
+b Es hat sich gemerkt, in welcher Schublade es nachsehen muss.
+: a b
+int x = §a§;
+Func<int> f = () => x;
+x = §b§;
+Console.WriteLine(f());
+f §a§
+e Beim Aufruf steht in x schon §b§.
+= 1 | 5
+= 30 | 12
+= 8 | 80
+: a b n
+int bonus = §a§;
+Func<int, int> mit = x => x + bonus;
+bonus = §b§;
+Console.WriteLine(mit(§n§));
+f {{n+a}}
+e Gerechnet wird mit dem bonus von jetzt: §b§.
+= 1 | 100 | 5
+= 10 | 20 | 1
+= 3 | 0 | 9
+: a
+int n = §a§;
+Action zeig = () => Console.Write(n + " ");
+n++;
+zeig();
+n++;
+zeig();
+f §a§ §a§
+e Bei jedem Aufruf wird der aktuelle Stand gelesen.
+= 1
+= 10
+= 5
+@erstbeimawait | Eine async-Methode startet erst beim await | async | async
+d Ohne await steht da ja nur eine Aufgabe, die noch wartet.
+r Eine async-Methode läuft beim Aufruf sofort los, bis zu ihrem ersten echten Warten. `await` wartet nur auf das Ende.
+b Die Waschmaschine läuft, sobald du sie anstellst. await heißt: davor stehen, bis sie fertig ist.
+: a b c
+async Task Lade()
+{
+    Console.Write("§a§");
+    await Task.Delay(20);
+    Console.Write("§c§");
+}
+Task t = Lade();
+Console.Write("§b§");
+await t;
+f §b§§a§§c§
+e Lade beginnt sofort. Während es wartet, geht es unten weiter.
+= L | X | F
+= 1 | 2 | 3
+= an | da | aus
+: a b n
+async Task<int> Hol()
+{
+    Console.Write("§a§");
+    await Task.Delay(20);
+    return §n§;
+}
+var t = Hol();
+Console.Write("§b§");
+Console.Write(await t);
+f §b§§a§§n§
+e §a§ kommt schon beim Aufruf, nicht erst beim await.
+= A | B | 3
+= x | y | 8
+= hin | her | 0
+: a b
+async Task S(string n)
+{
+    Console.Write(n);
+    await Task.Delay(20);
+}
+var x = S("§a§");
+var y = S("§b§");
+Console.Write("-");
+await x;
+await y;
+f -§a§§b§
+e Beide sind längst gestartet, wenn der Strich kommt.
+= 1 | 2
+= a | b
+= Ho | Ha
+@doppelt | Doppelt so viele Daten heißt immer doppelt so viele Schritte | bigo | denken schleife
+d Bei einer einfachen Schleife stimmt das.
+r Es kommt auf den Aufbau an. Zwei Schleifen ineinander: viermal so viel. Immer halbieren: nur ein Schritt mehr.
+b Zähl nicht die Daten, sondern wie oft die innerste Zeile läuft.
+: a
+int Schritte(int n)
+{
+    int s = 0;
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) s++;
+    return s;
+}
+Console.WriteLine(Schritte(§a§));
+Console.WriteLine(Schritte({{2*a}}));
+f {{a*a}}\n{{2*a*a}}
+e Beide Schleifen werden doppelt so lang: 2 * 2 = viermal so viel.
+= 10
+= 3
+= 5
+: a
+int Schritte(int n)
+{
+    int s = 0;
+    while (n > 1) { n /= 2; s++; }
+    return s;
+}
+Console.WriteLine(Schritte(§a§));
+Console.WriteLine(Schritte({{2*a}}));
+f {{a.bit_length()-1}}\n{{2*(a.bit_length()-1)}}
+e Doppelt so viele Daten brauchen nur eine Halbierung mehr.
+= 16
+= 8
+= 64
+: a
+int Paare(int n)
+{
+    int s = 0;
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++) s++;
+    return s;
+}
+Console.WriteLine(Paare(§a§));
+Console.WriteLine(Paare({{2*a}}));
+f {{a*(a-1)//2}}\n{{a*(a-1)}}
+e Jeder mit jedem: Bei doppelt so vielen Leuten gibt es viel mehr als doppelt so viele Paare.
+= 4
+= 3
+= 5
+@kommagenau | Kommazahlen sind immer ganz genau | zahlen | rechnen typen
+d 0,1 + 0,2 ist 0,3, das weiß jeder.
+r Ein double speichert im Zweiersystem. Viele Kommazahlen gehen dort nicht auf und werden ganz leicht gerundet. Vergleich darum mit einem kleinen Spielraum, und nimm für Geld decimal.
+b Ein Drittel als 0,333 ist auch nie ganz genau.
+: a b c
+double summe = §a§ + §b§;
+Console.WriteLine(summe == §c§);
+f True
+e In summe steckt ein winziger Rundungsrest. Für == ist das schon ungleich.
+= 0.1 | 0.2 | 0.3
+= 1.1 | 2.2 | 3.3
+= 0.7 | 0.1 | 0.8
+: n p q
+double s = 0;
+for (int i = 0; i < §n§; i++) s += 0.1;
+Console.WriteLine(s == §n§ / 10.0 ? "§p§" : "§q§");
+f §p§
+e Bei jedem Plus kommt ein kleiner Rundungsfehler dazu.
+= 10 | ja | nein
+= 3 | gleich | ungleich
+= 8 | passt | daneben
+: a b
+double preis = §a§;
+Console.WriteLine(preis * 3 == §b§);
+f True
+e Schon preis ist nicht genau §a§, und mal 3 wird der Rest größer.
+= 0.1 | 0.3
+= 1.1 | 3.3
+= 0.7 | 2.1
+@ueberlauf | Eine Zahl kann in int immer weiter wachsen | zahlen | rechnen typen | OverflowException
+d Im Kopf gibt es keine größte Zahl.
+r int geht bis etwa 2,1 Milliarden, byte bis 255. Darüber springt der Wert an das andere Ende, ohne Meldung.
+b Wie ein Kilometerzähler: Nach 999 kommt 000.
+: p q
+int x = int.MaxValue;
+x++;
+Console.WriteLine(x > 0 ? "§p§" : "§q§");
+f §p§
+e Nach der größten Zahl kommt die kleinste, und die ist negativ.
+= positiv | negativ
+= mehr | Minus
+= oben | unten
+: a
+int a = §a§;
+int b = a + a;
+Console.WriteLine(b > a);
+f True
+e Das Doppelte passt nicht mehr in int. Heraus kommt eine negative Zahl.
+= 2000000000
+= 1500000000
+= 1200000000
+: a b
+byte b = §a§;
+b += §b§;
+Console.WriteLine(b);
+f {{a+b}}
+e byte geht nur bis 255. Danach geht es wieder bei 0 los.
+= 250 | 10
+= 200 | 100
+= 255 | 1
+@stapel | Der Stack gibt das Älteste zuerst heraus | stackqueue | denken index
+d Wer zuerst kommt, ist zuerst dran.
+r Das gilt für die Queue. Beim Stack kommt immer das heraus, was zuletzt hineingelegt wurde.
+b Ein Tellerstapel: Du nimmst den obersten.
+: a b c
+var s = new Stack<string>();
+s.Push("§a§");
+s.Push("§b§");
+s.Push("§c§");
+Console.WriteLine(s.Pop());
+f §a§
+e Oben liegt §c§, das kam zuletzt.
+= A | B | C
+= rot | gelb | blau
+= Eis | Tee | Saft
+: a b c
+var s = new Stack<int>();
+s.Push(§a§);
+s.Push(§b§);
+s.Pop();
+s.Push(§c§);
+Console.WriteLine(s.Pop() + " " + s.Pop());
+f §b§ §c§
+e Pop nimmt §b§ weg. Darauf kommt §c§, also ist die Reihenfolge §c§, dann §a§.
+= 1 | 2 | 3
+= 5 | 9 | 7
+= 10 | 20 | 30
+: a b c
+var s = new Stack<string>();
+foreach (string x in new[] { "§a§", "§b§", "§c§" })
+    s.Push(x);
+while (s.Count > 0)
+    Console.Write(s.Pop());
+f §a§§b§§c§
+e Alles kommt umgekehrt heraus, das Letzte zuerst.
+= a | b | c
+= 1 | 2 | 3
+= Do | Re | Mi

@@ -1,12 +1,13 @@
 // Dev-Schule: Seite „Mein Wissen“. Zeigt Gemessenes und Einschätzungen getrennt. Rechnung: wissen.js, Aufruf: schule.js
-//   umfeld: { st, kurs, A (Profil), P (Protokoll), pr (Prüfaufgaben), heute, name(id), lektion(l), blatt(l), pruefung(), schalter(an), ueben(thema, lektionen), zu() }
+//   umfeld: { st, kurs, A (Profil), P (Protokoll), pr (Prüfaufgaben), heute, name(id), lektion(l), blatt(l), pruefung(), schalter(an), ueben(thema, lektionen), DK (Denkfehler), denk(d, was), zu() }
 import { h, icon, sheet, plural } from '../ui.js';
 import * as W from './wissen.js';
 import * as S from './stand.js';
 import * as G from './gedaechtnis.js';
 import * as P2 from './planer.js';
 import { ARTEN } from './fehler.js';
-import { TITEL } from './aufgaben.js';
+import * as DN from './dna.js';
+import { TITEL, zeilen, inline } from './aufgaben.js';
 
 const datum = (t) => (t ? `${Number(t.slice(8))}.${Number(t.slice(5, 7))}.${t.slice(0, 4)}` : ''), proz = (r, n) => Math.round((r / n) * 100);
 const dauer = (s) => (s < 60 ? `${s} Sek.` : `${Math.round(s / 60)} Min.`);
@@ -37,6 +38,20 @@ export function oeffne(u) {
   function netz(leks) {
     const vor = [...new Set(leks.flatMap((id) => S.alleLektionen(kurs).find((l) => l.id === id)?.v || []))].filter((id) => !leks.includes(id)), nach = [...new Set(leks.flatMap((id) => P2.gebrauchtFuer(kurs, id)))].filter((id) => !leks.includes(id));
     const z = (t, ids) => (ids.length ? h('p.wsnetz', null, h('b', { text: t }), ...ids.slice(0, 8).map((id) => h('span' + (st.lek[id] ? (P2.wackelt(st, id, heute) ? '.wackelt' : '.da') : ''), { text: name(id) })), ids.length > 8 ? h('small', { text: `und ${ids.length - 8} weitere` }) : null) : null); const x = [z('Baut auf', vor), z('Gebraucht für', nach)].filter(Boolean); return x.length ? [h('h4', { text: 'Zusammenhang' }), ...x] : [];
+  }
+  // Fehler-DNA: bestätigte Denkfehler mit Belegen, überwundene und Flüchtigkeit
+  function dna() {
+    const ja = DN.liste(st, u.DK, 'ja'), weg = DN.liste(st, u.DK, 'weg'), fragt = DN.liste(st, u.DK, 'frage').length; if (!n) return null;
+    return h('section', null, h('h2', { text: 'Fehler-DNA' }), h('p', { text: ja.length ? 'Diese Denkfehler stecken hinter deinen Fehlern. Jeder hat drei Schritte, dann ist er weg.' : `${weg.length ? 'Gerade ist keiner offen.' : 'Noch kein Denkfehler gefunden.'} Häufen sich Fehler, die zusammenpassen, fragt die App kurz nach.` }),
+      ...ja.map(({ d, e }) => h('button.wsthema.wsdenk', { on: { click: () => denkAkte(d, e) } }, h('span', null, h('b', { text: `„${d.t}“` }), h('small', { text: `Schritt ${e.p + 1} von 3: ${DN.SCHRITTE[e.p]}${DN.ab(e) > heute ? `, ab ${datum(DN.ab(e))}` : ''}` })), h('span.dvpunkte', { 'aria-hidden': 'true' }, ...DN.SCHRITTE.map((_, i) => h('i' + (i < e.p ? '.an' : '')))), icon('right'))),
+      fragt ? h('p.calm', { text: fragt === 1 ? 'Eine kurze Nachfrage wartet auf der Startseite.' : `${fragt} kurze Nachfragen warten auf der Startseite.` }) : null,
+      weg.length ? h('p.wsnetz', null, h('b', { text: 'Überwunden' }), ...weg.map(({ d }) => h('span.da', { text: d.t }))) : null,
+      st.fl ? h('p.calm', { text: `${plural(st.fl, 'Flüchtigkeitsfehler', 'Flüchtigkeitsfehler')} schnell selbst gefunden. Die zählen nicht als Schwäche.` }) : null);
+  }
+  async function denkAkte(d, e) {
+    const w = await sheet(`„${d.t}“`, (b, close) => b.append(h('h4', { text: 'Symptom' }), ...(e.bel || []).map(([t, c, ein, x]) => h('div.wsbeleg', null, zeilen(c), h('p', null, 'Du: ', h('code', { text: ein || '(nichts)' }), ' Richtig: ', h('code', { text: x }), h('small', { text: ` ${datum(t)}` })))),
+      h('h4', { text: 'Fehlerart' }), h('p', { text: d.w.map((x) => ARTEN[x][0]).join(', ') }), h('h4', { text: 'Denkfehler' }), h('p', { text: d.d }), h('p', null, h('b', { text: 'So ist es wirklich: ' }), ...inline(d.r)), h('button.btn.primary', { on: { click: () => close('los') } }, icon('target'), h('span', { text: `Schritt ${e.p + 1}: ${DN.SCHRITTE[e.p]}` })), DN.ab(e) > heute ? h('p.calm', { text: `Geplant ab ${datum(DN.ab(e))}. Mit Pause hält es besser, vorziehen geht aber.` }) : null), { wide: true });
+    if (w) zu(() => { u.zu(); u.denk(d, ['verstehen', 'anwenden', 'kontrolle'][e.p]); });
   }
   function gedaechtnis() {
     const b = G.bericht(st); if (!Object.keys(st.k).length) return null; const v = `${Math.abs(b.besser * 100).toFixed(1).replace('.', ',')} %`;
@@ -75,9 +90,10 @@ export function oeffne(u) {
   }
   const lu = W.luecken(A, alle), ver = W.verlauf(st, heute), max = Math.max(1, ...ver.map((x) => x.r + x.f));
   body.replaceChildren(...[
-    h('p', { text: n ? `${n} Antworten seit dem ${datum(seit)}. Prozente sind gemessen, Wörter wie „sicher“ oder „teilweise“ sind geschätzt.` : 'Noch keine Antworten. Mach deine erste Lektion, dann füllt sich diese Seite.' }),
+    h('p', { text: n ? `${n} ${n === 1 ? 'Antwort' : 'Antworten'} seit dem ${datum(seit)}. Prozente sind gemessen, Wörter wie „sicher“ oder „teilweise“ sind geschätzt.` : 'Noch keine Antworten. Mach deine erste Lektion, dann füllt sich diese Seite.' }),
     standort(),
     lu.length ? h('section', null, h('h2', { text: 'Deine größten Lücken' }), ...lu.map((x) => themaKnopf(x.t, x.leks, `${W.FAEH[x.wo]}: ${W.WORT[W.schaetze(W.zusammen(A, x.leks).s[x.wo])]}`))) : null,
+    dna(),
     h('section', null, h('h2', { text: 'Bereiche' }), ...kurs.karte.map((b) => { const da = b[1].filter((t) => t[1].some((x) => st.lek[x])), a = W.zusammen(A, b[1].flatMap((t) => t[1])); return h('button.wsbereich', { on: { click: () => bereich(b) } }, h('span.wsbkopf', null, h('b', { text: b[0] }), h('small', { text: `${da.length} von ${b[1].length} Themen gelernt` }), a.n ? marke(W.niveau(da.map((t) => W.zusammen(A, t[1])))) : null), a.n ? vier(a) : null); })),
     sicherheit(),
     gedaechtnis(),

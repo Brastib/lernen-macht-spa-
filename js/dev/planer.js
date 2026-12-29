@@ -1,5 +1,5 @@
 // Dev-Schule: Planer. Rechnet für jede mögliche Aufgabe einen Nutzen aus und sagt, warum sie kommt. Reine Rechnung (Test: tests/dev/test_planer.mjs).
-//   Nutzen = Vergessen + fehlender Nachweis + Stolperstein + Bedeutung für das, was als Nächstes kommt, minus Eintönigkeit.
+//   Nutzen = Vergessen + fehlender Nachweis + Stolperstein + Bedeutung für das, was als Nächstes kommt + Probe auf Denkfehler, minus Eintönigkeit.
 //   Voraussetzungen (l.v in kurs.json, aus tools/dev/voraus.py) werden nie übersprungen: Wackelt eine, kommt sie vor der neuen Lektion.
 import * as S from './stand.js';
 import * as G from './gedaechtnis.js';
@@ -7,7 +7,7 @@ import * as W from './wissen.js';
 import * as V from './varianten.js';
 
 const zw = (x, a, b) => Math.min(b, Math.max(a, x));
-export const GEWICHT = { vergessen: 3, falsch: 1.4, nachweis: 2, stein: 2, bedeutung: 1.5 };
+export const GEWICHT = { vergessen: 3, falsch: 1.4, nachweis: 2, stein: 2, bedeutung: 1.5, probe: 1.6 };
 const karte = (kurs) => (kurs._L ||= new Map(S.alleLektionen(kurs).map((l) => [l.id, l])));   // einmal je Sitzung
 // Lektionen, die direkt oder über andere auf id aufbauen
 export function gebrauchtFuer(kurs, id) { if (!kurs._F) { kurs._F = {}; for (const l of karte(kurs).values()) for (const v of l.v || []) (kurs._F[v] ||= []).push(l.id); } return kurs._F[id] || []; }
@@ -33,21 +33,23 @@ function lage(st, kurs, A, id, tag, bald) {
 // Nutzen einer Aufgabe: { n: Zahl, t: Teile, gruende: Sätze, der wichtigste zuerst }
 export function nutzen(st, q, L, steine, tag) {
   const alt = st.q[q.id], zuletzt = q.erzeugt ? st.va?.[q.id] : alt?.[2], name = (x) => `„${x}“`, t = { vergessen: Math.max(zw((1 - L.p) / 0.25, 0, 1), L.faellig ? 0.35 : 0), falsch: alt && !alt[3] ? 1 : 0 };
-  const f = L.fehlt.find((x) => passt[x](q)), si = steine.findIndex((x) => x.art === q.w[0]); t.nachweis = f ? (f === 'abruf' ? 0.5 : 1) : 0; t.stein = si >= 0 ? zw(steine[si].p / 6, 0.2, 1) : 0; t.bedeutung = L.b;
-  let n = 0; const wo = []; for (const k in GEWICHT) { const x = GEWICHT[k] * t[k]; n += x; if (x >= 0.6 && (k !== 'bedeutung' || L.bald)) wo.push([x, k]); }
+  const f = L.fehlt.find((x) => passt[x](q)), si = steine.findIndex((x) => x.art === q.w[0]); t.nachweis = f ? (f === 'abruf' ? 0.5 : 1) : 0; t.stein = si >= 0 ? zw(steine[si].p / 6, 0.2, 1) : 0; t.bedeutung = L.b; t.probe = q.denk && !zuletzt ? 1 : 0;   // zeigt, wie man es sich vorstellt
+ 
+  let n = 0; const wo = []; for (const k in GEWICHT) { const x = GEWICHT[k] * t[k]; n += x; if (x >= 0.6 && k !== 'probe' && (k !== 'bedeutung' || L.bald)) wo.push([x, k]); }
   if (zuletzt) { const d = G.tageZwischen(zuletzt, tag); n -= d < 1 ? 4 : t.falsch ? 0 : zw(1 - d / 21, 0, 1); }   // gerade erst gesehen
   if (q.a === 'wahl') n -= 1.2;   // Ankreuzen nur, wenn es nichts Besseres gibt
-  const SATZ = { vergessen: L.d ? `Weil du ${name(L.t)} zuletzt ${vorTagen(L.d)} geübt hast.` : `Weil ${name(L.t)} wieder dran ist.`, falsch: 'Weil diese Aufgabe beim letzten Mal schiefging.', nachweis: `${name(L.t)}: ${FEHLT[f]}`, stein: `Weil es bei ${name(steine[si]?.name)} zuletzt öfter hakte.`, bedeutung: L.bald ? `${name(L.t)} brauchst du bald für ${name(L.bald.t)}.` : '' };
+  const SATZ = { vergessen: L.d ? `Weil du ${name(L.t)} zuletzt ${vorTagen(L.d)} geübt hast.` : `Weil ${name(L.t)} wieder dran ist.`, falsch: 'Weil diese Aufgabe beim letzten Mal schiefging.', nachweis: `${name(L.t)}: ${FEHLT[f]}`, stein: steine[si]?.denk ? `Das hilft gegen den Denkfehler ${name(steine[si].name)}.` : `Weil es bei ${name(steine[si]?.name)} zuletzt öfter hakte.`, bedeutung: L.bald ? `${name(L.t)} brauchst du bald für ${name(L.bald.t)}.` : '' };
   const gruende = wo.sort((a, b) => b[0] - a[0]).map((x) => SATZ[x[1]]); if (!gruende.length) gruende.push(`Damit ${name(L.t)} frisch bleibt.`);
   return { n, t, gruende, grund: gruende[0] };
 }
 
 // Eine Runde aus den Themen ids: jedes kommt mindestens einmal dran, dann das Nützlichste, gemischt. steine = Stolpersteine aus fehler.js
-export function runde(st, kurs, A, { ids, n = 12, codes = 1, steine = [], tag, ohne = new Set(), nur = null, zufall = Math.random }) {
+export function runde(st, kurs, A, { ids, n = 12, codes = 1, steine = [], tag, ohne = new Set(), nur = null, extra = null, zufall = Math.random }) {
   const bald = kommt(st, kurs), M = karte(kurs), kand = [];
   for (const id of ids) {
     const l = M.get(id); if (!l) continue; const L = { ...lage(st, kurs, A, id, tag, bald), t: l.t };
     const qs = [...l.q, ...V.vorhersagen(st, l).sort(() => zufall() - 0.5).slice(0, 2)]; for (const typ of V.TYPEN) { const v = l.q.slice().sort(() => zufall() - 0.5).map((q) => V.variante(q, { typ, lek: id, zufall })).find(Boolean); if (v) qs.push(v); }
+    if (extra) qs.push(...extra(id));   // weitere Lese-Aufgaben, bei denen man einen Denkfehler erkennt (dna.js)
     for (const q of qs) if (!ohne.has(q.id) && (!nur || nur.test(q.a))) { const u = nutzen(st, q, L, steine, tag); kand.push({ q, id, ...u, n: u.n + zufall() * 0.2, art: q.a }); }
   }
   const aus = [], zahl = (f) => aus.filter(f).length, frei = (k) => !aus.includes(k) && (k.art === 'code' ? zahl((x) => x.art === 'code') < codes : true) && !(k.art === 'detektiv' && zahl((x) => x.art === 'detektiv') >= 1) && !(k.art === 'puzzle' && zahl((x) => x.art === 'puzzle') >= 2) && !(k.q.von && aus.some((x) => x.q.id === k.q.von)) && !aus.some((x) => x.q.von === k.q.id);
