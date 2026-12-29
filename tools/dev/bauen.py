@@ -23,15 +23,15 @@ def karten(zeilen):
             else: teile.append([art, '\n'.join(code)]); code = None
         elif code is not None: code.append(z)
         elif z.strip() == '---': fertig(); out.append(teile); teile = []
-        elif re.match(r'^[ixkw] \S', z):
+        elif re.match(r'^[ixkwu] \S', z):
             fertig()
             if z[0] == 'k': merk = z[2:]
             else: teile.append([z[0], z[2:]])
         elif z.strip(): absatz.append(z)
     fertig(); out.append(teile)
     # Vergleich gehört zur ersten Karte, der typische Fehler zur letzten
-    bild = [t for k in out for t in k if t[0] == 'i']; pc = [t for k in out for t in k if t[0] == 'w']
-    out = [[t for t in k if t[0] not in 'iw'] for k in out]
+    bild = [t for k in out for t in k if t[0] == 'i']; pc = [t for k in out for t in k if t[0] in 'wu']
+    out = [[t for t in k if t[0] not in 'iwu'] for k in out]
     out[0] += bild; out[-1] += pc   # w = „Am PC“: Schritte für Visual Studio
     return [k for k in out if k], merk
 
@@ -157,7 +157,7 @@ def main():
         for l in k['l']:
             if l['id'] in muster:
                 l['r'] = muster.pop(l['id'])
-                if l['r'][0]: lauf(l['id'] + '/spick', ('Console.Write("");\n' if re.match(r'(//|abstract|class|interface)', l['r'][1]) else '') + l['r'][1], ['7'] if 'ReadLine' in l['r'][1] else [], fn=soll_ok)
+                if l['r'][0]: lauf(l['id'] + '/spick', ('Console.Write("");\n' if re.match(r'(//|abstract|class|interface)', l['r'][1]) else '') + l['r'][1], ['7'] if 'ReadLine' in l['r'][1] else [], fn=lambda i, r: r['fehler'] and all(f[1] == 'CS5001' for f in r['fehler']) or soll_ok(i, r))
             elif not l['id'].startswith('p-'): fehler.append(l['id'] + ': fehlt in spick.txt')
             for a, karte in enumerate(l['k']):
                 for b, teil in enumerate(karte):

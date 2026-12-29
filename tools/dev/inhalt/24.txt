@@ -1,0 +1,1175 @@
+# Compiler und .NET | Was mit deinem Code wirklich passiert | Compiler | 13,15
+## lexer | Lexer: Aus Zeichen werden Wörter | text
+Ein Compiler arbeitet in Stationen: **Lexer → Parser → Baum → Prüfung → Code**. Der Lexer ist die erste. Er macht aus einer Zeichenkette **Tokens**, also Wörter mit einer Sorte.
+```
+string s = "summe = 12 + x";
+int i = 0;
+while (i < s.Length)
+{
+    if (s[i] == ' ') { i++; continue; }
+    int start = i;
+    string art;
+    if (char.IsDigit(s[i])) { while (i < s.Length && char.IsDigit(s[i])) i++; art = "Zahl"; }
+    else if (char.IsLetter(s[i])) { while (i < s.Length && char.IsLetterOrDigit(s[i])) i++; art = "Name"; }
+    else { i++; art = "Zeichen"; }
+    Console.WriteLine(art + " " + s[start..i]);
+}
+```
+---
+Die Grundidee: Schau das nächste Zeichen an, entscheide die Sorte, **friss so viel wie möglich**. Darum wird `123` eine Zahl und nicht drei.
+Schwierig sind Zeichen mit zwei Teilen: Bei `=` musst du ein Zeichen weiter schauen, ob es `==` ist. Das heißt **Lookahead**.
+i Beim Lesen siehst du auch keine Buchstaben, sondern Wörter. Der Lexer übt genau das für den Computer.
+x Schlüsselwörter getrennt suchen. Einfacher: Alles als Name lesen und dann nachschauen, ob `if` oder `while` in der Liste steht.
+k Der Lexer zerlegt Text in Tokens: Sorte plus Inhalt, immer so lang wie möglich.
+```s
+int i = 0; string s = "42+x";
+int start = i;
+while (i < s.Length && char.IsDigit(s[i])) i++;
+Console.WriteLine(s[start..i]);          // Token "42"
+```
+? In welche Tokens zerlegt der Lexer `a1>=10`?
++ `a1`, `>=`, `10`
+- `a`, `1`, `>`, `=`, `10`
+- `a1>=10`
+! Immer so viel wie möglich: `a1` ist ein Name, `>=` ein Zeichen.
+% Schreib `Zerlege`, die Zahlen, Namen und Zeichen erkennt, **auch** `==`, `<=`, `>=` und `!=` als ein Token. Gib die Tokens mit `|` getrennt aus.
+```
+Console.WriteLine(string.Join("|", Zerlege(Console.ReadLine())));
+List<string> Zerlege(string s)
+{
+    var t = new List<string>();
+    foreach (char c in s) if (c != ' ') t.Add(c.ToString());
+    return t;
+}
+```
+```
+Console.WriteLine(string.Join("|", Zerlege(Console.ReadLine())));
+List<string> Zerlege(string s)
+{
+    var t = new List<string>();
+    int i = 0;
+    while (i < s.Length)
+    {
+        if (s[i] == ' ') { i++; continue; }
+        int a = i;
+        if (char.IsDigit(s[i])) while (i < s.Length && char.IsDigit(s[i])) i++;
+        else if (char.IsLetter(s[i])) while (i < s.Length && char.IsLetterOrDigit(s[i])) i++;
+        else if (i + 1 < s.Length && s[i + 1] == '=' && "=<>!".Contains(s[i])) i += 2;
+        else i++;
+        t.Add(s[a..i]);
+    }
+    return t;
+}
+```
+< if (x1 >= 10) y = 3
+< a==b!=c
+< 12+34
+! Erst auf zwei Zeichen prüfen, dann auf eins. Andersherum würde `>=` zerrissen.
+% Jetzt mit Text in Anführungszeichen: `sag "Hallo du" 5` hat 3 Tokens. Fehlt das Ende, gib `Text ohne Ende` aus. Sonst die Anzahl der Tokens.
+```
+string s = Console.ReadLine();
+Console.WriteLine(s.Split(' ').Length);
+```
+```
+string s = Console.ReadLine();
+int i = 0, n = 0;
+bool kaputt = false;
+while (i < s.Length)
+{
+    if (s[i] == ' ') { i++; continue; }
+    n++;
+    if (s[i] == '"')
+    {
+        i++;
+        while (i < s.Length && s[i] != '"') i++;
+        if (i == s.Length) { kaputt = true; break; }
+        i++;
+    }
+    else while (i < s.Length && s[i] != ' ' && s[i] != '"') i++;
+}
+Console.WriteLine(kaputt ? "Text ohne Ende" : n.ToString());
+```
+< sag "Hallo du" 5
+< sag "Hallo
+< a b c
+! Das ist die Meldung CS1010, die du schon kennst. Jetzt weißt du, wer sie schreibt.
+## parser | Parser: Was gehört zusammen? | denken
+Der Lexer liefert `2 + 3 * 4` als fünf Wörter. Der **Parser** entdeckt die Struktur: Das Mal gehört enger zusammen als das Plus.
+Der klassische Weg heißt **rekursiver Abstieg**: eine Methode pro Regel. Was enger bindet, steht tiefer.
+```text
+Summe   = Produkt { (+|-) Produkt }
+Produkt = Teil    { (*|/) Teil }
+Teil    = Zahl  |  ( Summe )
+```
+So eine Beschreibung heißt **Grammatik**.
+---
+```
+string s = "2+3*4"; int i = 0;
+Console.WriteLine(Summe());
+int Summe() { int w = Produkt(); while (i < s.Length && s[i] == '+') { i++; w += Produkt(); } return w; }
+int Produkt() { int w = Teil(); while (i < s.Length && s[i] == '*') { i++; w *= Teil(); } return w; }
+int Teil() => s[i++] - '0';
+```
+`Summe` fragt **zuerst** `Produkt`. Wenn das `+` drankommt, ist `3*4` schon fertig ausgerechnet. Vorrang entsteht ganz von allein.
+i Im Satz „Der Hund, der bellt, beißt“ weißt du sofort, dass „der bellt“ zum Hund gehört. Das ist Parsen.
+x Den Vorrang mit vielen `if` nachbauen. Eine Methode pro Stufe ist kürzer und kann nicht vergessen werden.
+k Eine Methode pro Regel, die enger bindende Regel wird zuerst aufgerufen.
+```s
+string s = "2*3+4"; int i = 0;
+int Summe() { int w = Produkt(); while (i < s.Length && s[i] == '+') { i++; w += Produkt(); } return w; }
+int Produkt() { int w = s[i++] - '0'; while (i < s.Length && s[i] == '*') { i++; w *= s[i++] - '0'; } return w; }
+Console.WriteLine(Summe());
+```
+? Warum ruft `Summe` zuerst `Produkt` auf und nicht umgekehrt?
++ Mal bindet stärker und muss zuerst fertig sein
+- Weil P vor S im Alphabet kommt
+- Damit es schneller läuft
+! Tiefer in den Aufrufen heißt: wird zuerst zusammengefasst.
+% Bau den Parser für Wahrheitswerte: `w` und `f`, dazu `&` (bindet stärker) und `|`, `!` davor und Klammern. Gib `True` oder `False` aus.
+```
+string s = Console.ReadLine(); int i = 0;
+Console.WriteLine(Oder());
+bool Oder() => false;
+```
+```
+string s = Console.ReadLine(); int i = 0;
+Console.WriteLine(Oder());
+bool Oder()
+{
+    bool w = Und();
+    while (i < s.Length && s[i] == '|') { i++; bool r = Und(); w = w || r; }
+    return w;
+}
+bool Und()
+{
+    bool w = Teil();
+    while (i < s.Length && s[i] == '&') { i++; bool r = Teil(); w = w && r; }
+    return w;
+}
+bool Teil()
+{
+    char c = s[i++];
+    if (c == '!') return !Teil();
+    if (c == '(') { bool w = Oder(); i++; return w; }
+    return c == 'w';
+}
+```
+< w|f&f
+< (w|f)&f
+< !(w&f)&!f
+! Merk dir `bool r = Und();` **vor** dem `||`. Sonst überspringt C# den Aufruf, und `i` steht falsch.
+% Gute Fehler sind die halbe Miete: Prüf die Klammern in einem Text. Gib `ok` aus oder die Stelle (ab 1) der ersten falschen: eine zu, die nicht passt, oder die letzte offene ohne Partner.
+```
+string s = Console.ReadLine();
+Console.WriteLine("ok");
+```
+```
+string s = Console.ReadLine();
+var offen = new Stack<int>();
+int fehler = 0;
+for (int i = 0; i < s.Length && fehler == 0; i++)
+{
+    if ("([{".Contains(s[i])) offen.Push(i);
+    else if (")]}".Contains(s[i]))
+    {
+        if (offen.Count == 0 || "([{".IndexOf(s[offen.Peek()]) != ")]}".IndexOf(s[i])) fehler = i + 1;
+        else offen.Pop();
+    }
+}
+if (fehler == 0 && offen.Count > 0) fehler = offen.Peek() + 1;
+Console.WriteLine(fehler == 0 ? "ok" : fehler.ToString());
+```
+< if (a[0]) { b(); }
+< (a]
+< {(a)
+! Ein Stapel merkt sich, was noch zugehen muss. Genau so färbt dein Editor passende Klammern ein.
+## ast | Der Syntaxbaum (AST) | denken
+Statt gleich zu rechnen, baut ein echter Parser einen **Baum**: den **Abstract Syntax Tree**. Jeder Knoten ist ein Stück Programm.
+```
+Knoten k = new Rechne('+', new Zahl(2), new Rechne('*', new Zahl(3), new Name("x")));
+Console.WriteLine(k);
+Console.WriteLine(k.Wert(new() { ["x"] = 4 }));
+abstract record Knoten { public abstract int Wert(Dictionary<string, int> v); }
+record Zahl(int N) : Knoten { public override int Wert(Dictionary<string, int> v) => N; public override string ToString() => N.ToString(); }
+record Name(string S) : Knoten { public override int Wert(Dictionary<string, int> v) => v[S]; public override string ToString() => S; }
+record Rechne(char Z, Knoten L, Knoten R) : Knoten
+{
+    public override int Wert(Dictionary<string, int> v) => Z == '+' ? L.Wert(v) + R.Wert(v) : L.Wert(v) * R.Wert(v);
+    public override string ToString() => $"({L} {Z} {R})";
+}
+```
+---
+Warum der Umweg? Mit dem Baum kannst du **mehrmals** arbeiten: Typen prüfen, vereinfachen, Code erzeugen, umbenennen, Fehler anzeigen.
+„Abstract“ heißt: Unwichtiges ist weg. Klammern und Leerzeichen braucht der Baum nicht mehr, die Form sagt alles.
+i Ein Satzbau-Diagramm aus dem Deutschunterricht: Subjekt, Prädikat, Objekt, und darunter hängen die Details.
+x Beim Durchlaufen den Baum verändern. Besser einen neuen, verbesserten bauen, wie bei Records mit `with`.
+k Der AST ist dein Programm als Baum, mit dem alle weiteren Schritte arbeiten.
+```s
+abstract record Knoten;
+record Zahl(int N) : Knoten;
+record Plus(Knoten L, Knoten R) : Knoten;
+```
+> Was wird ausgegeben?
+```
+K k = new Plus(new Zahl(1), new Plus(new Zahl(2), new Zahl(3)));
+Console.WriteLine(Zaehle(k));
+int Zaehle(K x) => x is Plus p ? 1 + Zaehle(p.L) + Zaehle(p.R) : 1;
+abstract record K; record Zahl(int N) : K; record Plus(K L, K R) : K;
+```
+! Zwei Plus-Knoten und drei Zahlen.
+% Bau einen **Optimierer**: `Einfach` faltet feste Zahlen zusammen und kennt `x * 0 = 0`, `x * 1 = x`, `x + 0 = x`. Erwartet: `(x + 6)`, dann `0`, dann `x`.
+```
+K x = new Name("x");
+Console.WriteLine(Einfach(new Re('+', x, new Re('*', new Zahl(2), new Zahl(3)))));
+Console.WriteLine(Einfach(new Re('*', x, new Zahl(0))));
+Console.WriteLine(Einfach(new Re('+', new Re('*', x, new Zahl(1)), new Zahl(0))));
+K Einfach(K k) => k;
+abstract record K;
+record Zahl(int N) : K { public override string ToString() => N.ToString(); }
+record Name(string S) : K { public override string ToString() => S; }
+record Re(char Z, K L, K R) : K { public override string ToString() => $"({L} {Z} {R})"; }
+```
+```
+K x = new Name("x");
+Console.WriteLine(Einfach(new Re('+', x, new Re('*', new Zahl(2), new Zahl(3)))));
+Console.WriteLine(Einfach(new Re('*', x, new Zahl(0))));
+Console.WriteLine(Einfach(new Re('+', new Re('*', x, new Zahl(1)), new Zahl(0))));
+K Einfach(K k)
+{
+    if (k is not Re r) return k;
+    K l = Einfach(r.L), re = Einfach(r.R);
+    return (r.Z, l, re) switch
+    {
+        ('+', Zahl a, Zahl b) => new Zahl(a.N + b.N),
+        ('*', Zahl a, Zahl b) => new Zahl(a.N * b.N),
+        ('*', _, Zahl(0)) => new Zahl(0),
+        ('*', _, Zahl(1)) => l,
+        ('+', _, Zahl(0)) => l,
+        _ => new Re(r.Z, l, re)
+    };
+}
+abstract record K;
+record Zahl(int N) : K { public override string ToString() => N.ToString(); }
+record Name(string S) : K { public override string ToString() => S; }
+record Re(char Z, K L, K R) : K { public override string ToString() => $"({L} {Z} {R})"; }
+```
+! Erst die Äste vereinfachen, dann den Knoten selbst. Von unten nach oben wird mehr gefunden.
+% **Typprüfung:** Zahlen sind `int`, Texte `string`. `+` geht nur mit gleichen Typen. Gib den Typ des ganzen Ausdrucks aus oder `Fehler: int + string`.
+```
+Console.WriteLine(Typ(new Plus(new Zahl(1), new Plus(new Zahl(2), new Zahl(3)))));
+Console.WriteLine(Typ(new Plus(new Zahl(1), new Text("a"))));
+Console.WriteLine(Typ(new Plus(new Text("a"), new Text("b"))));
+string Typ(K k) => "?";
+abstract record K; record Zahl(int N) : K; record Text(string S) : K; record Plus(K L, K R) : K;
+```
+```
+Console.WriteLine(Typ(new Plus(new Zahl(1), new Plus(new Zahl(2), new Zahl(3)))));
+Console.WriteLine(Typ(new Plus(new Zahl(1), new Text("a"))));
+Console.WriteLine(Typ(new Plus(new Text("a"), new Text("b"))));
+string Typ(K k)
+{
+    if (k is Zahl) return "int";
+    if (k is Text) return "string";
+    var p = (Plus)k;
+    string l = Typ(p.L), r = Typ(p.R);
+    if (l.StartsWith("Fehler")) return l;
+    if (r.StartsWith("Fehler")) return r;
+    return l == r ? l : $"Fehler: {l} + {r}";
+}
+abstract record K; record Zahl(int N) : K; record Text(string S) : K; record Plus(K L, K R) : K;
+```
+! Das ist die Station, die CS0029 meldet: „Der Typ string kann nicht in int konvertiert werden“.
+## il | Intermediate Language: der Zwischencode | denken
+C# wird nicht direkt Maschinencode, sondern erst **IL** (Intermediate Language). Die läuft auf jedem Gerät mit .NET. IL ist eine **Stapelmaschine**: Werte drauflegen, Befehl nimmt sie herunter und legt das Ergebnis wieder drauf.
+```text
+int r = 2 + 3 * 4;
+
+ldc.i4 2      Stapel: 2
+ldc.i4 3      Stapel: 2 3
+ldc.i4 4      Stapel: 2 3 4
+mul           Stapel: 2 12
+add           Stapel: 14
+stloc.0       in Variable 0 speichern
+```
+---
+Du kannst selbst IL schreiben und sofort ausführen:
+```
+using System.Reflection.Emit;
+var m = new DynamicMethod("Plus", typeof(int), new[] { typeof(int), typeof(int) });
+var il = m.GetILGenerator();
+il.Emit(OpCodes.Ldarg_0);
+il.Emit(OpCodes.Ldarg_1);
+il.Emit(OpCodes.Add);
+il.Emit(OpCodes.Ret);
+var f = m.CreateDelegate<Func<int, int, int>>();
+Console.WriteLine(f(30, 12));
+```
+Im **Compiler-Labor** (Dev-Schule, Startseite) siehst du den IL-Code von allem, was du schreibst.
+i Der Taschenrechner deiner Großeltern: erst beide Zahlen eintippen, dann Plus. Alles liegt auf einem Stapel.
+x Denken, IL sei schon Maschinencode. Den macht erst der JIT, und zwar passend für genau deine CPU.
+k IL ist der Zwischencode für eine Stapelmaschine: drauflegen, rechnen, Ergebnis liegt oben.
+```s
+var st = new Stack<int>();
+st.Push(2); st.Push(3);             // ldc.i4
+st.Push(st.Pop() * st.Pop());       // mul
+Console.WriteLine(st.Peek());
+```
+> Welche Zahl liegt am Ende auf dem Stapel?
+```
+var s = new Stack<int>();
+s.Push(10); s.Push(4);
+int b = s.Pop(), a = s.Pop();
+s.Push(a - b);
+Console.WriteLine(s.Peek());
+```
+! Achtung, Reihenfolge: Was zuerst heruntergenommen wird, ist die **rechte** Seite.
+% Bau die Maschine: Befehle `lade N`, `plus`, `minus`, `mal`, `speichere X`, `hole X`. Am Ende das Oberste ausgeben.
+```
+var stapel = new Stack<int>();
+var vars = new Dictionary<string, int>();
+foreach (string z in Console.ReadLine().Split(';'))
+{
+    var t = z.Split(' ');
+}
+Console.WriteLine(stapel.Count);
+```
+```
+var stapel = new Stack<int>();
+var vars = new Dictionary<string, int>();
+foreach (string z in Console.ReadLine().Split(';'))
+{
+    var t = z.Split(' ');
+    switch (t[0])
+    {
+        case "lade": stapel.Push(int.Parse(t[1])); break;
+        case "speichere": vars[t[1]] = stapel.Pop(); break;
+        case "hole": stapel.Push(vars[t[1]]); break;
+        default:
+            int b = stapel.Pop(), a = stapel.Pop();
+            stapel.Push(t[0] == "plus" ? a + b : t[0] == "minus" ? a - b : a * b);
+            break;
+    }
+}
+Console.WriteLine(stapel.Peek());
+```
+< lade 2;lade 3;lade 4;mal;plus
+< lade 10;lade 4;minus
+< lade 7;speichere x;hole x;hole x;mal
+! Du hast eine virtuelle Maschine geschrieben. Die von .NET kann mehr Befehle, aber keine andere Idee.
+% Und jetzt mit echtem IL: Bau `x * x + 1` als `DynamicMethod`. Tipp: `Ldc_I4_1` legt eine 1 auf den Stapel.
+```
+using System.Reflection.Emit;
+var m = new DynamicMethod("F", typeof(int), new[] { typeof(int) });
+var il = m.GetILGenerator();
+il.Emit(OpCodes.Ldarg_0);
+il.Emit(OpCodes.Ret);
+var f = m.CreateDelegate<Func<int, int>>();
+Console.WriteLine(f(5) + " " + f(9));
+```
+```
+using System.Reflection.Emit;
+var m = new DynamicMethod("F", typeof(int), new[] { typeof(int) });
+var il = m.GetILGenerator();
+il.Emit(OpCodes.Ldarg_0);
+il.Emit(OpCodes.Ldarg_0);
+il.Emit(OpCodes.Mul);
+il.Emit(OpCodes.Ldc_I4_1);
+il.Emit(OpCodes.Add);
+il.Emit(OpCodes.Ret);
+var f = m.CreateDelegate<Func<int, int>>();
+Console.WriteLine(f(5) + " " + f(9));
+```
+m OpCodes\.Mul | Multipliziere mit OpCodes.Mul.
+! Programme, die zur Laufzeit Code erzeugen: So werden Regex und Serialisierer richtig schnell.
+## assembly | Assemblies: Was steckt in einer DLL? | handwerk
+Der Compiler verpackt dein Projekt in eine **Assembly**: eine `.dll` (oder `.exe`). Darin liegen drei Dinge: **IL-Code**, **Metadaten** (alle Typen und Namen) und **Ressourcen** (Bilder, Texte).
+Jede hat Namen und Version:
+```
+var a = typeof(List<int>).Assembly;
+Console.WriteLine(a.GetName().Name);
+Console.WriteLine(typeof(Held).Assembly == typeof(Gegner).Assembly);
+Console.WriteLine(typeof(Held).Assembly == a);
+class Held { } class Gegner { }
+```
+---
+`internal` heißt: nur in **dieser** Assembly sichtbar. Das ist die Mauer zwischen Projekten.
+Zur Laufzeit kann man DLLs nachladen. So funktionieren Mods und Plugins:
+```
+using System.Reflection;
+var meine = Assembly.GetExecutingAssembly();
+foreach (var t in meine.GetTypes().Where(t => t.IsAssignableTo(typeof(IMod)) && t.IsClass).OrderBy(t => t.Name))
+    ((IMod)Activator.CreateInstance(t)).Start();
+interface IMod { void Start(); }
+class FlugMod : IMod { public void Start() => Console.WriteLine("Fliegen an"); }
+class GoldMod : IMod { public void Start() => Console.WriteLine("Gold x2"); }
+```
+w Leg in Visual Studio eine **Klassenbibliothek** an, gib ihr eine `internal`-Klasse und versuch, sie aus einem zweiten Projekt zu benutzen. Die Fehlermeldung ist CS0122.
+i Eine DVD: der Film (IL), das Kapitelmenü (Metadaten) und das Bonusmaterial (Ressourcen).
+x Alles `public` machen, weil es dann „geht“. Damit versprichst du allen, es nie mehr zu ändern.
+k Eine Assembly ist die fertige Datei: IL, Metadaten, Ressourcen und eine Version.
+```s
+var a = typeof(string).Assembly;
+Console.WriteLine(a.GetName().Name);
+Console.WriteLine(System.Reflection.Assembly.GetExecutingAssembly().GetTypes().Length > 0);
+```
+? Du änderst nur eine private Methode in einer DLL. Müssen andere neu übersetzt werden?
++ Nein, sie sehen die Methode gar nicht
+- Ja, immer alle
+- Nur wenn sie in C# sind
+! Nur was von außen sichtbar ist, kann andere stören.
+% Bau das Mod-System sicher: Starte alle `IMod`-Klassen alphabetisch. Wirft eine einen Fehler, kommt `Name kaputt`, und die anderen laufen weiter.
+```
+using System.Reflection;
+interface IMod { void Start(); }
+class ZMod : IMod { public void Start() => Console.WriteLine("Z läuft"); }
+class BMod : IMod { public void Start() => throw new Exception("oh"); }
+class AMod : IMod { public void Start() => Console.WriteLine("A läuft"); }
+```
+```
+using System.Reflection;
+foreach (var t in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsClass && t.IsAssignableTo(typeof(IMod))).OrderBy(t => t.Name))
+{
+    try { ((IMod)Activator.CreateInstance(t)).Start(); }
+    catch (Exception) { Console.WriteLine(t.Name + " kaputt"); }
+}
+interface IMod { void Start(); }
+class ZMod : IMod { public void Start() => Console.WriteLine("Z läuft"); }
+class BMod : IMod { public void Start() => throw new Exception("oh"); }
+class AMod : IMod { public void Start() => Console.WriteLine("A läuft"); }
+```
+m GetTypes | Hol alle Klassen mit GetTypes().
+! Ein kaputter Mod darf nie das ganze Spiel mitreißen.
+## metadaten | Metadaten: Die DLL beschreibt sich selbst | klasse
+Zu jedem Typ, jeder Methode, jedem Parameter steht eine Zeile in Tabellen der DLL: Name, Typ, Sichtbarkeit, Attribute. Das sind **Metadaten**.
+Darum braucht C# keine Header-Dateien wie C++, und darum weiß Visual Studio nach dem Punkt sofort, was es gibt.
+```
+var m = typeof(Held).GetMethod("Treffer");
+var p = m.GetParameters();
+Console.WriteLine($"{m.ReturnType.Name} {m.Name}({p[0].ParameterType.Name} {p[0].Name})");
+Console.WriteLine(p[0].HasDefaultValue + " " + p[0].DefaultValue);
+class Held { public bool Treffer(int schaden = 10) => true; }
+```
+---
+Jeder Eintrag hat eine Nummer, das **Metadata Token**. Der IL-Befehl `call 0x06000001` meint: „Methode Nummer 1 in der Tabelle“.
+Kommentare und Namen lokaler Variablen stehen **nicht** in der DLL. Dafür gibt es die `.pdb`-Datei, die der Debugger braucht.
+Folge: Aus einer DLL kann man fast den ganzen Quellcode zurückgewinnen (ILSpy, dnSpy). Geheimnisse haben darin nichts zu suchen!
+i Das Inhaltsverzeichnis im Buch: Du findest Kapitel 7, ohne alles zu lesen.
+x Passwörter in den Code schreiben und denken, in der DLL sieht sie keiner. Jeder findet sie in einer Minute.
+k Metadaten sind die Tabellen in der DLL, die alle Typen und Methoden beschreiben.
+```s
+var m = typeof(string).GetMethod("Trim", Type.EmptyTypes);
+Console.WriteLine(m.ReturnType.Name + " " + m.Name + " " + m.IsPublic);
+```
+? Was findet man **nicht** in einer DLL?
++ Deine Kommentare
+- Die Namen deiner Methoden
+- Texte, die im Code stehen
+! Kommentare wirft schon der Lexer weg.
+% Baue einen Hilfe-Text aus Metadaten: Gib alle selbst geschriebenen öffentlichen Methoden von `Rechner` als `Plus(Int32 a, Int32 b)` aus, nach Namen sortiert.
+```
+using System.Reflection;
+class Rechner
+{
+    public int Plus(int a, int b) => a + b;
+    public double Halb(int n) => n / 2.0;
+    int Geheim() => 7;
+}
+```
+```
+using System.Reflection;
+foreach (var m in typeof(Rechner).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).OrderBy(m => m.Name))
+    Console.WriteLine($"{m.Name}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name + " " + p.Name))})");
+class Rechner
+{
+    public int Plus(int a, int b) => a + b;
+    public double Halb(int n) => n / 2.0;
+    int Geheim() => 7;
+}
+```
+m DeclaredOnly|DeclaringType | Ohne DeclaredOnly kämen auch ToString und Equals mit.
+! Swagger macht daraus eine ganze Webseite für deine API.
+## clr | CLR: Die Laufzeit unter deinem Programm | klasse
+Die **CLR** (Common Language Runtime) führt IL aus. Sie macht aus IL Maschinencode, verwaltet Speicher, prüft Typen und fängt Fehler. C#, F# und VB laufen alle darauf.
+Eine ihrer Aufgaben ist **virtueller Aufruf**: Woher weiß `tier.Laut()`, welche Methode gemeint ist? Jedes Objekt trägt einen Zeiger auf seine **Methodentabelle**.
+```
+Tier t = new Hund();
+Console.WriteLine(t.Laut());
+Console.WriteLine(t.GetType().Name);
+class Tier { public virtual string Laut() => "..."; }
+class Hund : Tier { public override string Laut() => "Wau"; }
+```
+---
+Mit `virtual`: in der Tabelle nachschauen (**dynamisch**). Ohne: steht beim Übersetzen fest (**statisch**). `new` statt `override` macht eine zweite Methode daneben:
+```
+Tier t = new Hund();
+Console.WriteLine(t.Art());
+Console.WriteLine(((Hund)t).Art());
+class Tier { public string Art() => "Tier"; }
+class Hund : Tier { public new string Art() => "Hund"; }
+```
+Ohne `virtual` zählt der Typ der **Variable**, nicht der des Objekts.
+i Virtuell ist wie „Frag den Chef“: Wer gerade Chef ist, siehst du erst vor Ort. Nicht virtuell ist „Frag Frau Müller“.
+x `override` vergessen. Der Compiler warnt nur (CS0114), und es läuft weiter die alte Methode.
+k Die CLR führt IL aus. Bei virtual entscheidet das Objekt, sonst der Typ der Variable.
+```s
+Tier t = new Hund();
+Console.WriteLine(t.Laut());               // Tabelle des Objekts
+class Tier { public virtual string Laut() => "?"; }
+class Hund : Tier { public override string Laut() => "Wau"; }
+```
+> Was wird ausgegeben?
+```
+A x = new B();
+Console.WriteLine(x.F() + x.G());
+class A { public virtual string F() => "a"; public string G() => "a"; }
+class B : A { public override string F() => "b"; public new string G() => "b"; }
+```
+! `F` ist virtuell, also entscheidet das Objekt. Bei `G` entscheidet die Variable vom Typ `A`.
+% Bau die Methodentabelle selbst: `Klasse` hat einen Namen, eine Basis und ein Dictionary. `Rufe(objekt, name)` sucht erst in der eigenen Klasse, dann in der Basis. Nichts gefunden: `gibt es nicht`.
+```
+var tier = new Klasse("Tier", null); tier.Tabelle["Laut"] = () => "..."; tier.Tabelle["Atme"] = () => "hhh";
+var hund = new Klasse("Hund", tier); hund.Tabelle["Laut"] = () => "Wau";
+Console.WriteLine(Rufe(hund, "Laut"));
+Console.WriteLine(Rufe(hund, "Atme"));
+Console.WriteLine(Rufe(hund, "Fliege"));
+string Rufe(Klasse k, string n) => "";
+class Klasse
+{
+    public string Name; public Klasse Basis; public Dictionary<string, Func<string>> Tabelle = new();
+    public Klasse(string n, Klasse b) { Name = n; Basis = b; }
+}
+```
+```
+var tier = new Klasse("Tier", null); tier.Tabelle["Laut"] = () => "..."; tier.Tabelle["Atme"] = () => "hhh";
+var hund = new Klasse("Hund", tier); hund.Tabelle["Laut"] = () => "Wau";
+Console.WriteLine(Rufe(hund, "Laut"));
+Console.WriteLine(Rufe(hund, "Atme"));
+Console.WriteLine(Rufe(hund, "Fliege"));
+string Rufe(Klasse k, string n)
+{
+    for (; k != null; k = k.Basis)
+        if (k.Tabelle.TryGetValue(n, out var f)) return f();
+    return "gibt es nicht";
+}
+class Klasse
+{
+    public string Name; public Klasse Basis; public Dictionary<string, Func<string>> Tabelle = new();
+    public Klasse(string n, Klasse b) { Name = n; Basis = b; }
+}
+```
+! Du hast gerade Vererbung **erfunden**, nur aus Dictionaries. Python arbeitet wirklich so. .NET kopiert die Tabelle vorher zusammen und spart das Suchen.
+## jit | JIT: Maschinencode in letzter Sekunde | denken
+**Just-In-Time** heißt: Der Maschinencode einer Methode entsteht erst, wenn sie **zum ersten Mal** aufgerufen wird. Danach liegt er fertig im Speicher.
+Moderne .NET-Versionen arbeiten in **Stufen** (Tiered Compilation): erst schnell und schlicht übersetzen, damit das Programm sofort startet. Was etwa 30-mal aufgerufen wurde, wird im Hintergrund nochmal richtig gut übersetzt.
+```
+int uebersetzt = 0;
+var fertig = new Dictionary<string, Func<int, int>>();
+int Rufe(string name, int x)
+{
+    if (!fertig.TryGetValue(name, out var f))
+    {
+        uebersetzt++;                       // nur beim ersten Mal
+        f = fertig[name] = name == "doppelt" ? n => n * 2 : n => n * n;
+    }
+    return f(x);
+}
+Rufe("doppelt", 3); Rufe("doppelt", 4); Rufe("quadrat", 5);
+Console.WriteLine(uebersetzt);
+```
+---
+Was der JIT alles tut: **Inlining** (kleine Methoden direkt einsetzen), unnötige Grenzprüfungen bei Arrays weglassen, Befehle deiner CPU nutzen, die der Programmierer gar nicht kennt.
+Darum gilt beim Messen: erst **aufwärmen**, und immer im **Release**-Modus. Im Debug-Modus sind die Optimierungen aus.
+i Ein Dolmetscher, der beim ersten Mal jeden Satz übersetzt und sich die häufigen als fertige Karteikarten aufhebt.
+x Im Debug-Modus die Geschwindigkeit messen. Das Ergebnis hat mit dem fertigen Spiel nichts zu tun.
+k Der JIT übersetzt beim ersten Aufruf und verbessert, was oft benutzt wird.
+```s
+// Release bauen:  dotnet run -c Release
+// Wunsch an den JIT:
+// [MethodImpl(MethodImplOptions.AggressiveInlining)]
+Console.WriteLine("erst aufwärmen, dann messen");
+```
+? Warum ist der erste Aufruf einer Methode langsamer?
++ Der JIT muss sie erst übersetzen
+- Der GC läuft zuerst
+- Die Datei wird neu gelesen
+! Bei Spielen lädt man deshalb Wichtiges schon im Ladebildschirm.
+% Baue Tiered Compilation nach: Bis zum 3. Aufruf läuft die `langsam`-Fassung, danach die `schnell`-Fassung. Jede wird nur einmal „übersetzt“ (Meldung `übersetze langsam` bzw. `übersetze schnell`).
+```
+var m = new Methode();
+for (int i = 0; i < 5; i++) Console.WriteLine(m.Rufe());
+class Methode
+{
+    public string Rufe() => "langsam";
+}
+```
+```
+var m = new Methode();
+for (int i = 0; i < 5; i++) Console.WriteLine(m.Rufe());
+class Methode
+{
+    int aufrufe;
+    string stufe = "";
+    public string Rufe()
+    {
+        aufrufe++;
+        string soll = aufrufe <= 3 ? "langsam" : "schnell";
+        if (stufe != soll)
+        {
+            stufe = soll;
+            Console.WriteLine("übersetze " + stufe);
+        }
+        return stufe;
+    }
+}
+```
+! Der echte JIT zählt genauso mit, wie oft eine Methode lief.
+% **Inlining von Hand:** Der JIT setzt `Quadrat(x)` direkt ein. Tu dasselbe mit Text: Ersetze jedes `Q(…)` durch `(… * …)`. Der Inhalt ist nur ein Name oder eine Zahl.
+```
+Console.WriteLine(Inline(Console.ReadLine()));
+string Inline(string s) => s;
+```
+```
+Console.WriteLine(Inline(Console.ReadLine()));
+string Inline(string s)
+{
+    while (true)
+    {
+        int a = s.IndexOf("Q(");
+        if (a < 0) return s;
+        int e = s.IndexOf(')', a);
+        string x = s[(a + 2)..e];
+        s = s[..a] + $"({x} * {x})" + s[(e + 1)..];
+    }
+}
+```
+< Q(a) + Q(b)
+< 1 + Q(7)
+< a + b
+! Ein Aufruf weniger heißt: keine Parameter kopieren, kein Hin- und Zurückspringen.
+## aot | AOT: Alles vorher übersetzen | denken
+**Ahead-Of-Time** ist das Gegenteil vom JIT: Der Maschinencode entsteht schon beim Bauen. Vorteile: startet sofort, braucht weniger Speicher, kein JIT nötig. Auf **iPhone, iPad und Konsolen** ist es sogar Pflicht, dort darf ein Programm keinen neuen Code erzeugen. Unity nutzt dafür **IL2CPP**.
+Der Preis: Was beim Bauen nicht zu sehen ist, fehlt später. Reflection mit Namen als Text ist gefährlich, `Reflection.Emit` geht gar nicht.
+```text
+dotnet publish -c Release -r win-x64 -p:PublishAot=true
+```
+---
+Damit die Datei klein bleibt, wirft das **Trimming** alles weg, was niemand benutzt. Vom Startpunkt aus wird markiert, was erreichbar ist, genau wie beim Garbage Collector.
+Statt Typen zur Laufzeit zu suchen, trägt man sie **vorher** ein:
+```
+var bauplan = new Dictionary<string, Func<IGegner>>
+{
+    ["Schleim"] = () => new Schleim(),      // für AOT sichtbar
+    ["Drache"] = () => new Drache(),
+};
+Console.WriteLine(bauplan["Drache"]().Leben);
+interface IGegner { int Leben { get; } }
+class Schleim : IGegner { public int Leben => 10; }
+class Drache : IGegner { public int Leben => 900; }
+```
+w Baue ein kleines Konsolenprogramm einmal normal und einmal mit `PublishAot`. Vergleiche Dateigröße und Startzeit. (Du brauchst dafür in Visual Studio „Desktopentwicklung mit C++“.)
+i JIT ist ein Koch, der frisch kocht. AOT ist das Fertiggericht: sofort da, aber Sonderwünsche gehen nicht.
+x Ein Spiel erst ganz am Ende auf dem iPhone testen. Der Reflection-Code, der im Editor lief, stürzt dort ab.
+k AOT übersetzt beim Bauen: schneller Start, aber kein Code zur Laufzeit.
+```s
+// dotnet publish -c Release -r win-x64 -p:PublishAot=true
+var bau = new Dictionary<string, Func<object>> { ["Punkt"] = () => new Punkt() };
+Console.WriteLine(bau["Punkt"]().GetType().Name);
+class Punkt { }
+```
+? Warum ist AOT auf dem iPad Pflicht?
++ Apps dürfen dort keinen neuen Maschinencode erzeugen
+- Das iPad ist zu langsam für C#
+- Weil es kein Windows ist
+! Eine Sicherheitsregel. Der JIT würde genau das tun.
+% Ersetze Reflection durch einen Bauplan: `Baue("Schleim")` soll ohne `Type.GetType` und `Activator` auskommen. Unbekannt: `null`.
+```
+Console.WriteLine(Baue("Schleim")?.Name);
+Console.WriteLine(Baue("Einhorn") == null);
+Gegner Baue(string n)
+{
+    var t = Type.GetType(n);
+    return t == null ? null : (Gegner)Activator.CreateInstance(t);
+}
+class Gegner { public virtual string Name => "?"; }
+class Schleim : Gegner { public override string Name => "Blub"; }
+class Drache : Gegner { public override string Name => "Fauch"; }
+```
+```
+Console.WriteLine(Baue("Schleim")?.Name);
+Console.WriteLine(Baue("Einhorn") == null);
+Gegner Baue(string n) => n switch
+{
+    "Schleim" => new Schleim(),
+    "Drache" => new Drache(),
+    _ => null
+};
+class Gegner { public virtual string Name => "?"; }
+class Schleim : Gegner { public override string Name => "Blub"; }
+class Drache : Gegner { public override string Name => "Fauch"; }
+```
+m new\s+Drache | Auch der Drache muss im Bauplan stehen.
+m ^(?![\s\S]*Activator) | Activator geht bei AOT nicht sicher.
+! Jetzt sieht der Compiler beim Bauen: `Schleim` und `Drache` werden gebraucht.
+% **Trimming:** Gegeben ist, wer wen aufruft. Gib alle Methoden aus, die weggeworfen werden, weil `Main` sie nie erreicht (sortiert).
+```
+var ruft = new Dictionary<string, string[]>
+{
+    ["Main"] = new[] { "Lade", "Spiele" }, ["Lade"] = new[] { "Lies" }, ["Spiele"] = new string[0],
+    ["Lies"] = new string[0], ["Alt"] = new[] { "Lies", "AltHelfer" }, ["AltHelfer"] = new string[0],
+};
+```
+```
+var ruft = new Dictionary<string, string[]>
+{
+    ["Main"] = new[] { "Lade", "Spiele" }, ["Lade"] = new[] { "Lies" }, ["Spiele"] = new string[0],
+    ["Lies"] = new string[0], ["Alt"] = new[] { "Lies", "AltHelfer" }, ["AltHelfer"] = new string[0],
+};
+var da = new HashSet<string> { "Main" };
+var offen = new Queue<string>(da);
+while (offen.Count > 0)
+    foreach (var z in ruft[offen.Dequeue()])
+        if (da.Add(z)) offen.Enqueue(z);
+foreach (var weg in ruft.Keys.Except(da).OrderBy(x => x)) Console.WriteLine(weg);
+```
+! Dieselbe Idee wie beim GC: Was von der Wurzel aus nicht erreichbar ist, kann weg.
+## roslyn | Roslyn: Der C#-Compiler als Bibliothek | handwerk
+Der C#-Compiler heißt **Roslyn** und ist selbst in C# geschrieben. Du kannst ihn wie jede Bibliothek benutzen. Visual Studio tut das bei jedem Tastendruck, und diese App auch.
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var baum = CSharpSyntaxTree.ParseText("class Held { int leben; void Laufe() { } void Springe() { } }");
+foreach (var m in baum.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>())
+    Console.WriteLine(m.Identifier.Text);
+```
+`DescendantNodes()` geht durch den ganzen Baum, `OfType<…>` sucht eine Sorte heraus.
+---
+Damit baut man **Analyzer**: Programme, die Code prüfen. Der Code-Reviewer in dieser App ist genau so einer.
+```
+using Microsoft.CodeAnalysis.CSharp;
+var baum = CSharpSyntaxTree.ParseText("int x = 5");
+foreach (var d in baum.GetDiagnostics()) Console.WriteLine(d.Id);
+```
+i Du darfst nicht nur im Auto mitfahren, sondern die Motorhaube aufmachen und die Teile einzeln benutzen.
+x Code mit Regex durchsuchen. Das findet auch Treffer in Kommentaren und Texten. Der Baum weiß es besser.
+k Roslyn gibt dir den Syntaxbaum von echtem C#-Code zum Lesen und Prüfen.
+```s
+var b = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText("class A { }");
+Console.WriteLine(b.GetRoot().DescendantNodes().Count());
+```
+? Warum ist der Baum besser als eine Textsuche nach `goto`?
++ Er verwechselt es nicht mit Kommentaren oder Texten
+- Er ist kürzer
+- Textsuche geht in C# nicht
+! `// kein goto benutzen` würde die Textsuche fälschlich melden.
+% Schreib einen Analyzer: Melde jede Methode mit mehr als 3 Parametern als `Name: N Parameter`.
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var code = "class A { void Gut(int a) { } void Viel(int a, int b, int c, int d) { } void Mehr(int a, int b, int c, int d, int e) { } }";
+var wurzel = CSharpSyntaxTree.ParseText(code).GetRoot();
+```
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var code = "class A { void Gut(int a) { } void Viel(int a, int b, int c, int d) { } void Mehr(int a, int b, int c, int d, int e) { } }";
+var wurzel = CSharpSyntaxTree.ParseText(code).GetRoot();
+foreach (var m in wurzel.DescendantNodes().OfType<MethodDeclarationSyntax>())
+{
+    int n = m.ParameterList.Parameters.Count;
+    if (n > 3) Console.WriteLine($"{m.Identifier.Text}: {n} Parameter");
+}
+```
+m MethodDeclarationSyntax | Such die MethodDeclarationSyntax-Knoten.
+! Als NuGet-Paket verpackt, würde dein Analyzer in Visual Studio grüne Wellen malen.
+% Finde alle leeren `catch`-Blöcke (`CatchClauseSyntax`, `Block.Statements.Count`) und gib nur die Anzahl aus.
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var code = "void F() { try { } catch { } try { } catch (System.Exception e) { G(e); } try { } catch { } }";
+```
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var code = "void F() { try { } catch { } try { } catch (System.Exception e) { G(e); } try { } catch { } }";
+var w = CSharpSyntaxTree.ParseText(code).GetRoot();
+Console.WriteLine(w.DescendantNodes().OfType<CatchClauseSyntax>().Count(c => c.Block.Statements.Count == 0));
+```
+m CatchClauseSyntax | Such die CatchClauseSyntax-Knoten.
+! Zwei Zeilen, und du findest einen der gefährlichsten Fehler überhaupt in jedem Projekt.
+## srcgen | Source Generators: Code, der Code schreibt | handwerk
+Reflection sucht **zur Laufzeit**, langsam und bei AOT gefährlich. Ein **Source Generator** läuft **beim Übersetzen**: Er schaut sich deinen Code an und schreibt neue C#-Dateien dazu.
+Du benutzt sie schon: `[GeneratedRegex]`, der schnelle JSON-Modus, `[ObservableProperty]` beim MVVM Toolkit.
+```
+Console.WriteLine(Erzeuge("Held", new[] { ("string", "Name"), ("int", "Leben") }));
+string Erzeuge(string klasse, (string typ, string name)[] felder)
+{
+    var sb = new System.Text.StringBuilder();
+    sb.AppendLine($"partial class {klasse}");
+    sb.AppendLine("{");
+    foreach (var f in felder) sb.AppendLine($"    public {f.typ} {f.name} {{ get; set; }}");
+    sb.Append("}");
+    return sb.ToString();
+}
+```
+Im Kern ist es nur Text zusammenbauen!
+---
+Damit der erzeugte Teil dazupasst, sind die Klassen `partial`: Eine Klasse, verteilt auf mehrere Dateien.
+```
+new Held().Zeig();
+partial class Held { public int Leben = 5; }
+partial class Held { public void Zeig() => Console.WriteLine(Leben); }
+```
+Ein Generator darf nur **dazuschreiben**, nie deinen Code ändern.
+w Ein echter Generator ist ein eigenes Projekt (Klassenbibliothek, `netstandard2.0`) mit einer Klasse, die `IIncrementalGenerator` erfüllt und `[Generator]` trägt.
+i Eine Serienbrief-Funktion: Vorlage plus Liste, und 100 fertige Briefe fallen heraus.
+x Einen Generator für drei Zeilen Code schreiben. Er lohnt sich erst, wenn sich dasselbe Muster dutzendfach wiederholt.
+k Source Generators schreiben beim Übersetzen neuen Code dazu: schnell wie von Hand getippt.
+```s
+partial class Held { public int Leben = 5; }          // deine Datei
+partial class Held { public bool Tot => Leben <= 0; } // erzeugte Datei
+```
+? Wann läuft ein Source Generator?
++ Beim Übersetzen
+- Beim Start des Programms
+- Bei jedem Aufruf
+! Darum kostet er den Spieler keine Zeit.
+% Schreib den Generator für ToString: Aus Klasse und Feldern entsteht genau diese Zeile (zwei Beispiele, siehe Test). Format: `public override string ToString() => $"Held Name={Name} Leben={Leben}";`
+```
+string klasse = Console.ReadLine();
+string[] felder = Console.ReadLine().Split(' ');
+Console.WriteLine("public override string ToString() => \"\";");
+```
+```
+string klasse = Console.ReadLine();
+string[] felder = Console.ReadLine().Split(' ');
+var teile = felder.Select(f => f + "={" + f + "}");
+Console.WriteLine($"public override string ToString() => $\"{klasse} {string.Join(" ", teile)}\";");
+```
+< Held ; Name Leben
+< Punkt ; X Y Z
+! Geschweifte Klammern in `$"…"` verdoppelt man, oder man klebt sie mit `+` an.
+% Und jetzt wirklich benutzen: Erzeuge für jeden Wert ein `const`, übersetze den Text mit Roslyn und gib aus, wie viele Felder die erzeugte Klasse hat.
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var ids = new[] { "Feuer", "Eis", "Blitz" };
+string code = "static class Zauber { }";
+var n = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes().OfType<FieldDeclarationSyntax>().Count();
+Console.WriteLine(n);
+```
+```
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+var ids = new[] { "Feuer", "Eis", "Blitz" };
+string felder = string.Join(" ", ids.Select((s, i) => $"public const int {s} = {i};"));
+string code = "static class Zauber { " + felder + " }";
+var n = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes().OfType<FieldDeclarationSyntax>().Count();
+Console.WriteLine(n);
+```
+m const\s+int | Erzeuge für jeden Namen ein const int.
+! So entsteht aus einer Datei mit Item-Namen eine Klasse, bei der Tippfehler sofort auffallen.
+## reflintern | Reflection von innen: schnell machen | klasse
+Warum ist Reflection langsam? Bei `GetProperty("Name")` sucht .NET in den Metadaten-Tabellen, vergleicht Texte, prüft Rechte, packt Parameter in ein `object[]` und boxt Zahlen. **Bei jedem Aufruf.**
+Profis suchen nur **einmal** und merken sich das Ergebnis als Delegate:
+```
+var p = typeof(Held).GetProperty("Leben");
+var lies = p.GetGetMethod().CreateDelegate<Func<Held, int>>();   // einmal suchen
+var h = new Held { Leben = 70 };
+Console.WriteLine(lies(h));                                      // jetzt fast wie direkt
+class Held { public int Leben { get; set; } }
+```
+---
+So arbeitet jeder gute Serialisierer: beim ersten `Held` einen Plan bauen, in ein `Dictionary<Type, Plan>` legen, danach nur noch benutzen.
+Auch an Privates kommt man (`BindingFlags.NonPublic`). Das ist gut für Tests und Werkzeuge, aber im normalen Code ein Einbruch.
+i Eine Telefonnummer: einmal nachschlagen, dann einspeichern. Niemand blättert bei jedem Anruf im Telefonbuch.
+x In `Update()` jedes Bild `GetProperty(…)` aufrufen. Dasselbe gilt in Unity für `GetComponent`: einmal in `Awake` holen.
+k Einmal suchen, als Delegate merken, dann ist Reflection fast so schnell wie normaler Code.
+```s
+var lies = typeof(Held).GetProperty("Leben").GetGetMethod().CreateDelegate<Func<Held, int>>();
+Console.WriteLine(lies(new Held { Leben = 3 }));
+class Held { public int Leben { get; set; } }
+```
+? Was macht `GetProperty` in einer Schleife so teuer?
++ Es sucht jedes Mal neu in den Tabellen
+- Es legt jedes Mal eine neue Klasse an
+- Es startet den Compiler
+! Das Ergebnis ist immer dasselbe. Also: merken.
+% Schreib einen Mini-Serialisierer: `Schreibe(o)` macht `Name=Kim;Leben=80`. Die Eigenschaften eines Typs dürfen nur **einmal** gesucht werden (`gesucht` zählt mit).
+```
+int gesucht = 0;
+Console.WriteLine(Schreibe(new Held { Name = "Kim", Leben = 80 }));
+Console.WriteLine(Schreibe(new Held { Name = "Ali", Leben = 5 }));
+Console.WriteLine(gesucht);
+string Schreibe(object o)
+{
+    gesucht++;
+    var ps = o.GetType().GetProperties();
+    return "";
+}
+class Held { public string Name { get; set; } public int Leben { get; set; } }
+```
+```
+int gesucht = 0;
+var plan = new Dictionary<Type, System.Reflection.PropertyInfo[]>();
+Console.WriteLine(Schreibe(new Held { Name = "Kim", Leben = 80 }));
+Console.WriteLine(Schreibe(new Held { Name = "Ali", Leben = 5 }));
+Console.WriteLine(gesucht);
+string Schreibe(object o)
+{
+    var t = o.GetType();
+    if (!plan.TryGetValue(t, out var ps))
+    {
+        gesucht++;
+        ps = plan[t] = t.GetProperties();
+    }
+    return string.Join(";", ps.Select(p => p.Name + "=" + p.GetValue(o)));
+}
+class Held { public string Name { get; set; } public int Leben { get; set; } }
+```
+m Dictionary<Type | Merk dir das Ergebnis in einem Dictionary<Type, …>.
+! Das Muster „nachschauen, sonst bauen und merken“ heißt Cache und begegnet dir überall.
+## nuget | NuGet: Pakete und Versionen | handwerk
+**NuGet** ist der App-Store für C#-Code. `dotnet add package Newtonsoft.Json`, fertig. Welche Pakete ein Projekt braucht, steht in der `.csproj`:
+```text
+<ItemGroup>
+  <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+</ItemGroup>
+```
+Versionen folgen **SemVer**: `Haupt.Neben.Korrektur`.
+**Haupt** +1: etwas ist anders, dein Code kann kaputtgehen. **Neben** +1: Neues dazu, alles Alte geht noch. **Korrektur** +1: nur Fehler behoben.
+---
+Pakete brauchen oft andere Pakete. Wollen zwei verschiedene Versionen desselben Pakets, muss NuGet sich entscheiden. Es nimmt die **niedrigste**, die für alle reicht.
+```
+var a = Version.Parse("2.10.0"); var b = Version.Parse("2.9.5");
+Console.WriteLine(a > b);
+Console.WriteLine(string.Compare("2.10.0", "2.9.5") > 0);
+```
+Als Text verglichen kommt das Falsche heraus!
+w Leg ein Projekt an, füg in „NuGet-Pakete verwalten“ das Paket `Spectre.Console` hinzu und gib eine bunte Tabelle aus.
+i Lego: Du baust nicht jeden Stein selbst. Aber ein Set, das ein anderes Set voraussetzt, kann teuer werden.
+x Für jede Kleinigkeit ein Paket holen. Jedes ist fremder Code mit vollem Zugriff auf dein Programm. Schau auf Downloads, Pflege und Lizenz.
+k NuGet holt fertigen Code, SemVer sagt, ob ein Update gefährlich ist.
+```s
+// dotnet add package NAME
+var neu = Version.Parse("2.10.0") > Version.Parse("2.9.5");
+Console.WriteLine(neu);     // True
+```
+? Ein Paket springt von 4.8.2 auf 5.0.0. Was heißt das?
++ Etwas hat sich so geändert, dass dein Code kaputtgehen kann
+- Nur Fehler wurden behoben
+- Es ist auf jeden Fall schneller
+! Neue Hauptversion: erst die Änderungsliste lesen.
+% Schreib `Gefahr(alt, neu)`: `kaputt möglich` bei neuer Hauptversion, `neue Funktionen` bei neuer Nebenversion, sonst `nur Korrekturen`.
+```
+Console.WriteLine(Gefahr(Console.ReadLine(), Console.ReadLine()));
+string Gefahr(string alt, string neu) => "?";
+```
+```
+Console.WriteLine(Gefahr(Console.ReadLine(), Console.ReadLine()));
+string Gefahr(string alt, string neu)
+{
+    var a = Version.Parse(alt); var b = Version.Parse(neu);
+    if (a.Major != b.Major) return "kaputt möglich";
+    if (a.Minor != b.Minor) return "neue Funktionen";
+    return "nur Korrekturen";
+}
+```
+< 1.2.3 ; 2.0.0
+< 1.2.3 ; 1.3.0
+< 1.2.3 ; 1.2.9
+! `Major`, `Minor`, `Build`: So heißen die Teile in der Klasse `Version`.
+% Löse Abhängigkeiten auf: Jede Bibliothek nennt eine Mindestversion von `Log`. Nimm die niedrigste **vorhandene**, die allen reicht. Gibt es keine: `Konflikt`.
+```
+var vorhanden = new[] { "1.0.0", "1.9.0", "1.10.0", "2.0.0" };
+var wuensche = Console.ReadLine().Split(' ');
+Console.WriteLine(wuensche.Max());
+```
+```
+var vorhanden = new[] { "1.0.0", "1.9.0", "1.10.0", "2.0.0" };
+var wuensche = Console.ReadLine().Split(' ');
+var min = wuensche.Select(Version.Parse).Max();
+var passt = vorhanden.Select(Version.Parse).Where(v => v >= min).OrderBy(v => v).FirstOrDefault();
+Console.WriteLine(passt == null ? "Konflikt" : passt.ToString());
+```
+< 1.0.0 1.8.0
+< 1.9.5 1.2.0
+< 3.0.0 1.0.0
+! Die höchste Mindestversion bestimmt, dann die kleinste, die passt.
+## p-compiler | Projekt: Dein eigener Compiler | denken
+**Dein Auftrag:** Ein echter Compiler. Quelltext rein, Befehle für die Stapelmaschine raus, und die Maschine führt sie aus.
+Etappen: 1. Codeerzeugung, 2. Maschine, 3. Variablen, Abschluss: alles zusammen.
+---
+Unsere Sprache hat Zeilen wie `x = 2 + 3 * 4` und `zeig x`.
+Technische Hürde: Die Befehle müssen in der richtigen Reihenfolge kommen: erst links, dann rechts, dann rechnen (**Postfix**).
+% **Etappe 1:** `Uebersetze` macht aus einem Ausdruck mit einstelligen Zahlen, `+` und `*` die Befehle, mit Leerzeichen getrennt: `2+3*4` → `2 3 4 * +`.
+```
+string s = Console.ReadLine(); int i = 0;
+var aus = new List<string>();
+Console.WriteLine(string.Join(" ", aus));
+```
+```
+string s = Console.ReadLine(); int i = 0;
+var aus = new List<string>();
+Summe();
+Console.WriteLine(string.Join(" ", aus));
+void Summe()
+{
+    Produkt();
+    while (i < s.Length && s[i] == '+') { i++; Produkt(); aus.Add("+"); }
+}
+void Produkt()
+{
+    Teil();
+    while (i < s.Length && s[i] == '*') { i++; Teil(); aus.Add("*"); }
+}
+void Teil()
+{
+    if (s[i] == '(') { i++; Summe(); i++; }
+    else aus.Add(s[i++].ToString());
+}
+```
+< 2+3*4
+< (2+3)*4
+< 7
+! Derselbe Parser wie vorher. Nur rechnet er nicht mehr, sondern **schreibt auf**, was zu rechnen ist.
+% **Etappe 2 und Abschlussprüfung:** Der ganze Compiler. Zeilen sind mit `;` getrennt: Zuweisung `name=ausdruck` oder `zeig ausdruck`. Zahlen dürfen mehrstellig sein. Unbekannter Name: `Zeile N: x gibt es nicht`, dann Schluss.
+```
+var vars = new Dictionary<string, int>();
+int nr = 0;
+foreach (string zeile in Console.ReadLine().Split(';'))
+{
+    nr++;
+}
+```
+```
+var vars = new Dictionary<string, int>();
+int nr = 0;
+try
+{
+    foreach (string zeile in Console.ReadLine().Split(';'))
+    {
+        nr++;
+        string z = zeile.Trim();
+        if (z.StartsWith("zeig ")) Console.WriteLine(Lauf(Uebersetze(z[5..])));
+        else
+        {
+            int g = z.IndexOf('=');
+            vars[z[..g].Trim()] = Lauf(Uebersetze(z[(g + 1)..]));
+        }
+    }
+}
+catch (KeyNotFoundException e) { Console.WriteLine($"Zeile {nr}: {e.Message} gibt es nicht"); }
+
+List<string> Uebersetze(string s)
+{
+    s = s.Replace(" ", "");
+    int i = 0; var aus = new List<string>();
+    Summe();
+    return aus;
+    void Summe() { Produkt(); while (i < s.Length && s[i] is '+' or '-') { char c = s[i++]; Produkt(); aus.Add(c.ToString()); } }
+    void Produkt() { Teil(); while (i < s.Length && s[i] == '*') { i++; Teil(); aus.Add("*"); } }
+    void Teil()
+    {
+        if (s[i] == '(') { i++; Summe(); i++; return; }
+        int a = i;
+        while (i < s.Length && char.IsLetterOrDigit(s[i])) i++;
+        aus.Add(s[a..i]);
+    }
+}
+int Lauf(List<string> befehle)
+{
+    var st = new Stack<int>();
+    foreach (string b in befehle)
+    {
+        if (b is "+" or "-" or "*")
+        {
+            int r = st.Pop(), l = st.Pop();
+            st.Push(b == "+" ? l + r : b == "-" ? l - r : l * r);
+        }
+        else if (char.IsDigit(b[0])) st.Push(int.Parse(b));
+        else st.Push(vars.TryGetValue(b, out int w) ? w : throw new KeyNotFoundException(b));
+    }
+    return st.Pop();
+}
+```
+< x = 2+3*4; zeig x; y = (x-4)*10; zeig y+x
+< a = 5; zeig b
+< zeig 100-20-3
+! Lexer, Parser, Codeerzeugung, Maschine, Fehlermeldung mit Zeile. Das ist ein Compiler, ohne Wenn und Aber.
+## p-sprache | Projekt: Deine eigene Programmiersprache | denken
+**Dein Auftrag:** Aus dem Rechner wird eine Sprache mit Bedingungen und Schleifen. Diesmal als **Interpreter**: Er läuft direkt durch die Zeilen.
+Die Sprache heißt, wie du willst. So sieht sie aus:
+```text
+n = 3
+solange n > 0
+  zeig n
+  n = n - 1
+ende
+wenn n == 0
+  zeig 99
+ende
+```
+Technische Hürde: Bei `ende` muss der Interpreter wissen, ob er zurückspringt (Schleife) oder weitergeht (Bedingung).
+% **Etappe 1:** `Wert` rechnet Ausdrücke der Form `a`, `a + b`, `a - b`, `a > b`, `a == b` (mit Leerzeichen getrennt). Vergleiche ergeben 1 oder 0. `x` ist 7.
+```
+var v = new Dictionary<string, int> { ["x"] = 7 };
+Console.WriteLine(Wert(Console.ReadLine()));
+int Wert(string s) => 0;
+```
+```
+var v = new Dictionary<string, int> { ["x"] = 7 };
+Console.WriteLine(Wert(Console.ReadLine()));
+int Wert(string s)
+{
+    var t = s.Split(' ');
+    int a = Teil(t[0]);
+    if (t.Length == 1) return a;
+    int b = Teil(t[2]);
+    return t[1] switch { "+" => a + b, "-" => a - b, ">" => a > b ? 1 : 0, "==" => a == b ? 1 : 0, _ => 0 };
+}
+int Teil(string t) => int.TryParse(t, out int n) ? n : v[t];
+```
+< x + 3
+< x > 10
+< x == 7
+< 5
+! Wahrheit als 1 und 0: So macht es auch C, und so macht es die CPU.
+% **Abschlussprüfung:** Der Interpreter. Zeilen sind mit `;` getrennt. Befehle: `name = ausdruck`, `zeig ausdruck`, `wenn ausdruck`, `solange ausdruck`, `ende`. Schachteln muss gehen!
+```
+var zeilen = Console.ReadLine().Split(';');
+var v = new Dictionary<string, int>();
+```
+```
+var zeilen = Console.ReadLine().Split(';');
+var v = new Dictionary<string, int>();
+var partner = new int[zeilen.Length];
+var offen = new Stack<int>();
+for (int i = 0; i < zeilen.Length; i++)
+{
+    zeilen[i] = zeilen[i].Trim();
+    if (zeilen[i].StartsWith("wenn ") || zeilen[i].StartsWith("solange ")) offen.Push(i);
+    if (zeilen[i] == "ende") { int a = offen.Pop(); partner[a] = i; partner[i] = a; }
+}
+for (int i = 0; i < zeilen.Length; i++)
+{
+    string z = zeilen[i];
+    if (z.StartsWith("zeig ")) Console.WriteLine(Wert(z[5..]));
+    else if (z.StartsWith("wenn ")) { if (Wert(z[5..]) == 0) i = partner[i]; }
+    else if (z.StartsWith("solange ")) { if (Wert(z[8..]) == 0) i = partner[i]; }
+    else if (z == "ende") { if (zeilen[partner[i]].StartsWith("solange ")) i = partner[i] - 1; }
+    else { int g = z.IndexOf(" = "); v[z[..g]] = Wert(z[(g + 3)..]); }
+}
+int Wert(string s)
+{
+    var t = s.Split(' ');
+    int a = Teil(t[0]);
+    if (t.Length == 1) return a;
+    int b = Teil(t[2]);
+    return t[1] switch { "+" => a + b, "-" => a - b, "*" => a * b, ">" => a > b ? 1 : 0, "==" => a == b ? 1 : 0, _ => 0 };
+}
+int Teil(string t) => int.TryParse(t, out int n) ? n : v[t];
+```
+< n = 3; solange n > 0; zeig n; n = n - 1; ende; wenn n == 0; zeig 99; ende
+< a = 1; solange 4 > a; b = 0; solange a > b; b = b + 1; ende; zeig b * b; a = a + 1; ende
+< wenn 1 > 2; zeig 5; ende; zeig 7
+! Du hast eine Programmiersprache erfunden, die Schleifen kann. Damit lässt sich theoretisch **alles** berechnen.

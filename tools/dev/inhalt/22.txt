@@ -1,0 +1,997 @@
+# Engine-Werkstatt 1 | Bau deine eigene Spiele-Engine | Engine | 10
+## render | Rendering: aus Zahlen wird ein Bild | spiele
+Ein Bildschirm ist nur eine Tabelle voller Farben. **Rendern** heißt: diese Tabelle füllen und zeigen, 60-mal pro Sekunde.
+Unsere Engine hat ein kleines Bild. Jede Zahl ist eine Farbe, am Ende wird aus jeder Zahl ein Kästchen:
+```
+var b = new Bild(8, 4);
+b.Punkt(2, 1, 3);
+b.Punkt(5, 2, 1);
+b.Zeige();
+class Bild
+{
+    static string[] farben = { "⬛", "🟥", "🟦", "🟩", "🟨", "⬜" };
+    int[,] p; public int B, H;
+    public Bild(int b, int h) { B = b; H = h; p = new int[h, b]; }
+    public void Punkt(int x, int y, int f)
+    {
+        if (x < 0 || y < 0 || x >= B || y >= H) return;   // außerhalb: nichts tun
+        p[y, x] = f;
+    }
+    public void Zeige()
+    {
+        for (int y = 0; y < H; y++)
+        {
+            for (int x = 0; x < B; x++) Console.Write(farben[p[y, x]]);
+            Console.WriteLine();
+        }
+    }
+}
+```
+---
+Ablauf in **jedem** Bild: 1. alles löschen, 2. Hintergrund malen, 3. Figuren darüber, 4. zeigen.
+Was später gemalt wird, liegt oben. Das heißt **Maler-Prinzip**, in Unity stellst du es mit `sortingOrder` ein.
+Echte Engines malen auf ein **zweites**, unsichtbares Bild und tauschen am Ende. Sonst sähe man das Bild entstehen. Das nennt man **Double Buffering**.
+i Ein Daumenkino: Jede Seite ist ein ganzes neues Bild. Niemand radiert auf der alten Seite herum.
+x Das Löschen am Anfang vergessen. Dann zieht jede Figur eine Spur hinter sich her.
+k Rendern: löschen, von hinten nach vorn malen, zeigen, 60-mal pro Sekunde.
+u Öffne im Spiele-Studio ein Hüpfspiel und ändere bei einem Ding die „Ebene“. Sieh zu, wie es vor oder hinter die anderen rutscht.
+```s
+int[,] bild = new int[4, 8];           // [Zeile, Spalte]
+bild[1, 2] = 3;                        // Farbe 3
+bool drin = 2 >= 0 && 2 < bild.GetLength(1);
+```
+? Eine Figur zieht beim Laufen eine Spur. Was fehlt?
++ Das Bild wird nicht vor jedem Malen gelöscht
+- Die Figur ist zu schnell
+- Es gibt zu wenige Farben
+! Die alten Punkte stehen noch in der Tabelle.
+> Was steht am Ende an Platz [0, 0]?
+```
+int[,] p = new int[2, 2];
+void Rechteck(int f) { for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) p[y, x] = f; }
+Rechteck(4);
+Rechteck(7);
+Console.WriteLine(p[0, 0]);
+```
+! Das letzte Rechteck übermalt alles davor.
+% Gib der Engine `Rechteck(x, y, breite, hoehe, farbe)`. Es soll `Punkt` benutzen, damit auch halb draußen liegende Rechtecke nicht abstürzen.
+```
+var b = new Bild(8, 4);
+b.Rechteck(0, 3, 8, 1, 3);
+b.Rechteck(6, 1, 5, 2, 1);
+b.Zeige();
+class Bild
+{
+    static string[] farben = { "⬛", "🟥", "🟦", "🟩", "🟨", "⬜" };
+    int[,] p; public int B, H;
+    public Bild(int b, int h) { B = b; H = h; p = new int[h, b]; }
+    public void Punkt(int x, int y, int f) { if (x >= 0 && y >= 0 && x < B && y < H) p[y, x] = f; }
+    public void Zeige()
+    {
+        for (int y = 0; y < H; y++) { for (int x = 0; x < B; x++) Console.Write(farben[p[y, x]]); Console.WriteLine(); }
+    }
+}
+```
+```
+var b = new Bild(8, 4);
+b.Rechteck(0, 3, 8, 1, 3);
+b.Rechteck(6, 1, 5, 2, 1);
+b.Zeige();
+class Bild
+{
+    static string[] farben = { "⬛", "🟥", "🟦", "🟩", "🟨", "⬜" };
+    int[,] p; public int B, H;
+    public Bild(int b, int h) { B = b; H = h; p = new int[h, b]; }
+    public void Punkt(int x, int y, int f) { if (x >= 0 && y >= 0 && x < B && y < H) p[y, x] = f; }
+    public void Rechteck(int x, int y, int b, int h, int f)
+    {
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < b; i++)
+                Punkt(x + i, y + j, f);
+    }
+    public void Zeige()
+    {
+        for (int y = 0; y < H; y++) { for (int x = 0; x < B; x++) Console.Write(farben[p[y, x]]); Console.WriteLine(); }
+    }
+}
+```
+m Punkt\(\s*x\s*\+ | Ruf in Rechteck die Methode Punkt auf.
+! Das Rechteck ragt rechts hinaus, und `Punkt` schluckt alles, was nicht passt.
+% Zeichne eine **Linie** von (0,0) nach (7,3). Geh in 7 Schritten nach rechts und rechne die Höhe mit: `y = x * 3 / 7`, gerundet mit `Math.Round`.
+```
+int[,] p = new int[4, 8];
+for (int y = 0; y < 4; y++)
+{
+    for (int x = 0; x < 8; x++) Console.Write(p[y, x] == 1 ? "🟨" : "⬛");
+    Console.WriteLine();
+}
+```
+```
+int[,] p = new int[4, 8];
+for (int x = 0; x < 8; x++)
+{
+    int y = (int)Math.Round(x * 3 / 7.0);
+    p[y, x] = 1;
+}
+for (int y = 0; y < 4; y++)
+{
+    for (int x = 0; x < 8; x++) Console.Write(p[y, x] == 1 ? "🟨" : "⬛");
+    Console.WriteLine();
+}
+```
+m Math\.Round | Runde die Höhe mit Math.Round.
+! Teil durch `7.0`, nicht durch `7`, sonst schneidet C# die Kommastellen ab.
+## sprite | Sprites: Figuren aus Pixeln | spiele
+Ein **Sprite** ist ein kleines Bild, das auf das große kopiert wird. Wichtig ist die **durchsichtige** Farbe: Diese Punkte werden übersprungen.
+```
+string[] herz = { ".#.#.", "#####", ".###.", "..#.." };
+string[,] p = new string[5, 8];
+for (int y = 0; y < 5; y++) for (int x = 0; x < 8; x++) p[y, x] = "🟦";
+Male(herz, 1, 0);
+for (int y = 0; y < 5; y++) { for (int x = 0; x < 8; x++) Console.Write(p[y, x]); Console.WriteLine(); }
+void Male(string[] s, int px, int py)
+{
+    for (int y = 0; y < s.Length; y++)
+        for (int x = 0; x < s[y].Length; x++)
+            if (s[y][x] != '.') p[py + y, px + x] = "🟥";
+}
+```
+---
+Umdrehen brauchst du dafür kein zweites Bild: Lies die Spalten einfach von hinten. Das ist Unitys `flipX`.
+Viele kleine Bilder legt man in **ein** großes, den **Sprite Atlas**. So muss die Grafikkarte nicht ständig das Bild wechseln, und das ist viel schneller.
+i Ein Sprite ist ein Aufkleber: Du klebst nur das Motiv auf, nicht die durchsichtige Folie drum herum.
+x Für „nach links“ und „nach rechts“ zwei Bilder malen. Doppelte Arbeit, doppelter Speicher.
+k Ein Sprite kopieren heißt: Punkt für Punkt, Durchsichtiges überspringen.
+u Mal im Studio eine eigene Figur mit durchsichtigem Rand und setz sie vor einen bunten Hintergrund.
+```s
+string[] s = { ".#.", "###" };
+int breite = s[0].Length;
+char gespiegelt = s[0][breite - 1 - 0];   // Spalte 0 von rechts gelesen
+```
+> Was wird ausgegeben?
+```
+string zeile = "#..";
+string neu = "";
+for (int x = 0; x < 3; x++) neu += zeile[3 - 1 - x];
+Console.WriteLine(neu);
+```
+! Von hinten gelesen wandert das `#` nach rechts.
+% Ergänze `Male` um `spiegeln`: Ist es `true`, wird das Sprite von rechts gelesen. Der Pfeil rechts soll nach links zeigen.
+```
+string[] pfeil = { ".#..", "####", ".#.." };
+string[,] p = new string[3, 10];
+for (int y = 0; y < 3; y++) for (int x = 0; x < 10; x++) p[y, x] = "⬛";
+Male(pfeil, 0, 0, false);
+Male(pfeil, 5, 0, true);
+for (int y = 0; y < 3; y++) { for (int x = 0; x < 10; x++) Console.Write(p[y, x]); Console.WriteLine(); }
+void Male(string[] s, int px, int py, bool spiegeln)
+{
+    for (int y = 0; y < s.Length; y++)
+        for (int x = 0; x < s[y].Length; x++)
+            if (s[y][x] != '.') p[py + y, px + x] = "🟨";
+}
+```
+```
+string[] pfeil = { ".#..", "####", ".#.." };
+string[,] p = new string[3, 10];
+for (int y = 0; y < 3; y++) for (int x = 0; x < 10; x++) p[y, x] = "⬛";
+Male(pfeil, 0, 0, false);
+Male(pfeil, 5, 0, true);
+for (int y = 0; y < 3; y++) { for (int x = 0; x < 10; x++) Console.Write(p[y, x]); Console.WriteLine(); }
+void Male(string[] s, int px, int py, bool spiegeln)
+{
+    for (int y = 0; y < s.Length; y++)
+        for (int x = 0; x < s[y].Length; x++)
+        {
+            char c = spiegeln ? s[y][s[y].Length - 1 - x] : s[y][x];
+            if (c != '.') p[py + y, px + x] = "🟨";
+        }
+}
+```
+! Ein Bild, zwei Richtungen.
+% Sortiere nach Ebene: Male die Dinge so, dass die kleinste `ebene` zuerst drankommt. Erwartet wird die Reihenfolge der Namen beim Malen.
+```
+var dinge = new List<Ding> { new Ding("Held", 5), new Ding("Himmel", -10), new Ding("Boden", 0) };
+foreach (var d in dinge) Console.WriteLine(d.Name);
+class Ding { public string Name; public int Ebene; public Ding(string n, int e) { Name = n; Ebene = e; } }
+```
+```
+var dinge = new List<Ding> { new Ding("Held", 5), new Ding("Himmel", -10), new Ding("Boden", 0) };
+dinge.Sort((a, b) => a.Ebene.CompareTo(b.Ebene));
+foreach (var d in dinge) Console.WriteLine(d.Name);
+class Ding { public string Name; public int Ebene; public Ding(string n, int e) { Name = n; Ebene = e; } }
+```
+m Sort|OrderBy | Sortiere die Liste, zum Beispiel mit dinge.Sort((a, b) => …).
+! Hinten zuerst, vorn zuletzt: das Maler-Prinzip.
+## kacheln | Tilemaps: Level aus Kacheln | spiele
+Ein Level aus 5000 einzelnen Objekten wäre langsam. Eine **Tilemap** ist nur eine Tabelle: Jede Zahl oder jedes Zeichen steht für eine Kachel.
+```
+string[] level =
+{
+    "........",
+    "..o..#..",
+    "########",
+};
+foreach (string zeile in level)
+{
+    foreach (char c in zeile) Console.Write(c == '#' ? "🟫" : c == 'o' ? "🟡" : "⬜");
+    Console.WriteLine();
+}
+```
+---
+Der große Vorteil: Um zu wissen, was an einer Stelle ist, musst du **nichts suchen**. Position geteilt durch Kachelgröße ergibt direkt Spalte und Zeile:
+```
+int kachel = 16;
+int px = 37, py = 20;
+Console.WriteLine("Spalte " + px / kachel + ", Zeile " + py / kachel);
+```
+Darum ist Kollision mit Kacheln so billig: Du prüfst nur die Felder direkt um die Figur.
+i Ein Mosaik: wenige Sorten Steine, oft wiederholt. Der Plan sagt nur „hier Sorte 3“.
+x Bei negativen Positionen `/` benutzen. `-5 / 16` ist 0, müsste aber -1 sein. Nimm `Math.Floor`.
+k Eine Tilemap ist eine Tabelle, und Position durch Kachelgröße ergibt das Feld.
+u Bau im Studio ein Level mit mindestens 40 Kacheln. Dinge ohne Funktion behandelt die Engine dort genau so: als Gitter.
+```s
+string[] level = { "..#", "###" };
+int spalte = (int)Math.Floor(37 / 16.0), zeile = 0;
+bool fest = level[zeile][spalte] == '#';
+```
+> Was wird ausgegeben?
+```
+Console.WriteLine((int)Math.Floor(-5 / 16.0));
+Console.WriteLine(-5 / 16);
+```
+! `Math.Floor` rundet immer nach unten, `/` bei ganzen Zahlen Richtung 0.
+% Schreib `Fest(px, py)` in Pixeln (Kachel 10 groß): Ist dort eine `#`-Kachel? Außerhalb des Levels gilt alles als fest, damit niemand hinausfällt.
+```
+string[] level = { "....", ".#..", "####" };
+Console.WriteLine(Fest(15, 15));
+Console.WriteLine(Fest(25, 15));
+Console.WriteLine(Fest(-1, 5));
+Console.WriteLine(Fest(5, 500));
+bool Fest(int px, int py) => false;
+```
+```
+string[] level = { "....", ".#..", "####" };
+Console.WriteLine(Fest(15, 15));
+Console.WriteLine(Fest(25, 15));
+Console.WriteLine(Fest(-1, 5));
+Console.WriteLine(Fest(5, 500));
+bool Fest(int px, int py)
+{
+    int x = (int)Math.Floor(px / 10.0), y = (int)Math.Floor(py / 10.0);
+    if (y < 0 || y >= level.Length || x < 0 || x >= level[y].Length) return true;
+    return level[y][x] == '#';
+}
+```
+! Erst der Rand, dann der Zugriff. Andersherum gäbe es einen Absturz.
+% **Autotiling:** Eine Erdkachel bekommt oben Gras, wenn über ihr Luft ist. Gib das Level mit `G` (Gras) statt `#` an diesen Stellen aus.
+```
+string[] level = { "..#..", ".###.", "#####" };
+```
+```
+string[] level = { "..#..", ".###.", "#####" };
+for (int y = 0; y < level.Length; y++)
+{
+    for (int x = 0; x < level[y].Length; x++)
+    {
+        char c = level[y][x];
+        if (c == '#' && (y == 0 || level[y - 1][x] == '.')) c = 'G';
+        Console.Write(c);
+    }
+    Console.WriteLine();
+}
+```
+! Du malst nur „Erde“, und die Engine setzt das Gras selbst. Unity nennt das Rule Tiles.
+## zeitschritt | Fixed Timestep: Physik im festen Takt | spiele
+Mal läuft ein Spiel mit 144 Bildern, mal mit 30. Rechnest du Physik einfach mit `deltaTime`, springt der Held auf jedem Gerät etwas anders hoch, und bei Ruckeln fällt er durch den Boden.
+Lösung: **sammeln und in festen Häppchen rechnen**.
+```
+double rest = 0, fest = 0.02;
+int schritte = 0;
+foreach (double dt in new[] { 0.016, 0.016, 0.050 })
+{
+    rest += dt;
+    while (rest >= fest) { schritte++; rest -= fest; }
+    Console.WriteLine(schritte);
+}
+```
+Nach einem langen Bild werden einfach mehrere Schritte nachgeholt.
+---
+In Unity ist das `FixedUpdate` (50-mal pro Sekunde), `Update` läuft einmal pro Bild. Regel: Physik in `FixedUpdate`, Tasten in `Update`.
+Vorsicht, **Todesspirale**: Dauert das Rechnen länger als die Zeit, die vergeht, kommen immer mehr Schritte dazu. Darum deckelt man `dt`, zum Beispiel auf 0,25 Sekunden.
+i Ein Metronom tickt gleichmäßig, egal wie hektisch die Leute im Raum sind.
+x Einen Tastendruck in `FixedUpdate` abfragen. Zwischen zwei Takten geht er manchmal verloren.
+k Zeit sammeln und in gleich großen Schritten abarbeiten, dann ist die Physik überall gleich.
+u Schreib im Studio ein Skript mit `FixedUpdate` und `Update`, die beide mitzählen, und gib nach 2 Sekunden beide Zahlen mit `Debug.Log` aus.
+```s
+double rest = 0; const double Fest = 0.02;
+rest += Math.Min(0.05, 0.25);          // dt, gedeckelt
+while (rest >= Fest) { /* Physik */ rest -= Fest; }
+```
+? Wohin gehört `rb.AddForce` in Unity?
++ In `FixedUpdate`
+- In `Update`
+- In `Awake`
+! Kräfte sind Physik und brauchen den festen Takt.
+% Die Kugel fällt (Schwerkraft 10). Rechne in festen Schritten zu 0,1 Sekunden. Beide Geräte sollen nach 1 Sekunde **dieselbe** Höhe ausgeben, eine Nachkommastelle.
+```
+Simuliere(10, 0.1);
+Simuliere(4, 0.25);
+void Simuliere(int bilder, double dt)
+{
+    double y = 0, v = 0;
+    for (int i = 0; i < bilder; i++) { v += 10 * dt; y += v * dt; }
+    Console.WriteLine(y.ToString("0.0"));
+}
+```
+```
+Simuliere(10, 0.1);
+Simuliere(4, 0.25);
+void Simuliere(int bilder, double dt)
+{
+    const double Fest = 0.1;
+    double y = 0, v = 0, rest = 0;
+    for (int i = 0; i < bilder; i++)
+    {
+        rest += dt;
+        while (rest >= Fest - 0.0001) { v += 10 * Fest; y += v * Fest; rest -= Fest; }
+    }
+    Console.WriteLine(y.ToString("0.0"));
+}
+```
+m while\s*\( | Arbeite die gesammelte Zeit in einer while-Schleife ab.
+! `0.0001` Spielraum, weil `double` nicht ganz genau rechnet. Ohne ihn ginge manchmal ein Schritt verloren.
+% Bau die Bremse gegen die Todesspirale: Pro Bild höchstens 5 Schritte, was übrig bleibt, wird weggeworfen. Gib für jedes Bild die Zahl der Schritte aus.
+```
+double rest = 0;
+foreach (double dt in new[] { 0.02, 3.0, 0.04 })
+{
+    rest += dt;
+    int n = 0;
+    Console.WriteLine(n);
+}
+```
+```
+double rest = 0;
+foreach (double dt in new[] { 0.02, 3.0, 0.04 })
+{
+    rest += dt;
+    int n = 0;
+    while (rest >= 0.02 && n < 5) { n++; rest -= 0.02; }
+    if (n == 5) rest = 0;
+    Console.WriteLine(n);
+}
+```
+! Das Spiel wird kurz langsamer, statt ganz einzufrieren.
+## kraft | Kräfte und Bewegung | spiele
+Echte Bewegung hat drei Stufen: Eine **Kraft** ändert die **Geschwindigkeit**, die Geschwindigkeit ändert die **Position**.
+```
+double y = 0, v = 0, g = -10, dt = 0.5;
+v = 8;                                // Absprung
+for (int i = 0; i < 4; i++)
+{
+    v += g * dt;                      // Kraft → Tempo
+    y += v * dt;                      // Tempo → Ort
+    Console.WriteLine($"y {y:0.0}  v {v:0.0}");
+}
+```
+Erst Tempo, **dann** Ort: Diese Reihenfolge (halb-implizites Euler-Verfahren) bleibt stabil. Andersherum schaukeln sich Federn und Umlaufbahnen langsam auf.
+---
+Beschleunigung = Kraft geteilt durch Masse: `a = f / m`. Ein schwerer Kasten braucht mehr Kraft für dasselbe Tempo.
+**Reibung** bremst: Jeden Schritt ein bisschen Tempo wegnehmen, `v *= 0.9`. So rutscht der Held aus, statt sofort zu stehen.
+Eine **Feder** zieht umso stärker, je weiter sie gedehnt ist: `f = -k * abstand`. Damit baut man weiche Kameras und Wackelpudding.
+i Einkaufswagen: Du schiebst (Kraft), er wird schneller (Tempo), er rollt weg (Ort). Voll beladen reagiert er träger.
+x Den Ort direkt setzen (`x += 5`) und trotzdem Physik erwarten. Dann teleportierst du durch Wände.
+k Kraft ändert Tempo, Tempo ändert Ort, in genau dieser Reihenfolge.
+u Gib im Studio einer Kiste einen `Rigidbody2D` und ein Skript, das sie bei Tastendruck mit `AddForce` anschubst. Verändere die Masse.
+```s
+double v = 0, x = 0, dt = 0.02;
+double kraft = 20, masse = 2;
+v += kraft / masse * dt;
+v *= 0.98;                 // Reibung
+x += v * dt;
+```
+> Was wird ausgegeben?
+```
+double v = 0, x = 0;
+for (int i = 0; i < 3; i++) { v += 2; x += v; }
+Console.WriteLine(x);
+```
+! Tempo 2, 4, 6, zusammen 12.
+% Ein Ball fällt aus Höhe 10 (g = -10, dt = 0.1) und verliert beim Aufprall 40 % Tempo (`v = -v * 0.6`, `y = 0`). Gib aus, wie oft er in 40 Schritten aufprallt.
+```
+double y = 10, v = 0, dt = 0.1;
+int mal = 0;
+Console.WriteLine(mal);
+```
+```
+double y = 10, v = 0, dt = 0.1;
+int mal = 0;
+for (int i = 0; i < 40; i++)
+{
+    v += -10 * dt;
+    y += v * dt;
+    if (y <= 0)
+    {
+        y = 0;
+        v = -v * 0.6;
+        mal++;
+    }
+}
+Console.WriteLine(mal);
+```
+m 0\.6 | Nach dem Aufprall bleiben 60 % Tempo, in die andere Richtung.
+! Mit `y = 0` steckt der Ball nie im Boden fest.
+% Bau `Koerper` mit `Masse`, `Kraft(f)` und `Schritt(dt)`. Kräfte sammeln sich, bis `Schritt` sie benutzt und danach löscht. Erwartet: Der leichte ist viermal so weit.
+```
+var leicht = new Koerper(1); var schwer = new Koerper(4);
+foreach (var k in new[] { leicht, schwer })
+{
+    k.Kraft(8);
+    k.Schritt(1); k.Schritt(1);
+    Console.WriteLine(k.X);
+}
+```
+```
+var leicht = new Koerper(1); var schwer = new Koerper(4);
+foreach (var k in new[] { leicht, schwer })
+{
+    k.Kraft(8);
+    k.Schritt(1); k.Schritt(1);
+    Console.WriteLine(k.X);
+}
+class Koerper
+{
+    public double X, V, Masse;
+    double summe;
+    public Koerper(double masse) => Masse = masse;
+    public void Kraft(double f) => summe += f;
+    public void Schritt(double dt)
+    {
+        V += summe / Masse * dt;
+        X += V * dt;
+        summe = 0;
+    }
+}
+```
+m class\s+Koerper | Es fehlt die Klasse Koerper.
+! Kräfte sammeln und dann löschen: genau so arbeitet Unitys `AddForce`.
+## eingabe | Input-System: Tasten sauber auslesen | spiele
+„Taste gedrückt“ hat **drei** Bedeutungen: gerade **heruntergedrückt** (springen), wird **gehalten** (laufen), gerade **losgelassen** (Bogen schießen).
+Dafür merkt sich die Engine zwei Zustände: jetzt und im letzten Bild.
+```
+var t = new Tasten();
+foreach (bool unten in new[] { false, true, true, false })
+{
+    t.Neu(unten);
+    Console.WriteLine($"gedrückt {t.Gedrueckt}, gehalten {t.Gehalten}, los {t.Los}");
+}
+class Tasten
+{
+    bool jetzt, vorher;
+    public void Neu(bool unten) { vorher = jetzt; jetzt = unten; }
+    public bool Gehalten => jetzt;
+    public bool Gedrueckt => jetzt && !vorher;
+    public bool Los => !jetzt && vorher;
+}
+```
+---
+Zweite Idee: Frag im Spiel nicht nach der **Taste**, sondern nach der **Aktion**. „Springen“ liegt dann auf Leertaste, Pfeil hoch **und** Knopf A. Umbelegen wird kinderleicht. So macht es Unitys neues Input System.
+Dritte Idee für gutes Spielgefühl: **Eingabepuffer**. Drückt jemand 0,1 Sekunden zu früh auf Springen, merk es dir und spring bei der Landung.
+i Der Lichtschalter: „an“ ist ein Zustand, „klick“ ist ein Moment. Springen braucht den Klick.
+x Springen auf `GetKey` statt `GetKeyDown` legen. Dann springt der Held 60-mal pro Sekunde.
+k Vergleiche jetzt mit dem letzten Bild, und frag nach Aktionen statt nach Tasten.
+u Belege im Studio eine eigene Taste mit einer Aktion, zum Beispiel E für „Tür öffnen“ mit `Input.GetKeyDown(KeyCode.E)`.
+```s
+bool jetzt = true, vorher = false;
+bool gedrueckt = jetzt && !vorher;     // nur in diesem Bild
+bool los = !jetzt && vorher;
+```
+? Der Held soll laufen, solange die Taste unten ist. Was fragst du ab?
++ Gehalten (`GetKey`)
+- Gedrückt (`GetKeyDown`)
+- Losgelassen (`GetKeyUp`)
+! `GetKeyDown` wäre nur für ein einziges Bild wahr.
+% Bau die Aktions-Belegung: `Belege("springen", "W")`, dann sagt `Aktiv("springen", tasten)`, ob **eine** der belegten Tasten in der Liste ist.
+```
+var e = new Eingabe();
+e.Belege("springen", "Leer"); e.Belege("springen", "W");
+Console.WriteLine(e.Aktiv("springen", new List<string> { "A", "W" }));
+Console.WriteLine(e.Aktiv("springen", new List<string> { "A" }));
+Console.WriteLine(e.Aktiv("tanzen", new List<string> { "A" }));
+class Eingabe
+{
+}
+```
+```
+var e = new Eingabe();
+e.Belege("springen", "Leer"); e.Belege("springen", "W");
+Console.WriteLine(e.Aktiv("springen", new List<string> { "A", "W" }));
+Console.WriteLine(e.Aktiv("springen", new List<string> { "A" }));
+Console.WriteLine(e.Aktiv("tanzen", new List<string> { "A" }));
+class Eingabe
+{
+    Dictionary<string, List<string>> belegung = new();
+    public void Belege(string aktion, string taste)
+    {
+        if (!belegung.ContainsKey(aktion)) belegung[aktion] = new List<string>();
+        belegung[aktion].Add(taste);
+    }
+    public bool Aktiv(string aktion, List<string> unten)
+    {
+        if (!belegung.ContainsKey(aktion)) return false;
+        foreach (string t in belegung[aktion])
+            if (unten.Contains(t)) return true;
+        return false;
+    }
+}
+```
+m Dictionary< | Ein Dictionary von Aktion zu Tasten passt gut.
+! Das Spiel kennt nur noch „springen“. Welche Taste das ist, steht an einer einzigen Stelle.
+% Bau den Eingabepuffer. Jede Zeile ist ein Bild: `s` = Sprungtaste gedrückt, `b` = steht auf dem Boden (auch `sb`). Ein Druck gilt noch 2 Bilder lang. Gib bei jedem Sprung `hopp` aus.
+```
+string[] bilder = { "s", "", "b", "", "s", "", "", "b" };
+```
+```
+string[] bilder = { "s", "", "b", "", "s", "", "", "b" };
+int puffer = 0;
+foreach (string b in bilder)
+{
+    if (b.Contains('s')) puffer = 3;
+    if (puffer > 0 && b.Contains('b'))
+    {
+        Console.WriteLine("hopp");
+        puffer = 0;
+    }
+    if (puffer > 0) puffer--;
+}
+```
+! Der erste Druck kam 2 Bilder vor der Landung und zählt, der zweite 3 Bilder davor und verfällt. Spieler merken das nicht, sie finden die Steuerung einfach „gut“.
+## szenen | Szenen: Menü, Spiel, Game Over | spiele
+Menü, Level und Game Over sind verschiedene Welten mit eigenen Regeln. Jede wird eine **Szene** mit drei Momenten: `Rein`, `Bild`, `Raus`.
+```
+var l = new Leiter();
+l.Gehe(new Menue());
+l.Gehe(new Level());
+abstract class Szene { public virtual void Rein() { } public virtual void Bild() { } public virtual void Raus() { } }
+class Menue : Szene { public override void Rein() => Console.WriteLine("Musik an"); public override void Raus() => Console.WriteLine("Musik aus"); }
+class Level : Szene { public override void Rein() => Console.WriteLine("Level laden"); }
+class Leiter
+{
+    Szene akt;
+    public void Gehe(Szene neu) { akt?.Raus(); akt = neu; akt.Rein(); }
+}
+```
+---
+Was soll einen Wechsel **überleben**? Punkte und Musik zum Beispiel. In Unity: `DontDestroyOnLoad`. In deiner Engine: ein Objekt, das dem Leiter gehört und nicht der Szene.
+**Pause** ist keine neue Szene, sondern eine, die **oben drauf** liegt. Dafür nimmt man statt einer Variable einen `Stack<Szene>`.
+i Im Theater: Vorhang zu, Umbau, Vorhang auf. Die Schauspieler der alten Szene laufen nicht mehr herum.
+x Mitten im Bild wechseln, während noch Dinge aktualisiert werden. Merk dir den Wunsch und wechsle am Ende des Bildes.
+k Eine Szene hat Rein, Bild und Raus, und ein Leiter wechselt sie sauber.
+u Bau im Studio ein Game Over: Bei 0 Leben kommt eine Nachricht, und eine Taste startet mit `SceneManager.LoadScene(0)` neu.
+```s
+abstract class Szene
+{
+    public virtual void Rein() { }
+    public virtual void Raus() { }
+}
+class Leiter { Szene akt; public void Gehe(Szene n) { akt?.Raus(); akt = n; akt.Rein(); } }
+```
+? Warum wechselt man die Szene erst am **Ende** des Bildes?
++ Sonst arbeiten Dinge weiter, die es gar nicht mehr gibt
+- Weil es dann schöner aussieht
+- Weil `Rein` sonst zweimal läuft
+! Halb alte, halb neue Welt führt zu den seltsamsten Fehlern.
+% Bau Pause mit einem Stapel: `Drauf(name)` legt eine Szene oben auf, `Weg()` nimmt sie wieder herunter. `Zeige()` nennt die oberste. Unter der letzten bleibt immer eine übrig.
+```
+var l = new Leiter("Spiel");
+l.Drauf("Pause"); l.Drauf("Optionen");
+l.Zeige();
+l.Weg(); l.Zeige();
+l.Weg(); l.Weg(); l.Zeige();
+class Leiter
+{
+    public Leiter(string start) { }
+    public void Drauf(string s) { }
+    public void Weg() { }
+    public void Zeige() { }
+}
+```
+```
+var l = new Leiter("Spiel");
+l.Drauf("Pause"); l.Drauf("Optionen");
+l.Zeige();
+l.Weg(); l.Zeige();
+l.Weg(); l.Weg(); l.Zeige();
+class Leiter
+{
+    Stack<string> stapel = new();
+    public Leiter(string start) => stapel.Push(start);
+    public void Drauf(string s) => stapel.Push(s);
+    public void Weg() { if (stapel.Count > 1) stapel.Pop(); }
+    public void Zeige() => Console.WriteLine(stapel.Peek());
+}
+```
+m Stack< | Ein Stack passt: oben drauf, oben weg.
+! Das Spiel darunter bleibt komplett erhalten, es wird nur gerade nicht aktualisiert.
+% Mach den Wechsel sicher: `Wuensche(s)` merkt sich nur die neue Szene. Erst `EndeDesBildes()` wechselt wirklich.
+```
+var l = new Leiter();
+l.Wuensche("Level 2");
+Console.WriteLine(l.Akt);
+l.EndeDesBildes();
+Console.WriteLine(l.Akt);
+l.EndeDesBildes();
+Console.WriteLine(l.Akt);
+class Leiter
+{
+    public string Akt = "Level 1";
+    public void Wuensche(string s) => Akt = s;
+    public void EndeDesBildes() { }
+}
+```
+```
+var l = new Leiter();
+l.Wuensche("Level 2");
+Console.WriteLine(l.Akt);
+l.EndeDesBildes();
+Console.WriteLine(l.Akt);
+l.EndeDesBildes();
+Console.WriteLine(l.Akt);
+class Leiter
+{
+    public string Akt = "Level 1";
+    string wunsch;
+    public void Wuensche(string s) => wunsch = s;
+    public void EndeDesBildes()
+    {
+        if (wunsch == null) return;
+        Akt = wunsch;
+        wunsch = null;
+    }
+}
+```
+! `null` heißt hier: Niemand will wechseln.
+## animation | Animation: Bilder und weiche Übergänge | spiele
+Eine **Bild-Animation** wechselt nach Zeit das Sprite. Aus der Zeit rechnest du die Nummer: Zeit mal Bilder pro Sekunde, Rest durch Anzahl.
+```
+string[] lauf = { "|", "/", "-", "\\" };
+double proSek = 8;
+foreach (double t in new[] { 0.0, 0.125, 0.3, 0.5, 0.9 })
+    Console.Write(lauf[(int)(t * proSek) % lauf.Length] + " ");
+Console.WriteLine();
+```
+---
+**Tweening** bewegt Werte weich von A nach B. Die Grundformel heißt `Lerp`: `a + (b - a) * t`, mit `t` von 0 bis 1.
+Schöner wird es mit einer Kurve (**Easing**): `t * t` startet langsam, `1 - (1 - t) * (1 - t)` bremst am Ende ab.
+```
+double Lerp(double a, double b, double t) => a + (b - a) * t;
+for (double t = 0; t <= 1; t += 0.25)
+    Console.WriteLine($"{Lerp(0, 100, t),5} | {Lerp(0, 100, 1 - (1 - t) * (1 - t)),6}");
+```
+Welche Animation läuft, entscheidet eine **Zustandsmaschine**: stehen, laufen, springen. In Unity ist das der Animator.
+i Aufzug: Er fährt weich an und bremst weich ab. Ohne Easing würde er dich an die Decke werfen.
+x Die Animation in Bildern statt in Sekunden zählen. Auf einem 120-Hz-iPad zappelt dann alles doppelt so schnell.
+k Bild-Nummer = Zeit × Tempo, Rest durch Anzahl. Weich wird es mit Lerp und Easing.
+u Mal im Studio einer Figur ein zweites Bild dazu und lass sie laufen. Der `Animator` wechselt die Bilder automatisch.
+```s
+double Lerp(double a, double b, double t) => a + (b - a) * t;
+int bild = (int)(0.3 * 8) % 4;         // Zeit 0,3 s, 8 Bilder/s, 4 Bilder
+Console.WriteLine(Lerp(10, 20, 0.5) + " " + bild);
+```
+> Was wird ausgegeben?
+```
+double Lerp(double a, double b, double t) => a + (b - a) * t;
+Console.WriteLine(Lerp(20, 40, 0.25));
+```
+! Ein Viertel des Weges von 20 nach 40.
+% Schreib `BildNr(zeit, anzahl, proSekunde, schleife)`. Mit Schleife beginnt sie von vorn, ohne bleibt sie auf dem letzten Bild stehen.
+```
+Console.WriteLine(BildNr(1.0, 4, 5, true));
+Console.WriteLine(BildNr(1.0, 4, 5, false));
+Console.WriteLine(BildNr(0.3, 4, 5, false));
+int BildNr(double zeit, int anzahl, double proSekunde, bool schleife) => 0;
+```
+```
+Console.WriteLine(BildNr(1.0, 4, 5, true));
+Console.WriteLine(BildNr(1.0, 4, 5, false));
+Console.WriteLine(BildNr(0.3, 4, 5, false));
+int BildNr(double zeit, int anzahl, double proSekunde, bool schleife)
+{
+    int n = (int)(zeit * proSekunde);
+    return schleife ? n % anzahl : Math.Min(n, anzahl - 1);
+}
+```
+! Laufen wiederholt sich, Sterben nicht.
+% Bau die Zustandsmaschine: Aus `boden` und `tempo` wird `springen` (nicht am Boden), `laufen` (Tempo über 0.1) oder `stehen`. Bei jedem **Wechsel** soll `neu: …` erscheinen, sonst nichts.
+```
+var a = new Figur();
+a.Neu(true, 0); a.Neu(true, 3); a.Neu(true, 4); a.Neu(false, 4); a.Neu(true, 0);
+class Figur
+{
+    public void Neu(bool boden, double tempo) { }
+}
+```
+```
+var a = new Figur();
+a.Neu(true, 0); a.Neu(true, 3); a.Neu(true, 4); a.Neu(false, 4); a.Neu(true, 0);
+class Figur
+{
+    string zustand = "";
+    public void Neu(bool boden, double tempo)
+    {
+        string z = !boden ? "springen" : Math.Abs(tempo) > 0.1 ? "laufen" : "stehen";
+        if (z == zustand) return;
+        zustand = z;
+        Console.WriteLine("neu: " + z);
+    }
+}
+```
+! Nur beim Wechsel neu starten. Sonst würde die Animation in jedem Bild wieder bei 0 anfangen und einfrieren.
+## klang | Audio: Töne sind auch nur Zahlen | spiele
+Ein Ton ist eine Liste von Zahlen zwischen -1 und 1, 44.100 Stück pro Sekunde. Eine **Sinuswelle** ergibt einen reinen Ton. Wie oft sie pro Sekunde schwingt (**Hertz**), bestimmt die Höhe.
+```
+int proSekunde = 8;                   // echt: 44100
+double hertz = 1;
+for (int i = 0; i < 8; i++)
+{
+    double wert = Math.Sin(2 * Math.PI * hertz * i / proSekunde);
+    Console.WriteLine(new string(' ', (int)Math.Round(wert * 8) + 8) + "*");
+}
+```
+---
+**Mischen** heißt: Zahlen addieren. Wird die Summe größer als 1, kratzt es (**Clipping**). Darum begrenzen.
+**Lautstärke** ist Malnehmen: `wert * 0.5`.
+In Spielen gibt es wenige **Kanäle**. Kommt ein neuer Ton und alle sind voll, muss ein unwichtiger weichen: Schritte vor Explosion? Lieber andersherum.
+i Lautsprecher-Membran: Jede Zahl sagt, wie weit sie gerade vorn oder hinten steht. 44.100-mal pro Sekunde.
+x Denselben Ton 20-mal gleichzeitig abspielen. Das wird nicht 20-mal schöner, sondern nur laut und kratzig.
+k Ton = viele Zahlen pro Sekunde, Mischen = addieren und begrenzen, Lautstärke = malnehmen.
+u Schreib im Studio ein Skript, das bei jeder dritten Münze einen anderen Ton spielt (`Ton.Spiele("…")`).
+```s
+double wert = Math.Sin(2 * Math.PI * 440 * 0.001);   // 440 Hz, nach 1 ms
+double gemischt = Math.Clamp(wert + 0.9, -1, 1);     // mischen + begrenzen
+```
+? Zwei Töne mit je Wert 0,8 laufen gleichzeitig. Was passiert ohne Begrenzen?
++ Die Summe 1,6 ist zu groß, es kratzt
+- Man hört nur den lauteren
+- Es wird leiser
+! Mehr als 1 kann der Lautsprecher nicht. Der Rest wird abgeschnitten.
+% Schreib `Mische(a, b, laut)`: beide Listen Wert für Wert addieren, mal `laut`, begrenzt auf -1 bis 1. Ist eine Liste kürzer, zählt sie dort als 0.
+```
+double[] a = { 0.5, 0.9, -0.9 };
+double[] b = { 0.5, 0.9, -0.9, 0.2 };
+foreach (double w in Mische(a, b, 1)) Console.Write(w + " ");
+Console.WriteLine();
+double[] Mische(double[] x, double[] y, double laut) => x;
+```
+```
+double[] a = { 0.5, 0.9, -0.9 };
+double[] b = { 0.5, 0.9, -0.9, 0.2 };
+foreach (double w in Mische(a, b, 1)) Console.Write(w + " ");
+Console.WriteLine();
+double[] Mische(double[] x, double[] y, double laut)
+{
+    var r = new double[Math.Max(x.Length, y.Length)];
+    for (int i = 0; i < r.Length; i++)
+    {
+        double s = (i < x.Length ? x[i] : 0) + (i < y.Length ? y[i] : 0);
+        r[i] = Math.Clamp(s * laut, -1, 1);
+    }
+    return r;
+}
+```
+m Clamp|Min | Begrenze die Summe, zum Beispiel mit Math.Clamp.
+! Das ist ein echter Audio-Mischer. Mehr macht ein Mischpult an dieser Stelle auch nicht.
+% Verwalte 2 Kanäle: `Spiele(name, wichtig)`. Ist kein Platz, fliegt der **unwichtigste** raus, aber nur, wenn der neue wichtiger ist. Gib am Ende die laufenden Töne aus.
+```
+var t = new Mischer();
+t.Spiele("Schritt", 1); t.Spiele("Münze", 3); t.Spiele("Explosion", 9); t.Spiele("Blatt", 0);
+Console.WriteLine(string.Join(", ", t.Laufend));
+class Mischer
+{
+    public List<string> Laufend = new();
+    public void Spiele(string name, int wichtig) => Laufend.Add(name);
+}
+```
+```
+var t = new Mischer();
+t.Spiele("Schritt", 1); t.Spiele("Münze", 3); t.Spiele("Explosion", 9); t.Spiele("Blatt", 0);
+Console.WriteLine(string.Join(", ", t.Laufend));
+class Mischer
+{
+    public List<string> Laufend = new();
+    List<int> werte = new();
+    public void Spiele(string name, int wichtig)
+    {
+        if (Laufend.Count == 2)
+        {
+            int k = werte[0] <= werte[1] ? 0 : 1;
+            if (werte[k] >= wichtig) return;
+            Laufend.RemoveAt(k); werte.RemoveAt(k);
+        }
+        Laufend.Add(name); werte.Add(wichtig);
+    }
+}
+```
+! Der Schritt weicht der Explosion, das fallende Blatt hört niemand.
+## spielstand | Save-System: Spielstände, die halten | daten
+Speichern ist mehr als eine Datei schreiben. Drei Dinge gehen in echten Spielen schief: Das Spiel stürzt **während** des Speicherns ab, jemand hat einen Stand aus einer **alten Version**, oder die Datei ist **kaputt**.
+```
+var s = new Stand { Version = 2, Level = 3, Gold = 50 };
+string text = $"{s.Version};{s.Level};{s.Gold}";
+File.WriteAllText("neu.sav", text);
+File.Move("neu.sav", "spiel.sav", true);     // erst jetzt ersetzen
+Console.WriteLine(File.ReadAllText("spiel.sav"));
+class Stand { public int Version, Level, Gold; }
+```
+Erst in eine neue Datei schreiben, dann in einem Rutsch umbenennen. So gibt es nie eine halb geschriebene.
+---
+**Version** immer mitspeichern. Beim Laden prüfst du sie und hebst alte Stände Schritt für Schritt an: 1 → 2 → 3.
+Speichere **Daten**, keine Objekte: Position und Name ja, der ganze `Gegner` mit Bild und Ton nein.
+Gegen Schummeln und kaputte Dateien hilft eine **Prüfsumme**: Stimmt sie nicht, wurde die Datei verändert.
+i Beim Umzug in ein neues Heft schreibst du erst alles fertig ab und wirfst dann das alte weg, nicht umgekehrt.
+x Alte Spielstände nach einem Update einfach nicht mehr laden können. Dafür gibt es sofort einen Stern.
+k Neu schreiben, dann umbenennen; Version mitspeichern; nur Daten, keine Objekte.
+u Speichere im Studio den Highscore mit `PlayerPrefs.SetInt` und zeig ihn beim nächsten Start an.
+```s
+File.WriteAllText("neu.sav", "2;3;50");
+File.Move("neu.sav", "spiel.sav", true);
+var t = File.ReadAllText("spiel.sav").Split(';');
+int version = int.Parse(t[0]);
+```
+? Warum schreibt man erst in eine zweite Datei?
++ Bei einem Absturz bleibt der alte Stand heil
+- Das geht schneller
+- Damit man zwei Spieler hat
+! Umbenennen passiert in einem Schritt, Schreiben nicht.
+% `Lade` bekommt einen Text. Version 1 war `1;LEVEL` ohne Gold: Dann ist Gold 0. Version 2 ist `2;LEVEL;GOLD`. Alles Kaputte ergibt einen neuen Stand mit Level 1, Gold 0. Gib `Level X, Gold Y` aus.
+```
+string text = Console.ReadLine();
+Console.WriteLine(Lade(text));
+string Lade(string s)
+{
+    var t = s.Split(';');
+    return $"Level {t[1]}, Gold {t[2]}";
+}
+```
+```
+string text = Console.ReadLine();
+Console.WriteLine(Lade(text));
+string Lade(string s)
+{
+    var t = s.Split(';');
+    int level = 1, gold = 0;
+    if (t.Length == 2 && t[0] == "1" && int.TryParse(t[1], out int a)) level = a;
+    else if (t.Length == 3 && t[0] == "2" && int.TryParse(t[1], out int b) && int.TryParse(t[2], out int g)) { level = b; gold = g; }
+    return $"Level {level}, Gold {gold}";
+}
+```
+< 2;7;120
+< 1;4
+< kaputt
+< 2;x;5
+! Laden darf niemals abstürzen. Lieber ein neuer Stand als ein Spiel, das nicht mehr startet.
+% Bau eine Prüfsumme: Summe aller Zeichenwerte mal ihrer Position (ab 1), Rest durch 9973. `Gueltig` prüft `daten#summe`.
+```
+string gut = Sichere("gold=50");
+Console.WriteLine(Gueltig(gut));
+Console.WriteLine(Gueltig(gut.Replace("50", "99")));
+string Sichere(string d) => d;
+bool Gueltig(string s) => true;
+```
+```
+string gut = Sichere("gold=50");
+Console.WriteLine(Gueltig(gut));
+Console.WriteLine(Gueltig(gut.Replace("50", "99")));
+int Summe(string d)
+{
+    int s = 0;
+    for (int i = 0; i < d.Length; i++) s = (s + d[i] * (i + 1)) % 9973;
+    return s;
+}
+string Sichere(string d) => d + "#" + Summe(d);
+bool Gueltig(string s)
+{
+    var t = s.Split('#');
+    return t.Length == 2 && t[1] == Summe(t[0]).ToString();
+}
+```
+! Mal Position, damit auch vertauschte Zeichen auffallen. Gegen echte Angreifer nimmt man HMAC, das kommt im Netzwerk-Pfad.
+## p-minispiel | Projekt: Dein Spiel auf deiner Engine | spiele
+**Dein Auftrag:** Verbinde alles aus der Werkstatt zu einem kleinen Spiel: Kachel-Level, Held mit Schwerkraft, Eingaben, Münzen, Ziel.
+Es läuft hier als Text, damit die Tests es prüfen können. Danach baust du es im Studio mit echten Bildern nach.
+Etappen: 1. Level und Kollision, 2. Schwerkraft und Springen, 3. Münzen, Ziel und Punkte.
+---
+Eingaben kommen als Text: jedes Zeichen ein Bild. `d` rechts, `a` links, `w` springen, `.` nichts.
+Technische Hürde: Waagerecht und senkrecht **getrennt** bewegen und prüfen. Sonst bleibt der Held an Kanten hängen.
+% **Etappe 1:** Bewege den Held `@` nach links und rechts, nie in eine Wand. Gib am Ende das Level aus.
+```
+string[] level = { "#######", "#.....#", "#######" };
+int x = 1, y = 1;
+foreach (char t in Console.ReadLine())
+{
+}
+Zeige();
+void Zeige()
+{
+    for (int j = 0; j < level.Length; j++)
+    {
+        for (int i = 0; i < level[j].Length; i++) Console.Write(i == x && j == y ? '@' : level[j][i]);
+        Console.WriteLine();
+    }
+}
+```
+```
+string[] level = { "#######", "#.....#", "#######" };
+int x = 1, y = 1;
+foreach (char t in Console.ReadLine())
+{
+    int dx = t == 'd' ? 1 : t == 'a' ? -1 : 0;
+    if (level[y][x + dx] != '#') x += dx;
+}
+Zeige();
+void Zeige()
+{
+    for (int j = 0; j < level.Length; j++)
+    {
+        for (int i = 0; i < level[j].Length; i++) Console.Write(i == x && j == y ? '@' : level[j][i]);
+        Console.WriteLine();
+    }
+}
+```
+< ddd
+< dddddddd
+< aad
+! Erst schauen, dann gehen.
+% **Etappe 2:** Schwerkraft: Steht er nicht auf `#`, fällt er pro Bild ein Feld. `w` geht nur vom Boden aus und hebt ihn die nächsten 2 Bilder je ein Feld. Gib nach jedem Bild die Höhe `y` aus, mit Leerzeichen dahinter.
+```
+string[] level = { "......", "......", "......", "......", "######" };
+int x = 1, y = 3, steigt = 0;
+foreach (char t in Console.ReadLine())
+{
+    Console.Write(y + " ");
+}
+```
+```
+string[] level = { "......", "......", "......", "......", "######" };
+int x = 1, y = 3, steigt = 0;
+foreach (char t in Console.ReadLine())
+{
+    int dx = t == 'd' ? 1 : t == 'a' ? -1 : 0;
+    if (x + dx >= 0 && x + dx < level[y].Length && level[y][x + dx] != '#') x += dx;
+    bool boden = level[y + 1][x] == '#';
+    if (t == 'w' && boden) steigt = 2;
+    if (steigt > 0) { steigt--; if (y > 0 && level[y - 1][x] != '#') y--; }
+    else if (!boden) y++;
+    Console.Write(y + " ");
+}
+```
+< w.....
+< ww....
+< ..
+! In der Luft bringt ein zweites `w` nichts. Das wäre der Doppelsprung.
+% **Etappe 3 und Prüfung:** Komplettes Spiel in einer Ebene: Münzen `o` einsammeln, `F` ist das Ziel, `^` sind Stacheln (zurück zum Start). Gib am Ende `Münzen N` und bei Erfolg `Geschafft!` aus.
+```
+var level = "@.o.^.o.F".ToCharArray();
+int start = 0, x = 0, muenzen = 0;
+```
+```
+var level = "@.o.^.o.F".ToCharArray();
+int start = 0, x = 0, muenzen = 0;
+bool fertig = false;
+foreach (char t in Console.ReadLine())
+{
+    int neu = x + (t == 'd' ? 1 : t == 'D' ? 2 : t == 'a' ? -1 : 0);
+    if (neu < 0 || neu >= level.Length) continue;
+    x = neu;
+    if (level[x] == 'o') { muenzen++; level[x] = '.'; }
+    if (level[x] == '^') x = start;
+    if (level[x] == 'F') { fertig = true; break; }
+}
+Console.WriteLine("Münzen " + muenzen);
+if (fertig) Console.WriteLine("Geschafft!");
+```
+< dddDddddd
+< dddd
+< ddaadd
+! `D` ist hier ein Sprung über ein Feld. Und jetzt: Bau genau dieses Level im Studio nach.

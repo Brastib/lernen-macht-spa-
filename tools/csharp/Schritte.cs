@@ -17,7 +17,7 @@ public class Einbau(SemanticModel m) : CSharpSyntaxRewriter
         int pos = danach ? s.Span.End : s.SpanStart;
         var wo = m.GetEnclosingSymbol(s.SpanStart);
         var da = m.LookupSymbols(pos).Where(x => x is ILocalSymbol or IParameterSymbol && SymbolEqualityComparer.Default.Equals(x.ContainingSymbol, wo) && x.Name != "args" && x.Name != "value" && x.Name != "").ToList();
-        da = da.Where(x => SymbolEqualityComparer.Default.Equals(x.ContainingSymbol, wo) && (x is ILocalSymbol { IsConst: true } ? x.Locations[0].SourceSpan.End <= pos : gut.Contains(x, SymbolEqualityComparer.Default)) && !((x as ILocalSymbol)?.Type ?? (x as IParameterSymbol).Type).IsRefLikeType)
+        da = da.Where(x => SymbolEqualityComparer.Default.Equals(x.ContainingSymbol, wo) && (x is ILocalSymbol { IsConst: true } ? x.Locations[0].SourceSpan.End <= pos : gut.Contains(x, SymbolEqualityComparer.Default)) && !((x as ILocalSymbol)?.Type ?? (x as IParameterSymbol).Type).IsRefLikeType && ((x as ILocalSymbol)?.Type ?? (x as IParameterSymbol).Type) is not IPointerTypeSymbol)
             .OrderBy(x => x.Locations[0].SourceSpan.Start).ToList();
         var teile = da.Select(x => $"(\"{x.Name}\", (object){x.Name})").ToList();
         if (wo is IMethodSymbol { IsStatic: false, ContainingType: { TypeKind: TypeKind.Class, IsRecord: false } ct } ms && ms.MethodKind != MethodKind.LocalFunction && !ct.IsImplicitlyDeclared && ct.Name != "Program") teile.Insert(0, "(\"this\", (object)this)");

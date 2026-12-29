@@ -1,0 +1,714 @@
+# Architektur | Programme, die groß werden dürfen | Architektur | 10
+## uml | UML: Klassen als Bild | klasse
+Bevor Profis viel Code schreiben, malen sie Kästen. **UML** ist die gemeinsame Zeichensprache dafür. Ein Kasten hat drei Teile: Name, Daten, Methoden.
+```text
++----------------------+
+|       Spieler        |
++----------------------+
+| - leben : int        |
+| + Name : string      |
++----------------------+
+| + Treffer(n : int)   |
++----------------------+
+```
+`+` heißt public, `-` heißt private, `#` heißt protected.
+---
+Wichtiger als die Kästen sind die **Pfeile** dazwischen:
+Leerer Dreieckspfeil `◁──`: **erbt von** (Boss ist ein Gegner)
+Gestrichelt mit Dreieck `◁- -`: **erfüllt das Interface**
+Gefüllte Raute `◆──`: **besteht aus** (Haus aus Räumen, ohne Haus keine Räume)
+Leere Raute `◇──`: **hat, aber nur geliehen** (Team hat Spieler)
+i Ein Grundriss zeigt, wo die Wände stehen, nicht wie die Tapete aussieht. UML auch: nur das Wichtige.
+x Jede kleine Klasse zeichnen. Nach zwei Wochen stimmt das Bild nicht mehr. Zeichne nur, was schwer zu verstehen ist.
+k UML zeigt Klassen als Kästen und ihre Beziehungen als Pfeile.
+```s
+// Boss ist ein Gegner     →  class Boss : Gegner
+// Haus besteht aus Räumen →  List<Raum> raeume = new();
+// Team hat Spieler        →  public Team(List<Spieler> s)
+class Raum { } class Haus { List<Raum> raeume = new(); }
+```
+? Welche Beziehung passt zu Auto und Motor?
++ Besteht aus (gefüllte Raute)
+- Erbt von (Dreieck)
+- Gar keine
+! Ein Auto **ist** kein Motor, es **hat** einen.
+% Setz den Bauplan in Code um: `Tier` ist abstrakt mit `+ Name : string` und `+ Laut() : string`. `Hund` und `Katze` erben (Wau, Miau). `Tierheim` hat eine private Liste und `+ Aufnehmen(t : Tier)`, `+ Konzert()`.
+```
+var h = new Tierheim();
+h.Aufnehmen(new Hund { Name = "Rex" });
+h.Aufnehmen(new Katze { Name = "Mimi" });
+h.Konzert();
+```
+```
+var h = new Tierheim();
+h.Aufnehmen(new Hund { Name = "Rex" });
+h.Aufnehmen(new Katze { Name = "Mimi" });
+h.Konzert();
+abstract class Tier
+{
+    public string Name;
+    public abstract string Laut();
+}
+class Hund : Tier { public override string Laut() => "Wau"; }
+class Katze : Tier { public override string Laut() => "Miau"; }
+class Tierheim
+{
+    List<Tier> tiere = new();
+    public void Aufnehmen(Tier t) => tiere.Add(t);
+    public void Konzert()
+    {
+        foreach (var t in tiere) Console.WriteLine(t.Name + ": " + t.Laut());
+    }
+}
+```
+m abstract\s+class\s+Tier | Tier soll abstrakt sein.
+! Aus Kästen wird Code, fast Zeile für Zeile.
+% Andersherum: Lass den Computer zeichnen. `Uml` gibt Klassenname, dann je Eigenschaft `+ Name : Typ` aus (Reflection).
+```
+Uml(typeof(Item));
+class Item { public string Name { get; set; } public int Preis { get; set; } }
+```
+```
+Uml(typeof(Item));
+void Uml(Type t)
+{
+    Console.WriteLine(t.Name);
+    foreach (var p in t.GetProperties())
+        Console.WriteLine($"+ {p.Name} : {p.PropertyType.Name}");
+}
+class Item { public string Name { get; set; } public int Preis { get; set; } }
+```
+m GetProperties | Hol die Eigenschaften mit GetProperties().
+! Programme, die Diagramme aus Code erzeugen, arbeiten genau so. Dann ist das Bild nie veraltet.
+## leben | Objektlebenszyklen: von new bis weg | verweis
+Jedes Objekt hat ein Leben: **entstehen** (`new`, Konstruktor), **benutzt werden**, **freigegeben werden**.
+Wer räumt auf? Zwei verschiedene Dinge:
+**Speicher** räumt der Garbage Collector irgendwann, wenn niemand mehr auf das Objekt zeigt.
+**Alles andere** (Dateien, Verbindungen, Töne, Event-Anmeldungen) räumst **du** auf, sofort, mit `Dispose`.
+```
+var s = new Spieler();
+var a = new Anzeige(s);
+s.Treffer();
+a.Dispose();
+s.Treffer();
+class Spieler { public event Action Getroffen; public void Treffer() { Console.WriteLine("Autsch"); Getroffen?.Invoke(); } }
+class Anzeige : IDisposable
+{
+    Spieler s;
+    public Anzeige(Spieler s) { this.s = s; s.Getroffen += Male; }
+    void Male() => Console.WriteLine("Balken neu");
+    public void Dispose() => s.Getroffen -= Male;
+}
+```
+---
+In größeren Programmen fragst du: **Wie lange** soll etwas leben?
+**Singleton**: eins für das ganze Programm (Einstellungen)
+**Scoped**: eins pro Vorgang (eine Anfrage, ein Level)
+**Transient**: jedes Mal ein neues (Würfelwurf)
+i Ein Leihfahrrad: ausleihen, fahren, **zurückgeben**. Wer es im Park liegen lässt, blockiert es für alle.
+x Sich bei einem Event anmelden und nie abmelden. Das Objekt lebt dann ewig weiter und malt im nächsten Level noch mit.
+k Speicher räumt der GC, alles andere gibst du selbst mit Dispose zurück.
+```s
+using var d = new Quelle();      // Dispose am Ende von selbst
+Console.WriteLine("arbeiten");
+class Quelle : IDisposable { public void Dispose() => Console.WriteLine("frei"); }
+```
+> Was wird ausgegeben?
+```
+{
+    using var a = new T("a");
+    using var b = new T("b");
+    Console.Write("x ");
+}
+class T : IDisposable { string n; public T(string n) => this.n = n; public void Dispose() => Console.Write(n + " "); }
+```
+! Aufgeräumt wird rückwärts: Was zuletzt kam, geht zuerst.
+% Das Level bekommt eigene Dinge, die am Ende **alle** verschwinden sollen. Schreib `Level`: `Merke(IDisposable)` sammelt, `Dispose()` gibt alles rückwärts frei.
+```
+using (var l = new Level())
+{
+    l.Merke(new Ding("Musik"));
+    l.Merke(new Ding("Gegner"));
+    Console.WriteLine("spielen");
+}
+class Ding : IDisposable
+{
+    string n; public Ding(string n) => this.n = n;
+    public void Dispose() => Console.WriteLine(n + " weg");
+}
+```
+```
+using (var l = new Level())
+{
+    l.Merke(new Ding("Musik"));
+    l.Merke(new Ding("Gegner"));
+    Console.WriteLine("spielen");
+}
+class Ding : IDisposable
+{
+    string n; public Ding(string n) => this.n = n;
+    public void Dispose() => Console.WriteLine(n + " weg");
+}
+class Level : IDisposable
+{
+    Stack<IDisposable> dinge = new();
+    public void Merke(IDisposable d) => dinge.Push(d);
+    public void Dispose()
+    {
+        while (dinge.Count > 0) dinge.Pop().Dispose();
+    }
+}
+```
+! Ein Besitzer für alles: Endet das Level, bleibt garantiert nichts liegen.
+% Bau ein **Singleton** für `Einstellungen`: `Einstellungen.Eine` liefert immer dasselbe Objekt, und von außen darf niemand `new` schreiben.
+```
+Einstellungen.Eine.Lautstaerke = 3;
+Console.WriteLine(Einstellungen.Eine.Lautstaerke);
+Console.WriteLine(ReferenceEquals(Einstellungen.Eine, Einstellungen.Eine));
+class Einstellungen
+{
+    public static Einstellungen Eine => new();
+    public int Lautstaerke = 10;
+}
+```
+```
+Einstellungen.Eine.Lautstaerke = 3;
+Console.WriteLine(Einstellungen.Eine.Lautstaerke);
+Console.WriteLine(ReferenceEquals(Einstellungen.Eine, Einstellungen.Eine));
+class Einstellungen
+{
+    public static Einstellungen Eine { get; } = new();
+    Einstellungen() { }
+    public int Lautstaerke = 10;
+}
+```
+m (private\s+)?Einstellungen\(\)\s*\{ | Mach den Konstruktor privat, damit niemand sonst new schreibt.
+! `=> new()` baut bei jedem Zugriff ein neues, `{ get; } = new()` genau einmal.
+## di | Dependency Injection: Lass dir geben, was du brauchst | handwerk
+Holt sich eine Klasse alles selbst mit `new`, klebt sie daran fest. Besser: Sie **bekommt** es von außen, über den Konstruktor. Das heißt **Dependency Injection** (DI).
+```
+new Bestellung(new Mail()).Fertig();
+new Bestellung(new Attrappe()).Fertig();
+interface INachricht { void Sende(string t); }
+class Mail : INachricht { public void Sende(string t) => Console.WriteLine("Mail: " + t); }
+class Attrappe : INachricht { public void Sende(string t) => Console.WriteLine("(Test) " + t); }
+class Bestellung
+{
+    readonly INachricht n;
+    public Bestellung(INachricht n) => this.n = n;
+    public void Fertig() => n.Sende("Paket ist da");
+}
+```
+---
+Bei 50 Klassen wird das Zusammenstecken mühsam. Das übernimmt ein **Container**: Du sagst einmal, was zu welchem Interface gehört, und er baut alles samt Zubehör. In ASP.NET Core ist er eingebaut:
+```text
+builder.Services.AddSingleton<INachricht, Mail>();
+builder.Services.AddTransient<Bestellung>();
+```
+i Ein Koch züchtet keine Hühner. Er bekommt Eier geliefert, und ob vom Bauern oder vom Markt, ist ihm egal.
+x Den Container überall hineinreichen und Sachen daraus holen. Dann sieht man einer Klasse nicht mehr an, was sie braucht.
+k Bekomm deine Helfer über den Konstruktor, am besten als Interface.
+```s
+new Spiel(new Laut()).Los();
+interface ITon { void Spiele(); }
+class Laut : ITon { public void Spiele() => Console.WriteLine("Bumm"); }
+class Spiel
+{
+    readonly ITon ton;
+    public Spiel(ITon ton) => this.ton = ton;
+    public void Los() => ton.Spiele();
+}
+```
+? Was ist der größte Gewinn von DI?
++ Teile lassen sich austauschen, auch gegen Test-Attrappen
+- Das Programm braucht weniger Speicher
+- Man braucht keine Interfaces mehr
+! Beim Testen willst du keine echte Mail verschicken.
+% `Wuerfelspiel` benutzt echten Zufall und ist nicht testbar. Lass dir einen `IWuerfel` geben und schreib `Immer6`. Ausgabe: `Gewonnen`.
+```
+new Wuerfelspiel().Spiele();
+class Wuerfelspiel
+{
+    public void Spiele()
+    {
+        int w = new Random().Next(1, 7);
+        Console.WriteLine(w == 6 ? "Gewonnen" : "Verloren");
+    }
+}
+```
+```
+new Wuerfelspiel(new Immer6()).Spiele();
+interface IWuerfel { int Wurf(); }
+class Immer6 : IWuerfel { public int Wurf() => 6; }
+class Zufall : IWuerfel { Random r = new(); public int Wurf() => r.Next(1, 7); }
+class Wuerfelspiel
+{
+    readonly IWuerfel w;
+    public Wuerfelspiel(IWuerfel w) => this.w = w;
+    public void Spiele() => Console.WriteLine(w.Wurf() == 6 ? "Gewonnen" : "Verloren");
+}
+```
+m interface\s+IWuerfel | Leg das Interface IWuerfel an.
+m Wuerfelspiel\(\s*IWuerfel | Der Konstruktor soll einen IWuerfel bekommen.
+! Zufall, Uhrzeit, Dateien, Netz: Alles Unberechenbare gehört hinter ein Interface.
+% Bau deinen eigenen DI-Container. `Hole<T>()` schaut den ersten Konstruktor an, holt sich jeden Parameter genauso und baut dann das Objekt.
+```
+var c = new Container();
+c.Merke<IMotor, Diesel>();
+c.Hole<Auto>().Fahre();
+interface IMotor { string Ton(); }
+class Diesel : IMotor { public string Ton() => "Rattata"; }
+class Auto { IMotor m; public Auto(IMotor m) => this.m = m; public void Fahre() => Console.WriteLine(m.Ton()); }
+class Container
+{
+    Dictionary<Type, Type> regeln = new();
+    public void Merke<I, K>() => regeln[typeof(I)] = typeof(K);
+    public T Hole<T>() => (T)Hole(typeof(T));
+    object Hole(Type t)
+    {
+        if (regeln.TryGetValue(t, out var echt)) t = echt;
+        return Activator.CreateInstance(t);
+    }
+}
+```
+```
+var c = new Container();
+c.Merke<IMotor, Diesel>();
+c.Hole<Auto>().Fahre();
+interface IMotor { string Ton(); }
+class Diesel : IMotor { public string Ton() => "Rattata"; }
+class Auto { IMotor m; public Auto(IMotor m) => this.m = m; public void Fahre() => Console.WriteLine(m.Ton()); }
+class Container
+{
+    Dictionary<Type, Type> regeln = new();
+    public void Merke<I, K>() => regeln[typeof(I)] = typeof(K);
+    public T Hole<T>() => (T)Hole(typeof(T));
+    object Hole(Type t)
+    {
+        if (regeln.TryGetValue(t, out var echt)) t = echt;
+        var teile = t.GetConstructors()[0].GetParameters().Select(p => Hole(p.ParameterType)).ToArray();
+        return Activator.CreateInstance(t, teile);
+    }
+}
+```
+m GetParameters | Schau mit GetConstructors()[0].GetParameters() nach, was gebraucht wird.
+! Rund 15 Zeilen, und du hast das Herz von ASP.NET Core verstanden.
+## mvc | MVC: Daten, Anzeige, Steuerung | handwerk
+Mischt man Rechnen, Anzeigen und Eingaben, geht jede Änderung überall kaputt. **MVC** trennt in drei:
+**Model**: die Daten und Regeln. Weiß nichts vom Bildschirm.
+**View**: zeigt das Model an. Entscheidet nichts.
+**Controller**: nimmt Eingaben und sagt dem Model, was passiert.
+```
+var m = new Zaehler(); var c = new Steuerung(m, new Ansicht());
+c.Taste('+'); c.Taste('+'); c.Taste('-');
+class Zaehler { public int Wert { get; private set; } public void Mehr() => Wert++; public void Weniger() { if (Wert > 0) Wert--; } }
+class Ansicht { public void Zeige(Zaehler z) => Console.WriteLine($"[ {z.Wert} ]"); }
+class Steuerung
+{
+    Zaehler m; Ansicht v;
+    public Steuerung(Zaehler m, Ansicht v) { this.m = m; this.v = v; }
+    public void Taste(char t) { if (t == '+') m.Mehr(); if (t == '-') m.Weniger(); v.Zeige(m); }
+}
+```
+---
+Der Test, ob du es richtig gemacht hast: Kannst du die Anzeige austauschen (Konsole, Fenster, Webseite), **ohne** das Model anzufassen? Dann ja.
+In ASP.NET Core heißen die Klassen wirklich so: `HomeController`, `Views/Home/Index.cshtml`.
+i Im Restaurant: Küche (Model), Teller auf dem Tisch (View), Bedienung (Controller). Der Gast läuft nicht selbst in die Küche.
+x Eine Spielregel in die View schreiben, etwa „bei 0 Leben rot und tot“. Rot ist Anzeige, tot ist Regel.
+k Model weiß die Regeln, View zeigt, Controller nimmt Eingaben.
+```s
+// Model: Regeln   View: zeigen   Controller: Eingabe → Model → View
+class Zaehler { public int Wert; }
+class Ansicht { public void Zeige(Zaehler z) => Console.WriteLine(z.Wert); }
+```
+? Wohin gehört „Ein Spieler kann höchstens 100 Leben haben“?
++ In das Model
+- In die View
+- In den Controller
+! Das ist eine Regel. Sie gilt, egal wie es aussieht oder wer die Taste drückt.
+% Schreib eine zweite View `Balken`, die den Wert als `■■■` zeigt. Model und Steuerung bleiben **unverändert**. Lass beide Views nacheinander laufen.
+```
+var m = new Zaehler();
+foreach (IAnsicht v in new IAnsicht[] { new Zahl() })
+{
+    var c = new Steuerung(m, v);
+    c.Taste('+'); c.Taste('+');
+}
+interface IAnsicht { void Zeige(Zaehler z); }
+class Zahl : IAnsicht { public void Zeige(Zaehler z) => Console.WriteLine(z.Wert); }
+class Zaehler { public int Wert { get; private set; } public void Mehr() => Wert++; }
+class Steuerung
+{
+    Zaehler m; IAnsicht v;
+    public Steuerung(Zaehler m, IAnsicht v) { this.m = m; this.v = v; }
+    public void Taste(char t) { if (t == '+') m.Mehr(); v.Zeige(m); }
+}
+```
+```
+var m = new Zaehler();
+foreach (IAnsicht v in new IAnsicht[] { new Zahl(), new Balken() })
+{
+    var c = new Steuerung(m, v);
+    c.Taste('+'); c.Taste('+');
+}
+interface IAnsicht { void Zeige(Zaehler z); }
+class Zahl : IAnsicht { public void Zeige(Zaehler z) => Console.WriteLine(z.Wert); }
+class Balken : IAnsicht { public void Zeige(Zaehler z) => Console.WriteLine(new string('■', z.Wert)); }
+class Zaehler { public int Wert { get; private set; } public void Mehr() => Wert++; }
+class Steuerung
+{
+    Zaehler m; IAnsicht v;
+    public Steuerung(Zaehler m, IAnsicht v) { this.m = m; this.v = v; }
+    public void Taste(char t) { if (t == '+') m.Mehr(); v.Zeige(m); }
+}
+```
+m class\s+Balken\s*:\s*IAnsicht | Balken muss IAnsicht erfüllen.
+! Neue Anzeige, null Zeilen Änderung an den Regeln. Das ist das Ziel.
+## mvvm | MVVM: Die Anzeige folgt von selbst | handwerk
+Bei Fenster-Programmen (WPF, WinUI, MAUI) nimmt man **MVVM**. Statt eines Controllers gibt es ein **ViewModel**: alle Werte, die auf dem Bildschirm stehen, fertig aufbereitet.
+Der Clou: Das ViewModel **meldet** jede Änderung, die View hängt sich dran. Niemand ruft mehr „zeichne neu“.
+```
+using System.ComponentModel;
+var vm = new KontoVM();
+vm.PropertyChanged += (s, e) => Console.WriteLine("Anzeige neu: " + e.PropertyName);
+vm.Stand = 50;
+vm.Stand = 50;
+class KontoVM : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged;
+    int stand;
+    public int Stand
+    {
+        get => stand;
+        set { if (stand == value) return; stand = value; PropertyChanged?.Invoke(this, new(nameof(Stand))); }
+    }
+}
+```
+---
+Drei Teile: **Model** (Daten, Regeln), **ViewModel** (was zeigt der Bildschirm gerade?), **View** (XAML, fast ohne Code).
+Hängt ein Wert von einem anderen ab, musst du **beide** melden: Ändert sich `Stand`, ändert sich auch `StandText`.
+Am PC nimmt dir das Paket `CommunityToolkit.Mvvm` das Tippen ab: `[ObservableProperty] int stand;` reicht dann.
+i Du abonnierst einen Kanal. Kommt ein Video, bekommst du Bescheid. Du fragst nicht jede Minute nach.
+x `PropertyChanged` vergessen. Der Wert stimmt, aber auf dem Bildschirm steht noch der alte. Das ist der Klassiker bei WPF.
+k Das ViewModel meldet Änderungen mit PropertyChanged, die View zieht von selbst nach.
+```s
+using System.ComponentModel;
+class VM : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged;
+    string name;
+    public string Name
+    {
+        get => name;
+        set { name = value; PropertyChanged?.Invoke(this, new(nameof(Name))); }
+    }
+}
+```
+? Der Wert im ViewModel ist neu, auf dem Bildschirm steht der alte. Woran liegt es meistens?
++ `PropertyChanged` wurde nicht ausgelöst
+- Das Model ist zu langsam
+- XAML kann keine Zahlen
+! Ohne Meldung weiß die View nichts davon.
+% Ergänze `Text` (`Stand: 50 €`), der sich aus `Stand` ergibt. Die View soll bei jeder Änderung **beide** Meldungen bekommen: erst `Stand`, dann `Text`.
+```
+using System.ComponentModel;
+var vm = new KontoVM();
+vm.PropertyChanged += (s, e) => Console.WriteLine(e.PropertyName + " → " + typeof(KontoVM).GetProperty(e.PropertyName).GetValue(vm));
+vm.Stand = 50;
+class KontoVM : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged;
+    int stand;
+    public int Stand
+    {
+        get => stand;
+        set { stand = value; }
+    }
+}
+```
+```
+using System.ComponentModel;
+var vm = new KontoVM();
+vm.PropertyChanged += (s, e) => Console.WriteLine(e.PropertyName + " → " + typeof(KontoVM).GetProperty(e.PropertyName).GetValue(vm));
+vm.Stand = 50;
+class KontoVM : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged;
+    int stand;
+    public int Stand
+    {
+        get => stand;
+        set
+        {
+            if (stand == value) return;
+            stand = value;
+            Melde(nameof(Stand));
+            Melde(nameof(Text));
+        }
+    }
+    public string Text => $"Stand: {Stand} €";
+    void Melde(string n) => PropertyChanged?.Invoke(this, new(n));
+}
+```
+m PropertyChanged\?\.Invoke | Löse PropertyChanged aus.
+! Eine kleine Hilfsmethode `Melde` hat fast jedes ViewModel.
+## repo | Repository: Woher die Daten kommen, ist egal | daten
+Deine Logik soll nicht wissen, ob Daten aus einer Datei, einer Datenbank oder dem Netz kommen. Dazwischen steht ein **Repository**: Es sieht aus wie eine Sammlung und versteckt den Rest.
+```
+IHelden r = new HeldenImSpeicher();
+r.Speichere(new Held(1, "Kim"));
+Console.WriteLine(r.Hole(1).Name);
+Console.WriteLine(r.Hole(9) == null);
+record Held(int Id, string Name);
+interface IHelden { Held Hole(int id); void Speichere(Held h); }
+class HeldenImSpeicher : IHelden
+{
+    Dictionary<int, Held> d = new();
+    public Held Hole(int id) => d.GetValueOrDefault(id);
+    public void Speichere(Held h) => d[h.Id] = h;
+}
+```
+---
+Für Tests nimmst du `HeldenImSpeicher`, im echten Spiel `HeldenInDatei`. Die Logik merkt keinen Unterschied.
+Übertreib es nicht: Ein Repository, das nur eine Zeile an EF Core weitergibt, ist unnötige Arbeit. EF Core **ist** schon eins.
+i An der Bibliothekstheke fragst du nach einem Buch. Ob es im Regal, im Keller oder in einer anderen Stadt liegt, ist nicht dein Problem.
+x SQL in die Methoden des Repositorys als Parameter hineinreichen. Dann weiß die Logik doch wieder, dass eine Datenbank dahintersteckt.
+k Ein Repository versteckt, wo die Daten liegen, hinter einem Interface.
+```s
+interface IHelden { Held Hole(int id); void Speichere(Held h); }
+record Held(int Id, string Name);
+```
+> Was wird ausgegeben?
+```
+var d = new Dictionary<int, string> { [1] = "a" };
+Console.WriteLine(d.GetValueOrDefault(2) ?? "leer");
+```
+! `GetValueOrDefault` wirft nicht, sondern gibt bei fehlendem Schlüssel `null`.
+% Schreib `HeldenInDatei`, das jeden Held als Zeile `1;Kim` in `helden.txt` ablegt. Das Programm oben bleibt, wie es ist: Das zweite Repository liest, was das erste schrieb.
+```
+if (File.Exists("helden.txt")) File.Delete("helden.txt");
+IHelden a = new HeldenInDatei();
+a.Speichere(new Held(1, "Kim")); a.Speichere(new Held(2, "Ali"));
+IHelden b = new HeldenInDatei();
+Console.WriteLine(b.Hole(2).Name);
+Console.WriteLine(b.Hole(7) == null);
+record Held(int Id, string Name);
+interface IHelden { Held Hole(int id); void Speichere(Held h); }
+```
+```
+if (File.Exists("helden.txt")) File.Delete("helden.txt");
+IHelden a = new HeldenInDatei();
+a.Speichere(new Held(1, "Kim")); a.Speichere(new Held(2, "Ali"));
+IHelden b = new HeldenInDatei();
+Console.WriteLine(b.Hole(2).Name);
+Console.WriteLine(b.Hole(7) == null);
+record Held(int Id, string Name);
+interface IHelden { Held Hole(int id); void Speichere(Held h); }
+class HeldenInDatei : IHelden
+{
+    const string Datei = "helden.txt";
+    public Held Hole(int id)
+    {
+        foreach (var z in File.ReadAllLines(Datei))
+        {
+            var t = z.Split(';');
+            if (int.Parse(t[0]) == id) return new Held(id, t[1]);
+        }
+        return null;
+    }
+    public void Speichere(Held h) => File.AppendAllText(Datei, $"{h.Id};{h.Name}\n");
+}
+```
+m class\s+HeldenInDatei\s*:\s*IHelden | HeldenInDatei muss IHelden erfüllen.
+! Datei statt Speicher, und oben hat sich keine Zeile geändert.
+## schichten | Clean Architecture: Abhängigkeiten nach innen | handwerk
+Stell dir dein Programm als Zwiebel vor. Ganz **innen** die Spielregeln, außen herum alles, was sich oft ändert: Datenbank, Oberfläche, Netz.
+Es gibt nur **eine** Regel: Abhängigkeiten zeigen immer **nach innen**. Der Kern kennt niemanden da draußen.
+```text
+Domain          Regeln und Dinge (Konto, Held)
+  Application   Abläufe (Überweise, StarteLevel) + Interfaces
+    Infrastructure   Datenbank, Dateien, Netz (erfüllt die Interfaces)
+    UI / Web         Fenster, Webseite, Konsole
+```
+In Visual Studio ist jede Schicht ein eigenes Projekt. Fehlt der Verweis, **kann** der Kern die Datenbank gar nicht benutzen.
+---
+```
+var u = new Ueberweise(new KontenImSpeicher());
+Console.WriteLine(u.Los("Kim", "Ali", 30));
+Console.WriteLine(u.Los("Kim", "Ali", 999));
+class Konto { public string Name; public int Stand; public bool Ab(int n) { if (n > Stand) return false; Stand -= n; return true; } }
+interface IKonten { Konto Hole(string name); }
+class Ueberweise
+{
+    IKonten k; public Ueberweise(IKonten k) => this.k = k;
+    public string Los(string von, string an, int n)
+    {
+        if (!k.Hole(von).Ab(n)) return "abgelehnt";
+        k.Hole(an).Stand += n; return "ok";
+    }
+}
+class KontenImSpeicher : IKonten
+{
+    List<Konto> l = new() { new() { Name = "Kim", Stand = 50 }, new() { Name = "Ali" } };
+    public Konto Hole(string n) => l.First(x => x.Name == n);
+}
+```
+`Konto` = Domain, `Ueberweise` und `IKonten` = Application, `KontenImSpeicher` = Infrastructure.
+i Ein Haus: Das Fundament weiß nicht, welche Farbe die Haustür hat. Die Tür zu tauschen, darf das Fundament nicht wackeln lassen.
+x Für ein Mini-Programm vier Projekte anlegen. Clean Architecture lohnt sich, wenn viele Leute lange daran arbeiten.
+k Die Regeln sind innen und kennen niemanden, alles andere hängt von ihnen ab.
+```s
+// Domain ← Application ← Infrastructure, UI
+interface IUhr { DateTime Jetzt { get; } }          // innen
+class EchteUhr : IUhr { public DateTime Jetzt => DateTime.Now; }   // außen
+```
+? Welche Klasse darf im Kern (Domain) stehen?
++ `Held` mit der Regel, wann er stirbt
+- `SqlVerbindung`
+- `HauptFenster`
+! Datenbank und Fenster sind austauschbar, die Regel nicht.
+% `Rabatt` fragt direkt `DateTime.Now` und ist darum nicht testbar. Der Kern soll ein `IUhr` benutzen. Teste mit einer festen Uhr: Am 24.12. kostet es die Hälfte.
+```
+Console.WriteLine(new Rabatt().Preis(80));
+class Rabatt
+{
+    public int Preis(int normal) => DateTime.Now.Month == 12 && DateTime.Now.Day == 24 ? normal / 2 : normal;
+}
+```
+```
+Console.WriteLine(new Rabatt(new FesteUhr(new DateTime(2026, 12, 24))).Preis(80));
+Console.WriteLine(new Rabatt(new FesteUhr(new DateTime(2026, 7, 1))).Preis(80));
+interface IUhr { DateTime Jetzt { get; } }
+class FesteUhr : IUhr
+{
+    public DateTime Jetzt { get; }
+    public FesteUhr(DateTime d) => Jetzt = d;
+}
+class Rabatt
+{
+    readonly IUhr uhr;
+    public Rabatt(IUhr uhr) => this.uhr = uhr;
+    public int Preis(int normal) => uhr.Jetzt is { Month: 12, Day: 24 } ? normal / 2 : normal;
+}
+```
+m interface\s+IUhr | Leg das Interface IUhr an.
+m Rabatt\(\s*IUhr | Rabatt soll die Uhr über den Konstruktor bekommen.
+! Gib auch den Preis an einem normalen Tag aus, dann hast du beide Fälle geprüft: 40 und 80.
+## p-rechner | Projekt: Taschenrechner mit Oberfläche | handwerk
+**Dein Auftrag:** ein Taschenrechner, bei dem Rechnen und Anzeige sauber getrennt sind (MVC). Die Oberfläche zeichnest du aus Zeichen.
+Etappen: 1. Model, 2. View, 3. Steuerung mit Tasten, 4. Prüfung mit Klammern und Vorrang.
+---
+Technische Hürde: Punkt vor Strich. Trick: Merk dir Summanden. Bei `+` und `-` fängt ein neuer an, bei `*` und `/` verrechnest du mit dem letzten.
+% **Etappe 1, Model:** `Eingabe` sammelt Tasten zu einer Anzeige. Ziffern hängen an, `C` löscht alles, `<` das letzte Zeichen. Leer zeigt `0`.
+```
+var m = new Model();
+foreach (char c in Console.ReadLine()) m.Taste(c);
+Console.WriteLine(m.Anzeige);
+class Model
+{
+    public string Anzeige => "0";
+    public void Taste(char c) { }
+}
+```
+```
+var m = new Model();
+foreach (char c in Console.ReadLine()) m.Taste(c);
+Console.WriteLine(m.Anzeige);
+class Model
+{
+    string s = "";
+    public string Anzeige => s == "" ? "0" : s;
+    public void Taste(char c)
+    {
+        if (c == 'C') s = "";
+        else if (c == '<') { if (s.Length > 0) s = s[..^1]; }
+        else s += c;
+    }
+}
+```
+< 12+3
+< 12C7
+< 9<
+! Das Model kennt keinen Bildschirm, nur einen Zustand.
+% **Etappe 2, View:** Zeichne den Rechner genau so: oben ein Rahmen mit der Anzeige rechtsbündig auf 11 Zeichen, darunter die Tasten.
+```
+Zeige("12+3");
+void Zeige(string anzeige)
+{
+    Console.WriteLine(anzeige);
+}
+```
+```
+Zeige("12+3");
+void Zeige(string anzeige)
+{
+    Console.WriteLine("+-------------+");
+    Console.WriteLine("| " + anzeige.PadLeft(11) + " |");
+    Console.WriteLine("+-------------+");
+    foreach (var r in new[] { "7 8 9 /", "4 5 6 *", "1 2 3 -", "0 C = +" })
+        Console.WriteLine("  [" + r.Replace(" ", "][") + "]");
+}
+```
+m PadLeft\(11\) | Rechtsbündig geht mit PadLeft(11).
+! `PadLeft` füllt links mit Leerzeichen auf.
+% **Etappe 3, Rechnen:** `Rechne` wertet z. B. `2+3*4` richtig aus: Punkt vor Strich, nur ganze Zahlen, `/` ganzzahlig.
+```
+Console.WriteLine(Rechne(Console.ReadLine()));
+int Rechne(string s) => 0;
+```
+```
+Console.WriteLine(Rechne(Console.ReadLine()));
+int Rechne(string s)
+{
+    var teile = new List<int>();
+    char z = '+'; int zahl = 0;
+    for (int i = 0; i <= s.Length; i++)
+    {
+        if (i < s.Length && char.IsDigit(s[i])) { zahl = zahl * 10 + (s[i] - '0'); continue; }
+        if (z == '+') teile.Add(zahl);
+        if (z == '-') teile.Add(-zahl);
+        if (z == '*') teile[^1] *= zahl;
+        if (z == '/') teile[^1] /= zahl;
+        if (i < s.Length) z = s[i];
+        zahl = 0;
+    }
+    return teile.Sum();
+}
+```
+< 2+3*4
+< 100-20/4-5
+< 7
+! Jeder Summand wartet in der Liste, bis er fertig multipliziert ist.
+% **Abschlussprüfung:** Jetzt auch mit Klammern: `(2+3)*4` und `2*(3+(4-1))`. Tipp: Eine Methode, die bei `(` sich selbst aufruft und bei `)` zurückkehrt.
+```
+string s = Console.ReadLine(); int i = 0;
+Console.WriteLine(Summe());
+int Summe() => 0;
+```
+```
+string s = Console.ReadLine(); int i = 0;
+Console.WriteLine(Summe());
+int Summe()
+{
+    int w = Produkt();
+    while (i < s.Length && s[i] is '+' or '-') w = s[i++] == '+' ? w + Produkt() : w - Produkt();
+    return w;
+}
+int Produkt()
+{
+    int w = Teil();
+    while (i < s.Length && s[i] is '*' or '/') w = s[i++] == '*' ? w * Teil() : w / Teil();
+    return w;
+}
+int Teil()
+{
+    if (s[i] == '(') { i++; int w = Summe(); i++; return w; }
+    int z = 0;
+    while (i < s.Length && char.IsDigit(s[i])) z = z * 10 + (s[i++] - '0');
+    return z;
+}
+```
+< (2+3)*4
+< 2*(3+(4-1))
+< 8/2-1
+! Das ist ein echter Parser (rekursiver Abstieg). Im Compiler-Pfad baust du damit eine ganze Sprache.

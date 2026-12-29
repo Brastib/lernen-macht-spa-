@@ -1,0 +1,867 @@
+# Die ganze Sprache | Alles, was C# noch kann | Sprache | 13
+## namespace | Namespaces: Ordnung mit Nachnamen | namen
+Zwei Klassen dürfen nicht gleich heißen. Außer sie haben verschiedene **Nachnamen**. Genau das ist ein `namespace`:
+```
+Console.WriteLine(new Spiel.Karte().Text);
+Console.WriteLine(new Navi.Karte().Text);
+namespace Spiel { class Karte { public string Text = "Herz Ass"; } }
+namespace Navi { class Karte { public string Text = "Bad König"; } }
+```
+Mit `using Spiel;` ganz oben sparst du dir den Nachnamen.
+---
+In echten Projekten hat jede Datei ihren Namespace, meistens wie der Ordner: Datei `Logik/Punkte.cs` → `namespace Spiel.Logik;` (mit Semikolon gilt er für die ganze Datei).
+Passen zwei `using` nicht zusammen, gib einen Spitznamen: `using Stadtplan = Navi.Karte;`
+i In der Klasse gibt es zwei Leons. „Leon Schmidt“ und „Leon Weber“ verwechselt niemand.
+x Den Namespace anders nennen als den Ordner. Es läuft, aber keiner findet die Datei.
+k Ein Namespace ist der Nachname einer Klasse, using erspart das Dazuschreiben.
+```s
+using Spiel.Logik;             // oben
+using Karte2 = Navi.Karte;     // Spitzname
+namespace Spiel.Logik { class Punkte { } }
+namespace Navi { class Karte { } }
+```
+> Was wird ausgegeben?
+```
+using K = B.Ding;
+Console.WriteLine(new K().N + new A.Ding().N);
+namespace A { class Ding { public int N = 1; } }
+namespace B { class Ding { public int N = 5; } }
+```
+! `K` ist der Spitzname für `B.Ding`, also 5 plus 1.
+* Welche Zeile ist falsch?
+```
+Console.WriteLine(new Werkzeug.Hammer().Kraft);
+Console.WriteLine(new Hammer().Kraft); //!
+namespace Werkzeug { class Hammer { public int Kraft = 9; } }
+```
+! Ohne `using Werkzeug;` kennt C# den kurzen Namen nicht.
+% Es gibt zwei Klassen `Punkt`. Leg `Mathe.Punkt` (Text `3|4`) und `Noten.Punkt` (Text `15 Punkte`) an und gib beide nacheinander aus.
+```
+Console.WriteLine(new Mathe.Punkt());
+Console.WriteLine(new Noten.Punkt());
+```
+```
+Console.WriteLine(new Mathe.Punkt());
+Console.WriteLine(new Noten.Punkt());
+namespace Mathe
+{
+    class Punkt { public override string ToString() => "3|4"; }
+}
+namespace Noten
+{
+    class Punkt { public override string ToString() => "15 Punkte"; }
+}
+```
+m namespace\s+Mathe | Leg namespace Mathe an.
+! Gleicher Vorname, anderer Nachname, kein Streit.
+% Kürz das Programm: Hol `Spiel.Logik` mit `using` herein, damit oben nur noch `Wuerfel.Hoch(3)` steht.
+```
+Console.WriteLine(Spiel.Logik.Wuerfel.Hoch(3));
+namespace Spiel.Logik { static class Wuerfel { public static int Hoch(int n) => n * n * n; } }
+```
+```
+using Spiel.Logik;
+Console.WriteLine(Wuerfel.Hoch(3));
+namespace Spiel.Logik { static class Wuerfel { public static int Hoch(int n) => n * n * n; } }
+```
+m using\s+Spiel\.Logik; | Oben fehlt using Spiel.Logik;
+! `using` steht immer vor allem anderen.
+## record | Records: Klassen für Daten | klasse
+Für reine Daten schreibst du sonst Konstruktor, Eigenschaften, `ToString` und Vergleich selbst. Ein `record` macht das in **einer** Zeile:
+```
+var a = new Item("Trank", 5);
+var b = new Item("Trank", 5);
+Console.WriteLine(a);
+Console.WriteLine(a == b);
+record Item(string Name, int Preis);
+```
+Zwei Records sind gleich, wenn ihre **Werte** gleich sind. Bei Klassen zählt nur, ob es dasselbe Objekt ist.
+---
+Records ändert man nicht, man macht eine **Kopie mit Änderung**:
+```
+var billig = new Item("Trank", 5);
+var teuer = billig with { Preis = 9 };
+Console.WriteLine(billig.Preis + " " + teuer.Preis);
+record Item(string Name, int Preis);
+```
+Das ist sicher: Niemand kann dir heimlich etwas verändern. `record struct` gibt es auch, das wird bei jeder Zuweisung kopiert.
+i Ein Record ist wie ein gedruckter Ausweis. Ändert sich die Adresse, kritzelst du nicht darauf herum, du bekommst einen neuen.
+x Einen Record für etwas nehmen, das sich ständig ändert, zum Beispiel den Spieler im Spiel. Dafür ist eine Klasse besser.
+k Record = Daten in einer Zeile, verglichen nach Werten, geändert mit with.
+```s
+var a = new Item("Trank", 5);
+var b = a with { Preis = 9 };   // Kopie mit Änderung
+bool gleich = a == b;           // vergleicht Werte
+record Item(string Name, int Preis);
+```
+> Was wird ausgegeben?
+```
+var a = new P(1, 2);
+var b = a with { Y = 2 };
+Console.WriteLine(a == b);
+Console.WriteLine(ReferenceEquals(a, b));
+record P(int X, int Y);
+```
+! Gleiche Werte, aber zwei verschiedene Objekte.
+_ Mach eine Kopie mit 100 Leben.
+```
+var h = new Held("Kim", 20);
+var neu = h [[with]] { Leben = 100 };
+Console.WriteLine(neu);
+record Held(string Name, int Leben);
+```
+~ new, copy, as
+! `with` kopiert alles und ändert nur, was in den Klammern steht.
+% Leg `record Schueler(string Name, int Note)` an. Gib den Schüler mit der besten (kleinsten) Note aus, so wie ihn C# von selbst schreibt.
+```
+var klasse = new List<Schueler> { new("Mia", 2), new("Tom", 1), new("Ali", 3) };
+```
+```
+var klasse = new List<Schueler> { new("Mia", 2), new("Tom", 1), new("Ali", 3) };
+Console.WriteLine(klasse.OrderBy(s => s.Note).First());
+record Schueler(string Name, int Note);
+```
+m record\s+Schueler | Nimm einen record.
+! Das schöne `ToString` bekommst du geschenkt.
+% `Heile` soll den Held **nicht** verändern, sondern einen neuen mit 10 Leben mehr liefern, höchstens 100.
+```
+var h = new Held("Kim", 95);
+var g = Heile(h);
+Console.WriteLine(h.Leben + " " + g.Leben);
+Held Heile(Held x) => x;
+record Held(string Name, int Leben);
+```
+```
+var h = new Held("Kim", 95);
+var g = Heile(h);
+Console.WriteLine(h.Leben + " " + g.Leben);
+Held Heile(Held x) => x with { Leben = Math.Min(100, x.Leben + 10) };
+record Held(string Name, int Leben);
+```
+m with | Nimm with für die geänderte Kopie.
+! Methoden, die nichts verändern, sind viel leichter zu testen.
+## tupel | Tuples: mehrere Werte auf einen Schlag | methode
+Ein **Tupel** bündelt Werte ohne eigene Klasse. Gib den Teilen Namen:
+```
+(string name, int punkte) best = ("Kim", 90);
+Console.WriteLine(best.name + " " + best.punkte);
+var (n, p) = best;          // auspacken
+Console.WriteLine(p);
+```
+---
+Zwei Tricks, die Profis ständig benutzen. **Tauschen** ohne Hilfsvariable und **Dictionary mit Doppelschlüssel**:
+```
+int a = 1, b = 2;
+(a, b) = (b, a);
+Console.WriteLine(a + " " + b);
+var karte = new Dictionary<(int x, int y), string> { [(2, 3)] = "Truhe" };
+Console.WriteLine(karte[(2, 3)]);
+```
+Wird aus dem Tupel etwas Dauerhaftes mit eigenen Methoden, mach einen `record` daraus.
+i Ein Tupel ist die Brotdose für unterwegs: schnell Brot und Apfel hinein. Für den Umzug nimmst du einen beschrifteten Karton, also eine Klasse.
+x Fünf Werte ohne Namen in ein Tupel packen. Bei `t.Item4` weiß nach einer Woche keiner mehr, was gemeint war.
+k Tupel bündeln wenige Werte für kurze Wege, am besten mit Namen.
+```s
+(int min, int max) g = (1, 9);
+var (von, bis) = g;            // auspacken
+(von, bis) = (bis, von);       // tauschen
+var d = new Dictionary<(int, int), string> { [(0, 1)] = "a" };
+```
+> Was wird ausgegeben?
+```
+int a = 1, b = 2, c = 3;
+(a, b, c) = (c, a, b);
+Console.WriteLine($"{a}{b}{c}");
+```
+! Rechts werden erst alle Werte gelesen, dann alles auf einmal zugewiesen.
+> Was wird ausgegeben?
+```
+var x = (1, "a");
+var y = (1, "a");
+Console.WriteLine(x == y);
+```
+! Tupel vergleichen ihre Werte, Teil für Teil.
+% Schreib `MinMax`, das kleinsten und größten Wert **in einem Durchgang** findet und als Tupel mit den Namen `min` und `max` zurückgibt.
+```
+var r = MinMax(new[] { 4, 9, 2, 7 });
+Console.WriteLine(r.min + " bis " + r.max);
+```
+```
+var r = MinMax(new[] { 4, 9, 2, 7 });
+Console.WriteLine(r.min + " bis " + r.max);
+(int min, int max) MinMax(int[] a)
+{
+    int min = a[0], max = a[0];
+    foreach (int x in a)
+    {
+        if (x < min) min = x;
+        if (x > max) max = x;
+    }
+    return (min, max);
+}
+```
+m \(int min, int max\) | Schreib die Namen in den Rückgabetyp: (int min, int max).
+! Einmal durchgehen, zwei Ergebnisse.
+% Spiegel das Wort mit Tausch-Tupeln: Vertausche außen, dann weiter innen.
+```
+char[] z = "LAGER".ToCharArray();
+Console.WriteLine(new string(z));
+```
+```
+char[] z = "LAGER".ToCharArray();
+for (int i = 0, j = z.Length - 1; i < j; i++, j--)
+    (z[i], z[j]) = (z[j], z[i]);
+Console.WriteLine(new string(z));
+```
+m \)\s*=\s*\( | Tausche mit (a, b) = (b, a).
+! Zwei Zeiger, die sich in der Mitte treffen: Das Muster kommt in vielen Algorithmen vor.
+## nrt | Nullable Reference Types | verweis
+Der häufigste Absturz überhaupt ist die `NullReferenceException`. Der Compiler kann dich **vorher** warnen. Dafür sagst du ihm, was leer sein darf:
+`string` heißt dann „hier ist **immer** ein Text“, `string?` heißt „kann `null` sein“.
+```
+#nullable enable
+string? spitzname = null;
+Console.WriteLine(spitzname?.Length ?? 0);
+if (spitzname != null) Console.WriteLine(spitzname.Length);
+else Console.WriteLine("keiner");
+```
+Nach dem `if` weiß der Compiler: Hier drin kann es nicht mehr `null` sein.
+---
+In neuen Visual-Studio-Projekten ist das schon an. In einer Datei schaltest du es mit `#nullable enable` ein.
+Das `!` („vertrau mir, da ist etwas“) schaltet die Warnung ab, aber **nicht** den Absturz. Benutz es nur, wenn du es wirklich weißt.
+i An der Tür hängt ein Schild: „Hier ist immer jemand“ oder „Kann leer sein, bitte klopfen“. Ohne Schild rennst du gegen die Tür.
+x Überall `!` hinschreiben, bis die Warnungen weg sind. Damit klebst du nur die Kontrolllampe ab.
+k Mit ? sagst du ehrlich, was leer sein kann, und der Compiler passt auf.
+```s
+#nullable enable
+string immer = "da";
+string? vielleicht = null;
+int laenge = vielleicht?.Length ?? 0;
+```
+? Was bringt `string?` statt `string`?
++ Der Compiler warnt, wenn du vergisst, auf `null` zu prüfen
+- Das Programm wird schneller
+- Der Text wird nie `null`
+! Zur Laufzeit ist beides dasselbe. Der Gewinn sind die Warnungen vorher.
+> Was wird ausgegeben?
+```
+#nullable enable
+string? s = null;
+s ??= "Gast";
+Console.WriteLine(s);
+```
+! `??=` füllt nur, wenn noch nichts da ist.
+% Mach `Begruesse` sicher und ehrlich: Der Parameter darf leer sein (`string?`), dann heißt es `Hallo Gast`.
+```
+#nullable enable
+Console.WriteLine(Begruesse("Kim"));
+Console.WriteLine(Begruesse(null));
+string Begruesse(string name) => "Hallo " + name.Trim();
+```
+```
+#nullable enable
+Console.WriteLine(Begruesse("Kim"));
+Console.WriteLine(Begruesse(null));
+string Begruesse(string? name) => "Hallo " + (name?.Trim() ?? "Gast");
+```
+m string\? | Schreib string? für den Parameter.
+! Jetzt sieht jeder schon am Methodenkopf, dass `null` erlaubt ist.
+% `Finde` gibt `null` zurück, wenn es den Spieler nicht gibt. Ändere den Rückgabetyp passend und gib für `Zoe` den Text `nicht da` aus, ohne Absturz.
+```
+#nullable enable
+foreach (var n in new[] { "Kim", "Zoe" })
+{
+    Console.WriteLine(Finde(n).Punkte);
+}
+Spieler Finde(string name) => name == "Kim" ? new Spieler(70) : null;
+record Spieler(int Punkte);
+```
+```
+#nullable enable
+foreach (var n in new[] { "Kim", "Zoe" })
+{
+    var s = Finde(n);
+    Console.WriteLine(s == null ? "nicht da" : s.Punkte.ToString());
+}
+Spieler? Finde(string name) => name == "Kim" ? new Spieler(70) : null;
+record Spieler(int Punkte);
+```
+m Spieler\?\s+Finde | Der Rückgabetyp soll Spieler? heißen.
+! Der Rückgabetyp erzählt die ganze Wahrheit, und der Aufrufer muss sich kümmern.
+## delegat | Delegates: Methoden als Wert | linq
+Eine Zahl kannst du in eine Variable stecken. Eine **Methode** auch. Der Typ dafür heißt **Delegate**: Er beschreibt, was hineingeht und was herauskommt.
+```
+Rechnung r = Plus;
+Console.WriteLine(r(3, 4));
+r = (a, b) => a * b;
+Console.WriteLine(r(3, 4));
+int Plus(int a, int b) => a + b;
+delegate int Rechnung(int a, int b);
+```
+---
+Meist brauchst du keinen eigenen. Zwei sind schon fertig:
+`Action<…>` gibt **nichts** zurück, `Func<…, Ergebnis>` gibt etwas zurück (der **letzte** Typ ist das Ergebnis).
+Mit `+=` hängst du mehrere Methoden an einen Delegate. Alle laufen nacheinander:
+```
+Action a = () => Console.Write("Bumm ");
+a += () => Console.WriteLine("und Rauch");
+a();
+```
+Genau darauf bauen Events auf.
+i Du gibst einem Freund nicht das fertige Essen, sondern das Rezept. Er kocht es, wann er will.
+x `Func<int, int, bool>` rückwärts lesen. Zwei `int` hinein, `bool` heraus: Das Ergebnis steht immer hinten.
+k Ein Delegate ist eine Variable, in der eine Methode steckt.
+```s
+Func<int, int> doppelt = x => x * 2;   // letzter Typ = Ergebnis
+Action<string> sag = s => Console.WriteLine(s);
+sag += s => Console.WriteLine("nochmal " + s);
+sag("hi");
+```
+> Was wird ausgegeben?
+```
+Func<int, int> f = x => x + 1;
+Func<int, int> g = x => x * 10;
+Console.WriteLine(g(f(2)));
+```
+! Von innen nach außen: erst 3, dann 30.
+_ Welcher Typ passt?
+```
+[[Func<string, int>]] laenge = s => s.Length;
+Console.WriteLine(laenge("Hallo"));
+```
+~ Func<int, string> ¦ Action<string> ¦ Func<int>
+! Ein Text geht hinein, eine Zahl kommt heraus.
+% Schreib `Wiederhole(int n, Action<int> tu)`: Sie ruft `tu` n-mal auf und gibt jedes Mal die Nummer ab 1 mit.
+```
+Wiederhole(3, i => Console.WriteLine("Runde " + i));
+```
+```
+Wiederhole(3, i => Console.WriteLine("Runde " + i));
+void Wiederhole(int n, Action<int> tu)
+{
+    for (int i = 1; i <= n; i++) tu(i);
+}
+```
+m Action<int> | Der zweite Parameter ist Action<int>.
+! Du hast dir gerade eine eigene Schleife gebaut.
+% Bau einen Rechner ohne `switch`: Ein Dictionary ordnet `+`, `-`, `*` je eine Methode zu. Lies Zahl, Zeichen, Zahl.
+```
+int a = int.Parse(Console.ReadLine());
+string z = Console.ReadLine();
+int b = int.Parse(Console.ReadLine());
+```
+```
+int a = int.Parse(Console.ReadLine());
+string z = Console.ReadLine();
+int b = int.Parse(Console.ReadLine());
+var rechne = new Dictionary<string, Func<int, int, int>>
+{
+    ["+"] = (x, y) => x + y,
+    ["-"] = (x, y) => x - y,
+    ["*"] = (x, y) => x * y,
+};
+Console.WriteLine(rechne[z](a, b));
+```
+< 6 ; * ; 7
+< 10 ; - ; 3
+< 1 ; + ; 1
+m Dictionary<string,\s*Func | Leg die Methoden in ein Dictionary<string, Func<int, int, int>>.
+! Neue Rechenart? Eine Zeile mehr, sonst ändert sich nichts.
+## iterator | Iteratoren und yield | schleife
+Eine Methode mit `yield return` liefert Werte **einzeln, erst wenn jemand sie braucht**. Dazwischen macht sie Pause und merkt sich alles.
+```
+foreach (int x in Zaehle()) Console.WriteLine(x);
+IEnumerable<int> Zaehle()
+{
+    Console.WriteLine("los");
+    yield return 1;
+    Console.WriteLine("weiter");
+    yield return 2;
+}
+```
+Schau auf die Reihenfolge: Die Methode läuft nicht am Stück durch.
+---
+Darum gehen sogar **endlose** Folgen, solange du nur so viele holst, wie du brauchst:
+```
+IEnumerable<int> Quadrate() { for (int i = 1; ; i++) yield return i * i; }
+Console.WriteLine(string.Join(" ", Quadrate().Take(5)));
+```
+Dahinter steckt ein **Iterator**: ein Objekt mit `MoveNext()` (gibt es noch einen?) und `Current` (welcher?). Der Compiler baut ihn aus deinem `yield`. `foreach` benutzt nur diese beiden.
+i Eine Serie streamen statt alle Staffeln herunterladen: Es kommt immer nur die Folge, die du gerade schaust.
+x Denken, die Methode läuft beim Aufruf. `Zaehle();` allein tut **nichts**, erst `foreach` oder `ToList()` zieht an.
+k yield return liefert einen Wert und macht Pause, bis der nächste gebraucht wird.
+```s
+IEnumerable<int> Gerade(int bis)
+{
+    for (int i = 0; i <= bis; i += 2) yield return i;
+}
+foreach (int g in Gerade(6)) Console.WriteLine(g);
+```
+> Was wird ausgegeben?
+```
+IEnumerable<int> F() { yield return 1; Console.Write("a"); yield return 2; Console.Write("b"); }
+foreach (int x in F().Take(2)) Console.Write(x);
+```
+! Nach der 2 fragt niemand mehr weiter, darum erscheint kein `b`.
+% Schreib `Fibonacci()` als endlose Folge: 1 1 2 3 5 8 … Jede Zahl ist die Summe der zwei davor.
+```
+Console.WriteLine(string.Join(" ", Fibonacci().Take(8)));
+IEnumerable<int> Fibonacci()
+{
+    yield return 1;
+}
+```
+```
+Console.WriteLine(string.Join(" ", Fibonacci().Take(8)));
+IEnumerable<int> Fibonacci()
+{
+    int a = 1, b = 1;
+    while (true)
+    {
+        yield return a;
+        (a, b) = (b, a + b);
+    }
+}
+```
+m while\s*\(true\)|for\s*\(\s*;?.*;\s*; | Die Folge soll endlos sein, zum Beispiel mit while (true).
+! Eine Endlosschleife, die nicht hängt, weil sie nach jedem Wert Pause macht.
+% Jetzt ohne `yield`: Bau den Iterator selbst. `Countdown` zählt von 3 bis 1.
+```
+var c = new Countdown(3);
+while (c.MoveNext()) Console.WriteLine(c.Current);
+class Countdown
+{
+    int naechste;
+    public int Current;
+    public Countdown(int start) => naechste = start;
+    public bool MoveNext() => false;
+}
+```
+```
+var c = new Countdown(3);
+while (c.MoveNext()) Console.WriteLine(c.Current);
+class Countdown
+{
+    int naechste;
+    public int Current;
+    public Countdown(int start) => naechste = start;
+    public bool MoveNext()
+    {
+        if (naechste < 1) return false;
+        Current = naechste--;
+        return true;
+    }
+}
+```
+! Das ist es, was der Compiler aus `yield` macht: eine kleine Maschine mit Gedächtnis.
+## operator | Operator Overloading: + für eigene Typen | klasse
+`3 + 4` kennt C#. Was `position + tempo` heißt, darfst **du** festlegen:
+```
+var p = new V(1, 2) + new V(3, 4);
+Console.WriteLine(p);
+Console.WriteLine(p * 2);
+record struct V(int X, int Y)
+{
+    public static V operator +(V a, V b) => new(a.X + b.X, a.Y + b.Y);
+    public static V operator *(V a, int n) => new(a.X * n, a.Y * n);
+}
+```
+Ein Operator ist eine `static`-Methode, die statt eines Namens ein Zeichen hat.
+---
+Regeln: `==` und `!=` nur zusammen, `<` und `>` auch. Die beiden Seiten verändert man nie, es kommt immer etwas **Neues** heraus.
+Auch Umwandeln geht: `public static implicit operator V((int, int) t) => new(t.Item1, t.Item2);`
+Mach es nur, wenn jeder sofort versteht, was gemeint ist. Vektoren, Geld, Matrizen: ja. `spieler + waffe`: lieber eine Methode.
+i Auf dem Taschenrechner gibt es eine Plus-Taste. Du bestimmst jetzt, was sie bei Vektoren macht.
+x In `operator +` das linke Objekt verändern. Niemand erwartet, dass sich bei `c = a + b` das `a` ändert.
+k operator legt fest, was + - * == bei deinem Typ bedeuten.
+```s
+var s = new Geld(3) + new Geld(4);
+Console.WriteLine(s.Cent);
+record struct Geld(int Cent)
+{
+    public static Geld operator +(Geld a, Geld b) => new(a.Cent + b.Cent);
+}
+```
+* Welche Zeile ist falsch?
+```
+Console.WriteLine((new Z(2) + new Z(3)).N);
+record struct Z(int N)
+{
+    public Z operator +(Z a, Z b) => new(a.N + b.N); //!
+}
+```
+! Operatoren müssen `static` sein, sie gehören zu keinem einzelnen Objekt.
+% Gib `V` ein Minus und ein `Laenge()` (Pythagoras, `Math.Sqrt`). Gib aus, wie weit `a` und `b` auseinander sind.
+```
+var a = new V(1, 1); var b = new V(4, 5);
+Console.WriteLine((b - a).Laenge());
+record struct V(double X, double Y);
+```
+```
+var a = new V(1, 1); var b = new V(4, 5);
+Console.WriteLine((b - a).Laenge());
+record struct V(double X, double Y)
+{
+    public static V operator -(V a, V b) => new(a.X - b.X, a.Y - b.Y);
+    public double Laenge() => Math.Sqrt(X * X + Y * Y);
+}
+```
+m operator\s*- | Es fehlt operator -.
+! Ziel minus Start ergibt den Weg dorthin. Diese Zeile steckt in jedem Spiel.
+% Bau `Bruch` mit `+`. Bei 1/2 + 1/3 soll `5/6` herauskommen, bei 1/4 + 1/4 gekürzt `1/2`.
+```
+Console.WriteLine(new Bruch(1, 2) + new Bruch(1, 3));
+Console.WriteLine(new Bruch(1, 4) + new Bruch(1, 4));
+class Bruch
+{
+    int z, n;
+    public Bruch(int z, int n) { this.z = z; this.n = n; }
+    public override string ToString() => z + "/" + n;
+}
+```
+```
+Console.WriteLine(new Bruch(1, 2) + new Bruch(1, 3));
+Console.WriteLine(new Bruch(1, 4) + new Bruch(1, 4));
+class Bruch
+{
+    int z, n;
+    public Bruch(int z, int n)
+    {
+        int t = Teiler(z, n);
+        this.z = z / t; this.n = n / t;
+    }
+    static int Teiler(int a, int b) => b == 0 ? a : Teiler(b, a % b);
+    public static Bruch operator +(Bruch a, Bruch b) => new(a.z * b.n + b.z * a.n, a.n * b.n);
+    public override string ToString() => z + "/" + n;
+}
+```
+m operator\s*\+ | Es fehlt operator +.
+! Kürzen im Konstruktor heißt: Es gibt nie einen ungekürzten Bruch.
+## attribut | Attributes: Zettel am Code | klasse
+Ein **Attribut** ist ein Zettel, den du an eine Klasse, Methode oder Eigenschaft klebst. Der Zettel selbst tut **nichts**. Erst jemand, der ihn liest, macht etwas daraus.
+Du kennst sie aus Unity: `[SerializeField]`. Oder aus Tests: `[Fact]`.
+```
+Alt();
+[Obsolete("Nimm lieber Neu()")]
+static void Alt() => Console.WriteLine("läuft noch");
+```
+Hier liest der **Compiler** den Zettel und warnt.
+---
+Eigene Zettel sind Klassen, die von `Attribute` erben. Gelesen werden sie mit Reflection (nächste Lektion):
+```
+using System.Reflection;
+var i = typeof(Feuerball).GetCustomAttribute<InfoAttribute>();
+Console.WriteLine(i.Text);
+[Info("Macht 20 Schaden")]
+class Feuerball { }
+class InfoAttribute : Attribute
+{
+    public string Text;
+    public InfoAttribute(string t) => Text = t;
+}
+```
+Beim Benutzen fällt das Wort `Attribute` am Ende weg.
+i Das Pflegeetikett im T-Shirt wäscht nicht. Aber wer wäscht, liest es und stellt die Maschine ein.
+x Glauben, `[MaxLaenge(5)]` kürzt den Text von selbst. Ohne Code, der den Zettel liest, passiert nichts.
+k Attribute sind Notizen am Code, die erst durch einen Leser wirken.
+```s
+[Tipp("Zuerst lesen")] class Regeln { }
+class TippAttribute : Attribute
+{
+    public string Text;
+    public TippAttribute(string t) => Text = t;
+}
+```
+? Was macht ein Attribut von allein?
++ Nichts, es ist nur eine Notiz
+- Es verändert die Klasse
+- Es startet die Methode
+! Compiler, Unity oder dein eigener Code lesen es und handeln danach.
+_ Wovon erbt ein eigenes Attribut?
+```
+Console.WriteLine(typeof(A).IsDefined(typeof(WichtigAttribute), false));
+class WichtigAttribute : [[Attribute]] { }
+[Wichtig] class A { }
+```
+~ Annotation, object, Metadata
+! `IsDefined` prüft, ob der Zettel klebt.
+% Schreib das Attribut `Autor` mit einem Namen, kleb es an `Level1` (Kim) und `Level2` (Ali) und gib für beide `Level1: Kim` und `Level2: Ali` aus.
+```
+using System.Reflection;
+foreach (var t in new[] { typeof(Level1), typeof(Level2) })
+{
+    Console.WriteLine(t.Name);
+}
+class Level1 { }
+class Level2 { }
+```
+```
+using System.Reflection;
+foreach (var t in new[] { typeof(Level1), typeof(Level2) })
+{
+    Console.WriteLine(t.Name + ": " + t.GetCustomAttribute<AutorAttribute>().Name);
+}
+[Autor("Kim")] class Level1 { }
+[Autor("Ali")] class Level2 { }
+class AutorAttribute : Attribute
+{
+    public string Name;
+    public AutorAttribute(string n) => Name = n;
+}
+```
+m :\s*Attribute | Deine Klasse muss von Attribute erben.
+m \[Autor\( | Kleb das Attribut mit [Autor("…")] an die Klassen.
+! So findet auch Unity heraus, welche Felder in den Inspector gehören.
+## reflexion | Reflection: Code, der Code anschaut | klasse
+Mit **Reflection** fragt dein Programm zur Laufzeit: Welche Klassen gibt es? Welche Eigenschaften? Und benutzt sie, ohne sie beim Schreiben zu kennen.
+```
+object h = new Held { Name = "Kim", Leben = 80 };
+foreach (var p in h.GetType().GetProperties())
+    Console.WriteLine($"{p.Name} = {p.GetValue(h)} ({p.PropertyType.Name})");
+class Held { public string Name { get; set; } public int Leben { get; set; } }
+```
+So arbeiten JSON-Speicher, der Unity-Inspector und Test-Programme.
+---
+Auch **setzen**, **aufrufen** und **bauen** geht, sogar über den Namen als Text:
+```
+var t = typeof(Rechner);
+object r = Activator.CreateInstance(t);
+var m = t.GetMethod("Plus");
+Console.WriteLine(m.Invoke(r, new object[] { 3, 4 }));
+class Rechner { public int Plus(int a, int b) => a + b; }
+```
+Der Preis: Es ist langsamer, und Tippfehler merkt der Compiler nicht mehr. Schreibst du `"Pluss"`, ist `m` einfach `null`.
+i Normaler Code ist wie Kochen in der eigenen Küche. Reflection ist Kochen in einer fremden: erst alle Schubladen aufmachen und nachsehen.
+x Reflection nehmen, wo ein Interface reicht. Kennst du den Vertrag, brauchst du nicht in Schubladen zu wühlen.
+k Reflection liest und benutzt Typen erst zur Laufzeit: mächtig, aber langsamer und ohne Compiler-Schutz.
+```s
+var t = typeof(DateTime);
+var p = t.GetProperty("Year");
+Console.WriteLine(p.GetValue(new DateTime(2027, 1, 1)));
+Console.WriteLine(t.GetMethods().Length > 10);
+```
+> Was wird ausgegeben?
+```
+object x = new List<int> { 1, 2 };
+Console.WriteLine(x.GetType().GetProperty("Count").GetValue(x));
+```
+! Die Eigenschaft `Count` wird über ihren Namen gefunden und ausgelesen.
+*r In welcher Zeile stürzt es ab?
+```
+var t = typeof(Auto);
+var m = t.GetMethod("Farhe");
+m.Invoke(new Auto(), null); //!
+class Auto { public void Fahre() => Console.WriteLine("los"); }
+```
+! Tippfehler im Namen: `m` ist `null`. Der Compiler konnte es nicht sehen.
+% Schreib `Zeige(object o)`: Sie gibt alle öffentlichen Eigenschaften als `Name: Wert` aus, für **jeden** Typ.
+```
+Zeige(new Buch { Titel = "C#", Seiten = 742 });
+Zeige(new Tier { Art = "Katze" });
+class Buch { public string Titel { get; set; } public int Seiten { get; set; } }
+class Tier { public string Art { get; set; } }
+```
+```
+Zeige(new Buch { Titel = "C#", Seiten = 742 });
+Zeige(new Tier { Art = "Katze" });
+void Zeige(object o)
+{
+    foreach (var p in o.GetType().GetProperties())
+        Console.WriteLine(p.Name + ": " + p.GetValue(o));
+}
+class Buch { public string Titel { get; set; } public int Seiten { get; set; } }
+class Tier { public string Art { get; set; } }
+```
+m GetProperties | Hol die Eigenschaften mit GetProperties().
+! Eine Methode, die mit Typen klappt, die es beim Schreiben noch gar nicht gab.
+% Setz eine Eigenschaft über ihren Namen: Lies Name und Zahl, trag sie in `held` ein. Gibt es die Eigenschaft nicht: `Kenne ich nicht`.
+```
+var held = new Held();
+string name = Console.ReadLine();
+int wert = int.Parse(Console.ReadLine());
+Console.WriteLine($"{held.Leben} {held.Gold}");
+class Held { public int Leben { get; set; } = 100; public int Gold { get; set; } }
+```
+```
+var held = new Held();
+string name = Console.ReadLine();
+int wert = int.Parse(Console.ReadLine());
+var p = typeof(Held).GetProperty(name);
+if (p == null) Console.WriteLine("Kenne ich nicht");
+else p.SetValue(held, wert);
+Console.WriteLine($"{held.Leben} {held.Gold}");
+class Held { public int Leben { get; set; } = 100; public int Gold { get; set; } }
+```
+< Gold ; 50
+< Leben ; 1
+< Mana ; 9
+m SetValue | Setz den Wert mit SetValue.
+! Du hast gerade die Cheat-Konsole eines Spiels gebaut.
+## ausdruck | Expression Trees: Lambdas zum Aufschneiden | linq
+Ein `Func` kannst du nur **ausführen**. Eine `Expression<Func<…>>` kannst du **ansehen**: Der Compiler liefert dir statt fertigem Code den Baum dazu.
+```
+using System.Linq.Expressions;
+Expression<Func<int, int>> e = x => x * 2 + 1;
+Console.WriteLine(e);
+var plus = (BinaryExpression)e.Body;
+Console.WriteLine(plus.NodeType + " | " + plus.Left + " | " + plus.Right);
+Console.WriteLine(e.Compile()(10));
+```
+`Compile()` macht aus dem Baum wieder etwas zum Ausführen.
+---
+Wozu? **Entity Framework** liest aus `s => s.Punkte > 50` den Baum und schreibt daraus SQL. Mit einem fertigen `Func` ginge das nicht.
+Du kannst auch selbst Bäume bauen:
+```
+using System.Linq.Expressions;
+var x = Expression.Parameter(typeof(int), "x");
+var koerper = Expression.Multiply(x, x);
+var quadrat = Expression.Lambda<Func<int, int>>(koerper, x).Compile();
+Console.WriteLine(quadrat(9));
+```
+i `Func` ist der fertige Kuchen. `Expression` ist das Rezept: Du kannst es lesen, übersetzen, ändern und dann backen.
+x `Expression` für alles nehmen. Bauen und `Compile()` kosten Zeit. Nur nötig, wenn jemand den Baum lesen soll.
+k Eine Expression ist Code als Baum: lesbar, übersetzbar, mit Compile ausführbar.
+```s
+System.Linq.Expressions.Expression<Func<int, bool>> e = n => n > 5;
+Console.WriteLine(e.Body);             // (n > 5)
+Console.WriteLine(e.Compile()(7));     // True
+```
+? Warum braucht EF Core eine `Expression` statt eines `Func`?
++ Es muss den Baum lesen, um daraus SQL zu machen
+- `Func` kann keine Zahlen vergleichen
+- `Expression` läuft schneller
+! Aus fertigem Maschinencode ließe sich kein SQL mehr ablesen.
+> Was wird ausgegeben?
+```
+using System.Linq.Expressions;
+Expression<Func<int, int>> e = z => z + 5;
+Console.WriteLine(((BinaryExpression)e.Body).Right);
+```
+! Der Körper ist `z + 5`, rechts steht die 5.
+% Bau ein Mini-EF: `ZuSql` macht aus `s => s.Punkte > 50` den Text `WHERE Punkte > 50`. Links steht eine `MemberExpression` (mit `Member.Name`), rechts eine `ConstantExpression` (mit `Value`).
+```
+using System.Linq.Expressions;
+Console.WriteLine(ZuSql(s => s.Punkte > 50));
+Console.WriteLine(ZuSql(s => s.Level < 3));
+string ZuSql(Expression<Func<Spieler, bool>> e)
+{
+    var b = (BinaryExpression)e.Body;
+    return "WHERE ?";
+}
+class Spieler { public int Punkte, Level; }
+```
+```
+using System.Linq.Expressions;
+Console.WriteLine(ZuSql(s => s.Punkte > 50));
+Console.WriteLine(ZuSql(s => s.Level < 3));
+string ZuSql(Expression<Func<Spieler, bool>> e)
+{
+    var b = (BinaryExpression)e.Body;
+    string feld = ((MemberExpression)b.Left).Member.Name;
+    object wert = ((ConstantExpression)b.Right).Value;
+    string zeichen = b.NodeType == ExpressionType.GreaterThan ? ">" : "<";
+    return $"WHERE {feld} {zeichen} {wert}";
+}
+class Spieler { public int Punkte, Level; }
+```
+m MemberExpression | Hol den Namen aus der MemberExpression.
+! Das ist kein Spielzeug: Genau so fängt ein echter SQL-Übersetzer an.
+## p-dateien | Projekt: Dateimanager | daten
+**Dein Auftrag:** ein kleiner Dateimanager für die Konsole. Er zeigt Ordner als Baum, rechnet Größen aus und räumt auf.
+Technische Hürden: Ordner in Ordnern (Rekursion), Fehler abfangen, Ausgabe einrücken.
+Du brauchst: `Directory.GetDirectories`, `Directory.GetFiles`, `Path.GetFileName`, `new FileInfo(pfad).Length`.
+---
+In dieser App gibt es einen eigenen kleinen Speicher nur für dein Programm. Du kannst nichts kaputt machen.
+Etappe 1: Baum zeigen. Etappe 2: Größe rechnen. Etappe 3: Befehle.
+% **Etappe 1:** `Baum` zeigt Ordner und Dateien, jede Tiefe zwei Leerzeichen weiter rechts. Erst Ordner (mit `/` am Ende), dann Dateien, beide nach Namen sortiert.
+```
+Vorbereiten();
+Baum("spiel", 0);
+void Baum(string ordner, int tiefe)
+{
+    Console.WriteLine(Path.GetFileName(ordner) + "/");
+}
+void Vorbereiten()
+{
+    if (Directory.Exists("spiel")) Directory.Delete("spiel", true);
+    Directory.CreateDirectory("spiel/bilder/gegner");
+    File.WriteAllText("spiel/start.txt", "hallo");
+    File.WriteAllText("spiel/bilder/held.png", "12345678");
+    File.WriteAllText("spiel/bilder/gegner/boss.png", "123");
+}
+```
+```
+Vorbereiten();
+Baum("spiel", 0);
+void Baum(string ordner, int tiefe)
+{
+    string rand = new string(' ', tiefe * 2);
+    Console.WriteLine(rand + Path.GetFileName(ordner) + "/");
+    foreach (var o in Directory.GetDirectories(ordner).OrderBy(x => x)) Baum(o, tiefe + 1);
+    foreach (var d in Directory.GetFiles(ordner).OrderBy(x => x)) Console.WriteLine(rand + "  " + Path.GetFileName(d));
+}
+void Vorbereiten()
+{
+    if (Directory.Exists("spiel")) Directory.Delete("spiel", true);
+    Directory.CreateDirectory("spiel/bilder/gegner");
+    File.WriteAllText("spiel/start.txt", "hallo");
+    File.WriteAllText("spiel/bilder/held.png", "12345678");
+    File.WriteAllText("spiel/bilder/gegner/boss.png", "123");
+}
+```
+m Baum\(.*tiefe\s*\+\s*1 | Ruf Baum für jeden Unterordner mit tiefe + 1 auf.
+! Ein Ordner ist ein Baum, und Bäume löst man mit Rekursion.
+% **Etappe 2:** `Groesse` rechnet alle Dateien eines Ordners samt Unterordnern zusammen. Gib danach die größte Datei aus.
+```
+Directory.CreateDirectory("g/a/b");
+File.WriteAllText("g/1.txt", new string('x', 10));
+File.WriteAllText("g/a/2.txt", new string('x', 50));
+File.WriteAllText("g/a/b/3.txt", new string('x', 7));
+Console.WriteLine(Groesse("g") + " Bytes");
+long Groesse(string ordner) => 0;
+```
+```
+Directory.CreateDirectory("g/a/b");
+File.WriteAllText("g/1.txt", new string('x', 10));
+File.WriteAllText("g/a/2.txt", new string('x', 50));
+File.WriteAllText("g/a/b/3.txt", new string('x', 7));
+Console.WriteLine(Groesse("g") + " Bytes");
+var groesste = Directory.GetFiles("g", "*", SearchOption.AllDirectories).OrderByDescending(d => new FileInfo(d).Length).First();
+Console.WriteLine(Path.GetFileName(groesste));
+long Groesse(string ordner)
+{
+    long summe = 0;
+    foreach (var d in Directory.GetFiles(ordner)) summe += new FileInfo(d).Length;
+    foreach (var o in Directory.GetDirectories(ordner)) summe += Groesse(o);
+    return summe;
+}
+```
+! `SearchOption.AllDirectories` nimmt dir die Rekursion ab. Selbst schreiben können solltest du sie trotzdem.
+% **Etappe 3 und Prüfung:** Lies Befehle bis `ende`: `neu NAME`, `weg NAME`, `liste`. Gibt es die Datei beim Löschen nicht: `Gibt es nicht`. `liste` zeigt alle Dateien im Ordner `box`, sortiert.
+```
+if (Directory.Exists("box")) Directory.Delete("box", true);
+Directory.CreateDirectory("box");
+```
+```
+if (Directory.Exists("box")) Directory.Delete("box", true);
+Directory.CreateDirectory("box");
+while (true)
+{
+    var teile = Console.ReadLine().Split(' ');
+    if (teile[0] == "ende") break;
+    switch (teile[0])
+    {
+        case "neu": File.WriteAllText("box/" + teile[1], ""); break;
+        case "weg":
+            if (File.Exists("box/" + teile[1])) File.Delete("box/" + teile[1]);
+            else Console.WriteLine("Gibt es nicht");
+            break;
+        case "liste":
+            foreach (var d in Directory.GetFiles("box").OrderBy(x => x)) Console.WriteLine(Path.GetFileName(d));
+            break;
+    }
+}
+```
+< neu b.txt ; neu a.txt ; liste ; ende
+< neu x ; weg x ; weg x ; liste ; ende
+! Schleife, Befehl zerlegen, ausführen: So arbeitet jede Konsole der Welt.

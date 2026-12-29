@@ -19,7 +19,8 @@ var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Pat
 var po = new CSharpParseOptions(LanguageVersion.Latest);
 var usings = CSharpSyntaxTree.ParseText("global using System; global using System.Collections.Generic; global using System.IO; global using System.Linq; global using System.Threading; global using System.Threading.Tasks;", po, "u.cs", Encoding.UTF8);
 int nr = 0;
-CSharpCompilation Komp(SyntaxTree t) => CSharpCompilation.Create("P" + ++nr, [usings, t], refs, new CSharpCompilationOptions(OutputKind.ConsoleApplication, optimizationLevel: OptimizationLevel.Debug, nullableContextOptions: NullableContextOptions.Annotations, allowUnsafe: true));
+var roslyn = new[] { typeof(SyntaxNode).Assembly, typeof(CSharpSyntaxTree).Assembly }.Select(a => (MetadataReference)MetadataReference.CreateFromFile(a.Location)).ToList();
+CSharpCompilation Komp(SyntaxTree t) => CSharpCompilation.Create("P" + ++nr, [usings, t], t.ToString().Contains("Microsoft.CodeAnalysis") ? [.. refs, .. roslyn] : refs, new CSharpCompilationOptions(OutputKind.ConsoleApplication, optimizationLevel: OptimizationLevel.Debug, nullableContextOptions: NullableContextOptions.Annotations, allowUnsafe: true));
 
 (bool ok, string aus, object[][] fehler, string absturz, int zeile) Lauf(CSharpCompilation c, string[] ein)
 {
