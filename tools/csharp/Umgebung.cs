@@ -96,6 +96,7 @@ public static partial class Umgebung
         if (!erg.Success) return Json("schreibfehler", meld, 0);
 
         Konsole.Neu(); System.Console.SetOut(Konsole.Schreiber);
+        var kontext = SynchronizationContext.Current;   // Programme dürfen ihn ändern (Lektion synccontext), danach gilt wieder unserer
         var uhr = Stopwatch.StartNew();
         Assembly asm = null;
         try
@@ -113,7 +114,7 @@ public static partial class Umgebung
             meld.Insert(0, new { fehler = true, id = e.GetType().Name, text = e.Message, zeile = asm == null ? 0 : Zeile(e, pdb.ToArray(), asm), spalte = 1 });
             return Fertig("absturz");
         }
-        string Fertig(string art) { Konsole.Raus(); return Json(art, meld, uhr.ElapsedMilliseconds); }
+        string Fertig(string art) { SynchronizationContext.SetSynchronizationContext(kontext); Konsole.Raus(); return Json(art, meld, uhr.ElapsedMilliseconds); }
     }
 
     /// wirft auf der JavaScript-Seite einen Fehler, wenn .NET schon beendet ist (Environment.Exit, Absturz)

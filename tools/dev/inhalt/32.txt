@@ -1,0 +1,875 @@
+# Oberflächen und Web | Fenster, Webseiten und APIs mit .NET | UI und Web | 21,14
+## solution | Projektstrukturen: Solution und Projekte | handwerk
+In Visual Studio ist eine **Solution** (`.sln` oder `.slnx`) die Mappe, darin liegen **Projekte** (`.csproj`). Jedes Projekt wird eine eigene DLL oder EXE.
+```text
+MeinSpiel.sln
+  MeinSpiel.Logik/       Klassenbibliothek: Regeln, keine Anzeige
+  MeinSpiel.Fenster/     WPF-Programm          → kennt Logik
+  MeinSpiel.Server/      ASP.NET Core          → kennt Logik
+  MeinSpiel.Tests/       xUnit                 → kennt Logik
+```
+Die Logik gibt es **einmal**, Fenster und Server benutzen beide dieselbe.
+---
+Eine `.csproj` ist nur eine kleine XML-Datei:
+```text
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MeinSpiel.Logik/MeinSpiel.Logik.csproj" />
+  </ItemGroup>
+</Project>
+```
+Verweise dürfen **keinen Kreis** bilden. Und `bin/` und `obj/` gehören nicht in Git.
+w Leg im Terminal alles an: `dotnet new sln`, `dotnet new classlib -o Logik`, `dotnet new console -o App`, `dotnet add App reference Logik`, `dotnet sln add Logik App`.
+i Ein Ordner im Regal (Solution) mit Heften (Projekte). Das Matheheft darf auf die Formelsammlung verweisen, nicht umgekehrt.
+x Alles in ein Projekt werfen. Dann hängt die Spielregel am Fenster, und der Server kann sie nicht benutzen.
+k Solution = Mappe, Projekt = eine DLL oder EXE. Logik getrennt von der Anzeige, Verweise ohne Kreis.
+```s
+// dotnet new sln · dotnet new classlib -o Logik · dotnet new console -o App
+// dotnet add App reference Logik · dotnet sln add Logik App · dotnet run --project App
+Console.WriteLine("Logik kennt niemanden, alle kennen Logik");
+```
+? Welches Projekt darf auf **keinen** Fall auf ein anderes verweisen?
++ Die Logik
+- Das Fenster
+- Die Tests
+! Sie ist der Kern. Alle anderen hängen von ihr ab.
+% In welcher Reihenfolge muss gebaut werden? `App>Logik` heißt App braucht Logik. Ist ein Kreis drin: `Kreis!`. Bei Gleichstand alphabetisch.
+```
+var v = Console.ReadLine().Split(' ').Select(x => x.Split('>')).ToList();
+var alle = v.SelectMany(x => x).Distinct().OrderBy(x => x).ToList();
+```
+```
+var v = Console.ReadLine().Split(' ').Select(x => x.Split('>')).ToList();
+var alle = v.SelectMany(x => x).Distinct().OrderBy(x => x).ToList();
+var fertig = new List<string>();
+while (alle.Count > 0)
+{
+    var p = alle.FirstOrDefault(a => v.All(x => x[0] != a || fertig.Contains(x[1])));
+    if (p == null) { Console.WriteLine("Kreis!"); return; }
+    fertig.Add(p); alle.Remove(p);
+}
+Console.WriteLine(string.Join(" ", fertig));
+```
+< App>Logik Tests>Logik App>Daten Daten>Logik
+< A>B B>A
+! `dotnet build` macht genau das und baut Unabhängiges sogar gleichzeitig.
+% Lies eine `.csproj` mit `XElement` und gib Ziel (`TargetFramework`) und alle Pakete als `Name Version` aus.
+```
+using System.Xml.Linq;
+string xml = "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include=\"Serilog\" Version=\"4.0.0\" /><PackageReference Include=\"Dapper\" Version=\"2.1.35\" /></ItemGroup></Project>";
+```
+```
+using System.Xml.Linq;
+string xml = "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include=\"Serilog\" Version=\"4.0.0\" /><PackageReference Include=\"Dapper\" Version=\"2.1.35\" /></ItemGroup></Project>";
+var p = XElement.Parse(xml);
+Console.WriteLine(p.Descendants("TargetFramework").First().Value);
+foreach (var e in p.Descendants("PackageReference"))
+    Console.WriteLine(e.Attribute("Include").Value + " " + e.Attribute("Version").Value);
+```
+m Descendants|Elements | Such die Einträge mit Descendants("PackageReference").
+! `Descendants` findet Elemente in jeder Tiefe. Dieselbe Technik brauchst du gleich für XAML.
+## uievents | Events in Oberflächen: Klick wandert nach oben | linq
+Eine Oberfläche ist ein **Baum**: Fenster → Feld → Knopf → Text. Klickst du auf den Text im Knopf, bekommt erst der Text das Ereignis, dann der Knopf, dann das Feld, dann das Fenster. Das heißt **Bubbling** (Aufsteigen).
+```
+var fenster = new Teil("Fenster", null); var knopf = new Teil("Knopf", fenster); var text = new Teil("Text", knopf);
+knopf.Klick += a => { Console.WriteLine("Knopf gedrückt"); a.Erledigt = true; };
+fenster.Klick += a => Console.WriteLine("Fenster hat es auch gemerkt");
+text.LoeseAus();
+class Args { public bool Erledigt; }
+class Teil
+{
+    public string Name; Teil eltern; public event Action<Args> Klick;
+    public Teil(string n, Teil e) { Name = n; eltern = e; }
+    public void LoeseAus() { var a = new Args(); for (var t = this; t != null && !a.Erledigt; t = t.eltern) t.Klick?.Invoke(a); }
+}
+```
+Mit `Erledigt` (WPF: `e.Handled = true`) stoppt es.
+---
+In WPF heißt das **Routed Events**. Vorher läuft noch eine Runde von **oben nach unten** (`PreviewMouseDown`, Tunneling), damit Eltern etwas verhindern können.
+Der .NET-Standard für Events: `event EventHandler<MeineArgs> Name` mit `(object sender, MeineArgs e)`. `sender` sagt, **wer** es war.
+i Eine Beschwerde in der Schule: erst Klassenlehrer, dann Stufenleitung, dann Direktor. Löst sie jemand, geht sie nicht weiter.
+x Lange Rechnungen direkt im Klick-Handler. Solange er läuft, friert das ganze Fenster ein. Nimm `async void` (nur hier erlaubt!) mit `await`.
+k Klicks steigen im Baum nach oben, bis jemand Handled setzt.
+```s
+class ZielArgs : EventArgs { public int Punkte; }
+class Spiel
+{
+    public event EventHandler<ZielArgs> Tor;
+    public void Schiess() => Tor?.Invoke(this, new ZielArgs { Punkte = 1 });
+}
+```
+? Ein Klick auf den Papierkorb **in** einer Karte öffnet auch die Karte. Was fehlt?
++ `e.Handled = true` beim Papierkorb
+- Ein zweites Event
+- Ein größerer Knopf
+! Sonst steigt der Klick weiter auf bis zur Karte.
+% Schreib `Knopf` nach .NET-Standard: `event EventHandler<KlickArgs> Geklickt`, `KlickArgs` erbt von `EventArgs` und trägt `Mal`. `Druecke()` zählt mit.
+```
+var k = new Knopf { Text = "Start" };
+k.Geklickt += (s, e) => Console.WriteLine(((Knopf)s).Text + " " + e.Mal);
+k.Druecke(); k.Druecke();
+class Knopf { public string Text; public void Druecke() { } }
+```
+```
+var k = new Knopf { Text = "Start" };
+k.Geklickt += (s, e) => Console.WriteLine(((Knopf)s).Text + " " + e.Mal);
+k.Druecke(); k.Druecke();
+class KlickArgs : EventArgs { public int Mal; }
+class Knopf
+{
+    public string Text;
+    int mal;
+    public event EventHandler<KlickArgs> Geklickt;
+    public void Druecke() => Geklickt?.Invoke(this, new KlickArgs { Mal = ++mal });
+}
+```
+m EventHandler<KlickArgs> | Nimm EventHandler<KlickArgs>.
+! Hält sich jeder an das Muster, passt jeder Handler zu jedem Knopf.
+## xaml | XAML: Oberflächen beschreiben | handwerk
+Oberflächen beschreibt man besser, als sie zu programmieren. **XAML** ist XML, bei dem jedes Element ein **C#-Objekt** wird und jedes Attribut eine **Eigenschaft**:
+```text
+<StackPanel Margin="20">
+    <TextBlock Text="Dein Name:" FontSize="18" />
+    <TextBox x:Name="feld" />
+    <Button Content="Los" Click="Los_Click" />
+</StackPanel>
+```
+Das ist dasselbe wie `var p = new StackPanel(); p.Children.Add(new TextBlock { Text = "Dein Name:" });`, nur lesbar.
+---
+Für die Anordnung gibt es Behälter:
+`StackPanel` stapelt, `Grid` hat Zeilen und Spalten, `DockPanel` klebt an Rändern.
+Beim Grid bedeutet `*` „teile den Rest“, `Auto` „so groß wie der Inhalt“:
+```text
+<Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="2*" />
+        <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <TextBlock Grid.Column="0" Text="Links" />
+</Grid>
+```
+i Ein Bauplan auf Papier statt „Geh drei Schritte vor und stell dort einen Stein hin“.
+x Alles mit festen Pixeln und `Margin` hinschieben. Auf dem nächsten Bildschirm passt es nicht mehr. Nimm Behälter.
+k XAML: Element = Objekt, Attribut = Eigenschaft, Verschachteln = Kinder.
+```s
+var x = System.Xml.Linq.XElement.Parse("<StackPanel><Button Content=\"Los\" /></StackPanel>");
+Console.WriteLine(x.Name + " " + x.Elements().First().Attribute("Content").Value);
+```
+? Eine Spalte hat `Width="2*"`, die andere `Width="*"`, zusammen 300 breit. Wie breit ist die erste?
++ 200
+- 150
+- 2
+! Drei Teile zu 100, zwei davon für die erste.
+% Bau einen **XAML-Lader**: Aus XML wird Text-Oberfläche. `Text` gibt `Inhalt` aus, `Knopf` gibt `[ Titel ]`, `Stapel` gibt seine Kinder untereinander, jede Ebene 2 Leerzeichen tiefer.
+```
+using System.Xml.Linq;
+var x = XElement.Parse("<Stapel><Text Inhalt=\"Menü\"/><Stapel><Knopf Titel=\"Start\"/><Knopf Titel=\"Ende\"/></Stapel></Stapel>");
+Zeig(x, 0);
+void Zeig(XElement e, int tiefe) => Console.WriteLine(e.Name);
+```
+```
+using System.Xml.Linq;
+var x = XElement.Parse("<Stapel><Text Inhalt=\"Menü\"/><Stapel><Knopf Titel=\"Start\"/><Knopf Titel=\"Ende\"/></Stapel></Stapel>");
+Zeig(x, 0);
+void Zeig(XElement e, int tiefe)
+{
+    string rand = new string(' ', tiefe * 2);
+    switch (e.Name.LocalName)
+    {
+        case "Text": Console.WriteLine(rand + e.Attribute("Inhalt").Value); break;
+        case "Knopf": Console.WriteLine($"{rand}[ {e.Attribute("Titel").Value} ]"); break;
+        case "Stapel": foreach (var k in e.Elements()) Zeig(k, tiefe + 1); break;
+    }
+}
+```
+m Elements\(\) | Geh die Kinder mit e.Elements() durch.
+! WPF macht es genauso, nur findet es Klasse und Eigenschaft über Reflection.
+% Rechne ein **Grid** aus: Breite und Spalten wie `100 Auto:20 2* *`. `*` teilt den Rest, `Auto:20` ist 20 breit, eine Zahl ist fest. Gib die Breiten aus.
+```
+double breite = double.Parse(Console.ReadLine());
+var spalten = Console.ReadLine().Split(' ');
+```
+```
+double breite = double.Parse(Console.ReadLine());
+var spalten = Console.ReadLine().Split(' ');
+double Stern(string s) => !s.EndsWith('*') ? 0 : s == "*" ? 1 : double.Parse(s[..^1]);
+double Fest(string s) => s.EndsWith('*') ? 0 : double.Parse(s.Replace("Auto:", ""));
+double rest = breite - spalten.Sum(Fest), teile = spalten.Sum(Stern);
+Console.WriteLine(string.Join(" ", spalten.Select(s => s.EndsWith('*') ? rest * Stern(s) / teile : Fest(s))));
+```
+< 300 ; 2* *
+< 220 ; Auto:20 * 3*
+< 100 ; 40 *
+! Erst alles Feste abziehen, dann den Rest nach Sternen verteilen. CSS Grid mit `fr` rechnet genauso.
+## wpf | WPF: Windows-Programme mit Fenster | handwerk
+**WPF** (Windows Presentation Foundation) ist der Klassiker für Windows-Programme. Ein Fenster besteht aus zwei Dateien: `MainWindow.xaml` (Aussehen) und `MainWindow.xaml.cs` (**Code-Behind**).
+```text
+<Window x:Class="Rechner.MainWindow" Title="Rechner" Width="300" Height="200">
+    <StackPanel Margin="20">
+        <TextBox x:Name="zahl" />
+        <Button Content="Verdoppeln" Click="Verdoppeln_Click" />
+        <TextBlock x:Name="ergebnis" FontSize="24" />
+    </StackPanel>
+</Window>
+```
+```text
+public partial class MainWindow : Window
+{
+    public MainWindow() => InitializeComponent();
+    void Verdoppeln_Click(object sender, RoutedEventArgs e)
+        => ergebnis.Text = double.TryParse(zahl.Text, out var n) ? (n * 2).ToString() : "Keine Zahl";
+}
+```
+---
+Im Hintergrund läuft die **Nachrichtenschleife** auf dem UI-Thread. Andere Threads dürfen Fenster-Teile nicht anfassen, sie bitten über `Dispatcher.Invoke`.
+**Styles** und **Templates** ändern das Aussehen komplett, ohne die Logik zu berühren.
+WPF läuft nur unter Windows, darum baust du es am PC. Die Logik kannst du hier üben.
+w Visual Studio → Neues Projekt → „WPF-Anwendung“. Tipp den Code von oben ab, starte mit F5. Danach: ein Feld mehr und ein echter Taschenrechner.
+i Das Schaufenster (XAML) und das Lager dahinter (Code-Behind). Der Kunde sieht nur das Fenster.
+x Die ganze Logik in `MainWindow.xaml.cs` schreiben. Nach 2000 Zeilen findet niemand mehr etwas. Besser MVVM.
+k WPF: XAML fürs Aussehen, C# dahinter, alles auf dem UI-Thread.
+```s
+// Click="Los_Click"  →  void Los_Click(object sender, RoutedEventArgs e) { … }
+// anderer Thread:       Dispatcher.Invoke(() => text.Text = "fertig");
+Console.WriteLine("XAML = Aussehen, .xaml.cs = Verhalten");
+```
+? Ein Hintergrund-Thread schreibt `text.Text = "fertig"` und das Programm stürzt ab. Was hilft?
++ `Dispatcher.Invoke` oder gleich `await`
+- Den Text kürzer machen
+- `lock` um die Zeile
+! Nur der UI-Thread darf die Oberfläche ändern.
+% Baue das Fenster von oben als **testbare Logik**: Klasse `RechnerFenster` mit `Zahl`, `Ergebnis` und `VerdoppelnKlick()`. Falsche Eingabe: `Keine Zahl`.
+```
+var f = new RechnerFenster();
+foreach (string s in new[] { "21", "abc", "" }) { f.Zahl = s; f.VerdoppelnKlick(); Console.WriteLine(f.Ergebnis); }
+class RechnerFenster
+{
+    public string Zahl = "", Ergebnis = "";
+    public void VerdoppelnKlick() => Ergebnis = (double.Parse(Zahl) * 2).ToString();
+}
+```
+```
+var f = new RechnerFenster();
+foreach (string s in new[] { "21", "abc", "" }) { f.Zahl = s; f.VerdoppelnKlick(); Console.WriteLine(f.Ergebnis); }
+class RechnerFenster
+{
+    public string Zahl = "", Ergebnis = "";
+    public void VerdoppelnKlick() => Ergebnis = double.TryParse(Zahl, out var n) ? (n * 2).ToString() : "Keine Zahl";
+}
+```
+m TryParse | Benutzer tippen alles Mögliche. Nimm TryParse.
+! Klebst du das in ein echtes Fenster, funktioniert es sofort. Und getestet ist es auch schon.
+% Bau den **Dispatcher**: `Invoke(aktion)` läuft sofort, wenn man schon auf dem UI-Thread ist (`AufUi`), sonst kommt es in die Schlange, die `Pumpe()` abarbeitet.
+```
+var d = new Dispatcher();
+d.AufUi = true; d.Invoke(() => Console.WriteLine("sofort"));
+d.AufUi = false; d.Invoke(() => Console.WriteLine("später")); Console.WriteLine("Hintergrund weiter");
+d.AufUi = true; d.Pumpe();
+class Dispatcher
+{
+    public bool AufUi;
+    public void Invoke(Action a) => a();
+    public void Pumpe() { }
+}
+```
+```
+var d = new Dispatcher();
+d.AufUi = true; d.Invoke(() => Console.WriteLine("sofort"));
+d.AufUi = false; d.Invoke(() => Console.WriteLine("später")); Console.WriteLine("Hintergrund weiter");
+d.AufUi = true; d.Pumpe();
+class Dispatcher
+{
+    public bool AufUi;
+    readonly Queue<Action> q = new();
+    public void Invoke(Action a) { if (AufUi) a(); else q.Enqueue(a); }
+    public void Pumpe() { while (q.Count > 0) q.Dequeue()(); }
+}
+```
+! Streng genommen ist das `BeginInvoke`: Das echte `Invoke` wartet, bis der UI-Thread fertig ist.
+## binding | Data Binding: Anzeige und Daten verknüpfen | handwerk
+Beim **Data Binding** sagst du im XAML nur, **womit** etwas verbunden ist. Abgleichen macht WPF:
+```text
+<TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+<TextBlock Text="{Binding Name, StringFormat='Hallo {0}!'}" />
+```
+Beide hängen an `Name` im ViewModel. Tippst du oben, ändert sich unten der Text. Ohne eine Zeile C#.
+---
+Richtungen: **OneWay** (Daten → Anzeige), **TwoWay** (beide Richtungen, normal bei Textfeldern), **OneTime** (nur am Anfang).
+Damit es klappt, braucht das ViewModel `INotifyPropertyChanged`. Für Listen nimmst du `ObservableCollection<T>`, die meldet jedes Hinzufügen selbst:
+```
+using System.Collections.ObjectModel;
+var l = new ObservableCollection<string>();
+l.CollectionChanged += (s, e) => Console.WriteLine(e.Action + " " + e.NewItems?[0]);
+l.Add("Schwert");
+```
+i Zwei Uhren, die per Funk verbunden sind. Stellst du die eine, stellt sich die andere von selbst.
+x Tippfehler im Binding (`{Binding Nmae}`). Kein Absturz, es bleibt einfach leer. Schau ins **Ausgabe**-Fenster von Visual Studio, dort steht es.
+k Binding verknüpft Anzeige und Eigenschaft. Es braucht PropertyChanged und bei Listen ObservableCollection.
+```s
+// <TextBox Text="{Binding Name}" />      DataContext = new VM();
+var l = new System.Collections.ObjectModel.ObservableCollection<int>();
+l.CollectionChanged += (s, e) => Console.WriteLine(e.Action);
+l.Add(1);                                                      // Add
+```
+? Du fügst einer normalen `List` ein Element hinzu, in der Liste auf dem Bildschirm erscheint nichts. Warum?
++ `List` meldet Änderungen nicht, nimm `ObservableCollection`
+- Der Bildschirm ist zu klein
+- Listen gehen in WPF nicht
+! Ohne Meldung weiß die Anzeige nichts vom neuen Element.
+% Bau eine **Binding-Engine**: `Binde(vm, "Name", text)` setzt den Text sofort und bei jeder Meldung neu (Reflection). `Tippe` schreibt zurück ins ViewModel (TwoWay).
+```
+using System.ComponentModel;
+var vm = new VM { Name = "Kim" };
+var feld = new Feld();
+feld.Binde(vm, "Name");
+Console.WriteLine(feld.Text);
+vm.Name = "Ali"; Console.WriteLine(feld.Text);
+feld.Tippe("Mia"); Console.WriteLine(vm.Name);
+class VM : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged; string n;
+    public string Name { get => n; set { n = value; PropertyChanged?.Invoke(this, new(nameof(Name))); } }
+}
+class Feld
+{
+    public string Text;
+    public void Binde(INotifyPropertyChanged vm, string pfad) { }
+    public void Tippe(string t) => Text = t;
+}
+```
+```
+using System.ComponentModel;
+var vm = new VM { Name = "Kim" };
+var feld = new Feld();
+feld.Binde(vm, "Name");
+Console.WriteLine(feld.Text);
+vm.Name = "Ali"; Console.WriteLine(feld.Text);
+feld.Tippe("Mia"); Console.WriteLine(vm.Name);
+class VM : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged; string n;
+    public string Name { get => n; set { n = value; PropertyChanged?.Invoke(this, new(nameof(Name))); } }
+}
+class Feld
+{
+    public string Text;
+    object quelle; System.Reflection.PropertyInfo p;
+    public void Binde(INotifyPropertyChanged vm, string pfad)
+    {
+        quelle = vm; p = vm.GetType().GetProperty(pfad);
+        void Neu() => Text = p.GetValue(vm)?.ToString();
+        vm.PropertyChanged += (s, e) => { if (e.PropertyName == pfad) Neu(); };
+        Neu();
+    }
+    public void Tippe(string t) { Text = t; p.SetValue(quelle, t); }
+}
+```
+m PropertyChanged\s*\+= | Melde dich bei vm.PropertyChanged an.
+! 10 Zeilen, und du hast das Herz von WPF, MAUI und Avalonia nachgebaut.
+## befehl | Commands: Knöpfe, die selbst Bescheid wissen | handwerk
+Statt `Click`-Handler im Fenster bindet man im MVVM einen **Command**:
+```text
+<Button Content="Kaufen" Command="{Binding KaufenCommand}" />
+```
+Ein Command kann zwei Dinge: `Execute` (tu es) und `CanExecute` (geht es gerade?). Bei `false` wird der Knopf **von selbst grau**.
+```
+var gold = 50;
+var kaufen = new Befehl(() => { gold -= 30; Console.WriteLine("Gold " + gold); }, () => gold >= 30);
+for (int i = 0; i < 2; i++)
+    if (kaufen.CanExecute(null)) kaufen.Execute(null); else Console.WriteLine("Knopf ist grau");
+class Befehl : System.Windows.Input.ICommand
+{
+    readonly Action tu; readonly Func<bool> geht;
+    public Befehl(Action tu, Func<bool> geht = null) { this.tu = tu; this.geht = geht; }
+    public bool CanExecute(object p) => geht?.Invoke() ?? true;
+    public void Execute(object p) => tu();
+    public event EventHandler CanExecuteChanged;
+    public void Pruefe() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+}
+```
+---
+`CanExecuteChanged` sagt dem Knopf: „Frag nochmal nach.“ Vergisst man es, bleibt er grau, obwohl es wieder ginge.
+Mit dem MVVM Toolkit reicht `[RelayCommand] void Kaufen() { … }`.
+Vorteil: Knopf, Menü und Tastenkürzel benutzen **denselben** Command, und du kannst ihn ohne Fenster testen.
+i Die Taste am Getränkeautomaten: Ist das Fach leer, leuchtet sie rot. Du musst nicht erst drücken, um es zu merken.
+x Den Knopf im Code mit `IsEnabled = false` ausschalten und dasselbe im Menü vergessen.
+k Command = Execute + CanExecute. Bei false wird der Knopf von selbst grau.
+```s
+// <Button Command="{Binding KaufenCommand}" />
+// [RelayCommand(CanExecute = nameof(KannKaufen))] void Kaufen() { … }
+System.Windows.Input.ICommand c = null;
+Console.WriteLine(c == null);
+```
+? Der Knopf bleibt grau, obwohl wieder genug Gold da ist. Was fehlt?
++ `CanExecuteChanged` wurde nicht ausgelöst
+- `Execute` ist falsch
+- Der Knopf ist kaputt
+! Der Knopf fragt nur nach, wenn man ihn darum bittet.
+% Baue das ViewModel `Shop`: `Gold` meldet dem Command jede Änderung. Der `Knopf` unten horcht darauf. Erwartet: `an`, nach dem Kauf `aus`, nach +30 wieder `an`.
+```
+using System.Windows.Input;
+var s = new Shop();
+var k = new Knopf(s.Kaufen);
+s.Kaufen.Execute(null);
+s.Gold += 30;
+class Knopf
+{
+    public Knopf(ICommand c) { void Neu() => Console.WriteLine(c.CanExecute(null) ? "an" : "aus"); c.CanExecuteChanged += (a, b) => Neu(); Neu(); }
+}
+class Befehl : ICommand
+{
+    Action tu; Func<bool> geht; public Befehl(Action t, Func<bool> g) { tu = t; geht = g; }
+    public event EventHandler CanExecuteChanged;
+    public bool CanExecute(object p) => geht(); public void Execute(object p) => tu();
+    public void Pruefe() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+}
+class Shop
+{
+    public int Gold = 40;
+    public Befehl Kaufen;
+    public Shop() => Kaufen = new Befehl(() => Gold -= 30, () => Gold >= 30);
+}
+```
+```
+using System.Windows.Input;
+var s = new Shop();
+var k = new Knopf(s.Kaufen);
+s.Kaufen.Execute(null);
+s.Gold += 30;
+class Knopf
+{
+    public Knopf(ICommand c) { void Neu() => Console.WriteLine(c.CanExecute(null) ? "an" : "aus"); c.CanExecuteChanged += (a, b) => Neu(); Neu(); }
+}
+class Befehl : ICommand
+{
+    Action tu; Func<bool> geht; public Befehl(Action t, Func<bool> g) { tu = t; geht = g; }
+    public event EventHandler CanExecuteChanged;
+    public bool CanExecute(object p) => geht(); public void Execute(object p) => tu();
+    public void Pruefe() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+}
+class Shop
+{
+    int gold = 40;
+    public int Gold
+    {
+        get => gold;
+        set { gold = value; Kaufen.Pruefe(); }
+    }
+    public Befehl Kaufen;
+    public Shop() => Kaufen = new Befehl(() => Gold -= 30, () => Gold >= 30);
+}
+```
+m Pruefe\(\)[\s\S]*Pruefe\(\) | Ruf im set von Gold Kaufen.Pruefe() auf.
+! Niemand schaltet den Knopf an oder aus. Er weiß es selbst.
+## winui | WinUI und Freunde: Welche Oberfläche wofür? | handwerk
+WPF ist nicht das Einzige. Die wichtigsten in .NET, alle mit XAML oder etwas Ähnlichem:
+**WPF**: nur Windows, ausgereift, riesig viele Beispiele.
+**WinUI 3**: das moderne Windows-11-Aussehen, neuer.
+**.NET MAUI**: ein Projekt für Windows, Mac, Android, iPhone.
+**Avalonia**: wie WPF, läuft auch auf Linux und im Browser.
+**Blazor**: Webseiten in C#.
+**Unity UI**: im Spiel.
+```text
+<!-- WinUI 3 -->
+<Page>
+    <StackPanel Spacing="12" Padding="24">
+        <TextBlock Text="Einstellungen" Style="{ThemeResource TitleTextBlockStyle}" />
+        <ToggleSwitch Header="Dunkler Modus" IsOn="{x:Bind Vm.Dunkel, Mode=TwoWay}" />
+    </StackPanel>
+</Page>
+```
+---
+Unterschiede zu WPF: `x:Bind` wird beim **Übersetzen** geprüft (Tippfehler fallen sofort auf), Farben kommen aus dem **Thema** (hell/dunkel automatisch), und Layouts passen sich mit **Visual States** der Fensterbreite an.
+Alles, was du über XAML, Binding, Commands und MVVM weißt, gilt überall.
+w Visual Studio Installer → „WinUI-Anwendungsentwicklung“ ankreuzen, dann „Leere App (WinUI 3)“. Bau die Einstellungsseite von oben.
+i Autos verschiedener Marken: Lenkrad, Gas und Bremse sind gleich. Nur das Radio ist anders.
+x Zuerst das Werkzeug wählen und dann überlegen, wer das Programm benutzt. Andersherum!
+k Das Prinzip ist überall gleich: XAML, Binding, MVVM. Die Wahl hängt vom Gerät ab.
+```s
+string Womit(string wo) => wo switch { "Windows" => "WPF oder WinUI", "Handy" => "MAUI", "Web" => "Blazor", "Spiel" => "Unity", _ => "Avalonia" };
+Console.WriteLine(Womit("Handy"));
+```
+? Dein Programm soll auf Windows **und** Linux laufen. Was passt?
++ Avalonia
+- WPF
+- WinUI 3
+! WPF und WinUI gibt es nur für Windows.
+% Bau **Visual States**: Die passende Ansicht hängt von der Breite ab (ab 0 `schmal`, ab 640 `mittel`, ab 1008 `breit`). Bei jedem **Wechsel** eine Meldung, sonst nichts.
+```
+var a = new Ansicht();
+foreach (int b in new[] { 400, 500, 800, 1200, 1100, 300 }) a.Neu(b);
+class Ansicht
+{
+    public void Neu(int breite) { }
+}
+```
+```
+var a = new Ansicht();
+foreach (int b in new[] { 400, 500, 800, 1200, 1100, 300 }) a.Neu(b);
+class Ansicht
+{
+    static readonly (int ab, string name)[] stufen = { (1008, "breit"), (640, "mittel"), (0, "schmal") };
+    string jetzt;
+    public void Neu(int breite)
+    {
+        string n = stufen.First(s => breite >= s.ab).name;
+        if (n == jetzt) return;
+        jetzt = n;
+        Console.WriteLine(n);
+    }
+}
+```
+! 640 und 1008 sind die echten Grenzen, die Microsoft für WinUI empfiehlt.
+% **Thema:** `Farbe(name)` sucht erst im aktuellen Thema, dann in `Standard`. Nach dem Umschalten bekommen alle Angemeldeten Bescheid.
+```
+var t = new Themen();
+t.Gewechselt += () => Console.WriteLine(t.Farbe("Text") + " " + t.Farbe("Akzent"));
+t.Setze("Dunkel"); t.Setze("Hell");
+class Themen
+{
+    Dictionary<string, Dictionary<string, string>> d = new()
+    {
+        ["Standard"] = new() { ["Akzent"] = "blau", ["Text"] = "schwarz" },
+        ["Dunkel"] = new() { ["Text"] = "weiß" }, ["Hell"] = new(),
+    };
+    public event Action Gewechselt;
+    public void Setze(string n) { }
+    public string Farbe(string n) => "?";
+}
+```
+```
+var t = new Themen();
+t.Gewechselt += () => Console.WriteLine(t.Farbe("Text") + " " + t.Farbe("Akzent"));
+t.Setze("Dunkel"); t.Setze("Hell");
+class Themen
+{
+    Dictionary<string, Dictionary<string, string>> d = new()
+    {
+        ["Standard"] = new() { ["Akzent"] = "blau", ["Text"] = "schwarz" },
+        ["Dunkel"] = new() { ["Text"] = "weiß" }, ["Hell"] = new(),
+    };
+    string jetzt = "Standard";
+    public event Action Gewechselt;
+    public void Setze(string n) { jetzt = n; Gewechselt?.Invoke(); }
+    public string Farbe(string n) => d[jetzt].TryGetValue(n, out var f) ? f : d["Standard"][n];
+}
+```
+! Nie `#FF0000` direkt in eine Seite schreiben, sondern einen Namen. Dann ist der Dunkelmodus geschenkt.
+## uiarch | UI-Architektur: Zustand oben, Anzeige unten | handwerk
+Je größer eine App, desto öfter kommt die Frage: **Wo steht die Wahrheit?** Zeigen drei Stellen den Warenkorb, darf es nur **einen** Warenkorb geben, sonst widersprechen sie sich.
+Die moderne Antwort heißt **Einbahnstraße**: Zustand → Anzeige → Aktion → **neuer** Zustand.
+```
+var z = new Zustand(0, false);
+foreach (string a in new[] { "plus", "plus", "sperren", "plus" }) { z = Naechster(z, a); Zeichne(z); }
+Zustand Naechster(Zustand z, string aktion) => aktion switch
+{
+    "plus" when !z.Gesperrt => z with { Zahl = z.Zahl + 1 },
+    "sperren" => z with { Gesperrt = true },
+    _ => z,
+};
+void Zeichne(Zustand z) => Console.WriteLine($"[{z.Zahl}]{(z.Gesperrt ? " (gesperrt)" : "")}");
+record Zustand(int Zahl, bool Gesperrt);
+```
+---
+`Naechster` nennt man **Reducer**. Er verändert nichts, er liefert einen neuen Zustand. Das bringt drei Dinge geschenkt: leicht zu testen, **Rückgängig** (alte Zustände merken) und Fehler **nachspielen** (Liste der Aktionen).
+Weitere Bausteine großer Apps: **Navigation** (welche Seite?), **Dialoge** hinter einem Interface, **Messenger** für Nachrichten zwischen Teilen, die sich nicht kennen.
+i Eine Anzeigetafel im Stadion: Es gibt **einen** Spielstand, und alle Tafeln zeigen genau den.
+x Denselben Wert an zwei Stellen speichern und „synchron halten“. Irgendwann vergisst es jemand.
+k Eine Wahrheit, neue Zustände statt Ändern, Daten fließen nur in eine Richtung.
+```s
+record Zustand(int Zahl);
+static class R { public static Zustand Naechster(Zustand z, string a) => a == "plus" ? z with { Zahl = z.Zahl + 1 } : z; }
+```
+? Oben steht „3 Artikel“, im Warenkorb sind 4. Was ist der Grundfehler?
++ Die Zahl wird an zwei Stellen gespeichert
+- Der Warenkorb ist zu groß
+- Es fehlt ein Knopf
+! Die Zahl oben muss **berechnet** werden: `Korb.Count`.
+% Baue den `Laden` (Store): `Tu(aktion)` rechnet mit dem Reducer den neuen Zustand, meldet nur bei **echter** Änderung, und `Zurueck()` geht einen Schritt zurück.
+```
+var s = new Laden<int>(0, (z, a) => a == "plus" ? z + 1 : a == "mal" ? z * 2 : z);
+s.Neu += z => Console.WriteLine(z);
+s.Tu("plus"); s.Tu("quatsch"); s.Tu("plus"); s.Tu("mal"); s.Zurueck();
+class Laden<Z>
+{
+    public event Action<Z> Neu;
+    public Laden(Z start, Func<Z, string, Z> reducer) { }
+    public void Tu(string a) { }
+    public void Zurueck() { }
+}
+```
+```
+var s = new Laden<int>(0, (z, a) => a == "plus" ? z + 1 : a == "mal" ? z * 2 : z);
+s.Neu += z => Console.WriteLine(z);
+s.Tu("plus"); s.Tu("quatsch"); s.Tu("plus"); s.Tu("mal"); s.Zurueck();
+class Laden<Z>
+{
+    Z jetzt; readonly Func<Z, string, Z> reducer; readonly Stack<Z> alt = new();
+    public event Action<Z> Neu;
+    public Laden(Z start, Func<Z, string, Z> reducer) { jetzt = start; this.reducer = reducer; }
+    public void Tu(string a)
+    {
+        var n = reducer(jetzt, a);
+        if (Equals(n, jetzt)) return;
+        alt.Push(jetzt);
+        jetzt = n;
+        Neu?.Invoke(n);
+    }
+    public void Zurueck()
+    {
+        if (alt.Count == 0) return;
+        jetzt = alt.Pop();
+        Neu?.Invoke(jetzt);
+    }
+}
+```
+! Redux, Elm, viele Spiele-Editoren: alle bauen auf diesen 20 Zeilen auf.
+## aspnet | ASP.NET Core: Dein eigener Webserver | handwerk
+**ASP.NET Core** macht aus einem C#-Programm einen Webserver. Der kürzeste, den es gibt:
+```text
+var app = WebApplication.CreateBuilder(args).Build();
+app.MapGet("/", () => "Hallo Welt!");
+app.MapGet("/spieler/{id}", (int id) => $"Spieler {id}");
+app.Run();
+```
+Starten, Browser auf `http://localhost:5000`, fertig.
+---
+Jede Anfrage läuft durch eine Kette von **Middleware**: Fehler abfangen → HTTPS → Anmeldung → Rechte → deine Methode. Und auf dem Rückweg in umgekehrter Reihenfolge wieder hinaus:
+```
+Func<string, string> ziel = p => "Seite " + p;
+var kette = Mit("Log", Mit("Login", ziel));
+Console.WriteLine(kette("/start"));
+Func<string, string> Mit(string name, Func<string, string> weiter) => p =>
+{
+    Console.WriteLine("→ " + name);
+    string a = weiter(p);
+    Console.WriteLine("← " + name);
+    return a;
+};
+```
+Die Reihenfolge ist wichtig: Rechte prüfen, **bevor** man weiß, wer es ist, geht nicht.
+Im Browser kann kein Server laufen, darum baust du hier die Kette nach und den echten am PC.
+w `dotnet new web -o MeinServer`, den Code oben hinein, `dotnet run`. Ruf ihn vom Handy im selben WLAN auf: `app.Run("http://0.0.0.0:5000")` und die IP deines PCs.
+i Der Flughafen: Ticket, Sicherheit, Pass, Gate. Alle durch dieselben Stationen, und jede darf dich zurückschicken.
+x Die Fehlerbehandlung ans Ende der Kette setzen. Dann fängt sie nichts von dem, was davor passiert.
+k Anfrage → Kette von Middleware → deine Methode → zurück durch die Kette.
+```s
+// var app = WebApplication.CreateBuilder(args).Build();
+// app.MapGet("/spieler/{id}", (int id) => $"Spieler {id}");
+// app.Run();
+Func<string, string> ziel = p => "Seite " + p;
+Console.WriteLine(ziel("/start"));
+```
+? In welcher Reihenfolge müssen diese stehen?
++ Fehler abfangen, Anmeldung, Rechte, deine Seite
+- Deine Seite, Rechte, Anmeldung
+- Rechte, Anmeldung, Fehler abfangen
+! Von außen nach innen: Wer außen steht, sieht alles.
+% Baue `App` mit `Use(middleware)` und `Run(anfrage)`. Middleware ist `(anfrage, weiter) => antwort`. Sie darf auch **nicht** weitergeben: `/geheim` ergibt `401`.
+```
+var app = new App();
+app.Use((a, weiter) => { try { return weiter(a); } catch (Exception) { return "500"; } });
+app.Use((a, weiter) => a == "/geheim" ? "401" : weiter(a));
+app.Use((a, weiter) => a == "/kaputt" ? throw new Exception() : "200 " + a);
+foreach (string a in new[] { "/start", "/geheim", "/kaputt" }) Console.WriteLine(app.Run(a));
+class App
+{
+    public void Use(Func<string, Func<string, string>, string> m) { }
+    public string Run(string a) => "404";
+}
+```
+```
+var app = new App();
+app.Use((a, weiter) => { try { return weiter(a); } catch (Exception) { return "500"; } });
+app.Use((a, weiter) => a == "/geheim" ? "401" : weiter(a));
+app.Use((a, weiter) => a == "/kaputt" ? throw new Exception() : "200 " + a);
+foreach (string a in new[] { "/start", "/geheim", "/kaputt" }) Console.WriteLine(app.Run(a));
+class App
+{
+    readonly List<Func<string, Func<string, string>, string>> kette = new();
+    public void Use(Func<string, Func<string, string>, string> m) => kette.Add(m);
+    public string Run(string a) => Ab(0)(a);
+    Func<string, string> Ab(int i) => i == kette.Count ? _ => "404" : a => kette[i](a, Ab(i + 1));
+}
+```
+! Jede Stufe bekommt den Rest der Kette als **eine** Funktion. So elegant ist es auch im Original gebaut.
+## webapi | Web APIs: Daten für andere Programme | daten
+Eine **Web API** liefert keine Seiten, sondern **Daten** (meist JSON). Dein Spiel, eine App und eine Webseite können alle dieselbe benutzen. Die Regeln heißen **REST**: Die Adresse ist das **Ding**, das Verb sagt, was damit passiert.
+```text
+GET    /helden        alle holen          200
+GET    /helden/7      einen holen         200 oder 404
+POST   /helden        neu anlegen         201 + Adresse des Neuen
+PUT    /helden/7      ersetzen            200 oder 404
+DELETE /helden/7      löschen             204
+```
+```text
+app.MapGet("/helden/{id}", (int id, HeldenDb db) =>
+    db.Helden.Find(id) is { } h ? Results.Ok(h) : Results.NotFound());
+app.MapPost("/helden", (Held h, HeldenDb db) =>
+{
+    if (string.IsNullOrWhiteSpace(h.Name)) return Results.BadRequest("Name fehlt");
+    db.Helden.Add(h); db.SaveChanges();
+    return Results.Created($"/helden/{h.Id}", h);
+});
+```
+---
+Falsche Eingabe ist **400**, nicht 500. Bei 500 hat der Server einen Fehler, und dann bekommst **du** den Anruf.
+Mit **OpenAPI** (Swagger) entsteht automatisch eine Seite, auf der man alles ausprobieren kann.
+JSON schreibt und liest `System.Text.Json`:
+```
+using System.Text.Json;
+var h = new Held(7, "Kim");
+string j = JsonSerializer.Serialize(h);
+Console.WriteLine(j);
+Console.WriteLine(JsonSerializer.Deserialize<Held>(j).Name);
+record Held(int Id, string Name);
+```
+w `dotnet new webapi -o HeldenApi`, die beiden Methoden oben einbauen, mit `dotnet run` starten und in der `.http`-Datei von Visual Studio ausprobieren.
+i Eine Speisekarte mit Nummern: Der Gast muss nicht wissen, wie die Küche aussieht. „Die 7, bitte.“
+x `GET /loescheHeld?id=7`. Suchmaschinen folgen allen GET-Links und löschen dir die Datenbank leer. GET darf nie etwas verändern.
+k Adresse = Ding, Verb = Tat, Statuscode = Ergebnis.
+```s
+string j = System.Text.Json.JsonSerializer.Serialize(new { Id = 7, Name = "Kim" });
+Console.WriteLine(j);                         // {"Id":7,"Name":"Kim"}
+// app.MapGet("/helden/{id}", (int id) => …);
+```
+? Ein Spieler schickt einen leeren Namen. Welcher Status?
++ 400
+- 500
+- 200
+! Der Fehler liegt beim Absender, also 4xx.
+% Bau die Helden-API (Simulation): Eingaben wie `POST Kim`, `GET 1`, `GET`, `DELETE 1`. Antworten: `201 1`, `200 Kim`, `200 Kim,Ali`, `204`, `404`, `400` (leerer Name). Ids zählen ab 1 und werden nie wiederverwendet.
+```
+var api = new Api();
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(api.Anfrage(z.TrimEnd()));
+class Api
+{
+    public string Anfrage(string z) => "404";
+}
+```
+```
+var api = new Api();
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(api.Anfrage(z.TrimEnd()));
+class Api
+{
+    readonly SortedDictionary<int, string> d = new();
+    int naechste = 1;
+    public string Anfrage(string z)
+    {
+        var t = z.Split(' ', 2);
+        string was = t.Length > 1 ? t[1] : "";
+        if (t[0] == "POST")
+        {
+            if (was == "") return "400";
+            d[naechste] = was;
+            return "201 " + naechste++;
+        }
+        if (t[0] == "GET" && was == "") return "200 " + string.Join(",", d.Values);
+        if (!int.TryParse(was, out int id)) return "400";
+        if (!d.ContainsKey(id)) return "404";
+        if (t[0] == "GET") return "200 " + d[id];
+        d.Remove(id);
+        return "204";
+    }
+}
+```
+< POST Kim;POST Ali;GET;GET 2;DELETE 1;GET 1;POST Mia
+< POST;GET 5;GET abc
+! Die Regeln stehen, der Rest ist nur noch Anschließen an ASP.NET Core.
+% **Router:** Passt eine Adresse zum Muster? `/helden/{id}` passt zu `/helden/7` und liefert `id=7`. Mehrere Platzhalter mit Leerzeichen, passt es nicht: `nein`.
+```
+string muster = Console.ReadLine(), pfad = Console.ReadLine();
+Console.WriteLine("nein");
+```
+```
+string muster = Console.ReadLine(), pfad = Console.ReadLine();
+var m = muster.Split('/'); var p = pfad.Split('/');
+var werte = new List<string>();
+bool ok = m.Length == p.Length;
+for (int i = 0; ok && i < m.Length; i++)
+{
+    if (m[i].StartsWith('{')) werte.Add(m[i].Trim('{', '}') + "=" + p[i]);
+    else if (m[i] != p[i]) ok = false;
+}
+Console.WriteLine(ok ? string.Join(" ", werte) : "nein");
+```
+< /helden/{id} ; /helden/7
+< /shop/{art}/{nr} ; /shop/schwert/3
+< /helden/{id} ; /items/7
+! So findet ASP.NET Core zu jeder Adresse die richtige Methode.
+## p-webshop | Projekt: Kompletter Mini-Server | handwerk
+**Dein Auftrag:** Verbinde alles aus dem Kapitel: Router, Middleware, JSON-Antworten, Anmeldung. Als Simulation hier, danach als echtes ASP.NET-Projekt.
+Etappen: 1. Router mit Methoden, Abschluss: mit Anmeldung und Fehlern.
+---
+Anfragen sehen so aus: `GET /items`, `GET /items/2`, `POST /kauf/2 token=kim`.
+w Übertrage deinen Code: Aus `Map("GET", …)` wird `app.MapGet(…)`. Du wirst überrascht sein, wie wenig sich ändert.
+% **Etappe 1:** `Map(verb, muster, tu)` und `Los(anfrage)`. `{…}`-Werte kommen als `string[]`. Adresse bekannt, aber Verb falsch: `405`. Unbekannt: `404`.
+```
+var s = new Server();
+s.Map("GET", "/items", w => "200 Helm,Schwert");
+s.Map("GET", "/items/{id}", w => "200 Item " + w[0]);
+foreach (string a in new[] { "GET /items", "GET /items/2", "POST /items", "GET /x" }) Console.WriteLine(s.Los(a));
+class Server
+{
+    public void Map(string verb, string muster, Func<string[], string> tu) { }
+    public string Los(string anfrage) => "404";
+}
+```
+```
+var s = new Server();
+s.Map("GET", "/items", w => "200 Helm,Schwert");
+s.Map("GET", "/items/{id}", w => "200 Item " + w[0]);
+foreach (string a in new[] { "GET /items", "GET /items/2", "POST /items", "GET /x" }) Console.WriteLine(s.Los(a));
+class Server
+{
+    readonly List<(string verb, string[] muster, Func<string[], string> tu)> wege = new();
+    public void Map(string verb, string muster, Func<string[], string> tu) => wege.Add((verb, muster.Split('/'), tu));
+    public string Los(string anfrage)
+    {
+        var t = anfrage.Split(' '); var p = t[1].Split('/');
+        bool adresse = false;
+        foreach (var (verb, m, tu) in wege)
+        {
+            if (m.Length != p.Length || !m.Zip(p).All(x => x.First.StartsWith('{') || x.First == x.Second)) continue;
+            adresse = true;
+            if (verb == t[0]) return tu(m.Zip(p).Where(x => x.First.StartsWith('{')).Select(x => x.Second).ToArray());
+        }
+        return adresse ? "405" : "404";
+    }
+}
+```
+! 405 heißt „Method Not Allowed“: Die Adresse stimmt, das Verb nicht.
+% **Abschlussprüfung:** Der Shop. `GET /items` geht für alle. `POST /kauf/ID token=NAME` nur mit gültigem Token (`kim`), sonst `401`. Unbekanntes Item `404`, zu wenig Gold `409`, sonst `200 noch N`. Fehlt etwas: `400`.
+```
+var preis = new Dictionary<int, (string name, int p)> { [1] = ("Helm", 30), [2] = ("Schwert", 80) };
+var gold = new Dictionary<string, int> { ["kim"] = 100 };
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(Los(z));
+string Los(string z) => "404";
+```
+```
+var preis = new Dictionary<int, (string name, int p)> { [1] = ("Helm", 30), [2] = ("Schwert", 80) };
+var gold = new Dictionary<string, int> { ["kim"] = 100 };
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(Los(z));
+string Los(string z)
+{
+    var t = z.Split(' ');
+    if (z == "GET /items") return "200 " + string.Join(",", preis.Values.Select(x => x.name));
+    if (t[0] != "POST" || t.Length < 2 || !t[1].StartsWith("/kauf/")) return "404";
+    string token = t.FirstOrDefault(x => x.StartsWith("token="))?[6..];
+    if (token == null || !gold.ContainsKey(token)) return "401";
+    if (!int.TryParse(t[1][6..], out int id)) return "400";
+    if (!preis.TryGetValue(id, out var item)) return "404";
+    if (gold[token] < item.p) return "409";
+    gold[token] -= item.p;
+    return "200 noch " + gold[token];
+}
+```
+< GET /items;POST /kauf/1;POST /kauf/1 token=kim;POST /kauf/2 token=kim
+< POST /kauf/9 token=kim;POST /kauf/x token=kim;POST /kauf/1 token=eve
+! Erst wer (401), dann was (400, 404), dann ob es geht (409). Diese Reihenfolge verrät Fremden am wenigsten.
