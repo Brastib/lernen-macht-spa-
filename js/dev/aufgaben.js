@@ -148,14 +148,14 @@ export function laufen(code, eingaben, ziel, zeile, zeitlimit = 0, stelle = null
 const mischen = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const glatt = (s) => String(s).replace(/\r/g, '').split('\n').map((z) => z.trimEnd()).join('\n').replace(/\n+$/, '');
 const eng = (s) => s.replace(/[„“”]/g, '"').replace(/[‚‘’]/g, "'").replace(/\s+/g, ' ').trim();
-export const TITEL = { wahl: 'Wähle aus', ausgabe: 'Lies den Code', luecke: 'Füll die Lücke', ordnen: 'Sortiere', fehler: 'Finde den Fehler', code: 'Programmiere', puzzle: 'Code-Puzzle', werte: 'Sei der Computer', detektiv: 'Fehler-Detektiv', wenn: 'Was wäre, wenn?', bild: 'Speicherbild', zuordnen: 'Begriffs-Duell' };
+export const TITEL = { wahl: 'Wähle aus', ausgabe: 'Lies den Code', luecke: 'Füll die Lücke', ordnen: 'Sortiere', fehler: 'Finde den Fehler', code: 'Programmiere', puzzle: 'Code-Puzzle', werte: 'Sei der Computer', detektiv: 'Fehler-Detektiv', wenn: 'Was wäre, wenn?', bild: 'Speicherbild', zuordnen: 'Begriffs-Duell', begruenden: 'Begründe deine Wahl', widerlegen: 'Begründe deine Wahl', kombi: 'Neue Aufgabe', blind: 'Blind Coding', rueck: 'Rückwärts', kopf: 'Aus dem Kopf', mein: 'Erklär deinen Code' };
 export const selbstWeiter = (q) => q.a === 'werte' || q.a === 'bild';   // prüft Schritt für Schritt selbst, ohne den Knopf unten
 export const istCode = (q) => q.a === 'code' || q.a === 'detektiv';   // wird mit dem Compiler getestet, beliebig viele Versuche
 
 // Jede Aufgabe: { el, pruefen() → { ok, loesung? } | null (noch nichts gewählt), sperren(), zeigen() }. bereit(b) schaltet den Prüfen-Knopf.
 export function aufgabe(q, { hilfe = true, bereit = () => {}, weiter = () => {}, pruefung = false } = {}) {
   const kopf = h('div.dvfrage', null, ...text(q.f));
-  const F = { wahl, ausgabe, luecke, ordnen, fehler, code, puzzle, werte, detektiv: code, wenn, bild, zuordnen }[q.a](q, { hilfe, bereit, weiter, pruefung });
+  const F = { wahl, ausgabe, luecke, ordnen, fehler, code, puzzle, werte, detektiv: code, wenn, bild, zuordnen, begruenden, widerlegen }[q.a](q, { hilfe, bereit, weiter, pruefung });
   return { ...F, el: h('div.dvaufgabe', null, kopf, F.el) };
 }
 function wahl(q, { bereit }) {
@@ -210,30 +210,40 @@ function fehler(q, { bereit }) {
   return { el: h('div', null, h('small.dvtipp', { text: q.tipp || 'Tipp auf die Zeile.' }), c), pruefen: () => ({ ok: sel === q.x, loesung: `Zeile ${q.x + 1}`, meldung: q.n?.[0] }),
     sperren: () => [...c.children].forEach((e, j) => { e.disabled = true; e.classList.remove('on'); if (j === q.x) e.classList.add('gut'); else if (j === sel) e.classList.add('schlecht'); }) };
 }
+// q.sicht: so viele Tests sieht man vorher, die anderen sind geheim · q.art 'rueck': nur Beispiele, die Regel findet man selbst
+// q.hilfeAb: 0 Tipp gleich, Lösung nach 2 Versuchen · 1 nach 1 und 3 · 2 nach 2 und 4 (fabrik.js, hilfe). „Hilfe dazuholen“ geht immer und zählt wie ein Tipp
+const zeilig = (l) => l.map((x) => x || '(leer)').join(' ⏎ ');
 function code(q, { bereit, pruefung }) {
-  const ed = editor(q.s), erg = h('div.dvtests'), mehr = h('div'); let versuche = 0;
-  const t0 = q.t[0], zeigEin = q.a === 'detektiv' ? h('div.dvauftrag', null, h('small', { text: 'So sollte es sein' }), q.soll.startsWith('Dieses') ? null : h('p', null, ...inline(q.soll)), t0.ein.length ? h('p', null, 'Eingabe zum Beispiel: ', h('code', { text: t0.ein.map((x) => x || '(leer)').join(' ⏎ ') })) : null, h('pre.dvout', { text: t0.aus || '(nichts)' })) : t0.ein.length ? h('div.dvbsp', null, h('div', null, h('h4', { text: 'Eingabe zum Beispiel' }), h('pre.dvout', { text: t0.ein.map((x) => x || '(leere Zeile)').join('\n') })), h('div', null, h('h4', { text: 'Erwartete Ausgabe' }), h('pre.dvout', { text: t0.aus || '(nichts)' }))) : null;
+  const ed = editor(q.s), erg = h('div.dvtests'), mehr = h('div'), geheim = (n) => q.sicht && n >= q.sicht, rueck = q.art === 'rueck'; let versuche = 0;
+  const paar = (t, neu) => h('div.dvpaar' + (neu ? '.neu' : ''), null, h('code', { text: zeilig(t.ein) }), icon('right'), h('code', { text: t.aus || '(nichts)' })), tafel = rueck ? h('div.dvregel', null, h('div.dvpaar.kopf', null, h('b', { text: 'Eingabe' }), h('i'), h('b', { text: 'Ausgabe' })), ...q.t.slice(0, q.sicht).map((t) => paar(t))) : null, dazu = new Set();
+  const t0 = q.t[0], zeigEin = rueck ? tafel : q.a === 'detektiv' ? h('div.dvauftrag', null, h('small', { text: 'So sollte es sein' }), q.soll.startsWith('Dieses') ? null : h('p', null, ...inline(q.soll)), t0.ein.length ? h('p', null, 'Eingabe zum Beispiel: ', h('code', { text: zeilig(t0.ein) })) : null, h('pre.dvout', { text: t0.aus || '(nichts)' })) : t0.ein.length ? h('div.dvbsp', null, h('div', null, h('h4', { text: 'Eingabe zum Beispiel' }), h('pre.dvout', { text: t0.ein.map((x) => x || '(leere Zeile)').join('\n') })), h('div', null, h('h4', { text: 'Erwartete Ausgabe' }), h('pre.dvout', { text: t0.aus || '(nichts)' }))) : null;
   bereit(true);
-  const tipp = h('button.btn.small.quiet', { on: { click: () => { tippAuf = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'Tipp' }), ...text(q.e))); } } }, icon('bolt'), h('span', { text: 'Tipp' }));
-  const loes = h('button.btn.small.quiet', { hidden: true, on: { click: () => { gezeigt = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'So kann man es lösen' }), zeilen(q.l), h('p', { text: 'Lies sie Zeile für Zeile. Schreib sie danach selbst, ohne zu kopieren. Es gibt auch andere richtige Wege.' }))); } } }, icon('eye'), h('span', { text: 'Lösung ansehen' }));
-  let gezeigt = false, tippAuf = false;
+  let gezeigt = false, tippAuf = false; const ohne = pruefung || q.ohneTipp, ab = q.hilfeAb || 0;
+  const zeigTipp = () => { tippAuf = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'Tipp' }), ...text(q.e))); };
+  const tipp = h('button.btn.small.quiet', { hidden: ab > 0, on: { click: zeigTipp } }, icon('bolt'), h('span', { text: 'Tipp' }));
+  const loes = h('button.btn.small.quiet', { hidden: true, on: { click: () => { gezeigt = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'So kann man es lösen' }), q.regel ? h('p', null, ...inline(q.regel)) : null, zeilen(q.l), h('p', { text: 'Lies sie Zeile für Zeile. Schreib sie danach selbst, ohne zu kopieren. Es gibt auch andere richtige Wege.' }))); } } }, icon('eye'), h('span', { text: 'Lösung ansehen' }));
+  const holen = h('button.btn.small.quiet', { hidden: !ab, on: { click: () => { if (q.start && ed.ta.value.trim() === q.s.trim()) { ed.ta.value = q.start; ed.ta.dispatchEvent(new Event('input')); } holen.hidden = true; tipp.hidden = false; zeigTipp(); } } }, icon('bolt'), h('span', { text: 'Hilfe dazuholen' }));
+  const wenig = !ab || ohne ? null : h('p.dvwenig', null, icon('target'), h('span', { text: rueck ? 'Geprüft wird auch mit Eingaben, die du nicht siehst. Passt deine Regel dort nicht, kommt das Beispiel dazu.' : q.art === 'blind' ? 'Nur der Auftrag, sonst nichts. Geprüft wird auch mit geheimen Eingaben.' : `Weniger Hilfe, weil du das schon gezeigt hast.${q.start ? ` Der Editor ist ${q.s ? 'fast ' : ''}leer, schreib alles selbst${/ReadLine/.test(q.l) ? ', auch das Einlesen' : ''}.` : ''} Der Tipp kommt nach ${ab === 1 ? 'dem ersten Versuch' : 'zwei Versuchen'}.` }));
   async function pruefen() {
     erg.replaceChildren(h('p.csload', { text: 'Dein Programm wird getestet …' })); ed.out.hidden = true; ed.out.textContent = '';
     const src = ed.ta.value; versuche++;
-    if (versuche >= 2 && !q.ohneTipp) loes.hidden = false;
+    if (!ohne) { if (versuche >= ab && ab) { tipp.hidden = false; holen.hidden = true; } if (versuche >= 2 + ab) loes.hidden = false; }
     const reihen = []; let ok = true, arten = [], codes = [];
     for (const [i, t] of q.t.entries()) {
       const ziel = i ? null : h('div'); if (ziel) erg.append(ziel);
       const r = await laufen(src, t.ein, ziel, ed.zeile, 8000); ziel?.remove();
       if (!erg.isConnected) return { ok: false, offen: true };
       const gut = r.ok && glatt(r.aus) === glatt(t.aus); ok = ok && gut;
-      if (gut) { reihen.push(h('div.dvtest.gut', null, icon('check'), h('span', { text: q.t.length > 1 ? `Test ${i + 1} passt` : 'Die Ausgabe stimmt' }))); continue; }
-      const ein = t.ein.length ? `Eingabe: ${t.ein.map((x) => x || '(leer)').join(' ⏎ ')}` : '';
+      if (gut) { reihen.push(h('div.dvtest.gut', null, icon('check'), h('span', { text: q.t.length > 1 ? `Test ${i + 1} passt${t.name ? `: ${t.name}` : ''}` : 'Die Ausgabe stimmt' }))); continue; }
+      const verdeckt = geheim(i) && !rueck, ein = verdeckt ? `Geheimer Test: ${t.name}` : t.ein.length ? `Eingabe: ${zeilig(t.ein)}` : '';
+      if (geheim(i) && rueck && !dazu.has(i)) { dazu.add(i); tafel.append(paar(t, true)); }
       arten = r.zeit ? ['schleife'] : r.ok ? vergleiche(t.aus, r.aus, src, q.w) : ausCode(r.fehler, src, q.w);
       codes = r.fehler.flatMap((x) => x.match(/CS\d{4}|\b\w+Exception\b/g) || []);
+      const vergleich = () => h('div.dvbsp', null, h('div', null, h('h4', { text: 'Soll' }), h('pre.dvout', { text: t.aus || '(nichts)' })), h('div', null, h('h4', { text: 'Deine Ausgabe' }), h('pre.dvout', { text: r.aus || '(nichts)' })));
       if (r.zeit) reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm hört nicht auf.' }), h('small', { text: 'Wird die Bedingung deiner Schleife irgendwann falsch? ' + ein }))));
-      else if (!r.ok) { const k = h('div.dvkons'); reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm läuft noch nicht.' }), ein ? h('small', { text: ein }) : null, k))); await laufen(src, t.ein, k, ed.zeile, 8000); }
-      else reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: `Test ${i + 1} passt noch nicht` }), ein ? h('small', { text: ein }) : null, h('div.dvbsp', null, h('div', null, h('h4', { text: 'Soll' }), h('pre.dvout', { text: t.aus || '(nichts)' })), h('div', null, h('h4', { text: 'Deine Ausgabe' }), h('pre.dvout', { text: r.aus || '(nichts)' }))))));
+      else if (!r.ok) { const k = h('div.dvkons'); reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: i ? 'Hier stürzt das Programm ab.' : 'Das Programm läuft noch nicht.' }), ein ? h('small', { text: ein }) : null, k))); await laufen(src, t.ein, k, ed.zeile, 8000); }
+      else if (verdeckt) { const zeig = h('button.btn.small', { on: { click: () => { tippAuf = true; zeig.replaceWith(h('small', { text: `Eingabe: ${zeilig(t.ein)}` }), vergleich()); } } }, icon('eye'), h('span', { text: 'Test zeigen (zählt als Hilfe)' })); reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: `Geheimer Test: ${t.name}` }), h('small', { text: 'Hier kommt etwas anderes heraus als verlangt. Denk dir so eine Eingabe aus und probier sie mit „Starten“.' }), zeig))); }
+      else reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: geheim(i) ? 'Deine Regel passt nicht zu diesem neuen Beispiel' : `Test ${i + 1} passt noch nicht` }), ein ? h('small', { text: ein }) : null, vergleich())));
       break;   // ein Problem nach dem anderen
     }
     // Erst muss es laufen, dann zählt, ob der verlangte Weg benutzt wurde
@@ -241,7 +251,7 @@ function code(q, { bereit, pruefung }) {
     erg.replaceChildren(...reihen);
     return { ok, offen: !ok, gezeigt, tipp: tippAuf, versuche, arten, codes, src };
   }
-  return { el: h('div', null, zeigEin, ed.el, erg, pruefung || q.ohneTipp ? null : h('div.dvbleiste', null, tipp, loes), mehr), pruefen, stand: () => ({ versuche, tipp: tippAuf, gezeigt }), sperren: () => { ed.ta.readOnly = true; } };
+  return { el: h('div', null, zeigEin, wenig, ed.el, erg, ohne ? null : h('div.dvbleiste', null, holen, tipp, loes), mehr), pruefen, stand: () => ({ versuche, tipp: tippAuf, gezeigt }), sperren: () => { ed.ta.readOnly = true; } };
 }
 // Code-Puzzle: Zeilen in die richtige Reihenfolge bringen, falsche Zeilen bleiben übrig. Andere richtige Reihenfolgen zählen auch, dafür läuft das Programm wirklich.
 function puzzle(q, { bereit }) {
@@ -313,4 +323,26 @@ function bild(q, { bereit, weiter }) {
   }
   zeig();
   return { el: h('div', null, c, info, mem, feld, punkte), fokus: () => fokus?.focus({ preventScroll: true }), pruefen: () => ({ ok: falsch === 0, falsch, von: fr.length, arten: falsch ? q.w.slice(0, 1) : [] }), sperren() {} };
+}
+
+// ---------- Begründen: erst entscheiden, dann sagen, warum ----------
+function entscheide(q, danach) {
+  let sel = -1; const m = mischen(q.o.map((t, i) => ({ t, i }))), info = h('div', { 'aria-live': 'polite' });
+  const fest = h('button.btn.primary', { disabled: true, on: { click: () => { fest.remove(); kn.forEach((k, j) => { k.disabled = true; if (m[j].i === 0) k.classList.add('gut'); else if (j === sel) k.classList.add('schlecht'); }); const w = m[sel].i; danach(w, info); } } }, h('span', { text: 'Dafür entscheide ich mich' }));
+  const kn = m.map((o, n) => h('button.dvopt', { 'aria-pressed': 'false', on: { click: () => { sel = n; kn.forEach((k, j) => { k.classList.toggle('on', j === n); k.setAttribute('aria-pressed', String(j === n)); }); fest.disabled = false; } } }, h('span', null, ...inline(o.t))));
+  return { el: h('div', null, q.c ? zeilen(q.c) : null, h('div.dvopts', null, ...kn), h('div.dvbleiste', null, fest), info), wahl: () => (sel < 0 ? -1 : m[sel].i) };
+}
+// Zwei gute Gründe von vier. Die anderen klingen gut, stimmen aber nicht oder tragen die Wahl nicht
+function begruenden(q, { bereit }) {
+  let an = []; const g = mischen(q.g), kn = g.map((x) => { const k = h('button.dvopt', { 'aria-pressed': 'false', on: { click: () => { an = an.includes(k) ? an.filter((y) => y !== k) : [...an, k].slice(-2); kn.forEach((y) => { y.classList.toggle('on', an.includes(y)); y.setAttribute('aria-pressed', String(an.includes(y))); }); bereit(an.length === 2); } } }, h('span', null, ...inline(x[1]))); return k; });
+  const E = entscheide(q, (w, info) => { info.replaceChildren(h('div.dvwarumf', null, h('p', null, ...inline(w ? `Nicht die beste Wahl. ${q.u[w - 1]}` : 'Gute Wahl.')), h('h3', null, 'Welche zwei Gründe sprechen wirklich für „', ...inline(q.o[0]), '“?')), h('div.dvopts', null, ...kn)); info.scrollIntoView({ block: 'nearest' }); });
+  return { el: E.el, pruefen: () => ({ ok: E.wahl() === 0 && an.every((k) => g[kn.indexOf(k)][0]), arten: q.w.slice(0, 1), wahlOk: E.wahl() === 0 }),
+    sperren: () => kn.forEach((k, i) => { k.disabled = true; if (g[i][0]) k.classList.add('gut'); else { if (an.includes(k)) k.classList.add('schlecht'); k.firstChild.append(h('small', null, ...inline(g[i][2]))); } }) };
+}
+// Richtig ankreuzen reicht nicht: zu jeder falschen Antwort den passenden Einwand finden
+function widerlegen(q, { bereit }) {
+  const w = new Map(), reihen = [1, 2].map((i) => { const kn = q.gruende.map((g) => h('button.dvopt', { 'aria-pressed': 'false', on: { click: () => { w.set(i, g); kn.forEach((k, j) => { k.classList.toggle('on', q.gruende[j] === g); k.setAttribute('aria-pressed', String(q.gruende[j] === g)); }); bereit(w.size === 2); } } }, h('span', null, ...inline(g)))); return { i, kn, el: h('div.dvwarumf', null, h('h3', null, 'Warum nicht „', ...inline(q.o[i]), '“?'), h('div.dvopts.eng', null, ...kn)) }; });
+  const E = entscheide(q, (x, info) => { info.replaceChildren(h('div.dvwarumf', null, h('p', null, ...inline(x ? `Richtig wäre „${q.o[0]}“ gewesen.` : 'Stimmt. Jetzt die anderen beiden.'))), ...reihen.map((r) => r.el)); info.scrollIntoView({ block: 'nearest' }); });
+  return { el: E.el, pruefen: () => ({ ok: E.wahl() === 0 && reihen.every((r) => w.get(r.i) === q.u[r.i - 1]), arten: q.w.slice(0, 1), wahlOk: E.wahl() === 0 }),
+    sperren: () => reihen.forEach((r) => r.kn.forEach((k, j) => { k.disabled = true; if (q.gruende[j] === q.u[r.i - 1]) k.classList.add('gut'); else if (k.classList.contains('on')) k.classList.add('schlecht'); })) };
 }

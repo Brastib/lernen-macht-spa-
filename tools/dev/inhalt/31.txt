@@ -141,7 +141,7 @@ class Server
 }
 ```
 < kauf kim helm;kauf kim schwert;kauf kim krone
-< kauf kim schwert preis=0;kauf hacker helm
+< kauf kim schwert preis=0;kauf hacker helm;klau kim helm;kauf kim
 ! `preis=0` steht zwar in der Nachricht, aber der Server schaut einfach nicht hin.
 ## tcp | TCP: Alles kommt an, in der richtigen Reihenfolge | daten
 Das Internet verliert Pakete, verdoppelt sie und bringt sie durcheinander. **TCP** baut darauf eine zuverlässige Leitung: Jedes Paket hat eine **Nummer**, der Empfänger **bestätigt**, Fehlendes wird nochmal geschickt.

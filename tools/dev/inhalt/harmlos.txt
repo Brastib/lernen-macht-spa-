@@ -1,0 +1,96 @@
+# Durchgesehen: Diese eingebauten Fehler ändern nichts an der Aufgabe, betreffen nur mitgelieferten Code oder lassen sich mit einem Lauf nicht zeigen.
+# Format: id | alte Zeile | neue Zeile (so gibt es tools/dev/guete.py aus)
+array.6 | for (int i = 1; i < t.Length; i++) | for (int i = 0; i < t.Length; i++)
+grid.5 | feld[y, x] = (x + y) % 2 == 0 ? '#' : '.'; | feld[y, x] = (x - y) % 2 == 0 ? '#' : '.';
+return.5 | for (int i = 2; i * i <= n; i++) if (n % i == 0) return false; | for (int i = 2; i + i <= n; i++) if (n % i == 0) return false;
+scope.4 | for (int i = 1; i <= 5; i++) | for (int i = 0; i <= 5; i++)
+stringm.5 | for (int i = 0; i < w.Length / 2; i++) if (w[i] != w[w.Length - 1 - i]) ok = false; | for (int i = 0; i <= w.Length / 2; i++) if (w[i] != w[w.Length - 1 - i]) ok = false;
+p-haustier.0 | public string Laune => Hunger >= 8 ? "hungrig" : "froh"; | private string Laune => Hunger >= 8 ? "hungrig" : "froh";
+debug.5 | int max = a[0]; | int max = a[1];
+debug.5 | int max = a[0]; | int max = a[1];
+debug.5 | for (int i = 0; i < a.Length; i++) | for (int i = 1; i < a.Length; i++)
+async.5 | await Task.Delay(10); | Task.Delay(10);
+async.6 | await Task.Delay(100); | Task.Delay(100);
+async.6 | async Task Zwei() { await Task.Delay(20); Console.WriteLine(2); } | async Task Zwei() { Task.Delay(20); Console.WriteLine(2); }
+threads.4 | if (i % 50 == 0) await Task.Yield(); | if (i % 50 == 0) Task.Yield();
+threads.4 | if (i % 50 == 0) await Task.Yield(); | if (i % 50 != 0) await Task.Yield();
+threads.4 | if (i % 50 == 0) await Task.Yield(); | if (i / 50 == 0) await Task.Yield();
+sortieren.4 | for (int r = 0; r < a.Length; r++) | for (int r = 0; r <= a.Length; r++)
+vektor.4 | if (l <= s) Console.WriteLine($"{z[0]:F2} {z[1]:F2}"); | if (l < s) Console.WriteLine($"{z[0]:F2} {z[1]:F2}");
+speicher.4 | for (int bild = 0; bild < 60; bild++) | for (int bild = 0; bild <= 60; bild++)
+speicher.4 | for (int bild = 0; bild < 60; bild++) | for (int bild = 1; bild < 60; bild++)
+tupel.2 | int min = a[0], max = a[0]; | int min = a[1], max = a[0];
+tupel.2 | int min = a[0], max = a[0]; | int min = a[1], max = a[0];
+tupel.3 | for (int i = 0, j = z.Length - 1; i < j; i++, j--) | for (int i = 0, j = z.Length - 1; i <= j; i++, j--)
+p-dateien.0 | foreach (var d in Directory.GetFiles(ordner).OrderBy(x => x)) Console.WriteLine(rand + "  " + Path.GetFileName(d)); | foreach (var d in Directory.GetFiles(ordner).OrderByDescending(x => x)) Console.WriteLine(rand + "  " + Path.GetFileName(d));
+p-dateien.0 | foreach (var o in Directory.GetDirectories(ordner).OrderBy(x => x)) Baum(o, tiefe + 1); | foreach (var o in Directory.GetDirectories(ordner).OrderByDescending(x => x)) Baum(o, tiefe + 1);
+p-dateien.1 | foreach (var d in Directory.GetFiles(ordner)) summe += new FileInfo(d).Length; | foreach (var d in Directory.GetFiles(ordner)) summe = new FileInfo(d).Length;
+render.2 | for (int i = 0; i < b; i++) | for (int i = 0; i <= b; i++)
+kraft.1 | for (int i = 0; i < 40; i++) | for (int i = 0; i <= 40; i++)
+kraft.1 | if (y <= 0) | if (y < 0)
+kraft.1 | for (int i = 0; i < 40; i++) | for (int i = 1; i < 40; i++)
+klang.2 | if (werte[k] >= wichtig) return; | if (werte[k] > wichtig) return;
+spielstand.2 | int s = 0; | int s = 1;
+spielstand.2 | for (int i = 0; i < d.Length; i++) s = (s + d[i] * (i + 1)) % 9973; | for (int i = 0; i < d.Length; i++) s = (s - d[i] * (i + 1)) % 9973;
+p-minispiel.1 | if (x + dx >= 0 && x + dx < level[y].Length && level[y][x + dx] != '#') x += dx; | if (x + dx >= 0 && x + dx > level[y].Length && level[y][x + dx] != '#') x += dx;
+p-minispiel.1 | if (x + dx >= 0 && x + dx < level[y].Length && level[y][x + dx] != '#') x += dx; | if (x + dx >= 0 && x + dx < level[y].Length && level[y][x + dx] != '#') x = dx;
+p-minispiel.1 | if (x + dx >= 0 && x + dx < level[y].Length && level[y][x + dx] != '#') x += dx; | if (x - dx >= 0 && x + dx < level[y].Length && level[y][x + dx] != '#') x += dx;
+boxing.2 | for (int i = 0; i < 1000; i++) s = Summe(1, 2, 3); | for (int i = 1; i < 1000; i++) s = Summe(1, 2, 3);
+boxing.2 | for (int i = 0; i < 1000; i++) s = Summe(1, 2, 3); | for (int i = 0; i <= 1000; i++) s = Summe(1, 2, 3);
+boxing.2 | int s = 0; | int s = 1;
+leck.1 | for (int i = 0; i < 3; i++) { var g = new Gegner(s); g.Stirb(); } | for (int i = 0; i <= 3; i++) { var g = new Gegner(s); g.Stirb(); }
+leck.1 | for (int i = 0; i < 3; i++) { var g = new Gegner(s); g.Stirb(); } | for (int i = 1; i < 3; i++) { var g = new Gegner(s); g.Stirb(); }
+layout.1 | public double X; | private double X;
+layout.1 | public float Alter; | private float Alter;
+layout.1 | public byte Art; | private byte Art;
+ast.1 | ('+', Zahl a, Zahl b) => new Zahl(a.N + b.N), | ('+', Zahl a, Zahl b) => new Zahl(a.N - b.N),
+metadaten.1 | public int Plus(int a, int b) => a + b; | public int Plus(int a, int b) => a - b;
+metadaten.1 | public double Halb(int n) => n / 2.0; | public double Halb(int n) => n % 2.0;
+clr.1 | public string Name; public Klasse Basis; public Dictionary<string, Func<string>> Tabelle = new(); | private string Name; public Klasse Basis; public Dictionary<string, Func<string>> Tabelle = new();
+aot.1 | class Drache : Gegner { public override string Name => "Fauch"; } | class Drache : Gegner { public string Name => "Fauch"; }
+srcgen.2 | string felder = string.Join(" ", ids.Select((s, i) => $"public const int {s} = {i};")); | string felder = string.Join(" ", ids.Select((s, i) => "public const int {s} = {i};"));
+hashtab.2 | public int X, Y; | private int X, Y;
+graph.1 | for (int y = 0; y < karte.Length; y++) | for (int y = 1; y < karte.Length; y++)
+backtrack.2 | for (char c = '1'; c <= '4'; c++) | for (char c = '1'; c < '4'; c++)
+backtrack.2 | if (f[y][i] == c || f[i][x] == c || f[y / 2 * 2 + i / 2][x / 2 * 2 + i % 2] == c) return false; | if (f[y][i] == c || f[i][x] == c || f[y / 2 * 2 + i / 2][x / 2 * 2 + i / 2] == c) return false;
+p-datenbank.1 | for (int i = 0; i < 1000; i++) t.Rein("N" + i, i % 500); | for (int i = 1; i < 1000; i++) t.Rein("N" + i, i % 500);
+boole.2 | for (int i = 0; i < 8; i++) | for (int i = 0; i <= 8; i++)
+boole.2 | Console.WriteLine(Gleich((a, b, c) => a || b && c, (a, b, c) => (a || b) && c)); | Console.WriteLine(Gleich((a, b, c) => a && b && c, (a, b, c) => (a || b) && c));
+boole.2 | for (int i = 0; i < 8; i++) | for (int i = 1; i < 8; i++)
+boole.2 | Console.WriteLine(Gleich((a, b, c) => a || b && c, (a, b, c) => (a || b) && c)); | Console.WriteLine(Gleich((a, b, c) => a || b || c, (a, b, c) => (a || b) && c));
+ecs.1 | public bool Hat<T>(int e) => Fach<T>().ContainsKey(e); | private bool Hat<T>(int e) => Fach<T>().ContainsKey(e);
+ecs.1 | public int Neu() => naechste++; | public int Neu() => naechste--;
+physik.1 | if (tx <= 0 || ty <= 0) return (hx, hy); | if (tx <= 0 && ty <= 0) return (hx, hy);
+physik.1 | double wx = 0, wy = 0, groesse = 2; | int wx = 0, wy = 0, groesse = 2;
+physik.1 | if (tx <= 0 || ty <= 0) return (hx, hy); | if (tx < 0 || ty <= 0) return (hx, hy);
+physik.2 | double mx = 10, my = 0, r = 5; | int mx = 10, my = 0, r = 5;
+culling.1 | for (int i = 0; i < 1000; i++) g.Rein("D" + i, i); | for (int i = 0; i <= 1000; i++) g.Rein("D" + i, i);
+culling.1 | for (int i = 0; i < 1000; i++) g.Rein("D" + i, i); | for (int i = 1; i < 1000; i++) g.Rein("D" + i, i);
+p-ecs.1 | for (int e = 0; e < 3; e++) orte.Gib(e * 10, new Ort { X = e, Tempo = e + 1 }); | for (int e = 0; e <= 3; e++) orte.Gib(e * 10, new Ort { X = e, Tempo = e + 1 });
+sicher.1 | await Task.Delay(5); | Task.Delay(5);
+semaphor.2 | await Task.Delay(5); | Task.Delay(5);
+deadlock.1 | var (erst, dann) = von.Nr < an.Nr ? (von, an) : (an, von); | var (erst, dann) = von.Nr > an.Nr ? (von, an) : (an, von);
+deadlock.1 | await erst.Tuer.WaitAsync(); await Task.Delay(5); | erst.Tuer.WaitAsync(); await Task.Delay(5);
+deadlock.1 | await dann.Tuer.WaitAsync(); | dann.Tuer.WaitAsync();
+plinq.1 | for (int t = 2; t * t <= n; t++) | for (int t = 2; t + t <= n; t++)
+kanal.1 | for (int i = 1; i <= 4; i++) await a.Writer.WriteAsync(i); | for (int i = 1; i <= 4; i++) a.Writer.WriteAsync(i);
+kanal.1 | await Task.WhenAll(Erzeuge(), Quadriere(), Zeige()); | Task.WhenAll(Erzeuge(), Quadriere(), Zeige());
+abbruch.1 | if (geladen % 200 == 0) await Task.Delay(1); | if (geladen / 200 == 0) await Task.Delay(1);
+abbruch.1 | if (geladen % 200 == 0) await Task.Delay(1); | if (geladen % 200 == 0) Task.Delay(1);
+abbruch.1 | if (geladen % 200 == 0) await Task.Delay(1); | if (geladen % 200 != 0) await Task.Delay(1);
+p-downloader.0 | await Task.Delay(pause); | Task.Delay(pause);
+benchmark.1 | double jetzt = 0; | int jetzt = 0;
+review.1 | var s = z.OrderBy(x => x).ToList(); | var s = z.OrderByDescending(x => x).ToList();
+review.1 | return s.Count % 2 == 1 ? s[m] : (s[m - 1] + s[m]) / 2.0; | return s.Count / 2 == 1 ? s[m] : (s[m - 1] + s[m]) / 2.0;
+review.2 | if (System.Text.RegularExpressions.Regex.IsMatch(z[i], m)) { Console.WriteLine($"Zeile {i + 1}: {t}"); n++; } | if (System.Text.RegularExpressions.Regex.IsMatch(z[i], m)) { Console.WriteLine($"Zeile {i + 1}: {t}"); n--; }
+bezug.2 | var s = new Dictionary<int, string> { [1] = "Kim", [2] = "Ali", [3] = "Mia", [4] = "Tom" }; | var s = new Dictionary<int, string> { [2] = "Kim", [2] = "Ali", [3] = "Mia", [4] = "Tom" };
+sqlite.1 | db.D["Ali"] += n; | db.D["Ali"] = n;
+efcore.1 | if (s.Name != alt[s].name) Console.WriteLine($"UPDATE Spieler SET Name='{s.Name}' WHERE Id={s.Id}"); | if (s.Name != alt[s].name) Console.WriteLine("UPDATE Spieler SET Name='{s.Name}' WHERE Id={s.Id}");
+efcore.2 | List<string> KaeufeVon(int id) { anfragen++; return AlleDaten().Where(k => k.kunde == id).Select(k => k.was).ToList(); } | List<string> KaeufeVon(int id) { anfragen--; return AlleDaten().Where(k => k.kunde == id).Select(k => k.was).ToList(); }
+paket.1 | try { Entpacke(new byte[3]); } catch (InvalidDataException) { Console.WriteLine("kaputtes Paket"); } | try { Entpacke(new byte[4]); } catch (InvalidDataException) { Console.WriteLine("kaputtes Paket"); }
+mehrspieler.2 | if (t <= p[i].t) | if (t < p[i].t)
+krypto.1 | for (int k = 0; k < 26; k++) | for (int k = 1; k < 26; k++)
+krypto.1 | for (int k = 0; k < 26; k++) | for (int k = 0; k <= 26; k++)
+uiarch.1 | var s = new Laden<int>(0, (z, a) => a == "plus" ? z + 1 : a == "mal" ? z * 2 : z); | var s = new Laden<int>(0, (z, a) => a == "plus" ? z + 1 : a == "mal" ? z + 2 : z);
+blind.anagramm | string Sortiert(string w) => new string(w.ToLower().OrderBy(c => c).ToArray()); | string Sortiert(string w) => new string(w.ToLower().OrderByDescending(c => c).ToArray());
+blind.noten | for (int i = 1; i <= 6; i++) | for (int i = 0; i <= 6; i++)

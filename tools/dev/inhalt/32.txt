@@ -802,6 +802,8 @@ Console.WriteLine(ok ? string.Join(" ", werte) : "nein");
 < /helden/{id} ; /helden/7
 < /shop/{art}/{nr} ; /shop/schwert/3
 < /helden/{id} ; /items/7
+< api/{id} ; web/7
+< /helden/{id} ; /helden/7/waffe
 ! So findet ASP.NET Core zu jeder Adresse die richtige Methode.
 ## p-webshop | Projekt: Kompletter Mini-Server | handwerk
 **Dein Auftrag:** Verbinde alles aus dem Kapitel: Router, Middleware, JSON-Antworten, Anmeldung. Als Simulation hier, danach als echtes ASP.NET-Projekt.
@@ -871,5 +873,5 @@ string Los(string z)
 }
 ```
 < GET /items;POST /kauf/1;POST /kauf/1 token=kim;POST /kauf/2 token=kim
-< POST /kauf/9 token=kim;POST /kauf/x token=kim;POST /kauf/1 token=eve
+< POST /kauf/9 token=kim;POST /kauf/x token=kim;POST /kauf/1 token=eve;GET /kauf/1 token=kim;POST /weg token=kim
 ! Erst wer (401), dann was (400, 404), dann ob es geht (409). Diese Reihenfolge verrät Fremden am wenigsten.

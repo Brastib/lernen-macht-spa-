@@ -234,6 +234,8 @@ foreach (var z in t)
 < SELECT name FROM t WHERE punkte > 50
 < SELECT punkte FROM t
 < SELECT name FROM t WHERE punkte < 50
+< SELECT name FROM t WHERE punkte < 70
+< SELECT name FROM t WHERE punkte > 40
 ! Im Algorithmen-Pfad kommt ein Index dazu, und fertig ist deine eigene Datenbank.
 ## efcore | EF Core: Klassen statt SQL | daten
 **Entity Framework Core** übersetzt zwischen Klassen und Tabellen (ein **ORM**). Du schreibst LINQ, es schreibt SQL:

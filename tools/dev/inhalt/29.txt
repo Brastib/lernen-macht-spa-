@@ -503,11 +503,12 @@ Console.WriteLine(Schnitt(new int[0]));
 - Stehen die Klammern in einer eigenen Zeile?
 - Ist der Kommentar lustig?
 ! Schöner Code, der falsch rechnet, hilft niemandem.
-% **Du bist der Reviewer.** Der Code hat 3 Fehler: leere Liste, ganzzahlige Teilung, und er verändert die Liste des Aufrufers. Repariere alle. Erwartet: `2,5`, `0`, `3 1 4 2`.
+% **Du bist der Reviewer.** Der Code hat 3 Fehler: leere Liste, ganzzahlige Teilung, und er verändert die Liste des Aufrufers. Repariere alle. Erwartet: `2,5`, `0`, `5`, `3 1 4 2`.
 ```
 var l = new List<int> { 3, 1, 4, 2 };
 Console.WriteLine(Median(l));
 Console.WriteLine(Median(new List<int>()));
+Console.WriteLine(Median(new List<int> { 5, 1, 9 }));
 Console.WriteLine(string.Join(" ", l));
 double Median(List<int> z)
 {
@@ -520,6 +521,7 @@ double Median(List<int> z)
 var l = new List<int> { 3, 1, 4, 2 };
 Console.WriteLine(Median(l));
 Console.WriteLine(Median(new List<int>()));
+Console.WriteLine(Median(new List<int> { 5, 1, 9 }));
 Console.WriteLine(string.Join(" ", l));
 double Median(List<int> z)
 {

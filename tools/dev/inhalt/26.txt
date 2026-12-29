@@ -502,7 +502,7 @@ Console.WriteLine(r.ReadToEnd());
 % Baue einen Puffer fürs **Schreiben**: `Schreibe(text)` sammelt. Erst ab 10 Zeichen (oder bei `Leeren`) geht es wirklich raus (`-> …`).
 ```
 var p = new Puffer();
-p.Schreibe("Hallo"); p.Schreibe(" Welt!"); p.Schreibe("Tschüss");
+p.Schreibe("Hallo"); p.Schreibe(" Welt"); p.Schreibe("Tschüss");
 p.Leeren(); p.Leeren();
 class Puffer
 {
@@ -512,7 +512,7 @@ class Puffer
 ```
 ```
 var p = new Puffer();
-p.Schreibe("Hallo"); p.Schreibe(" Welt!"); p.Schreibe("Tschüss");
+p.Schreibe("Hallo"); p.Schreibe(" Welt"); p.Schreibe("Tschüss");
 p.Leeren(); p.Leeren();
 class Puffer
 {

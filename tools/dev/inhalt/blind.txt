@@ -1,0 +1,434 @@
+@quersumme | while teilen
+Gib die Quersumme einer Zahl aus, also die Summe ihrer Ziffern. Die Zahl kann bis zu 9 Stellen haben.
+```
+int n = int.Parse(Console.ReadLine());
+int summe = 0;
+while (n > 0)
+{
+    summe += n % 10;
+    n /= 10;
+}
+Console.WriteLine(summe);
+```
+< 472 | ein normaler Fall
+< 0 | die Null
+< 1000 | viele Nullen
+< 999999999 | die größte Zahl
+! `% 10` liefert die letzte Ziffer, `/ 10` schneidet sie ab. Man kann die Eingabe auch als Text durchgehen.
+
+@passwort | stringm foreach logik
+Prüf ein Passwort. Es ist gut, wenn es mindestens 8 Zeichen lang ist und mindestens eine Ziffer enthält. Gib `gut` aus, sonst alles, was fehlt: erst `zu kurz`, dann `keine Ziffer`, jedes in einer eigenen Zeile.
+```
+string p = Console.ReadLine();
+bool ziffer = false;
+foreach (char c in p) if (char.IsDigit(c)) ziffer = true;
+if (p.Length >= 8 && ziffer) Console.WriteLine("gut");
+if (p.Length < 8) Console.WriteLine("zu kurz");
+if (!ziffer) Console.WriteLine("keine Ziffer");
+```
+< sonne2026 | ein gutes Passwort
+< abc | beides fehlt
+< abcdefg1 | genau 8 Zeichen
+< abcdef1 | nur zu kurz
+< regenschirm | nur die Ziffer fehlt
+! `char.IsDigit(c)` erkennt Ziffern. Beide Meldungen können gleichzeitig nötig sein.
+
+@wechselgeld | teilen foreach parse
+Ein Automat gibt Wechselgeld in möglichst wenigen Münzen. Es gibt Münzen zu 200, 100, 50, 20, 10, 5, 2 und 1 Cent. Lies den Betrag in Cent und gib jede benutzte Münze so aus: `2 x 50`. Die größte zuerst.
+```
+int rest = int.Parse(Console.ReadLine());
+foreach (int m in new[] { 200, 100, 50, 20, 10, 5, 2, 1 })
+{
+    int n = rest / m;
+    rest %= m;
+    if (n > 0) Console.WriteLine($"{n} x {m}");
+}
+```
+< 186 | ein normaler Fall
+< 400 | nur eine Sorte
+< 1 | die kleinste Münze
+< 99 | viele Sorten
+! Teilen sagt, wie oft die Münze passt. Der Rest geht an die nächste.
+
+@sekunden | teilen interpol parse
+Wandle Sekunden in eine Uhrzeit wie `1:05:09` um: Stunden, Minuten, Sekunden. Minuten und Sekunden haben immer zwei Stellen.
+```
+int s = int.Parse(Console.ReadLine());
+Console.WriteLine($"{s / 3600}:{s / 60 % 60:D2}:{s % 60:D2}");
+```
+< 3909 | ein normaler Fall
+< 59 | unter einer Minute
+< 3600 | genau eine Stunde
+< 86399 | kurz vor Mitternacht
+! `:D2` füllt mit einer Null auf.
+
+@schaltjahr | logik teilen
+Ist ein Jahr ein Schaltjahr? Durch 4 teilbare Jahre sind Schaltjahre. Ausnahme: Durch 100 teilbare sind keine. Ausnahme davon: Durch 400 teilbare sind doch welche. Gib `ja` oder `nein` aus.
+```
+int j = int.Parse(Console.ReadLine());
+Console.WriteLine(j % 4 == 0 && j % 100 != 0 || j % 400 == 0 ? "ja" : "nein");
+```
+< 2024 | ein normales Schaltjahr
+< 2023 | kein Schaltjahr
+< 1900 | die erste Ausnahme
+< 2000 | die Ausnahme der Ausnahme
+! Prüf die seltenste Regel zuerst, oder verbinde alle mit `&&` und `||`.
+
+@primzahlen | for methode return
+Wie viele Primzahlen gibt es von 1 bis `n`? Eine Primzahl hat genau zwei Teiler: 1 und sich selbst.
+```
+int n = int.Parse(Console.ReadLine());
+int anzahl = 0;
+for (int i = 2; i <= n; i++) if (Prim(i)) anzahl++;
+Console.WriteLine(anzahl);
+bool Prim(int x)
+{
+    for (int t = 2; t * t <= x; t++) if (x % t == 0) return false;
+    return true;
+}
+```
+< 10 | ein normaler Fall
+< 1 | die Eins
+< 2 | die kleinste Primzahl
+< 49 | eine Quadratzahl am Ende
+< 1000 | eine große Zahl
+! Schreib eine Methode, die eine einzelne Zahl prüft. Die 1 ist keine Primzahl.
+
+@serie | split foreach list
+Du bekommst die Ergebnisse deiner Spiele als eine Zeile aus `S` (Sieg) und `N` (Niederlage). Gib die Länge der längsten Siegesserie aus.
+```
+int jetzt = 0, beste = 0;
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'S') jetzt++;
+    else jetzt = 0;
+    if (jetzt > beste) beste = jetzt;
+}
+Console.WriteLine(beste);
+```
+< SSNSSSN | ein normaler Fall
+< NNN | nur Niederlagen
+< SSSS | nur Siege
+< NSNSS | die beste Serie am Ende
+! Zähl die laufende Serie mit und merk dir den Rekord. Bei `N` beginnt sie neu.
+
+@zweitgroesste | split list foreach
+In einer Zeile stehen Zahlen. Gib die zweitgrößte **verschiedene** Zahl aus. Gibt es keine, gib `keine` aus.
+```
+var z = Console.ReadLine().Split(' ');
+int? a = null, b = null;
+foreach (string t in z)
+{
+    int x = int.Parse(t);
+    if (a == null || x > a) { b = a; a = x; }
+    else if (x < a && (b == null || x > b)) b = x;
+}
+Console.WriteLine(b == null ? "keine" : b.ToString());
+```
+< 4 9 7 2 | ein normaler Fall
+< 5 5 5 | alle gleich
+< 9 9 3 | die größte doppelt
+< -3 -8 -1 | negative Zahlen
+< 7 | nur eine Zahl
+< 2 5 8 | aufsteigend
+! Doppelte zählen nur einmal. Pass auf, dass du nicht mit 0 anfängst.
+
+@einkauf | dict split while
+Zeilen wie `Apfel 3` kommen, bis `fertig` kommt. Dieselbe Ware kann öfter kommen. Gib am Ende jede Ware mit ihrer Gesamtzahl aus, sortiert nach dem Alphabet: `Apfel: 5`. Ist die Liste leer, gib `leer` aus.
+```
+var korb = new SortedDictionary<string, int>();
+string z = Console.ReadLine();
+while (z != "fertig")
+{
+    var t = z.Split(' ');
+    korb[t[0]] = korb.GetValueOrDefault(t[0]) + int.Parse(t[1]);
+    z = Console.ReadLine();
+}
+if (korb.Count == 0) Console.WriteLine("leer");
+foreach (var (ware, n) in korb) Console.WriteLine($"{ware}: {n}");
+```
+< Milch 1 ; Apfel 3 ; Milch 2 ; fertig | ein normaler Fall
+< fertig | nichts eingekauft
+< Brot 1 ; fertig | nur eine Ware
+< Zimt 1 ; Apfel 1 ; Zimt 1 ; Apfel 4 ; Mehl 2 ; fertig | bunt gemischt
+! Ein Dictionary zählt je Ware. Sortiert wird erst bei der Ausgabe.
+
+@aufzug | split while parse
+Ein Aufzug startet im Stockwerk 0. Es kommen Zeilen wie `hoch 3` oder `runter 1`, bis `aus` kommt. Das Haus hat die Stockwerke -2 bis 10. Führt ein Befehl hinaus, bleibt der Aufzug stehen und du gibst `geht nicht` aus. Gib am Ende das Stockwerk aus.
+```
+int s = 0;
+string z = Console.ReadLine();
+while (z != "aus")
+{
+    var t = z.Split(' ');
+    int n = int.Parse(t[1]), ziel = t[0] == "hoch" ? s + n : s - n;
+    if (ziel < -2 || ziel > 10) Console.WriteLine("geht nicht");
+    else s = ziel;
+    z = Console.ReadLine();
+}
+Console.WriteLine(s);
+```
+< hoch 3 ; runter 1 ; aus | ein normaler Fall
+< hoch 10 ; hoch 1 ; aus | über das Dach hinaus
+< runter 2 ; runter 1 ; hoch 4 ; aus | unter den Keller
+< aus | niemand fährt
+! Rechne erst das Ziel aus und prüf es, bevor du fährst.
+
+@lauflaenge | stringm for sbuilder
+Drück einen Text zusammen: Aus `aaabcc` wird `3a1b2c`. Gezählt werden nur gleiche Zeichen, die direkt nebeneinander stehen.
+```
+string s = Console.ReadLine();
+string aus = "";
+int n = 1;
+for (int i = 1; i <= s.Length; i++)
+{
+    if (i < s.Length && s[i] == s[i - 1]) n++;
+    else { aus += $"{n}{s[i - 1]}"; n = 1; }
+}
+Console.WriteLine(aus);
+```
+< aaabcc | ein normaler Fall
+< x | nur ein Zeichen
+< abab | nichts nebeneinander
+< zzzzzzzzzzzz | mehr als neun gleiche
+! Vergleich jedes Zeichen mit dem davor. Vergiss die letzte Gruppe nicht.
+
+@caesar | stringm for
+Verschlüssle einen Text: Jeder kleine Buchstabe rückt um `k` Stellen im Alphabet weiter, nach `z` geht es bei `a` weiter. Alles andere bleibt. Erst kommt der Text, dann `k`.
+```
+string text = Console.ReadLine();
+int k = int.Parse(Console.ReadLine());
+string aus = "";
+foreach (char c in text)
+    aus += c >= 'a' && c <= 'z' ? (char)('a' + (c - 'a' + k) % 26) : c;
+Console.WriteLine(aus);
+```
+< hallo du ; 3 | ein normaler Fall
+< xyz ; 3 | über das z hinaus
+< Test 123! ; 1 | andere Zeichen
+< abc ; 26 | einmal ganz herum
+< zebra ; 0 | gar nicht verschoben
+! `(c - 'a' + k) % 26` hält dich im Alphabet.
+
+@klammern | stackqueue foreach
+Prüf, ob die Klammern in einem Text zusammenpassen. Es gibt `( )`, `[ ]` und `{ }`. Jede muss von der richtigen geschlossen werden, die zuletzt geöffnete zuerst. Gib `ok` oder `falsch` aus.
+```
+var offen = new Stack<char>();
+bool ok = true;
+foreach (char c in Console.ReadLine())
+{
+    if ("([{".Contains(c)) offen.Push(c);
+    int i = ")]}".IndexOf(c);
+    if (i >= 0 && (offen.Count == 0 || offen.Pop() != "([{"[i])) { ok = false; break; }
+}
+Console.WriteLine(ok && offen.Count == 0 ? "ok" : "falsch");
+```
+< {a[0](b)} | ein normaler Fall
+< (] | falsche Sorte
+< )( | falsche Reihenfolge
+< (( | eine bleibt offen
+< text | gar keine Klammern
+< ([)] | über Kreuz
+! Die zuletzt geöffnete Klammer muss zuerst zu. Welche Sammlung gibt das Neueste zuerst heraus?
+
+@anagramm | stringm linq2
+Zwei Wörter sind Anagramme, wenn sie aus genau denselben Buchstaben bestehen, wie `Lampe` und `Palme`. Groß und klein ist egal. Lies zwei Wörter, jedes in einer Zeile, und gib `ja` oder `nein` aus.
+```
+string a = Sortiert(Console.ReadLine()), b = Sortiert(Console.ReadLine());
+Console.WriteLine(a == b ? "ja" : "nein");
+string Sortiert(string w) => new string(w.ToLower().OrderBy(c => c).ToArray());
+```
+< Lampe ; Palme | ein normaler Fall
+< Haus ; Maus | ein Buchstabe anders
+< aab ; abb | gleiche Buchstaben, andere Anzahl
+< abc ; ab | verschieden lang
+! Bring beide Wörter in eine Form, in der man sie einfach vergleichen kann.
+
+@roboter | switch foreach
+Ein Roboter startet auf (0, 0) und schaut nach Norden. `V` geht einen Schritt vor, `L` und `R` drehen ihn um 90 Grad. Norden ist `y + 1`, Osten `x + 1`. Gib am Ende die Position als `x y` aus.
+```
+int x = 0, y = 0, r = 0;
+int[] dx = { 0, 1, 0, -1 }, dy = { 1, 0, -1, 0 };
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'R') r = (r + 1) % 4;
+    else if (c == 'L') r = (r + 3) % 4;
+    else { x += dx[r]; y += dy[r]; }
+}
+Console.WriteLine($"{x} {y}");
+```
+< VVRV | ein normaler Fall
+< LV | nach links
+< RRRRV | einmal im Kreis
+< RRVLVV | rückwärts und seitlich
+< LLLV | dreimal links
+! Nummeriere die Richtungen von 0 bis 3. Drehen ist dann Rechnen.
+
+@rueckgaengig | stackqueue while
+Ein kleiner Texteditor: Jede Zeile wird an den Text angehängt. `weg` löscht das zuletzt Angehängte wieder, `ende` hört auf. Gib den Text am Ende ohne Trennzeichen aus. Ist er leer, gib `(leer)` aus.
+```
+var teile = new List<string>();
+string z = Console.ReadLine();
+while (z != "ende")
+{
+    if (z != "weg") teile.Add(z);
+    else if (teile.Count > 0) teile.RemoveAt(teile.Count - 1);
+    z = Console.ReadLine();
+}
+Console.WriteLine(teile.Count == 0 ? "(leer)" : string.Concat(teile));
+```
+< Hal ; lo ; Welt ; weg ; ende | ein normaler Fall
+< weg ; weg ; a ; ende | nichts zum Löschen da
+< a ; weg ; ende | alles wieder weg
+< a ; b ; weg ; weg ; c ; ende | mehrmals zurück
+! Merk dir die Teile einzeln, nicht nur den fertigen Text.
+
+@noten | list cast dict
+In einer Zeile stehen Schulnoten von 1 bis 6. Gib zuerst den Durchschnitt mit einer Nachkommastelle aus, danach für jede Note, die vorkommt, eine Zeile wie `Note 2: 3x`, die beste zuerst.
+```
+var noten = Console.ReadLine().Split(' ').Select(int.Parse).ToList();
+double summe = 0;
+foreach (int n in noten) summe += n;
+Console.WriteLine($"{summe / noten.Count:F1}");
+for (int i = 1; i <= 6; i++)
+{
+    int anzahl = noten.Count(n => n == i);
+    if (anzahl > 0) Console.WriteLine($"Note {i}: {anzahl}x");
+}
+```
+< 2 3 2 1 | ein normaler Fall
+< 4 | nur eine Note
+< 1 6 | die äußersten Noten
+< 3 3 3 5 5 2 | mehrere gleiche
+! Die Summe muss `double` sein. Für die Noten reicht eine Schleife von 1 bis 6.
+
+@tictactoe | grid methode
+Es kommen drei Zeilen mit je drei Zeichen: `X`, `O` oder `.`. Gib aus, wer drei in einer Reihe hat (waagerecht, senkrecht oder schräg): `X` oder `O`, sonst `niemand`.
+```
+string[] f = { Console.ReadLine(), Console.ReadLine(), Console.ReadLine() };
+string sieger = "niemand";
+foreach (char c in "XO") if (Hat(c)) sieger = c.ToString();
+Console.WriteLine(sieger);
+bool Hat(char c)
+{
+    for (int i = 0; i < 3; i++)
+    {
+        if (f[i][0] == c && f[i][1] == c && f[i][2] == c) return true;
+        if (f[0][i] == c && f[1][i] == c && f[2][i] == c) return true;
+    }
+    return f[0][0] == c && f[1][1] == c && f[2][2] == c || f[0][2] == c && f[1][1] == c && f[2][0] == c;
+}
+```
+< XXX ; OO. ; ... | eine Zeile
+< OX. ; OX. ; O.X | eine Spalte
+< X.O ; .XO ; ..X | schräg nach unten
+< ..O ; XO. ; O.X | schräg nach oben
+< XOX ; XOO ; OXX | niemand
+< ... ; ... ; OOO | die letzte Zeile
+< .OX ; O.X ; ..X | die letzte Spalte
+< .X. ; OX. ; OX. | die mittlere Spalte
+< X.. ; OOO ; X.X | die mittlere Zeile
+! Schreib eine Methode, die für ein Zeichen alle acht Reihen prüft.
+
+@binaerzahl | while teilen stringm
+Wandle eine ganze Zahl ab 0 in eine Binärzahl um, ohne fertige Umwandlung wie `Convert.ToString(n, 2)`.
+```
+int n = int.Parse(Console.ReadLine());
+string b = n == 0 ? "0" : "";
+while (n > 0)
+{
+    b = n % 2 + b;
+    n /= 2;
+}
+Console.WriteLine(b);
+```
+< 10 | ein normaler Fall
+< 0 | die Null
+< 1 | die Eins
+< 255 | nur Einsen
+m ^(?![\s\S]*Convert)(?![\s\S]*:B)(?![\s\S]*"B) | Ohne fertige Umwandlung, rechne selbst.
+! Der Rest beim Teilen durch 2 ist die letzte Stelle. Sie gehört nach vorn, sonst steht alles verkehrt herum.
+
+@bank | klasse props while
+Zeilen kommen, bis `ende` kommt: `rein 50` zahlt ein, `raus 30` hebt ab. Das Konto startet bei 0 und darf bis -100 überzogen werden. Geht es nicht, gib `abgelehnt` aus. Beträge unter 1 werden auch abgelehnt. Gib am Ende den Stand aus. Schreib dafür eine Klasse `Konto`.
+```
+var k = new Konto();
+string z = Console.ReadLine();
+while (z != "ende")
+{
+    var t = z.Split(' ');
+    int n = int.Parse(t[1]);
+    if (!(t[0] == "rein" ? k.Rein(n) : k.Raus(n))) Console.WriteLine("abgelehnt");
+    z = Console.ReadLine();
+}
+Console.WriteLine(k.Stand);
+class Konto
+{
+    public int Stand { get; private set; }
+    public bool Rein(int n)
+    {
+        if (n < 1) return false;
+        Stand += n;
+        return true;
+    }
+    public bool Raus(int n)
+    {
+        if (n < 1 || Stand - n < -100) return false;
+        Stand -= n;
+        return true;
+    }
+}
+```
+< rein 50 ; raus 30 ; ende | ein normaler Fall
+< raus 100 ; raus 1 ; ende | genau bis an die Grenze
+< rein -5 ; raus -5 ; rein 0 ; raus 0 ; ende | unsinnige Beträge
+< ende | nichts passiert
+< rein 1 ; raus 1 ; ende | der kleinste Betrag
+m class\s+Konto | Bau eine Klasse mit dem Namen `Konto`.
+! Die Klasse prüft selbst und sagt mit `true` oder `false`, ob es geklappt hat.
+
+@formen | interface poly list
+Zeilen beschreiben Formen, bis `ende` kommt: `kreis 2` (Radius) oder `rechteck 3 4`. Gib die Gesamtfläche mit zwei Nachkommastellen aus. Löse es mit einem Interface oder einer Elternklasse, damit eine neue Form leicht dazukommen kann.
+```
+var formen = new List<IForm>();
+string z = Console.ReadLine();
+while (z != "ende")
+{
+    var t = z.Split(' ');
+    formen.Add(t[0] == "kreis" ? new Kreis(double.Parse(t[1])) : new Rechteck(double.Parse(t[1]), double.Parse(t[2])));
+    z = Console.ReadLine();
+}
+double summe = 0;
+foreach (var f in formen) summe += f.Flaeche();
+Console.WriteLine($"{summe:F2}");
+interface IForm { double Flaeche(); }
+class Kreis(double r) : IForm { public double Flaeche() => Math.PI * r * r; }
+class Rechteck(double a, double b) : IForm { public double Flaeche() => a * b; }
+```
+< kreis 2 ; rechteck 3 4 ; ende | beide Formen
+< ende | keine Form
+< rechteck 2,5 2 ; ende | eine Kommazahl
+< kreis 1 ; kreis 3 ; ende | nur Kreise
+m interface\s+\w+|abstract\s+class|virtual | Benutz ein Interface oder eine Elternklasse.
+! Jede Form weiß selbst, wie man ihre Fläche rechnet. Die Schleife fragt nur.
+
+@rangliste | linq2 dict split
+Zeilen wie `Mia 120` kommen, bis `ende` kommt. Spieler können mehrmals vorkommen, dann zählt ihr bester Wert. Gib die drei Besten so aus: `1. Mia 120`. Bei Gleichstand entscheidet das Alphabet.
+```
+var best = new Dictionary<string, int>();
+string z = Console.ReadLine();
+while (z != "ende")
+{
+    var t = z.Split(' ');
+    int n = int.Parse(t[1]);
+    if (!best.TryGetValue(t[0], out int alt) || n > alt) best[t[0]] = n;
+    z = Console.ReadLine();
+}
+int platz = 1;
+foreach (var (name, n) in best.OrderByDescending(x => x.Value).ThenBy(x => x.Key).Take(3)) Console.WriteLine($"{platz++}. {name} {n}");
+```
+< Mia 120 ; Tom 90 ; Mia 80 ; ende | ein normaler Fall
+< Tom 50 ; Ada 50 ; Kim 50 ; Ben 50 ; ende | alle gleich gut
+< Kim 10 ; Kim 30 ; ende | nur ein Spieler
+< A 1 ; B 2 ; C 3 ; D 4 ; E 5 ; ende | mehr als drei
+! Erst je Spieler den besten Wert merken, dann sortieren und drei nehmen.

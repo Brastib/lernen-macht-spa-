@@ -90,6 +90,8 @@ else Console.WriteLine("nein, zu jung");
 < 13 ; ja
 < 13 ; nein
 < 11 ; ja
+< 16 ; nein
+< 12 ; ja
 ! Die Klammern um den zweiten Teil zeigen, was zusammengehört.
 @switch
 % Lies eine Note von 1 bis 6 und gib das Wort aus: sehr gut, gut, befriedigend, ausreichend, mangelhaft, ungenügend. Alles andere: `gibt es nicht`. Nimm einen `switch`.
@@ -572,7 +574,8 @@ m IDisposable | Die Klasse muss IDisposable können.
 var s = new Spieler();
 s.Gestorben += () => Console.WriteLine("Game Over");
 s.Treffer(60);
-s.Treffer(60);
+s.Treffer(40);
+Console.WriteLine("Leben: " + s.Leben);
 s.Treffer(60);
 class Spieler
 {
@@ -584,7 +587,8 @@ class Spieler
 var s = new Spieler();
 s.Gestorben += () => Console.WriteLine("Game Over");
 s.Treffer(60);
-s.Treffer(60);
+s.Treffer(40);
+Console.WriteLine("Leben: " + s.Leben);
 s.Treffer(60);
 class Spieler
 {
@@ -960,11 +964,13 @@ m \*\s*dt|dt\s*\* | Rechne das Tempo mal dt.
 ```
 Console.WriteLine(Treffer(0, 0, 2, 3, 0, 2));
 Console.WriteLine(Treffer(0, 0, 1, 3, 4, 3));
+Console.WriteLine(Treffer(0, 0, 1, 5, 0, 3));
 bool Treffer(double x1, double y1, double r1, double x2, double y2, double r2) => false;
 ```
 ```
 Console.WriteLine(Treffer(0, 0, 2, 3, 0, 2));
 Console.WriteLine(Treffer(0, 0, 1, 3, 4, 3));
+Console.WriteLine(Treffer(0, 0, 1, 5, 0, 3));
 bool Treffer(double x1, double y1, double r1, double x2, double y2, double r2)
 {
     double dx = x2 - x1, dy = y2 - y1, r = r1 + r2;
