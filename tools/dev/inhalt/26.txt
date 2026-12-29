@@ -1,0 +1,915 @@
+# Informatik | Wie der Computer wirklich arbeitet | Informatik | 13
+## binaer | Binärsystem: Zählen mit zwei Ziffern | rechnen
+Ein Computer kennt nur „Strom an“ und „Strom aus“, also 1 und 0. Jede Stelle ist **doppelt** so viel wert wie die rechts daneben:
+```text
+ 128  64  32  16   8   4   2   1
+   0   0   1   0   1   1   0   1    = 32 + 8 + 4 + 1 = 45
+```
+8 Bits sind ein **Byte** und reichen für 0 bis 255.
+```
+Console.WriteLine(Convert.ToString(45, 2));
+Console.WriteLine(Convert.ToInt32("101101", 2));
+Console.WriteLine(0b1010 + 1);
+```
+---
+**Negative Zahlen** nutzen das **Zweierkomplement**: alle Bits umdrehen, plus 1. Dadurch kann die CPU mit demselben Rechenwerk addieren und abziehen.
+```
+sbyte n = -5;
+Console.WriteLine(Convert.ToString((byte)n, 2));
+Console.WriteLine(unchecked((sbyte)0b11111011));
+```
+Das vorderste Bit verrät das Vorzeichen. Darum geht `sbyte` von -128 bis 127.
+i Der Kilometerzähler im Auto, nur mit den Ziffern 0 und 1. Nach 1 kommt sofort der Übertrag.
+x Die Stellen von links zählen. Der Wert 1 steht immer ganz **rechts**.
+k Jede Binärstelle ist doppelt so viel wert wie die rechts daneben.
+```s
+int n = 0b101101;                              // 45
+string s = Convert.ToString(n, 2);             // Zahl → Binärtext
+int z = Convert.ToInt32("101", 2);             // Binärtext → Zahl
+```
+> Was wird ausgegeben?
+```
+Console.WriteLine(0b1101);
+```
+! 8 + 4 + 0 + 1 = 13.
+% Schreib die Umwandlung selbst, ohne `Convert`: Teile immer wieder durch 2, die Reste rückwärts gelesen sind die Ziffern. 0 ergibt `0`.
+```
+Console.WriteLine(ZuBinaer(int.Parse(Console.ReadLine())));
+string ZuBinaer(int n) => n.ToString();
+```
+```
+Console.WriteLine(ZuBinaer(int.Parse(Console.ReadLine())));
+string ZuBinaer(int n)
+{
+    if (n == 0) return "0";
+    string s = "";
+    while (n > 0)
+    {
+        s = n % 2 + s;
+        n /= 2;
+    }
+    return s;
+}
+```
+< 45
+< 0
+< 255
+m ^(?![\s\S]*Convert) | Diesmal ohne Convert.
+! `n % 2 + s` setzt die neue Ziffer vorn an. Damit sparst du dir das Umdrehen.
+% Und zurück: `VonBinaer("101101")` → 45. Von links lesen: bisheriges Ergebnis mal 2 plus Ziffer.
+```
+Console.WriteLine(VonBinaer("101101") + " " + VonBinaer("11111111"));
+int VonBinaer(string s) => 0;
+```
+```
+Console.WriteLine(VonBinaer("101101") + " " + VonBinaer("11111111"));
+int VonBinaer(string s)
+{
+    int n = 0;
+    foreach (char c in s) n = n * 2 + (c - '0');
+    return n;
+}
+```
+! Mit `* 10` statt `* 2` hättest du gerade `int.Parse` geschrieben.
+## hexa | Hexadezimal: vier Bits auf einen Blick | rechnen
+Binärzahlen sind lang. **Hexadezimal** hat 16 Ziffern: 0–9 und A–F (A = 10 … F = 15). Eine Hex-Ziffer sind **genau vier Bits**, zwei sind ein Byte.
+```
+Console.WriteLine(0xFF);
+Console.WriteLine(255.ToString("X"));
+Console.WriteLine(Convert.ToInt32("2D", 16));
+Console.WriteLine($"{10:X2}");
+```
+---
+Farben im Web sind Hex: `#FF8800` heißt Rot FF (255), Grün 88 (136), Blau 00.
+Auch Speicheradressen, Fehlernummern (0x80070005) und Hashes schreibt man so.
+```
+int farbe = 0xFF8800;
+int r = farbe >> 16, g = (farbe >> 8) & 0xFF, b = farbe & 0xFF;
+Console.WriteLine($"{r} {g} {b}");
+```
+`>> 16` schiebt 16 Bits nach rechts weg, `& 0xFF` behält nur das letzte Byte.
+i Eier in Viererkartons: Statt 1101 0010 einzeln zu zählen, sagst du „D2“.
+x `"10"` für zehn halten. In Hex ist das 16. Darum schreibt man `0x` davor.
+k Eine Hex-Ziffer = 4 Bits, zwei Hex-Ziffern = 1 Byte.
+```s
+int farbe = 0xFF8800;
+int gruen = (farbe >> 8) & 0xFF;               // 136
+string s = farbe.ToString("X6");                // FF8800
+int n = Convert.ToInt32("2D", 16);              // 45
+```
+> Was wird ausgegeben?
+```
+Console.WriteLine(0x1F);
+```
+! 1 × 16 + 15 = 31.
+? Wie viele verschiedene Farben hat `#RRGGBB`?
++ Etwa 16,7 Millionen (256 × 256 × 256)
+- 999.999
+- 1.024
+! Drei Bytes, jedes mit 256 Möglichkeiten.
+% Schreib `ZuHex(r, g, b)` → `#FF8800` und `Mische(a, b)`, das zwei Hex-Farben je Kanal mittelt.
+```
+Console.WriteLine(ZuHex(255, 136, 0));
+Console.WriteLine(Mische("#FF0000", "#0000FF"));
+string ZuHex(int r, int g, int b) => "";
+string Mische(string a, string b) => "";
+```
+```
+Console.WriteLine(ZuHex(255, 136, 0));
+Console.WriteLine(Mische("#FF0000", "#0000FF"));
+string ZuHex(int r, int g, int b) => $"#{r:X2}{g:X2}{b:X2}";
+string Mische(string a, string b)
+{
+    int x = Convert.ToInt32(a[1..], 16), y = Convert.ToInt32(b[1..], 16);
+    int M(int bits) => ((x >> bits & 255) + (y >> bits & 255)) / 2;
+    return ZuHex(M(16), M(8), M(0));
+}
+```
+m X2 | Mit :X2 bekommst du immer zwei Hex-Ziffern.
+! Rot und Blau ergeben Lila: `#7F007F`.
+% Bau einen **Hex-Dump**: Gib die Bytes eines Textes als Hex mit Leerzeichen aus (`System.Text.Encoding.UTF8.GetBytes`).
+```
+string s = Console.ReadLine();
+Console.WriteLine(s.Length);
+```
+```
+string s = Console.ReadLine();
+Console.WriteLine(string.Join(" ", System.Text.Encoding.UTF8.GetBytes(s).Select(b => b.ToString("X2"))));
+```
+< Hi!
+< Bär
+! Das `ä` braucht zwei Bytes (C3 A4). Darum ist `Länge in Zeichen` nicht `Länge in Bytes`.
+## boole | Boolesche Algebra: Rechnen mit wahr und falsch | bedingung
+Mit `&&`, `||` und `!` kann man **rechnen** wie mit Zahlen. Die wichtigsten Regeln sind die von **De Morgan**:
+`!(a && b)` ist dasselbe wie `!a || !b`
+`!(a || b)` ist dasselbe wie `!a && !b`
+Ob das stimmt, prüft eine **Wahrheitstabelle**: einfach alle Fälle durchgehen.
+```
+foreach (bool a in new[] { false, true })
+    foreach (bool b in new[] { false, true })
+        Console.WriteLine($"{a,-5} {b,-5} {!(a && b) == (!a || !b)}");
+```
+---
+Weitere Helfer: `a && true` = `a`, `a || true` = `true`, `a && (a || b)` = `a`.
+**Entweder-oder** heißt XOR: `a ^ b` ist wahr, wenn **genau eins** wahr ist. Zweimal XOR mit demselben Wert hebt sich auf. Darauf bauen einfache Verschlüsselungen.
+i „Du darfst raus, wenn du **nicht** (krank **oder** müde) bist“ heißt: nicht krank **und** nicht müde.
+x `!(a && b)` in `!a && !b` umformen. Beim Hineinziehen des Nicht wird aus Und ein **Oder**.
+k De Morgan: Zieh das Nicht hinein und tausche Und gegen Oder.
+```s
+bool a = true, b = false;
+Console.WriteLine(!(a && b) == (!a || !b));    // De Morgan
+Console.WriteLine(a ^ b);                       // genau eins von beiden
+```
+> Was wird ausgegeben?
+```
+Console.WriteLine((true ^ true) || (true ^ false));
+```
+! XOR von gleichen Werten ist falsch, von verschiedenen wahr.
+% Vereinfache die Bedingung mit De Morgan: kein `!` vor einer Klammer. Das Verhalten bleibt in allen 4 Fällen gleich.
+```
+foreach (int leben in new[] { 0, 50 })
+    foreach (bool pause in new[] { false, true })
+        Console.WriteLine(DarfLaufen(leben, pause));
+bool DarfLaufen(int leben, bool pause) => !(leben <= 0 || pause);
+```
+```
+foreach (int leben in new[] { 0, 50 })
+    foreach (bool pause in new[] { false, true })
+        Console.WriteLine(DarfLaufen(leben, pause));
+bool DarfLaufen(int leben, bool pause) => leben > 0 && !pause;
+```
+m leben\s*>\s*0 | Aus nicht (leben <= 0) wird leben > 0.
+! „Lebt und keine Pause“ versteht jeder sofort.
+% Prüfe, ob zwei Formeln **immer** gleich sind: `Gleich(f, g)` testet alle 8 Fälle für drei Wahrheitswerte.
+```
+Console.WriteLine(Gleich((a, b, c) => a && (b || c), (a, b, c) => a && b || a && c));
+Console.WriteLine(Gleich((a, b, c) => a || b && c, (a, b, c) => (a || b) && c));
+bool Gleich(Func<bool, bool, bool, bool> f, Func<bool, bool, bool, bool> g) => false;
+```
+```
+Console.WriteLine(Gleich((a, b, c) => a && (b || c), (a, b, c) => a && b || a && c));
+Console.WriteLine(Gleich((a, b, c) => a || b && c, (a, b, c) => (a || b) && c));
+bool Gleich(Func<bool, bool, bool, bool> f, Func<bool, bool, bool, bool> g)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        bool a = (i & 1) != 0, b = (i & 2) != 0, c = (i & 4) != 0;
+        if (f(a, b, c) != g(a, b, c)) return false;
+    }
+    return true;
+}
+```
+! Die Zahlen 0 bis 7 sind binär genau alle Kombinationen von drei Ja/Nein. Ein sehr nützlicher Trick.
+## gatter | Logikgatter: Rechnen aus Schaltern | bedingung
+Eine CPU besteht aus Milliarden winziger Schalter (**Transistoren**). Ein paar davon bilden ein **Gatter**: UND, ODER, NICHT, XOR.
+Verblüffend: Aus einem einzigen Gatter, dem **NAND** (nicht-und), lässt sich **alles** bauen.
+```
+bool Nand(bool a, bool b) => !(a && b);
+bool Nicht(bool a) => Nand(a, a);
+bool Und(bool a, bool b) => Nicht(Nand(a, b));
+bool Oder(bool a, bool b) => Nand(Nicht(a), Nicht(b));
+Console.WriteLine(Und(true, false) + " " + Oder(true, false));
+```
+---
+Wie addiert man damit? Ein **Halbaddierer** rechnet 1 Bit + 1 Bit: Die **Summe** ist XOR, der **Übertrag** ist UND.
+```
+foreach (var (a, b) in new[] { (false, false), (true, false), (true, true) })
+    Console.WriteLine($"Summe {a ^ b}, Übertrag {a && b}");
+```
+Ein **Volladdierer** nimmt noch den Übertrag von rechts dazu. 32 davon nebeneinander, und du hast `int + int`.
+i Dominosteine: Einer allein kann nichts. Richtig aufgestellt, kann eine Reihe rechnen.
+x Glauben, die CPU „versteht“ Zahlen. Sie schaltet nur Strom. Zahlen machen erst wir daraus.
+k Aus NAND wird jedes Gatter, aus Gattern ein Addierer, aus Addierern eine CPU.
+```s
+bool Nand(bool a, bool b) => !(a && b);
+bool summe = true ^ true, uebertrag = true && true;   // 1 + 1 = 10
+```
+? Was ist 1 + 1 im Halbaddierer?
++ Summe 0, Übertrag 1
+- Summe 1, Übertrag 0
+- Summe 1, Übertrag 1
+! Genau wie 5 + 5: Du schreibst 0 und merkst dir 1.
+% Bau **XOR nur aus `Nand`**. Vier Stück reichen: `n = Nand(a, b)`, dann `Nand(Nand(a, n), Nand(b, n))`.
+```
+bool Nand(bool a, bool b) => !(a && b);
+bool Xor(bool a, bool b) => false;
+foreach (bool a in new[] { false, true }) foreach (bool b in new[] { false, true }) Console.WriteLine(Xor(a, b));
+```
+```
+bool Nand(bool a, bool b) => !(a && b);
+bool Xor(bool a, bool b)
+{
+    bool n = Nand(a, b);
+    return Nand(Nand(a, n), Nand(b, n));
+}
+foreach (bool a in new[] { false, true }) foreach (bool b in new[] { false, true }) Console.WriteLine(Xor(a, b));
+```
+m ^(?![\s\S]*\^) | Ohne ^, nur mit Nand.
+! In echten Chips baut man wirklich so, weil NAND am billigsten herzustellen ist.
+% Bau die **Addition ohne `+`**: Volladdierer für 8 Bits. Der Übertrag wandert von rechts nach links.
+```
+Console.WriteLine(Plus(100, 55));
+Console.WriteLine(Plus(200, 100));
+int Plus(int a, int b)
+{
+    int ergebnis = 0; bool ue = false;
+    return ergebnis;
+}
+```
+```
+Console.WriteLine(Plus(100, 55));
+Console.WriteLine(Plus(200, 100));
+int Plus(int a, int b)
+{
+    int ergebnis = 0; bool ue = false;
+    for (int i = 0; i < 8; i++)
+    {
+        bool x = (a >> i & 1) == 1, y = (b >> i & 1) == 1;
+        if (x ^ y ^ ue) ergebnis |= 1 << i;
+        ue = x && y || ue && (x ^ y);
+    }
+    return ergebnis;
+}
+```
+m ^(?![\s\S]*a \+ b) | a + b ist geschummelt.
+! 200 + 100 ergibt 44: Bei 8 Bits läuft der letzte Übertrag ins Leere. Das ist Überlauf, live gesehen.
+## cpu | CPU: Holen, Verstehen, Ausführen | denken
+Eine CPU macht milliardenfach pro Sekunde dasselbe: Befehl **holen**, **verstehen**, **ausführen**. Sie arbeitet nur mit wenigen **Registern** (winzige, blitzschnelle Speicherplätze). Alles andere muss sie erst laden.
+```text
+C#:       int c = a + b;
+
+CPU:      mov eax, [a]      ; a ins Register
+          add eax, [b]      ; b dazu
+          mov [c], eax      ; zurück in den Speicher
+```
+Der **Befehlszähler** zeigt auf den nächsten Befehl. Ein `if` oder eine Schleife heißt: Er springt woanders hin.
+---
+Moderne CPUs warten nicht. Sie arbeiten wie am Fließband (**Pipeline**) und **raten** bei jedem `if`, wie es ausgeht (**Branch Prediction**). Raten sie falsch, müssen sie 15 bis 20 Takte wegwerfen.
+Darum kann dieselbe Schleife mit **sortierten** Daten deutlich schneller sein: Der Verlauf ist vorhersehbar.
+Mehr **Kerne** heißt: mehrere Fließbänder gleichzeitig. Dafür brauchst du Threads.
+i Ein Koch mit drei Händen (Registern) und einem riesigen Keller (RAM). Schnell ist er nur, solange alles auf dem Brett liegt.
+x „3 GHz ist immer doppelt so schnell wie 1,5 GHz.“ Wie viel pro Takt geschafft wird, zählt genauso.
+k Holen, verstehen, ausführen: Register sind schnell, Speicher ist weit weg, Sprünge werden geraten.
+```s
+int[] reg = new int[4];         // Register
+int pc = 0;                     // Befehlszähler
+string[] prog = { "a", "b" };
+while (pc < prog.Length) { string befehl = prog[pc++]; Console.WriteLine(befehl); }
+```
+? Warum ist eine Schleife mit unvorhersehbaren `if` langsam?
++ Die CPU rät falsch und muss Arbeit wegwerfen
+- `if` braucht viel Speicher
+- Weil der GC öfter läuft
+! Bei zufälligen Daten liegt sie in der Hälfte der Fälle daneben.
+% Bau eine CPU mit Registern r0–r3. Befehle: `setze r N`, `plus r s` (r += s), `minus r s`, `springe N` (Zeile ab 0), `wennnull r N` (springt, wenn r = 0), `zeig r`. Läuft bis zum Ende.
+```
+var prog = Console.ReadLine().Split(';');
+var r = new int[4];
+int pc = 0;
+```
+```
+var prog = Console.ReadLine().Split(';');
+var r = new int[4];
+int pc = 0;
+while (pc < prog.Length)
+{
+    var t = prog[pc++].Split(' ');
+    int a = t[0] == "springe" ? 0 : t[1][1] - '0';
+    switch (t[0])
+    {
+        case "setze": r[a] = int.Parse(t[2]); break;
+        case "plus": r[a] += r[t[2][1] - '0']; break;
+        case "minus": r[a] -= r[t[2][1] - '0']; break;
+        case "springe": pc = int.Parse(t[1]); break;
+        case "wennnull": if (r[a] == 0) pc = int.Parse(t[2]); break;
+        case "zeig": Console.WriteLine(r[a]); break;
+    }
+}
+```
+< setze r0 5;setze r1 7;plus r0 r1;zeig r0
+< setze r0 6;setze r1 7;setze r2 0;setze r3 1;wennnull r0 8;plus r2 r1;minus r0 r3;springe 4;zeig r2
+! Das zweite Programm multipliziert, obwohl deine CPU kein Mal kennt. Ein `springe` zurück ist eine Schleife.
+## ram | RAM und Speicherhierarchie | denken
+Speicher ist entweder **schnell oder groß**, nie beides. Darum gibt es ihn in Stufen (grobe Werte):
+```text
+Register      ~100 Bytes    sofort
+L1-Cache      ~50 KB        ~1 Nanosekunde
+L2-Cache      ~1 MB         ~4 ns
+L3-Cache      ~30 MB        ~15 ns
+RAM           ~16 GB        ~80 ns
+SSD           ~1 TB         ~100.000 ns
+Internet      unendlich     ~20.000.000 ns
+```
+Stell dir vor, L1 wäre **eine Sekunde**. Dann ist RAM über eine Minute, die SSD mehr als ein Tag und eine Webseite gut sieben Monate.
+---
+Daraus folgt eine der wichtigsten Regeln überhaupt: **Vermeide den Weg nach unten.** Eine Datei einmal laden und merken, statt sie 60-mal pro Sekunde zu lesen.
+RAM vergisst alles ohne Strom, SSD nicht. Reicht der RAM nicht, lagert Windows auf die SSD aus (**Swapping**), und alles wird zäh.
+i Stift in der Hand, Schreibtisch, Schrank, Keller, Laden in der Stadt. Je größer der Platz, desto weiter der Weg.
+x Beim Optimieren am `+=` feilen, während in der Schleife eine Datei gelesen wird.
+k Je größer der Speicher, desto langsamer. Hol Dinge einmal und behalte sie nah bei dir.
+```s
+var merk = new Dictionary<string, string>();
+string Lies(string name) => merk.TryGetValue(name, out var s) ? s : merk[name] = "teuer geladen";
+Lies("a"); Lies("a");            // nur einmal teuer
+```
+? Was dauert am längsten?
++ Eine Anfrage übers Internet
+- 1000 Zugriffe auf den RAM
+- Ein Zugriff auf die SSD
+! 20 Millionen Nanosekunden gegen 80.000 und 100.000.
+% Rechne die Zeit aus: Der Cache trifft in 90 % der Fälle (1 ns), sonst kostet es RAM-Zeit (81 ns, inklusive Nachschauen). Wie lange dauert ein Zugriff im Schnitt? Gib auch den Wert für 99 % aus.
+```
+Console.WriteLine(Schnitt(0.90).ToString("0.0"));
+Console.WriteLine(Schnitt(0.99).ToString("0.0"));
+double Schnitt(double treffer) => 0;
+```
+```
+Console.WriteLine(Schnitt(0.90).ToString("0.0"));
+Console.WriteLine(Schnitt(0.99).ToString("0.0"));
+double Schnitt(double treffer) => treffer * 1 + (1 - treffer) * 81;
+```
+! 9 % mehr Treffer, und alles ist fünfmal schneller. Darum lohnt es sich, Cache-freundlich zu programmieren.
+% Bau eine Hierarchie nach: `Hole(n)` schaut erst in `schnell` (höchstens 2 Einträge, ältester fliegt), dann in `langsam`. Zähl die Nanosekunden: schnell 1, langsam 80.
+```
+int zeit = 0;
+var schnell = new Queue<int>();
+foreach (int n in new[] { 1, 2, 1, 1, 3, 1 }) Hole(n);
+Console.WriteLine(zeit);
+void Hole(int n) => zeit += 80;
+```
+```
+int zeit = 0;
+var schnell = new Queue<int>();
+foreach (int n in new[] { 1, 2, 1, 1, 3, 1 }) Hole(n);
+Console.WriteLine(zeit);
+void Hole(int n)
+{
+    if (schnell.Contains(n)) { zeit += 1; return; }
+    zeit += 80;
+    schnell.Enqueue(n);
+    if (schnell.Count > 2) schnell.Dequeue();
+}
+```
+! Bei der letzten 1 ist Pech: Sie war der älteste Eintrag und flog raus, obwohl sie dauernd gebraucht wird. LRU hätte das verhindert.
+## cache | CPU-Caches: Warum Reihenfolge zählt | denken
+Die CPU holt nie ein einzelnes Byte aus dem RAM, sondern immer eine ganze **Cache Line** von 64 Bytes, also 16 `int` auf einmal. Liest du danach den Nachbarn, ist er **schon da**.
+Darum ist ein 2D-Array zeilenweise viel schneller als spaltenweise, obwohl beide Schleifen gleich viel tun:
+```text
+for y: for x: summe += a[y, x];     // Nachbarn, schnell
+for x: for y: summe += a[y, x];     // springt jedes Mal weit, langsam
+```
+---
+Bei Objekten genauso: Eine `List<Gegner>` (Klasse) ist eine Liste von **Verweisen**, die Gegner liegen verstreut. Ein `Gegner[]` aus **structs** liegt dicht an dicht. Bei 100.000 Stück kann das ein Vielfaches ausmachen.
+Noch einen Schritt weiter geht **SoA** (Struct of Arrays): alle X in ein Array, alle Y in ein anderes. Das ist der Kern von ECS.
+i Beim Einkaufen gehst du Regal für Regal durch den Laden, nicht für jede Zutat einmal quer durch.
+x Schnelligkeit nur mit Big O begründen. Zwei O(n)-Schleifen können wegen des Caches um ein Vielfaches auseinanderliegen.
+k Daten, die du nacheinander brauchst, sollen nebeneinander liegen.
+```s
+var a = new int[4, 4];
+int s = 0;
+for (int y = 0; y < 4; y++)          // Zeile außen
+    for (int x = 0; x < 4; x++)      // Spalte innen: Nachbarn im Speicher
+        s += a[y, x];
+```
+? Du liest `a[0]` aus einem `int[]`. Was liegt danach im Cache?
++ Auch die Nachbarn, etwa 16 Zahlen zusammen
+- Nur `a[0]`
+- Das ganze Array, egal wie groß
+! 64 Bytes auf einmal, das ist eine Cache Line.
+% Simuliere es: Eine Cache Line fasst 4 Zahlen, der Cache genau **eine** Line. Zähl die Fehlzugriffe beim 4×4-Feld, einmal zeilenweise, einmal spaltenweise.
+```
+Console.WriteLine(Fehl(true));
+Console.WriteLine(Fehl(false));
+int Fehl(bool zeilenweise)
+{
+    int line = -1, fehl = 0;
+    return fehl;
+}
+```
+```
+Console.WriteLine(Fehl(true));
+Console.WriteLine(Fehl(false));
+int Fehl(bool zeilenweise)
+{
+    int line = -1, fehl = 0;
+    for (int a = 0; a < 4; a++)
+        for (int b = 0; b < 4; b++)
+        {
+            int adresse = zeilenweise ? a * 4 + b : b * 4 + a;
+            if (adresse / 4 != line) { fehl++; line = adresse / 4; }
+        }
+    return fehl;
+}
+```
+! 4 gegen 16. Und jeder Fehlzugriff kostet so viel wie rund 80 Treffer.
+% Bau von AoS auf **SoA** um: Statt einer Liste von Objekten drei Arrays. `Schritt` bewegt alle, `leben` wird dabei gar nicht angefasst.
+```
+var g = new Gegner[3];
+for (int i = 0; i < 3; i++) g[i] = new Gegner { X = i * 10, Tempo = i + 1, Leben = 100 };
+foreach (var e in g) e.X += e.Tempo;
+Console.WriteLine(string.Join(" ", g.Select(e => e.X)));
+class Gegner { public int X, Tempo, Leben; }
+```
+```
+var g = new Gegner(3);
+for (int i = 0; i < 3; i++) { g.X[i] = i * 10; g.Tempo[i] = i + 1; g.Leben[i] = 100; }
+g.Schritt();
+Console.WriteLine(string.Join(" ", g.X));
+class Gegner
+{
+    public int[] X, Tempo, Leben;
+    public Gegner(int n) { X = new int[n]; Tempo = new int[n]; Leben = new int[n]; }
+    public void Schritt()
+    {
+        for (int i = 0; i < X.Length; i++) X[i] += Tempo[i];
+    }
+}
+```
+m int\[\]\s+X | X soll ein ganzes Array sein.
+! Der Cache ist jetzt nur mit X und Tempo voll, nicht mit ungenutztem Leben.
+## os | Betriebssysteme: Der Chef im Computer | denken
+Zwischen deinem Programm und der Hardware sitzt das **Betriebssystem** (Windows, Linux, iOS). Es verteilt CPU-Zeit und Speicher, verwaltet Dateien und passt auf, dass kein Programm ein anderes stört.
+Willst du eine Datei lesen, darfst du die SSD nicht selbst anfassen. Du bittest das System darum: ein **System Call**. Dabei wechselt die CPU vom **User Mode** (eingeschränkt) in den **Kernel Mode** (darf alles).
+---
+So ein Wechsel kostet Zeit. Darum liest man nicht Byte für Byte, sondern in großen Stücken mit einem **Puffer**:
+```
+int aufrufe = 0;
+var lager = new Queue<byte>();
+for (int i = 0; i < 1000; i++) Lies();
+Console.WriteLine(aufrufe);
+byte Lies()
+{
+    if (lager.Count == 0) { aufrufe++; for (int i = 0; i < 100; i++) lager.Enqueue(1); }   // System Call
+    return lager.Dequeue();
+}
+```
+Genau das macht `BufferedStream`, und `StreamReader` sowieso.
+Stürzt dein Programm ab, stirbt nur dieses. Stürzt der Kernel ab, kommt der Bluescreen.
+i Im Hotel: Du gehst nicht selbst in die Küche. Du rufst die Rezeption an, und jemand mit Schlüssel erledigt es.
+x Alles „als Administrator“ starten, damit es geht. Dann darf auch ein Fehler oder ein Virus alles.
+k Das Betriebssystem verteilt CPU, Speicher und Geräte. Programme bitten mit System Calls darum.
+```s
+// viele kleine Bitten sind teuer: in großen Stücken lesen
+File.WriteAllText("a.txt", "Hallo");
+using var r = new StreamReader("a.txt");      // hat schon einen Puffer
+Console.WriteLine(r.ReadToEnd());
+```
+? Warum darf dein Programm nicht direkt auf die Festplatte schreiben?
++ Sonst könnte es Daten anderer Programme zerstören
+- Weil C# zu langsam ist
+- Weil die SSD nur Windows versteht
+! Schutz ist die wichtigste Aufgabe des Betriebssystems.
+% Baue einen Puffer fürs **Schreiben**: `Schreibe(text)` sammelt. Erst ab 10 Zeichen (oder bei `Leeren`) geht es wirklich raus (`-> …`).
+```
+var p = new Puffer();
+p.Schreibe("Hallo"); p.Schreibe(" Welt!"); p.Schreibe("Tschüss");
+p.Leeren(); p.Leeren();
+class Puffer
+{
+    public void Schreibe(string s) => Console.WriteLine("-> " + s);
+    public void Leeren() { }
+}
+```
+```
+var p = new Puffer();
+p.Schreibe("Hallo"); p.Schreibe(" Welt!"); p.Schreibe("Tschüss");
+p.Leeren(); p.Leeren();
+class Puffer
+{
+    string lager = "";
+    public void Schreibe(string s)
+    {
+        lager += s;
+        if (lager.Length >= 10) Leeren();
+    }
+    public void Leeren()
+    {
+        if (lager == "") return;
+        Console.WriteLine("-> " + lager);
+        lager = "";
+    }
+}
+```
+! Vergisst man `Leeren` (in C# `Flush` oder `Dispose`), fehlt das Ende der Datei. Jetzt weißt du, warum.
+% **Rechte prüfen:** Der Kernel erlaubt einem Programm nur, was in seinen Rechten steht. Werte `PROGRAMM AKTION DATEI` aus: `ok` oder `verboten`. `*` heißt alles.
+```
+var rechte = new Dictionary<string, string[]>
+{
+    ["spiel"] = new[] { "lesen:karte.txt", "schreiben:stand.sav" },
+    ["admin"] = new[] { "*" },
+};
+var t = Console.ReadLine().Split(' ');
+Console.WriteLine("ok");
+```
+```
+var rechte = new Dictionary<string, string[]>
+{
+    ["spiel"] = new[] { "lesen:karte.txt", "schreiben:stand.sav" },
+    ["admin"] = new[] { "*" },
+};
+var t = Console.ReadLine().Split(' ');
+bool ok = rechte.TryGetValue(t[0], out var r) && (r.Contains("*") || r.Contains(t[1] + ":" + t[2]));
+Console.WriteLine(ok ? "ok" : "verboten");
+```
+< spiel lesen karte.txt
+< spiel schreiben karte.txt
+< admin schreiben karte.txt
+< virus lesen karte.txt
+! Unbekannt heißt verboten. Im Zweifel nein, das ist die Grundregel der Sicherheit.
+## prozess | Prozesse: Jedes Programm in seinem Kasten | denken
+Startest du ein Programm, entsteht ein **Prozess**: eigener Speicher, eigene Nummer (**PID**), mindestens ein Thread. Zwei Prozesse können sich gegenseitig **nicht** in den Speicher schauen.
+**Threads** dagegen leben im selben Prozess und teilen sich den Speicher. Darum sind sie schneller, aber gefährlicher.
+---
+Wollen Prozesse reden, brauchen sie einen Kanal: Dateien, **Pipes** (`dir | find "txt"`), Netzwerk.
+Am Ende gibt jeder Prozess eine Zahl zurück, den **Exit Code**: `0` heißt „alles gut“, alles andere ist ein Fehler. Build-Server schauen genau darauf.
+Auf dem PC startest du andere Programme so:
+```text
+var p = Process.Start("notepad.exe");
+p.WaitForExit();
+Console.WriteLine(p.ExitCode);
+```
+Im Browser geht das nicht, dort gibt es nur einen einzigen Prozess für dein Programm.
+w Öffne den Task-Manager (Strg+Umschalt+Esc) und starte dein Spiel zweimal. Du siehst zwei Prozesse mit eigener PID und eigenem Speicher.
+i Zwei Wohnungen (Prozesse) mit eigener Tür. Mitbewohner in einer Wohnung (Threads) teilen sich den Kühlschrank und streiten darum.
+x Bei Fehlern trotzdem mit Exit Code 0 enden. Dann denkt jedes Skript, es hätte geklappt.
+k Prozess = eigener Speicher, Threads teilen sich einen. Exit Code 0 heißt Erfolg.
+```s
+// return 0;   am Ende von Main = alles gut
+// Environment.Exit(1);   = Fehler
+Console.WriteLine("Prozess: eigener Speicher, Thread: geteilter");
+```
+? Ein Chrome-Tab stürzt ab, die anderen laufen weiter. Warum?
++ Jeder Tab ist (meist) ein eigener Prozess
+- Chrome startet sofort neu
+- Tabs teilen sich den Speicher
+! Getrennte Prozesse kosten mehr RAM, sind dafür sicher.
+% Bau eine **Pipe** wie in der Konsole: `lies | gross | sortiert`. Jede Stufe bekommt die Zeilen der vorigen. Kennst du eine nicht: `Fehler: NAME` und Exit Code 1, sonst Exit Code 0 als letzte Zeile.
+```
+var zeilen = new List<string> { "kiwi", "apfel", "birne" };
+foreach (string stufe in Console.ReadLine().Split(" | "))
+{
+}
+```
+```
+var zeilen = new List<string> { "kiwi", "apfel", "birne" };
+int code = 0;
+foreach (string stufe in Console.ReadLine().Split(" | "))
+{
+    if (stufe == "lies") continue;
+    else if (stufe == "gross") zeilen = zeilen.Select(z => z.ToUpper()).ToList();
+    else if (stufe == "sortiert") zeilen = zeilen.OrderBy(z => z).ToList();
+    else if (stufe.StartsWith("suche ")) zeilen = zeilen.Where(z => z.Contains(stufe[6..], StringComparison.OrdinalIgnoreCase)).ToList();
+    else { Console.WriteLine("Fehler: " + stufe); code = 1; break; }
+}
+if (code == 0) foreach (string z in zeilen) Console.WriteLine(z);
+Console.WriteLine(code);
+```
+< lies | gross | sortiert
+< lies | sortiert
+< lies | tanzen
+! Kleine Programme, die eine Sache gut können und sich verbinden lassen: die Idee hinter Unix.
+## zeitscheibe | Threads im System: Zeitscheiben | async
+Dein PC hat vielleicht 8 Kerne, aber Hunderte Threads. Wie geht das? Der **Scheduler** gibt jedem reihum eine **Zeitscheibe** von wenigen Millisekunden und schaltet dann um (**Context Switch**). Es sieht nur so aus, als liefe alles gleichzeitig.
+```
+var warte = new Queue<(string name, int rest)>();
+warte.Enqueue(("Musik", 1)); warte.Enqueue(("Spiel", 3)); warte.Enqueue(("Chat", 2));
+while (warte.Count > 0)
+{
+    var (n, rest) = warte.Dequeue();
+    Console.Write(n + " ");
+    if (rest > 1) warte.Enqueue((n, rest - 1));
+}
+Console.WriteLine();
+```
+Das heißt **Round Robin**: einmal im Kreis.
+---
+Ein Thread hat drei Zustände: **läuft**, **bereit** (könnte, ist aber nicht dran), **wartet** (auf Datei, Netz, `lock`). Wartende kosten keine CPU.
+Jedes Umschalten kostet ein paar Mikrosekunden, und der Cache ist danach kalt. 1000 Threads sind darum fast nie eine gute Idee. Dafür gibt es den Thread Pool und `async`.
+i Ein Lehrer und 25 Schüler: Jeder bekommt kurz Hilfe, dann der nächste. Wer gerade liest, braucht ihn nicht.
+x Für jede Kleinigkeit einen neuen Thread starten. Jeder reserviert allein für seinen Stack rund 1 MB.
+k Der Scheduler verteilt Zeitscheiben, und wer wartet, kostet nichts.
+```s
+// läuft → bereit → wartet
+var reihe = new Queue<string>(new[] { "A", "B" });
+reihe.Enqueue(reihe.Dequeue());               // eine Runde weiter
+Console.WriteLine(reihe.Peek());
+```
+? Ein Thread wartet auf eine Antwort aus dem Netz. Wie viel CPU braucht er?
++ Keine, er wird erst danach wieder eingeplant
+- Einen ganzen Kern
+- Die Hälfte seiner Zeitscheibe
+! Darum darf ein Server Tausende wartende Anfragen haben.
+% Bau einen Scheduler mit **Priorität**: Immer läuft der wichtigste Bereite eine Scheibe lang. Wer wartet, wird je Runde um 1 wichtiger (**Aging**), sonst käme er nie dran. Wer gelaufen ist, fällt auf seinen Startwert.
+```
+var t = new List<Faden> { new("Spiel", 5, 9), new("Backup", 1, 2) };
+while (t.Count > 0)
+{
+    var f = t[0];
+    Console.Write(f.Name + " ");
+    if (--f.Rest == 0) t.Remove(f);
+}
+Console.WriteLine();
+class Faden { public string Name; public int Start, Prio, Rest; public Faden(string n, int p, int r) { Name = n; Start = Prio = p; Rest = r; } }
+```
+```
+var t = new List<Faden> { new("Spiel", 5, 9), new("Backup", 1, 2) };
+while (t.Count > 0)
+{
+    var f = t.OrderByDescending(x => x.Prio).First();
+    Console.Write(f.Name + " ");
+    foreach (var x in t) if (x != f) x.Prio++;
+    f.Prio = f.Start;
+    if (--f.Rest == 0) t.Remove(f);
+}
+Console.WriteLine();
+class Faden { public string Name; public int Start, Prio, Rest; public Faden(string n, int p, int r) { Name = n; Start = Prio = p; Rest = r; } }
+```
+! Das Spiel hat Vorrang, aber das Backup verhungert nicht: Nach fünf Runden Warten ist es wichtiger und kommt einmal dran.
+## dateisystem | Dateisysteme: Wo liegt die Datei? | daten
+Eine SSD kennt keine Dateien, nur **Blöcke** (meist 4 KB) mit Nummern. Das **Dateisystem** (NTFS, exFAT, APFS) führt Buch: Welche Blöcke gehören zu welcher Datei, in welcher Reihenfolge?
+```
+int block = 4096;
+foreach (int bytes in new[] { 1, 4096, 5000 })
+    Console.WriteLine($"{bytes} Bytes belegen {(bytes + block - 1) / block * block}");
+```
+Selbst 1 Byte belegt einen ganzen Block. Darum gibt es „Größe“ und „Größe auf Datenträger“.
+---
+**Löschen** streicht nur den Eintrag im Verzeichnis. Die Daten bleiben, bis sie überschrieben werden. Darum funktionieren Rettungsprogramme, und darum ist Löschen nicht sicher.
+Gegen Absturz hilft ein **Journal**: erst aufschreiben, was man tun will, dann tun.
+In C# baust du Pfade nie mit `+ "\\" +`, sondern mit `Path.Combine`: Windows nimmt `\`, Linux und Mac nehmen `/`.
+i Das Inhaltsverzeichnis eines Buches: Reißt du es heraus, ist der Text noch da, aber niemand findet Kapitel 5.
+x `"C:\Spiele\Neu"` schreiben. `\N` ist kein gültiges Zeichen. Nimm `@"C:\Spiele\Neu"` oder `Path.Combine`.
+k Dateien bestehen aus Blöcken, und das Verzeichnis merkt sich, welche.
+```s
+string p = Path.Combine("spiel", "bilder", "held.png");
+Console.WriteLine(Path.GetExtension(p));                // .png
+Console.WriteLine(Path.GetFileNameWithoutExtension(p)); // held
+```
+> Was wird ausgegeben?
+```
+Console.WriteLine(Path.GetFileNameWithoutExtension("save.final.json"));
+Console.WriteLine(Path.GetExtension("save.final.json"));
+```
+! Nur der letzte Punkt zählt als Anfang der Endung.
+% Bau ein Mini-Dateisystem mit 8 Blöcken zu 4 Zeichen. `Schreibe(name, text)` nimmt die ersten freien Blöcke, `Lies` setzt sie zusammen, `Loesche` gibt sie frei.
+```
+var fs = new Platte();
+fs.Schreibe("a", "Hallo Welt"); fs.Schreibe("b", "xy");
+fs.Loesche("a");
+fs.Schreibe("c", "Langer Text hier!");
+Console.WriteLine(fs.Lies("c"));
+Console.WriteLine(string.Join(",", fs.Buch["c"]));
+class Platte
+{
+    string[] block = new string[8];
+    public Dictionary<string, List<int>> Buch = new();
+    public void Schreibe(string n, string t) { }
+    public string Lies(string n) => "";
+    public void Loesche(string n) { }
+}
+```
+```
+var fs = new Platte();
+fs.Schreibe("a", "Hallo Welt"); fs.Schreibe("b", "xy");
+fs.Loesche("a");
+fs.Schreibe("c", "Langer Text hier!");
+Console.WriteLine(fs.Lies("c"));
+Console.WriteLine(string.Join(",", fs.Buch["c"]));
+class Platte
+{
+    string[] block = new string[8];
+    public Dictionary<string, List<int>> Buch = new();
+    public void Schreibe(string n, string t)
+    {
+        var l = new List<int>();
+        for (int i = 0; i < t.Length; i += 4)
+        {
+            int frei = Array.IndexOf(block, null);
+            block[frei] = t.Substring(i, Math.Min(4, t.Length - i));
+            l.Add(frei);
+        }
+        Buch[n] = l;
+    }
+    public string Lies(string n) => string.Concat(Buch[n].Select(b => block[b]));
+    public void Loesche(string n)
+    {
+        foreach (int b in Buch[n]) block[b] = null;
+        Buch.Remove(n);
+    }
+}
+```
+! Die Datei `c` liegt auf 0, 1, 2, 4, 5: **fragmentiert**, weil `b` dazwischensteht. Bei alten Festplatten war das langsam.
+## verwalter | Speicherverwaltung: Virtueller Speicher | denken
+Jeder Prozess glaubt, er hätte den ganzen Speicher für sich, ab Adresse 0. In Wahrheit übersetzt die CPU jede Adresse: **virtuell → echt**. Dafür ist der Speicher in **Seiten** (Pages) zu 4 KB geteilt, und eine **Seitentabelle** sagt, welche wo liegt.
+```
+var tabelle = new Dictionary<int, int> { [0] = 7, [1] = 3 };   // Seite → Rahmen im RAM
+int virtuell = 5000;
+int seite = virtuell / 4096, rest = virtuell % 4096;
+Console.WriteLine(tabelle[seite] * 4096 + rest);
+```
+---
+Drei geniale Folgen: Programme können sich **nicht** in die Quere kommen. Der Speicher muss nicht am Stück sein. Und Seiten dürfen auf der **SSD** liegen, bis jemand sie braucht.
+Greifst du auf so eine zu, gibt es einen **Page Fault**: Das System lädt sie nach. Eine Adresse, die dir gar nicht gehört, ergibt eine **Access Violation**, und das Programm wird beendet.
+i Ein Hotel nummeriert die Zimmer für jeden Gast neu ab 1. Nur die Rezeption weiß, welche Tür das wirklich ist.
+x Denken, „Arbeitsspeicher fast voll“ sei schlimm. Freier RAM ist verschwendet. Schlimm ist erst ständiges Auslagern.
+k Virtuelle Adressen werden Seite für Seite übersetzt, jeder Prozess hat seine eigene Tabelle.
+```s
+int adresse = 9000;
+int seite = adresse / 4096, versatz = adresse % 4096;
+Console.WriteLine(seite + " " + versatz);      // 2 808
+```
+> Welche Seite und welcher Versatz (Seitengröße 100)?
+```
+int a = 734;
+Console.WriteLine(a / 100 + " " + a % 100);
+```
+! Geteilt ergibt die Seite, der Rest die Stelle darin.
+% Der RAM hat 3 Plätze. Wird eine Seite gebraucht, die nicht da ist, gibt es einen Page Fault, und die **am längsten nicht benutzte** fliegt raus. Zähl die Page Faults.
+```
+var ram = new List<int>();
+int fault = 0;
+foreach (int s in Console.ReadLine().Split(' ').Select(int.Parse))
+{
+    fault++;
+}
+Console.WriteLine(fault);
+```
+```
+var ram = new List<int>();
+int fault = 0;
+foreach (int s in Console.ReadLine().Split(' ').Select(int.Parse))
+{
+    if (!ram.Remove(s))
+    {
+        fault++;
+        if (ram.Count == 3) ram.RemoveAt(0);
+    }
+    ram.Add(s);
+}
+Console.WriteLine(fault);
+```
+< 1 2 3 1 4 1 2
+< 1 1 1 1
+< 1 2 3 4 1 2 3 4
+! Beim letzten Beispiel ist **jeder** Zugriff ein Fehler. Das heißt „Thrashing“, der PC lädt dann nur noch.
+## netztechnik | Netzwerktechnik: IP, Ports, Router | daten
+Jedes Gerät im Netz hat eine **IP-Adresse**, zum Beispiel `192.168.178.20`. Vier Zahlen von 0 bis 255, also 32 Bits. Der **Port** sagt, welches **Programm** gemeint ist: 443 für Webseiten (HTTPS), 25565 für Minecraft.
+Der Weg einer Nachricht geht durch **Schichten**, jede packt einen Umschlag drum herum:
+```text
+Anwendung   HTTP, dein Spiel      "GET /index.html"
+Transport   TCP / UDP             + Port
+Internet    IP                    + IP-Adresse
+Netzzugang  WLAN, Kabel           + MAC-Adresse
+```
+---
+**DNS** übersetzt Namen in IP-Adressen. Der **Router** zu Hause hat **eine** Adresse nach außen und verteilt nach innen (**NAT**). Darum kann dich niemand von außen einfach anfunken, und darum braucht ein eigener Server eine Portfreigabe.
+Ob zwei Geräte im selben Netz sind, sagt die **Netzmaske**. `/24` heißt: Die ersten 24 Bits müssen gleich sein.
+```
+int Ip(string s) => s.Split('.').Aggregate(0, (a, t) => a << 8 | int.Parse(t));
+int maske = -1 << (32 - 24);
+Console.WriteLine((Ip("192.168.178.20") & maske) == (Ip("192.168.178.99") & maske));
+Console.WriteLine((Ip("192.168.178.20") & maske) == (Ip("192.168.1.99") & maske));
+```
+i Ein Brief: Straße (IP), Name am Klingelschild (Port), Umschlag im Postsack im Lkw (Schichten).
+x `127.0.0.1` einem Freund schicken. Diese Adresse (**localhost**) heißt immer „ich selbst“.
+k IP findet das Gerät, Port das Programm, und jede Schicht packt einen Umschlag drum herum.
+```s
+var t = "192.168.178.20:25565".Split(':');
+string ip = t[0]; int port = int.Parse(t[1]);
+Console.WriteLine(ip + " Port " + port);
+```
+? Wofür ist DNS da?
++ Aus einem Namen wie example.com die IP-Adresse zu machen
+- Webseiten schneller zu machen
+- Passwörter zu speichern
+! Das Telefonbuch des Internets.
+% Prüf eine IP-Adresse von Hand: vier Teile, jeder 0–255, keine führende Null (`01` ist falsch). Gib `gültig` oder `ungültig` aus.
+```
+string s = Console.ReadLine();
+Console.WriteLine("gültig");
+```
+```
+string s = Console.ReadLine();
+var t = s.Split('.');
+bool ok = t.Length == 4 && t.All(x => int.TryParse(x, out int n) && n >= 0 && n <= 255 && n.ToString() == x);
+Console.WriteLine(ok ? "gültig" : "ungültig");
+```
+< 192.168.178.20
+< 256.1.1.1
+< 1.2.3
+< 10.01.1.1
+! `n.ToString() == x` fängt führende Nullen, Leerzeichen und `+5` auf einen Streich.
+% Spiel Router: Für jede Ziel-IP gewinnt die Regel mit dem **längsten passenden** Präfix. Keine passt: `Internet`.
+```
+var regeln = new (string netz, int bits, string wohin)[] { ("192.168.178.0", 24, "WLAN"), ("192.168.0.0", 16, "Kabel"), ("10.0.0.0", 8, "VPN") };
+string ziel = Console.ReadLine();
+int Ip(string s) => s.Split('.').Aggregate(0, (a, t) => a << 8 | int.Parse(t));
+```
+```
+var regeln = new (string netz, int bits, string wohin)[] { ("192.168.178.0", 24, "WLAN"), ("192.168.0.0", 16, "Kabel"), ("10.0.0.0", 8, "VPN") };
+string ziel = Console.ReadLine();
+int Ip(string s) => s.Split('.').Aggregate(0, (a, t) => a << 8 | int.Parse(t));
+var r = regeln.Where(x => ((Ip(x.netz) ^ Ip(ziel)) & (-1 << (32 - x.bits))) == 0).OrderByDescending(x => x.bits).FirstOrDefault();
+Console.WriteLine(r.wohin ?? "Internet");
+```
+< 192.168.178.5
+< 192.168.4.5
+< 10.9.9.9
+< 8.8.8.8
+! XOR zeigt unterschiedliche Bits, die Maske lässt nur die wichtigen durch. Kommt 0 heraus, passt es.
+## p-computer | Projekt: Ein Computer von Grund auf | denken
+**Dein Auftrag:** Verbinde Speicher, CPU und Übersetzer zu einem kleinen Computer. Programm und Daten liegen **im selben Speicher**, genau wie bei jedem echten Rechner (Von-Neumann-Architektur).
+Befehle sind Zahlen: `1 a` lade Speicher[a] in den Akku · `2 a` addiere Speicher[a] · `3 a` speichere Akku nach a · `4 a` springe nach a, wenn Akku > 0 · `5 0` gib Akku aus · `0 0` Halt.
+---
+Etappe 1: die CPU. Etappe 2: der **Assembler**, der aus Wörtern Zahlen macht.
+Technische Hürde: Jeder Befehl belegt **zwei** Speicherplätze.
+% **Etappe 1:** Führ das Programm aus dem Speicher aus.
+```
+int[] m = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+int pc = 0, akku = 0;
+```
+```
+int[] m = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+int pc = 0, akku = 0;
+while (m[pc] != 0)
+{
+    int befehl = m[pc], a = m[pc + 1];
+    pc += 2;
+    if (befehl == 1) akku = m[a];
+    if (befehl == 2) akku += m[a];
+    if (befehl == 3) m[a] = akku;
+    if (befehl == 4 && akku > 0) pc = a;
+    if (befehl == 5) Console.WriteLine(akku);
+}
+```
+< 1 8 2 9 5 0 0 0 40 2
+< 1 12 5 0 2 13 4 2 5 0 0 0 3 -1
+! Das zweite Programm zählt herunter. Es ist eine Schleife aus reinen Zahlen.
+% **Abschlussprüfung, Assembler:** Übersetze `lade x; plus y; zeig; halt; x: 40; y: 2` in Zahlen. `name: zahl` legt einen Speicherplatz an, Befehle ohne Ziel bekommen 0. Namen dürfen benutzt werden, **bevor** sie angelegt sind.
+```
+var teile = Console.ReadLine().Split(';').Select(t => t.Trim()).ToArray();
+var nr = new Dictionary<string, int> { ["halt"] = 0, ["lade"] = 1, ["plus"] = 2, ["speichere"] = 3, ["springe"] = 4, ["zeig"] = 5 };
+```
+```
+var teile = Console.ReadLine().Split(';').Select(t => t.Trim()).ToArray();
+var nr = new Dictionary<string, int> { ["halt"] = 0, ["lade"] = 1, ["plus"] = 2, ["speichere"] = 3, ["springe"] = 4, ["zeig"] = 5 };
+var ort = new Dictionary<string, int>();
+int platz = 0;
+foreach (string t in teile)
+{
+    if (t.Contains(':')) { ort[t.Split(':')[0]] = platz; if (t.Split(':')[1].Trim() != "") platz++; }
+    else platz += 2;
+}
+var aus = new List<int>();
+foreach (string t in teile)
+{
+    if (t.Contains(':')) { string w = t.Split(':')[1].Trim(); if (w != "") aus.Add(int.Parse(w)); continue; }
+    var b = t.Split(' ');
+    aus.Add(nr[b[0]]);
+    aus.Add(b.Length > 1 ? ort[b[1]] : 0);
+}
+Console.WriteLine(string.Join(" ", aus));
+```
+< lade x; plus y; zeig; halt; x: 40; y: 2
+< lade n; rund:; zeig; plus m; springe rund; zeig; halt; n: 3; m: -1
+! Zwei Durchgänge: erst alle Adressen sammeln, dann übersetzen. Genau so arbeiten Assembler seit den 1950ern.
