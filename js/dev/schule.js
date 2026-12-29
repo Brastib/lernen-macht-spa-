@@ -7,6 +7,7 @@ import { h, icon, sheet, toast, confirmSheet, plural } from '../ui.js';
 import { stopCsharp } from '../csharp.js';
 import * as S from './stand.js';
 import * as X from './fehler.js';
+import * as B from './buch.js';
 import { text, inline, beispiel, schritte, aufgabe, TITEL } from './aufgaben.js';
 
 let kurs = null, st = null, ctx = null;
@@ -18,6 +19,7 @@ async function laden() {
 }
 const sichern = () => db.putItems('meta', { id: 'devschule', stand: st, updated: Date.now() }).catch(() => toast('Konnte nicht gespeichert werden. Ist der Speicher voll?', 5000));
 const setze = (el, ...k) => el.replaceChildren(...k.filter(Boolean));   // null wäre sonst als Text zu sehen
+const vorschlag = () => S.vorschlag(st, kurs, heute(), B.dran(st, kurs, Date.now()));
 const lekName = (id) => S.alleLektionen(kurs).find((l) => l.id === id)?.t || id;
 
 // Kurzer Text für die Kachel in „Lernen“
@@ -49,16 +51,17 @@ function zeichne(view = document.getElementById('view')) {
 const ZIEL = {
   neu: (z) => ['branch', z.soll === 1 ? 'Einen neuen Schritt lernen' : `${z.soll} neue Schritte lernen`, st.plan.bis && z.ist < z.soll ? `bis „${st.plan.bis}“` : ''],
   wdh: (z) => ['redo', z.soll === 1 ? 'Einmal wiederholen' : `${z.soll}× wiederholen`, (() => { const d = S.faellige(st, heute()).length; return d ? `${plural(d, 'Thema ist', 'Themen sind')} dran` : 'gerade ist alles frisch'; })()],
+  buch: (z) => { const r = B.pauseRest(st, kurs, Date.now()); return ['book', z.soll === 1 ? 'Eine Buch-Aufgabe' : `${z.soll} Buch-Aufgaben`, r ? `Pause, noch ${r} Min.` : B.durch(st, kurs) ? 'Buch geschafft' : seitenText(B.abschnitt(st, kurs))]; },
   code: (z) => ['code', z.soll === 1 ? 'Eine Aufgabe in der Werkstatt' : `${z.soll} Aufgaben in der Werkstatt`, 'selbst programmieren, ohne Erklärung'],
   fokus: (z) => ['target', `„${lekName(z.id)}“ festigen`, 'da waren zuletzt die meisten Fehler'],
 };
 function wocheKarte() {
-  const v = S.vorschlag(st, kurs, heute()), fertig = S.erfuellt(st.plan) >= 1, rest = 7 - S.wochentag(heute());
+  const v = vorschlag(), fertig = S.erfuellt(st.plan) >= 1, rest = 7 - S.wochentag(heute());
   const was = { lektion: () => [v.l.t, 'Nächste Lektion', () => lektion(v.l)], test: () => [`Kapitel-Test: ${kurs.kapitel[v.kap].t}`, 'Zeig, was sitzt', () => kapTest(v.kap)],
-    wdh: () => ['Wiederholen', 'Gemischt aus allem, was dran ist', wiederholen], fokus: () => [`„${lekName(v.id)}“ festigen`, 'Kurz erklärt, dann üben', () => fokus(v.id)], code: () => ['Werkstatt', 'Selbst programmieren', werkstatt] }[v.art]();
+    wdh: () => ['Wiederholen', 'Gemischt aus allem, was dran ist', wiederholen], fokus: () => [`„${lekName(v.id)}“ festigen`, 'Kurz erklärt, dann üben', () => fokus(v.id)], code: () => ['Werkstatt', 'Selbst programmieren', werkstatt], buch: () => [seitenText(B.abschnitt(st, kurs)), 'Buch-Aufgabe', buchAufgabe] }[v.art]();
   const ziele = h('ul.dvziele', null, ...st.plan.ziele.map((z) => {
     const [ic, t, sub] = ZIEL[z.a](z), ok = z.ist >= z.soll;
-    const fn = { neu: () => { const x = S.naechstes(st, kurs); if (!x) return; x.art === 'test' ? kapTest(x.kap) : lektion(x.l); }, wdh: wiederholen, code: werkstatt, fokus: () => fokus(z.id) }[z.a];
+    const fn = { neu: () => { const x = S.naechstes(st, kurs); if (!x) return; x.art === 'test' ? kapTest(x.kap) : lektion(x.l); }, wdh: wiederholen, code: werkstatt, fokus: () => fokus(z.id), buch: () => { const r = B.pauseRest(st, kurs, Date.now()); r ? toast(`Buch-Aufgaben haben noch ${r} Min. Pause.`) : buchAufgabe(); } }[z.a];
     return h('li', null, h('button.dvzielz' + (ok ? '.ok' : ''), { on: { click: fn } }, h('span.dvzic', null, icon(ok ? 'check' : ic === 'branch' ? 'book' : ic)), h('span', null, h('b', { text: t }), sub && !ok ? h('small', { text: sub }) : null),
       h('span.dvpunkte', { 'aria-label': `${Math.min(z.ist, z.soll)} von ${z.soll}` }, ...Array.from({ length: Math.min(z.soll, 12) }, (_, i) => h('i' + (i < z.ist ? '.an' : ''))))));
   }));
@@ -76,17 +79,41 @@ function steine() {
 // ---------- Das Buch dazu ----------
 const buchOrt = (l) => (l?.b ? `Kapitel ${l.b[0]}${l.b[1] ? `, ab Seite ${l.b[1]}` : ''}` : '');
 const imBuch = (nr) => S.alleLektionen(kurs).filter((l) => l.b?.[0] === nr);
+const seitenText = (a) => (a ? `Kapitel ${a.kap}, Seite ${a.von} bis ${a.bis}` : 'Buch geschafft');
+let takt = 0;
 function buchKarte() {
-  const n = S.naechstes(st, kurs), l = n?.l;
-  return [h('button.dvbuch', { on: { click: buchSheet } }, icon('book'), h('span', null, h('b', { text: 'Dein Buch' }), h('small', { text: l?.b ? `Passt zu „${l.t}“: ${buchOrt(l)}` : 'Welches Kapitel passt wozu?' })), icon('right'))];
+  const a = B.abschnitt(st, kurs), rest = B.pauseRest(st, kurs, Date.now()), b = B.lesestand(st, kurs), n = S.naechstes(st, kurs)?.l;
+  const el = h('section.dvbuch', null, h('div.dvbkopf', null, icon('book'), h('div', null, h('h2', { text: 'Dein Buch' }), h('p', { text: !a ? 'Du hast es ganz gelesen. Stark!' : rest ? `Pause: noch ${rest} Min. keine Buch-Aufgaben` : `${seitenText(a)}, danach etwa ${B.fragenZahl(st, kurs)} Fragen` }), !rest && a && b.grund ? h('small', { text: b.grund }) : null)),
+    h('div.dvbleiste', null, a && !rest ? h('button.btn.primary', { on: { click: buchAufgabe } }, icon('book'), h('span', { text: 'Buch-Aufgabe starten' })) : null,
+      !a ? null : rest ? h('button.btn', { on: { click: async () => { B.pauseEnde(st, kurs); await sichern(); zeichne(); } } }, icon('play'), h('span', { text: 'Pause beenden' })) : pauseKnopf(() => zeichne()),
+      h('button.btn', { on: { click: buchSheet } }, icon('list'), h('span', { text: 'Kapitel' }))),
+    n?.b ? h('p.calm', { text: `Zur nächsten Lektion „${n.t}“ passt ${buchOrt(n)}.` }) : null);
+  // Minuten herunterzählen und nach der Pause von selbst wieder freigeben
+  clearInterval(takt); if (rest) takt = setInterval(() => { if (!el.isConnected) { clearInterval(takt); return; } if (!document.querySelector('.dvlauf, .dlgscrim')) zeichne(); }, 20000);
+  return [el];
+}
+const pauseKnopf = (danach) => h('button.btn', { on: { click: async () => { B.pausieren(st, kurs, Date.now()); await sichern(); toast(`${B.PAUSE_MIN} Minuten keine Buch-Aufgaben.`); danach(); } } }, icon('pause'), h('span', { text: `${B.PAUSE_MIN} Min. keine Buch-Aufgaben` }));
+// Lesen, dann Fragen. Wie viele Seiten und Fragen, hängt vom Fortschritt ab (buch.js).
+function buchAufgabe() {
+  const a = B.abschnitt(st, kurs); if (!a) { toast('Du hast das Buch schon ganz gelesen.'); return; }
+  const n = B.fragenZahl(st, kurs), t = B.themen(st, kurs, a), hier = S.waehle(st, kurs, t.hier, n), alt = hier.length < n ? S.waehle(st, kurs, t.frueher.slice(0, 6), Math.min(n - hier.length, 3)) : [];
+  runde({ titel: 'Buch-Aufgabe', teile: [{ lesen: a, fragen: hier.length + alt.length }, ...hier.map((q) => frageTeil(q, false, !st.lek[S.lekVon(q.id)])), ...alt.map((q) => frageTeil(q))], ende: ({ erg, quote }) => {
+    S.werten(st, erg, heute()); const grund = B.fertig(st, kurs, a, quote, hier.length + alt.length), w = S.zaehle(st, 'buch');
+    return { titel: quote >= 0.6 ? 'Gelesen und verstanden!' : 'Gelesen!', text: grund, woche: w };
+  } });
 }
 async function buchSheet() {
   const b = kurs.buch, nr = await sheet('Dein Buch', (body, close) => {
-    body.append(h('p.calm', { text: `${b.titel} (${b.autor}, ${b.auflage}). Tipp ein Kapitel an, das du gelesen hast, und übe es hier.` }), h('div.dvbliste', null, ...b.kap.map(([k, t, s], i) => {
-      const ls = imBuch(k), da = ls.filter((l) => st.lek[l.id]).length;
-      return h('button' + (ls.length && da === ls.length ? '.fertig' : ''), { disabled: !ls.length, on: { click: () => close(k) } }, h('i', { text: k }), h('span', null, h('b', { text: t }), h('small', { text: `Seite ${s} bis ${(b.kap[i + 1]?.[2] ?? b.ende + 1) - 1}` })), h('small', { text: ls.length ? `${da} von ${ls.length} gelernt` : 'nur im Buch' }));
+    const f = h('input.field', { type: 'number', inputMode: 'numeric', min: String(b.kap[0][2]), max: String(b.ende), value: String(Math.min(b.ende, B.lesestand(st, kurs).s)), 'aria-label': 'Nächste Seite' });
+    const setze2 = () => { if (B.setzeSeite(st, kurs, Number(f.value))) close('seite'); else toast(`Bitte eine Seite von ${b.kap[0][2]} bis ${b.ende}.`); };
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter') setze2(); });
+    body.append(h('p.calm', { text: `${b.titel} (${b.autor}, ${b.auflage})` }), h('div.dvseite', null, h('label', null, h('span', { text: 'Ich lese weiter ab Seite' }), f), h('button.btn', { on: { click: setze2 } }, h('span', { text: 'Übernehmen' }))),
+      h('p.calm', { text: 'Oder tipp ein Kapitel an, das du gelesen hast, und übe es.' }), h('div.dvbliste.dvkarte', null, ...b.kap.map(([k, t, s], i) => {
+      const ls = imBuch(k), da = ls.filter((l) => st.lek[l.id]).length, gelesen = B.lesestand(st, kurs).s > B.kapEnde(kurs, i);
+      return h('button' + (gelesen ? '.fertig' : ''), { disabled: !ls.length, on: { click: () => close(k) } }, h('i', null, gelesen ? icon('check') : String(k)), h('span', null, h('b', { text: gelesen ? `${k}. ${t}` : t }), h('small', { text: `Seite ${s} bis ${B.kapEnde(kurs, i)}` })), h('small', { text: ls.length ? `${da} von ${ls.length} gelernt` : 'nur im Buch' }));
     })));
   }, { wide: true });
+  if (nr === 'seite') { await sichern(); zeichne(); return; }
   if (nr) buchKapitel(nr);
 }
 async function buchKapitel(nr) {
@@ -95,7 +122,7 @@ async function buchKapitel(nr) {
     body.append(h('h4', { text: 'Dazu gibt es hier' }), h('div.dvbliste', null, ...ls.map((l) => h('button' + (st.lek[l.id] ? '.fertig' : ''), { disabled: !st.lek[l.id] && l.id !== offen, on: { click: () => close(l) } }, h('i', null, st.lek[l.id] ? icon('check') : '·'), h('span', null, h('b', { text: l.t }), h('small', { text: l.b[1] ? `im Buch ab Seite ${l.b[1]}` : 'im ganzen Kapitel' })), h('small', { text: st.lek[l.id] ? '' : l.id === offen ? 'jetzt dran' : `kommt in Kapitel ${l.kap + 1}` })))),
       h('div.dvwahl', null, h('button.btn.primary', { on: { click: () => close('quiz') } }, icon('target'), h('span', { text: 'Gelesen! Fragen dazu' }))));
   });
-  if (w === 'quiz') runde({ titel: `Buch-Kapitel ${nr}`, teile: S.waehle(st, kurs, ls.map((l) => l.id), 10).map((q) => frageTeil(q, false, true)), ende: ({ erg, quote }) => { S.werten(st, erg, heute()); return { titel: quote >= 0.8 ? 'Gut gelesen!' : 'Gelesen und geübt!', text: quote >= 0.8 ? '' : 'Die Lektionen dazu erklären es nochmal anders.' }; } });
+  if (w === 'quiz') runde({ titel: `Buch-Kapitel ${nr}`, teile: S.waehle(st, kurs, ls.map((l) => l.id), B.fragenZahl(st, kurs) + 2).map((q) => frageTeil(q, false, true)), ende: ({ erg, quote }) => { S.werten(st, erg, heute()); return { titel: quote >= 0.8 ? 'Gut gelesen!' : 'Gelesen und geübt!', text: quote >= 0.8 ? '' : 'Die Lektionen dazu erklären es nochmal anders.' }; } });
   else if (w) lektion(w);
 }
 // Der Weg sieht aus wie ein Git-Verlauf: jede Lektion ein Commit, jedes Kapitel endet mit einem Test
@@ -163,7 +190,7 @@ async function zielSheet() {
       h('div.dvwahl', null, h('button.btn.primary', { on: { click: () => close(z) } }, h('span', { text: 'Übernehmen' })), h('button.btn', { on: { click: () => close('buch') } }, h('span', { text: st.buch ? 'Buch ausblenden' : 'Ich habe das Buch' })), h('button.btn.danger', { on: { click: () => close('weg') } }, h('span', { text: 'Dev-Schule zurücksetzen' }))));
   });
   if (r === 'weg') { if (await confirmSheet('Alles zurücksetzen?', 'Dein ganzer Fortschritt in der Dev-Schule wird gelöscht. Das geht nicht rückgängig.', 'Zurücksetzen')) { st = S.neuerStand(); await sichern(); ctx.go({ view: 'dev' }); } return; }
-  if (r === 'buch') { st.buch = !st.buch; await sichern(); zeichne(); return; }
+  if (r === 'buch') { st.buch = !st.buch; S.wocheNeu(st, kurs, heute(), true); await sichern(); zeichne(); return; }
   if (r) { st.ziel = r; S.wocheNeu(st, kurs, heute(), true); await sichern(); zeichne(); }
 }
 
@@ -196,6 +223,11 @@ function runde({ titel, teile, test = false, ende }) {
     zeit(); stopCsharp(); geprueft = false; F = null; balken.style.width = Math.round((i / teile.length) * 100) + '%'; fuss.className = 'dvfuss';
     if (i >= teile.length) { fertig(); return; }
     const t = teile[i];
+    if (t.lesen) {
+      const a = t.lesen, l = kurs.buch.kap.find((k) => k[0] === a.kap);
+      body.replaceChildren(h('div.dvinnen.dvlesen', null, h('div.dvring', null, icon('book')), h('h2', { text: `Lies Seite ${a.von} bis ${a.bis}` }), h('p', { text: `Kapitel ${a.kap}: ${l[1]}` }), h('p.calm', { text: t.fragen ? `Danach ${t.fragen === 1 ? 'kommt eine Frage' : `kommen ${t.fragen} Fragen`}. Probier Code aus dem Buch gern gleich selbst aus.` : 'Dazu gibt es hier noch keine Fragen. Tipp nach dem Lesen einfach auf „Gelesen“.' })));
+      setze(fuss, haupt('Gelesen', weiter), pauseKnopf(() => { zu(); zeichne(); })); body.scrollTop = 0; return;
+    }
     if (t.karte) { body.replaceChildren(h('div.dvinnen', null, t.warum ? h('p.dvwarum', null, icon('target'), h('span', { text: t.warum })) : null, t.titel ? h('h2', { text: t.titel }) : null, karte(t.karte))); fuss.replaceChildren(haupt('Weiter', weiter)); body.scrollTop = 0; return; }
     const p = haupt(t.q.a === 'code' ? 'Testen' : 'Prüfen', pruefen); p.disabled = true;
     F = aufgabe(t.q, { hilfe: t.hilfe !== false, bereit: (b) => { p.disabled = !b; }, weiter: () => { if (!geprueft) pruefen(); } });
@@ -266,8 +298,8 @@ function runde({ titel, teile, test = false, ende }) {
     body.replaceChildren(h('div.dvinnen.dvende', null, h('div.dvring' + (e.schlecht ? '.schlecht' : ''), null, icon(e.schlecht ? 'redo' : 'check')), h('h2', { text: e.titel || 'Geschafft!' }), e.text ? h('p', { text: e.text }) : null,
       e.merk ? h('div.dvmerk', null, h('small', { text: 'Merk dir' }), h('p', null, ...inline(e.merk))) : null,
       richtig + falsch ? h('p.calm', { text: `${richtig} von ${richtig + falsch} beim ersten Versuch richtig` }) : null, h('div', null, ...hakt()), e.woche ? h('p.dvwok', null, icon('trophy'), h('span', { text: 'Damit ist dein Wochenziel geschafft!' })) : null, ...(e.mehr || [])));
-    const nx = S.vorschlag(st, kurs, tag);
-    fuss.className = 'dvfuss'; setze(fuss, haupt('Fertig', () => { zu(); zeichne(); scrollTo(0, 0); }), e.nochmal ? h('button.btn.quiet', { on: { click: () => { zu(); e.nochmal(); } } }, h('span', { text: e.nochmalText || 'Nochmal' })) : nx.art === 'lektion' ? h('button.btn.quiet', { on: { click: () => { zu(); lektion(nx.l); } } }, h('span', { text: 'Gleich weiter: ' + nx.l.t })) : null);
+    const nx = vorschlag();
+    fuss.className = 'dvfuss'; setze(fuss, haupt('Fertig', () => { zu(); zeichne(); scrollTo(0, 0); }), e.nochmal ? h('button.btn.quiet', { on: { click: () => { zu(); e.nochmal(); } } }, h('span', { text: e.nochmalText || 'Nochmal' })) : nx.art === 'lektion' ? h('button.btn.quiet', { on: { click: () => { zu(); lektion(nx.l); } } }, h('span', { text: 'Gleich weiter: ' + nx.l.t })) : nx.art === 'buch' ? h('button.btn.quiet', { on: { click: () => { zu(); buchAufgabe(); } } }, h('span', { text: `Als Nächstes im Buch: ${seitenText(B.abschnitt(st, kurs))}` })) : null, nx.art === 'buch' ? pauseKnopf(() => { zu(); zeichne(); }) : null);
   }
   function hakt() {
     const a = Object.entries(gesamt).filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).slice(0, 3); if (!a.length) return [];

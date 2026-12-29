@@ -1,7 +1,7 @@
 // Dev-Schule: Lernstand, Wiederholungs-Plan und Wochenziele. Reine Rechnung ohne Oberfläche (Test: tests/dev/test_stand.mjs).
 // Stand: { v, ziel: {tage, min}, lek: {id: Tag}, test: {kapitelNr: Tag}, k: {lektionsId: {s: Stufe 0–6, f: fällig am}},
 //          q: {frageId: [richtig, falsch, Tag, zuletzt richtig?]}, tage: {Tag: {r, f, min}}, plan: Wochenplan, wochen: [{id, erf}],
-//          w: {Schwäche: [Punkte, Tag]} (js/dev/fehler.js), buch: true, wenn man das Buch hat }
+//          w: {Schwäche: [Punkte, Tag]} (js/dev/fehler.js), buch: true, wenn man das Buch hat, b: Lesestand (js/dev/buch.js) }
 export const ABSTAND = [1, 2, 5, 12, 25, 50, 90];   // Tage bis zur nächsten Wiederholung je Stufe
 export const TEST_OK = 0.7, ABK_OK = 0.8;
 
@@ -12,7 +12,7 @@ export const plusTage = (tag, n) => tagVon(alsDatum(tag, n));
 export const wochentag = (tag) => (alsDatum(tag).getDay() + 6) % 7;   // 0 = Montag
 export const montag = (tag) => plusTage(tag, -wochentag(tag));
 
-export const neuerStand = () => ({ v: 1, ziel: null, lek: {}, test: {}, k: {}, q: {}, tage: {}, plan: null, wochen: [], w: {}, buch: false });
+export const neuerStand = () => ({ v: 1, ziel: null, lek: {}, test: {}, k: {}, q: {}, tage: {}, plan: null, wochen: [], w: {}, buch: false, b: null });
 
 // ---------- Weg ----------
 export const alleLektionen = (kurs) => kurs.kapitel.flatMap((k, n) => k.l.map((l) => ({ ...l, kap: n })));
@@ -75,7 +75,7 @@ export function waehle(st, kurs, ids, n, zufall = Math.random) {
 }
 
 // ---------- Wochenziele ----------
-const MIN = { neu: 9, wdh: 6, code: 9, fokus: 6 };   // geschätzte Minuten
+const MIN = { neu: 9, wdh: 6, code: 9, fokus: 6, buch: 7 };   // geschätzte Minuten
 export function quote7(st, tag) {
   let r = 0, f = 0;
   for (let i = 0; i < 7; i++) { const t = st.tage[plusTage(tag, -i)]; if (t) { r += t.r; f += t.f; } }
@@ -106,12 +106,14 @@ export function wochenplan(st, kurs, tag) {
   else if (budget >= 30 && tage > 1) wdh = 1;   // was am Anfang der Woche gelernt wird, kommt am Ende nochmal
   if (festigen && gelernt >= 2) wdh = Math.max(2, wdh);
   budget -= wdh * MIN.wdh;
+  const buch = st.buch && !(st.b && st.b.s > kurs.buch.ende) ? Math.min(4, Math.max(1, Math.round(tage * 0.7))) : 0; budget -= buch * MIN.buch;
   const sw = schwach(st), fokus = sw && budget >= 15 ? 1 : 0; budget -= fokus * MIN.fokus;
   const code = budget >= 25 && (gelernt >= 2 || tage > 1) ? (budget >= 90 ? 2 : 1) : 0; budget -= code * MIN.code;
   const neu = Math.min(offen, Math.max(1, Math.floor((budget * (festigen ? 0.6 : 1)) / MIN.neu)));
   const ziele = [];
   if (neu) ziele.push({ a: 'neu', soll: neu, ist: 0 });
   if (wdh) ziele.push({ a: 'wdh', soll: wdh, ist: 0 });
+  if (buch) ziele.push({ a: 'buch', soll: buch, ist: 0 });
   if (code) ziele.push({ a: 'code', soll: code, ist: 0 });
   if (fokus) ziele.push({ a: 'fokus', soll: 1, ist: 0, id: sw.id });
   if (!ziele.length) ziele.push({ a: 'wdh', soll: 1, ist: 0 });
@@ -148,9 +150,12 @@ export function serie(st) {   // geschaffte Wochen hintereinander
   return n;
 }
 // Was ist jetzt am sinnvollsten? Viel fällig: erst wiederholen. Sonst offene Ziele der Reihe nach, dann einfach weiter.
-export function vorschlag(st, kurs, tag) {
+// buch: Dürfen gerade Buch-Aufgaben kommen (nicht pausiert)? Sie wechseln sich mit den Lektionen ab.
+export function vorschlag(st, kurs, tag, buch = false) {
   const dran = faellige(st, tag), z = (a) => st.plan?.ziele.find((x) => x.a === a && x.ist < x.soll), n = naechstes(st, kurs);
   if (dran.length >= (z('wdh') ? 6 : 16) || (dran.length && (!n || (z('wdh') && !z('neu'))))) return { art: 'wdh' };
+  const zb = buch && z('buch'), zn = z('neu');
+  if (zb && (!zn || zb.ist / zb.soll < zn.ist / zn.soll)) return { art: 'buch' };
   if (n && z('neu')) return n;
   if (z('fokus')) return { art: 'fokus', id: z('fokus').id };
   if (z('code') && werkstatt(st, kurs).length) return { art: 'code' };
