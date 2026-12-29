@@ -1,0 +1,205 @@
+# Daten speichern | Dateien, JSON und Datenbanken
+## datei | Dateien lesen und schreiben
+Variablen sind nach dem Ende weg. Dateien bleiben.
+```
+File.WriteAllText("notiz.txt", "Hallo\nWelt");
+string alles = File.ReadAllText("notiz.txt");
+Console.WriteLine(alles.Length);
+foreach (string z in File.ReadAllLines("notiz.txt"))
+    Console.WriteLine("> " + z);
+File.AppendAllText("notiz.txt", "\nNeu");
+Console.WriteLine(File.ReadAllLines("notiz.txt").Length);
+```
+`WriteAllText` **ersetzt** die Datei, `AppendAllText` hängt an.
+---
+Pfade baust du mit `Path.Combine("spiel", "save.json")`. Das passt für Windows und Linux.
+Prüfe mit `File.Exists("x.txt")`, ob es die Datei gibt.
+In dieser App liegen die Dateien nur im Speicher und sind nach dem Neuladen weg. Am PC landen sie auf der Festplatte.
+i Eine Variable ist ein Gedanke, eine Datei ist aufgeschrieben. Nach dem Schlafen ist nur noch da, was auf dem Papier steht.
+x Beim Weiterschreiben `WriteAllText` nehmen. Der alte Inhalt ist dann weg.
+k WriteAllText ersetzt, AppendAllText hängt an, File.Exists prüft.
+> Was wird ausgegeben?
+```
+File.WriteAllText("a.txt", "1");
+File.WriteAllText("a.txt", "2");
+Console.WriteLine(File.ReadAllText("a.txt"));
+```
+! Der zweite Aufruf ersetzt alles.
+_ Häng etwas an.
+```
+File.WriteAllText("log.txt", "A");
+File.[[AppendAllText]]("log.txt", "B");
+Console.WriteLine(File.ReadAllText("log.txt"));
+```
+~ WriteAllText, AddText, ReadAllText
+! `Append` heißt anhängen.
+*r In welcher Zeile stürzt es ab?
+```
+string pfad = "gibtsnicht.txt";
+bool da = File.Exists(pfad);
+Console.WriteLine(da);
+string s = File.ReadAllText(pfad); //!
+```
+! Die Datei gibt es nicht: `FileNotFoundException`.
+? Warum `Path.Combine` statt `"ordner\\datei"`?
++ Windows und Linux trennen Ordner verschieden
+- Es ist kürzer
+- Es legt den Ordner an
+! Windows nimmt `\`, Linux, Mac und Handys nehmen `/`.
+## json | JSON: Objekte speichern
+**JSON** ist ein Textformat für Daten. Fast jede App und jede Webseite benutzt es. C# macht aus Objekten JSON und zurück:
+```
+using System.Text.Json;
+var s = new Spielstand("Mia", 7, ["Schwert", "Trank"]);
+string json = JsonSerializer.Serialize(s);
+Console.WriteLine(json);
+var zurueck = JsonSerializer.Deserialize<Spielstand>(json);
+Console.WriteLine(zurueck.Items[1]);
+record Spielstand(string Name, int Level, List<string> Items);
+```
+---
+So sieht JSON aus: `{ }` ist ein Objekt mit `"Name": Wert`, `[ ]` ist eine Liste. Namen stehen immer in **doppelten** Anführungszeichen.
+Es werden nur **öffentliche Eigenschaften** (`{ get; set; }`) gespeichert, keine normalen Felder. Das ist die häufigste Falle.
+Ein Spielstand ist also: Objekt → JSON → Datei. Laden geht rückwärts.
+i Ein Möbelstück flach verpacken: `Serialize` legt es zerlegt in den Karton, `Deserialize` baut es woanders wieder auf.
+x `public int Hp;` benutzen und sich wundern, dass im JSON nichts steht. Es braucht `{ get; set; }`.
+k Serialize macht Text, Deserialize<T> macht wieder ein Objekt.
+> Was wird ausgegeben?
+```
+using System.Text.Json;
+Console.WriteLine(JsonSerializer.Serialize(new { A = 1, B = "x" }));
+```
+! Zahlen stehen ohne, Texte mit Anführungszeichen.
+> Was wird ausgegeben?
+```
+using System.Text.Json;
+Console.WriteLine(JsonSerializer.Serialize(new T()));
+class T { public int Feld = 5; public int Eig { get; set; } = 6; }
+```
+! Das Feld fehlt, nur die Eigenschaft wird gespeichert.
+_ Was fehlt?
+```
+using System.Text.Json;
+var l = JsonSerializer.[[Deserialize]]<List<int>>("[1,2,3]");
+Console.WriteLine(l.Sum());
+```
+~ Serialize, Parse, Read
+! Aus Text wird wieder ein Objekt.
+? Welches JSON ist richtig?
++ `{"name": "Mia", "level": 3}`
+- `{name: "Mia", level: 3}`
+- `{"name" = "Mia"; "level" = 3}`
+! Namen in Anführungszeichen, Doppelpunkt, Komma.
+% Bau die Klasse `Item` mit `Name` und `Anzahl`, sodass das Programm läuft. Gib danach die **Gesamtzahl** aller Items aus.
+```
+using System.Text.Json;
+var l = JsonSerializer.Deserialize<List<Item>>(Console.ReadLine());
+
+```
+```
+using System.Text.Json;
+var l = JsonSerializer.Deserialize<List<Item>>(Console.ReadLine());
+Console.WriteLine(l.Sum(x => x.Anzahl));
+class Item { public string Name { get; set; } public int Anzahl { get; set; } }
+```
+< [{"Name":"Holz","Anzahl":5},{"Name":"Erz","Anzahl":2}]
+< []
+! class Item mit { get; set; } und dann l.Sum(x => x.Anzahl).
+## sql | Datenbanken und SQL
+Für viele Daten, die mehrere Leute gleichzeitig benutzen, nimmt man eine **Datenbank**. Sie besteht aus **Tabellen** mit Zeilen und Spalten. Gefragt wird mit **SQL**:
+`SELECT name, level FROM spieler` hole diese Spalten
+`WHERE level > 5` nur passende Zeilen
+`ORDER BY level DESC` sortiert, größte zuerst
+`INSERT INTO spieler (name) VALUES ('Mia')` · `UPDATE spieler SET level = 6 WHERE id = 1` · `DELETE FROM spieler WHERE id = 1`
+---
+Jede Zeile hat eine eindeutige Nummer: den **Primärschlüssel** (`id`). Eine andere Tabelle merkt sich diese Nummer (**Fremdschlüssel**). Mit `JOIN` bringst du beides zusammen.
+In C# benutzt man oft **Entity Framework**. Du schreibst LINQ, und daraus wird SQL:
+```
+var spieler = new[] { (Name: "Mia", Level: 7), (Name: "Tom", Level: 3) };
+// SELECT Name FROM spieler WHERE Level > 5
+foreach (var n in spieler.Where(s => s.Level > 5).Select(s => s.Name))
+    Console.WriteLine(n);
+```
+**Sicherheit**: Baue Eingaben **nie** direkt in den SQL-Text ein. Sonst kann jemand eigene Befehle einschmuggeln (**SQL-Injection**). Nimm Parameter: `WHERE name = @name`.
+i Eine Bibliothek mit Bibliothekar: Du durchsuchst nicht selbst alle Regale. Du sagst, was du willst, und er bringt genau das.
+x `DELETE FROM spieler` ohne `WHERE`. Dann ist **alles** weg.
+k SELECT was FROM wo WHERE welche. Eingaben immer als Parameter.
+? Was macht `SELECT name FROM spieler WHERE level > 5`?
++ Namen aller Spieler über Level 5
+- Löscht Spieler unter Level 5
+- Ändert das Level auf 5
+! `SELECT` liest nur.
+? Was passiert bei `UPDATE spieler SET gold = 0` ohne `WHERE`?
++ Alle Spieler haben 0 Gold
+- Nichts
+- Nur der erste Spieler
+! Ohne `WHERE` gilt es für jede Zeile.
+? Wie verhinderst du SQL-Injection?
++ Parameter wie `@name` benutzen
+- Den Text groß schreiben
+- Die Datenbank umbenennen
+! Die Eingabe bleibt dann Daten und wird nie zum Befehl.
+? Welches LINQ passt zu `ORDER BY level DESC`?
++ `OrderByDescending(s => s.Level)`
+- `Where(s => s.Level)`
+- `OrderBy(s => s.Name)`
+! DESC heißt descending, also absteigend.
+## web | Internet: HTTP und APIs
+Apps reden mit Servern über **HTTP**. Du schickst eine **Anfrage**, der Server schickt eine **Antwort** mit einer Nummer:
+`200` alles gut · `404` gibt es nicht · `401` nicht angemeldet · `500` Fehler beim Server
+Die Art der Anfrage: `GET` holen, `POST` neu anlegen, `PUT` ersetzen, `DELETE` löschen.
+---
+Eine **API** ist eine Sammlung solcher Adressen für Programme. Meistens kommt JSON zurück. In C# sieht das so aus:
+`using var http = new HttpClient();`
+`string json = await http.GetStringAsync("https://…");`
+Danach machst du mit `JsonSerializer` ein Objekt daraus.
+Zwei Regeln: Das Netz kann **immer** ausfallen, also fang Fehler ab. Und geheime **Schlüssel** gehören nie in den Code, den andere sehen, auch nicht auf GitHub.
+In dieser Umgebung geht kein Netz. Probier es am PC aus.
+i Ein Restaurant: Du bist der Gast (App), die Speisekarte ist die API, der Kellner HTTP. In die Küche (Server) kommst du selbst nie.
+x Den API-Schlüssel mit ins GitHub-Projekt laden. Bots finden solche Schlüssel oft in Minuten.
+k Anfrage hin, Antwort mit Nummer zurück, Inhalt meist JSON.
+? Was bedeutet 404?
++ Die Adresse gibt es dort nicht
+- Der Server ist kaputt
+- Alles hat geklappt
+! 4xx heißt meistens: Die Anfrage war falsch. 5xx: Der Server hat ein Problem.
+? Du willst ein neues Highscore eintragen. Welche Art?
++ `POST`
+- `GET`
+- `DELETE`
+! `GET` darf nichts verändern.
+? Warum steht vor `GetStringAsync` ein `await`?
++ Die Antwort dauert, und die App soll nicht einfrieren
+- Damit es verschlüsselt ist
+- Damit JSON herauskommt
+! Netz ist langsam, darum fast immer async.
+? Wo gehört ein geheimer API-Schlüssel hin?
++ Auf den Server oder in geschützte Einstellungen
+- In den Code auf GitHub
+- In einen Kommentar
+! Ist er einmal öffentlich, musst du ihn sofort sperren und einen neuen holen.
+## p-save | Projekt: Highscore-Liste
+% Lies Zeilen wie `Mia 120`, bis `ende` kommt. Speichere sie als JSON in `score.json`, lade sie wieder und gib die besten drei aus: `1. Mia 120`. Jeder Name zählt nur mit seinem besten Ergebnis.
+```
+using System.Text.Json;
+
+```
+```
+using System.Text.Json;
+var l = new List<Score>();
+for (string z; (z = Console.ReadLine()) != "ende";)
+{
+    var t = z.Split(' ');
+    l.Add(new Score(t[0], int.Parse(t[1])));
+}
+File.WriteAllText("score.json", JsonSerializer.Serialize(l));
+var neu = JsonSerializer.Deserialize<List<Score>>(File.ReadAllText("score.json"));
+int platz = 1;
+foreach (var s in neu.GroupBy(x => x.Name).Select(g => g.MaxBy(x => x.Punkte)).OrderByDescending(x => x.Punkte).Take(3))
+    Console.WriteLine($"{platz++}. {s.Name} {s.Punkte}");
+record Score(string Name, int Punkte);
+```
+< Mia 120 ; Tom 90 ; Mia 150 ; Kim 100 ; Ben 20 ; ende
+< Zoe 5 ; ende
+m Serialize | Speichere als JSON.
+! record Score(string Name, int Punkte). GroupBy Name, in jeder Gruppe MaxBy Punkte, dann sortieren und Take(3).

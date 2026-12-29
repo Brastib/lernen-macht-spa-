@@ -1,0 +1,391 @@
+# Algorithmen | Schnell suchen, sortieren und Wege finden
+## bigo | Wie schnell ist mein Code?
+Bei 10 Einträgen ist alles schnell. Spannend wird es bei einer Million. Die **O-Notation** sagt, wie die Arbeit **wächst**, wenn die Daten mehr werden:
+`O(1)` immer gleich viel, zum Beispiel `dict[key]`
+`O(log n)` jedes Mal halbieren: 1 Million braucht 20 Schritte
+`O(n)` einmal durch alles
+`O(n log n)` gutes Sortieren
+`O(n²)` jeder mit jedem: 1 Million wird zu 1 Billion
+---
+Zähl dafür die Schleifen:
+```
+int n = 5, schritte = 0;
+for (int i = 0; i < n; i++)
+    for (int j = 0; j < n; j++) schritte++;
+Console.WriteLine(schritte);
+```
+Zwei Schleifen **ineinander** sind `O(n²)`, zwei **nacheinander** bleiben `O(n)`.
+Nicht zu früh optimieren: Erst muss es richtig sein, dann **misst** du mit `Stopwatch`, dann verbesserst du die langsamste Stelle.
+i Ein Wort im Wörterbuch suchen: Jede Seite lesen ist O(n). In der Mitte aufschlagen und immer die richtige Hälfte nehmen ist O(log n).
+x Tagelang an einer Stelle feilen, die nur 1 % der Zeit braucht.
+k Zähl, wie die Arbeit wächst: verschachtelt mal, nacheinander plus.
+? Eine Schleife über alle Elemente ist …
++ O(n)
+- O(1)
+- O(n²)
+! Doppelt so viele Daten, doppelt so viel Arbeit.
+? Jeder Gegner wird mit jedem anderen verglichen. Wie wächst das?
++ O(n²)
+- O(n)
+- O(log n)
+! Zehnmal so viele Gegner sind hundertmal so viel Arbeit.
+? Womit prüfst du bei sehr vielen Einträgen am schnellsten, ob etwas da ist?
++ `HashSet.Contains`
+- `List.Contains`
+- Zwei Schleifen
+! Das HashSet ist O(1), die Liste schaut im schlimmsten Fall alles durch.
+> Was wird ausgegeben?
+```
+int n = 16, s = 0;
+while (n > 1) { n /= 2; s++; }
+Console.WriteLine(s);
+```
+! 16, 8, 4, 2, 1. Das Halbieren ist der Logarithmus: log₂(16) = 4.
+? Was machst du, bevor du Code schneller machst?
++ Messen, wo die Zeit wirklich hingeht
+- Alles in eine Methode schreiben
+- LINQ entfernen
+! Das Gefühl täuscht oft.
+## suche | Binäre Suche
+Ist eine Liste **sortiert**, musst du nicht alles anschauen. Schau in die **Mitte**. Zu groß? Dann ist die rechte Hälfte raus. Zu klein? Dann die linke.
+```
+int[] a = { 2, 5, 8, 12, 16, 23, 38 };
+int ziel = 23, l = 0, r = a.Length - 1;
+while (l <= r)
+{
+    int m = (l + r) / 2;
+    if (a[m] == ziel) { Console.WriteLine($"Platz {m}"); break; }
+    if (a[m] < ziel) l = m + 1;
+    else r = m - 1;
+}
+```
+Geh den Ablauf Schritt für Schritt durch und achte auf `l`, `m` und `r`.
+---
+Mit jedem Schritt fällt die **Hälfte** weg. Bei einer Million Einträgen brauchst du höchstens 20 Blicke.
+Fertig gibt es das als `Array.BinarySearch(a, ziel)`.
+i Zahlenraten von 1 bis 100: Du sagst natürlich 50 und nicht 1, 2, 3. Genau das ist binäre Suche.
+x Die Liste ist nicht sortiert. Dann wirfst du vielleicht genau die Hälfte weg, in der es steckt.
+k Sortiert? Dann Mitte anschauen und die falsche Hälfte wegwerfen.
+? Was ist die Voraussetzung?
++ Die Daten sind sortiert
+- Es sind weniger als 100
+- Es sind Zahlen
+! Auch sortierte Namen gehen.
+_ Das Ziel ist größer als die Mitte. Wo geht es weiter?
+```
+int l = 0, r = 10, m = 5;
+l = [[m + 1]];
+Console.WriteLine($"{l} {r}");
+```
+~ m - 1, m, r - 1
+! Alles bis m ist zu klein, m selbst auch.
+? Wie viele Schritte braucht man höchstens bei 1000 Einträgen?
++ 10
+- 500
+- 1000
+! 2¹⁰ = 1024.
+% Bau `int Suche(int[] a, int ziel)` als binäre Suche. Gib den Index zurück oder −1.
+```
+int[] a = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+Console.WriteLine(Suche(a, int.Parse(Console.ReadLine())));
+
+```
+```
+int[] a = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+Console.WriteLine(Suche(a, int.Parse(Console.ReadLine())));
+int Suche(int[] a, int ziel)
+{
+    int l = 0, r = a.Length - 1;
+    while (l <= r)
+    {
+        int m = (l + r) / 2;
+        if (a[m] == ziel) return m;
+        if (a[m] < ziel) l = m + 1; else r = m - 1;
+    }
+    return -1;
+}
+```
+< 1 3 5 7 9 11 ; 9
+< 1 3 5 7 9 11 ; 4
+< 5 ; 5
+< 2 4 ; 4
+! while (l <= r), Mitte ausrechnen, vergleichen, eine Grenze verschieben.
+## sortieren | Sortieren verstehen
+**Bubble Sort** ist der einfachste Weg: Vergleiche immer zwei Nachbarn und tausche, wenn sie falsch stehen. Nach einer Runde ist das Größte hinten.
+```
+int[] a = { 5, 2, 9, 1 };
+for (int runde = 0; runde < a.Length - 1; runde++)
+    for (int i = 0; i < a.Length - 1 - runde; i++)
+        if (a[i] > a[i + 1])
+            (a[i], a[i + 1]) = (a[i + 1], a[i]);
+Console.WriteLine(string.Join(" ", a));
+```
+---
+Das ist O(n²), also bei vielen Daten langsam. Im echten Leben nimmst du das eingebaute `Sort()`. Es ist O(n log n).
+Eigene Reihenfolge gibst du als Vergleich an:
+```
+var l = new List<string> { "Birne", "Ei", "Apfel" };
+l.Sort((x, y) => x.Length.CompareTo(y.Length));
+Console.WriteLine(l[0]);
+```
+`CompareTo` gibt eine negative Zahl (kleiner), 0 (gleich) oder eine positive (größer).
+i Luftblasen im Wasser: Die größten steigen am schnellsten nach oben. So wandert beim Bubble Sort die größte Zahl ans Ende.
+x Sortieren selbst schreiben, wenn `Sort()` da ist. Zum Lernen super, im Projekt unnötig.
+k Verstehen mit Bubble Sort, benutzen mit Sort oder OrderBy.
+? Was ist nach der **ersten** Runde Bubble Sort sicher?
++ Das Größte steht hinten
+- Alles ist sortiert
+- Das Kleinste steht vorne
+! Es wird durch das Tauschen bis ans Ende geschoben.
+_ Tausche zwei Werte.
+```
+int a = 1, b = 2;
+(a, b) = [[(b, a)]];
+Console.WriteLine($"{a}{b}");
+```
+~ (a, b), a, b = b
+! Mit dem Tupel brauchst du keine Hilfsvariable.
+> Was wird ausgegeben?
+```
+Console.WriteLine(3.CompareTo(8) < 0);
+```
+! 3 ist kleiner als 8, also kommt etwas Negatives heraus.
+? Welche Laufzeit hat das eingebaute `Sort()`?
++ O(n log n)
+- O(n²)
+- O(1)
+! Eine Million Einträge brauchen damit etwa 20 Millionen statt 1 Billion Schritte.
+% Schreib Bubble Sort selbst, ohne `Sort` und `OrderBy`. Gib danach auch aus, **wie oft getauscht** wurde.
+```
+int[] a = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+int tausch = 0;
+
+Console.WriteLine(string.Join(" ", a));
+Console.WriteLine(tausch);
+```
+```
+int[] a = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+int tausch = 0;
+for (int r = 0; r < a.Length; r++)
+    for (int i = 0; i < a.Length - 1; i++)
+        if (a[i] > a[i + 1]) { (a[i], a[i + 1]) = (a[i + 1], a[i]); tausch++; }
+Console.WriteLine(string.Join(" ", a));
+Console.WriteLine(tausch);
+```
+< 3 1 2
+< 1 2 3
+< 5 4 3 2 1
+m ^(?![\s\S]*(\.Sort|OrderBy)) | Ohne Sort und OrderBy.
+! Zwei Schleifen, Nachbarn vergleichen, tauschen und mitzählen.
+## stackqueue | Stack, Queue und HashSet
+Die richtige Kiste macht den Code einfach:
+`Stack<T>`: Was **zuletzt** hineinkam, kommt zuerst heraus. `Push`, `Pop`, `Peek`. Für „Rückgängig“.
+`Queue<T>`: Was **zuerst** kam, ist zuerst dran. `Enqueue`, `Dequeue`. Für Warteschlangen.
+`HashSet<T>`: Jedes Ding nur **einmal**, blitzschnell nachschauen. `Add`, `Contains`.
+```
+var s = new Stack<string>();
+s.Push("A"); s.Push("B");
+Console.WriteLine(s.Pop());       // B
+var q = new Queue<string>();
+q.Enqueue("A"); q.Enqueue("B");
+Console.WriteLine(q.Dequeue());   // A
+```
+---
+Typisch für HashSet: Doppelte finden. `Add` gibt `false` zurück, wenn es schon da war.
+```
+var gesehen = new HashSet<int>();
+foreach (int x in new[] { 3, 5, 3 })
+    if (!gesehen.Add(x)) Console.WriteLine($"{x} doppelt");
+```
+i Stack ist ein Tellerstapel: Du nimmst den obersten. Queue ist die Schlange an der Kasse. HashSet ist die Gästeliste: Jeder steht nur einmal drauf.
+x `Pop` oder `Dequeue` auf eine leere Kiste. Prüf vorher `Count > 0` oder nimm `TryPop`.
+k Stack: zuletzt rein, zuerst raus. Queue: zuerst rein, zuerst raus. HashSet: alles nur einmal.
+> Was wird ausgegeben?
+```
+var s = new Stack<int>();
+for (int i = 1; i <= 3; i++) s.Push(i);
+while (s.Count > 0) Console.Write(s.Pop());
+```
+! Ein Stack dreht die Reihenfolge um.
+> Was wird ausgegeben?
+```
+var h = new HashSet<string> { "a", "b", "a", "a" };
+Console.WriteLine(h.Count);
+```
+! Doppelte zählen nicht.
+? Was passt für „Rückgängig“ in einem Editor?
++ Stack
+- Queue
+- HashSet
+! Die letzte Änderung wird zuerst zurückgenommen.
+? Aufträge sollen in der Reihenfolge der Ankunft drankommen.
++ Queue
+- Stack
+- Dictionary
+! Wer zuerst kommt, ist zuerst dran.
+_ Schau nach, ohne herauszunehmen.
+```
+var s = new Stack<int>(new[] { 1, 2 });
+Console.WriteLine(s.[[Peek]]() + s.Count);
+```
+~ Pop, Push, Top
+! `Pop` würde es entfernen.
+% Prüfe Klammern: Lies einen Text aus `()[]{}`. Gib `ok` aus, wenn alles richtig verschachtelt ist, sonst `falsch`.
+```
+string s = Console.ReadLine();
+
+```
+```
+string s = Console.ReadLine();
+var st = new Stack<char>();
+bool ok = true;
+foreach (char c in s)
+{
+    if ("([{".Contains(c)) st.Push(c);
+    else
+    {
+        char auf = c == ')' ? '(' : c == ']' ? '[' : '{';
+        if (!st.TryPop(out char x) || x != auf) ok = false;
+    }
+}
+Console.WriteLine(ok && st.Count == 0 ? "ok" : "falsch");
+```
+< ([]{})
+< ([)]
+< ((
+< )
+! Öffnende auf den Stack. Bei einer schließenden muss die passende oben liegen. Am Ende muss er leer sein.
+## baum | Bäume
+Ein **Baum** besteht aus **Knoten**. Jeder Knoten kann Kinder haben: Ordner, Menüs, Skilltrees, die Szene in Unity.
+```
+var wurzel = new Knoten("Haus", [
+    new("Küche", [new("Herd", [])]),
+    new("Bad", [])]);
+Zeig(wurzel, 0);
+void Zeig(Knoten k, int tief)
+{
+    Console.WriteLine(new string('-', tief) + k.Name);
+    foreach (var kind in k.Kinder) Zeig(kind, tief + 1);
+}
+record Knoten(string Name, List<Knoten> Kinder);
+```
+Hier passt **Rekursion** perfekt: Jedes Kind ist selbst wieder ein Baum.
+---
+Ein **binärer Suchbaum** hat höchstens zwei Kinder: Links steht alles Kleinere, rechts alles Größere. Beim Suchen gehst du an jedem Knoten nach links oder rechts. Das ist wie die binäre Suche.
+`SortedDictionary` und `SortedSet` arbeiten innen mit so einem Baum.
+i Dein Stammbaum: Oben eine Person, darunter die Kinder, darunter deren Kinder. An jeder Stelle sieht es wieder gleich aus.
+x In der Rekursion die Kinder vergessen. Dann siehst du nur die Wurzel.
+k Ein Baum ist ein Knoten mit Kindern, die selbst wieder Bäume sind.
+> Was wird ausgegeben?
+```
+int Zaehle(B b) => b == null ? 0 : 1 + Zaehle(b.L) + Zaehle(b.R);
+var w = new B(new B(null, null), new B(null, new B(null, null)));
+Console.WriteLine(Zaehle(w));
+record B(B L, B R);
+```
+! Sich selbst zählen plus beide Seiten.
+? Wo steht die 7 im Suchbaum mit der Wurzel 10?
++ Links von der 10
+- Rechts von der 10
+- Über der 10
+! Kleiner geht nach links.
+? Welches Beispiel ist **kein** Baum?
++ Freundschaften in einem Netzwerk
+- Ordner auf der Festplatte
+- Ein Menü mit Untermenüs
+! Freundschaften können im Kreis gehen. Das ist ein **Graph**.
+_ Wann hört die Rekursion auf?
+```
+int Tiefe(B b) => b [[== null]] ? 0 : 1 + Math.Max(Tiefe(b.L), Tiefe(b.R));
+Console.WriteLine(Tiefe(new B(new B(null, null), null)));
+record B(B L, B R);
+```
+~ != null, == 0, > 0
+! Kein Knoten, keine Tiefe.
+## wege | Wege finden (BFS)
+Wie findet ein Gegner den **kürzesten Weg**? Mit der **Breitensuche** (BFS): Schau erst alle Felder in Abstand 1 an, dann 2, dann 3. Eine `Queue` hält die Reihenfolge.
+```
+string[] karte = { "S.#", "..#", "#.Z" };
+var weit = new Dictionary<(int y, int x), int> { [(0, 0)] = 0 };
+var q = new Queue<(int y, int x)>([(0, 0)]);
+while (q.Count > 0)
+{
+    var (y, x) = q.Dequeue();
+    if (karte[y][x] == 'Z') { Console.WriteLine($"{weit[(y, x)]} Schritte"); break; }
+    foreach (var (dy, dx) in new[] { (0, 1), (1, 0), (0, -1), (-1, 0) })
+    {
+        var n = (y: y + dy, x: x + dx);
+        if (n.y < 0 || n.x < 0 || n.y > 2 || n.x > 2) continue;
+        if (karte[n.y][n.x] == '#' || weit.ContainsKey(n)) continue;
+        weit[n] = weit[(y, x)] + 1;
+        q.Enqueue(n);
+    }
+}
+```
+---
+Drei Dinge brauchst du immer:
+**1.** eine Queue mit Feldern, die noch drankommen
+**2.** ein Merkzettel, wo du schon warst (sonst läufst du im Kreis)
+**3.** die vier Nachbarn und eine Prüfung auf Rand und Wand
+Kosten Felder verschieden viel (Sumpf, Straße), nimmt man **Dijkstra**. Kennt man die Richtung zum Ziel, ist **A\*** schneller. Beide bauen auf derselben Idee auf.
+i Ein Stein fällt ins Wasser: Der Ring breitet sich gleichmäßig aus. Der Moment, in dem er das Ziel berührt, ist der kürzeste Weg.
+x Felder erst beim **Herausnehmen** als besucht merken. Dann stehen sie mehrfach in der Schlange.
+k Queue, Merkzettel, Nachbarn: BFS findet den kürzesten Weg.
+? Warum eine Queue und kein Stack?
++ So kommen nahe Felder vor weiten dran
+- Der Stack ist langsamer
+- Es ist egal
+! Mit einem Stack wird es eine Tiefensuche. Die findet einen Weg, aber nicht unbedingt den kürzesten.
+? Was passiert ohne Merkzettel?
++ Die Suche läuft im Kreis und hört nie auf
+- Nichts
+- Sie findet das Ziel schneller
+! Jedes Feld würde seine Nachbarn immer wieder neu eintragen.
+? Straße kostet 1, Sumpf kostet 5. Was nimmst du?
++ Dijkstra oder A*
+- Normale BFS
+- Bubble Sort
+! BFS geht davon aus, dass jeder Schritt gleich viel kostet.
+= Der Kern der Breitensuche in der richtigen Reihenfolge.
+```
+var q = new Queue<int>();
+q.Enqueue(1);
+int feld = q.Dequeue();
+Console.WriteLine(feld);
+```
+! Queue anlegen, Start hinein, herausnehmen, anschauen.
+% Lies `n` und dann `n` Zeilen Karte (`S` Start, `Z` Ziel, `#` Wand, `.` frei). Gib die kürzeste Zahl an Schritten aus oder `kein Weg`.
+```
+int n = int.Parse(Console.ReadLine());
+var k = new string[n];
+for (int i = 0; i < n; i++) k[i] = Console.ReadLine();
+
+```
+```
+int n = int.Parse(Console.ReadLine());
+var k = new string[n];
+for (int i = 0; i < n; i++) k[i] = Console.ReadLine();
+var weit = new Dictionary<(int, int), int>();
+var q = new Queue<(int, int)>();
+for (int y = 0; y < n; y++)
+    for (int x = 0; x < k[y].Length; x++)
+        if (k[y][x] == 'S') { q.Enqueue((y, x)); weit[(y, x)] = 0; }
+while (q.Count > 0)
+{
+    var (y, x) = q.Dequeue();
+    if (k[y][x] == 'Z') { Console.WriteLine(weit[(y, x)]); return; }
+    foreach (var (dy, dx) in new[] { (0, 1), (1, 0), (0, -1), (-1, 0) })
+    {
+        int a = y + dy, b = x + dx;
+        if (a < 0 || b < 0 || a >= n || b >= k[a].Length) continue;
+        if (k[a][b] == '#' || weit.ContainsKey((a, b))) continue;
+        weit[(a, b)] = weit[(y, x)] + 1;
+        q.Enqueue((a, b));
+    }
+}
+Console.WriteLine("kein Weg");
+```
+< 3 ; S.# ; ..# ; #.Z
+< 1 ; S#Z
+< 3 ; S#. ; .#Z ; ...
+! Such zuerst das S. Dann die Schleife aus der Erklärung, nur mit n und der Zeilenlänge als Rand.

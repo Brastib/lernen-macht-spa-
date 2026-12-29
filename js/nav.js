@@ -22,7 +22,7 @@ export const homeTab = () => { const t = store.get('homeTab', 'heute'); return A
 export const setHomeTab = (k) => store.set('homeTab', k);
 export const areaName = (k = homeTab()) => AREAS.find((a) => a[0] === k)[1];
 // In welchen Bereich gehört eine Ansicht? (damit die Leiste auch auf Unterseiten stimmt)
-const VIEW_AREA = { subject: 'faecher', book: 'faecher', deck: 'faecher', sort: 'faecher', timetable: 'planer', exams: 'planer', plan: 'planer', talks: 'planer', talk: 'planer', grades: 'planer', gradesubj: 'planer', reminders: 'planer', messages: 'planer', kit: 'werkzeuge', code: 'werkzeuge', zentrale: 'spiele', settings: 'settings' };
+const VIEW_AREA = { dev: 'faecher', subject: 'faecher', book: 'faecher', deck: 'faecher', sort: 'faecher', timetable: 'planer', exams: 'planer', plan: 'planer', talks: 'planer', talk: 'planer', grades: 'planer', gradesubj: 'planer', reminders: 'planer', messages: 'planer', kit: 'werkzeuge', code: 'werkzeuge', zentrale: 'spiele', settings: 'settings' };
 export const viewArea = (view) => VIEW_AREA[view] || homeTab();
 
 let leiste = null;
@@ -73,6 +73,7 @@ export function features(a) {
     { id: 'autocorrect', area: 'Einstellungen', name: 'Autokorrektur', ic: 'check', kw: 'rechtschreibung korrektur ausschalten einschalten deutsch englisch duden', run: () => { try { localStorage.setItem('dictMode', '"set"'); } catch (e) { /* egal */ } a.go({ view: 'kit', tab: 'dict' }); } },
     { id: 'fehler', area: 'Lernen', name: 'Fehler aus Arbeiten', ic: 'pen', kw: 'fehlertraining klassenarbeit verbesserung fehler wiederholen ka berichtigung', run: () => import('./fehler.js').then((m) => m.openFehler()) },
     ...COURSES.map((c) => ({ id: 'course-' + c.id, area: 'Lernen', name: c.name, ic: c.ic, kw: c.kw + ' kurs', run: c.open })),
+    { id: 'dev', area: 'Lernen', name: 'Dev-Schule', ic: 'code', kw: 'programmieren lernen c# csharp entwickler developer unity coden kurs ausbildung duolingo', run: () => a.go({ view: 'dev' }) },
     { id: 'code', area: 'Werkzeuge', name: 'Programmieren', ic: 'code', kw: 'code python lua web c# csharp', run: () => a.go({ view: 'code' }) },
     { id: 'zentrale', area: 'Spiele', name: 'Spielezentrale online', ic: 'user', kw: 'online freunde lobby spielersuche rangliste scoreboard profil', run: () => a.go({ view: 'zentrale' }) },
     { id: 'games', area: 'Spiele', name: 'Alle Spiele', ic: 'game', kw: 'games alle spiele spielen pause turnier', run: () => a.tab('spiele') },

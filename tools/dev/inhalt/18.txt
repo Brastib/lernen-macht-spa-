@@ -1,0 +1,317 @@
+# Spiele programmieren | Die Logik hinter jedem Spiel
+## loop | Spielschleife und deltaTime
+Jedes Spiel ist eine Schleife: **Eingabe lesen, Welt berechnen, Bild zeichnen**, 60 Mal in der Sekunde oder öfter. In Unity heißt der mittlere Teil `Update()`.
+Bewegst du etwas um 5 **pro Bild**, läuft es auf einem schnellen PC schneller. Darum rechnest du mit der Zeit seit dem letzten Bild, **deltaTime** (`dt`):
+```
+double x = 0, tempo = 10;      // 10 Meter pro Sekunde
+double dt = 0.5;               // Sekunden seit dem letzten Bild
+for (int bild = 0; bild < 4; bild++)
+    x += tempo * dt;
+Console.WriteLine(x);          // 20 Meter nach 2 Sekunden
+```
+---
+**Tempo mal Zeit gleich Weg**. Mit 4 langen oder 200 kurzen Bildern kommt dasselbe heraus.
+Die **Physik** läuft in festen Schritten (`FixedUpdate`), damit sie immer gleich rechnet.
+Ein **Timer** zählt genauso herunter:
+```
+double warte = 1.0, dt = 0.4;
+int schuesse = 0;
+for (int i = 0; i < 6; i++)
+{
+    warte -= dt;
+    if (warte <= 0) { schuesse++; warte += 1.0; }
+}
+Console.WriteLine(schuesse);
+```
+i Ein Daumenkino: Viele Bilder hintereinander sehen aus wie Bewegung. deltaTime sagt dir, wie lange du für das letzte Blatt gebraucht hast.
+x `dt` vergessen. Auf deinem PC passt es, beim Freund mit 144 Hz rast alles.
+k Bewegung = Tempo × dt, dann ist sie überall gleich schnell.
+? Was ist deltaTime?
++ Die Zeit seit dem letzten Bild
+- Die Zeit seit dem Start
+- Die Bilder pro Sekunde
+! Bei 60 Bildern pro Sekunde sind es etwa 0,0167 Sekunden.
+> Was wird ausgegeben?
+```
+double x = 0;
+for (int i = 0; i < 10; i++) x += 5 * 0.5;
+Console.WriteLine(x);
+```
+! 10 Bilder zu je 0,5 s sind 5 Sekunden. Mal 5 Meter pro Sekunde.
+_ Mach die Bewegung unabhängig von den Bildern.
+```
+double x = 0, tempo = 8, dt = 0.25;
+x += tempo [[* dt|*dt]];
+Console.WriteLine(x);
+```
+~ + dt, / dt, - dt
+! Tempo mal Zeit.
+? In welcher Reihenfolge läuft ein Bild?
++ Eingabe, berechnen, zeichnen
+- Zeichnen, Eingabe, berechnen
+- Alles gleichzeitig
+! So zeigt das Bild immer den neuesten Stand.
+? Warum läuft Physik in festen Schritten?
++ Damit Sprünge und Stöße immer gleich ausgehen
+- Damit sie schöner aussieht
+- Weil Unity es nicht anders kann
+! Sehr lange Schritte lassen Kugeln sonst durch Wände fliegen.
+## vektor | Vektoren
+Ein **Vektor** ist ein Pfeil: so weit nach rechts, so weit nach oben. Er beschreibt eine Position, eine Richtung oder ein Tempo.
+```
+var spieler = new Vek(1, 1);
+var ziel = new Vek(4, 5);
+var weg = ziel - spieler;
+Console.WriteLine(weg);
+Console.WriteLine(weg.Laenge);
+record struct Vek(double X, double Y)
+{
+    public double Laenge => Math.Sqrt(X * X + Y * Y);
+    public static Vek operator -(Vek a, Vek b) => new(a.X - b.X, a.Y - b.Y);
+}
+```
+**Ziel minus Start** ist der Weg dorthin. Die Länge ist der Satz des Pythagoras.
+---
+Drückst du W und D zugleich, ist der Pfeil (1, 1) und **1,41** lang. Die Figur läuft schräg zu schnell. Lösung: **Normalisieren**, also auf Länge 1 bringen, indem du durch die Länge teilst.
+```
+double x = 3, y = 4;
+double l = Math.Sqrt(x * x + y * y);
+Console.WriteLine($"{x / l} {y / l}");
+```
+Danach mal Tempo mal `dt`, fertig ist die Bewegung zum Ziel.
+Das **Skalarprodukt** `a.X * b.X + a.Y * b.Y` sagt, ob zwei Richtungen zusammenpassen: positiv = gleiche Richtung, 0 = rechter Winkel, negativ = entgegengesetzt. Damit prüfst du, ob dich ein Gegner sieht.
+i Eine Wegbeschreibung: „3 nach rechts, 4 nach oben.“ Egal wo du startest, der Pfeil bleibt derselbe. Luftlinie sind das 5.
+x Start minus Ziel rechnen. Dann läuft der Gegner von dir **weg**.
+k Ziel − Start = Weg. Durch die Länge teilen = nur die Richtung.
+> Was wird ausgegeben?
+```
+double dx = 6, dy = 8;
+Console.WriteLine(Math.Sqrt(dx * dx + dy * dy));
+```
+! 36 + 64 = 100, die Wurzel ist 10.
+? Gegner bei (2, 0), Spieler bei (5, 0). Welche Richtung muss der Gegner gehen?
++ (3, 0)
+- (-3, 0)
+- (7, 0)
+! Ziel minus Start: 5 − 2.
+? Warum normalisiert man die Eingabe?
++ Damit schräg nicht schneller ist als geradeaus
+- Damit die Figur sich dreht
+- Damit weniger gerechnet wird
+! (1, 1) ist etwa 1,41 lang.
+? Das Skalarprodukt aus Blickrichtung und Richtung zum Spieler ist negativ. Was heißt das?
++ Der Spieler ist hinter dem Gegner
+- Der Spieler ist vor dem Gegner
+- Der Spieler ist besiegt
+! Negativ heißt entgegengesetzt.
+% Lies Position `x y`, Ziel `zx zy` und den Weg pro Schritt `s` ein (je eine Zeile). Geh einen Schritt Richtung Ziel, aber **nicht darüber hinaus**. Ausgabe mit zwei Nachkommastellen: `1,80 2,40`
+```
+double[] Lies() => Console.ReadLine().Split(' ').Select(double.Parse).ToArray();
+var p = Lies(); var z = Lies(); double s = Lies()[0];
+
+```
+```
+double[] Lies() => Console.ReadLine().Split(' ').Select(double.Parse).ToArray();
+var p = Lies(); var z = Lies(); double s = Lies()[0];
+double dx = z[0] - p[0], dy = z[1] - p[1];
+double l = Math.Sqrt(dx * dx + dy * dy);
+if (l <= s) Console.WriteLine($"{z[0]:F2} {z[1]:F2}");
+else Console.WriteLine($"{p[0] + dx / l * s:F2} {p[1] + dy / l * s:F2}");
+```
+< 0 0 ; 3 4 ; 3
+< 0 0 ; 3 4 ; 9
+< 1 1 ; 1 1 ; 2
+! Ist die Länge kleiner oder gleich s, bist du da. Das verhindert auch das Teilen durch 0.
+## kollision | Kollision
+**Zwei Kreise** berühren sich, wenn ihr Abstand kleiner ist als beide Radien zusammen.
+**Zwei Rechtecke** (AABB, ohne Drehung) überlappen, wenn sie sich in **x und y** überlappen:
+```
+bool Kreise(double x1, double y1, double r1, double x2, double y2, double r2)
+{
+    double dx = x2 - x1, dy = y2 - y1, r = r1 + r2;
+    return dx * dx + dy * dy < r * r;      // ohne Wurzel, schneller
+}
+bool Kisten(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) =>
+    ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+Console.WriteLine(Kreise(0, 0, 2, 3, 0, 2));
+Console.WriteLine(Kisten(0, 0, 2, 2, 5, 0, 2, 2));
+```
+---
+Bei **vielen** Objekten ist „jeder mit jedem“ zu langsam. Du teilst die Welt in ein Raster und prüfst nur Nachbarn.
+Sehr schnelle Kugeln springen über dünne Wände (**Tunneling**). Dagegen hilft ein **Raycast**: Ein Strahl von der alten zur neuen Position schaut, was dazwischen liegt.
+In Unity übernehmen `Collider` und `Rigidbody` das meiste. Verstehen musst du es trotzdem, wenn etwas durch den Boden fällt.
+i Zwei Menschen mit ausgestreckten Armen: Sie berühren sich, sobald der Abstand kleiner ist als beide Armlängen zusammen.
+x Bei Rechtecken nur x prüfen. Dann stößt du mit Dingen zusammen, die weit über dir sind.
+k Kreise: Abstand < r1 + r2. Kisten: Überlappung in x und y.
+> Was wird ausgegeben?
+```
+double dx = 5, r = 2 + 2;
+Console.WriteLine(dx * dx < r * r);
+```
+! 25 ist nicht kleiner als 16, sie berühren sich nicht.
+? Warum vergleicht man Abstand² mit Radius²?
++ Man spart die langsame Wurzel
+- Es ist genauer
+- Negative Zahlen gehen sonst nicht
+! Das Ergebnis ist dasselbe, denn beide Seiten sind positiv.
+? Eine Kugel fliegt durch eine dünne Wand. Was hilft?
++ Raycast von der alten zur neuen Position
+- Die Kugel größer malen
+- Mehr Leben
+! Zwischen zwei Bildern ist sie über die Wand gesprungen.
+_ Beide Achsen müssen überlappen.
+```
+bool x = true, y = false;
+Console.WriteLine(x [[&&]] y);
+```
+~ ||, ==, +
+! Nur wenn beides stimmt, gibt es einen Treffer.
+## zustand | Zustandsautomat für Gegner
+Ein Wächter patrouilliert, verfolgt, greift an. Mit fünf `bool`-Variablen wird das Chaos („verfolgt **und** schläft“?). Besser: Er ist immer in **genau einem Zustand**, und du legst fest, wann er wechselt.
+```
+var z = Zustand.Patrouille;
+foreach (double abstand in new[] { 20.0, 8, 1.5, 6, 30 })
+{
+    z = z switch
+    {
+        Zustand.Patrouille when abstand < 10 => Zustand.Verfolgt,
+        Zustand.Verfolgt when abstand < 2 => Zustand.Angriff,
+        Zustand.Verfolgt when abstand > 15 => Zustand.Patrouille,
+        Zustand.Angriff when abstand >= 2 => Zustand.Verfolgt,
+        _ => z
+    };
+    Console.WriteLine($"{abstand}: {z}");
+}
+enum Zustand { Patrouille, Verfolgt, Angriff }
+```
+---
+Achte auf die Grenzen: Er **bemerkt** dich unter 10, gibt aber erst über 15 **auf**. Ohne diesen Unterschied zappelt er bei genau 10 hin und her. Das heißt **Hysterese**.
+Dasselbe Muster steckt in Animationen (Unity Animator), Menüs und Türen.
+Für schlaue Gegner gibt es später **Behaviour Trees**.
+i Eine Ampel: Sie ist rot, gelb oder grün, nie zwei zugleich. Und es ist festgelegt, was auf was folgt.
+x Viele `bool` wie `istLaufend`, `istSpringend`, `istTot`. Irgendwann sind zwei wahr, die nicht zusammenpassen.
+k Immer genau ein Zustand, und klare Regeln für den Wechsel.
+? Was ist der Vorteil gegenüber vielen `bool`?
++ Unmögliche Mischungen kann es nicht geben
+- Es braucht weniger Dateien
+- Er läuft schneller
+! Es gibt immer genau einen Zustand.
+> Was wird ausgegeben?
+```
+var t = Tuer.Zu;
+for (int i = 0; i < 3; i++) t = t == Tuer.Zu ? Tuer.Auf : Tuer.Zu;
+Console.WriteLine(t);
+enum Tuer { Zu, Auf }
+```
+! Auf, Zu, Auf.
+? Wozu die verschiedenen Grenzen 10 und 15?
++ Damit er an der Grenze nicht dauernd hin und her wechselt
+- Damit er schneller läuft
+- Das ist ein Fehler
+! Genau so arbeitet auch ein Heizungsthermostat.
+% Ampel: `rot → rotgelb → grün → gelb → rot`. Lies den Start und die Zahl der Schritte ein und gib den Zustand am Ende aus.
+```
+string a = Console.ReadLine();
+int n = int.Parse(Console.ReadLine());
+
+```
+```
+string a = Console.ReadLine();
+int n = int.Parse(Console.ReadLine());
+for (int i = 0; i < n; i++)
+    a = a switch { "rot" => "rotgelb", "rotgelb" => "grün", "grün" => "gelb", _ => "rot" };
+Console.WriteLine(a);
+```
+< rot ; 1
+< rot ; 4
+< gelb ; 3
+! In einer Schleife: a = a switch { "rot" => "rotgelb", … };
+## unity | Dein Wissen in Unity
+In Unity schreibst du Klassen, die von `MonoBehaviour` erben. Unity ruft bestimmte Methoden von selbst auf:
+`Awake` / `Start` einmal am Anfang
+`Update` jedes Bild (Eingaben, Bewegung)
+`FixedUpdate` in festen Schritten (Physik)
+`OnCollisionEnter` bei einem Zusammenstoß
+---
+Ein Bewegungs-Skript sieht so aus. Du kennst jetzt jedes Wort darin:
+`public class Spieler : MonoBehaviour`
+`{`
+`    [SerializeField] float tempo = 5f;`
+`    void Update()`
+`    {`
+`        float x = Input.GetAxis("Horizontal");`
+`        transform.position += new Vector3(x, 0, 0) * tempo * Time.deltaTime;`
+`    }`
+`}`
+`[SerializeField]` zeigt das Feld im Inspector, obwohl es `private` ist. Der Schutz bleibt also erhalten.
+`GetComponent<Rigidbody>()` holt ein Bauteil. Das kostet Zeit: einmal in `Awake` holen und merken, nicht in jedem `Update`.
+Ein **Prefab** ist die Vorlage, `Instantiate` baut daraus ein Objekt. Wie Klasse und `new`.
+i Unity ist die Bühne mit Licht und Technik. Dein Skript ist die Regieanweisung für einen einzelnen Schauspieler.
+x `GameObject.Find` oder `GetComponent` in jedem `Update` aufrufen. Das ist der häufigste Grund für Ruckeln bei Anfängern.
+k Start einmal, Update jedes Bild, FixedUpdate für Physik, Komponenten merken.
+? Wo gehört eine Kraft auf ein Rigidbody hin?
++ `FixedUpdate`
+- `Awake`
+- `OnDestroy`
+! Physik läuft in festen Schritten.
+? Was macht `[SerializeField] private int hp;`?
++ Im Inspector einstellbar, aber für andere Klassen gesperrt
+- Speichert auf die Festplatte
+- Macht hp konstant
+! So bleibt die Kapselung erhalten.
+? `GetComponent` in jedem `Update`: Was ist besser?
++ Einmal in `Awake` holen und in einem Feld merken
+- Zweimal aufrufen
+- Es in `OnGUI` schieben
+! Suchen kostet, Merken nicht.
+? Prefab und `Instantiate` sind wie …
++ Klasse und `new`
+- Liste und `Add`
+- `if` und `else`
+! Vorlage und fertiges Objekt.
+? Warum `* Time.deltaTime` in `Update`?
++ Damit das Tempo nicht von den Bildern pro Sekunde abhängt
+- Damit es genauer wird
+- Weil Vector3 es verlangt
+! Das kennst du aus der Spielschleife.
+## p-snake | Projekt: Snake im Kopf
+% Bau die Logik von **Snake**. Das Feld ist `b` × `h`. Die Schlange startet auf (0,0), Länge 1, Richtung rechts. Lies `b h`, dann das Futter `fx fy`, dann die Züge als Text aus `R L O U` (O = oben, y kleiner). Vor jedem Schritt gilt die neue Richtung. Futter fressen: Schlange wächst um 1, das Futter ist dann weg. Wand oder eigener Körper: `Tot nach X Zügen, Länge Y` (der tödliche Zug zählt mit). Sonst am Ende: `Lebt, Länge Y`.
+```
+var g = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+var f = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+string zuege = Console.ReadLine();
+var schlange = new LinkedList<(int x, int y)>();
+schlange.AddFirst((0, 0));
+
+```
+```
+var g = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+var f = Console.ReadLine().Split(' ').Select(int.Parse).ToArray();
+string zuege = Console.ReadLine();
+var schlange = new LinkedList<(int x, int y)>();
+schlange.AddFirst((0, 0));
+var futter = (x: f[0], y: f[1]);
+int n = 0;
+foreach (char c in zuege)
+{
+    n++;
+    var (dx, dy) = c switch { 'R' => (1, 0), 'L' => (-1, 0), 'O' => (0, -1), _ => (0, 1) };
+    var k = schlange.First.Value;
+    var neu = (x: k.x + dx, y: k.y + dy);
+    bool frisst = neu == futter;
+    if (frisst) futter = (-1, -1);
+    else schlange.RemoveLast();
+    if (neu.x < 0 || neu.y < 0 || neu.x >= g[0] || neu.y >= g[1] || schlange.Contains(neu))
+    {
+        Console.WriteLine($"Tot nach {n} Zügen, Länge {schlange.Count + (frisst ? 0 : 1)}");
+        return;
+    }
+    schlange.AddFirst(neu);
+}
+Console.WriteLine($"Lebt, Länge {schlange.Count}");
+```
+< 5 5 ; 2 0 ; RRU
+< 3 3 ; 9 9 ; RRR
+< 5 5 ; 1 0 ; RRL
+< 4 4 ; 0 1 ; UURO
+! Neuer Kopf = alter Kopf + Richtung. Frisst sie nicht, fällt das letzte Stück weg. Dann erst auf Wand und Körper prüfen.

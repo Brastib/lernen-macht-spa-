@@ -1,0 +1,350 @@
+# Modernes C# | Lambdas, Ereignisse und LINQ
+## lambda | Methoden als Werte
+Eine Methode kann in einer **Variable** liegen. Dann kannst du sie weitergeben wie eine Zahl. Der Typ dafür:
+`Func<int, int>` nimmt einen `int`, gibt einen `int` zurück (der **letzte** Typ ist das Ergebnis)
+`Action<string>` nimmt einen Text, gibt **nichts** zurück
+```
+Func<int, int> doppelt = x => x * 2;
+Action<string> sag = t => Console.WriteLine(t + "!");
+Console.WriteLine(doppelt(21));
+sag("Los");
+```
+`x => x * 2` ist ein **Lambda**: eine Methode ohne Namen. Links vom Pfeil steht, was hineinkommt, rechts, was herauskommt.
+---
+Damit kannst du **Verhalten** hineingeben:
+```
+int Rechne(int a, int b, Func<int, int, int> wie) => wie(a, b);
+Console.WriteLine(Rechne(3, 4, (x, y) => x + y));
+Console.WriteLine(Rechne(3, 4, (x, y) => x * y));
+```
+Ein Lambda darf auch Variablen von **außen** benutzen. Es merkt sich die Variable selbst, nicht ihren alten Wert:
+```
+int bonus = 1;
+Func<int, int> mit = x => x + bonus;
+bonus = 100;
+Console.WriteLine(mit(5));   // 105
+```
+i Du gibst jemandem nicht den fertigen Kuchen, sondern das **Rezept**. Er backt ihn, wann und womit er will.
+x `doppelt` und `doppelt(3)` verwechseln. Ohne Klammern ist es das Rezept, mit Klammern wird gebacken.
+k rein => raus. Func gibt etwas zurück, Action nicht.
+> Was wird ausgegeben?
+```
+Func<int, bool> gross = n => n > 10;
+Console.WriteLine(gross(7));
+```
+! Das Lambda gibt wahr oder falsch zurück.
+_ Was fehlt?
+```
+Func<int, int> plus1 = x [[=>]] x + 1;
+Console.WriteLine(plus1(9));
+```
+~ =, ->, ==
+! Der Pfeil trennt hinein und heraus.
+? Was ist `Func<string, int>`?
++ Nimmt Text, gibt eine Zahl zurück
+- Nimmt eine Zahl, gibt Text zurück
+- Nimmt Text und Zahl
+! Der letzte Typ ist immer das Ergebnis.
+> Was wird ausgegeben?
+```
+int n = 0;
+Action klick = () => n++;
+klick(); klick(); klick();
+Console.WriteLine(n);
+```
+! Das Lambda ändert die Variable von außen.
+% Bau `Wiederhole(int n, Action<int> was)`: Ruf `was` für 1 bis n auf.
+```
+int n = int.Parse(Console.ReadLine());
+Wiederhole(n, i => Console.Write(i * i + " "));
+
+```
+```
+int n = int.Parse(Console.ReadLine());
+Wiederhole(n, i => Console.Write(i * i + " "));
+void Wiederhole(int n, Action<int> was) { for (int i = 1; i <= n; i++) was(i); }
+```
+< 3
+< 6
+! In der Schleife einfach was(i); aufrufen.
+## events | Ereignisse
+Stirbt ein Gegner, sollen Punkte, Sound und Quest reagieren. Müsste der Gegner die alle kennen, wäre alles verknotet. Mit einem `event` ruft er nur: „Ich bin besiegt!“ Wer will, **hört zu**.
+```
+var g = new Gegner();
+int punkte = 0;
+g.Besiegt += () => punkte += 10;
+g.Besiegt += () => Console.WriteLine("Sound!");
+g.Treffer();
+Console.WriteLine(punkte);
+
+class Gegner
+{
+    public event Action Besiegt;
+    public void Treffer() => Besiegt?.Invoke();
+}
+```
+---
+`+=` meldet an, `-=` meldet ab. `?.Invoke()` ruft alle Zuhörer auf und tut nichts, wenn keiner da ist.
+Infos gibst du mit `Action<T>` mit: `event Action<int> HpGeaendert;`
+i Ein Kanal mit Glocke: Wer ihn abonniert, bekommt eine Nachricht. Der Kanal muss die Zuschauer nicht persönlich kennen.
+x Das Abmelden vergessen. Der Kanal hält den Zuhörer dann fest, und er reagiert weiter, obwohl er längst weg sein sollte.
+k += hört zu, -= hört auf, ?.Invoke() ruft alle.
+> Was wird ausgegeben?
+```
+var k = new Knopf();
+k.Klick += () => Console.Write("A");
+k.Klick += () => Console.Write("B");
+k.Druecken();
+class Knopf { public event Action Klick; public void Druecken() => Klick?.Invoke(); }
+```
+! Alle Zuhörer laufen, in der Reihenfolge der Anmeldung.
+_ Melde dich an.
+```
+var u = new Uhr();
+u.Tick [[+=]] t => Console.WriteLine("Tick " + t);
+u.Los();
+class Uhr { public event Action<int> Tick; public void Los() => Tick?.Invoke(1); }
+```
+~ =, ++, =>
+! Mit `=` würdest du alle anderen hinauswerfen. Bei einem `event` ist das von außen darum verboten.
+? Warum `?.Invoke()`?
++ Weil vielleicht niemand zuhört, dann ist es null
+- Weil es schneller ist
+- Weil Events immer null sind
+! Ohne Zuhörer käme sonst eine NullReferenceException.
+? Was ist der Vorteil von Ereignissen?
++ Der Gegner muss Sound und Punkte nicht kennen
+- Der Code läuft gleichzeitig
+- Man braucht keine Klassen
+! Man nennt das lose Kopplung. Teile lassen sich einzeln tauschen.
+## linq1 | LINQ: filtern und umwandeln
+Statt Schleifen zu schreiben, sagst du mit **LINQ**, **was** du willst:
+`Where` behält nur, was passt · `Select` macht aus jedem etwas anderes
+```
+int[] a = { 5, 12, 8, 20 };
+var gross = a.Where(x => x > 7);
+Console.WriteLine(string.Join(" ", gross));       // 12 8 20
+var doppelt = a.Select(x => x * 2);
+Console.WriteLine(string.Join(" ", doppelt));     // 10 24 16 40
+```
+---
+Du kannst Schritte **aneinanderhängen**. Lies es wie ein Fließband:
+```
+string[] w = { "Apfel", "Ei", "Banane", "Tee" };
+var r = w.Where(x => x.Length > 2)
+         .Select(x => x.ToUpper())
+         .ToList();
+Console.WriteLine(string.Join(",", r));
+```
+Wichtig: LINQ rechnet erst, wenn du das Ergebnis **brauchst**. `ToList()` oder `ToArray()` macht sofort eine fertige Liste daraus.
+i Ein Fließband in der Fabrik: An einer Station fliegen die schlechten Äpfel heraus (`Where`), an der nächsten wird aus jedem Apfel Saft (`Select`).
+x `Where` und `Select` verwechseln. `Where` braucht wahr oder falsch, `Select` den neuen Wert.
+k Where filtert, Select wandelt um, ToList macht fertig.
+> Was wird ausgegeben?
+```
+int[] a = { 1, 2, 3, 4 };
+Console.WriteLine(string.Join("", a.Where(x => x % 2 == 0)));
+```
+! Nur gerade Zahlen bleiben.
+> Was wird ausgegeben?
+```
+string[] n = { "Mia", "Tom" };
+Console.WriteLine(string.Join("-", n.Select(x => x[0])));
+```
+! Aus jedem Namen wird der erste Buchstabe.
+_ Was fehlt?
+```
+int[] a = { 1, 2, 3 };
+var q = a.[[Select]](x => x * x);
+Console.WriteLine(string.Join(" ", q));
+```
+~ Where, Count, Sort
+! Jedes Element wird umgewandelt.
+> Was wird ausgegeben?
+```
+var l = new List<int> { 1, 2 };
+var q = l.Where(x => x > 0);
+l.Add(3);
+Console.WriteLine(q.Count());
+```
+! Gerechnet wird erst bei `Count()`. Da ist die 3 schon drin. Mit `ToList()` direkt am Anfang wären es 2.
+% Lies Zahlen in einer Zeile ein. Gib die **Quadrate** aller Zahlen über 3 aus, getrennt mit Leerzeichen.
+```
+var a = Console.ReadLine().Split(' ').Select(int.Parse);
+
+```
+```
+var a = Console.ReadLine().Split(' ').Select(int.Parse);
+Console.WriteLine(string.Join(" ", a.Where(x => x > 3).Select(x => x * x)));
+```
+< 1 4 2 5
+< 10 3
+m Where | Filtere mit Where.
+! a.Where(…).Select(…), dann string.Join.
+## linq2 | LINQ: sortieren, zählen, gruppieren
+Fertige Antworten in einem Wort:
+`Count(…)` wie viele · `Sum(…)` · `Average(…)` · `Max(…)` · `MaxBy(…)` das Element mit dem größten Wert
+`Any(…)` gibt es eins? · `All(…)` gilt es für alle?
+`First(…)` das erste, sonst Absturz · `FirstOrDefault(…)` sonst null oder 0
+```
+int[] a = { 4, 8, 15 };
+Console.WriteLine(a.Sum());
+Console.WriteLine(a.Any(x => x > 10));
+Console.WriteLine(a.Count(x => x < 10));
+```
+---
+Sortieren und gruppieren:
+```
+var l = new List<Held> { new("Mia", 5), new("Tom", 9), new("Kim", 5) };
+foreach (var h in l.OrderByDescending(x => x.Level).ThenBy(x => x.Name))
+    Console.WriteLine($"{h.Name} {h.Level}");
+foreach (var g in l.GroupBy(x => x.Level))
+    Console.WriteLine($"Level {g.Key}: {g.Count()}");
+record Held(string Name, int Level);
+```
+`Take(3)` nimmt die ersten drei, `Skip(3)` überspringt sie, `Distinct()` wirft doppelte heraus.
+i Eine Sekretärin, der du sagst: „Gib mir die drei besten, nach Punkten sortiert.“ Du sagst **was**, sie weiß **wie**.
+x `First` nehmen, wenn vielleicht nichts passt. Dann stürzt es ab. Nimm `FirstOrDefault` und prüf das Ergebnis.
+k Sortieren mit OrderBy, bündeln mit GroupBy, fragen mit Any und All.
+> Was wird ausgegeben?
+```
+int[] a = { 3, 1, 2 };
+Console.WriteLine(string.Join("", a.OrderByDescending(x => x).Take(2)));
+```
+! Absteigend 3, 2, 1, davon die ersten zwei.
+> Was wird ausgegeben?
+```
+string[] w = { "aa", "b", "cc", "d", "ee" };
+Console.WriteLine(w.GroupBy(x => x.Length).Count());
+```
+! Zwei Gruppen: Länge 2 und Länge 1.
+_ Gibt es einen Gegner ohne HP?
+```
+int[] hp = { 5, 0, 9 };
+Console.WriteLine(hp.[[Any]](x => x == 0));
+```
+~ All, First, Where
+! `Any` hört auf, sobald es eins findet.
+? Was gibt `leereListe.All(x => x > 5)`?
++ `True`
+- `False`
+- Einen Fehler
+! Es gibt keins, das dagegen spricht. Das überrascht viele.
+? Du willst die drei besten Ergebnisse. Was passt?
++ `OrderByDescending(x => x.Punkte).Take(3)`
+- `Take(3).OrderByDescending(x => x.Punkte)`
+- `Where(x => x.Punkte == 3)`
+! Erst sortieren, dann nehmen. Die Reihenfolge auf dem Fließband zählt.
+% Lies Wörter in einer Zeile ein. Gib jedes Wort mit seiner Anzahl aus, das häufigste zuerst, bei Gleichstand nach dem Alphabet. Zeile: `ja: 3`
+```
+string[] w = Console.ReadLine().Split(' ');
+
+```
+```
+string[] w = Console.ReadLine().Split(' ');
+foreach (var g in w.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
+    Console.WriteLine($"{g.Key}: {g.Count()}");
+```
+< ja nein ja ja nein ok
+< b a
+! GroupBy(x => x), dann OrderByDescending(g => g.Count()).ThenBy(g => g.Key).
+## pattern | Muster erkennen
+Mit **Mustern** prüfst du Aussehen und Inhalt in einem Zug:
+```
+object[] dinge = { 5, "Hi", -2, null, new Kreis(3) };
+foreach (var d in dinge)
+    Console.WriteLine(d switch
+    {
+        null => "nichts",
+        int n when n < 0 => "negativ",
+        int n => $"Zahl {n}",
+        string { Length: > 0 } s => $"Text {s}",
+        Kreis(var r) => $"Kreis {r}",
+        _ => "?"
+    });
+record Kreis(int R);
+```
+---
+Auch in `if` sehr lesbar:
+```
+int t = 15;
+if (t is >= 10 and <= 20) Console.WriteLine("mild");
+if (t is not 0) Console.WriteLine("nicht null Grad");
+int[] a = { 1, 2, 3 };
+if (a is [1, .., var letzte]) Console.WriteLine(letzte);
+```
+i Ein Sicherheitsmann mit Checkliste: „Person? Mit Ausweis? Über 18?“ Er prüft alles auf einen Blick und lässt dann durch.
+x Den allgemeinen Fall vor den speziellen schreiben. `int n` vor `int n when n < 0` lässt den zweiten nie drankommen, und der Compiler meldet das.
+k Muster prüfen Typ und Inhalt zugleich, spezielle Fälle zuerst.
+> Was wird ausgegeben?
+```
+int x = 7;
+Console.WriteLine(x is > 5 and < 10);
+```
+! `and`, `or` und `not` gelten in Mustern.
+> Was wird ausgegeben?
+```
+var p = (0, 5);
+Console.WriteLine(p switch { (0, 0) => "Mitte", (0, _) => "Y-Achse", _ => "woanders" });
+```
+! Der erste Wert ist 0, der zweite egal.
+_ Was fehlt?
+```
+object o = 42;
+if (o is [[int n]]) Console.WriteLine(n + 1);
+```
+~ int, n, number n
+! Typ prüfen und gleich benennen.
+? Was heißt `when` in einem Muster?
++ Eine zusätzliche Bedingung
+- Eine Schleife
+- Ein Zeitlimit
+! Der Fall gilt nur, wenn auch diese Bedingung stimmt.
+## extend | Erweiterungen und yield
+Mit einer **Erweiterungsmethode** gibst du fremden Typen neue Befehle. Das Zeichen dafür ist `this` vor dem ersten Parameter:
+```
+Console.WriteLine("hallo".Gross());
+static class TextHelfer
+{
+    public static string Gross(this string s) => char.ToUpper(s[0]) + s[1..];
+}
+```
+LINQ ist genau so gebaut.
+---
+`yield return` gibt Werte **einen nach dem anderen** heraus. Die Methode macht dazwischen Pause:
+```
+foreach (int x in Gerade().Take(4)) Console.Write(x + " ");
+IEnumerable<int> Gerade()
+{
+    int n = 0;
+    while (true) { yield return n; n += 2; }
+}
+```
+Die Schleife ist endlos, aber es wird nur so viel gerechnet, wie jemand abholt. In Unity heißen solche Methoden **Coroutines**.
+i `yield` ist ein Zapfhahn: Es kommt nur heraus, was du gerade abfüllst. Eine normale Liste ist ein Eimer, den du erst komplett vollmachen musst.
+x Eine endlose `yield`-Methode mit `ToList()` abholen. Das hört nie auf.
+k this vor dem Parameter erweitert einen Typ, yield liefert stückweise.
+> Was wird ausgegeben?
+```
+Console.WriteLine(5.Mal(3));
+static class E { public static int Mal(this int a, int b) => a * b; }
+```
+! `5` landet im Parameter mit `this`.
+> Was wird ausgegeben?
+```
+IEnumerable<int> Z() { yield return 1; Console.Write("x"); yield return 2; }
+foreach (int i in Z()) Console.Write(i);
+```
+! Nach der 1 macht die Methode Pause. Erst wenn die Schleife weiter will, läuft sie weiter.
+_ Was fehlt?
+```
+Console.WriteLine("abc".Letztes());
+static class T { public static char Letztes([[this]] string s) => s[^1]; }
+```
+~ ref, static, base
+! Ohne `this` ist es eine normale statische Methode.
+? Warum stürzt `Gerade().Take(4)` nicht ab, obwohl `Gerade` endlos läuft?
++ Es wird nur so viel gerechnet, wie abgeholt wird
+- `Take` bricht das Programm ab
+- C# erkennt Endlosschleifen
+! Nach vier Werten fragt niemand mehr nach.

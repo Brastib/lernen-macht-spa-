@@ -1,0 +1,356 @@
+# Vererbung und Schnittstellen | Gemeinsames nur einmal schreiben
+## erben | Vererbung
+Hund und Katze haben beide einen Namen. Statt das doppelt zu schreiben, **erben** beide von `Tier`:
+```
+var h = new Hund { Name = "Rex" };
+h.Friss();      // kommt von Tier
+h.Belle();      // eigene Methode
+
+class Tier
+{
+    public string Name;
+    public void Friss() => Console.WriteLine($"{Name} frisst");
+}
+class Hund : Tier
+{
+    public void Belle() => Console.WriteLine($"{Name} bellt");
+}
+```
+Der Doppelpunkt heißt „**ist ein**“: Ein Hund **ist ein** Tier.
+---
+Der Konstruktor der Eltern läuft **zuerst**. Werte gibst du mit `base(…)` weiter:
+```
+new Boss();
+class Gegner
+{
+    public Gegner(int hp) { Console.WriteLine($"Gegner mit {hp}"); }
+}
+class Boss : Gegner
+{
+    public Boss() : base(500) { Console.WriteLine("Boss da"); }
+}
+```
+`protected` heißt: Von außen gesperrt, aber die **Kinder** dürfen heran.
+i Deine Eltern vererben dir die Augenfarbe. Du bekommst sie automatisch, und trotzdem hast du eigene Fähigkeiten dazu.
+x Vererbung nehmen, nur um Code zu sparen. Prüf immer den Satz „X ist ein Y“. „Ein Auto ist ein Motor“ ist falsch, es **hat** einen.
+k Kind : Eltern bekommt alles von den Eltern und legt Eigenes dazu.
+> Was wird ausgegeben?
+```
+new B();
+class A { public A() { Console.Write("A"); } }
+class B : A { public B() { Console.Write("B"); } }
+```
+! Erst die Eltern, dann das Kind.
+_ Der Ork soll ein Gegner sein.
+```
+var o = new Ork();
+Console.WriteLine(o.Hp);
+class Gegner { public int Hp = 30; }
+class Ork [[:]] Gegner { }
+```
+~ ->, extends, =
+! In C# ist es der Doppelpunkt.
+? Welcher Satz passt zu Vererbung?
++ Ein Zauberer ist ein Held
+- Ein Held ist ein Schwert
+- Ein Haus ist eine Tür
+! Held hat ein Schwert, Haus hat eine Tür. Das löst man mit Feldern.
+? Wer darf an ein `protected`-Feld?
++ Die Klasse und ihre Kinder
+- Alle
+- Nur die Klasse selbst
+! Nur die Klasse selbst wäre `private`.
+* Wo ist der Fehler?
+```
+var t = new Tier();
+t.Schlaf();
+t.Belle(); //!
+class Tier { public void Schlaf() { } }
+class Hund : Tier { public void Belle() { } }
+```
+! Nicht jedes Tier kann bellen. Eltern kennen die Methoden der Kinder nicht.
+## poly | virtual und override
+Jedes Tier macht ein Geräusch, aber jedes ein anderes. Die Eltern erlauben das Ändern mit `virtual`, die Kinder ändern mit `override`:
+```
+Tier[] zoo = { new Hund(), new Katze(), new Tier() };
+foreach (Tier t in zoo) Console.WriteLine(t.Laut());
+
+class Tier { public virtual string Laut() => "..."; }
+class Hund : Tier { public override string Laut() => "Wuff"; }
+class Katze : Tier { public override string Laut() => "Miau"; }
+```
+---
+Das ist **Polymorphie**: Die Schleife kennt nur `Tier`. Trotzdem läuft bei jedem Objekt die **richtige** Version. Kommt später ein `Fuchs` dazu, musst du an der Schleife **nichts** ändern.
+Mit `base.Laut()` rufst du zusätzlich die Version der Eltern auf.
+Was wirklich drinsteckt, prüfst du mit `is`:
+```
+object x = "Text";
+if (x is string s) Console.WriteLine(s.Length);
+```
+i Du drückst bei jeder Fernbedienung auf „Play“. Ob ein Film, Musik oder ein Spiel startet, entscheidet das Gerät. Du brauchst nur zu wissen, dass es „Play“ gibt.
+x `override` vergessen. Dann versteckt das Kind die Methode nur, und in der Schleife läuft die Version der Eltern.
+k virtual erlaubt das Ändern, override ändert, und das echte Objekt entscheidet.
+> Was wird ausgegeben?
+```
+Form f = new Kreis();
+Console.WriteLine(f.Name());
+class Form { public virtual string Name() => "Form"; }
+class Kreis : Form { public override string Name() => "Kreis"; }
+```
+! Es zählt, was wirklich in der Kiste liegt, nicht der Aufkleber.
+> Was wird ausgegeben?
+```
+Console.WriteLine(new Ritter().Info());
+class Held { public virtual string Info() => "Held"; }
+class Ritter : Held { public override string Info() => base.Info() + "+Schild"; }
+```
+! `base` ruft zuerst die Version der Eltern.
+_ Was fehlt?
+```
+Waffe w = new Bogen();
+Console.WriteLine(w.Reichweite());
+class Waffe { public [[virtual]] int Reichweite() => 1; }
+class Bogen : Waffe { public override int Reichweite() => 20; }
+```
+~ static, override, private
+! Ohne `virtual` darf niemand überschreiben.
+? Was bringt Polymorphie?
++ Neue Arten dazubauen, ohne den alten Code zu ändern
+- Weniger Speicher
+- Keine Schleifen mehr
+! Der alte Code spricht nur mit dem gemeinsamen Teil.
+? Was macht `if (g is Boss b)`?
++ Prüft, ob es ein Boss ist, und gibt ihn dir als `b`
+- Macht aus g einen Boss
+- Vergleicht zwei Namen
+! Prüfen und Umwandeln in einem Schritt.
+% Bau `Quadrat(double s)` und `Kreis(double r)`, die von `Form` erben und `Flaeche()` überschreiben (Kreis: `Math.PI * r * r`).
+```
+double x = double.Parse(Console.ReadLine());
+Form[] formen = { new Quadrat(x), new Kreis(x) };
+foreach (var f in formen) Console.WriteLine($"{f.Flaeche():F2}");
+class Form { public virtual double Flaeche() => 0; }
+
+```
+```
+double x = double.Parse(Console.ReadLine());
+Form[] formen = { new Quadrat(x), new Kreis(x) };
+foreach (var f in formen) Console.WriteLine($"{f.Flaeche():F2}");
+class Form { public virtual double Flaeche() => 0; }
+class Quadrat(double s) : Form { public override double Flaeche() => s * s; }
+class Kreis(double r) : Form { public override double Flaeche() => Math.PI * r * r; }
+```
+< 2
+< 5
+m override | Überschreib Flaeche mit override.
+! class Quadrat(double s) : Form { public override double Flaeche() => s * s; }
+## abstrakt | Abstrakte Klassen
+Ein „Tier an sich“ gibt es nicht, nur Hunde und Katzen. Mit `abstract` verbietest du `new Tier()`. Abstrakte Methoden haben **keinen Inhalt**, jedes Kind **muss** sie schreiben:
+```
+Gegner g = new Bombe();
+g.Zug();
+abstract class Gegner
+{
+    public void Zug()
+    {
+        Console.Write("Zug: ");
+        Angriff();
+    }
+    protected abstract void Angriff();
+}
+class Bombe : Gegner
+{
+    protected override void Angriff() => Console.WriteLine("BUMM");
+}
+```
+---
+Der feste Ablauf steht in der Elternklasse (`Zug`), nur der Unterschied in den Kindern (`Angriff`). Dieses Muster heißt **Template Method** und kommt in Spielen ständig vor.
+Vergisst ein Kind die Methode, meldet es der Compiler sofort.
+i Ein Formular mit Lücken: Der Text ist gedruckt und für alle gleich. Die Lücken muss jeder selbst ausfüllen, sonst wird es nicht angenommen.
+x `abstract` und `virtual` verwechseln: `virtual` **darf** geändert werden, `abstract` **muss**.
+k abstract: kein new, und die Kinder müssen die Lücken füllen.
+* Wo ist der Fehler?
+```
+Form a = new Kreis();
+Form b = new Form(); //!
+Console.WriteLine(a != null);
+abstract class Form { }
+class Kreis : Form { }
+```
+! Von einer abstrakten Klasse kann man kein Objekt bauen.
+_ Was fehlt?
+```
+Console.WriteLine(new Gold().Wert());
+abstract class Item { public [[abstract]] int Wert(); }
+class Gold : Item { public override int Wert() => 100; }
+```
+~ virtual, static, override
+! Kein Inhalt, nur ein Semikolon: Das geht nur mit `abstract`.
+? Was ist der Unterschied zwischen `virtual` und `abstract`?
++ `virtual` hat schon einen Inhalt, `abstract` nicht
+- `abstract` ist schneller
+- Es gibt keinen
+! Darum darf man das eine und muss das andere überschreiben.
+> Was wird ausgegeben?
+```
+new Tee().Koche();
+abstract class Getraenk
+{
+    public void Koche() { Console.Write("Wasser-"); Rein(); Console.Write("-Tasse"); }
+    protected abstract void Rein();
+}
+class Tee : Getraenk { protected override void Rein() => Console.Write("Beutel"); }
+```
+! Der Ablauf steht oben, nur `Rein` ist verschieden.
+## interface | Schnittstellen (Interfaces)
+Ein `interface` ist ein **Versprechen**: „Wer das hier unterschreibt, kann diese Dinge.“ Es sagt **was**, nicht **wie**. Namen beginnen mit `I`.
+```
+ISchaden[] ziele = { new Fass(), new Zombie() };
+foreach (var z in ziele) z.Treffer(5);
+
+interface ISchaden { void Treffer(int n); }
+class Fass : ISchaden
+{
+    public void Treffer(int n) => Console.WriteLine("Fass explodiert");
+}
+class Zombie : ISchaden
+{
+    int hp = 20;
+    public void Treffer(int n) { hp -= n; Console.WriteLine($"Zombie {hp}"); }
+}
+```
+---
+Fass und Zombie haben sonst **nichts** gemeinsam. Erben wäre hier falsch. Aber beide kann man treffen, und mehr muss die Kugel nicht wissen.
+Eine Klasse hat nur **eine** Elternklasse, aber beliebig viele Interfaces: `class Spieler : Figur, ISchaden, ISpeicherbar`.
+In Unity und .NET triffst du überall auf welche: `IEnumerable`, `IComparable`, `IDisposable`.
+i Eine Steckdose: Ihr ist egal, ob ein Toaster oder eine Lampe dranhängt. Es muss nur der **Stecker** passen.
+x Riesige Interfaces bauen. Lieber mehrere kleine, dann muss niemand etwas versprechen, das er nicht braucht.
+k Interface = was etwas kann. Klasse = wie es das macht.
+_ Was fehlt?
+```
+IFliegt v = new Vogel();
+v.Flieg();
+[[interface]] IFliegt { void Flieg(); }
+class Vogel : IFliegt { public void Flieg() => Console.WriteLine("flatter"); }
+```
+~ class, abstract, struct
+! Nur die Liste der Methoden, ohne Inhalt.
+* Wo ist der Fehler?
+```
+var l = new Licht();
+Console.WriteLine(l != null);
+interface ISchalter { void An(); void Aus(); }
+class Licht : ISchalter //!
+{
+    public void An() => Console.WriteLine("hell");
+}
+```
+! `Aus` wurde versprochen, aber nicht gebaut.
+? Tür, Truhe und Händler sollen auf Taste E reagieren. Was passt am besten?
++ Interface `IBenutzbar` mit `Benutzen()`
+- Alle erben von `Tuer`
+- Drei eigene `if`-Abfragen im Spieler
+! Der Spieler ruft nur `Benutzen()` auf, der Rest entscheidet selbst.
+? Wie viele Elternklassen darf eine Klasse in C# haben?
++ Genau eine
+- Beliebig viele
+- Höchstens zwei
+! Interfaces dagegen beliebig viele.
+% Bau `Email` und `Sms`, die `IBote` erfüllen. Ausgabe: `Mail: TEXT` und `SMS: TEXT`.
+```
+string text = Console.ReadLine();
+foreach (IBote b in new IBote[] { new Email(), new Sms() }) b.Sende(text);
+interface IBote { void Sende(string text); }
+
+```
+```
+string text = Console.ReadLine();
+foreach (IBote b in new IBote[] { new Email(), new Sms() }) b.Sende(text);
+interface IBote { void Sende(string text); }
+class Email : IBote { public void Sende(string text) => Console.WriteLine("Mail: " + text); }
+class Sms : IBote { public void Sende(string text) => Console.WriteLine("SMS: " + text); }
+```
+< Hallo
+< Bin gleich da
+! class Email : IBote { public void Sende(string text) => … }
+## komposition | Zusammensetzen statt erben
+Ein fliegender, schwimmender, feuerspeiender Gegner: Mit Vererbung wird das ein Durcheinander. Besser: Ein Objekt **hat** Bausteine.
+```
+var drache = new Gegner("Drache", [new Fliegen(), new Feuer()]);
+drache.Zug();
+
+interface IFaehigkeit { void Los(string wer); }
+class Fliegen : IFaehigkeit { public void Los(string wer) => Console.WriteLine($"{wer} fliegt"); }
+class Feuer : IFaehigkeit { public void Los(string wer) => Console.WriteLine($"{wer} spuckt Feuer"); }
+class Gegner(string name, List<IFaehigkeit> kann)
+{
+    public void Zug() { foreach (var f in kann) f.Los(name); }
+}
+```
+---
+Neue Kombination? Einfach andere Bausteine hineingeben, sogar während das Spiel läuft.
+Genau so arbeitet **Unity**: Ein GameObject ist leer und bekommt Bauteile (Components) wie Rigidbody, Collider und deine Skripte.
+Faustregel: „**hat ein**“ vor „**ist ein**“.
+i Lego statt Ton: Aus Ton formst du eine Figur, und Umbauen ist schwer. Lego-Steine steckst du jeden Tag anders zusammen.
+x Fünf Ebenen Vererbung. Änderst du ganz oben etwas, wackelt alles darunter.
+k Lieber Bausteine haben als viele Stufen erben.
+? Was heißt „Komposition vor Vererbung“?
++ Fähigkeiten als Bausteine hineingeben
+- Alle Klassen in eine Datei
+- Erst erben, dann zusammensetzen
+! Bausteine lassen sich frei kombinieren und austauschen.
+? Welches Beispiel ist Komposition?
++ `class Auto { Motor motor; }`
+- `class Auto : Motor`
+- `class Motor : Auto`
+! Das Auto **hat** einen Motor.
+> Was wird ausgegeben?
+```
+var h = new Held { Waffe = new Faust() };
+h.Schlag();
+h.Waffe = new Axt();
+h.Schlag();
+interface IWaffe { int Schaden { get; } }
+class Faust : IWaffe { public int Schaden => 1; }
+class Axt : IWaffe { public int Schaden => 9; }
+class Held { public IWaffe Waffe; public void Schlag() => Console.Write(Waffe.Schaden); }
+```
+! Der Baustein wird im laufenden Programm getauscht.
+? Woran erinnert dich das in Unity?
++ Components an einem GameObject
+- Die Farbe des Himmels
+- Das Menü „Datei“
+! Bauteile dranstecken statt lange Vererbungsketten.
+## p-dungeon | Projekt: Dungeon-Gegner
+% Bau eine abstrakte Klasse `Gegner(string name, int hp)` mit `Treffer(int n)` (zieht HP ab, nie unter 0) und `abstract string Angriff()`. `Skelett`: 10 HP, Angriff `Skelett wirft Knochen`. `Troll`: 30 HP, bekommt nur **halben** Schaden (ganze Zahl), Angriff `Troll haut zu`. Nach allen Treffern: lebt er noch, gib `Angriff()` aus, sonst `NAME ist besiegt`.
+```
+string art = Console.ReadLine();
+Gegner g = art == "t" ? new Troll() : new Skelett();
+foreach (string s in Console.ReadLine().Split(' ')) g.Treffer(int.Parse(s));
+Console.WriteLine(g.Hp > 0 ? g.Angriff() : g.Name + " ist besiegt");
+
+```
+```
+string art = Console.ReadLine();
+Gegner g = art == "t" ? new Troll() : new Skelett();
+foreach (string s in Console.ReadLine().Split(' ')) g.Treffer(int.Parse(s));
+Console.WriteLine(g.Hp > 0 ? g.Angriff() : g.Name + " ist besiegt");
+abstract class Gegner(string name, int hp)
+{
+    public string Name => name;
+    public int Hp { get; private set; } = hp;
+    public virtual void Treffer(int n) => Hp = Math.Max(0, Hp - n);
+    public abstract string Angriff();
+}
+class Skelett() : Gegner("Skelett", 10) { public override string Angriff() => "Skelett wirft Knochen"; }
+class Troll() : Gegner("Troll", 30)
+{
+    public override void Treffer(int n) => base.Treffer(n / 2);
+    public override string Angriff() => "Troll haut zu";
+}
+```
+< s ; 3 4
+< s ; 5 5
+< t ; 30 20
+< t ; 40 20
+! Treffer ist virtual. Der Troll überschreibt sie mit base.Treffer(n / 2).

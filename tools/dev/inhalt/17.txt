@@ -1,0 +1,298 @@
+# Handwerk | So arbeiten Entwickler wirklich
+## clean | Sauberer Code
+Code wird **einmal geschrieben und oft gelesen**, meistens von dir selbst in drei Monaten. Die wichtigsten Regeln:
+**Namen**, die alles sagen: `restZeit` statt `rz`
+**Eine Methode, eine Aufgabe**. Passt sie nicht auf den Bildschirm, teile sie.
+**Früh raus**: Sonderfälle oben abfangen statt immer tiefer einrücken
+**Keine magischen Zahlen**: `const int MaxHp = 100;`
+**Nicht wiederholen** (DRY): Gleicher Code an drei Stellen gehört in eine Methode
+---
+Vorher und nachher:
+```
+string Eintritt(int alter, bool ticket)
+{
+    if (!ticket) return "kein Ticket";
+    if (alter < 12) return "zu jung";
+    return "willkommen";
+}
+Console.WriteLine(Eintritt(15, true));
+```
+Verschachtelt wären das drei Ebenen `if`. Mit frühem `return` liest es sich wie eine Liste.
+Und: Mach es so **einfach** wie möglich (KISS). Bau nichts auf Vorrat, was du vielleicht mal brauchst (YAGNI).
+i Eine aufgeräumte Werkstatt: Jedes Werkzeug hängt an seinem Platz. Das Aufräumen kostet kurz Zeit, das Suchen jeden Tag.
+x Alles in eine riesige `Update`-Methode schreiben. Nach zwei Wochen traust du dich nicht mehr, etwas zu ändern.
+k Gute Namen, kleine Methoden, früh raus, nichts doppelt.
+? Welcher Name ist am besten?
++ `BerechneSchaden(waffe, ruestung)`
+- `DoIt(a, b)`
+- `Methode2(w, r)`
+! Man versteht es, ohne hineinzuschauen.
+? Was ist an `if (hp < 37)` schlecht?
++ Niemand weiß, warum 37
+- Es ist zu langsam
+- Man darf Zahlen nicht vergleichen
+! Eine Konstante mit Namen erklärt es: `hp < WarnGrenze`.
+? Derselbe Block steht an vier Stellen. Was tust du?
++ Eine Methode daraus machen
+- Einen Kommentar dazuschreiben
+- So lassen
+! Sonst musst du jeden Fehler viermal beheben.
+> Was wird ausgegeben?
+```
+string T(int hp)
+{
+    if (hp <= 0) return "tot";
+    if (hp < 20) return "schwach";
+    return "fit";
+}
+Console.WriteLine(T(0) + T(15) + T(80));
+```
+! Der erste passende Fall gewinnt.
+? Was heißt YAGNI?
++ Bau es erst, wenn du es wirklich brauchst
+- Schreib immer Kommentare
+- Teste alles doppelt
+! „You aren't gonna need it.“ Die meisten Vorrats-Funktionen benutzt nie jemand.
+## git | Git: Zeitmaschine für Code
+**Git** merkt sich jeden Stand deines Projekts. Du kannst zurück, Neues gefahrlos ausprobieren und mit anderen zusammenarbeiten.
+**Commit**: ein gespeicherter Stand mit Nachricht
+**Branch**: eine eigene Spur zum Ausprobieren
+**Merge**: die Spur zurück in die Hauptspur (`main`) führen
+**Push / Pull**: hochladen und herunterladen, zum Beispiel zu **GitHub**
+---
+Der Ablauf am Tag:
+`git pull` · neuesten Stand holen
+`git switch -c neuer-boss` · eigene Spur anlegen
+… arbeiten …
+`git add .` und `git commit -m "Boss: zweite Phase"`
+`git push` · hochladen und einen **Pull Request** öffnen
+Dort schaut jemand drüber (**Review**), dann wird gemergt.
+Ändern zwei dieselbe Zeile, gibt es einen **Konflikt**. Git fragt dich dann, was gelten soll. Das ist normal und kein Weltuntergang.
+In `.gitignore` steht, was nicht hineingehört, zum Beispiel Passwörter und fertig gebaute Dateien.
+i Speicherpunkte in einem Spiel: Vor dem Boss speicherst du. Geht es schief, lädst du. Ein Branch ist ein zweiter Spielstand, in dem du verrückte Sachen testest.
+x Einmal in der Woche ein Riesen-Commit „update“. Lieber klein und oft, mit einer Nachricht, die sagt, was sich ändert.
+k Kleine Commits mit klarer Nachricht, Neues in einem Branch.
+? Was ist ein Commit?
++ Ein gespeicherter Stand mit Nachricht
+- Ein Fehler im Code
+- Ein Server
+! Zu jedem Commit kannst du zurück.
+? Du willst etwas Riskantes ausprobieren. Was machst du zuerst?
++ Einen Branch anlegen
+- Direkt auf `main` arbeiten
+- Den Ordner löschen
+! Klappt es nicht, löschst du nur den Branch.
+? Welche Commit-Nachricht hilft am meisten?
++ „Sprung: kein Doppelsprung mehr an der Wand“
+- „änderungen“
+- „asdf“
+! In drei Monaten suchst du genau danach.
+? Was macht `git pull`?
++ Holt neue Änderungen vom Server
+- Lädt deine Änderungen hoch
+- Löscht den Branch
+! Hochladen ist `push`.
+? Was gehört **nicht** ins Git?
++ Passwörter und Schlüssel
+- Der Quellcode
+- Die README
+! Auch nach dem Löschen stehen sie noch in der Geschichte.
+= Der normale Ablauf (hier als Programm).
+```
+Console.WriteLine("git switch -c idee");
+Console.WriteLine("git add .");
+Console.WriteLine("git commit");
+Console.WriteLine("git push");
+```
+! Branch, vormerken, speichern, hochladen.
+## tests | Automatische Tests
+Ein **Unit-Test** ist Code, der deinen Code prüft. Nach jeder Änderung läuft er in Sekunden und sagt, ob noch alles geht. Aufbau: **vorbereiten, ausführen, prüfen**.
+```
+Pruefe("normaler Treffer", Schaden(10, 3), 7);
+Pruefe("nie negativ", Schaden(2, 9), 0);
+int Schaden(int angriff, int schutz) => Math.Max(0, angriff - schutz);
+void Pruefe(string name, int ist, int soll) =>
+    Console.WriteLine(ist == soll ? $"ok: {name}" : $"FEHLER {name}: {ist} statt {soll}");
+```
+---
+In echten Projekten nimmst du **xUnit** oder **NUnit**. Dort sieht das so aus: `[Fact] public void Schaden_nie_negativ() { Assert.Equal(0, Schaden(2, 9)); }`
+Teste vor allem **Grenzen**: 0, 1, leer, sehr groß, negativ, null.
+Findest du einen Fehler, schreib **zuerst** einen Test, der ihn zeigt. Dann behebst du ihn. So kommt er nie heimlich zurück.
+Schreibt man Tests vor dem Code, heißt das **TDD**: rot, grün, aufräumen.
+i Der Rauchmelder in jeder Wohnung: Er macht nichts Sichtbares, bis etwas brennt. Dann bist du sehr froh.
+x Nur den Fall testen, der sowieso klappt. Fehler wohnen an den Rändern.
+k Vorbereiten, ausführen, prüfen, und immer die Grenzen testen.
+? Eine Methode teilt eine Liste in Teams. Welchen Fall vergisst man gern?
++ Die leere Liste
+- 4 Spieler
+- 6 Spieler
+! Leer, eins und ungerade sind die spannenden Fälle.
+? Du hast einen Fehler gefunden. Was ist der beste Weg?
++ Erst ein Test, der ihn zeigt, dann beheben
+- Beheben und hoffen
+- Die Methode löschen
+! Der Test passt ab jetzt für immer auf.
+? Was heißt „rot, grün, aufräumen“?
++ Test schlägt fehl, Code schreiben bis er klappt, dann verschönern
+- Fehler anstreichen
+- Drei Arten von Commits
+! Das ist der Ablauf bei TDD.
+% Diese Methode besteht einen Test nicht. Behebe **nur** `Note`: ab 90 „A“, ab 70 „B“, sonst „C“, und unter 0 oder über 100 „ungültig“.
+```
+foreach (string s in Console.ReadLine().Split(' ')) Console.Write(Note(int.Parse(s)) + " ");
+string Note(int p)
+{
+    if (p > 70) return "B";
+    if (p > 90) return "A";
+    return "C";
+}
+```
+```
+foreach (string s in Console.ReadLine().Split(' ')) Console.Write(Note(int.Parse(s)) + " ");
+string Note(int p)
+{
+    if (p < 0 || p > 100) return "ungültig";
+    if (p >= 90) return "A";
+    if (p >= 70) return "B";
+    return "C";
+}
+```
+< 90 89 70 69
+< -1 0 100 101
+! Achte auf die Reihenfolge und auf >= statt >.
+## solid | Gute Struktur: SOLID
+Fünf Regeln, damit Projekte nicht zum Knäuel werden:
+**S** Eine Klasse, **eine** Verantwortung.
+**O** Offen für Neues, ohne alten Code zu ändern (neue Klasse statt neuem `if`).
+**L** Ein Kind muss überall einsetzbar sein, wo das Elternteil steht.
+**I** Lieber kleine Interfaces als ein großes.
+**D** Hänge von **Interfaces** ab, nicht von festen Klassen.
+---
+Das **D** in der Praxis heißt **Dependency Injection**: Gib hinein, was gebraucht wird, statt es innen mit `new` zu bauen.
+```
+new Shop(new Echt()).Kauf();
+new Shop(new Test()).Kauf();
+interface ISpeicher { void Sichern(string s); }
+class Echt : ISpeicher { public void Sichern(string s) => Console.WriteLine("Datei: " + s); }
+class Test : ISpeicher { public void Sichern(string s) => Console.WriteLine("nur getestet"); }
+class Shop(ISpeicher speicher)
+{
+    public void Kauf() => speicher.Sichern("1 Trank");
+}
+```
+Der Shop funktioniert mit jedem Speicher. Im Test nimmst du einen falschen und brauchst keine echte Datei.
+i Eine Taschenlampe mit normalen Batterien: Du kannst jede Marke einlegen. Wäre die Batterie eingelötet, müsstest du die ganze Lampe wegwerfen.
+x SOLID überall mit Gewalt anwenden. Bei 50 Zeilen brauchst du keine zehn Interfaces.
+k Eine Aufgabe pro Klasse, und Bauteile von außen hineingeben.
+? Eine Klasse `Spieler` bewegt, speichert, spielt Musik und zeichnet. Was ist verletzt?
++ S, eine Verantwortung
+- L, Ersetzbarkeit
+- Keine Regel
+! Aufteilen in Bewegung, Speicher, Sound und Anzeige.
+? Was ist Dependency Injection?
++ Benötigte Teile von außen hineingeben
+- Alles static machen
+- Code aus dem Internet kopieren
+! Dadurch kann man sie austauschen und testen.
+? Für jede neue Waffe musst du ein `switch` in fünf Dateien ändern. Was hilft?
++ Jede Waffe als eigene Klasse mit gemeinsamem Interface
+- Ein größeres switch
+- Weniger Waffen
+! Das ist das O: Neues dazulegen statt Altes ändern.
+> Was wird ausgegeben?
+```
+var u = new Gruss(new Fest(9));
+Console.WriteLine(u.Text());
+interface IUhr { int Stunde { get; } }
+class Fest(int h) : IUhr { public int Stunde => h; }
+class Gruss(IUhr uhr) { public string Text() => uhr.Stunde < 12 ? "Morgen" : "Tag"; }
+```
+! Mit einer festen Uhr kannst du jede Tageszeit testen.
+## muster | Entwurfsmuster
+**Muster** sind bewährte Lösungen mit Namen. Sagst du „Observer“, weiß jeder Entwickler Bescheid.
+**Observer**: Zuhörer melden sich an (du kennst es als `event`)
+**Factory**: eine Stelle, die Objekte baut
+**Strategy**: Verhalten austauschbar machen (Interface oder Func)
+**Singleton**: genau ein Objekt für alle (sparsam benutzen)
+**Object Pool**: Objekte wiederverwenden statt neu bauen, zum Beispiel Kugeln
+**Command**: Befehle als Objekte, damit „Rückgängig“ geht
+---
+Command mit Rückgängig:
+```
+int gold = 0;
+var zurueck = new Stack<Action>();
+void Tu(Action vor, Action rueck) { vor(); zurueck.Push(rueck); }
+Tu(() => gold += 50, () => gold -= 50);
+Tu(() => gold *= 2, () => gold /= 2);
+Console.WriteLine(gold);
+zurueck.Pop()();
+Console.WriteLine(gold);
+```
+i Schach-Eröffnungen: Sie haben Namen, und jeder kann nachlesen, wann sie passen. Gewinnen musst du trotzdem selbst.
+x Ein Muster suchen, nur um eins zu benutzen. Erst kommt das Problem, dann das Muster.
+k Muster sind Namen für bewährte Lösungen, kein Pflichtprogramm.
+? Hunderte Kugeln pro Sekunde ruckeln wegen ständig neuer Objekte. Was hilft?
++ Object Pool
+- Singleton
+- Observer
+! Kugeln werden ausgeschaltet und wieder benutzt.
+? Rückgängig und Wiederholen im Editor?
++ Command
+- Factory
+- Singleton
+! Jede Aktion weiß, wie sie sich zurücknimmt.
+? Die KI soll zwischen „Angriff“ und „Flucht“ wechseln. Was passt?
++ Strategy
+- Object Pool
+- Factory
+! Das Verhalten steckt in einem austauschbaren Baustein.
+? Was ist das Problem an vielen Singletons?
++ Alles hängt heimlich an allem und lässt sich schlecht testen
+- Sie brauchen viel Speicher
+- Man darf nur eins haben
+! Sie sind fast so etwas wie globale Variablen.
+## projekt | Vom Code zum Projekt
+In einem echten Projekt liegt Code in vielen Dateien. Das ordnet C# so:
+**Namespace**: ein Nachname für Klassen, zum Beispiel `MeinSpiel.Gegner`. Mit `using` sparst du dir das Ausschreiben.
+**Projekt** (`.csproj`): wird zu einem Programm oder einer Bibliothek
+**Solution** (`.sln`): mehrere Projekte zusammen
+**NuGet**: fertige Pakete von anderen
+---
+Mit der Kommandozeile am PC:
+`dotnet new console -o MeinProjekt` legt ein Projekt an
+`dotnet run` startet es
+`dotnet test` lässt die Tests laufen
+`dotnet add package …` holt ein Paket
+Als Programm nimmst du **Visual Studio**, **Rider** oder **VS Code**.
+So fängst du ein eigenes Projekt an: **kleinste Version** aufschreiben, die Spaß macht. Die bauen. Zeigen. Dann erst das Nächste.
+Such in der **offiziellen Doku** (learn.microsoft.com). Kopierst du Code oder lässt ihn dir von einer KI schreiben, versteh jede Zeile, bevor du sie behältst.
+i Ein Hausbau: Erst ein Zimmer mit Dach, in dem man wohnen kann. Dann das zweite. Nicht zehn Zimmer anfangen und keins fertig haben.
+x Mit dem Traumspiel starten. Fast jeder bricht das ab. Drei kleine fertige Projekte bringen dich viel weiter.
+k Klein anfangen, fertig machen, zeigen, dann erweitern.
+? Was ist NuGet?
++ Eine Sammlung fertiger Pakete
+- Ein Texteditor
+- Ein Fehler
+! Wie ein App-Store für Code.
+? Was macht `dotnet run`?
++ Übersetzt und startet das Projekt
+- Lädt es zu GitHub hoch
+- Löscht alte Dateien
+! Den Compiler startet es dabei automatisch mit.
+? Womit fängst du ein neues Spiel am besten an?
++ Mit der kleinsten spielbaren Version
+- Mit dem Hauptmenü und den Einstellungen
+- Mit der Musik für alle 20 Level
+! So merkst du früh, ob die Idee Spaß macht.
+> Was wird ausgegeben?
+```
+using Spiel.Welt;
+Console.WriteLine(new Karte().Groesse);
+namespace Spiel.Welt { class Karte { public int Groesse => 64; } }
+```
+! Das `using` macht den Namespace bekannt.
+? Eine KI gibt dir 80 Zeilen Code. Was machst du?
++ Lesen, verstehen, testen und dann übernehmen
+- Einfügen und weiter
+- Nie KI benutzen
+! Du bist verantwortlich für den Code, den du abgibst.

@@ -1,0 +1,285 @@
+# Entscheidungen | Wenn, dann, sonst
+## if | if und else
+Mit `if` läuft Code nur, wenn eine **Bedingung** wahr ist:
+```
+int leben = 0;
+if (leben == 0)
+{
+    Console.WriteLine("Game Over");
+}
+else
+{
+    Console.WriteLine("Weiter");
+}
+```
+Die geschweiften Klammern `{ }` halten zusammen, was dazugehört.
+---
+Vergleiche: `==` gleich, `!=` ungleich, `<`, `>`, `<=`, `>=`.
+Achtung: **Ein** `=` legt einen Wert hinein, **zwei** `==` vergleichen.
+> Was wird ausgegeben?
+```
+int x = 5;
+if (x > 5) Console.WriteLine("groß");
+else Console.WriteLine("klein");
+```
+! 5 ist nicht größer als 5.
+_ Was fehlt?
+```
+int code = 42;
+if (code [[==]] 42) Console.WriteLine("offen");
+```
+~ =, !=, =>
+! Zum Vergleichen immer zwei Gleichheitszeichen.
+> Was wird ausgegeben?
+```
+int a = 1;
+if (a == 2)
+    Console.WriteLine("A");
+    Console.WriteLine("B");
+```
+! Ohne Klammern gehört nur **eine** Zeile zum `if`. B kommt immer. Schreib darum lieber `{ }`.
+* Wo ist der Fehler?
+```
+int n = 3;
+if (n = 3) //!
+{
+    Console.WriteLine("drei");
+}
+```
+! `=` legt einen Wert hinein. Hier muss `==` stehen.
+> Was wird ausgegeben?
+```
+string a = "Ja";
+Console.WriteLine(a == "ja");
+```
+! Groß- und Kleinschreibung zählt beim Vergleichen.
+% Lies eine ganze Zahl ein. Gib `gerade` oder `ungerade` aus.
+```
+int zahl = int.Parse(Console.ReadLine());
+
+```
+```
+int zahl = int.Parse(Console.ReadLine());
+if (zahl % 2 == 0) Console.WriteLine("gerade");
+else Console.WriteLine("ungerade");
+```
+< 4
+< 7
+< 0
+< -3
+! Der Rest beim Teilen durch 2 verrät es: zahl % 2 == 0
+## elseif | else if: mehrere Fälle
+Mit `else if` prüfst du mehrere Fälle **nacheinander**. Der **erste** Treffer gewinnt, der Rest wird übersprungen.
+```
+int punkte = 75;
+if (punkte >= 90) Console.WriteLine("Gold");
+else if (punkte >= 70) Console.WriteLine("Silber");
+else if (punkte >= 50) Console.WriteLine("Bronze");
+else Console.WriteLine("Nochmal");
+```
+Die Reihenfolge ist wichtig: Fang mit dem strengsten Fall an.
+> Was wird ausgegeben?
+```
+int t = 30;
+if (t > 10) Console.WriteLine("mild");
+else if (t > 25) Console.WriteLine("heiß");
+else Console.WriteLine("kalt");
+```
+! 30 > 10 stimmt schon. „heiß“ kann hier nie kommen, die Reihenfolge ist falsch.
+> Was wird ausgegeben?
+```
+int p = 50;
+if (p > 50) Console.Write("A");
+if (p >= 50) Console.Write("B");
+if (p == 50) Console.Write("C");
+```
+! Drei einzelne `if` werden alle geprüft.
+? Was ist der Unterschied zwischen `else if` und einem neuen `if`?
++ `else if` wird nur geprüft, wenn vorher nichts gepasst hat
+- Es gibt keinen
+- `else if` ist schneller geschrieben
+! Bei `else if` läuft höchstens ein Zweig.
+_ Was fehlt?
+```
+int uhr = 14;
+if (uhr < 12) Console.WriteLine("Morgen");
+[[else if]] (uhr < 18) Console.WriteLine("Tag");
+else Console.WriteLine("Abend");
+```
+~ else, if else, then
+! Zwischen `if` und `else` können beliebig viele `else if` stehen.
+% Lies ein Alter ein. Unter 6: `frei`. Von 6 bis 17: `5 Euro`. Ab 18: `10 Euro`.
+```
+
+```
+```
+int alter = int.Parse(Console.ReadLine());
+if (alter < 6) Console.WriteLine("frei");
+else if (alter < 18) Console.WriteLine("5 Euro");
+else Console.WriteLine("10 Euro");
+```
+< 5
+< 6
+< 17
+< 18
+! Teste immer die Grenzen: 5, 6, 17 und 18.
+## logik | und, oder, nicht
+`&&` **und**: beide müssen stimmen
+`||` **oder**: mindestens eins muss stimmen
+`!` **nicht**: dreht um
+```
+int alter = 16;
+bool ticket = true;
+if (alter >= 12 && ticket) Console.WriteLine("Rein");
+if (!ticket) Console.WriteLine("Kein Ticket");
+```
+---
+C# hört auf, sobald das Ergebnis klar ist (**Kurzschluss**). Das schützt vor Abstürzen:
+```
+int n = 0;
+if (n != 0 && 10 / n > 2) Console.WriteLine("ja");
+```
+`n != 0` ist falsch, also wird gar nicht erst geteilt.
+`&&` geht vor `||`. Im Zweifel Klammern setzen.
+> Was wird ausgegeben?
+```
+Console.WriteLine(true && false);
+```
+! Bei `&&` müssen beide wahr sein.
+> Was wird ausgegeben?
+```
+int x = 15;
+Console.WriteLine(x > 10 && x < 20);
+```
+! So prüfst du „zwischen“. `10 < x < 20` geht in C# nicht.
+? Welche Bedingung heißt „Samstag oder Sonntag“?
++ `tag == "Sa" || tag == "So"`
+- `tag == "Sa" || "So"`
+- `tag == "Sa" && tag == "So"`
+! Auf beiden Seiten muss ein kompletter Vergleich stehen.
+_ Kehre die Bedingung um.
+```
+bool pause = false;
+if ([[!]]pause) Console.WriteLine("Spiel läuft");
+```
+~ -, not, ~
+! `!pause` liest du „nicht Pause“.
+> Was wird ausgegeben?
+```
+bool a = true, b = false, c = false;
+Console.WriteLine(a || b && c);
+```
+! Erst `b && c` (falsch), dann `a ||` falsch ergibt wahr.
+? Was ist dasselbe wie `!(a && b)`?
++ `!a || !b`
+- `!a && !b`
+- `a || b`
+! Das ist die Regel von De Morgan: Beim Umdrehen wird aus und ein oder.
+## switch | switch und der Kurz-Vergleich
+`switch` vergleicht einen Wert mit vielen Möglichkeiten. Jeder Fall endet mit `break`.
+```
+string taste = "w";
+switch (taste)
+{
+    case "w":
+        Console.WriteLine("hoch");
+        break;
+    case "s":
+        Console.WriteLine("runter");
+        break;
+    default:
+        Console.WriteLine("?");
+        break;
+}
+```
+---
+Moderner ist der **switch-Ausdruck**. Er liefert direkt einen Wert, `_` heißt „alles andere“:
+```
+int note = 2;
+string text = note switch
+{
+    1 => "sehr gut",
+    2 => "gut",
+    _ => "naja"
+};
+Console.WriteLine(text);
+```
+Für nur zwei Fälle gibt es den **Fragezeichen-Operator**: `bedingung ? wennWahr : wennFalsch`
+```
+int hp = 5;
+string s = hp > 0 ? "lebt" : "tot";
+Console.WriteLine(s);
+```
+> Was wird ausgegeben?
+```
+int x = 8;
+Console.WriteLine(x % 2 == 0 ? "gerade" : "ungerade");
+```
+! Vor dem `:` steht der Wert für wahr.
+_ Was fehlt?
+```
+int tag = 9;
+string s = tag switch { 6 => "Sa", 7 => "So", [[_]] => "Werktag" };
+Console.WriteLine(s);
+```
+~ *, else, default
+! Der Unterstrich fängt alles andere auf.
+> Was wird ausgegeben?
+```
+int n = 2;
+switch (n)
+{
+    case 1:
+    case 2:
+        Console.Write("klein ");
+        break;
+    default:
+        Console.Write("groß ");
+        break;
+}
+Console.Write("fertig");
+```
+! Leere Fälle dürfen untereinander stehen, sie teilen sich den Code.
+* Wo ist der Fehler?
+```
+int a = 1;
+switch (a)
+{
+    case 1: Console.WriteLine("eins"); //!
+    default: Console.WriteLine("andere"); break;
+}
+```
+! Am Ende des Falls fehlt `break;`. C# lässt dich nicht aus Versehen weiterrutschen.
+> Was wird ausgegeben?
+```
+int p = 85;
+string n = p switch { >= 90 => "A", >= 80 => "B", _ => "C" };
+Console.WriteLine(n);
+```
+! Im switch-Ausdruck gehen auch Vergleiche. Der erste Treffer zählt.
+## p-taschen | Projekt: Taschenrechner
+% Lies drei Zeilen ein: erste Zahl, Rechenzeichen, zweite Zahl (ganze Zahlen). Gib das Ergebnis aus. Bei `/` durch 0: `Geht nicht`. Bei einem unbekannten Zeichen: `Unbekannt`.
+```
+int a = int.Parse(Console.ReadLine());
+string op = Console.ReadLine();
+int b = int.Parse(Console.ReadLine());
+
+```
+```
+int a = int.Parse(Console.ReadLine());
+string op = Console.ReadLine();
+int b = int.Parse(Console.ReadLine());
+if (op == "+") Console.WriteLine(a + b);
+else if (op == "-") Console.WriteLine(a - b);
+else if (op == "*") Console.WriteLine(a * b);
+else if (op == "/" && b == 0) Console.WriteLine("Geht nicht");
+else if (op == "/") Console.WriteLine(a / b);
+else Console.WriteLine("Unbekannt");
+```
+< 5 ; + ; 3
+< 5 ; - ; 8
+< 6 ; * ; 7
+< 9 ; / ; 2
+< 9 ; / ; 0
+< 1 ; ? ; 1
+! Prüf den Fall „durch 0“ vor dem normalen Teilen.

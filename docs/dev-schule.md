@@ -1,0 +1,32 @@
+# Dev-Schule – zuerst lesen
+
+C#-Ausbildung von null bis fortgeschritten: 19 Kapitel, 104 Lektionen, 468 Aufgaben. Zu finden unter Lernen → Ausbildung. Unabhängig von den Fach-Kursen.
+
+## Dateien
+- `js/dev/schule.js` Seiten und Runden · `js/dev/aufgaben.js` Aufgaben, Schritt-Ansicht, Editor · `js/dev/stand.js` Rechnung (Wiederholung, Wochenziele) · `js/dev/dev.css`
+- `tools/dev/inhalt/NN.txt` Lehrstoff, `plus.txt` Vergleiche, Fehler und Merksätze zu Kapitel 1–6 → `python3 tools/dev/bauen.py` → `js/dev/kurs.json` (nie von Hand ändern)
+- `bauen.py` lässt jedes Beispiel und jede Aufgabe mit dem echten Compiler laufen (`tools/dev/pruefer`), rechnet die Antworten selbst aus und bricht bei Fehlern ab.
+- Lernstand: Datenbank `meta`, id `devschule` (steht in der Sicherung).
+
+## Regeln
+- Falsch beantwortete Aufgaben kommen am Ende der Runde nochmal. Jede Lektion mischt bis zu 3 ältere Fragen ein.
+- Wiederholung je Thema: Stufe 0–6 mit 1, 2, 5, 12, 25, 50, 90 Tagen Abstand. Fehler: morgen wieder.
+- Wochenplan (montags neu): Zeit pro Woche, letzte Woche, Trefferquote, fällige Themen, schwächstes Thema.
+- Kapitel endet mit Test (ab 70 %). Überspringen per Test (ab 80 %), Übersprungenes wird später nachgeprüft.
+- Lektions-ids nie ändern, daran hängt der Fortschritt. Aufgaben nur hinten anhängen.
+
+## Format der Inhalte
+`# Kapitel | Untertitel` · `## id | Lektion` (Projekte: id mit `p-`) · `---` neue Karte · ``` Code · `i ` Stell dir vor · `x ` Typischer Fehler · `k ` Merksatz
+- `? ` Auswahl: `+ ` richtig, zweimal `- ` falsch
+- `> ` Ausgabe eintippen (Antwort wird berechnet)
+- `_ ` Lücke `[[richtig|auch richtig]]`, `~ a, b, c` drei falsche (oder mit ` ¦ ` getrennt)
+- `= ` Zeilen ordnen, höchstens 5
+- `* ` Zeile mit Schreibfehler, `*r ` Absturz, `*l ` Denkfehler: Zeile mit `//!` markieren
+- `% ` Programmieren: Startcode, Lösung, `< a ; b` Eingaben je Test, `m Regex | Hinweis` Pflicht im Code
+- `! ` Erklärung oder Tipp (immer nötig)
+
+## Tests
+`node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)
+
+## Offen
+iPad/Safari ungetestet. Ideen: Zeichenfläche für eigene Spiele, eigene Projekte in den Weg einbauen, weitere Kapitel (Web, Unity vertieft).

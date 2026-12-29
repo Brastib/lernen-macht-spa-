@@ -1,0 +1,489 @@
+# Methoden | Eigene Befehle bauen
+## methode | Deine erste Methode
+Eine **Methode** ist ein Stück Code mit Namen. Du schreibst es **einmal** und rufst es so oft auf, wie du willst.
+```
+void Trennlinie()
+{
+    Console.WriteLine("-----");
+}
+
+Trennlinie();
+Console.WriteLine("Menü");
+Trennlinie();
+```
+`void` heißt: Sie gibt nichts zurück. Die runden Klammern gehören immer dazu, beim Bauen und beim Aufrufen.
+---
+Beim Aufruf **springt** das Programm in die Methode, macht alles darin und kommt **an dieselbe Stelle** zurück.
+Nur weil eine Methode dasteht, läuft sie noch nicht. Erst der **Aufruf** startet sie.
+Schau dir den Weg oben Schritt für Schritt an.
+i Ein Rezept im Kochbuch: „Soße machen“ steht dort einmal. In fünf Gerichten steht dann nur „siehe Soße“. Änderst du das Rezept, schmecken alle fünf anders.
+x Die Klammern beim Aufruf vergessen: `Trennlinie;` ruft nichts auf.
+k Einmal bauen, mit Name() aufrufen, danach geht es an derselben Stelle weiter.
+> Was wird ausgegeben?
+```
+void A() { Console.Write("A"); }
+Console.Write("1");
+A();
+Console.Write("2");
+A();
+```
+! Bei jedem `A();` springt das Programm hinein und wieder zurück.
+> Was wird ausgegeben?
+```
+void Hallo() { Console.Write("Hallo"); }
+Console.Write("Fertig");
+```
+! Die Methode wird gebaut, aber nie aufgerufen.
+_ Rufe die Methode auf.
+```
+void Los() { Console.WriteLine("Los!"); }
+[[Los()]];
+```
+~ Los, void Los(), call Los
+! Zum Aufrufen gehören immer die Klammern.
+? Was ist der größte Vorteil von Methoden?
++ Code steht nur an einer Stelle und hat einen Namen
+- Das Programm wird automatisch schneller
+- Man braucht keine Variablen mehr
+! Musst du etwas ändern, änderst du es genau einmal.
+% Bau eine Methode `Jubel`, die `Hurra!` ausgibt, und rufe sie dreimal auf.
+```
+
+```
+```
+void Jubel() { Console.WriteLine("Hurra!"); }
+Jubel();
+Jubel();
+Jubel();
+```
+m void\s+Jubel | Bau eine Methode mit dem Namen Jubel.
+! void Jubel() { … } und darunter dreimal Jubel();
+## parameter | Parameter: Werte mitgeben
+In die Klammern kannst du Werte **hineingeben**. Dafür schreibst du beim Bauen Typ und Name hin:
+```
+void Gruss(string name, int level)
+{
+    Console.WriteLine($"{name} (Level {level})");
+}
+
+Gruss("Mia", 5);
+Gruss("Tom", 12);
+```
+Beim ersten Aufruf ist `name` „Mia“ und `level` 5. Beim zweiten Mal sind es andere Werte, der Code bleibt gleich.
+---
+Ein Parameter bekommt eine **Kopie** des Werts. Änderst du ihn in der Methode, bleibt die Variable draußen gleich:
+```
+void Verdopple(int x)
+{
+    x = x * 2;
+}
+int zahl = 5;
+Verdopple(zahl);
+Console.WriteLine(zahl);   // immer noch 5
+```
+i Ein Getränkeautomat: Der Schlitz für die Münze ist der Parameter. Der Automat bleibt gleich, aber was hineinkommt, ändert, was passiert.
+x Werte in der falschen Reihenfolge geben. Der erste Wert geht immer in den ersten Parameter.
+k Beim Bauen Typ und Name, beim Aufrufen nur die Werte, in derselben Reihenfolge.
+> Was wird ausgegeben?
+```
+void Zeig(int a, int b) { Console.WriteLine(a - b); }
+Zeig(3, 10);
+```
+! `a` ist 3 und `b` ist 10.
+> Was wird ausgegeben?
+```
+void Plus(int n) { n += 100; }
+int gold = 5;
+Plus(gold);
+Console.WriteLine(gold);
+```
+! Die Methode ändert nur ihre eigene Kopie.
+_ Was fehlt?
+```
+void Schaden([[int]] wert) { Console.WriteLine($"-{wert} HP"); }
+Schaden(20);
+```
+~ void, var, wert
+! Jeder Parameter braucht einen Typ. `var` geht hier nicht.
+* Wo ist der Fehler?
+```
+void Kauf(string item, int preis) { Console.WriteLine(item + preis); }
+Kauf("Trank", 25);
+Kauf(100, "Schwert"); //!
+```
+! Reihenfolge vertauscht: erst der Text, dann die Zahl.
+% Bau `Linie(int laenge)`, die eine Zeile mit so vielen `=` ausgibt. Der Aufruf steht schon da.
+```
+int n = int.Parse(Console.ReadLine());
+Linie(n);
+Linie(3);
+
+```
+```
+int n = int.Parse(Console.ReadLine());
+Linie(n);
+Linie(3);
+void Linie(int laenge)
+{
+    for (int i = 0; i < laenge; i++) Console.Write("=");
+    Console.WriteLine();
+}
+```
+< 5
+< 10
+m void\s+Linie\s*\(\s*int | Bau void Linie(int laenge).
+! Schleife mit Write("="), danach ein leeres WriteLine().
+## return | return: ein Ergebnis zurückgeben
+Eine Methode kann auch etwas **zurückgeben**. Statt `void` steht dann der **Typ** des Ergebnisses davor:
+```
+int Quadrat(int x)
+{
+    return x * x;
+}
+
+int a = Quadrat(4);
+Console.WriteLine(a);              // 16
+Console.WriteLine(Quadrat(3) + 1); // 10
+```
+Der Aufruf `Quadrat(4)` wird durch sein Ergebnis **ersetzt**. Du kannst ihn überall hinschreiben, wo auch eine Zahl stehen dürfte.
+---
+`return` macht **zwei** Dinge: Es gibt den Wert zurück und **beendet** die Methode sofort.
+```
+string Bewerte(int p)
+{
+    if (p < 0) return "ungültig";
+    if (p >= 50) return "bestanden";
+    return "leider nicht";
+}
+Console.WriteLine(Bewerte(70));
+```
+Für kurze Methoden gibt es die Pfeil-Schreibweise: `int Quadrat(int x) => x * x;`
+i Du schickst jemanden zum Bäcker. `void` heißt: Er geht hin und kommt mit leeren Händen zurück. Mit `return` bringt er dir die Brötchen mit, und du kannst sie weiterverwenden.
+x Ausgeben und Zurückgeben verwechseln. `Console.WriteLine` zeigt etwas auf dem Bildschirm. Nur `return` gibt den Wert an das Programm.
+k return gibt den Wert zurück und verlässt die Methode sofort.
+> Was wird ausgegeben?
+```
+int Doppelt(int x) { return x * 2; }
+Console.WriteLine(Doppelt(Doppelt(3)));
+```
+! Innen zuerst: 6, dann 12.
+> Was wird ausgegeben?
+```
+int F(int x)
+{
+    if (x > 10) return 1;
+    return 2;
+}
+Console.WriteLine(F(20));
+```
+! Nach dem ersten `return` ist die Methode vorbei.
+_ Was fehlt?
+```
+bool IstGerade(int n) => n % 2 == 0;
+[[int]] Summe(int a, int b) { return a + b; }
+Console.WriteLine($"{IstGerade(4)} {Summe(1, 2)}");
+```
+~ void, return, bool
+! Das Ergebnis ist eine ganze Zahl, also `int`.
+* Wo ist der Fehler?
+```
+int Groesser(int a, int b) //!
+{
+    if (a > b) return a;
+}
+Console.WriteLine(Groesser(3, 2));
+```
+! Was ist, wenn `a` nicht größer ist? Jeder Weg braucht ein `return`.
+? Was macht `Rechne(5);`, wenn `Rechne` ein `int` zurückgibt?
++ Es läuft, aber das Ergebnis geht verloren
+- Es gibt einen Fehler
+- Das Ergebnis wird ausgegeben
+! Speichere es in einer Variable oder benutze es direkt.
+% Bau `bool IstPrim(int n)`. Eine Primzahl ist größer als 1 und nur durch 1 und sich selbst teilbar.
+```
+Console.WriteLine(IstPrim(int.Parse(Console.ReadLine())));
+
+```
+```
+Console.WriteLine(IstPrim(int.Parse(Console.ReadLine())));
+bool IstPrim(int n)
+{
+    if (n < 2) return false;
+    for (int i = 2; i * i <= n; i++) if (n % i == 0) return false;
+    return true;
+}
+```
+< 7
+< 1
+< 9
+< 2
+< 97
+! Probier alle Teiler ab 2. Sobald einer passt: return false. Am Ende return true.
+## scope | Wo lebt eine Variable?
+Eine Variable lebt nur **in dem Block** `{ }`, in dem sie angelegt wurde. Das heißt **Gültigkeitsbereich** (Scope).
+```
+int aussen = 1;
+if (aussen == 1)
+{
+    int innen = 2;
+    Console.WriteLine(aussen + innen);   // geht
+}
+Console.WriteLine(aussen);   // geht
+// innen gibt es hier nicht mehr
+```
+Von **innen** darfst du nach außen schauen, aber nicht andersherum.
+---
+Darum legst du eine Variable **vor** die Schleife, wenn sie danach noch gebraucht wird:
+```
+int summe = 0;                 // lebt weiter
+for (int i = 1; i <= 3; i++)
+{
+    int quadrat = i * i;       // in jeder Runde neu
+    summe += quadrat;
+}
+Console.WriteLine(summe);
+```
+i Ein Hotelzimmer: Was du im Zimmer lässt, ist beim Auschecken weg. Was in der Lobby steht, sehen alle Gäste, auch die im Zimmer.
+x Den Zähler **in** der Schleife anlegen. Dann fängt er in jeder Runde wieder bei 0 an.
+k Eine Variable lebt von ihrer Zeile bis zur schließenden Klammer ihres Blocks.
+* Wo ist der Fehler?
+```
+int hp = 10;
+if (hp > 5) { string info = "gut"; Console.WriteLine(info); }
+hp--;
+Console.WriteLine(info); //!
+```
+! `info` lebt nur in den Klammern vom `if`.
+> Was wird ausgegeben?
+```
+int n = 0;
+for (int i = 0; i < 3; i++)
+{
+    int k = 0;
+    k++;
+    n += k;
+}
+Console.WriteLine(n);
+```
+! `k` ist in jeder Runde neu und wird immer nur 1. `n` lebt draußen und sammelt.
+? Warum ist es gut, Variablen möglichst klein leben zu lassen?
++ Man muss weniger gleichzeitig im Kopf haben
+- Das Programm braucht dann keinen Speicher
+- C# verlangt es
+! Je kleiner der Bereich, desto weniger kann aus Versehen etwas anderes die Variable ändern.
+_ Die Summe soll nach der Schleife noch da sein. Welche Zeile gehört vor die Schleife?
+```
+[[int s = 0;|var s = 0;]]
+for (int i = 0; i < 4; i++) s += i;
+Console.WriteLine(s);
+```
+~ int i = 0;, s = 0;, s += 0;
+! Anlegen vor der Schleife, benutzen in der Schleife und danach.
+## mehr-param | Standardwerte, Namen und Überladen
+Parameter können einen **Standardwert** haben. Dann darfst du sie weglassen. Und du kannst Werte **mit Namen** angeben:
+```
+void Spawn(string typ, int anzahl = 1, bool boss = false)
+{
+    Console.WriteLine($"{anzahl} x {typ} {(boss ? "BOSS" : "")}");
+}
+Spawn("Slime");
+Spawn("Drache", boss: true);
+Spawn("Ork", 5);
+```
+Parameter mit Standardwert müssen **hinten** stehen.
+---
+**Überladen**: In einer Klasse darf es Methoden mit **gleichem Namen** geben, wenn die Parameter verschieden sind. C# sucht die passende aus. Darum kann `Console.WriteLine` Text, Zahlen und vieles mehr.
+```
+Console.WriteLine(Rechner.Plus(1, 2));
+Console.WriteLine(Rechner.Plus("a", "b"));
+
+static class Rechner
+{
+    public static int Plus(int a, int b) => a + b;
+    public static string Plus(string a, string b) => a + " und " + b;
+}
+```
+Mit `params` nimmt eine Methode **beliebig viele** Werte an: `int Summe(params int[] zahlen)`.
+i Pizza bestellen: „Eine Margherita“ reicht, dann bekommst du die normale Größe. Nur wenn du etwas anderes willst, sagst du es dazu: „Größe: groß“.
+x `f(true, false, true)` aufrufen. Niemand weiß, was das heißt. Schreib die Namen dazu.
+k Standardwerte hinten, Namen machen Aufrufe lesbar, Überladen heißt gleicher Name mit anderen Parametern.
+> Was wird ausgegeben?
+```
+int Preis(int stueck, int je = 2) => stueck * je;
+Console.WriteLine(Preis(5) + Preis(5, 3));
+```
+! 10 + 15.
+> Was wird ausgegeben?
+```
+int Summe(params int[] z) { int s = 0; foreach (int x in z) s += x; return s; }
+Console.WriteLine(Summe(1, 2, 3, 4));
+```
+! `params` packt alle Werte in ein Array.
+* Wo ist der Fehler?
+```
+void A(int x, int y = 5) { Console.WriteLine(x + y); }
+void B(int x = 5, int y) { Console.WriteLine(x + y); } //!
+A(1);
+B(1, 2);
+```
+! Werte mit Standard stehen immer hinten.
+_ Ruf mit Namen auf.
+```
+void Ton(string name, int lautstaerke = 50) { Console.WriteLine(name + lautstaerke); }
+Ton("Knall", [[lautstaerke]]: 90);
+```
+~ int, volume, name
+! Der Name des Parameters, dann ein Doppelpunkt.
+## refout | ref, out und Tupel
+Normalerweise bekommt eine Methode eine **Kopie**. Mit `ref` arbeitet sie mit dem **Original**:
+```
+void Heile(ref int hp) { hp += 10; }
+int leben = 50;
+Heile(ref leben);
+Console.WriteLine(leben);   // 60
+```
+`out` ist ähnlich, aber nur zum Herausgeben. Das kennst du von `TryParse`.
+---
+Willst du **mehrere Werte** zurückgeben, nimm lieber ein **Tupel**. Das ist klarer als `ref` und `out`:
+```
+(int min, int max) Grenzen(int[] a)
+{
+    int min = a[0], max = a[0];
+    foreach (int x in a) { if (x < min) min = x; if (x > max) max = x; }
+    return (min, max);
+}
+var (klein, gross) = Grenzen([4, 9, 2]);
+Console.WriteLine($"{klein} bis {gross}");
+```
+i Ohne `ref` gibst du eine Fotokopie weiter, und jemand malt auf der Kopie herum. Mit `ref` gibst du das Original aus der Hand.
+x Überall `ref` benutzen. Wer den Aufruf liest, erwartet meistens nicht, dass sich seine Variable ändert.
+k ref ändert das Original, Tupel geben mehrere Werte zurück.
+> Was wird ausgegeben?
+```
+void Tausch(ref int a, ref int b) { (a, b) = (b, a); }
+int x = 1, y = 2;
+Tausch(ref x, ref y);
+Console.WriteLine($"{x}{y}");
+```
+! Mit `ref` werden die echten Variablen getauscht. `(a, b) = (b, a)` ist der kurze Tausch-Trick.
+_ Was fehlt?
+```
+void Null(ref int z) { z = 0; }
+int p = 9;
+Null([[ref]] p);
+Console.WriteLine(p);
+```
+~ out, var, in
+! `ref` muss auch beim Aufruf stehen. So sieht jeder, dass sich etwas ändern kann.
+> Was wird ausgegeben?
+```
+(string, int) Held() => ("Kim", 7);
+var (n, l) = Held();
+Console.WriteLine(n + l);
+```
+! Das Tupel wird in zwei Variablen ausgepackt.
+? Eine Methode soll Name und Alter zurückgeben. Was ist am klarsten?
++ Ein Tupel oder eine eigene Klasse
+- Zwei `ref`-Parameter
+- Ein Text „Name;Alter“
+! Rückgabewerte sind leichter zu verstehen als versteckte Änderungen.
+## rekursion | Rekursion: Methode ruft sich selbst
+Eine Methode darf **sich selbst** aufrufen. Das heißt **Rekursion**. Sie löst ein großes Problem, indem sie ein etwas **kleineres** löst.
+Sie braucht immer zwei Teile:
+**1. Abbruch**: der einfachste Fall, bei dem Schluss ist.
+**2. Schritt**: ruft sich mit einem **kleineren** Wert auf.
+```
+int Fakultaet(int n)
+{
+    if (n <= 1) return 1;            // Abbruch
+    return n * Fakultaet(n - 1);     // Schritt
+}
+Console.WriteLine(Fakultaet(4));     // 4*3*2*1
+```
+---
+So läuft es ab: `Fakultaet(4)` wartet auf `Fakultaet(3)`, das wartet auf `Fakultaet(2)`, das auf `Fakultaet(1)`. Die 1 kommt zurück, und dann wird von innen nach außen gerechnet: 1, 2, 6, 24.
+Ohne Abbruch stapeln sich die Aufrufe, bis der Speicher dafür voll ist: **Stack Overflow**.
+Rekursion passt gut zu Dingen, die sich selbst enthalten: Ordner in Ordnern, Labyrinthe, Bäume.
+i Du stehst in einer Schlange und willst wissen, der Wievielte du bist. Du fragst den vor dir, der fragt den vor ihm. Der Erste sagt „1“, und auf dem Rückweg zählt jeder eins dazu.
+x Den Abbruch vergessen oder den Wert nicht kleiner machen.
+k Erst der Abbruch, dann der Aufruf mit etwas Kleinerem.
+> Was wird ausgegeben?
+```
+void Runter(int n)
+{
+    if (n == 0) return;
+    Console.Write(n);
+    Runter(n - 1);
+}
+Runter(3);
+```
+! Erst schreiben, dann der nächste Aufruf mit einem weniger.
+> Was wird ausgegeben?
+```
+void Hoch(int n)
+{
+    if (n == 0) return;
+    Hoch(n - 1);
+    Console.Write(n);
+}
+Hoch(3);
+```
+! Hier wird **nach** dem inneren Aufruf geschrieben. Also kommt die 1 zuerst.
+_ Baue den Abbruch ein.
+```
+int Summe(int n)
+{
+    if (n == 0) [[return 0;]]
+    return n + Summe(n - 1);
+}
+Console.WriteLine(Summe(4));
+```
+~ break;, continue;, return n - 1;
+! Die Summe von nichts ist 0.
+? Was passiert ohne Abbruch?
++ Stack Overflow, das Programm stürzt ab
+- Es kommt 0 heraus
+- C# bemerkt es vor dem Start
+! Jeder offene Aufruf braucht Platz auf dem Stack, und der ist begrenzt.
+% Bau `int Fib(int n)` rekursiv: Fib(0) = 0, Fib(1) = 1, danach immer die Summe der zwei Zahlen davor.
+```
+Console.WriteLine(Fib(int.Parse(Console.ReadLine())));
+
+```
+```
+Console.WriteLine(Fib(int.Parse(Console.ReadLine())));
+int Fib(int n) => n < 2 ? n : Fib(n - 1) + Fib(n - 2);
+```
+< 0
+< 1
+< 7
+< 15
+! if (n < 2) return n; sonst Fib(n - 1) + Fib(n - 2).
+## p-kampf | Projekt: Rundenkampf
+% Zwei Kämpfer schlagen abwechselnd zu, Spieler A fängt an. Lies `hpA`, `atkA`, `hpB`, `atkB` ein (je eine Zeile). Nach jedem Schlag eine Zeile: `A trifft, B hat 7 HP`. Unter 0 gibt es nicht, dann steht dort 0. Am Ende: `A gewinnt` oder `B gewinnt`. Teile es in Methoden auf.
+```
+int Lies() => int.Parse(Console.ReadLine());
+int hpA = Lies(), atkA = Lies(), hpB = Lies(), atkB = Lies();
+
+```
+```
+int Lies() => int.Parse(Console.ReadLine());
+int hpA = Lies(), atkA = Lies(), hpB = Lies(), atkB = Lies();
+int Schlag(string wer, string gegen, int hp, int atk)
+{
+    hp = Math.Max(0, hp - atk);
+    Console.WriteLine($"{wer} trifft, {gegen} hat {hp} HP");
+    return hp;
+}
+while (true)
+{
+    hpB = Schlag("A", "B", hpB, atkA);
+    if (hpB == 0) { Console.WriteLine("A gewinnt"); break; }
+    hpA = Schlag("B", "A", hpA, atkB);
+    if (hpA == 0) { Console.WriteLine("B gewinnt"); break; }
+}
+```
+< 10 ; 4 ; 12 ; 3
+< 5 ; 1 ; 20 ; 3
+< 1 ; 99 ; 1 ; 99
+! Math.Max(0, hp - atk) verhindert negative HP. Bau dir eine Methode Schlag, die die neuen HP zurückgibt.

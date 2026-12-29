@@ -1,0 +1,230 @@
+// Dev-Schule: Bausteine der Oberfläche – Text, Code mit Farben, Schritt-Ansicht, Editor und die sechs Aufgaben-Arten.
+import { h, icon } from '../ui.js';
+import { runCsharp, stopCsharp, csharpBereit } from '../csharp.js';
+
+// ---------- Text: **fett** und `code` ----------
+export function text(s) {
+  return String(s).split('\n').map((z) => h('p', null, ...inline(z)));
+}
+export function inline(z) {
+  return z.split(/(`[^`]+`|\*\*.+?\*\*)/).filter(Boolean).map((t) => {
+    if (t[0] === '`') return h('code', { text: t.slice(1, -1) });
+    if (t.startsWith('**')) return h('b', null, ...inline(t.slice(2, -2)));
+    return t.replace(/\\\*/g, '*');
+  });
+}
+
+// ---------- Code mit Farben ----------
+const TOK = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(\$?"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+')|\b(\d[\d_.]*[mfdL]?)\b|\b(using|namespace|class|struct|record|enum|interface|abstract|virtual|override|sealed|static|const|readonly|public|private|protected|internal|void|int|string|double|float|decimal|bool|char|long|object|dynamic|var|new|this|base|null|true|false|if|else|switch|case|default|when|while|do|for|foreach|in|is|as|and|or|not|break|continue|return|yield|try|catch|finally|throw|lock|async|await|out|ref|params|get|set|init|value|with|where|event|operator|checked|unchecked|typeof)\b|\b([A-Z]\w*)\b/g;
+export function farbig(code) {
+  const out = []; let i = 0;
+  for (const m of code.matchAll(TOK)) {
+    if (m.index > i) out.push(code.slice(i, m.index));
+    out.push(h('span.dvf-' + (m[1] ? 'k' : m[2] ? 's' : m[3] ? 'n' : m[4] ? 'w' : 't'), { text: m[0] })); i = m.index + m[0].length;
+  }
+  if (i < code.length) out.push(code.slice(i));
+  return out;
+}
+// Zeilen einzeln, damit man sie markieren oder antippen kann. markiert = Index oder -1
+export function zeilen(code, { tippen = null } = {}) {
+  const box = h('div.dvcode' + (tippen ? '.dvtap' : ''), { role: tippen ? 'group' : null });
+  code.split('\n').forEach((z, i) => box.append(h(tippen ? 'button.dvz' : 'div.dvz', { on: tippen ? { click: () => tippen(i) } : {} }, h('i', { text: i + 1 }), h('span', null, ...(z ? farbig(z) : [' '])))));
+  return box;
+}
+
+// ---------- Schritt für Schritt ----------
+// spur: [[zeile, [[name, wert]…], Länge der Ausgabe], …] – die Zeile läuft als Nächstes; 0 = fertig
+export function schritte(code, spur, aus) {
+  let n = 0;
+  const c = zeilen(code), info = h('p.dvsinfo', { 'aria-live': 'polite' }), vars = h('div.dvvars'), out = h('pre.dvout'), zahl = h('span.dvszahl');
+  const zur = h('button.btn', { on: { click: () => geh(n - 1) } }, icon('left'), h('span', { text: 'Zurück' })), wei = h('button.btn.primary', { on: { click: () => geh(n + 1) } }, h('span', { text: 'Weiter' }), icon('right'));
+  const wo = (z) => (z ? `Zeile ${z}` : 'Ende');
+  function geh(k) {
+    n = Math.max(0, Math.min(spur.length - 1, k));
+    const [z, v, l] = spur[n], alt = n ? spur[n - 1] : null, vor = new Map(alt ? alt[1] : []);
+    [...c.children].forEach((e, i) => { e.classList.toggle('jetzt', i === z - 1); e.classList.toggle('eben', !!alt && i === alt[0] - 1 && i !== z - 1); });
+    const neu = alt ? aus.slice(alt[2], l) : '', anders = v.filter(([a, w]) => a !== 'this' && vor.get(a) !== w);
+    const satz = [];
+    if (!alt) satz.push(`Das Programm startet bei Zeile ${z}.`);
+    else {
+      satz.push(`Zeile ${alt[0]} ist gelaufen.`);
+      for (const [a, w] of anders) satz.push(vor.has(a) ? `${a} ist jetzt ${w}.` : `${a} gibt es jetzt mit dem Wert ${w}.`);
+      if (neu) satz.push(neu.trim() ? `Ausgegeben: ${neu.trim().replace(/\n/g, ' ⏎ ')}` : 'Eine neue Zeile beginnt.');
+      const weg = alt[1].filter(([a]) => a !== 'this' && !v.some((x) => x[0] === a));
+      if (weg.length && z) satz.push(`${weg.map((x) => x[0]).join(', ')} gibt es hier nicht (mehr).`);
+      satz.push(z ? `Als Nächstes: ${wo(z)}.` : n === spur.length - 1 ? 'Das Programm ist fertig.' : '');
+    }
+    info.textContent = satz.filter(Boolean).join(' ');
+    vars.replaceChildren(...(v.length ? v.map(([a, w]) => h('div.dvvar' + (alt && vor.get(a) !== w ? '.neu' : ''), null, h('b', { text: a === 'this' ? 'dieses Objekt' : a }), h('span', { text: w }))) : [h('small', { text: 'Noch keine Variablen' })]));
+    out.textContent = aus.slice(0, l) || ' ';
+    zahl.textContent = `${n + 1} von ${spur.length}`; zur.disabled = n === 0; wei.disabled = n === spur.length - 1;
+  }
+  const el = h('div.dvschritte', null, c, info, h('div.dvsreihe', null, h('div', null, h('h4', { text: 'Variablen' }), vars), h('div', null, h('h4', { text: 'Ausgabe bis hier' }), out)), h('div.dvsknopf', null, zur, zahl, wei));
+  geh(0);
+  return el;
+}
+
+// ---------- Code in einer Erklärung: Ergebnis, Schritte, selbst ausprobieren ----------
+export function beispiel(code, aus, spur) {
+  const unten = h('div.dvbunten'), knopf = (t, ic, fn) => h('button.btn.small', { on: { click: (e) => { for (const b of leiste.children) b.classList.toggle('on', b === e.currentTarget); fn(); } } }, icon(ic), h('span', { text: t }));
+  const haupt = zeilen(code), leiste = h('div.dvbleiste', null,
+    aus != null ? knopf('Ausgabe', 'play', () => { haupt.hidden = false; unten.replaceChildren(h('pre.dvout', { text: aus || '(keine Ausgabe)' })); }) : null,
+    spur ? knopf('Schritt für Schritt', 'list', () => { haupt.hidden = true; unten.replaceChildren(schritte(code, spur, aus)); }) : null,
+    knopf('Selbst ändern', 'edit', () => { haupt.hidden = true; unten.replaceChildren(editor(code).el); }));
+  return h('div.dvbeispiel', null, haupt, leiste, unten);
+}
+
+// ---------- Editor ----------
+const KOPF = ['⇥', '( )', '[ ]', '{ }', '" "', ';', '=', '<', '>', '+', '-', '*', '/', '%', '!', '&&', '||', '=>', '$', '_', '.', ','];
+export function editor(start, { ohneStart = false } = {}) {
+  const ta = h('textarea.dvedit', { spellcheck: false, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', wrap: 'off', 'aria-label': 'Dein Code' });
+  ta.value = start; ta.rows = Math.max(6, Math.min(18, start.split('\n').length + 2));
+  const ein = (t, back = 0) => { ta.focus(); ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end'); if (back) ta.setSelectionRange(ta.selectionEnd - back, ta.selectionEnd - back); hoch(); };
+  const hoch = () => { ta.rows = Math.max(6, Math.min(22, ta.value.split('\n').length + 1)); };
+  // iPad und iPhone tippen „schöne“ Zeichen: im Code müssen es die einfachen sein
+  const EINFACH = { '„': '"', '“': '"', '”': '"', '‚': "'", '‘': "'", '’': "'", '—': '--', '–': '--', '…': '...' };
+  ta.addEventListener('input', (e) => {
+    if (/^insert(Text|ReplacementText)$/.test(e.inputType || '')) { const p = ta.selectionStart, c = EINFACH[ta.value[p - 1]]; if (c) ta.setRangeText(c, p - 1, p, 'end'); }
+    hoch();
+  });
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); ein('    '); }
+    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+      const v = ta.value, s = ta.selectionStart, z = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
+      e.preventDefault(); const tief = z.match(/^\s*/)[0];
+      if (/\{\s*$/.test(z) && v[s] === '}') { ein('\n' + tief + '    \n' + tief, tief.length + 1); } else ein('\n' + tief + (/\{\s*$/.test(z) ? '    ' : ''));
+    }
+    if (e.key === '}' && /(^|\n)( {4,})$/.test(ta.value.slice(0, ta.selectionStart))) { e.preventDefault(); ta.setSelectionRange(ta.selectionStart - 4, ta.selectionEnd); ein('}'); }
+  });
+  const tasten = h('div.cdkeys', null, ...KOPF.map((k) => h('button.key', { text: k, 'aria-label': k === '⇥' ? 'Einrücken' : k, on: { pointerdown: (e) => { e.preventDefault(); k === '⇥' ? ein('    ') : k.includes(' ') ? ein(k.replace(' ', ''), 1) : ein(k); } } })));
+  const out = h('div.dvkons', { hidden: true });
+  const zeile = (n, sp = 1) => { const zs = ta.value.split('\n'), p = zs.slice(0, n - 1).reduce((a, x) => a + x.length + 1, 0) + Math.min(sp - 1, (zs[n - 1] || '').length); ta.focus(); ta.setSelectionRange(p, p); };
+  const los = h('button.btn.small', { on: { click: () => (los.dataset.an ? stopCsharp() : freiLaufen()) } }, icon('play'), h('span', { text: 'Starten' }));
+  async function freiLaufen() {
+    out.hidden = false; out.textContent = ''; los.dataset.an = '1'; los.lastChild.textContent = 'Stopp';
+    await laufen(ta.value, null, out, zeile);
+    delete los.dataset.an; los.lastChild.textContent = 'Starten';
+  }
+  const el = h('div.dveditor', null, tasten, ta, ohneStart ? null : h('div.dvbleiste', null, los, h('button.btn.small', { on: { click: () => { ta.value = start; hoch(); } } }, icon('restore'), h('span', { text: 'Von vorn' }))), out);
+  return { el, ta, out, zeile };
+}
+
+// Programm laufen lassen. eingaben = null: es wird gefragt. Ergebnis: { aus, fehler: [Text], ok, zeit }
+export function laufen(code, eingaben, ziel, zeile, zeitlimit = 0) {
+  return new Promise((fertig) => {
+    let aus = '', ok = true, uhr = null, zeit = false, lade = null; const fehler = [];
+    const anf = () => { if (zeitlimit && !uhr) uhr = setTimeout(() => { zeit = true; ok = false; stopCsharp(); }, zeitlimit); };
+    const pre = ziel ? h('pre.dvout') : null; if (pre) ziel.append(pre);
+    if (csharpBereit()) anf();
+    runCsharp(code, {
+      aus: (t, k) => { if (/^cs/.test(k)) aus += t; else if (k === 'err') { ok = false; fehler.push(t.trim()); } if (pre) { pre.append(h('span.' + (k || 'cs7'), { text: t })); pre.scrollTop = pre.scrollHeight; } },
+      leeren: () => { aus = ''; if (pre) pre.textContent = ''; },
+      laden: (n, von) => {
+        if (n === null) { lade?.remove(); lade = null; anf(); return; }
+        if (!ziel) return;
+        if (!lade) { lade = h('p.csload'); ziel.prepend(lade); }
+        lade.textContent = von ? `C# wird geladen … ${n} von ${von} Teilen` : 'C# wird geladen (nur beim ersten Mal, ca. 26 MB) …';
+      },
+      stelle: (z, sp, k) => { if (pre && z) pre.append(h('button.csline.' + k, { text: 'Zeile ' + z, on: { click: () => zeile?.(z, sp) } }), ' '); },
+      frage: () => new Promise((los) => {
+        const f = h('input.field.ioin', { type: 'text', autocomplete: 'off', autocapitalize: 'off', placeholder: 'Eingabe, dann Enter' });
+        const weg = () => { r.remove(); pre?.append(h('span.in', { text: f.value + '\n' })); los(f.value); };
+        const r = h('div.iorow', null, f, h('button.btn.primary', { text: 'OK', on: { click: weg } }));
+        f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); weg(); } });
+        ziel?.append(r); setTimeout(() => f.focus(), 30);
+      }),
+    }, eingaben).then(() => { clearTimeout(uhr); lade?.remove(); fertig({ aus, fehler, ok, zeit }); });
+  });
+}
+
+// ---------- Aufgaben ----------
+const mischen = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const glatt = (s) => String(s).replace(/\r/g, '').split('\n').map((z) => z.trimEnd()).join('\n').replace(/\n+$/, '');
+const eng = (s) => s.replace(/[„“”]/g, '"').replace(/[‚‘’]/g, "'").replace(/\s+/g, ' ').trim();
+export const TITEL = { wahl: 'Wähle aus', ausgabe: 'Lies den Code', luecke: 'Füll die Lücke', ordnen: 'Sortiere', fehler: 'Finde den Fehler', code: 'Programmiere' };
+
+// Jede Aufgabe: { el, pruefen() → { ok, loesung? } | null (noch nichts gewählt), sperren(), zeigen() }. bereit(b) schaltet den Prüfen-Knopf.
+export function aufgabe(q, { hilfe = true, bereit = () => {}, weiter = () => {} } = {}) {
+  const kopf = h('div.dvfrage', null, ...text(q.f));
+  const F = { wahl, ausgabe, luecke, ordnen, fehler, code }[q.a](q, { hilfe, bereit, weiter });
+  return { ...F, el: h('div.dvaufgabe', null, kopf, F.el) };
+}
+function wahl(q, { bereit }) {
+  let sel = -1; const m = mischen(q.o.map((t, i) => ({ t, i })));
+  const kn = m.map((o, n) => h('button.dvopt', { 'aria-pressed': 'false', on: { click: () => { sel = n; kn.forEach((k, j) => { k.classList.toggle('on', j === n); k.setAttribute('aria-pressed', j === n); }); bereit(true); } } }, h('span', null, ...inline(o.t))));
+  return { el: h('div', null, q.c ? zeilen(q.c) : null, h('div.dvopts', null, ...kn)),
+    pruefen: () => ({ ok: m[sel].i === 0 }),
+    sperren: (ok) => kn.forEach((k, j) => { k.disabled = true; if (m[j].i === 0) k.classList.add('gut'); else if (j === sel) k.classList.add('schlecht'); }) };
+}
+function ausgabe(q, { bereit, weiter }) {
+  const viele = q.x.includes('\n');
+  const f = h(viele ? 'textarea.field.dvein' : 'input.field.dvein', { rows: viele ? 3 : null, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: false, placeholder: viele ? 'Ausgabe, jede Zeile neu' : 'Das steht auf dem Bildschirm', 'aria-label': 'Deine Antwort' });
+  f.addEventListener('input', () => bereit(!!f.value.trim()));
+  if (!viele) f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && f.value.trim()) { e.preventDefault(); weiter(); } });
+  // Anführungszeichen, Leerzeichen am Rand und True/true sind keine echten Fehler; der Unterschied wird aber gezeigt
+  const locker = (s) => eng(glatt(s).replace(/\n/g, ' ⏎ ')).replace(/^(true|false)$/i, (x) => x[0].toUpperCase() + x.slice(1).toLowerCase());
+  return { el: h('div', null, zeilen(q.c), f), fokus: () => f.focus(),
+    pruefen: () => { const a = locker(f.value), b = locker(q.x); return { ok: a === b, genau: glatt(f.value) === q.x, loesung: q.x }; },
+    sperren: (ok) => { f.disabled = true; f.classList.add(ok ? 'gut' : 'schlecht'); } };
+}
+function luecke(q, { hilfe, bereit, weiter }) {
+  const [v, n] = q.c, pre = h('pre.dvcode.dvfrei');
+  const richtig = (s) => q.x.some((x) => eng(x) === eng(s) || eng(x).replace(/ /g, '') === eng(s).replace(/ /g, ''));
+  if (hilfe) {
+    let sel = null; const loch = h('span.dvloch', { text: '      ' });
+    const kn = mischen([q.x[0], ...(q.d || [])]).map((t) => h('button.dvopt.dvchip', { on: { click: () => { sel = t; loch.textContent = t; loch.classList.add('voll'); kn.forEach((k) => k.classList.toggle('on', k.dataset.t === t)); bereit(true); } }, 'data-t': t }, h('code', { text: t })));
+    pre.append(...farbig(v), loch, ...farbig(n));
+    return { el: h('div', null, pre, h('div.dvchips', null, ...kn)), pruefen: () => ({ ok: richtig(sel), loesung: q.x[0] }),
+      sperren: (ok) => { loch.classList.add(ok ? 'gut' : 'schlecht'); kn.forEach((k) => { k.disabled = true; if (richtig(k.dataset.t)) k.classList.add('gut'); }); } };
+  }
+  const f = h('input.dvlochein', { size: Math.max(5, q.x[0].length + 1), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: false, 'aria-label': 'Was fehlt?' });
+  f.addEventListener('input', () => { f.size = Math.max(5, f.value.length + 1); bereit(!!f.value.trim()); });
+  f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && f.value.trim()) { e.preventDefault(); weiter(); } });
+  pre.append(...farbig(v), f, ...farbig(n));
+  return { el: pre, fokus: () => f.focus(), pruefen: () => ({ ok: richtig(f.value), loesung: q.x[0] }), sperren: (ok) => { f.disabled = true; f.classList.add(ok ? 'gut' : 'schlecht'); } };
+}
+function ordnen(q, { bereit }) {
+  let da = []; const oben = h('div.dvziel'), unten = h('div.dvquelle'); let m = mischen(q.c);
+  if (m.join() === q.c.join()) m = [...m.slice(1), m[0]];
+  const teile = m.map((t) => h('button.dvzeile', { on: { click: (e) => { const b = e.currentTarget; if (da.includes(b)) { da = da.filter((x) => x !== b); unten.append(b); } else { da.push(b); oben.append(b); } bereit(da.length === m.length); } } }, h('code', null, ...farbig(t))));
+  teile.forEach((t, i) => { t.dataset.t = m[i]; }); unten.append(...teile);
+  return { el: h('div', null, h('small.dvtipp', { text: 'Tipp die Zeilen in der richtigen Reihenfolge an. Nochmal tippen legt sie zurück.' }), oben, unten),
+    pruefen: () => { const s = da.map((b) => b.dataset.t).join('\n'); return { ok: q.x.some((x) => x.join('\n') === s), loesung: q.c.join('\n') }; },
+    sperren: (ok) => { teile.forEach((t) => { t.disabled = true; }); oben.classList.add(ok ? 'gut' : 'schlecht'); } };
+}
+function fehler(q, { bereit }) {
+  let sel = -1;
+  const c = zeilen(q.c, { tippen: (i) => { sel = i; [...c.children].forEach((e, j) => e.classList.toggle('on', j === i)); bereit(true); } });
+  return { el: h('div', null, h('small.dvtipp', { text: 'Tipp auf die Zeile.' }), c), pruefen: () => ({ ok: sel === q.x, loesung: `Zeile ${q.x + 1}`, meldung: q.n?.[0] }),
+    sperren: () => [...c.children].forEach((e, j) => { e.disabled = true; e.classList.remove('on'); if (j === q.x) e.classList.add('gut'); else if (j === sel) e.classList.add('schlecht'); }) };
+}
+function code(q, { bereit }) {
+  const ed = editor(q.s), erg = h('div.dvtests'), mehr = h('div'); let versuche = 0;
+  const t0 = q.t[0], zeigEin = t0.ein.length ? h('div.dvbsp', null, h('div', null, h('h4', { text: 'Eingabe zum Beispiel' }), h('pre.dvout', { text: t0.ein.map((x) => x || '(leere Zeile)').join('\n') })), h('div', null, h('h4', { text: 'Erwartete Ausgabe' }), h('pre.dvout', { text: t0.aus || '(nichts)' }))) : null;
+  bereit(true);
+  const tipp = h('button.btn.small.quiet', { on: { click: () => mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'Tipp' }), ...text(q.e))) } }, icon('bolt'), h('span', { text: 'Tipp' }));
+  const loes = h('button.btn.small.quiet', { hidden: true, on: { click: () => { gezeigt = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'So kann man es lösen' }), zeilen(q.l), h('p', { text: 'Lies sie Zeile für Zeile. Schreib sie danach selbst, ohne zu kopieren. Es gibt auch andere richtige Wege.' }))); } } }, icon('eye'), h('span', { text: 'Lösung ansehen' }));
+  let gezeigt = false;
+  async function pruefen() {
+    erg.replaceChildren(h('p.csload', { text: 'Dein Programm wird getestet …' })); ed.out.hidden = true; ed.out.textContent = '';
+    const src = ed.ta.value; versuche++;
+    if (versuche >= 2) loes.hidden = false;
+    for (const [rx, was] of q.r || []) if (!new RegExp(rx).test(src)) { erg.replaceChildren(h('div.dvtest.schlecht', null, icon('close'), h('span', null, ...inline(was)))); return { ok: false, offen: true }; }
+    const reihen = []; let ok = true;
+    for (const [i, t] of q.t.entries()) {
+      const ziel = i ? null : h('div'); if (ziel) erg.append(ziel);
+      const r = await laufen(src, t.ein, ziel, ed.zeile, 8000); ziel?.remove();
+      if (!erg.isConnected) return { ok: false, offen: true };
+      const gut = r.ok && glatt(r.aus) === glatt(t.aus); ok = ok && gut;
+      if (gut) { reihen.push(h('div.dvtest.gut', null, icon('check'), h('span', { text: q.t.length > 1 ? `Test ${i + 1} passt` : 'Die Ausgabe stimmt' }))); continue; }
+      const ein = t.ein.length ? `Eingabe: ${t.ein.map((x) => x || '(leer)').join(' ⏎ ')}` : '';
+      if (r.zeit) reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm hört nicht auf.' }), h('small', { text: 'Wird die Bedingung deiner Schleife irgendwann falsch? ' + ein }))));
+      else if (!r.ok) { const k = h('div.dvkons'); reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm läuft noch nicht.' }), ein ? h('small', { text: ein }) : null, k))); await laufen(src, t.ein, k, ed.zeile, 8000); }
+      else reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: `Test ${i + 1} passt noch nicht` }), ein ? h('small', { text: ein }) : null, h('div.dvbsp', null, h('div', null, h('h4', { text: 'Soll' }), h('pre.dvout', { text: t.aus || '(nichts)' })), h('div', null, h('h4', { text: 'Deine Ausgabe' }), h('pre.dvout', { text: r.aus || '(nichts)' }))))));
+      break;   // ein Problem nach dem anderen
+    }
+    erg.replaceChildren(...reihen);
+    return { ok, offen: !ok, gezeigt, versuche };
+  }
+  return { el: h('div', null, zeigEin, ed.el, erg, h('div.dvbleiste', null, tipp, loes), mehr), pruefen, sperren: () => { ed.ta.readOnly = true; } };
+}

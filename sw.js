@@ -1,6 +1,6 @@
 // Offline-Speicher für die App selbst (nicht für deine Scans, die liegen in IndexedDB).
 // Bei jeder neuen Version VERSION erhöhen.
-const VERSION = 'v755';
+const VERSION = 'v756';
 const CACHE = 'lernapp-' + VERSION;
 const CSHARP = 'lernapp-csharp-1';   // hochzählen, wenn vendor/csharp neu gebaut wird
 const CDN_KEEP = ['/npm/@huggingface/transformers@4.3.2/', '/npm/onnxruntime-web@'];
@@ -47,7 +47,7 @@ const FILES = [
   './js/mathfn.js',
   './js/ocr.js',
   './js/code.js',
-  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js',
+  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/dev.css',
   './js/reminders.js',
   './js/game.js',
   './js/play.js',

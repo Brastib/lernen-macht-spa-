@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+# Dev-Schule bauen: tools/dev/inhalt/*.txt → js/dev/kurs.json
+# Jedes Beispiel und jede Aufgabe läuft durch den echten C#-Compiler (pruefer/). Stimmt etwas nicht, bricht der Bau ab.
+# Format steht in docs/dev-schule.md. Braucht das .NET 10 SDK (dotnet im PATH).
+import glob, itertools, json, os, re, subprocess, sys
+HIER = os.path.dirname(os.path.abspath(__file__)); ZIEL = os.path.join(HIER, '../../js/dev/kurs.json')
+FRAGE = re.compile(r'^(\?|>|_|=|\*[rl]?|%) (.*)')
+ART = {'?': 'wahl', '>': 'ausgabe', '_': 'luecke', '=': 'ordnen', '*': 'fehler', '*r': 'fehler', '*l': 'fehler', '%': 'code'}
+LUECKE = re.compile(r'\[\[(?!\[)(.+?)\]\]')
+fehler = []
+
+def karten(zeilen):
+    """Text → Karten aus Teilen [art, inhalt]"""
+    out, teile, absatz, code = [], [], [], None
+    def fertig():
+        if absatz: teile.append(['p', '\n'.join(absatz)]); absatz.clear()
+    merk = None
+    for z in zeilen:
+        if z.startswith('```'):
+            if code is None: fertig(); code = []
+            else: teile.append(['c', '\n'.join(code)]); code = None
+        elif code is not None: code.append(z)
+        elif z.strip() == '---': fertig(); out.append(teile); teile = []
+        elif re.match(r'^[ixk] \S', z):
+            fertig()
+            if z[0] == 'k': merk = z[2:]
+            else: teile.append([z[0], z[2:]])
+        elif z.strip(): absatz.append(z)
+    fertig(); out.append(teile)
+    # Vergleich gehört zur ersten Karte, der typische Fehler zur letzten
+    bild = [t for k in out for t in k if t[0] == 'i']
+    out = [[t for t in k if t[0] != 'i'] for k in out]
+    out[0] += bild
+    return [k for k in out if k], merk
+
+def lesen():
+    plus, cur = {}, None
+    for z in open(os.path.join(HIER, 'inhalt/plus.txt'), encoding='utf8').read().split('\n'):
+        if z.startswith('@'): cur = plus.setdefault(z[1:], [])
+        elif z: cur.append(z)
+    kap = []
+    for f in sorted(glob.glob(os.path.join(HIER, 'inhalt/[0-9]*.txt'))):
+        lek = None
+        for z in open(f, encoding='utf8').read().split('\n'):
+            if z.startswith('# '): a, b = z[2:].split(' | '); kap.append({'t': a, 'u': b, 'l': []})
+            elif z.startswith('## '): i, t = z[3:].split(' | '); lek = {'id': i, 't': t, '_': []}; kap[-1]['l'].append(lek)
+            elif lek: lek['_'].append(z)
+    for k in kap:
+        for l in k['l']:
+            zs = l.pop('_'); incode = False; kopf, fr = [], []
+            for z in zs:
+                m = None if incode else FRAGE.match(z)
+                if z.startswith('```'): incode = not incode
+                if m: fr.append([m, []])
+                elif fr: fr[-1][1].append(z)
+                else: kopf.append(z)
+            l['k'], l['m'] = karten(kopf + plus.pop(l['id'], []))
+            l['q'] = [frage(l['id'], n, m, r) for n, (m, r) in enumerate(fr)]
+    if plus: fehler.append(f'plus.txt: unbekannt {list(plus)}')
+    return kap
+
+def frage(lid, n, m, zeilen):
+    q = {'id': f'{lid}.{n}', 'a': ART[m[1]], 'f': m[2]}; codes, code = [], None
+    q['_z'] = m[1]
+    for z in zeilen:
+        if z.startswith('```'):
+            if code is None: code = []
+            else: codes.append('\n'.join(code)); code = None
+        elif code is not None: code.append(z)
+        elif re.match(r'^[+-] ', z): q.setdefault('o', []).insert(0 if z[0] == '+' else 99, z[2:])
+        elif z.startswith('! '): q['e'] = z[2:]
+        elif z.startswith('~ '): q['d'] = z[2:].split(' ¦ ') if '¦' in z else re.split(r', (?![^(]*\))', z[2:])
+        elif z.startswith('< '): q.setdefault('t', []).append({'ein': z[2:].split(' ; ')})
+        elif z.startswith('m '): a, b = z[2:].split(' | ', 1) if z.count(' | ') == 1 else z[2:].rsplit(' | ', 1); q.setdefault('r', []).append([a, b])
+        elif z.strip(): q['f'] += '\n' + z
+    if q['a'] == 'code': q['s'], q['l'] = codes; q.setdefault('t', [{'ein': []}])
+    elif codes: q['c'] = codes[0]
+    if 'e' not in q: fehler.append(q['id'] + ': Erklärung fehlt')
+    return q
+
+def main():
+    kap = lesen(); auftr = {}; nach = []
+    def lauf(i, code, ein=(), spur=False, fn=None): auftr[i] = {'id': i, 'code': code, 'ein': list(ein), 'spur': spur}; nach.append((i, fn))
+    def soll_ok(i, r):
+        if not r['ok']: fehler.append(f"{i}: läuft nicht: {r['fehler'][:1] or r['absturz']}"); return False
+        return True
+    for k in kap:
+        for l in k['l']:
+            for a, karte in enumerate(l['k']):
+                for b, teil in enumerate(karte):
+                    if teil[0] != 'c': continue
+                    def fn(i, r, teil=teil):
+                        if 'ReadLine' in teil[1] and r['fehler'] == []: return
+                        if soll_ok(i, r):
+                            teil.append(r['aus'])
+                            if r['spur']: teil.append(r['spur'])
+                    lauf(f"{l['id']}/k{a}.{b}", teil[1], ['Mia', '7', 'stopp'] if 'ReadLine' in teil[1] else [], True, fn)
+            for q in l['q']:
+                art, i = q['a'], q['id']; z = q.pop('_z')
+                if art == 'ausgabe':
+                    def fn(i, r, q=q):
+                        if soll_ok(i, r):
+                            q['x'] = r['aus'].rstrip('\n')
+                            if r['spur'] and len(r['spur']) > 2: q['p'] = r['spur']
+                    lauf(i, q['c'], [], True, fn)
+                elif art == 'luecke':
+                    alts = LUECKE.search(q['c'])[1].split('|') if LUECKE.search(q['c'])[1] not in ('||',) else ['||']
+                    q['x'] = alts; teile = LUECKE.split(q['c']); q['c'] = [teile[0], teile[2]]
+                    if len(teile) != 3: fehler.append(i + ': genau eine Lücke bitte')
+                    for n, a in enumerate(alts): lauf(f'{i}#{n}', teile[0] + a + teile[2], fn=soll_ok)
+                    for n, d in enumerate(q.get('d', [])):
+                        if d in alts: fehler.append(f'{i}: {d} ist richtig und falsch')
+                    if len(q.get('d', [])) != 3: fehler.append(f"{i}: {q.get('d')} nicht 3 falsche")
+                    q['_fd'] = [(f'{i}~{n}', teile[0] + d + teile[2]) for n, d in enumerate(q.get('d', []))]
+                    ref = {}
+                    def r0(ii, r, ref=ref): ref['a'] = r['aus'] if soll_ok(ii, r) else None
+                    nach[-len(alts)] = (nach[-len(alts)][0], r0)
+                    for ii, c in q.pop('_fd'):
+                        def fd(ii, r, ref=ref):
+                            if r['ok'] and r['aus'] == ref.get('a'): print('  Hinweis: falsche Wahl geht auch:', ii)
+                        lauf(ii, c, fn=fd)
+                elif art == 'fehler':
+                    zs = q['c'].split('\n'); mk = [n for n, x in enumerate(zs) if x.rstrip().endswith('//!')]
+                    if len(mk) != 1: fehler.append(i + ': eine Zeile mit //! markieren'); continue
+                    q['x'] = mk[0]; q['c'] = '\n'.join(re.sub(r'\s*//!\s*$', '', x) for x in zs)
+                    def fn(i, r, q=q, z=z):
+                        if z == '*' and (r['ok'] or q['x'] + 1 not in [f[0] for f in r['fehler']]): fehler.append(f"{i}: Fehler nicht in Zeile {q['x']+1}: {r['fehler'][:2] or 'läuft'}")
+                        if z == '*r' and (not r['absturz'] or r['zeile'] != q['x'] + 1): fehler.append(f"{i}: Absturz {r['absturz']} in Zeile {r['zeile']}, markiert {q['x']+1} {r['fehler'][:1]}")
+                        if z == '*l': soll_ok(i, r)
+                        if z == '*': q['n'] = [f[2] for f in r['fehler'] if f[0] == q['x'] + 1][:1]
+                        if z == '*r': q['n'] = [r['absturz']]
+                    lauf(i, q['c'], fn=fn)
+                elif art == 'ordnen':
+                    zs = q['c'].split('\n'); q['c'] = zs; q['x'] = [zs]; ref = {}
+                    if len(zs) > 5: fehler.append(i + ': höchstens 5 Zeilen')
+                    def fn(ii, r, q=q, ref=ref, zs=zs, i=i):
+                        if ii == i: ref['a'] = r['aus'] if soll_ok(ii, r) else None
+                    ein = ['Hund'] if 'ReadLine' in '\n'.join(zs) else []
+                    lauf(i, '\n'.join(zs), ein, fn=fn)
+                    for n, p in enumerate(itertools.permutations(zs)):
+                        if list(p) == zs: continue
+                        def f2(ii, r, p=list(p), q=q, ref=ref, ein=ein):
+                            if not ein and r['ok'] and r['aus'] == ref['a'] and p not in q['x']: q['x'].append(p)
+                        lauf(f'{i}#{n}', '\n'.join(p), ein, fn=f2)
+                elif art == 'code':
+                    st = {'start': True}
+                    for rx, _ in q.get('r', []):
+                        if not re.search(rx, q['l']): fehler.append(f'{i}: Lösung erfüllt {rx} nicht')
+                    for n, t in enumerate(q['t']):
+                        def fn(ii, r, t=t):
+                            if soll_ok(ii, r): t['aus'] = r['aus'].rstrip('\n')
+                        lauf(f'{i}#{n}', q['l'], t['ein'], fn=fn)
+                        def fs(ii, r, t=t, st=st, letzte=n == len(q['t']) - 1, i=i):
+                            if not r['ok'] or r['aus'].rstrip('\n') != t.get('aus'): st['start'] = False
+                            if letzte and st['start']: fehler.append(i + ': Startcode besteht schon')
+                        lauf(f'{i}s{n}', q['s'], t['ein'], fn=fs)
+                elif art == 'wahl':
+                    if len(q.get('o', [])) != 3: fehler.append(i + ': drei Antworten bitte')
+    ids = [l['id'] for k in kap for l in k['l']]
+    if len(set(ids)) != len(ids): fehler.append('doppelte Lektion')
+    p = subprocess.run(['dotnet', 'run', '--project', os.path.join(HIER, 'pruefer'), '-c', 'Release'], input='\n'.join(json.dumps(auftr[i], ensure_ascii=False) for i, _ in nach) + '\n', capture_output=True, text=True, encoding='utf8')
+    erg = {}
+    for z in p.stdout.split('\n'):
+        if z.startswith('{'): r = json.loads(z); erg[r['id']] = r
+    if len(erg) != len(auftr): fehler.append(f'Prüfer: {len(erg)} von {len(auftr)}\n{p.stdout[-600:]}\n{p.stderr[-800:]}')
+    ohne = [f"{i}: {r['spurFehler']}" for i, r in erg.items() if r.get('spurFehler')]
+    for i, fn in nach:
+        if fn and i in erg: fn(i, erg[i])
+    if ohne: print('Ohne Schritt-Ansicht:', *ohne, sep='\n  ')
+    if fehler: print(f'{len(fehler)} FEHLER:', *fehler, sep='\n  '); sys.exit(1)
+    os.makedirs(os.path.dirname(ZIEL), exist_ok=True)
+    json.dump({'v': 1, 'kapitel': kap}, open(ZIEL, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    print(f"{len(kap)} Kapitel, {len(ids)} Lektionen, {sum(len(l['q']) for k in kap for l in k['l'])} Aufgaben, {len(auftr)} Programme geprüft, {os.path.getsize(ZIEL)//1024} KB")
+main()

@@ -1,0 +1,369 @@
+# Variablen und Rechnen | Werte merken, benennen und damit rechnen
+## var1 | Variablen: Kisten mit Namen
+Eine **Variable** ist eine Kiste mit Namen, in der ein Wert liegt. Vorne steht der **Typ**, also was hinein darf.
+```
+int punkte = 10;
+string name = "Mia";
+Console.WriteLine(name);
+Console.WriteLine(punkte);
+```
+`int` ist eine ganze Zahl, `string` ist Text.
+---
+Du kannst den Wert **ändern**. Dann steht der Typ nicht noch einmal davor.
+```
+int punkte = 10;
+punkte = 25;
+Console.WriteLine(punkte);
+```
+`=` heißt hier „bekommt den Wert“, nicht „ist gleich“.
+> Was wird ausgegeben?
+```
+int leben = 3;
+leben = 2;
+Console.WriteLine(leben);
+```
+! Der alte Wert wird überschrieben.
+> Was wird ausgegeben?
+```
+string text = "Welt";
+Console.WriteLine("text");
+```
+! In Anführungszeichen ist es fester Text und nicht die Variable.
+_ Welcher Typ passt?
+```
+[[string]] stadt = "Bad König";
+Console.WriteLine(stadt);
+```
+~ int, text, bool
+! Text ist in C# ein `string`.
+* Wo ist der Fehler?
+```
+int zahl = 5;
+int zahl = 8; //!
+Console.WriteLine(zahl);
+```
+! Die Variable gibt es schon. Beim Ändern kommt kein Typ davor: `zahl = 8;`
+> Was wird ausgegeben?
+```
+int a = 4;
+int b = a;
+a = 9;
+Console.WriteLine(b);
+```
+! `b` hat eine Kopie bekommen. Später ändert sich nur `a`.
+% Leg eine Variable `gold` mit dem Wert `50` an und gib sie aus.
+```
+
+```
+```
+int gold = 50;
+Console.WriteLine(gold);
+```
+m \bgold\b | Die Variable soll gold heißen.
+m (int|var)\s+gold | Leg gold als Variable an.
+! int gold = …; und dann Console.WriteLine(gold);
+## typen | Die wichtigsten Typen
+`int` ganze Zahl: `42`
+`double` Kommazahl: `3.5` (im Code mit **Punkt**)
+`decimal` genaue Kommazahl für Geld: `9.99m`
+`bool` wahr oder falsch: `true` oder `false`
+`char` genau ein Zeichen: `'A'`
+`string` Text: `"Hallo"`
+---
+Im Code schreibst du `3.5` mit Punkt. Bei der **Ausgabe** richtet sich C# nach dem Land. Auf Deutsch siehst du `3,5`.
+```
+double preis = 3.5;
+Console.WriteLine(preis);
+```
+Merke: `"` für Text, `'` für ein einzelnes Zeichen.
+? Welcher Typ passt zu „Ist das Spiel vorbei?“
++ `bool`
+- `int`
+- `string`
+! Ja oder nein, also `true` oder `false`.
+> Was wird ausgegeben? (deutsche Einstellung)
+```
+double x = 1.5;
+Console.WriteLine(x);
+```
+! Im Code Punkt, in der Ausgabe Komma.
+_ Welcher Typ passt?
+```
+[[char]] note = 'B';
+Console.WriteLine(note);
+```
+~ string, int, bool
+! Einfache Anführungszeichen bedeuten `char`.
+* Wo ist der Fehler?
+```
+string s = "7";
+bool an = true;
+int z = 2.5; //!
+Console.WriteLine(s);
+```
+! In `int` passen nur ganze Zahlen. Nimm `double`.
+? Welcher Typ ist für Geld am besten?
++ `decimal`
+- `double`
+- `int`
+! `double` rundet intern ein bisschen. `decimal` rechnet mit Dezimalzahlen genau.
+_ Welche Endung braucht eine decimal-Zahl?
+```
+decimal preis = 19.99[[m|M]];
+Console.WriteLine(preis);
+```
+~ f, d, e
+! `m` steht für money. Ohne Endung wäre es ein `double`.
+## namen | Gute Namen, var und const
+Regeln: Namen dürfen Buchstaben, Ziffern und `_` haben. Sie dürfen **nicht mit einer Ziffer anfangen** und kein Leerzeichen haben.
+Üblich ist **camelCase**: klein anfangen, jedes neue Wort groß, zum Beispiel `maxLeben`.
+---
+Mit `var` findet C# den Typ selbst heraus. Der Typ steht danach trotzdem fest.
+```
+var tempo = 12;      // int
+var held = "Kim";    // string
+```
+`const` ist ein Wert, der sich **nie** ändert:
+```
+const int MaxLeben = 3;
+Console.WriteLine(MaxLeben);
+```
+? Welcher Name ist erlaubt?
++ `spieler2`
+- `2spieler`
+- `spieler 2`
+! Eine Ziffer darf nicht vorne stehen, Leerzeichen sind verboten.
+? Welcher Name ist am besten?
++ `anzahlGegner`
+- `x`
+- `ag2neu`
+! Ein guter Name erklärt sich selbst.
+* Wo ist der Fehler?
+```
+const int Max = 10;
+int jetzt = 4;
+Max = 20; //!
+Console.WriteLine(jetzt);
+```
+! Eine Konstante darf man nicht ändern.
+? Welchen Typ hat `x` bei `var x = 5.0;`?
++ `double`
+- `int`
+- `var`
+! `5.0` ist eine Kommazahl. `var` ist kein eigener Typ.
+* Wo ist der Fehler?
+```
+var tempo = 10;
+tempo = 12;
+tempo = "schnell"; //!
+Console.WriteLine(tempo);
+```
+! `tempo` ist seit der ersten Zeile ein `int`.
+_ Der Wert soll sich nie ändern dürfen.
+```
+[[const]] double Pi = 3.14;
+Console.WriteLine(Pi);
+```
+~ var, static, fix
+! `const` schützt den Wert.
+## rechnen | Rechnen mit Zahlen
+`+` plus, `-` minus, `*` mal, `/` geteilt. Es gilt **Punkt vor Strich**, Klammern gehen vor.
+```
+int a = 2 + 3 * 4;     // 14
+int b = (2 + 3) * 4;   // 20
+```
+---
+Abkürzungen, die du überall siehst:
+`x += 5` heißt `x = x + 5` (genauso `-=`, `*=`, `/=`)
+`x++` heißt plus 1, `x--` heißt minus 1
+```
+int punkte = 10;
+punkte += 5;
+punkte++;
+Console.WriteLine(punkte); // 16
+```
+> Was wird ausgegeben?
+```
+Console.WriteLine(10 - 2 * 3);
+```
+! Erst 2 · 3 = 6, dann 10 − 6.
+> Was wird ausgegeben?
+```
+int x = 7;
+x -= 2;
+x *= 3;
+Console.WriteLine(x);
+```
+! 7 − 2 = 5, dann 5 · 3.
+> Was wird ausgegeben?
+```
+Console.WriteLine("2" + 3);
+```
+! Ist ein Text dabei, wird **aneinandergehängt** statt gerechnet.
+_ Mach das Leben um 1 kleiner.
+```
+int leben = 3;
+leben[[--]];
+Console.WriteLine(leben);
+```
+~ ++, -1, -
+! `--` zieht 1 ab.
+> Was wird ausgegeben?
+```
+int a = 5;
+int b = a++;
+Console.WriteLine($"{a} {b}");
+```
+! Bei `a++` wird erst der alte Wert benutzt und dann erhöht. Bei `++a` ist es andersherum.
+% Ein Rechteck ist `breite` lang und `hoehe` hoch. Gib die **Fläche** aus.
+```
+int breite = 6;
+int hoehe = 7;
+
+```
+```
+int breite = 6;
+int hoehe = 7;
+Console.WriteLine(breite * hoehe);
+```
+m breite\s*\*\s*hoehe|hoehe\s*\*\s*breite | Rechne mit den Variablen, nicht mit festen Zahlen.
+! Fläche = Breite mal Höhe.
+## teilen | Teilen und der Rest
+Teilst du zwei **ganze Zahlen**, fällt alles hinter dem Komma **weg**:
+```
+Console.WriteLine(7 / 2);     // 3
+Console.WriteLine(7 / 2.0);   // 3,5
+```
+Sobald eine Zahl eine Kommazahl ist, bekommst du das genaue Ergebnis.
+---
+`%` (Modulo) gibt den **Rest** beim Teilen:
+```
+Console.WriteLine(7 % 2);    // 1
+Console.WriteLine(12 % 4);   // 0
+```
+Damit prüfst du, ob eine Zahl gerade ist: `zahl % 2 == 0`. Und du kannst etwas im Kreis laufen lassen, zum Beispiel Stunden mit `% 24`.
+> Was wird ausgegeben?
+```
+Console.WriteLine(9 / 4);
+```
+! Ganze Zahl durch ganze Zahl: 2,25 wird zu 2 abgeschnitten.
+> Was wird ausgegeben?
+```
+Console.WriteLine(17 % 5);
+```
+! 3 · 5 = 15, es bleiben 2.
+> Was wird ausgegeben?
+```
+double d = 5 / 2;
+Console.WriteLine(d);
+```
+! Erst wird mit ganzen Zahlen geteilt (2), danach erst in `double` gelegt. Richtig wäre `5 / 2.0`.
+_ Es ist 22 Uhr. Wie spät ist es in 30 Stunden?
+```
+int uhr = (22 + 30) [[%]] 24;
+Console.WriteLine(uhr);
+```
+~ /, *, -
+! 52 % 24 = 4. So fängt die Uhr wieder bei 0 an.
+? Was passiert bei `int x = 0; int y = 5 / x;`?
++ Absturz: DivideByZeroException
+- y wird 0
+- y wird unendlich
+! Ganze Zahlen kann man nicht durch 0 teilen. Bei `double` kommt dagegen `∞` heraus.
+% Rechne `minuten` in Stunden und Restminuten um. Ausgabe genau so: `2 h 15 min`
+```
+int minuten = 135;
+
+```
+```
+int minuten = 135;
+Console.WriteLine(minuten / 60 + " h " + minuten % 60 + " min");
+```
+m % | Für den Rest brauchst du %.
+! / 60 gibt die Stunden, % 60 den Rest.
+## interpol | Text und Werte mischen
+Mit einem `$` vor dem Text kannst du Variablen direkt in **geschweifte Klammern** schreiben:
+```
+string name = "Mia";
+int level = 4;
+Console.WriteLine($"{name} ist Level {level}");
+Console.WriteLine($"Nächstes: {level + 1}");
+```
+---
+Hinter einem Doppelpunkt stellst du das **Format** ein:
+`{x:F2}` zwei Stellen nach dem Komma
+`{x:N0}` mit Tausenderpunkten
+`{x:D3}` mit Nullen auffüllen, zum Beispiel 007
+`{x:P0}` als Prozent
+```
+double p = 3.14159;
+Console.WriteLine($"{p:F2}");   // 3,14
+```
+> Was wird ausgegeben?
+```
+int a = 3;
+Console.WriteLine($"{a} mal 2 ist {a * 2}");
+```
+! In den Klammern darf auch eine Rechnung stehen.
+> Was wird ausgegeben?
+```
+int a = 3;
+Console.WriteLine("{a}");
+```
+! Ohne `$` ist es normaler Text.
+_ Was fehlt?
+```
+int hp = 80;
+Console.WriteLine([[$]]"Leben: {hp}");
+```
+~ @, &, +
+! Das `$` schaltet die Klammern ein.
+> Was wird ausgegeben?
+```
+int agent = 7;
+Console.WriteLine($"{agent:D3}");
+```
+! `D3` füllt auf drei Ziffern auf.
+> Was wird ausgegeben? (deutsche Einstellung)
+```
+double v = 2.5;
+Console.WriteLine($"{v:F2} m");
+```
+! Zwei Nachkommastellen, auf Deutsch mit Komma.
+% Gib genau `Kim hat 120 Punkte` aus. Benutze beide Variablen.
+```
+string name = "Kim";
+int punkte = 120;
+
+```
+```
+string name = "Kim";
+int punkte = 120;
+Console.WriteLine($"{name} hat {punkte} Punkte");
+```
+m \{\s*name\s*\}|name\s*\+ | Benutze die Variable name.
+m \{\s*punkte\s*\}|\+\s*punkte | Benutze die Variable punkte.
+! $"{name} hat …"
+## p-kasse | Projekt: Kassenzettel
+Jetzt kommt alles zusammen: Variablen, Rechnen und Formate.
+Tipp: Bei echten Projekten baust du **Schritt für Schritt**. Erst eine Zeile zum Laufen bringen, dann die nächste.
+% Schreib einen Kassenzettel. 3 Stück zu je 2,50 Euro, dazu 10 % Rabatt auf alles. Ausgabe genau so:
+`Summe: 7,50`
+`Rabatt: 0,75`
+`Zahlen: 6,75`
+```
+int anzahl = 3;
+decimal preis = 2.50m;
+
+```
+```
+int anzahl = 3;
+decimal preis = 2.50m;
+decimal summe = anzahl * preis;
+decimal rabatt = summe * 0.10m;
+Console.WriteLine($"Summe: {summe:F2}");
+Console.WriteLine($"Rabatt: {rabatt:F2}");
+Console.WriteLine($"Zahlen: {summe - rabatt:F2}");
+```
+m :F2|:0\.00|ToString | Mit :F2 bekommst du zwei Nachkommastellen.
+! Leg dir decimal summe und decimal rabatt an. 10 % sind mal 0.10m.

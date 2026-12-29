@@ -64,6 +64,7 @@ function ende() {
 }
 
 // Stopp: Worker beenden, das klappt immer
+export const csharpBereit = () => bereit;
 export function stopCsharp() { if (!jetzt) return; weg(); ende(); }
 
 const komma = (ms) => (ms / 1000).toFixed(1).replace('.', ',');
@@ -108,12 +109,13 @@ function zeigen(r, ui) {
 }
 
 // ui: { aus(text, klasse), laden(n, von), leeren(), frage() → Promise<string>, stelle(zeile, spalte, klasse) }
-export function runCsharp(code, ui) {
+// eingaben: Liste fertiger Eingaben; ohne sie wird auf der Seite gefragt
+export function runCsharp(code, ui, eingaben = null) {
   if (jetzt) stopCsharp();
   return new Promise((los) => {
     jetzt = { ui: gesammelt(ui), los, ids: new Set() };
     if (!w) neuerWorker();
     if (!bereit) jetzt.ui.laden(0, 0);
-    w.postMessage({ code });
+    w.postMessage({ code, eingaben });
   });
 }
