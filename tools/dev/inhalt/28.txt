@@ -1,0 +1,820 @@
+# Gleichzeitigkeit für Profis | Tasks, Schlösser und Leitungen | Parallelität | 14
+## threadpool | Thread Pool: Arbeiter auf Abruf | async
+Einen Thread zu starten ist teuer (rund 1 MB Stack, Anmeldung beim System). Darum hält .NET einen **Pool** fertiger Arbeiter bereit. `Task.Run` legt Arbeit auf den Stapel, ein freier Arbeiter nimmt sie.
+```
+var t = Task.Run(() =>
+{
+    int s = 0;
+    for (int i = 1; i <= 1000; i++) s += i;
+    return s;
+});
+Console.WriteLine(await t);
+```
+---
+Der Pool passt die Zahl der Arbeiter selbst an, etwa so viele wie Kerne. **Blockierst** du sie (`Thread.Sleep`, `.Result`), müssen neue her, und das geht nur langsam. Das heißt **Thread Pool Starvation**: Der Server tut nichts und ist trotzdem „voll“.
+Faustregel: `Task.Run` für schweres **Rechnen**. `await` für **Warten** (Netz, Datei), dafür braucht man gar keinen Arbeiter.
+In dieser App gibt es nur einen Arbeiter. Alles läuft abwechselnd, das Verhalten ist aber dasselbe.
+i Ein Taxistand: Du kaufst nicht für jede Fahrt ein Auto. Aber wenn alle Taxis mit wartenden Fahrgästen herumstehen, kommst du nicht weg.
+x `Task.Run(() => Thread.Sleep(5000))`. Ein Arbeiter, der fürs Schlafen bezahlt wird.
+k Rechnen mit Task.Run in den Pool, Warten mit await ganz ohne Arbeiter.
+```s
+int e = await Task.Run(() => 6 * 7);          // rechnen im Pool
+await Task.Delay(10);                          // warten ohne Arbeiter
+Console.WriteLine(e);
+```
+? Dein Server lädt 500 Dateien aus dem Netz. Was nimmst du?
++ `await` auf den Download, ohne `Task.Run`
+- 500 neue Threads
+- `Task.Run` mit `Thread.Sleep`
+! Beim Warten auf das Netz rechnet niemand, also braucht es auch keinen Arbeiter.
+% Bau einen eigenen kleinen Pool: 2 Arbeiter holen sich Aufgaben aus **einer** Warteschlange, bis sie leer ist. `gleichzeitig` darf nie über 2 steigen.
+```
+var arbeit = new Queue<int>(Enumerable.Range(1, 6));
+int jetzt = 0, hoechstens = 0, fertig = 0;
+await Task.WhenAll(arbeit.Select(Mach));
+Console.WriteLine(fertig + " " + hoechstens);
+async Task Mach(int n)
+{
+    jetzt++; hoechstens = Math.Max(hoechstens, jetzt);
+    await Task.Delay(5);
+    jetzt--; fertig++;
+}
+```
+```
+var arbeit = new Queue<int>(Enumerable.Range(1, 6));
+int jetzt = 0, hoechstens = 0, fertig = 0;
+await Task.WhenAll(Arbeiter(), Arbeiter());
+Console.WriteLine(fertig + " " + hoechstens);
+async Task Arbeiter()
+{
+    while (true)
+    {
+        int n;
+        lock (arbeit) { if (!arbeit.TryDequeue(out n)) return; }
+        await Mach(n);
+    }
+}
+async Task Mach(int n)
+{
+    lock (arbeit) { jetzt++; hoechstens = Math.Max(hoechstens, jetzt); }
+    await Task.Delay(5);
+    lock (arbeit) { jetzt--; fertig++; }
+}
+```
+m Dequeue | Jeder Arbeiter holt sich die nächste Aufgabe aus der Queue.
+! Zwei Arbeiter, sechs Aufgaben, nie mehr als zwei zugleich.
+## synccontext | Synchronization Context: Zurück zum richtigen Thread | async
+In einem Fenster-Programm darf nur **ein** Thread die Oberfläche anfassen, der UI-Thread. Warum darfst du nach `await` trotzdem einfach `label.Text = …` schreiben? Weil `await` sich den **Synchronization Context** merkt und danach **dorthin zurückkehrt**.
+```
+SynchronizationContext.SetSynchronizationContext(new Fenster());
+SynchronizationContext.Current.Post(_ => Console.WriteLine("Text ändern"), null);
+Console.WriteLine("Klick fertig");
+((Fenster)SynchronizationContext.Current).Schleife();
+class Fenster : SynchronizationContext
+{
+    Queue<Action> q = new();
+    public override void Post(SendOrPostCallback d, object s) => q.Enqueue(() => d(s));
+    public void Schleife() { while (q.TryDequeue(out var a)) a(); }
+}
+```
+`Post` heißt: „Leg das in deine Warteschlange, mach es, wenn du dran bist.“
+---
+Daraus folgt der berühmteste Deadlock in C#: Der UI-Thread ruft `.Result` und **blockiert**. Der Task will danach zurück auf den UI-Thread, aber der wartet ja. Beide warten ewig.
+In Bibliotheken schreibt man `await x.ConfigureAwait(false)`: „Mir egal, wo es weitergeht.“ In ASP.NET Core und Konsolen gibt es keinen Context, dort ist es unnötig. In Unity dagegen kehrst du immer auf den Hauptthread zurück.
+i In der Bank darf nur Schalter 3 dein Konto ändern. Andere dürfen vorarbeiten, aber am Ende musst du wieder an Schalter 3.
+x `LadeAsync().Result` in einem Klick-Handler. Das Fenster friert für immer ein.
+k Nach await geht es im alten Context weiter. Darum nie mit .Result blockieren.
+```s
+// Fenster-Programm: immer await, nie .Result oder .Wait()
+// Bibliothek:       await x.ConfigureAwait(false);
+await Task.Delay(1).ConfigureAwait(false);
+Console.WriteLine("weiter");
+```
+? Dein WPF-Fenster friert bei `LadeAsync().Result` ein. Warum?
++ Der UI-Thread wartet auf den Task und der Task auf den UI-Thread
+- Das Internet ist zu langsam
+- `Result` gibt es in WPF nicht
+! `await` statt `.Result`, und das Problem ist weg.
+% Bau die Nachrichtenschleife eines Fensters: `Sende` legt Aktionen ab, `Laufe` führt sie **der Reihe nach** aus, auch solche, die währenddessen neu dazukommen.
+```
+var f = new Fenster();
+f.Sende(() => { Console.WriteLine("Klick"); f.Sende(() => Console.WriteLine("Antwort da")); Console.WriteLine("Klick Ende"); });
+f.Sende(() => Console.WriteLine("Zeichnen"));
+f.Laufe();
+class Fenster
+{
+    public void Sende(Action a) => a();
+    public void Laufe() { }
+}
+```
+```
+var f = new Fenster();
+f.Sende(() => { Console.WriteLine("Klick"); f.Sende(() => Console.WriteLine("Antwort da")); Console.WriteLine("Klick Ende"); });
+f.Sende(() => Console.WriteLine("Zeichnen"));
+f.Laufe();
+class Fenster
+{
+    readonly Queue<Action> q = new();
+    public void Sende(Action a) => q.Enqueue(a);
+    public void Laufe()
+    {
+        while (q.Count > 0) q.Dequeue()();
+    }
+}
+```
+m Queue<Action> | Sammle die Aktionen in einer Queue<Action>.
+! So läuft jedes Fenster, jedes Handy und jeder Browser: eine Schleife, eine Schlange. Dauert eine Aktion lang, friert alles ein.
+## sicher | Thread Safety: Was darf man teilen? | async
+Eine Klasse ist **thread-safe**, wenn mehrere Threads sie gleichzeitig benutzen dürfen, ohne dass etwas kaputtgeht. `List<T>` und `Dictionary` sind es **nicht**!
+Vier Wege, vom besten zum letzten:
+1. **Nichts teilen**: Jeder rechnet für sich, am Ende zusammenfügen.
+2. **Nichts ändern**: Records und feste Werte darf jeder lesen.
+3. **Atomare Befehle**: `Interlocked` für einzelne Zahlen.
+4. **Schloss**: `lock` für alles Größere.
+```
+int n = 0;
+await Task.WhenAll(Enumerable.Range(0, 100).Select(_ => Task.Run(() => Interlocked.Increment(ref n))));
+Console.WriteLine(n);
+```
+---
+Achtung, **prüfen und dann handeln** sind zwei Schritte. Dazwischen kann ein anderer drankommen:
+```text
+if (konto.Stand >= 100)      // Thread A und B sehen beide 100
+    konto.Stand -= 100;      // beide ziehen ab: Stand -100
+```
+Darum muss das `lock` um **beides** herum, nicht nur um das Abziehen.
+i Zwei greifen gleichzeitig nach dem letzten Keks. Beide haben gesehen: Es ist noch einer da.
+x Auf `this`, einen `string` oder `typeof(X)` sperren. Fremder Code könnte dasselbe Schloss benutzen. Nimm ein eigenes `private readonly object`.
+k Am besten nichts teilen. Sonst: Prüfen und Ändern gehören zusammen in ein Schloss.
+```s
+class Konto
+{
+    readonly object tuer = new(); int stand = 100;
+    public bool Ab(int n) { lock (tuer) { if (stand < n) return false; stand -= n; return true; } }
+}
+```
+? Was ist die sicherste Art, Daten zwischen Threads zu benutzen?
++ Daten, die sich nie ändern
+- Eine `static List`
+- Alles `public` machen
+! Was niemand ändert, kann auch niemand gleichzeitig ändern.
+% Zwei Abhebungen laufen verschränkt (das `await` erzwingt es). Sorge dafür, dass Prüfen und Abziehen **nicht** getrennt werden. Der Stand darf nie negativ sein.
+```
+var k = new Konto();
+var r = await Task.WhenAll(k.Ab(80), k.Ab(80));
+Console.WriteLine(r.Count(x => x) + " " + k.Stand);
+class Konto
+{
+    public int Stand = 100;
+    public async Task<bool> Ab(int n)
+    {
+        if (Stand < n) return false;
+        await Task.Delay(5);
+        Stand -= n;
+        return true;
+    }
+}
+```
+```
+var k = new Konto();
+var r = await Task.WhenAll(k.Ab(80), k.Ab(80));
+Console.WriteLine(r.Count(x => x) + " " + k.Stand);
+class Konto
+{
+    readonly object tuer = new();
+    public int Stand = 100;
+    public async Task<bool> Ab(int n)
+    {
+        await Task.Delay(5);
+        lock (tuer)
+        {
+            if (Stand < n) return false;
+            Stand -= n;
+            return true;
+        }
+    }
+}
+```
+m lock | Pack Prüfen und Abziehen zusammen in ein lock.
+! Das Warten kommt **vor** das Schloss. In einem `lock` ist `await` verboten, dafür gibt es `SemaphoreSlim`.
+% **Nichts teilen:** Zähl Wörter in 3 Texten parallel. Jede Aufgabe gibt ihr eigenes Dictionary zurück, zusammengefügt wird erst am Ende. Ausgabe sortiert.
+```
+var texte = new[] { "a b a", "b c", "a c c" };
+var alle = new SortedDictionary<string, int>();
+```
+```
+var texte = new[] { "a b a", "b c", "a c c" };
+var alle = new SortedDictionary<string, int>();
+var teile = await Task.WhenAll(texte.Select(t => Task.Run(() => Zaehle(t))));
+foreach (var d in teile)
+    foreach (var (w, n) in d) alle[w] = alle.GetValueOrDefault(w) + n;
+foreach (var (w, n) in alle) Console.WriteLine(w + " " + n);
+Dictionary<string, int> Zaehle(string t) => t.Split(' ').GroupBy(w => w).ToDictionary(g => g.Key, g => g.Count());
+```
+m WhenAll | Lass die drei Texte mit Task.WhenAll laufen.
+! Das heißt **Map-Reduce**. So wertet Google Milliarden Webseiten aus.
+## mutex | Mutex: Ein Schloss für mehrere Programme | async
+`lock` gilt nur **innerhalb** deines Programms. Ein `Mutex` gehört dem Betriebssystem. Mit einem Namen gilt er für **alle** Programme auf dem PC.
+Klassischer Einsatz: Das Spiel darf nur einmal laufen.
+```
+using var m = new Mutex();
+if (m.WaitOne(0))
+{
+    Console.WriteLine("Ich habe ihn");
+    m.ReleaseMutex();
+}
+```
+`WaitOne(0)` heißt: nur probieren, nicht warten.
+---
+Auf dem PC mit Namen:
+```text
+using var m = new Mutex(true, "MeinSpiel_nur_einmal", out bool neu);
+if (!neu) { Console.WriteLine("Läuft schon!"); return; }
+```
+Freigeben muss **derselbe** Thread, der ihn genommen hat. Darum passt er nicht zu `await`. Und er ist viel langsamer als `lock`, weil jedes Mal das Betriebssystem gefragt wird.
+Stürzt das Programm mit dem Mutex ab, bekommt der Nächste eine `AbandonedMutexException`: „Vorsicht, die Daten könnten halb fertig sein.“
+w Leg ein Konsolenprogramm mit dem Code oben an, lass es mit `Console.ReadLine()` warten und starte es zweimal.
+i Der eine Toilettenschlüssel an der Tankstelle. `lock` ist das Schloss im eigenen Bad, der Mutex der Schlüssel für alle Autofahrer.
+x `ReleaseMutex` bei einem Fehler vergessen. Immer in `finally`.
+k lock im eigenen Programm, Mutex zwischen Programmen, und immer in finally freigeben.
+```s
+using var m = new Mutex();
+if (m.WaitOne(0))
+    try { Console.WriteLine("drin"); }
+    finally { m.ReleaseMutex(); }
+```
+? Zwei verschiedene Programme schreiben dieselbe Datei. Was schützt?
++ Ein Mutex mit gemeinsamem Namen
+- Ein `lock` in jedem Programm
+- `async`
+! Jedes Programm hätte sein eigenes `lock`-Objekt, das bringt nichts.
+% Bau selbst ein Schloss mit Besitzer: `Nimm(wer)` klappt, wenn es frei ist **oder** schon dir gehört (dann zählt es hoch). `Gib(wer)` darf nur der Besitzer, sonst `InvalidOperationException`. Frei ist es erst nach gleich vielen `Gib`.
+```
+var s = new Schloss();
+Console.WriteLine(s.Nimm("A") + " " + s.Nimm("A") + " " + s.Nimm("B"));
+s.Gib("A"); Console.WriteLine(s.Nimm("B"));
+s.Gib("A"); Console.WriteLine(s.Nimm("B"));
+try { s.Gib("A"); } catch (InvalidOperationException) { Console.WriteLine("nicht deins"); }
+class Schloss
+{
+    public bool Nimm(string wer) => true;
+    public void Gib(string wer) { }
+}
+```
+```
+var s = new Schloss();
+Console.WriteLine(s.Nimm("A") + " " + s.Nimm("A") + " " + s.Nimm("B"));
+s.Gib("A"); Console.WriteLine(s.Nimm("B"));
+s.Gib("A"); Console.WriteLine(s.Nimm("B"));
+try { s.Gib("A"); } catch (InvalidOperationException) { Console.WriteLine("nicht deins"); }
+class Schloss
+{
+    string besitzer; int tiefe;
+    public bool Nimm(string wer)
+    {
+        if (besitzer != null && besitzer != wer) return false;
+        besitzer = wer; tiefe++;
+        return true;
+    }
+    public void Gib(string wer)
+    {
+        if (besitzer != wer) throw new InvalidOperationException();
+        if (--tiefe == 0) besitzer = null;
+    }
+}
+```
+! Dass der Besitzer nochmal hineindarf, heißt **reentrant**. `lock` und `Mutex` können das beide.
+## semaphor | Semaphore: Höchstens drei auf einmal | async
+Ein Schloss lässt **einen** hinein, eine **Semaphore** lässt **n** hinein. Ideal, um einen Server nicht zu überrennen: höchstens 3 Downloads gleichzeitig.
+```
+var tuer = new SemaphoreSlim(2);
+int drin = 0, max = 0;
+await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Lade()));
+Console.WriteLine(max);
+async Task Lade()
+{
+    await tuer.WaitAsync();
+    try { drin++; max = Math.Max(max, drin); await Task.Delay(5); drin--; }
+    finally { tuer.Release(); }
+}
+```
+---
+`SemaphoreSlim(1)` ist ein Schloss, in dem man `await` benutzen **darf**. Genau dafür nimmt man es am häufigsten.
+Anders als beim Mutex darf jeder freigeben, auch ein anderer Thread. Das ist praktisch und gefährlich: Ein `Release` zu viel, und es dürfen mehr hinein als gedacht.
+i Ein Parkhaus mit Anzeige „noch 3 frei“. Bei 0 wartest du an der Schranke, bis jemand herausfährt.
+x `Release()` ohne `finally`. Bei einem Fehler bleibt der Platz für immer belegt, und irgendwann geht gar nichts mehr.
+k SemaphoreSlim(n) lässt höchstens n hinein, und SemaphoreSlim(1) ist das lock für async.
+```s
+var tuer = new SemaphoreSlim(1);
+await tuer.WaitAsync();
+try { await Task.Delay(1); } finally { tuer.Release(); }
+Console.WriteLine(tuer.CurrentCount);          // 1 = wieder frei
+```
+> Was wird ausgegeben?
+```
+var s = new SemaphoreSlim(3);
+await s.WaitAsync(); await s.WaitAsync();
+s.Release();
+Console.WriteLine(s.CurrentCount);
+```
+! 3 - 2 + 1 = 2 freie Plätze.
+% Lade alle 5 Bilder, höchstens 2 gleichzeitig. Die Ergebnisse sollen in der **Reihenfolge der Namen** stehen.
+```
+string[] namen = { "a", "b", "c", "d", "e" };
+int drin = 0, max = 0;
+var r = await Task.WhenAll(namen.Select(Hole));
+Console.WriteLine(string.Join(" ", r) + " | max " + max);
+async Task<string> Hole(string n)
+{
+    drin++; max = Math.Max(max, drin);
+    await Task.Delay(n == "a" ? 30 : 5);
+    drin--;
+    return n.ToUpper();
+}
+```
+```
+string[] namen = { "a", "b", "c", "d", "e" };
+int drin = 0, max = 0;
+var tuer = new SemaphoreSlim(2);
+var r = await Task.WhenAll(namen.Select(Begrenzt));
+Console.WriteLine(string.Join(" ", r) + " | max " + max);
+async Task<string> Begrenzt(string n)
+{
+    await tuer.WaitAsync();
+    try { return await Hole(n); }
+    finally { tuer.Release(); }
+}
+async Task<string> Hole(string n)
+{
+    lock (namen) { drin++; max = Math.Max(max, drin); }
+    await Task.Delay(n == "a" ? 30 : 5);
+    lock (namen) drin--;
+    return n.ToUpper();
+}
+```
+m SemaphoreSlim | Begrenze mit SemaphoreSlim(2).
+! `WhenAll` behält die Reihenfolge, egal wer zuerst fertig ist.
+% Der Klassiker: Der Cache lädt dasselbe **doppelt**, wenn zwei gleichzeitig fragen. Verhindere es mit `SemaphoreSlim(1)`. `geladen` muss 1 sein.
+```
+int geladen = 0; string cache = null;
+var r = await Task.WhenAll(Hole(), Hole(), Hole());
+Console.WriteLine(r[2] + " " + geladen);
+async Task<string> Hole()
+{
+    if (cache != null) return cache;
+    await Task.Delay(5);
+    geladen++;
+    return cache = "Daten";
+}
+```
+```
+int geladen = 0; string cache = null;
+var tuer = new SemaphoreSlim(1);
+var r = await Task.WhenAll(Hole(), Hole(), Hole());
+Console.WriteLine(r[2] + " " + geladen);
+async Task<string> Hole()
+{
+    if (cache != null) return cache;
+    await tuer.WaitAsync();
+    try
+    {
+        if (cache != null) return cache;
+        await Task.Delay(5);
+        geladen++;
+        return cache = "Daten";
+    }
+    finally { tuer.Release(); }
+}
+```
+m WaitAsync | Warte mit WaitAsync vor dem Laden.
+! Zweimal prüfen: vor der Tür und nochmal drinnen. Das heißt **Double-Checked Locking**.
+## deadlock | Deadlocks: Wenn alle warten | async
+A hat Schloss 1 und will 2. B hat 2 und will 1. Beide warten **für immer**. Kein Absturz, keine Meldung, es passiert einfach nichts mehr.
+Vier Bedingungen müssen **alle** gelten: nur einer darf hinein · man hält etwas und will mehr · niemand kann es einem wegnehmen · es entsteht ein **Kreis**. Brich eine davon, und es kann nicht passieren.
+```
+var eins = new SemaphoreSlim(1); var zwei = new SemaphoreSlim(1);
+var a = Beide(eins, zwei); var b = Beide(zwei, eins);           // andere Reihenfolge!
+var fertig = await Task.WhenAny(Task.WhenAll(a, b), Task.Delay(200));
+Console.WriteLine(a.IsCompleted ? "geklappt" : "Deadlock!");
+async Task Beide(SemaphoreSlim x, SemaphoreSlim y)
+{
+    await x.WaitAsync(); await Task.Delay(5);
+    await y.WaitAsync(); y.Release(); x.Release();
+}
+```
+---
+Die beste Kur: **Immer in derselben Reihenfolge** abschließen, zum Beispiel nach Kontonummer. Dann kann kein Kreis entstehen.
+Notnagel: Warten mit **Zeitlimit** (`Monitor.TryEnter`, `WaitAsync(100)`) und bei Misserfolg alles loslassen.
+Finden: In Visual Studio „Alle unterbrechen“ und das Fenster „Parallele Stapel“ ansehen.
+i Zwei Autos in einer engen Gasse, Nase an Nase. Keiner fährt zurück. Eine Einbahnstraße löst das für immer.
+x In einem `lock` fremden Code aufrufen (Events, Callbacks). Du weißt nicht, welche Schlösser der nimmt.
+k Immer in derselben Reihenfolge abschließen, dann gibt es keinen Kreis.
+```s
+void Beide(object a, int nrA, object b, int nrB, Action tu)
+{
+    var (x, y) = nrA < nrB ? (a, b) : (b, a);   // feste Reihenfolge
+    lock (x) lock (y) tu();
+}
+Beide(new(), 2, new(), 1, () => Console.WriteLine("sicher"));
+```
+? Welche Regel verhindert Deadlocks am einfachsten?
++ Alle nehmen die Schlösser in derselben Reihenfolge
+- Mehr Threads benutzen
+- Schlösser länger halten
+! Ohne Kreis kein Deadlock.
+% Repariere die Überweisung: Zwei gleichzeitige, entgegengesetzte Überweisungen hängen sich auf. Schließ immer zuerst das Konto mit der kleineren `Nr` ab.
+```
+var a = new Konto(1); var b = new Konto(2);
+var alle = Task.WhenAll(Ueberweise(a, b, 30), Ueberweise(b, a, 10));
+await Task.WhenAny(alle, Task.Delay(300));
+Console.WriteLine(alle.IsCompleted ? a.Stand + " " + b.Stand : "hängt");
+async Task Ueberweise(Konto von, Konto an, int n)
+{
+    await von.Tuer.WaitAsync(); await Task.Delay(5);
+    await an.Tuer.WaitAsync();
+    von.Stand -= n; an.Stand += n;
+    an.Tuer.Release(); von.Tuer.Release();
+}
+class Konto { public int Nr, Stand = 100; public SemaphoreSlim Tuer = new(1); public Konto(int n) => Nr = n; }
+```
+```
+var a = new Konto(1); var b = new Konto(2);
+var alle = Task.WhenAll(Ueberweise(a, b, 30), Ueberweise(b, a, 10));
+await Task.WhenAny(alle, Task.Delay(300));
+Console.WriteLine(alle.IsCompleted ? a.Stand + " " + b.Stand : "hängt");
+async Task Ueberweise(Konto von, Konto an, int n)
+{
+    var (erst, dann) = von.Nr < an.Nr ? (von, an) : (an, von);
+    await erst.Tuer.WaitAsync(); await Task.Delay(5);
+    await dann.Tuer.WaitAsync();
+    von.Stand -= n; an.Stand += n;
+    dann.Tuer.Release(); erst.Tuer.Release();
+}
+class Konto { public int Nr, Stand = 100; public SemaphoreSlim Tuer = new(1); public Konto(int n) => Nr = n; }
+```
+m Nr\s*<\s*\w+\.Nr|Nr\s*>\s*\w+\.Nr | Vergleiche die Nummern der Konten.
+! Die Reihenfolge des Abschließens hat nichts damit zu tun, wer zahlt.
+% **Deadlock-Detektiv:** `A>B` heißt „A wartet auf B“. Gib den Kreis aus (ab dem ersten Beteiligten nach Eingabe-Reihenfolge) oder `kein Deadlock`.
+```
+var wartet = Console.ReadLine().Split(' ').Select(x => x.Split('>')).ToDictionary(x => x[0], x => x[1]);
+Console.WriteLine("kein Deadlock");
+```
+```
+var wartet = Console.ReadLine().Split(' ').Select(x => x.Split('>')).ToDictionary(x => x[0], x => x[1]);
+foreach (string start in wartet.Keys)
+{
+    var weg = new List<string> { start };
+    string j = start;
+    while (wartet.TryGetValue(j, out j) && !weg.Contains(j)) weg.Add(j);
+    if (j != start) continue;
+    Console.WriteLine(string.Join(">", weg) + ">" + start);
+    return;
+}
+Console.WriteLine("kein Deadlock");
+```
+< A>B B>C C>A
+< X>A A>B B>A
+< A>B B>C
+! Datenbanken tun das wirklich ein paarmal pro Minute. Finden sie einen Kreis, brechen sie eine Anfrage ab.
+## concurrent | Concurrent Collections | async
+Für die häufigsten Fälle gibt es fertige Sammlungen, die mehrere Threads aushalten: `ConcurrentDictionary`, `ConcurrentQueue`, `ConcurrentBag`.
+Ihr Geheimnis: Sie bieten **zusammengesetzte** Schritte als **einen** an.
+```
+using System.Collections.Concurrent;
+var punkte = new ConcurrentDictionary<string, int>();
+await Task.WhenAll(Enumerable.Range(0, 50).Select(i => Task.Run(() => punkte.AddOrUpdate(i % 2 == 0 ? "Kim" : "Ali", 1, (k, alt) => alt + 1))));
+Console.WriteLine(punkte["Kim"] + " " + punkte["Ali"]);
+```
+`AddOrUpdate`: neu mit 1, sonst alter Wert plus 1. Als ein Schritt.
+---
+Vorsicht: Einzeln ist jeder Aufruf sicher, **zwei hintereinander nicht**. `if (!d.ContainsKey(k)) d[k] = …` hat wieder eine Lücke. Nimm `GetOrAdd` oder `TryAdd`.
+Die Methode in `GetOrAdd` kann sogar **mehrmals** laufen, nur ein Ergebnis gewinnt. Darf sie das nicht (teurer Download), pack ein `Lazy<T>` hinein.
+Intern hat das Dictionary viele kleine Schlösser statt eines großen. Darum stören sich die Threads kaum.
+i Eine Supermarktkasse mit mehreren Bändern: Jeder an seinem, nur selten wollen zwei an dasselbe.
+x `ConcurrentDictionary` nehmen und trotzdem erst `ContainsKey`, dann schreiben. Der ganze Vorteil ist weg.
+k Benutz die Ein-Schritt-Methoden: AddOrUpdate, GetOrAdd, TryDequeue.
+```s
+var d = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+d.AddOrUpdate("a", 1, (k, alt) => alt + 1);
+int w = d.GetOrAdd("b", k => 5);
+bool raus = d.TryRemove("a", out int war);
+```
+> Was wird ausgegeben?
+```
+var d = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+d.GetOrAdd("x", 5);
+d.GetOrAdd("x", 9);
+Console.WriteLine(d["x"]);
+```
+! Beim zweiten Mal ist schon etwas da, also wird die 9 ignoriert.
+* Welche Zeile ist falsch?
+```
+var q = new System.Collections.Concurrent.ConcurrentQueue<int>();
+q.Enqueue(1);
+int x = q.Dequeue(); //!
+Console.WriteLine(x);
+```
+! `Dequeue` gibt es hier nicht: Zwischen „ist etwas da?“ und „nimm es“ könnte ein anderer schneller sein. Nur `TryDequeue(out int x)`.
+% Zähl Buchstaben aus mehreren Aufgaben mit einem `ConcurrentDictionary`. Gib sie nach Buchstaben sortiert aus.
+```
+var zahl = new Dictionary<char, int>();
+await Task.WhenAll(new[] { "abba", "cab" }.Select(t => Task.Run(() =>
+{
+})));
+foreach (var (c, n) in zahl.OrderBy(x => x.Key)) Console.WriteLine(c + " " + n);
+```
+```
+var zahl = new System.Collections.Concurrent.ConcurrentDictionary<char, int>();
+await Task.WhenAll(new[] { "abba", "cab" }.Select(t => Task.Run(() =>
+{
+    foreach (char c in t) zahl.AddOrUpdate(c, 1, (k, alt) => alt + 1);
+})));
+foreach (var (c, n) in zahl.OrderBy(x => x.Key)) Console.WriteLine(c + " " + n);
+```
+m AddOrUpdate | Nimm AddOrUpdate, dann ist es ein einziger Schritt.
+! Mit einem normalen Dictionary geht das am PC manchmal gut und manchmal schief. Solche Fehler sind die schlimmsten.
+## plinq | Parallel LINQ und Parallel.For | async
+Schwere Rechenarbeit kann man auf alle Kerne verteilen, mit einem einzigen Wort: `AsParallel()`.
+```
+var summe = Enumerable.Range(1, 1000).AsParallel().Where(n => n % 7 == 0).Sum();
+Console.WriteLine(summe);
+int[] r = new int[5];
+Parallel.For(0, 5, i => r[i] = i * i);          // jeder schreibt nur auf seinen Platz
+Console.WriteLine(string.Join(" ", r));
+```
+---
+Lohnt es sich? Nur bei **viel** Arbeit pro Element. Verteilen und Einsammeln kostet auch Zeit. Bei `x * 2` über 1000 Zahlen ist parallel **langsamer**.
+Die Reihenfolge ist nicht garantiert. Brauchst du sie, häng `.AsOrdered()` an.
+Und wie schnell kann es werden? **Amdahls Gesetz**: Ist ein Zehntel nicht teilbar, wird es nie mehr als 10-mal schneller, egal wie viele Kerne.
+In dieser App läuft alles auf einem Kern. Das Ergebnis stimmt, schneller wird es hier nicht.
+w Miss am PC mit `Stopwatch` das Zählen der Primzahlen bis 5 Millionen, einmal normal, einmal mit `AsParallel()`.
+i Umzug mit 8 Freunden: Kisten tragen geht 8-mal schneller. Den Schlüssel abholen kann trotzdem nur einer.
+x In `Parallel.For` alle in dieselbe `List` schreiben lassen. Jeder braucht seinen eigenen Platz oder eine eigene Teilsumme.
+k AsParallel verteilt schwere Rechenarbeit, und der nicht teilbare Rest bestimmt die Grenze.
+```s
+var teuer = Enumerable.Range(1, 100).AsParallel().AsOrdered().Select(n => n * n).ToArray();
+int[] r = new int[10];
+Parallel.For(0, 10, i => r[i] = i);
+Console.WriteLine(teuer[^1]);
+```
+? Wann lohnt sich `AsParallel()`?
++ Bei vielen Elementen mit viel Rechenarbeit pro Stück
+- Immer
+- Beim Warten auf Downloads
+! Fürs Warten nimmst du `Task.WhenAll`.
+% Zähl die Primzahlen bis 2000 mit PLINQ. Schreib `IstPrim` und benutz `AsParallel()`.
+```
+Console.WriteLine(Enumerable.Range(2, 1999).Count());
+```
+```
+Console.WriteLine(Enumerable.Range(2, 1999).AsParallel().Count(IstPrim));
+bool IstPrim(int n)
+{
+    for (int t = 2; t * t <= n; t++)
+        if (n % t == 0) return false;
+    return true;
+}
+```
+m AsParallel | Verteile mit AsParallel().
+! Bis zur Wurzel reicht: Hat n einen größeren Teiler, hat es auch einen kleineren.
+% **Amdahl:** Schreib `Schneller(teilbar, kerne)` = 1 / ((1 - p) + p / k). Gib für 90 % teilbar die Werte bei 2, 8 und 1000 Kernen aus (eine Nachkommastelle).
+```
+foreach (int k in new[] { 2, 8, 1000 }) Console.WriteLine(Schneller(0.9, k).ToString("0.0"));
+double Schneller(double p, int k) => k;
+```
+```
+foreach (int k in new[] { 2, 8, 1000 }) Console.WriteLine(Schneller(0.9, k).ToString("0.0"));
+double Schneller(double p, int k) => 1 / ((1 - p) + p / k);
+```
+! 1000 Kerne, und trotzdem kein Faktor 10. Die 10 % im Alleingang bremsen alles.
+## kanal | Channels: Fließbänder zwischen Aufgaben | async
+Einer stellt her (**Producer**), einer verarbeitet (**Consumer**), und sie sind nicht gleich schnell. Dazwischen gehört ein **Channel**: ein Fließband, auf das man mit `await` legt und von dem man mit `await` nimmt.
+```
+using System.Threading.Channels;
+var band = Channel.CreateUnbounded<int>();
+var baecker = Backe();
+await foreach (int brot in band.Reader.ReadAllAsync()) Console.WriteLine("verkauft " + brot);
+await baecker;
+async Task Backe()
+{
+    for (int i = 1; i <= 3; i++) { await Task.Delay(5); await band.Writer.WriteAsync(i); }
+    band.Writer.Complete();                       // Feierabend, sonst wartet der Verkäufer ewig
+}
+```
+---
+Mit Grenze, `CreateBounded<int>(10)`, muss der Schnelle warten, wenn das Band voll ist. Das nennt man **Backpressure**. Ohne Grenze läuft bei einem zu schnellen Producer der Speicher voll.
+Mehrere Channels hintereinander ergeben eine **Pipeline**: laden → verkleinern → speichern, alle Stufen arbeiten gleichzeitig.
+i Die Durchreiche zwischen Küche und Gastraum: Der Koch stellt ab, der Kellner nimmt. Ist sie voll, wartet der Koch.
+x `Complete()` vergessen. Der Consumer hängt in `ReadAllAsync` fest, obwohl nichts mehr kommt.
+k Ein Channel verbindet Hersteller und Verbraucher, mit Grenze gegen Überlauf und Complete am Ende.
+```s
+var band = System.Threading.Channels.Channel.CreateBounded<int>(10);
+await band.Writer.WriteAsync(1);
+band.Writer.Complete();
+await foreach (int x in band.Reader.ReadAllAsync()) Console.WriteLine(x);
+```
+? Der Producer ist 10-mal schneller als der Consumer. Was hilft?
++ Ein Channel mit Grenze, dann wartet der Schnelle
+- Ein Channel ohne Grenze
+- Ein größerer Stack
+! Ohne Grenze wächst die Schlange, bis der Speicher voll ist.
+% Bau eine **Pipeline** mit zwei Channels: Zahlen 1–4 → quadrieren → ausgeben. Jede Stufe ist eine eigene Methode, jede schließt ihren Ausgang.
+```
+using System.Threading.Channels;
+var a = Channel.CreateUnbounded<int>(); var b = Channel.CreateUnbounded<int>();
+```
+```
+using System.Threading.Channels;
+var a = Channel.CreateUnbounded<int>(); var b = Channel.CreateUnbounded<int>();
+await Task.WhenAll(Erzeuge(), Quadriere(), Zeige());
+async Task Erzeuge()
+{
+    for (int i = 1; i <= 4; i++) await a.Writer.WriteAsync(i);
+    a.Writer.Complete();
+}
+async Task Quadriere()
+{
+    await foreach (int n in a.Reader.ReadAllAsync()) await b.Writer.WriteAsync(n * n);
+    b.Writer.Complete();
+}
+async Task Zeige()
+{
+    await foreach (int n in b.Reader.ReadAllAsync()) Console.WriteLine(n);
+}
+```
+m Complete\(\)[\s\S]*Complete\(\) | Beide Channels müssen am Ende mit Complete() geschlossen werden.
+! Jede Stufe weiß nichts von den anderen, nur von ihrem Band. Dadurch kannst du sie einzeln testen und tauschen.
+## abbruch | Cancellation Tokens: Sauber abbrechen | async
+Der Spieler verlässt das Menü, aber der Download läuft noch. **Abbrechen** geht in .NET höflich: Du gibst ein **Signal**, und die Arbeit hört an einer guten Stelle selbst auf.
+```
+var stopp = new CancellationTokenSource();
+var arbeit = Zaehle(stopp.Token);
+await Task.Delay(1);
+stopp.Cancel();
+try { await arbeit; }
+catch (OperationCanceledException) { Console.WriteLine("abgebrochen"); }
+async Task Zaehle(CancellationToken t)
+{
+    while (true) { t.ThrowIfCancellationRequested(); await Task.Delay(5); }
+}
+```
+Zwei Teile: Die **Source** hat den Knopf (`Cancel`), das **Token** ist nur der Empfänger.
+---
+Gib das Token an **alles** weiter, was eins nimmt: `Task.Delay(100, t)`, `ReadAsync(…, t)`. Dann bricht auch das Warten sofort ab.
+Mit Zeitlimit: `new CancellationTokenSource(TimeSpan.FromSeconds(5))`.
+`OperationCanceledException` ist kein echter Fehler. Fang sie gezielt und zeig keine rote Meldung.
+In Unity: `destroyCancellationToken` bricht ab, wenn das Objekt zerstört wird.
+i Die Lautsprecher-Durchsage „Bitte zur Kasse kommen, wir schließen“. Niemand wird hinausgeworfen, aber alle hören auf.
+x Das Token annehmen, aber nie abfragen. Dann drückt der Benutzer auf „Abbrechen“, und nichts passiert.
+k Source gibt das Signal, Token empfängt es, und die Arbeit prüft es regelmäßig.
+```s
+using var stopp = new CancellationTokenSource(20);     // nach 20 ms von selbst
+try { await Task.Delay(5000, stopp.Token); }
+catch (OperationCanceledException) { Console.WriteLine("Zeit um"); }
+```
+? Was passiert bei `stopp.Cancel()`, wenn die Methode das Token nie prüft?
++ Nichts, sie läuft einfach weiter
+- Der Thread wird getötet
+- Das Programm stürzt ab
+! Abbrechen ist in .NET immer freiwillig.
+% `Suche` läuft durch 1000 Seiten. Brich ab, sobald etwas gefunden wurde: Nach dem Treffer auf Seite 3 soll keine weitere Seite geladen werden. Ausgabe: `gefunden auf 3, geladen 3`.
+```
+int geladen = 0;
+int seite = await Suche(CancellationToken.None);
+Console.WriteLine($"gefunden auf {seite}, geladen {geladen}");
+async Task<int> Suche(CancellationToken t)
+{
+    int treffer = -1;
+    for (int s = 1; s <= 1000; s++)
+    {
+        geladen++;
+        if (geladen % 200 == 0) await Task.Delay(1, t);
+        if (s == 3) treffer = s;
+    }
+    return treffer;
+}
+```
+```
+int geladen = 0;
+using var stopp = new CancellationTokenSource();
+int seite = await Suche(stopp);
+Console.WriteLine($"gefunden auf {seite}, geladen {geladen}");
+async Task<int> Suche(CancellationTokenSource cts)
+{
+    int treffer = -1;
+    for (int s = 1; s <= 1000 && !cts.Token.IsCancellationRequested; s++)
+    {
+        geladen++;
+        if (geladen % 200 == 0) await Task.Delay(1);
+        if (s == 3) { treffer = s; cts.Cancel(); }
+    }
+    return treffer;
+}
+```
+m IsCancellationRequested|ThrowIfCancellationRequested | Frag in der Schleife das Token ab.
+m Cancel\(\) | Gib das Signal mit Cancel().
+! Bei mehreren gleichzeitigen Suchen teilt man sich **eine** Source: Findet einer etwas, hören alle auf.
+% **Zeitlimit mit Ersatz:** `HoleOder(ms, ersatz)` liefert die Antwort des Servers. Dauert es länger als `ms`, bricht sie ab und liefert den Ersatz.
+```
+Console.WriteLine(await HoleOder(Server(5), 200, "Ersatz"));
+Console.WriteLine(await HoleOder(Server(2000), 50, "Ersatz"));
+Func<CancellationToken, Task<string>> Server(int ms) => async t => { await Task.Delay(ms, t); return "Antwort"; };
+async Task<string> HoleOder(Func<CancellationToken, Task<string>> hole, int ms, string ersatz) => await hole(CancellationToken.None);
+```
+```
+Console.WriteLine(await HoleOder(Server(5), 200, "Ersatz"));
+Console.WriteLine(await HoleOder(Server(2000), 50, "Ersatz"));
+Func<CancellationToken, Task<string>> Server(int ms) => async t => { await Task.Delay(ms, t); return "Antwort"; };
+async Task<string> HoleOder(Func<CancellationToken, Task<string>> hole, int ms, string ersatz)
+{
+    using var stopp = new CancellationTokenSource(ms);
+    try { return await hole(stopp.Token); }
+    catch (OperationCanceledException) { return ersatz; }
+}
+```
+m CancellationTokenSource\(\s*ms | Gib der Source das Zeitlimit mit.
+! Jede Netzwerk-Anfrage braucht ein Zeitlimit. Ohne wartet deine App im Funkloch ewig.
+## p-downloader | Projekt: Download-Manager | async
+**Dein Auftrag:** ein Download-Manager mit Warteschlange, Begrenzung, Wiederholen bei Fehlern und Abbruch.
+Etappen: 1. Wiederholen mit wachsender Pause, Abschluss: alles zusammen.
+---
+Technische Hürde: Bei Fehlern nicht sofort nochmal anfragen, sonst überrennen alle den Server, der gerade wieder hochkommt. Man wartet jedes Mal doppelt so lang (**Exponential Backoff**).
+% **Etappe 1:** `MitVersuchen` probiert bis zu `max`-mal. Pausen: 1, 2, 4 … Millisekunden (gib sie als `Pause N` aus). Klappt es nie, wirf den letzten Fehler weiter.
+```
+int n = 0;
+Console.WriteLine(await MitVersuchen(async () => { await Task.Yield(); if (++n < 3) throw new IOException("weg"); return "da"; }, 5));
+try { await MitVersuchen<string>(() => throw new IOException("kaputt"), 2); }
+catch (IOException e) { Console.WriteLine(e.Message); }
+async Task<T> MitVersuchen<T>(Func<Task<T>> tu, int max) => await tu();
+```
+```
+int n = 0;
+Console.WriteLine(await MitVersuchen(async () => { await Task.Yield(); if (++n < 3) throw new IOException("weg"); return "da"; }, 5));
+try { await MitVersuchen<string>(() => throw new IOException("kaputt"), 2); }
+catch (IOException e) { Console.WriteLine(e.Message); }
+async Task<T> MitVersuchen<T>(Func<Task<T>> tu, int max)
+{
+    int pause = 1;
+    for (int v = 1; ; v++)
+    {
+        try { return await tu(); }
+        catch (IOException) when (v < max)
+        {
+            Console.WriteLine("Pause " + pause);
+            await Task.Delay(pause);
+            pause *= 2;
+        }
+    }
+}
+```
+! `when (v < max)` fängt nur, solange noch Versuche übrig sind. Der letzte Fehler geht von allein weiter.
+% **Abschlussprüfung:** Lade alle Dateien mit höchstens 2 gleichzeitig. Dateien mit `!` schlagen beim ersten Versuch fehl und klappen beim zweiten. Gib am Ende `NAME ok` in Eingabe-Reihenfolge, dann `max N` und `Versuche N` aus.
+```
+string[] dateien = Console.ReadLine().Split(' ');
+int drin = 0, max = 0, versuche = 0;
+var schon = new HashSet<string>();
+async Task Netz(string d)
+{
+    versuche++; drin++; max = Math.Max(max, drin);
+    await Task.Delay(3);
+    drin--;
+    if (d.EndsWith('!') && schon.Add(d)) throw new IOException();
+}
+```
+```
+string[] dateien = Console.ReadLine().Split(' ');
+int drin = 0, max = 0, versuche = 0;
+var schon = new HashSet<string>();
+var tuer = new SemaphoreSlim(2); object schloss = new();
+await Task.WhenAll(dateien.Select(Lade));
+foreach (string d in dateien) Console.WriteLine(d + " ok");
+Console.WriteLine("max " + max);
+Console.WriteLine("Versuche " + versuche);
+async Task Lade(string d)
+{
+    await tuer.WaitAsync();
+    try
+    {
+        while (true)
+        {
+            try { await Netz(d); return; }
+            catch (IOException) { await Task.Delay(1); }
+        }
+    }
+    finally { tuer.Release(); }
+}
+async Task Netz(string d)
+{
+    lock (schloss) { versuche++; drin++; max = Math.Max(max, drin); }
+    await Task.Delay(3);
+    lock (schloss)
+    {
+        drin--;
+        if (d.EndsWith('!') && schon.Add(d)) throw new IOException();
+    }
+}
+```
+< a b c d
+< a! b c!
+< x
+! Semaphore, Wiederholen, Reihenfolge: Genau so ein Baustein steckt in Steam, Unity Hub und jedem App-Store.

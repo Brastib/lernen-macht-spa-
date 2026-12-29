@@ -1,0 +1,393 @@
+# Datenbanken für Profis | Tabellen, Beziehungen, EF Core | Daten | 16
+## bezug | Beziehungen: Tabellen verbinden | daten
+Speicherst du bei jeder Bestellung Name und Adresse des Kunden, steht dasselbe hundertmal da. Zieht er um, musst du hundert Zeilen ändern. Besser: **eine** Kundentabelle, und die Bestellung merkt sich nur die **Nummer**.
+```
+var kunden = new[] { (Id: 1, Name: "Kim"), (Id: 2, Name: "Ali") };
+var kaeufe = new[] { (KundeId: 1, Was: "Schwert"), (KundeId: 1, Was: "Helm"), (KundeId: 2, Was: "Trank") };
+foreach (var x in kaeufe.Join(kunden, b => b.KundeId, k => k.Id, (b, k) => k.Name + ": " + b.Was))
+    Console.WriteLine(x);
+```
+`Id` ist der **Primärschlüssel** (eindeutig), `KundeId` der **Fremdschlüssel** (zeigt auf eine andere Tabelle).
+---
+Drei Arten:
+**1 : n** Ein Kunde, viele Käufe → Fremdschlüssel bei den Käufen.
+**1 : 1** Ein Spieler, ein Profil → selten nötig.
+**n : m** Schüler und AGs: Jeder kann in vielen sein → eine **Zwischentabelle** mit zwei Fremdschlüsseln.
+```text
+SELECT k.Name, b.Was
+FROM Kaeufe b
+JOIN Kunden k ON k.Id = b.KundeId;
+```
+Mit `LEFT JOIN` kommen auch Kunden **ohne** Käufe mit.
+i Im Klassenbuch steht „Nr. 17 fehlt“. Name und Adresse von Nr. 17 stehen nur einmal, in der Klassenliste.
+x Mehrere Werte in ein Feld quetschen: `AGs = "Schach,Chor"`. Danach zu suchen, wird zum Albtraum. Nimm eine Zwischentabelle.
+k Jede Sache steht einmal, andere Tabellen zeigen mit der Id darauf.
+```s
+var k = new[] { (Id: 1, Name: "Kim") }; var b = new[] { (KundeId: 1, Was: "Helm") };
+var beide = b.Join(k, x => x.KundeId, y => y.Id, (x, y) => y.Name + " " + x.Was);
+// SQL: SELECT … FROM b JOIN k ON k.Id = b.KundeId
+```
+? Ein Spieler kann in vielen Gilden sein, eine Gilde hat viele Spieler. Was brauchst du?
++ Eine Zwischentabelle mit SpielerId und GildeId
+- `GildeId` in der Spielertabelle
+- Zwei getrennte Datenbanken
+! Ein einzelnes Feld könnte nur **eine** Gilde merken.
+% Gib **alle** Kunden mit ihrer Anzahl Käufe aus, auch die mit 0 (das ist ein LEFT JOIN mit GROUP BY). `GroupJoin` hilft.
+```
+var kunden = new[] { (Id: 1, Name: "Kim"), (Id: 2, Name: "Ali"), (Id: 3, Name: "Mia") };
+var kaeufe = new[] { (KundeId: 1, Was: "Schwert"), (KundeId: 1, Was: "Helm"), (KundeId: 2, Was: "Trank") };
+foreach (var g in kaeufe.GroupBy(b => b.KundeId)) Console.WriteLine(g.Key + " " + g.Count());
+```
+```
+var kunden = new[] { (Id: 1, Name: "Kim"), (Id: 2, Name: "Ali"), (Id: 3, Name: "Mia") };
+var kaeufe = new[] { (KundeId: 1, Was: "Schwert"), (KundeId: 1, Was: "Helm"), (KundeId: 2, Was: "Trank") };
+foreach (var z in kunden.GroupJoin(kaeufe, k => k.Id, b => b.KundeId, (k, bs) => k.Name + " " + bs.Count()))
+    Console.WriteLine(z);
+```
+! Mia hat nichts gekauft und wäre bei einem normalen `Join` einfach verschwunden.
+% **n : m:** Wer ist in derselben AG wie Kim (ohne Kim selbst)? Namen sortiert, jeder nur einmal.
+```
+var s = new Dictionary<int, string> { [1] = "Kim", [2] = "Ali", [3] = "Mia", [4] = "Tom" };
+var drin = new[] { (S: 1, Ag: 10), (S: 2, Ag: 10), (S: 3, Ag: 20), (S: 1, Ag: 30), (S: 4, Ag: 30), (S: 2, Ag: 30) };
+```
+```
+var s = new Dictionary<int, string> { [1] = "Kim", [2] = "Ali", [3] = "Mia", [4] = "Tom" };
+var drin = new[] { (S: 1, Ag: 10), (S: 2, Ag: 10), (S: 3, Ag: 20), (S: 1, Ag: 30), (S: 4, Ag: 30), (S: 2, Ag: 30) };
+var kims = drin.Where(d => d.S == 1).Select(d => d.Ag).ToHashSet();
+foreach (var n in drin.Where(d => d.S != 1 && kims.Contains(d.Ag)).Select(d => s[d.S]).Distinct().OrderBy(n => n))
+    Console.WriteLine(n);
+```
+m Distinct|ToHashSet|GroupBy | Ali ist in zwei gemeinsamen AGs, soll aber nur einmal erscheinen.
+! In SQL: zweimal JOIN über die Zwischentabelle, dazu `DISTINCT`.
+## dbdesign | Datenbankdesign: Normalisieren | daten
+Gutes Design heißt: **Jede Tatsache steht genau einmal.** Der Weg dahin heißt **Normalisierung**:
+**1. Form**: nur ein Wert pro Feld, keine Listen.
+**2. Form**: Alles hängt am **ganzen** Schlüssel, nicht nur an einem Teil.
+**3. Form**: Nichts hängt an etwas anderem als dem Schlüssel.
+Der Merkspruch: „Alles hängt am Schlüssel, am ganzen Schlüssel und an nichts als dem Schlüssel.“
+```text
+schlecht:  Kauf(Id, KundeName, KundeOrt, Item, ItemPreis)
+gut:       Kunde(Id, Name, Ort)   Item(Id, Name, Preis)   Kauf(Id, KundeId, ItemId, Anzahl, PreisDamals)
+```
+---
+Warum steht `PreisDamals` trotzdem im Kauf? Weil es eine **eigene** Tatsache ist: Wird das Schwert teurer, darf sich die alte Rechnung nicht ändern!
+Dazu gehören Regeln direkt in der Datenbank: `NOT NULL`, `UNIQUE`, `CHECK (Preis >= 0)`. Sie gelten auch, wenn dein Programm einen Fehler hat.
+Ein **Index** macht Suchen schnell und Schreiben etwas langsamer. Leg ihn auf Spalten, nach denen du oft suchst.
+i Schreibst du deine Handynummer auf 20 Zettel, sind nach einem Wechsel garantiert drei falsch.
+x Aus Prinzip alles bis ins Letzte aufteilen. Für eine Bestenliste sind sieben JOINs zu viel. Manchmal ist doppelt speichern (bewusst!) richtig.
+k Jede Tatsache genau einmal, Regeln in die Datenbank, Index auf das, wonach du suchst.
+```s
+// CREATE TABLE Item (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL UNIQUE, Preis INTEGER CHECK (Preis >= 0));
+// CREATE INDEX ix_kauf_kunde ON Kauf (KundeId);
+record Item(int Id, string Name, int Preis);
+```
+? Der Ort hängt von der Postleitzahl ab, beides steht beim Kunden. Welche Regel ist verletzt?
++ Dritte Form: Ort hängt an der PLZ, nicht am Schlüssel
+- Erste Form: Es gibt eine Liste
+- Gar keine
+! Sauber wäre eine Tabelle PLZ → Ort. In der Praxis lässt man es hier oft bewusst.
+% **Normalisiere:** Aus Zeilen `Kunde,Ort,Item` werden zwei Tabellen. Gib erst die Kunden mit laufender Id (`1 Kim Erbach`), dann die Käufe (`1 Schwert`) aus.
+```
+var zeilen = new[] { "Kim,Erbach,Schwert", "Ali,Höchst,Trank", "Kim,Erbach,Helm" };
+```
+```
+var zeilen = new[] { "Kim,Erbach,Schwert", "Ali,Höchst,Trank", "Kim,Erbach,Helm" };
+var id = new Dictionary<string, int>();
+var kaeufe = new List<string>();
+foreach (string z in zeilen)
+{
+    var t = z.Split(',');
+    string k = t[0] + " " + t[1];
+    if (!id.TryGetValue(k, out int n)) id[k] = n = id.Count + 1;
+    kaeufe.Add(n + " " + t[2]);
+}
+foreach (var (k, n) in id) Console.WriteLine(n + " " + k);
+foreach (string k in kaeufe) Console.WriteLine(k);
+```
+! Zieht Kim um, ändert sich genau eine Zeile.
+% Bau eine Tabelle mit **Regeln**: `Rein(id, name, preis)` wirft bei doppelter Id `Id doppelt`, bei leerem Namen `Name fehlt`, bei negativem Preis `Preis ungültig`. Es darf dann **nichts** gespeichert werden.
+```
+var t = new Items();
+foreach (var (i, n, p) in new[] { (1, "Helm", 5), (1, "Schild", 5), (2, "", 5), (3, "Trank", -1), (4, "Ring", 0) })
+    try { t.Rein(i, n, p); } catch (Exception e) { Console.WriteLine(e.Message); }
+Console.WriteLine(t.Anzahl);
+class Items
+{
+    Dictionary<int, (string, int)> d = new();
+    public int Anzahl => d.Count;
+    public void Rein(int id, string name, int preis) => d[id] = (name, preis);
+}
+```
+```
+var t = new Items();
+foreach (var (i, n, p) in new[] { (1, "Helm", 5), (1, "Schild", 5), (2, "", 5), (3, "Trank", -1), (4, "Ring", 0) })
+    try { t.Rein(i, n, p); } catch (Exception e) { Console.WriteLine(e.Message); }
+Console.WriteLine(t.Anzahl);
+class Items
+{
+    Dictionary<int, (string, int)> d = new();
+    public int Anzahl => d.Count;
+    public void Rein(int id, string name, int preis)
+    {
+        if (d.ContainsKey(id)) throw new Exception("Id doppelt");
+        if (string.IsNullOrWhiteSpace(name)) throw new Exception("Name fehlt");
+        if (preis < 0) throw new Exception("Preis ungültig");
+        d[id] = (name, preis);
+    }
+}
+```
+! `PRIMARY KEY`, `NOT NULL` und `CHECK`: Jetzt weißt du, was dahintersteckt.
+## sqlite | SQLite: Eine Datenbank in einer Datei | daten
+**SQLite** braucht keinen Server. Die ganze Datenbank ist **eine Datei** neben deinem Programm. Sie steckt in jedem Handy, in Browsern und in vielen Spielen. In C# mit dem Paket `Microsoft.Data.Sqlite`:
+```text
+using var con = new SqliteConnection("Data Source=spiel.db");
+con.Open();
+var cmd = con.CreateCommand();
+cmd.CommandText = "SELECT Name, Punkte FROM Spieler WHERE Punkte > $min ORDER BY Punkte DESC";
+cmd.Parameters.AddWithValue("$min", 50);
+using var r = cmd.ExecuteReader();
+while (r.Read()) Console.WriteLine($"{r.GetString(0)}: {r.GetInt32(1)}");
+```
+Werte kommen **immer** über Parameter (`$min`), nie mit `+` in den Text. Sonst drohen SQL-Injections.
+---
+**Transaktion**: Mehrere Befehle, ganz oder gar nicht. Ohne sie bricht der Strom ab, und das Geld ist bei Kim weg, aber bei Ali nie angekommen.
+```text
+BEGIN;
+UPDATE Konto SET Stand = Stand - 30 WHERE Name = 'Kim';
+UPDATE Konto SET Stand = Stand + 30 WHERE Name = 'Ali';
+COMMIT;          -- oder ROLLBACK
+```
+Nebenbei: 1000 einzelne INSERTs dauern Sekunden, in **einer** Transaktion Millisekunden.
+Im Browser läuft SQLite in dieser App nicht. Du baust hier die Ideen nach, das Echte machst du am PC.
+w Neues Konsolenprojekt, Paket `Microsoft.Data.Sqlite`, Tabelle `Spieler` anlegen, 3 Zeilen einfügen, Bestenliste ausgeben. Schau dir die Datei mit dem „DB Browser for SQLite“ an.
+i Ein Notizbuch mit eingebautem Bibliothekar: keine Anmeldung, kein Server, einfach aufschlagen.
+x Für 50 gleichzeitige Schreiber SQLite nehmen. Es schreibt immer nur einer. Dann lieber PostgreSQL.
+k SQLite ist eine Datenbank in einer Datei. Werte über Parameter, Zusammengehöriges in eine Transaktion.
+```s
+// cmd.CommandText = "SELECT Name FROM Spieler WHERE Punkte > $min";
+// cmd.Parameters.AddWithValue("$min", 50);
+// using var t = con.BeginTransaction();  …  t.Commit();
+Console.WriteLine("Parameter statt +, Transaktion statt halb fertig");
+```
+? Mitten in einer Transaktion stürzt das Programm ab. Was steht in der Datenbank?
++ Der Stand von davor, als wäre nichts gewesen
+- Die Hälfte der Änderungen
+- Gar nichts mehr
+! Ganz oder gar nicht. Ohne `COMMIT` gilt nichts davon.
+% Bau `Transaktion`: Arbeite auf einer **Kopie**. `Commit` übernimmt sie, `Rollback` wirft sie weg. Die Überweisung über 80 muss scheitern und nichts verändern.
+```
+var db = new Db(); db.D["Kim"] = 50; db.D["Ali"] = 0;
+Ueberweise(30); Ueberweise(80);
+Console.WriteLine(db.D["Kim"] + " " + db.D["Ali"]);
+void Ueberweise(int n)
+{
+    db.Beginne();
+    db.D["Ali"] += n;
+    db.D["Kim"] -= n;
+    if (db.D["Kim"] < 0) db.Rollback(); else db.Commit();
+}
+class Db
+{
+    public Dictionary<string, int> D = new();
+    public void Beginne() { } public void Commit() { } public void Rollback() { }
+}
+```
+```
+var db = new Db(); db.D["Kim"] = 50; db.D["Ali"] = 0;
+Ueberweise(30); Ueberweise(80);
+Console.WriteLine(db.D["Kim"] + " " + db.D["Ali"]);
+void Ueberweise(int n)
+{
+    db.Beginne();
+    db.D["Ali"] += n;
+    db.D["Kim"] -= n;
+    if (db.D["Kim"] < 0) db.Rollback(); else db.Commit();
+}
+class Db
+{
+    public Dictionary<string, int> D = new();
+    Dictionary<string, int> alt;
+    public void Beginne() => alt = new(D);
+    public void Commit() => alt = null;
+    public void Rollback() { D = alt; alt = null; }
+}
+```
+! Ali hatte die 80 schon, und trotzdem ist alles wieder richtig.
+% Bau eine Mini-SQL-Maschine: `SELECT spalte FROM t WHERE spalte > zahl` (WHERE ist freiwillig). Gib die Werte untereinander aus.
+```
+var t = new List<Dictionary<string, string>> { new() { ["name"] = "Kim", ["punkte"] = "70" }, new() { ["name"] = "Ali", ["punkte"] = "40" } };
+var w = Console.ReadLine().Split(' ');
+```
+```
+var t = new List<Dictionary<string, string>> { new() { ["name"] = "Kim", ["punkte"] = "70" }, new() { ["name"] = "Ali", ["punkte"] = "40" } };
+var w = Console.ReadLine().Split(' ');
+foreach (var z in t)
+{
+    if (w.Length > 4)
+    {
+        int a = int.Parse(z[w[5]]), b = int.Parse(w[7]);
+        if (w[6] == ">" ? a <= b : a >= b) continue;
+    }
+    Console.WriteLine(z[w[1]]);
+}
+```
+< SELECT name FROM t WHERE punkte > 50
+< SELECT punkte FROM t
+< SELECT name FROM t WHERE punkte < 50
+! Im Algorithmen-Pfad kommt ein Index dazu, und fertig ist deine eigene Datenbank.
+## efcore | EF Core: Klassen statt SQL | daten
+**Entity Framework Core** übersetzt zwischen Klassen und Tabellen (ein **ORM**). Du schreibst LINQ, es schreibt SQL:
+```text
+public class SpielDb : DbContext
+{
+    public DbSet<Spieler> Spieler => Set<Spieler>();
+    protected override void OnConfiguring(DbContextOptionsBuilder o) => o.UseSqlite("Data Source=spiel.db");
+}
+
+using var db = new SpielDb();
+var beste = db.Spieler.Where(s => s.Punkte > 50).OrderByDescending(s => s.Punkte).Take(10).ToList();
+beste[0].Punkte += 5;
+db.SaveChanges();
+```
+---
+Das Schlaue daran ist der **Change Tracker**: EF merkt sich, wie jedes Objekt beim Laden aussah. Bei `SaveChanges` vergleicht es und schreibt **nur das Geänderte**.
+Die häufigste Falle heißt **N+1**: 100 Kunden laden und in der Schleife für jeden die Käufe holen, macht 101 Anfragen. `Include(k => k.Kaeufe)` holt alles auf einmal.
+Und: Erst filtern, **dann** `ToList()`. Andersherum lädst du die ganze Tabelle in den Speicher.
+w Pakete `Microsoft.EntityFrameworkCore.Sqlite` und `…Design` dazu, die Klasse oben anlegen, `db.Database.EnsureCreated()` aufrufen, speichern und wieder laden. Schalte mit `o.LogTo(Console.WriteLine)` das SQL sichtbar.
+i Ein Dolmetscher, der sich gemerkt hat, was du gestern gesagt hast, und heute nur die Änderungen übersetzt.
+x `db.Spieler.ToList().Where(…)`. Das holt eine Million Zeilen und wirft fast alle weg.
+k EF Core macht aus LINQ SQL und speichert bei SaveChanges nur, was sich geändert hat.
+```s
+// var l = db.Spieler.Where(s => s.Punkte > 50).ToList();
+// l[0].Punkte += 5; db.SaveChanges();
+// db.Kunden.Include(k => k.Kaeufe)      gegen N+1
+Console.WriteLine("erst Where, dann ToList");
+```
+? Eine Seite zeigt 50 Beiträge und macht 51 Datenbank-Anfragen. Wie heißt das Problem?
++ N+1, `Include` hilft
+- Deadlock
+- Überlauf
+! Eine für die Liste, dann eine für jeden einzelnen Autor.
+% Bau den **Change Tracker**: `Lade` merkt sich das Original, `SaveChanges` gibt für jedes geänderte Feld `UPDATE Spieler SET Punkte=75 WHERE Id=1` aus. Unverändertes: nichts.
+```
+var db = new Db();
+var a = db.Lade(1, "Kim", 70); var b = db.Lade(2, "Ali", 40);
+a.Punkte += 5;
+db.SaveChanges(); db.SaveChanges();
+class Spieler { public int Id; public string Name; public int Punkte; }
+class Db
+{
+    public Spieler Lade(int id, string n, int p) => new() { Id = id, Name = n, Punkte = p };
+    public void SaveChanges() { }
+}
+```
+```
+var db = new Db();
+var a = db.Lade(1, "Kim", 70); var b = db.Lade(2, "Ali", 40);
+a.Punkte += 5;
+db.SaveChanges(); db.SaveChanges();
+class Spieler { public int Id; public string Name; public int Punkte; }
+class Db
+{
+    Dictionary<Spieler, (string name, int punkte)> alt = new();
+    public Spieler Lade(int id, string n, int p)
+    {
+        var s = new Spieler { Id = id, Name = n, Punkte = p };
+        alt[s] = (n, p);
+        return s;
+    }
+    public void SaveChanges()
+    {
+        foreach (var s in alt.Keys.ToList())
+        {
+            if (s.Name != alt[s].name) Console.WriteLine($"UPDATE Spieler SET Name='{s.Name}' WHERE Id={s.Id}");
+            if (s.Punkte != alt[s].punkte) Console.WriteLine($"UPDATE Spieler SET Punkte={s.Punkte} WHERE Id={s.Id}");
+            alt[s] = (s.Name, s.Punkte);
+        }
+    }
+}
+```
+! Nach dem Speichern ist der neue Stand das neue Original. Darum passiert beim zweiten Mal nichts.
+% Behebe **N+1**: `Anfragen` zählt mit. Statt pro Kunde einmal zu fragen, hol alle Käufe auf einmal und ordne sie zu. Ziel: 2 Anfragen.
+```
+int anfragen = 0;
+foreach (var (id, name) in Kunden()) Console.WriteLine(name + " " + KaeufeVon(id).Count);
+Console.WriteLine("Anfragen " + anfragen);
+List<(int, string)> Kunden() { anfragen++; return new() { (1, "Kim"), (2, "Ali"), (3, "Mia") }; }
+List<string> KaeufeVon(int id) { anfragen++; return AlleDaten().Where(k => k.kunde == id).Select(k => k.was).ToList(); }
+List<(int kunde, string was)> AlleKaeufe() { anfragen++; return AlleDaten(); }
+List<(int kunde, string was)> AlleDaten() => new() { (1, "Helm"), (1, "Ring"), (3, "Trank") };
+```
+```
+int anfragen = 0;
+var nach = AlleKaeufe().ToLookup(k => k.kunde, k => k.was);
+foreach (var (id, name) in Kunden()) Console.WriteLine(name + " " + nach[id].Count());
+Console.WriteLine("Anfragen " + anfragen);
+List<(int, string)> Kunden() { anfragen++; return new() { (1, "Kim"), (2, "Ali"), (3, "Mia") }; }
+List<string> KaeufeVon(int id) { anfragen++; return AlleDaten().Where(k => k.kunde == id).Select(k => k.was).ToList(); }
+List<(int kunde, string was)> AlleKaeufe() { anfragen++; return AlleDaten(); }
+List<(int kunde, string was)> AlleDaten() => new() { (1, "Helm"), (1, "Ring"), (3, "Trank") };
+```
+! `ToLookup` ist ein Dictionary mit Listen und gibt bei fehlendem Schlüssel einfach eine leere zurück.
+## migration | Migrationen: Umbau bei laufendem Betrieb | daten
+Version 2 deines Spiels braucht eine neue Spalte. Die Datenbank der Spieler ist aber noch die alte, mit **echten Daten**. Löschen und neu anlegen geht nicht.
+Eine **Migration** ist ein kleiner Umbauschritt mit Nummer. Die Datenbank merkt sich, welche schon gelaufen sind:
+```
+var spalten = new List<string> { "Id", "Name" };
+int version = 1;
+var schritte = new SortedDictionary<int, Action>
+{
+    [2] = () => spalten.Add("Punkte"),
+    [3] = () => spalten.Add("Gilde"),
+};
+foreach (var (nr, tu) in schritte)
+    if (nr > version) { tu(); version = nr; Console.WriteLine("Schritt " + nr); }
+Console.WriteLine(string.Join(", ", spalten));
+```
+Egal ob jemand von Version 1 oder 2 kommt: Es laufen genau die fehlenden Schritte.
+---
+Mit EF Core:
+```text
+dotnet ef migrations add PunkteDazu      # vergleicht Klassen und letzten Stand
+dotnet ef database update                # führt fehlende Schritte aus
+```
+Regeln: Eine veröffentlichte Migration **nie mehr ändern**, immer eine neue schreiben. Neue Pflichtspalten brauchen einen **Standardwert**. Vor dem Umbau: Sicherung!
+i Renovieren, während die Familie im Haus wohnt: ein Zimmer nach dem anderen, und nie das Dach zuerst.
+x Eine Spalte umbenennen, während die alte App-Version noch läuft. Sie sucht dann etwas, das es nicht mehr gibt.
+k Migration = nummerierter Umbauschritt, jeder läuft genau einmal, Altes wird nie geändert.
+```s
+int version = 1;
+foreach (var (nr, tu) in new (int, Action)[] { (2, () => { }), (3, () => { }) })
+    if (nr > version) { tu(); version = nr; }
+Console.WriteLine(version);                       // 3
+```
+? In einer schon verteilten Migration steckt ein Fehler. Was tust du?
++ Eine neue Migration schreiben, die ihn behebt
+- Die alte Datei ändern
+- Alle Spieler bitten, neu anzufangen
+! Bei manchen ist die alte schon gelaufen, sie würden deine Änderung nie bekommen.
+% Migriere **Daten**: Version 1 hat `Name = "Kim Meier"`. Schritt 2 teilt in `Vorname` und `Nachname`. Schritt 3 fügt `Level` mit Standardwert 1 hinzu. Schlägt ein Schritt fehl, bleibt die Version stehen und es kommt `Fehler bei N`.
+```
+var db = new Dictionary<string, string>();
+foreach (var t in Console.ReadLine().Split(';')) db[t.Split('=')[0]] = t.Split('=')[1];
+```
+```
+var db = new Dictionary<string, string>();
+foreach (var t in Console.ReadLine().Split(';')) db[t.Split('=')[0]] = t.Split('=')[1];
+var schritte = new (int nr, Action tu)[]
+{
+    (2, () => { var n = db["Name"].Split(' '); (db["Vorname"], db["Nachname"]) = (n[0], n[1]); db.Remove("Name"); }),
+    (3, () => db["Level"] = "1"),
+};
+foreach (var (nr, tu) in schritte)
+{
+    if (nr <= int.Parse(db["Version"])) continue;
+    try { tu(); db["Version"] = nr.ToString(); }
+    catch (Exception) { Console.WriteLine("Fehler bei " + nr); break; }
+}
+Console.WriteLine(string.Join(";", db.OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value)));
+```
+< Version=1;Name=Kim Meier
+< Version=2;Vorname=Ali;Nachname=Can
+< Version=1;Name=Kim
+! Ein Name ohne Nachnamen: Echte Daten sind immer schmutziger als gedacht. Darum testet man Migrationen mit einer Kopie der echten Datenbank.

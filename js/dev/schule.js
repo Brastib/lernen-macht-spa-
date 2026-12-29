@@ -14,24 +14,27 @@ import * as K from './boss.js';
 import { bossBild, zeigeBild, BILDER } from './pixel.js';
 import { minenstand } from './roboter.js';
 import { TRAINING } from './roboterlevel.js';
+import { auftrag } from './auftraege.js';
+import { oeffneLabor, zeigSchritte, zeigReview } from './labor.js';
 import { text, inline, zeilen, beispiel, schritte, aufgabe, TITEL, istCode } from './aufgaben.js';
 
-let kurs = null, st = null, ctx = null;
+let kurs = null, st = null, ctx = null, loesungen = {}, grund = 0;   // loesungen: eigene Lösungen je Aufgabe (meta 'devloesungen') · grund: so viele Kapitel hat die Grundausbildung
 const heute = () => S.tagVon(new Date());
 async function laden() {
   for (const [id, f] of [['devcss', 'dev'], ['studiocss', 'studio']]) if (!document.getElementById(id)) document.head.append(h('link', { id, rel: 'stylesheet', href: new URL(`./${f}.css`, import.meta.url).href }));
   if (!kurs) { const r = await fetch(new URL('./kurs.json', import.meta.url)); if (!r.ok) throw new Error('Kurs nicht geladen'); kurs = await r.json(); }
-  const m = await db.getMeta('devschule'); st = { ...S.neuerStand(), ...(m?.stand || {}) };
+  const m = await db.getMeta('devschule'); st = { ...S.neuerStand(), ...(m?.stand || {}) }; S.nachtragen(st, kurs); grund = kurs.kapitel.findIndex((k) => k.p); loesungen = (await db.getMeta('devloesungen'))?.code || {};
 }
 const sichern = () => db.putItems('meta', { id: 'devschule', stand: st, updated: Date.now() }).catch(() => toast('Konnte nicht gespeichert werden. Ist der Speicher voll?', 5000));
 const setze = (el, ...k) => el.replaceChildren(...k.filter(Boolean));   // null wäre sonst als Text zu sehen
 const vorschlag = () => S.vorschlag(st, kurs, heute(), B.dran(st, kurs, Date.now()));
+const merkLoesung = (id, src) => { loesungen[id] = src; db.putItems('meta', { id: 'devloesungen', code: loesungen, updated: Date.now() }).catch(() => {}); };
 const lekName = (id) => S.alleLektionen(kurs).find((l) => l.id === id)?.t || id;
 
 // Kurzer Text für die Kachel in „Lernen“
 export async function kachelText() {
   const m = await db.getMeta('devschule').catch(() => null), s = m?.stand;
-  if (!s?.ziel) return 'C# von null bis fortgeschritten';
+  if (!s?.ziel) return 'C# von null bis zum Profi';
   if (!s.plan || s.plan.id !== S.montag(heute())) return 'Neue Woche, neue Ziele';
   const p = Math.round(S.erfuellt(s.plan) * 100); return p >= 100 ? 'Wochenziel geschafft' : `Wochenziel ${p} %`;
 }
@@ -52,7 +55,7 @@ function zeichne(view = document.getElementById('view')) {
   const alle = S.alleLektionen(kurs), n = alle.filter((l) => st.lek[l.id]).length, ser = S.serie(st);
   ctx.setHeader({ back: { label: 'Lernen', go: () => ctx.go({ view: 'library' }) }, title: 'Dev-Schule', meta: `${n} von ${alle.length} Lektionen${ser > 1 ? ` · ${ser} Wochen in Folge` : ''}`,
     actions: [ctx.btn('Merkzettel', 'memo', merkzettel), ctx.iconBtn('sliders', 'Ziel einstellen', () => zielSheet())] });
-  view.replaceChildren(h('div.dv', null, wocheKarte(), ...steine(), ...(st.buch ? buchKarte() : []), ...spass(), h('h2.section', { text: 'Dein Weg' }), weg()));
+  view.replaceChildren(h('div.dv', null, wocheKarte(), ...steine(), ...(st.buch ? buchKarte() : []), ...spass(), karteKachel(), h('h2.section', { text: 'Dein Weg' }), ...weg()));
 }
 
 const ZIEL = {
@@ -109,9 +112,15 @@ function spass() {
   const klein = (typ, ic, sub) => { const da = V.runde(st, kurs, typ, gelernt(), 1, []).length > 0; return h('button.dvknobel', { disabled: !da, on: { click: () => knobeln(typ) } }, icon(ic), h('span', null, h('b', { text: TITEL[typ] }), h('small', { text: da ? sub : `Ab Lektion „${erste}“ und ein paar weiteren` }))); };
   return [h('h2.section', { text: 'Üben mit Spaß' }), h('div.dvspass', null,
     gross(BILDER.robo, 'Roboter-Mine', sterne ? `${sterne} Sterne, ${m.erz} Erz` : 'Steuere einen Roboter mit echtem C#', () => mine()),
-    gross(BILDER.held, 'Spiele-Studio', 'Mal eigene Figuren und bau dein 2D-Spiel, wie in Unity', () => import('./studio.js').then((q) => q.oeffneStudio({ fehler: studioFehler, zu: () => zeichne() })).catch(() => toast('Das Studio konnte nicht geladen werden. Beim ersten Mal brauchst du Internet.', 5000))),
+    gross(BILDER.held, 'Spiele-Studio', 'Mal eigene Figuren und bau dein 2D-Spiel, wie in Unity', () => studio()),
     gross(bossBild(b < 0 ? 0 : b), b < 0 ? 'Bosskampf' : `Boss: ${K.BOSSE[b][0]}`, b < 0 ? (Object.keys(st.boss || {}).length ? `${Object.keys(st.boss).length} von ${kurs.kapitel.length} besiegt. Der nächste wartet am Kapitelende` : 'Wartet, sobald du alle Lektionen von Kapitel 1 hast') : `Kapitel ${b + 1} ist reif für den Kampf`, () => bossKampf(b), b >= 0)),
-    h('div.dvknobels', null, klein('puzzle', 'pairs', 'Zeilen sortieren, falsche aussortieren'), klein('werte', 'calc', 'Trag ein, was in den Variablen steht'), klein('detektiv', 'search', sw ? `Zuletzt knifflig: ${sw.name}` : 'Finde den Bug und reparier ihn'), h('button.dvknobel', { on: { click: sandbox } }, icon('code'), h('span', null, h('b', { text: 'Sandbox' }), h('small', { text: 'Frei ausprobieren, mit Spicker' }))))];
+    h('div.dvknobels', null, klein('puzzle', 'pairs', 'Zeilen sortieren, falsche aussortieren'), klein('werte', 'calc', 'Trag ein, was in den Variablen steht'), klein('detektiv', 'search', sw ? `Zuletzt knifflig: ${sw.name}` : 'Finde den Bug und reparier ihn'), h('button.dvknobel', { on: { click: () => oeffneLabor({ zu: () => zeichne() }) } }, icon('atom'), h('span', null, h('b', { text: 'Labor' }), h('small', { text: 'Deinen Code zerlegen, durchsehen, messen' }))), h('button.dvknobel', { on: { click: sandbox } }, icon('code'), h('span', null, h('b', { text: 'Sandbox' }), h('small', { text: 'Frei ausprobieren, mit Spicker' }))))];
+}
+// Studio öffnen, auf Wunsch gleich mit dem Auftrag zu einer Lektion
+function studio(id = null) {
+  import('./studio.js').then((q) => q.oeffneStudio({ fehler: studioFehler, zu: () => { if (!document.querySelector('.dvlauf')) zeichne(); }, auftrag: id, fertig: st.au ||= {}, gelernt: gelernt(), geschafft: async (a) => {
+    if (st.au[a]) return; st.au[a] = heute(); S.geschrieben(st, a + '.au', heute()); const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.r++; if (S.zaehle(st, 'code')) toast('Damit ist dein Wochenziel geschafft!'); await sichern();
+  } })).catch(() => toast('Das Studio konnte nicht geladen werden. Beim ersten Mal brauchst du Internet.', 5000));
 }
 async function mine(art = null) { const R = await import('./roboter.js'); R.oeffneMine({ st, heute, sichern, zu: () => zeichne(), zeit: (min) => { const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.min += min; }, geschafft: () => { const t = st.tage[heute()] || (st.tage[heute()] = { r: 0, f: 0, min: 0 }); t.r++; if (S.zaehle(st, 'code')) toast('Damit ist dein Wochenziel geschafft!'); } }, art); }
 // Fehler aus dem Spiele-Studio zählen genauso wie die aus Aufgaben
@@ -184,36 +193,64 @@ async function buchKapitel(nr) {
   else if (w) lektion(w);
 }
 // Der Weg sieht aus wie ein Git-Verlauf: jede Lektion ein Commit, jedes Kapitel endet mit einem Test
+// Erst die Grundausbildung der Reihe nach, dann Vertiefungen, die man sich aussuchen kann, sobald ihre Voraussetzungen geschafft sind
+const kapListe = (ns) => { const t = ns.map((n) => n + 1).sort((a, b) => a - b); return t.length > 1 ? `${t.slice(0, -1).join(', ')} und ${t[t.length - 1]}` : String(t[0]); };
+const STUFE = ['wackelt', 'frisch', 'gelernt', 'gut', 'sicher', 'sitzt', 'sitzt'];
 function weg() {
-  const nx = S.naechstes(st, kurs), box = h('div.dvweg');
+  const nx = S.naechstes(st, kurs), basis = h('div.dvweg'), tief = h('div.dvweg');
   kurs.kapitel.forEach((k, i) => {
-    const offen = S.kapOffen(st, kurs, i), fertig = S.kapFertig(st, kurs, i), da = k.l.filter((l) => st.lek[l.id]).length, akt = nx?.kap === i;
-    const kr = Math.round(S.kapStaerke(st, k) * 100);
+    const offen = S.kapOffen(st, kurs, i), fertig = S.kapFertig(st, kurs, i), da = k.l.filter((l) => st.lek[l.id]).length, akt = nx?.kap === i, hier = offen ? S.schrittIn(st, kurs, i) : null;
+    const kr = Math.round(S.kapStaerke(st, k) * 100), fehlt = S.brauchtNoch(st, kurs, i);
     const d = h('details.dvkap' + (fertig ? '.fertig' : offen ? '.offen' : '.zu'), { open: akt },
-      h('summary', null, h('span.dvnr', null, fertig ? icon('check') : String(i + 1)), h('span.dvkt', null, h('b', { text: k.t }), h('small', { text: k.u })), h('span.dvkz', null, fertig ? h('span.dvkraft', { title: `Sitzt zu ${kr} %`, 'aria-label': `Sitzt zu ${kr} %` }, h('i', { style: { width: kr + '%' } })) : h('small', { text: offen ? `${da}/${k.l.length}` : '' }), icon('chev-down'))));
+      h('summary', null, h('span.dvnr', null, fertig ? icon('check') : String(i + 1)), h('span.dvkt', null, h('b', { text: k.t }), h('small', { text: k.p && !offen ? `Braucht Kapitel ${kapListe(fehlt)}` : k.u })), h('span.dvkz', null, fertig ? h('span.dvkraft', { title: `Sitzt zu ${kr} %`, 'aria-label': `Sitzt zu ${kr} %` }, h('i', { style: { width: kr + '%' } })) : h('small', { text: offen ? `${da}/${k.l.length}` : '' }), icon('chev-down'))));
     const l = h('ol.dvcommits');
     k.l.forEach((x) => {
-      const done = !!st.lek[x.id], jetzt = nx?.art === 'lektion' && nx.l.id === x.id, darf = done || jetzt, dran = st.k[x.id]?.f <= heute();
-      l.append(h('li' + (done ? '.done' : jetzt ? '.jetzt' : ''), null, h('button', { disabled: !darf, on: { click: () => (done ? lekSheet(x) : lektion(x)) } }, h('span', { text: x.t }), done && !S.istProjekt(x.id) ? h('small' + (dran ? '.dran' : ''), { text: dran ? 'auffrischen' : ['wackelt', 'frisch', 'gelernt', 'gut', 'sicher', 'sitzt', 'sitzt'][st.k[x.id]?.s ?? 1] }) : jetzt ? h('small.dran', { text: 'jetzt' }) : null)));
+      const done = !!st.lek[x.id], jetzt = hier?.art === 'lektion' && hier.l.id === x.id, darf = done || jetzt, dran = st.k[x.id]?.f <= heute(), s2 = st.k[x.id]?.s ?? 1, ohne = !st.g?.[x.id] && (S.istProjekt(x.id) || s2 >= S.OHNE_CODE);
+      l.append(h('li' + (done ? '.done' : jetzt ? '.jetzt' : ''), null, h('button', { disabled: !darf, on: { click: () => (done ? lekSheet(x) : lektion(x)) } }, h('span', { text: x.t }), done && ohne ? h('small.dran', { text: 'Code offen' }) : done && !S.istProjekt(x.id) ? h('small' + (dran ? '.dran' : ''), { text: dran ? 'auffrischen' : STUFE[s2] }) : jetzt ? h('small.dran', { text: akt ? 'jetzt' : 'offen' }) : null)));
     });
     for (const [a, e] of Object.entries(st.extra || {})) if (e.k === i && X.ARTEN[a]) l.append(h('li.extra' + (e.f ? '.done' : '.jetzt'), null, h('button', { on: { click: () => extraLektion(a) } }, h('span', { text: `Extra: ${X.ARTEN[a][0]}` }), h('small' + (e.f ? '' : '.dran'), { text: e.f ? 'geschafft' : 'für dich' }))));
-    const tj = nx?.art === 'test' && nx.kap === i;
+    const tj = hier?.art === 'test';
     const bd = k.l.every((x) => st.lek[x.id]), bs = !!st.boss?.[i];
-    l.append(h('li.test' + (st.test[i] ? '.done' : tj ? '.jetzt' : ''), null, h('button', { disabled: !tj && !st.test[i], on: { click: () => kapTest(i) } }, h('span', { text: `Test zu Kapitel ${i + 1}` }), tj ? h('small.dran', { text: 'jetzt' }) : null)), h('li.dvboss' + (bs ? '.done' : bd ? '.jetzt' : ''), null, h('button', { disabled: !bd, on: { click: () => bossKampf(i) } }, h('span', { text: bd || bs ? `Boss: ${K.BOSSE[i][0]}` : 'Boss' }), bs ? h('small', { text: 'besiegt' }) : bd ? h('small.dran', { text: 'bereit' }) : null)));
+    l.append(h('li.test' + (st.test[i] ? '.done' : tj ? '.jetzt' : ''), null, h('button', { disabled: !tj && !st.test[i], on: { click: () => kapTest(i) } }, h('span', { text: `Test zu Kapitel ${i + 1}` }), tj ? h('small.dran', { text: akt ? 'jetzt' : 'offen' }) : null)), h('li.dvboss' + (bs ? '.done' : bd ? '.jetzt' : ''), null, h('button', { disabled: !bd, on: { click: () => bossKampf(i) } }, h('span', { text: bd || bs ? `Boss: ${K.BOSSE[i][0]}` : 'Boss' }), bs ? h('small', { text: 'besiegt' }) : bd ? h('small.dran', { text: 'bereit' }) : null)));
     d.append(l);
-    if (!fertig && (offen || i > 0) && !tj) d.append(h('button.btn.small.quiet.dvabk', { on: { click: () => abkuerzung(i) } }, icon('bolt'), h('span', { text: offen ? 'Kann ich schon: Kapitel per Test überspringen' : 'Bis hierhin überspringen (Test)' })));
-    box.append(d);
+    const knoepfe = h('div.dvkapknopf');
+    if (k.p && offen && !fertig && !akt) knoepfe.append(h('button.btn.small', { on: { click: async () => { st.kap = i; if (st.plan) S.wocheNeu(st, kurs, heute(), true); await sichern(); zeichne(); toast(`Ab jetzt geht es mit „${k.t}“ weiter.`); } } }, icon('right'), h('span', { text: 'Hier weitermachen' })));
+    if (!fertig && (offen || i > 0) && !tj) knoepfe.append(h('button.btn.small.quiet.dvabk', { on: { click: () => abkuerzung(i) } }, icon('bolt'), h('span', { text: offen ? 'Kann ich schon: Kapitel per Test überspringen' : 'Bis hierhin überspringen (Test)' })));
+    if (knoepfe.childElementCount) d.append(knoepfe);
+    (k.p ? tief : basis).append(d);
   });
-  return box;
+  const alleBasis = kurs.kapitel.slice(0, grund).every((_, i) => S.kapFertig(st, kurs, i));   // geschafft: zugeklappt, damit die Vertiefungen oben stehen
+  return [h('details.dvbasis', { open: !alleBasis }, h('summary', null, h('span', { text: alleBasis ? `Grundausbildung geschafft: Kapitel 1 bis ${grund}` : `Grundausbildung: Kapitel 1 bis ${grund}, eins nach dem anderen` }), icon('chev-down')), basis), h('h2.section', { text: 'Vertiefungen' }), h('p.calm', { text: 'Hier wirst du in jedem Bereich zum Profi. Such dir aus, womit du weitermachst, sobald ein Kapitel offen ist.' }), tief];
+}
+// ---------- Themenkarte: alle Themen auf einen Blick, gefärbt nach dem, was man schon kann ----------
+// 0 kommt noch · 1 gelernt · 2 selbst programmiert · 3 sitzt
+const themaStufe = (ids) => { const da = ids.filter((id) => st.lek[id]).length; if (!da) return 0; if (da < ids.length || !ids.some((id) => st.g?.[id])) return 1; return ids.every((id) => S.istProjekt(id) || (st.k[id]?.s ?? 0) >= 4) ? 3 : 2; };
+const TSTUFE = ['kommt noch', 'gelernt', 'selbst programmiert', 'sitzt'];
+const themenZahl = () => { const z = [0, 0, 0, 0]; for (const t of kurs.karte.flatMap((b) => b[1])) z[themaStufe(t[1])]++; return z; };
+const themenBalken = (z) => h('div.tkbalken', { role: 'img', 'aria-label': TSTUFE.map((t, i) => `${z[i]} ${t}`).join(', ') }, ...[3, 2, 1, 0].filter((i) => z[i]).map((i) => h('i.tk' + i, { style: { flexGrow: String(z[i]) } })));
+function karteKachel() { const z = themenZahl(), n = z.reduce((a, b) => a + b, 0); return h('button.dvtk', { on: { click: themenkarte } }, h('span', null, h('b', { text: 'Themenkarte' }), h('small', { text: z[2] + z[3] ? `${z[2] + z[3]} von ${n} Themen selbst programmiert` : `${n} Themen, vom ersten Befehl bis zur eigenen Engine` })), icon('right'), themenBalken(z)); }
+async function themenkarte() {
+  const L = new Map(S.alleLektionen(kurs).map((l) => [l.id, l])), alle = kurs.karte.flatMap((b) => b[1]), z = themenZahl();
+  const w = await sheet('Themenkarte', (b, close) => b.append(h('p.calm', { text: `${alle.length} Themen, jedes mit eigener Lektion und eigenem Programmieren. Tipp eins an.` }),
+    themenBalken(z),
+    h('div.tklegende', null, ...[3, 2, 1, 0].map((i) => h('span', null, h('i.tk' + i), `${z[i]} ${TSTUFE[i]}`))),
+    ...kurs.karte.map(([name, ts]) => h('section.tkbereich', null, h('h4', null, name, h('small', { text: `${ts.filter((t) => themaStufe(t[1]) >= 2).length} von ${ts.length}` })), h('div', null, ...ts.map((t) => { const n = themaStufe(t[1]); return h('button.tk' + n, { 'aria-label': `${t[0]}: ${TSTUFE[n]}`, text: t[0], on: { click: () => close(t) } }); }))))), { wide: true });
+  if (!w) return; const ls = w[1].map((id) => L.get(id));
+  const wohin = await sheet(w[0], (b, close) => b.append(h('p.calm', { text: { 0: 'Das Thema kommt noch.', 1: 'Gelernt. Es fehlt noch etwas, zum Beispiel ein eigenes Programm.', 2: 'Du hast es schon selbst programmiert. Mit der Wiederholung sitzt es bald.', 3: 'Das sitzt.' }[themaStufe(w[1])] }), h('div.dvbliste', null, ...ls.map((l) => { const da = !!st.lek[l.id], jetzt = !da && S.kapOffen(st, kurs, l.kap) && S.schrittIn(st, kurs, l.kap)?.l?.id === l.id;
+    return h('button' + (da ? '.fertig' : ''), { disabled: !da && !jetzt, on: { click: () => close(l) } }, h('i', null, da ? icon('check') : '·'), h('span', null, h('b', { text: l.t }), h('small', { text: `Kapitel ${l.kap + 1}: ${kurs.kapitel[l.kap].t}` })), h('small', { text: da ? '' : jetzt ? 'jetzt offen' : 'kommt noch' })); }))));
+  if (wohin) st.lek[wohin.id] ? lekSheet(wohin) : lektion(wohin); else themenkarte();
 }
 async function lekSheet(l) {
   const w = await sheet(l.t, (body, close) => {
     if (l.m) body.append(h('p.dvmerk', null, ...inline(l.m)));
     const lb = S.alleLektionen(kurs).find((x) => x.id === l.id); if (st.buch && lb.b) body.append(h('p.dvnach', null, icon('book'), h('span', { text: `Im Buch: ${buchOrt(lb)}` })));
     body.append(h('div.dvwahl', null, h('button.btn.primary', { on: { click: () => close('lesen') } }, icon('book'), h('span', { text: S.istProjekt(l.id) ? 'Nochmal programmieren' : 'Nochmal erklären und üben' })),
-      S.istProjekt(l.id) ? null : h('button.btn', { on: { click: () => close('ueben') } }, icon('redo'), h('span', { text: 'Nur üben' }))));
-  });
-  if (w === 'lesen') lektion(l); if (w === 'ueben') fokus(l.id, false);
+      S.istProjekt(l.id) ? null : h('button.btn' + (st.g?.[l.id] ? '' : '.primary'), { on: { click: () => close('code') } }, icon('code'), h('span', { text: 'Selbst programmieren' })),
+      S.istProjekt(l.id) ? null : h('button.btn', { on: { click: () => close('ueben') } }, icon('redo'), h('span', { text: 'Nur üben' })), auftrag(l.id) ? h('button.btn', { on: { click: () => close('studio') } }, icon(st.au?.[l.id] ? 'check' : 'game'), h('span', { text: `Studio-Auftrag: ${auftrag(l.id).t}` })) : null));
+    const eig = l.q.filter((q) => q.a === 'code' && loesungen[q.id]);
+    if (eig.length) body.append(h('h4', { text: eig.length === 1 ? 'Deine Lösung' : 'Deine Lösungen' }), ...eig.map((q) => h('details.dvarchiv', null, h('summary', null, ...inline(q.f.split('\n')[0])), zeilen(loesungen[q.id]), h('div.dvbleiste', null, h('button.btn.small', { on: { click: () => { close(); oeffneLabor({ code: loesungen[q.id], was: 'durchsehen', zu: () => zeichne() }); } } }, icon('atom'), h('span', { text: 'Im Labor öffnen' }))))));
+  }, { wide: l.q.some((q) => loesungen[q.id]) });
+  if (w === 'lesen') lektion(l); if (w === 'ueben') fokus(l.id, false); if (w === 'code') nurCode(l); if (w === 'studio') studio(l.id);
 }
 // Alle Merksätze der gelernten Lektionen, durchsuchbar
 function merkzettel() {
@@ -223,7 +260,7 @@ function merkzettel() {
       const t = f.value.toLowerCase().trim(); liste.textContent = '';
       for (const k of kurs.kapitel) {
         const ls = k.l.filter((l) => l.m && st.lek[l.id] && (!t || (l.t + ' ' + l.m + ' ' + JSON.stringify(l.k)).toLowerCase().includes(t)));
-        if (ls.length) liste.append(h('h4', { text: k.t }), ...ls.map((l) => h('details', null, h('summary', null, h('b', { text: l.t }), h('span', null, ...inline(l.m))), ...l.k.map(karte))));
+        if (ls.length) liste.append(h('h4', { text: k.t }), ...ls.map((l) => h('details', null, h('summary', null, h('b', { text: l.t }), h('span', null, ...inline(l.m))), ...l.k.map((k) => karte(k)))));
       }
       if (!liste.childElementCount) liste.append(h('p.calm', { text: t ? 'Dazu hast du noch nichts gelernt.' : 'Hier sammelt sich nach jeder Lektion der wichtigste Satz.' }));
     };
@@ -236,7 +273,7 @@ function willkommen() {
   const n = S.alleLektionen(kurs), wahl = { tage: 3, min: 20, start: 'neu' };
   const gruppe = (k, werte) => { const g = h('div.dvsegs', { role: 'group' }, ...werte.map(([w, t, sub]) => h('button' + (wahl[k] === w ? '.on' : ''), { on: { click: (e) => { wahl[k] = w; [...g.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } } }, h('b', { text: t }), sub ? h('small', { text: sub }) : null))); return g; };
   return h('div.dv.dvstart', null,
-    h('p.dvlead', { text: `Vom ersten Befehl bis zu Algorithmen, sauberem Code und Spiele-Logik. ${kurs.kapitel.length} Kapitel, ${n.length} Lektionen, ${n.reduce((a, l) => a + l.q.length, 0)} Aufgaben. Du schreibst echten C#-Code, und er läuft direkt hier.` }),
+    h('p.dvlead', { text: `Vom ersten Befehl bis zur eigenen Engine, zum eigenen Compiler und zu Profi-Handwerk. ${kurs.kapitel.length} Kapitel, ${n.length} Lektionen, ${n.reduce((a, l) => a + l.q.length, 0)} Aufgaben, davon ${n.reduce((a, l) => a + l.q.filter((q) => q.a === 'code').length, 0)} zum Selberprogrammieren. Du schreibst echten C#-Code, und er läuft direkt hier.` }),
     h('h2.section', { text: 'Was kannst du schon?' }), gruppe('start', [['neu', 'Ich fange bei null an', 'Lektion 1 erklärt alles'], ['test', 'Ich kann schon etwas', 'Kurzer Test findet deinen Einstieg']]),
     h('h2.section', { text: 'An wie vielen Tagen pro Woche?' }), gruppe('tage', [[2, '2 Tage'], [3, '3 Tage'], [5, '5 Tage'], [7, 'Jeden Tag']]),
     h('h2.section', { text: 'Wie lange am Stück?' }), gruppe('min', [[10, '10 Min.'], [20, '20 Min.'], [30, '30 Min.'], [45, '45 Min.']]),
@@ -258,7 +295,10 @@ async function zielSheet() {
 function karte(teile) {
   return h('div.dvkarte', null, ...teile.map(([a, x, aus, spur]) => a === 'c' ? beispiel(x, aus, spur)
     : a === 'i' ? h('div.dvbild', null, h('b', { text: 'Stell dir vor' }), ...text(x))
-    : a === 'x' ? h('div.dvfalle', null, h('b', { text: 'Typischer Fehler' }), ...text(x)) : h('div.dvtext', null, ...text(x))));
+    : a === 'x' ? h('div.dvfalle', null, h('b', { text: 'Typischer Fehler' }), ...text(x))
+    : a === 't' ? h('pre.dvcode.dvroh', { text: x })
+    : a === 'w' ? h('div.dvampc', null, h('b', null, icon('code'), 'Am PC'), ...text(x))
+    : a === 'u' ? h('div.dvampc.studio2', null, h('b', null, icon('game'), 'Im Studio'), ...text(x), h('small', { text: 'Den Auftrag dazu findest du am Ende der Lektion und im Studio.' })) : h('div.dvtext', null, ...text(x))));
 }
 
 // ---------- Runde ----------
@@ -301,14 +341,15 @@ function runde({ titel, teile, test = false, kampf = null, ende }) {
     const t = teile[i], b = fuss.querySelector('.dvhaupt') || haupt('Weiter', weiter); b.disabled = true; if (t.q.a === 'puzzle') b.firstChild.textContent = 'Wird geprüft …';
     const r = await F.pruefen(); if (!el.isConnected || teile[i] !== t) return;
     if (!r.ok) merke(r.arten?.length ? r.arten : t.q.w.slice(0, 1));
-    if (r.offen) { geprueft = false; b.disabled = false; b.firstChild.textContent = 'Nochmal testen'; if (kampf && r.versuche % 3 === 0) { kampf.angriff(); if (kampf.verloren) { i = teile.length; setTimeout(zeig, 900); } } if (!test) return; }   // Code: so oft probieren, wie man will
+    if (r.offen) { geprueft = false; b.disabled = false; b.firstChild.textContent = 'Nochmal testen'; if (kampf && r.versuche % 3 === 0) { kampf.angriff(); if (kampf.verloren) { i = teile.length; setTimeout(zeig, 900); } } if (!test || r.versuche < VERSUCHE) { if (test) b.firstChild.textContent = r.versuche === VERSUCHE - 1 ? 'Letzter Versuch' : 'Nochmal testen'; return; } }   // Code: so oft probieren, wie man will. Im Test dreimal
     F.sperren(r.ok);
     const ok = r.ok && !r.gezeigt;
     if (ok) X.gut(st, t.q, heute(), t.gezielt);
     if (t.gezielt && ok) patzer[t.gezielt] = 0;
     if (kampf) ok ? kampf.treffer(K.schaden(t.q)) : kampf.angriff();
     if (t.q.erzeugt) { ok ? richtig++ : falsch++; if (istCode(t.q) && r.ok) extra.add(t.q.id); }
-    else if (!t.nochmal) { S.antwort(st, t.q.id, ok, heute()); if (!istCode(t.q)) { const e = erg[t.id] || (erg[t.id] = [0, 0]); e[ok ? 0 : 1]++; } ok ? richtig++ : falsch++; if (t.q.a === 'code' && r.ok) extra.add(t.q.id); }
+    else if (!t.nochmal) { S.antwort(st, t.q.id, ok, heute()); if (!istCode(t.q) || test) { const e = erg[t.id] || (erg[t.id] = [0, 0]); e[ok ? 0 : 1]++; } ok ? richtig++ : falsch++; if (t.q.a === 'code' && r.ok) extra.add(t.q.id); }
+    if (t.q.a === 'code' && r.ok && !t.q.erzeugt) { merkLoesung(t.q.id, r.src); if (!r.gezeigt) S.geschrieben(st, t.q.id, heute()); }
     if (!test) planen(t.gezielt && !ok ? t.gezielt : null);
     if (!r.ok && !test && !kampf && !t.nochmal && (!t.gezielt || t.vor)) teile.push({ ...t, nochmal: true, gezielt: null });
     geprueft = true; urteil(t, r); sichern();
@@ -340,13 +381,14 @@ function runde({ titel, teile, test = false, kampf = null, ende }) {
     if (q.a === 'puzzle' && !r.ok) box.append(h('p', { text: 'So gehört es zusammen:' }), zeilen(q.l)); else if (!r.ok && r.loesung != null) box.append(h('p', null, 'Richtig ist: ', h('code', { text: r.loesung || '(nichts)' })));
     if (r.ok && r.genau === false) box.append(h('p', null, 'Ganz genau steht da: ', h('code', { text: r.loesung })));
     if (q.a === 'detektiv') box.append(...text(q.erkl)); else if (q.a !== 'code') box.append(...text(q.e));
-    if (istCode(q) && r.ok) box.append(h('details', null, h('summary', { text: r.gezeigt ? 'Musterlösung' : 'Mit der Musterlösung vergleichen' }), beispiel(q.l, null, null)));
+    if (istCode(q) && (r.ok || test)) box.append(h('details', null, h('summary', { text: r.gezeigt || !r.ok ? 'Musterlösung' : 'Mit der Musterlösung vergleichen' }), beispiel(q.l, null, null)));
+    const meins = istCode(q) && r.ok && r.src ? h('div.dvbleiste', null, h('button.btn.small', { on: { click: () => zeigReview(r.src) } }, icon('search'), h('span', { text: 'Code-Reviewer' })), h('button.btn.small', { on: { click: () => zeigSchritte(r.src, q.t[0].ein) } }, icon('list'), h('span', { text: 'Schritt für Schritt' }))) : null; if (meins) box.append(meins);
     if (r.meldung) box.append(h('p.dvmeld', { text: `C# meldet: ${r.meldung}` }));
     if (naechste) box.append(h('p.dvwarum', null, icon('target'), h('span', { text: naechste.n > 1 ? `${naechste.n} Fehler bei „${X.ARTEN[naechste.art][0]}“. Die nächste Aufgabe übt genau das.` : `Noch eine Aufgabe zu „${X.ARTEN[naechste.art][0]}“.` })));
     else if (t.gezielt && r.ok) box.append(h('p.dvwarum', null, icon('check'), h('span', { text: `„${X.ARTEN[t.gezielt][0]}“ klappt schon besser.` })));
     const mehr = h('div.dvbleiste');
     if (q.p) mehr.append(h('button.btn.small', { on: { click: () => zeigSpur(q) } }, icon('list'), h('span', { text: 'Schritt für Schritt ansehen' })));
-    if (!r.ok && l && !test) mehr.append(h('button.btn.small', { on: { click: () => sheet(l.t, (b) => { setze(b, l.m ? h('p.dvmerk', null, ...inline(l.m)) : null, ...l.k.map(karte)); }, { wide: true }) } }, icon('book'), h('span', { text: 'Erklärung' })));
+    if (!r.ok && l && !test) mehr.append(h('button.btn.small', { on: { click: () => sheet(l.t, (b) => { setze(b, l.m ? h('p.dvmerk', null, ...inline(l.m)) : null, ...l.k.map((k) => karte(k))); }, { wide: true }) } }, icon('book'), h('span', { text: 'Erklärung' })));
     setze(fuss, h('div.dvuscroll', null, box, mehr.childElementCount ? mehr : null), haupt('Weiter', weiter));
     fuss.querySelector('.dvhaupt').focus({ preventScroll: true });
   }
@@ -370,10 +412,16 @@ function runde({ titel, teile, test = false, kampf = null, ende }) {
   zeig();
 }
 
+const VERSUCHE = 3;   // Programmier-Aufgaben im Test
 // ---------- Die Arten von Runden ----------
 const frageTeil = (q, wdh = true, hilfe = false) => ({ q, id: S.lekVon(q.id), wdh, hilfe });
+// Höchstens eine Frage zum Ankreuzen, wenn es genug andere gibt. Die übrigen kommen später in der Wiederholung.
+function ohneKreuze(qs) {
+  const w = qs.filter((q) => q.a === 'wahl'); if (w.length < 2 || qs.length - w.length < 3) return qs;
+  const da = w.slice().sort((a, b) => (st.q[a.id]?.[0] || 0) - (st.q[b.id]?.[0] || 0))[0]; return qs.filter((q) => q.a !== 'wahl' || q === da);
+}
 function lektion(l) {
-  const neu = !st.lek[l.id], teile = l.k.map((k, i) => ({ karte: k, titel: i ? null : l.t })), qs = l.q.map((q) => frageTeil(q, false, neu));
+  const neu = !st.lek[l.id], teile = l.k.map((k, i) => ({ karte: k, titel: i ? null : l.t })), qs = ohneKreuze(l.q).map((q) => frageTeil(q, false, neu));
   // Eingebaute Wiederholung: bis zu 3 Fragen aus früheren Themen, verteilt zwischen den neuen
   const frueher = S.faellige(st, S.plusTage(heute(), 1)).filter((id) => id !== l.id).slice(0, 3);
   const alt = S.waehle(st, kurs, frueher, Math.min(3, frueher.length)).map((q) => frageTeil(q));
@@ -384,7 +432,7 @@ function lektion(l) {
   const kn = l.q.slice().sort(() => Math.random() - 0.5).map((q) => V.variante(q, { lek: l.id })).find(Boolean); if (kn) qs.splice(Math.max(qs.length - 1, 0), 0, { q: kn, id: l.id, hilfe: false });
   runde({ titel: l.t, teile: [...teile, ...qs], ende: ({ erg }) => {
     st.lek[l.id] = st.lek[l.id] || heute(); S.werten(st, erg, heute(), l.id);
-    const w = neu && S.zaehle(st, 'neu'); return { titel: neu ? 'Lektion geschafft!' : 'Aufgefrischt!', merk: l.m, woche: w, mehr: st.buch && l.b ? [h('p.dvnach', null, icon('book'), h('span', { text: `Zum Nachlesen im Buch: ${buchOrt(l)}` }))] : [] };
+    const w = neu && S.zaehle(st, 'neu'); return { titel: neu ? 'Lektion geschafft!' : 'Aufgefrischt!', merk: l.m, woche: w, mehr: [st.buch && l.b ? h('p.dvnach', null, icon('book'), h('span', { text: `Zum Nachlesen im Buch: ${buchOrt(l)}` })) : null, auftrag(l.id) && !st.au?.[l.id] ? h('button.btn.dvauf', { on: { click: () => studio(l.id) } }, icon('game'), h('span', { text: `Jetzt im Studio: ${auftrag(l.id).t}` })) : null].filter(Boolean) };
   } });
 }
 // Abwechslung in der Wiederholung: bis zu 2 Knobel-Aufgaben aus denselben Themen dazwischen
@@ -393,8 +441,8 @@ function wiederholen() {
   const tag = heute(); let ids = S.faellige(st, tag), frei = false;
   if (!Object.keys(st.k).length) { toast('Mach erst eine Lektion, dann gibt es etwas zu wiederholen.'); return; }
   if (ids.length < 3) { frei = !ids.length; ids = [...ids, ...Object.entries(st.k).filter(([id]) => !ids.includes(id)).sort((a, b) => a[1].s - b[1].s || a[1].f.localeCompare(b[1].f)).map((x) => x[0])].slice(0, 6); }
-  runde({ titel: 'Wiederholung', teile: gemischt(S.waehle(st, kurs, ids.slice(0, 8), 12).map((q) => frageTeil(q)), ids), ende: ({ erg }) => {
-    S.werten(st, erg, tag); const w = S.zaehle(st, 'wdh'), rest = S.faellige(st, tag).length;
+  runde({ titel: 'Wiederholung', teile: [...gemischt(S.waehle(st, kurs, ids.slice(0, 8), 11).map((q) => frageTeil(q)), ids), ...S.codeFuer(st, kurs, ids.slice(0, 8), 1).map((q) => frageTeil(q))], ende: ({ erg, code }) => {
+    S.werten(st, erg, tag); const w2 = code.size > 0 && S.zaehle(st, 'code'), w = S.zaehle(st, 'wdh') || w2, rest = S.faellige(st, tag).length;
     return { titel: 'Wiederholt!', text: frei ? 'Es war noch nichts fällig, du hast vorgearbeitet.' : rest ? `Noch ${plural(rest, 'Thema', 'Themen')} dran.` : 'Für heute ist alles frisch.', woche: w, nochmal: rest ? wiederholen : null, nochmalText: 'Noch eine Runde' };
   } });
 }
@@ -410,14 +458,21 @@ function ueben(art) {
   if (!ohne.size) { toast('Dazu gibt es Aufgaben, sobald du die passende Lektion gemacht hast.'); return; }
   runde({ titel: 'Gezielt üben', teile, ende: ({ erg, quote }) => { S.werten(st, erg, heute()); return { titel: quote >= 0.8 ? 'Das sitzt besser!' : 'Gut geübt!', text: quote >= 0.8 ? '' : 'Morgen nochmal, dann wird es leichter.', nochmal: quote < 0.8 ? () => ueben(art) : null, nochmalText: 'Noch eine Runde' }; } });
 }
+// Nur die Programmier-Aufgaben einer Lektion, noch nicht selbst gelöste zuerst
+function nurCode(l) {
+  const qs = l.q.filter((q) => q.a === 'code').sort((a, b) => (st.q[a.id]?.[0] ? 1 : 0) - (st.q[b.id]?.[0] ? 1 : 0)); if (!qs.length) return;
+  runde({ titel: l.t, teile: qs.map((q) => frageTeil(q, false)), ende: ({ code }) => ({ schlecht: !code.size, titel: code.size ? 'Selbst programmiert!' : 'Bleibt offen', text: code.size ? 'Deine Lösung findest du in der Lektion wieder.' : 'Die Aufgabe wartet auf dich.', woche: code.size > 0 && S.zaehle(st, 'code') }) });
+}
 function werkstatt() {
   const w = S.werkstatt(st, kurs, X.stolpersteine(st, heute()).map((x) => x.art))[0];
   if (!w) { toast('Die Werkstatt öffnet nach deiner ersten Lektion.'); return; }
   runde({ titel: 'Werkstatt', teile: [frageTeil(w.q)], ende: ({ code }) => code.size ? { titel: 'Dein Programm läuft!', woche: S.zaehle(st, 'code'), nochmal: werkstatt, nochmalText: 'Noch eine Aufgabe' } : { schlecht: true, titel: 'Bleibt offen', text: 'Die Aufgabe kommt später wieder.', nochmal: werkstatt, nochmalText: 'Nochmal versuchen' } });
 }
-function testFragen(i, n = 8, alt = 2) {
-  const neu = S.waehle(st, kurs, kurs.kapitel[i].l.map((l) => l.id), n), f = Object.keys(st.k).filter((id) => !kurs.kapitel[i].l.some((l) => l.id === id));
-  return [...neu, ...S.waehle(st, kurs, f.sort(() => Math.random() - 0.5).slice(0, alt), alt)].map((q) => frageTeil(q, false));
+// Kapitel-Test: Fragen und eigenes Programmieren, in den Vertiefungen zwei Programme
+const testCode = (i, n) => { const l = kurs.kapitel[i].l.filter((x) => !S.istProjekt(x.id)).sort(() => Math.random() - 0.5), q = l.map((x) => x.q.filter((y) => y.a === 'code').sort((a, b) => (st.q[a.id]?.[0] || 0) - (st.q[b.id]?.[0] || 0) || Math.random() - 0.5)[0]).filter(Boolean); return q.slice(0, n); };
+function testFragen(i, n = kurs.kapitel[i].p ? 6 : 7, alt = 2) {
+  const neu = S.waehle(st, kurs, kurs.kapitel[i].l.map((l) => l.id).sort(() => Math.random() - 0.5), n), f = Object.keys(st.k).filter((id) => !kurs.kapitel[i].l.some((l) => l.id === id));
+  return [...neu, ...S.waehle(st, kurs, f.sort(() => Math.random() - 0.5).slice(0, alt), alt), ...testCode(i, kurs.kapitel[i].p ? 2 : 1)].map((q) => frageTeil(q, false));
 }
 function kapTest(i) {
   const k = kurs.kapitel[i], neu = !st.test[i];
@@ -430,8 +485,8 @@ function kapTest(i) {
   } });
 }
 function abkuerzung(ziel) {
-  const von = kurs.kapitel.findIndex((_, i) => !S.kapFertig(st, kurs, i)), kap = []; for (let i = von; i <= ziel; i++) kap.push(i);
-  const teile = kap.flatMap((i) => S.waehle(st, kurs, kurs.kapitel[i].l.map((l) => l.id).sort(() => Math.random() - 0.5), kap.length > 2 ? 4 : 7)).map((q) => frageTeil(q, false));
+  const kap = [], rein = (i) => { if (kap.includes(i) || S.kapFertig(st, kurs, i)) return; S.brauchtNoch(st, kurs, i).forEach(rein); kap.push(i); }; rein(ziel); kap.sort((a, b) => a - b);   // das Ziel und alles, was dafür noch fehlt
+  const teile = kap.flatMap((i) => S.waehle(st, kurs, kurs.kapitel[i].l.map((l) => l.id).sort(() => Math.random() - 0.5), kap.length > 2 ? 4 : 7)).concat(testCode(ziel, kurs.kapitel[ziel].p ? 2 : 1)).map((q) => frageTeil(q, false));
   runde({ titel: 'Abkürzung', test: true, teile, ende: ({ erg, quote }) => {
     const p = Math.round(quote * 100);
     if (quote < S.ABK_OK) return { schlecht: true, titel: `${p} % richtig`, text: 'Zum Überspringen brauchst du 80 %. Der normale Weg erklärt dir alles in Ruhe.' };
@@ -445,7 +500,7 @@ function einstufung() {
   const naechste = (i) => {
     const teile = S.waehle(st, kurs, kurs.kapitel[i].l.map((l) => l.id).sort(() => Math.random() - 0.5), 3).map((q) => frageTeil(q, false));
     runde({ titel: `Einstufung: ${kurs.kapitel[i].t}`, test: true, teile, ende: ({ richtig }) => {
-      if (richtig === teile.length && i + 1 < kurs.kapitel.length) { S.ueberspringen(st, kurs, i, heute()); bis = i + 1; return { titel: 'Das sitzt!', text: `Kapitel ${i + 1} kannst du schon.`, nochmal: () => naechste(i + 1), nochmalText: 'Nächstes Kapitel testen' }; }
+      if (richtig === teile.length && i + 1 < grund) { S.ueberspringen(st, kurs, i, heute()); bis = i + 1; return { titel: 'Das sitzt!', text: `Kapitel ${i + 1} kannst du schon.`, nochmal: () => naechste(i + 1), nochmalText: 'Nächstes Kapitel testen' }; }
       return { titel: `Du startest bei Kapitel ${bis + 1}`, text: `„${kurs.kapitel[bis].t}“ ist dein Einstieg. Alles davor ist abgehakt und wird später kurz nachgeprüft.` };
     } });
   };

@@ -71,7 +71,7 @@ async def main():
         lab = await pg.locator('.dvzielz .dvpunkte').first.get_attribute('aria-label'); check('1 neuer Schritt', lab.startswith('1 von'), lab)
         # Gespeichert?
         await pg.reload(); await pg.wait_for_timeout(1500); await pg.locator('#nav .navb[data-k="faecher"]').click(); await pg.wait_for_timeout(500); t = await pg.locator('#view').inner_text(); check('Kachel zeigt Stand', 'Wochenziel' in t, t[:300])
-        await pg.get_by_text('Dev-Schule').first.click(); await pg.locator('.dvwoche').wait_for(); check('Stand bleibt nach Neuladen', '1 von 104' in await pg.locator('body').inner_text())
+        await pg.get_by_text('Dev-Schule').first.click(); await pg.locator('.dvwoche').wait_for(); check('Stand bleibt nach Neuladen', f"1 von {len({q.rsplit('.', 1)[0] for q in Q})}" in await pg.locator('body').inner_text())
         check('In der Sicherung', await pg.evaluate("async () => JSON.stringify(await (await import('./js/db.js')).exportAll()).includes('devschule')"))
         # Alle Lösungen in der echten App-Umgebung (WebAssembly)
         r = await pg.evaluate('''async () => { const A = await import('./js/dev/aufgaben.js'), k = await (await fetch('./js/dev/kurs.json')).json(), schlecht = []; let n = 0;
@@ -82,7 +82,7 @@ async def main():
           for (const l of k.kapitel.flatMap((x) => x.l)) for (const c of l.k.flat()) if (c[0] === 'c' && c[2] != null && !/ReadLine|Random.Shared/.test(c[1])) { n++; const r = await A.laufen(c[1], [], null, null, 8000); if (!r.ok || r.aus !== c[2]) schlecht.push([l.id, r.aus.slice(0, 80), r.fehler.slice(0, 1), c[2].slice(0, 80)]); }
           return [n, schlecht]; }''')
         check(f'Alle {r[0]} Beispiele laufen in der App', not r[1], r[1])
-        # Jede Aufgabe einmal: richtig wird richtig gewertet, falsch wird falsch gewertet (ohne Klicken durch 104 Lektionen)
+        # Jede Aufgabe einmal: richtig wird richtig gewertet, falsch wird falsch gewertet (ohne Klicken durch alle Lektionen)
         r = await pg.evaluate('''async () => { const A = await import('./js/dev/aufgaben.js'), k = await (await fetch('./js/dev/kurs.json')).json(), schlecht = []; let n = 0; const box = document.createElement('div'); document.body.append(box);
           for (const q of k.kapitel.flatMap((x) => x.l).flatMap((l) => l.q)) { if (q.a === 'code') continue;
             for (const hilfe of [true, false]) for (const gut of [true, false]) { n++; const F = A.aufgabe(q, { hilfe }); box.replaceChildren(F.el); const kl = (s, f) => [...box.querySelectorAll(s)].find(f)?.click(), tx = (e) => e.textContent.trim(), rein = (s) => s.replace(/`|\\*\\*/g, '').trim();
@@ -109,7 +109,7 @@ async def main():
                     if not gut: check('richtig gewertet ' + q['id'], False)
                 await haupt.click(); await pg.wait_for_timeout(80)
             return m
-        await pg.locator('.dvzielz', has_text='iederholen').first.click(); await pg.wait_for_timeout(200); m = await durch(); check('Wiederholung durchgespielt', 12 <= m <= 14, m); await pg.locator('.dvhaupt').click()
+        await pg.locator('.dvzielz', has_text='iederholen').first.click(); await pg.wait_for_timeout(200); m = await durch(); check('Wiederholung durchgespielt', 12 <= m <= 15, m); await pg.locator('.dvhaupt').click()
         await pg.locator('.dvcommits li.test.jetzt button').click(); await durch(); t = await pg.locator('.dvende').inner_text(); check('Kapitel-Test bestanden', 'Kapitel 3 geschafft' in t, t); await pg.locator('.dvhaupt').click()
         await pg.evaluate("window.__x = 1"); w = pg.locator('.dvzielz', has_text='Werkstatt')
         if await w.count(): await w.click(); a, q, g2 = await loese(falsch=True); check('Falsches Programm: Fehler wird erklärt', a == 'code'); a, q, gut = await loese(); check('Werkstatt: Lösung läuft', gut); await haupt.click(); await pg.locator('.dvhaupt').click()

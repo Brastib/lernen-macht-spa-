@@ -1,0 +1,1080 @@
+@kommentar
+% Schalte die mittlere Zeile mit `//` aus, ohne sie zu löschen. Schreib darüber einen Kommentar, warum sie aus ist.
+```
+Console.WriteLine("Start");
+Console.WriteLine("Testausgabe");
+Console.WriteLine("Ende");
+```
+```
+Console.WriteLine("Start");
+// Nur zum Testen, darum aus
+// Console.WriteLine("Testausgabe");
+Console.WriteLine("Ende");
+```
+m //.*Testausgabe | Die Zeile mit „Testausgabe“ soll noch da sein, aber als Kommentar.
+! Auskommentieren ist beim Fehlersuchen Gold wert: Zeile aus, testen, Zeile wieder an.
+@typen
+% Leg vier Variablen an: `name` (Text) „Kim“, `alter` (ganze Zahl) 16, `groesse` (Kommazahl) 1.75 und `online` (wahr/falsch) wahr. Gib sie in dieser Reihenfolge aus, jede in einer eigenen Zeile.
+```
+string name = "Kim";
+Console.WriteLine(name);
+```
+```
+string name = "Kim";
+int alter = 16;
+double groesse = 1.75;
+bool online = true;
+Console.WriteLine(name);
+Console.WriteLine(alter);
+Console.WriteLine(groesse);
+Console.WriteLine(online);
+```
+m int\s+alter | alter soll eine ganze Zahl sein, also int.
+m double\s+groesse | groesse soll eine Kommazahl sein, also double.
+m bool\s+online | online soll wahr oder falsch sein, also bool.
+! Im Code schreibst du 1.75 mit Punkt. Die Ausgabe zeigt auf deutschen Geräten ein Komma.
+@namen
+% Mach aus der Zahl 7 eine feste Konstante `MaxLeben` und benutz sie an beiden Stellen. Ausgabe soll gleich bleiben, aber mit 9 statt 7.
+```
+Console.WriteLine("Leben: 7 von 7");
+```
+```
+const int MaxLeben = 9;
+Console.WriteLine("Leben: " + MaxLeben + " von " + MaxLeben);
+```
+m const\s+int\s+MaxLeben | Es fehlt const int MaxLeben.
+! Einmal ändern reicht jetzt. Genau dafür gibt es Konstanten.
+@tryparse
+% Lies eine Eingabe. Ist es eine ganze Zahl, gib das Doppelte aus. Sonst gib `Keine Zahl` aus.
+```
+string s = Console.ReadLine();
+Console.WriteLine(int.Parse(s) * 2);
+```
+```
+string s = Console.ReadLine();
+if (int.TryParse(s, out int n)) Console.WriteLine(n * 2);
+else Console.WriteLine("Keine Zahl");
+```
+< 21
+< hallo
+< 3x
+m TryParse | Nimm int.TryParse, dann stürzt nichts ab.
+! `TryParse` sagt mit `true` oder `false`, ob es geklappt hat, und legt die Zahl in `n`.
+@cast
+% 7 Freunde teilen sich 3 Pizzen. Gib aus: wie viel Pizza jeder bekommt (als Kommazahl), dann dieselbe Zahl abgeschnitten als `int`.
+```
+int pizzen = 3, freunde = 7;
+Console.WriteLine(pizzen / freunde);
+```
+```
+int pizzen = 3, freunde = 7;
+double anteil = (double)pizzen / freunde;
+Console.WriteLine(anteil);
+Console.WriteLine((int)anteil);
+```
+m \(double\) | Mach vor dem Teilen aus einer der Zahlen einen double.
+! Erst umwandeln, dann teilen. `(double)(pizzen / freunde)` käme zu spät, da ist schon alles weg.
+@logik
+% Lies zwei Zeilen: Alter und `ja` oder `nein` (Eltern dabei?). Rein darf, wer mindestens 16 ist **oder** mindestens 12 und Eltern dabei hat. Gib `rein` oder `nein, zu jung` aus.
+```
+int alter = int.Parse(Console.ReadLine());
+bool eltern = Console.ReadLine() == "ja";
+```
+```
+int alter = int.Parse(Console.ReadLine());
+bool eltern = Console.ReadLine() == "ja";
+if (alter >= 16 || (alter >= 12 && eltern)) Console.WriteLine("rein");
+else Console.WriteLine("nein, zu jung");
+```
+< 17 ; nein
+< 13 ; ja
+< 13 ; nein
+< 11 ; ja
+! Die Klammern um den zweiten Teil zeigen, was zusammengehört.
+@switch
+% Lies eine Note von 1 bis 6 und gib das Wort aus: sehr gut, gut, befriedigend, ausreichend, mangelhaft, ungenügend. Alles andere: `gibt es nicht`. Nimm einen `switch`.
+```
+int note = int.Parse(Console.ReadLine());
+```
+```
+int note = int.Parse(Console.ReadLine());
+string wort = note switch
+{
+    1 => "sehr gut",
+    2 => "gut",
+    3 => "befriedigend",
+    4 => "ausreichend",
+    5 => "mangelhaft",
+    6 => "ungenügend",
+    _ => "gibt es nicht"
+};
+Console.WriteLine(wort);
+```
+< 1
+< 4
+< 6
+< 9
+m switch | Bitte mit switch lösen.
+! `_` fängt alles ab, was vorher nicht gepasst hat.
+@zufall
+% Würfle 1000-mal mit einem sechsseitigen Würfel. Gib `ok` aus, wenn jeder Wurf zwischen 1 und 6 lag und mindestens eine 6 dabei war, sonst `falsch`.
+```
+var r = new Random();
+Console.WriteLine(r.Next(6));
+```
+```
+var r = new Random();
+bool gueltig = true, sechs = false;
+for (int i = 0; i < 1000; i++)
+{
+    int w = r.Next(1, 7);
+    if (w < 1 || w > 6) gueltig = false;
+    if (w == 6) sechs = true;
+}
+Console.WriteLine(gueltig && sechs ? "ok" : "falsch");
+```
+m Next\(\s*1\s*,\s*7\s*\) | Die obere Grenze gehört nicht dazu. Für 1 bis 6 brauchst du Next(1, 7).
+! So testet man Zufall: nicht den einzelnen Wurf prüfen, sondern Regeln, die immer gelten müssen.
+@array
+% Das Array `t` enthält Temperaturen. Gib die höchste aus und danach, an welchem Platz sie steht. Ohne `Max()`.
+```
+int[] t = { 14, 19, 23, 17, 21 };
+```
+```
+int[] t = { 14, 19, 23, 17, 21 };
+int platz = 0;
+for (int i = 1; i < t.Length; i++)
+{
+    if (t[i] > t[platz]) platz = i;
+}
+Console.WriteLine(t[platz]);
+Console.WriteLine(platz);
+```
+m for\s*\( | Geh mit einer Schleife durch das Array.
+! Wer sich den **Platz** merkt, kennt automatisch auch den Wert.
+@grid
+% Zeichne ein Schachbrett mit 4 Zeilen und 6 Spalten: `#` und `.` im Wechsel, oben links `#`. Speichere es zuerst in einem `char[,]`.
+```
+var feld = new char[4, 6];
+```
+```
+var feld = new char[4, 6];
+for (int y = 0; y < 4; y++)
+    for (int x = 0; x < 6; x++)
+        feld[y, x] = (x + y) % 2 == 0 ? '#' : '.';
+for (int y = 0; y < 4; y++)
+{
+    for (int x = 0; x < 6; x++) Console.Write(feld[y, x]);
+    Console.WriteLine();
+}
+```
+m feld\[ | Schreib die Zeichen erst in das Feld.
+! Der Trick mit `(x + y) % 2` steckt in jedem Schachbrett.
+@scope
+% Das Programm soll die Summe 15 ausgeben, aber `summe` lebt am falschen Ort. Repariere es.
+```
+for (int i = 1; i <= 5; i++)
+{
+    int summe = 0;
+    summe += i;
+}
+Console.WriteLine(summe);
+```
+```
+int summe = 0;
+for (int i = 1; i <= 5; i++)
+{
+    summe += i;
+}
+Console.WriteLine(summe);
+```
+! Was nach der Schleife noch gebraucht wird, muss vor der Schleife angelegt werden.
+@mehr-param
+% Schreib eine Methode `Balken`, die einen Balken zeichnet: Länge ist Pflicht, das Zeichen ist freiwillig und sonst `=`. Dann soll der fertige Aufruf unten klappen.
+```
+Balken(5);
+Balken(3, '*');
+```
+```
+Balken(5);
+Balken(3, '*');
+void Balken(int laenge, char zeichen = '=')
+{
+    Console.WriteLine(new string(zeichen, laenge));
+}
+```
+m =\s*'=' | Gib dem Zeichen einen Standardwert: char zeichen = '='.
+! Freiwillige Parameter stehen immer hinten.
+@refout
+% Schreib `Teile`, das zwei Zahlen bekommt und **zwei** Ergebnisse zurückgibt: ganzzahliges Ergebnis und Rest. Nimm ein Tupel.
+```
+var (ganz, rest) = Teile(17, 5);
+Console.WriteLine(ganz + " Rest " + rest);
+```
+```
+var (ganz, rest) = Teile(17, 5);
+Console.WriteLine(ganz + " Rest " + rest);
+(int, int) Teile(int a, int b)
+{
+    return (a / b, a % b);
+}
+```
+! Zwei Werte auf einmal zurückgeben ist mit Tupeln am einfachsten.
+@datum
+% Wie viele Tage sind es vom 24.12.2026 bis zum 1.3.2027? Und welcher Wochentag ist der 1.3.2027? Gib erst die Zahl, dann den Tag (z. B. `Freitag`) aus.
+```
+var a = new DateTime(2026, 12, 24);
+```
+```
+var a = new DateTime(2026, 12, 24);
+var b = new DateTime(2027, 3, 1);
+Console.WriteLine((b - a).Days);
+Console.WriteLine(b.ToString("dddd"));
+```
+m new DateTime\(2027 | Leg das zweite Datum mit new DateTime(2027, 3, 1) an.
+! Zieht man zwei Daten ab, kommt ein `TimeSpan` heraus. Der kennt `Days`, `Hours` und mehr.
+@ctor
+% Schreib die Klasse `Waffe` mit `Name` und `Schaden`. Der Konstruktor bekommt beides. Schaden unter 0 wird zu 0.
+```
+var a = new Waffe("Schwert", 12);
+var b = new Waffe("Kaputt", -5);
+Console.WriteLine(a.Name + " " + a.Schaden);
+Console.WriteLine(b.Name + " " + b.Schaden);
+```
+```
+var a = new Waffe("Schwert", 12);
+var b = new Waffe("Kaputt", -5);
+Console.WriteLine(a.Name + " " + a.Schaden);
+Console.WriteLine(b.Name + " " + b.Schaden);
+class Waffe
+{
+    public string Name;
+    public int Schaden;
+    public Waffe(string name, int schaden)
+    {
+        Name = name;
+        Schaden = Math.Max(0, schaden);
+    }
+}
+```
+m public\s+Waffe\s*\( | Der Konstruktor heißt genau wie die Klasse und hat keinen Rückgabetyp.
+! Der Konstruktor ist der beste Ort, um Unsinn gar nicht erst hereinzulassen.
+@static
+% Jeder neue `Gegner` soll eine laufende Nummer bekommen: 1, 2, 3. Der Zähler gehört zur **Klasse**, die Nummer zum Objekt.
+```
+var a = new Gegner(); var b = new Gegner(); var c = new Gegner();
+Console.WriteLine(a.Nummer + " " + b.Nummer + " " + c.Nummer);
+Console.WriteLine(Gegner.Anzahl);
+class Gegner
+{
+}
+```
+```
+var a = new Gegner(); var b = new Gegner(); var c = new Gegner();
+Console.WriteLine(a.Nummer + " " + b.Nummer + " " + c.Nummer);
+Console.WriteLine(Gegner.Anzahl);
+class Gegner
+{
+    public static int Anzahl;
+    public int Nummer;
+    public Gegner()
+    {
+        Anzahl++;
+        Nummer = Anzahl;
+    }
+}
+```
+m static\s+int\s+Anzahl | Anzahl gibt es nur einmal für alle, also static.
+! `static` gibt es einmal pro Klasse, alles andere einmal pro Objekt.
+@tostring
+% Mach, dass `Console.WriteLine(p)` den Text `(3 | 4)` ausgibt.
+```
+var p = new Punkt { X = 3, Y = 4 };
+Console.WriteLine(p);
+class Punkt
+{
+    public int X, Y;
+}
+```
+```
+var p = new Punkt { X = 3, Y = 4 };
+Console.WriteLine(p);
+class Punkt
+{
+    public int X, Y;
+    public override string ToString() => $"({X} | {Y})";
+}
+```
+m override\s+string\s+ToString | Überschreib ToString mit override.
+! Beim Fehlersuchen spart ein gutes `ToString` viel Zeit.
+@erben
+% Leg `Boss` an, der von `Gegner` erbt. Ein Boss hat zusätzlich `Phase` (Startwert 1) und startet mit 500 Leben statt 100.
+```
+var b = new Boss();
+b.Treffer(50);
+Console.WriteLine(b.Leben + " Phase " + b.Phase);
+class Gegner
+{
+    public int Leben = 100;
+    public void Treffer(int n) => Leben -= n;
+}
+```
+```
+var b = new Boss();
+b.Treffer(50);
+Console.WriteLine(b.Leben + " Phase " + b.Phase);
+class Gegner
+{
+    public int Leben = 100;
+    public void Treffer(int n) => Leben -= n;
+}
+class Boss : Gegner
+{
+    public int Phase = 1;
+    public Boss() { Leben = 500; }
+}
+```
+m class\s+Boss\s*:\s*Gegner | Boss soll von Gegner erben: class Boss : Gegner.
+! `Treffer` musstest du nicht nochmal schreiben. Das ist der Sinn von Vererbung.
+@abstrakt
+% `Form` ist abstrakt und verlangt eine Methode `Flaeche`. Schreib `Rechteck` und `Kreis` (rechne mit `Math.PI`), damit die Schleife läuft.
+```
+Form[] formen = { new Rechteck(3, 4), new Kreis(1) };
+foreach (var f in formen) Console.WriteLine(f.Flaeche().ToString("0.00"));
+abstract class Form
+{
+    public abstract double Flaeche();
+}
+```
+```
+Form[] formen = { new Rechteck(3, 4), new Kreis(1) };
+foreach (var f in formen) Console.WriteLine(f.Flaeche().ToString("0.00"));
+abstract class Form
+{
+    public abstract double Flaeche();
+}
+class Rechteck : Form
+{
+    double b, h;
+    public Rechteck(double b, double h) { this.b = b; this.h = h; }
+    public override double Flaeche() => b * h;
+}
+class Kreis : Form
+{
+    double r;
+    public Kreis(double r) { this.r = r; }
+    public override double Flaeche() => Math.PI * r * r;
+}
+```
+m override\s+double\s+Flaeche | Flaeche muss mit override gefüllt werden.
+! Die Schleife weiß nicht, welche Form sie hat. Sie weiß nur: Jede hat eine Fläche.
+@komposition
+% Ein `Auto` **ist** kein Motor, es **hat** einen. Gib `Auto` einen eigenen `Motor` und lass `Fahre()` erst den Motor starten und dann `Das Auto fährt` ausgeben.
+```
+new Auto().Fahre();
+class Motor
+{
+    public void Starte() => Console.WriteLine("Brumm");
+}
+class Auto
+{
+}
+```
+```
+new Auto().Fahre();
+class Motor
+{
+    public void Starte() => Console.WriteLine("Brumm");
+}
+class Auto
+{
+    Motor motor = new Motor();
+    public void Fahre()
+    {
+        motor.Starte();
+        Console.WriteLine("Das Auto fährt");
+    }
+}
+```
+m (Motor\s+\w+\s*=\s*new|new Motor) | Das Auto braucht ein Feld mit einem Motor.
+! Morgen ein Elektromotor? Du tauschst nur das Teil, nicht das ganze Auto.
+@wertref
+% `Kopie` soll eine **echte** Kopie der Liste liefern, damit das Original unverändert bleibt. Ausgabe soll `3` und dann `4` sein.
+```
+var original = new List<int> { 1, 2, 3 };
+var neu = Kopie(original);
+neu.Add(4);
+Console.WriteLine(original.Count);
+Console.WriteLine(neu.Count);
+List<int> Kopie(List<int> l)
+{
+    return l;
+}
+```
+```
+var original = new List<int> { 1, 2, 3 };
+var neu = Kopie(original);
+neu.Add(4);
+Console.WriteLine(original.Count);
+Console.WriteLine(neu.Count);
+List<int> Kopie(List<int> l)
+{
+    return new List<int>(l);
+}
+```
+! `return l` gibt nur den Verweis weiter. Erst `new List<int>(l)` baut eine zweite Liste.
+@null
+% `Laenge` soll die Länge des Textes liefern, bei `null` aber `0`. Ohne `if`.
+```
+Console.WriteLine(Laenge("Hallo"));
+Console.WriteLine(Laenge(null));
+int Laenge(string s)
+{
+    return s.Length;
+}
+```
+```
+Console.WriteLine(Laenge("Hallo"));
+Console.WriteLine(Laenge(null));
+int Laenge(string s)
+{
+    return s?.Length ?? 0;
+}
+```
+m \?\. | Mit ?. fragst du nur weiter, wenn etwas da ist.
+! `?.` gibt bei `null` einfach `null` weiter, und `??` macht daraus den Ersatzwert.
+@enum
+% Leg ein `enum Ampel` mit Rot, Gelb, Gruen an. Schreib `Naechste`: nach Rot kommt Gruen, nach Gruen Gelb, nach Gelb Rot.
+```
+var a = Ampel.Rot;
+for (int i = 0; i < 4; i++) { Console.WriteLine(a); a = Naechste(a); }
+```
+```
+var a = Ampel.Rot;
+for (int i = 0; i < 4; i++) { Console.WriteLine(a); a = Naechste(a); }
+Ampel Naechste(Ampel x) => x switch
+{
+    Ampel.Rot => Ampel.Gruen,
+    Ampel.Gruen => Ampel.Gelb,
+    _ => Ampel.Rot
+};
+enum Ampel { Rot, Gelb, Gruen }
+```
+m enum\s+Ampel | Es fehlt enum Ampel { … }.
+! Mit einem `enum` kann niemand aus Versehen „Blau“ übergeben.
+@struct
+% Leg ein `struct Farbe` mit R, G und B an. Die Kopie `b` wird verändert, `a` soll gleich bleiben. Ausgabe: `255 0`.
+```
+var a = new Farbe { R = 255 };
+var b = a;
+b.R = 0;
+Console.WriteLine(a.R + " " + b.R);
+```
+```
+var a = new Farbe { R = 255 };
+var b = a;
+b.R = 0;
+Console.WriteLine(a.R + " " + b.R);
+struct Farbe
+{
+    public int R, G, B;
+}
+```
+m struct\s+Farbe | Nimm struct, nicht class.
+! Probier es mal mit `class`: Dann steht da `0 0`, weil beide auf dasselbe Objekt zeigen.
+@trycatch
+% Lies zwei Zahlen und gib das Ergebnis der Teilung aus. Bei einer Teilung durch 0 kommt `Durch 0 geht nicht`, bei falscher Eingabe `Das ist keine Zahl`. Zum Schluss immer `Tschüss`.
+```
+int a = int.Parse(Console.ReadLine());
+int b = int.Parse(Console.ReadLine());
+Console.WriteLine(a / b);
+Console.WriteLine("Tschüss");
+```
+```
+try
+{
+    int a = int.Parse(Console.ReadLine());
+    int b = int.Parse(Console.ReadLine());
+    Console.WriteLine(a / b);
+}
+catch (DivideByZeroException) { Console.WriteLine("Durch 0 geht nicht"); }
+catch (FormatException) { Console.WriteLine("Das ist keine Zahl"); }
+finally { Console.WriteLine("Tschüss"); }
+```
+< 12 ; 4
+< 5 ; 0
+< a ; 1
+! Zwei `catch` hintereinander: Der erste, der passt, wird genommen.
+@throw
+% `Abheben` soll eine `InvalidOperationException` mit dem Text `Zu wenig Geld` werfen, wenn das Konto nicht reicht.
+```
+var k = new Konto();
+k.Abheben(30);
+Console.WriteLine(k.Stand);
+try { k.Abheben(100); }
+catch (InvalidOperationException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(k.Stand);
+class Konto
+{
+    public int Stand = 50;
+    public void Abheben(int n) => Stand -= n;
+}
+```
+```
+var k = new Konto();
+k.Abheben(30);
+Console.WriteLine(k.Stand);
+try { k.Abheben(100); }
+catch (InvalidOperationException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(k.Stand);
+class Konto
+{
+    public int Stand = 50;
+    public void Abheben(int n)
+    {
+        if (n > Stand) throw new InvalidOperationException("Zu wenig Geld");
+        Stand -= n;
+    }
+}
+```
+m throw\s+new | Wirf den Fehler mit throw new.
+! Erst prüfen, dann ändern. So bleibt der Stand auch nach dem Fehler richtig.
+@using
+% `Tuer` soll sich am Ende des `using`-Blocks von selbst schließen. Bau `IDisposable` ein, sodass `zu` ausgegeben wird.
+```
+using (var t = new Tuer())
+{
+    Console.WriteLine("drin");
+}
+Console.WriteLine("draußen");
+class Tuer
+{
+    public Tuer() => Console.WriteLine("auf");
+}
+```
+```
+using (var t = new Tuer())
+{
+    Console.WriteLine("drin");
+}
+Console.WriteLine("draußen");
+class Tuer : IDisposable
+{
+    public Tuer() => Console.WriteLine("auf");
+    public void Dispose() => Console.WriteLine("zu");
+}
+```
+m IDisposable | Die Klasse muss IDisposable können.
+! `Dispose` wird auch aufgerufen, wenn im Block ein Fehler passiert.
+@events
+% `Spieler` soll ein Event `Gestorben` haben und es auslösen, sobald `Leben` auf 0 oder weniger fällt. Es darf nur einmal passieren.
+```
+var s = new Spieler();
+s.Gestorben += () => Console.WriteLine("Game Over");
+s.Treffer(60);
+s.Treffer(60);
+s.Treffer(60);
+class Spieler
+{
+    public int Leben = 100;
+    public void Treffer(int n) { }
+}
+```
+```
+var s = new Spieler();
+s.Gestorben += () => Console.WriteLine("Game Over");
+s.Treffer(60);
+s.Treffer(60);
+s.Treffer(60);
+class Spieler
+{
+    public int Leben = 100;
+    public event Action Gestorben;
+    public void Treffer(int n)
+    {
+        if (Leben <= 0) return;
+        Leben -= n;
+        if (Leben <= 0) Gestorben?.Invoke();
+    }
+}
+```
+m event\s+Action | Leg das Event mit public event Action Gestorben an.
+! `?.Invoke()` schützt davor, dass noch niemand zuhört.
+@pattern
+% `Beschreibe` bekommt irgendetwas. Zahl größer 100: `große Zahl`, andere ganze Zahl: `Zahl`, Text: `Text mit N Zeichen`, `null`: `nichts`, sonst `keine Ahnung`.
+```
+foreach (var x in new object[] { 500, 7, "Hallo", null, true }) Console.WriteLine(Beschreibe(x));
+```
+```
+foreach (var x in new object[] { 500, 7, "Hallo", null, true }) Console.WriteLine(Beschreibe(x));
+string Beschreibe(object o) => o switch
+{
+    int n when n > 100 => "große Zahl",
+    int => "Zahl",
+    string s => $"Text mit {s.Length} Zeichen",
+    null => "nichts",
+    _ => "keine Ahnung"
+};
+```
+m switch | Am besten mit einem switch-Ausdruck.
+! Die Reihenfolge zählt: Der strengere Fall muss zuerst stehen.
+@extend
+% Erweitere `string` um `Rueckwaerts()`, sodass `"Regal".Rueckwaerts()` den Text `lageR` liefert.
+```
+Console.WriteLine("Regal".Rueckwaerts());
+```
+```
+Console.WriteLine("Regal".Rueckwaerts());
+static class TextHelfer
+{
+    public static string Rueckwaerts(this string s)
+    {
+        var z = s.ToCharArray();
+        Array.Reverse(z);
+        return new string(z);
+    }
+}
+```
+m this\s+string | Vor den ersten Parameter gehört this.
+! Statische Klasse, statische Methode, `this` vor dem ersten Parameter: Mehr braucht es nicht.
+@async
+% Schreib `async Task<int> LadePunkte()`: Sie wartet 10 Millisekunden und gibt 250 zurück. Ruf sie mit `await` auf und gib `Punkte: 250` aus.
+```
+Console.WriteLine("Punkte: ?");
+```
+```
+int p = await LadePunkte();
+Console.WriteLine("Punkte: " + p);
+async Task<int> LadePunkte()
+{
+    await Task.Delay(10);
+    return 250;
+}
+```
+m async\s+Task<int> | Die Methode braucht async und gibt Task<int> zurück.
+m await\s+LadePunkte | Warte mit await auf das Ergebnis.
+! In der Methode steht `return 250`, nicht `return new Task…`. Das Einpacken macht der Compiler.
+% Die Ausgabe ist durcheinander: erst `3`, dann `2`. Es fehlt ein Wort. Danach soll `1 2 3` untereinander stehen.
+```
+Console.WriteLine(1);
+Zwei();
+Console.WriteLine(3);
+await Task.Delay(100);
+async Task Zwei() { await Task.Delay(20); Console.WriteLine(2); }
+```
+```
+Console.WriteLine(1);
+await Zwei();
+Console.WriteLine(3);
+await Task.Delay(100);
+async Task Zwei() { await Task.Delay(20); Console.WriteLine(2); }
+```
+! Ohne `await` läuft das Programm sofort weiter. Der Compiler warnt sogar davor.
+@whenall
+% Lade alle drei Städte **gleichzeitig** und gib danach die höchste Temperatur aus. Es soll unter 250 Millisekunden dauern.
+```
+var uhr = System.Diagnostics.Stopwatch.StartNew();
+int a = await Temperatur("Berlin");
+int b = await Temperatur("Köln");
+int c = await Temperatur("Bad König");
+Console.WriteLine(Math.Max(a, Math.Max(b, c)));
+Console.WriteLine(uhr.ElapsedMilliseconds < 250 ? "schnell" : "zu langsam");
+async Task<int> Temperatur(string stadt) { await Task.Delay(120); return stadt.Length * 3; }
+```
+```
+var uhr = System.Diagnostics.Stopwatch.StartNew();
+int[] t = await Task.WhenAll(Temperatur("Berlin"), Temperatur("Köln"), Temperatur("Bad König"));
+Console.WriteLine(t.Max());
+Console.WriteLine(uhr.ElapsedMilliseconds < 250 ? "schnell" : "zu langsam");
+async Task<int> Temperatur(string stadt) { await Task.Delay(120); return stadt.Length * 3; }
+```
+m WhenAll | Starte alle zusammen mit Task.WhenAll.
+! Dreimal warten, aber gleichzeitig: 120 statt 360 Millisekunden.
+@threads
+% Sichere den Zähler mit `lock`, damit am Ende immer genau 200 herauskommt. Die Aufgabe prüft, ob ein `lock` da ist.
+```
+int n = 0;
+async Task Zaehle()
+{
+    for (int i = 0; i < 100; i++)
+    {
+        int alt = n;
+        if (i % 50 == 0) await Task.Yield();
+        n = alt + 1;
+    }
+}
+await Task.WhenAll(Zaehle(), Zaehle());
+Console.WriteLine(n);
+```
+```
+int n = 0;
+var tuer = new object();
+async Task Zaehle()
+{
+    for (int i = 0; i < 100; i++)
+    {
+        if (i % 50 == 0) await Task.Yield();
+        lock (tuer) { n++; }
+    }
+}
+await Task.WhenAll(Zaehle(), Zaehle());
+Console.WriteLine(n);
+```
+m lock\s*\( | Schütz das Ändern mit lock.
+! Zwischen Lesen und Zurückschreiben darf niemand dazwischenkommen, auch kein `await`. In einem `lock` ist `await` deshalb verboten.
+@bigo
+% `HatDoppelte` vergleicht jeden mit jedem (O(n²)). Schreib sie mit einem `HashSet<int>` um, sodass sie nur einmal durchgeht (O(n)).
+```
+Console.WriteLine(HatDoppelte(new[] { 3, 8, 5, 3 }));
+Console.WriteLine(HatDoppelte(new[] { 1, 2, 3 }));
+bool HatDoppelte(int[] a)
+{
+    for (int i = 0; i < a.Length; i++)
+        for (int j = 0; j < a.Length; j++)
+            if (a[i] == a[j]) return true;
+    return false;
+}
+```
+```
+Console.WriteLine(HatDoppelte(new[] { 3, 8, 5, 3 }));
+Console.WriteLine(HatDoppelte(new[] { 1, 2, 3 }));
+bool HatDoppelte(int[] a)
+{
+    var da = new HashSet<int>();
+    foreach (int x in a)
+        if (!da.Add(x)) return true;
+    return false;
+}
+```
+m HashSet<int> | Nimm ein HashSet<int>.
+! `Add` gibt `false` zurück, wenn der Wert schon drin ist. Im alten Code war außerdem ein Fehler: Jeder wurde auch mit sich selbst verglichen.
+@baum
+% Zähl alle Knoten im Baum mit einer Methode, die sich selbst aufruft.
+```
+var b = new Knoten { L = new Knoten { L = new Knoten() }, R = new Knoten() };
+Console.WriteLine(Zaehle(b));
+int Zaehle(Knoten k) => 0;
+class Knoten { public Knoten L, R; }
+```
+```
+var b = new Knoten { L = new Knoten { L = new Knoten() }, R = new Knoten() };
+Console.WriteLine(Zaehle(b));
+int Zaehle(Knoten k) => k == null ? 0 : 1 + Zaehle(k.L) + Zaehle(k.R);
+class Knoten { public Knoten L, R; }
+```
+! Ein leerer Ast zählt 0, sonst: ich selbst plus links plus rechts. Fast jede Baum-Methode sieht so aus.
+@datei
+% Schreib die Zeilen `rot`, `grün`, `blau` in die Datei `farben.txt`. Häng `gelb` hinten an. Lies die Datei wieder ein und gib die Anzahl der Zeilen und die letzte Zeile aus.
+```
+File.WriteAllText("farben.txt", "rot");
+```
+```
+File.WriteAllLines("farben.txt", new[] { "rot", "grün", "blau" });
+File.AppendAllText("farben.txt", "gelb");
+var z = File.ReadAllLines("farben.txt");
+Console.WriteLine(z.Length);
+Console.WriteLine(z[^1]);
+```
+m Append | Häng die letzte Farbe mit File.AppendAllText an.
+! `WriteAll…` überschreibt alles, `AppendAll…` hängt an. Verwechseln kostet Daten.
+@sql
+% Mach mit LINQ dasselbe wie `SELECT Name FROM spieler WHERE Punkte > 50 ORDER BY Punkte DESC`. Gib die Namen untereinander aus.
+```
+var spieler = new[] { (Name: "Kim", Punkte: 70), (Name: "Ali", Punkte: 40), (Name: "Mia", Punkte: 95) };
+```
+```
+var spieler = new[] { (Name: "Kim", Punkte: 70), (Name: "Ali", Punkte: 40), (Name: "Mia", Punkte: 95) };
+var namen = spieler.Where(s => s.Punkte > 50).OrderByDescending(s => s.Punkte).Select(s => s.Name);
+foreach (var n in namen) Console.WriteLine(n);
+```
+m Where | WHERE heißt in LINQ Where.
+m OrderByDescending | ORDER BY … DESC heißt OrderByDescending.
+! LINQ und SQL sind Geschwister: `Where` = WHERE, `Select` = SELECT, `OrderBy` = ORDER BY.
+@web
+% Schreib `Deute`, das einen HTTP-Status beschreibt: 200–299 `ok`, 404 `nicht gefunden`, 400–499 `dein Fehler`, 500–599 `Server kaputt`, sonst `unbekannt`.
+```
+foreach (int s in new[] { 200, 404, 403, 503, 99 }) Console.WriteLine(Deute(s));
+```
+```
+foreach (int s in new[] { 200, 404, 403, 503, 99 }) Console.WriteLine(Deute(s));
+string Deute(int s) => s switch
+{
+    >= 200 and < 300 => "ok",
+    404 => "nicht gefunden",
+    >= 400 and < 500 => "dein Fehler",
+    >= 500 and < 600 => "Server kaputt",
+    _ => "unbekannt"
+};
+```
+! 4xx heißt: Die Anfrage war falsch. 5xx heißt: Der Server hat ein Problem. Das hilft sofort bei der Fehlersuche.
+@clean
+% Räum auf: Gib der Methode und den Variablen sprechende Namen (`Endpreis`, `preis`, `rabattProzent`) und zieh die doppelte Rechnung zusammen. Die Ausgabe bleibt `80` und `45`.
+```
+Console.WriteLine(f(100, 20));
+Console.WriteLine(50 - 50 * 10 / 100);
+int f(int a, int b)
+{
+    int x = a * b / 100;
+    int y = a - x;
+    return y;
+}
+// TODO aufräumen
+```
+```
+Console.WriteLine(Endpreis(100, 20));
+Console.WriteLine(Endpreis(50, 10));
+int Endpreis(int preis, int rabattProzent)
+{
+    return preis - preis * rabattProzent / 100;
+}
+```
+m Endpreis\s*\(\s*50\s*,\s*10\s*\) | Benutz deine Methode auch für die zweite Zeile.
+m int\s+rabattProzent | Der zweite Parameter soll rabattProzent heißen.
+! Guter Code liest sich fast wie ein Satz.
+@git
+% Bau ein winziges Git: `Commit` merkt sich den Text mit Nummer, `Log` gibt alle aus, den neuesten zuerst.
+```
+var git = new MiniGit();
+git.Commit("Spieler läuft");
+git.Commit("Springen eingebaut");
+git.Log();
+class MiniGit
+{
+}
+```
+```
+var git = new MiniGit();
+git.Commit("Spieler läuft");
+git.Commit("Springen eingebaut");
+git.Log();
+class MiniGit
+{
+    List<string> commits = new();
+    public void Commit(string text) => commits.Add($"{commits.Count + 1}: {text}");
+    public void Log()
+    {
+        for (int i = commits.Count - 1; i >= 0; i--) Console.WriteLine(commits[i]);
+    }
+}
+```
+! Das echte Git nimmt statt einer Nummer einen Hash aus dem Inhalt. So merkt es jede kleinste Änderung.
+@solid
+% `Speicher` hängt fest an der Datei. Führ `ISpeicher` ein, sodass `Spiel` jeden Speicher nehmen kann, und schreib `TestSpeicher`, der nur `gemerkt: 42` ausgibt.
+```
+new Spiel(new TestSpeicher()).Beende(42);
+class Spiel
+{
+    public void Beende(int punkte) => File.WriteAllText("punkte.txt", punkte.ToString());
+}
+```
+```
+new Spiel(new TestSpeicher()).Beende(42);
+interface ISpeicher { void Merke(int punkte); }
+class TestSpeicher : ISpeicher
+{
+    public void Merke(int punkte) => Console.WriteLine("gemerkt: " + punkte);
+}
+class Spiel
+{
+    ISpeicher speicher;
+    public Spiel(ISpeicher s) { speicher = s; }
+    public void Beende(int punkte) => speicher.Merke(punkte);
+}
+```
+m interface\s+ISpeicher | Es fehlt das Interface ISpeicher.
+! Das ist das D in SOLID: Hänge an Verträgen, nicht an festen Klassen.
+@muster
+% Bau das Muster **Zustand rückgängig** (Command): `Zug` merkt sich, wie er rückgängig gemacht wird. `Zurueck()` nimmt den letzten Zug zurück.
+```
+var f = new Figur();
+f.Bewege(3); f.Bewege(4);
+Console.WriteLine(f.X);
+f.Zurueck();
+Console.WriteLine(f.X);
+f.Zurueck(); f.Zurueck();
+Console.WriteLine(f.X);
+class Figur
+{
+    public int X;
+    public void Bewege(int n) => X += n;
+    public void Zurueck() { }
+}
+```
+```
+var f = new Figur();
+f.Bewege(3); f.Bewege(4);
+Console.WriteLine(f.X);
+f.Zurueck();
+Console.WriteLine(f.X);
+f.Zurueck(); f.Zurueck();
+Console.WriteLine(f.X);
+class Figur
+{
+    public int X;
+    Stack<int> zuege = new();
+    public void Bewege(int n) { X += n; zuege.Push(n); }
+    public void Zurueck()
+    {
+        if (zuege.Count > 0) X -= zuege.Pop();
+    }
+}
+```
+m Stack< | Ein Stack passt genau: zuletzt rein, zuerst raus.
+! So funktioniert Strg+Z in jedem Programm.
+@projekt
+% Teile auf: Die Rechnung gehört in eine Klasse `Punkte` im Namespace `Spiel.Logik`, oben bleibt nur die Ausgabe.
+```
+Console.WriteLine(10 * 3 + 5);
+```
+```
+using Spiel.Logik;
+Console.WriteLine(Punkte.Berechne(10, 3, 5));
+namespace Spiel.Logik
+{
+    static class Punkte
+    {
+        public static int Berechne(int proGegner, int gegner, int bonus) => proGegner * gegner + bonus;
+    }
+}
+```
+m namespace\s+Spiel\.Logik | Leg namespace Spiel.Logik an.
+m using\s+Spiel\.Logik | Oben brauchst du using Spiel.Logik;
+! Logik ohne Ausgabe kannst du später testen und in Unity wiederverwenden.
+@loop
+% Bau eine Spielschleife mit fester Zeit: 5 Bilder zu je 0,25 Sekunden, die Kugel fliegt mit 8 Einheiten pro Sekunde. Gib nach jedem Bild die Position aus.
+```
+double x = 0, tempo = 8, dt = 0.25;
+```
+```
+double x = 0, tempo = 8, dt = 0.25;
+for (int bild = 0; bild < 5; bild++)
+{
+    x += tempo * dt;
+    Console.WriteLine(x);
+}
+```
+m \*\s*dt|dt\s*\* | Rechne das Tempo mal dt.
+! Mal `dt` macht das Spiel auf jedem Gerät gleich schnell.
+@kollision
+% Schreib `Treffer` für zwei Kreise: Sie berühren sich, wenn der Abstand höchstens so groß ist wie beide Radien zusammen. Ohne `Math.Sqrt`.
+```
+Console.WriteLine(Treffer(0, 0, 2, 3, 0, 2));
+Console.WriteLine(Treffer(0, 0, 1, 3, 4, 3));
+bool Treffer(double x1, double y1, double r1, double x2, double y2, double r2) => false;
+```
+```
+Console.WriteLine(Treffer(0, 0, 2, 3, 0, 2));
+Console.WriteLine(Treffer(0, 0, 1, 3, 4, 3));
+bool Treffer(double x1, double y1, double r1, double x2, double y2, double r2)
+{
+    double dx = x2 - x1, dy = y2 - y1, r = r1 + r2;
+    return dx * dx + dy * dy <= r * r;
+}
+```
+! Statt die Wurzel zu ziehen, vergleichst du die Quadrate. Das ist schneller und genauso richtig.
+@unity
+% Bau Unitys Grundidee nach: `Welt` ruft einmal `Start()` und dann in jedem Bild `Update()` bei allen Skripten auf. Ausgabe: `Start`, dann 3-mal `Bild`.
+```
+new Welt(new Held()).Laufe(3);
+abstract class Skript
+{
+    public virtual void Start() { }
+    public virtual void Update() { }
+}
+class Welt
+{
+    Skript s;
+    public Welt(Skript s) { this.s = s; }
+    public void Laufe(int bilder) { }
+}
+```
+```
+new Welt(new Held()).Laufe(3);
+abstract class Skript
+{
+    public virtual void Start() { }
+    public virtual void Update() { }
+}
+class Held : Skript
+{
+    public override void Start() => Console.WriteLine("Start");
+    public override void Update() => Console.WriteLine("Bild");
+}
+class Welt
+{
+    Skript s;
+    public Welt(Skript s) { this.s = s; }
+    public void Laufe(int bilder)
+    {
+        s.Start();
+        for (int i = 0; i < bilder; i++) s.Update();
+    }
+}
+```
+m class\s+Held\s*:\s*Skript | Held soll von Skript erben.
+! Genau so ruft Unity deine Skripte auf. Du schreibst die Methoden, die Engine ruft sie.
+@speicher
+% Diese Methode legt in jedem Bild eine neue Liste an. Benutz stattdessen **eine** Liste wieder. Gib am Ende aus, wie viele Listen angelegt wurden.
+```
+int angelegt = 0;
+for (int bild = 0; bild < 60; bild++)
+{
+    var ziele = Neu();
+    ziele.Add(bild);
+}
+Console.WriteLine(angelegt);
+List<int> Neu() { angelegt++; return new List<int>(); }
+```
+```
+int angelegt = 0;
+var ziele = Neu();
+for (int bild = 0; bild < 60; bild++)
+{
+    ziele.Clear();
+    ziele.Add(bild);
+}
+Console.WriteLine(angelegt);
+List<int> Neu() { angelegt++; return new List<int>(); }
+```
+m Clear\( | Leere die Liste mit Clear(), statt eine neue zu holen.
+! 60 Listen pro Sekunde sind 3600 pro Minute, die der Garbage Collector wegräumen muss.
+@zahlen
+% Schreib `HatBit(zahl, n)`: Ist das n-te Bit gesetzt (von rechts, ab 0)? Für 5 (101) soll `True False True` herauskommen.
+```
+Console.WriteLine(HatBit(5, 0) + " " + HatBit(5, 1) + " " + HatBit(5, 2));
+bool HatBit(int zahl, int n) => false;
+```
+```
+Console.WriteLine(HatBit(5, 0) + " " + HatBit(5, 1) + " " + HatBit(5, 2));
+bool HatBit(int zahl, int n) => (zahl & (1 << n)) != 0;
+```
+m << | Schieb eine 1 an die richtige Stelle: 1 << n.
+! `1 << n` baut eine Maske mit genau einem Bit, `&` lässt nur dieses Bit durch.
+@compiler
+% Mach die Arbeit eines Compilers: `Falte` rechnet schon beim Übersetzen, was feststeht. Aus `2 + 3` wird `5`, aus `x + 3` bleibt `x + 3`.
+```
+Console.WriteLine(Falte("2 + 3"));
+Console.WriteLine(Falte("x + 3"));
+string Falte(string s) => s;
+```
+```
+Console.WriteLine(Falte("2 + 3"));
+Console.WriteLine(Falte("x + 3"));
+string Falte(string s)
+{
+    var t = s.Split(" + ");
+    return int.TryParse(t[0], out int a) && int.TryParse(t[1], out int b) ? (a + b).ToString() : s;
+}
+```
+! Das heißt „Constant Folding“. Der C#-Compiler macht das wirklich: `60 * 60 * 24` kostet beim Laufen nichts.
+@weiter
+% Dein erster eigener Lernplan: Gib die Liste nummeriert aus und setz hinter alles, was fertig ist, ein ` ✓`.
+```
+var plan = new List<(string was, bool fertig)> { ("C# Grundlagen", true), ("Eigene Engine", false), ("Eigener Compiler", false) };
+```
+```
+var plan = new List<(string was, bool fertig)> { ("C# Grundlagen", true), ("Eigene Engine", false), ("Eigener Compiler", false) };
+for (int i = 0; i < plan.Count; i++)
+    Console.WriteLine($"{i + 1}. {plan[i].was}{(plan[i].fertig ? " ✓" : "")}");
+```
+! Die Grundausbildung hast du geschafft. Jetzt kommen die Vertiefungen, und du suchst dir aus, wo es weitergeht.

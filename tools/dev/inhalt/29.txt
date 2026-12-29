@@ -1,0 +1,753 @@
+# Profi-Handwerk | So arbeiten echte Teams | Handwerk | 17
+## logbuch | Logging: Was ist passiert? | handwerk
+Auf deinem PC siehst du Fehler sofort. Bei tausend Spielern nicht. Darum schreibt ein Programm ein **Logbuch**. Jede Zeile hat Zeit, **Stufe** und Text.
+Die Stufen: `Debug` (Kleinkram) · `Info` (normale Ereignisse) · `Warning` (komisch, geht aber) · `Error` (etwas ist schiefgegangen).
+```
+var log = new Log(Stufe.Info);
+log.Schreib(Stufe.Debug, "x = 5");
+log.Schreib(Stufe.Info, "Level 3 gestartet");
+log.Schreib(Stufe.Error, "Karte fehlt");
+enum Stufe { Debug, Info, Warning, Error }
+class Log
+{
+    readonly Stufe ab; public Log(Stufe ab) => this.ab = ab;
+    public void Schreib(Stufe s, string t) { if (s >= ab) Console.WriteLine($"[{s}] {t}"); }
+}
+```
+Im fertigen Spiel steht die Schwelle auf `Info` oder `Warning`, beim Entwickeln auf `Debug`.
+---
+Profis schreiben **strukturiert**: nicht `"Kim hat 50 Gold"`, sondern Vorlage plus Werte. Dann kann man später nach `Gold > 40` suchen:
+```text
+log.LogInformation("{Name} hat {Gold} Gold", name, gold);
+```
+In .NET heißt die Schnittstelle `ILogger<T>`, beliebt ist das Paket **Serilog**.
+Niemals ins Log: Passwörter, Tokens, Adressen.
+i Der Flugschreiber: Niemand schaut ihn an, solange alles gut geht. Nach dem Absturz ist er das Wichtigste überhaupt.
+x Nur „Fehler!“ schreiben. Welcher? Bei wem? Bei welchem Level? Ohne Zusammenhang ist die Zeile wertlos.
+k Log-Zeile = Zeit, Stufe, Text mit Zusammenhang, und nie Geheimnisse.
+```s
+// Debug < Info < Warning < Error
+void Log(string stufe, string text) => Console.WriteLine($"{DateTime.Now:HH:mm:ss} [{stufe}] {text}");
+Log("Info", "Level 3 gestartet, Spieler 17");
+```
+? Welche Zeile hilft am meisten?
++ `[Error] Spielstand von Spieler 17 nicht lesbar: Zeile 3 leer`
+- `[Error] Fehler!`
+- `[Debug] hier 2`
+! Wer, was, wo, warum. So kannst du es nachstellen.
+% Baue `Log` mit mehreren **Zielen** (`Action<string>`): eins gibt aus, eins sammelt in einer Liste. `Schreib` füllt außerdem `{0}`-Werte ein (`string.Format`).
+```
+var liste = new List<string>();
+var log = new Log();
+log.Ziele.Add(Console.WriteLine); log.Ziele.Add(liste.Add);
+log.Schreib("{0} hat {1} Gold", "Kim", 50);
+Console.WriteLine(liste.Count + " " + liste[0].Length);
+class Log
+{
+    public List<Action<string>> Ziele = new();
+}
+```
+```
+var liste = new List<string>();
+var log = new Log();
+log.Ziele.Add(Console.WriteLine); log.Ziele.Add(liste.Add);
+log.Schreib("{0} hat {1} Gold", "Kim", 50);
+Console.WriteLine(liste.Count + " " + liste[0].Length);
+class Log
+{
+    public List<Action<string>> Ziele = new();
+    public void Schreib(string vorlage, params object[] werte)
+    {
+        string text = string.Format(vorlage, werte);
+        foreach (var z in Ziele) z(text);
+    }
+}
+```
+m foreach | Geh alle Ziele durch.
+! Konsole, Datei, Server: Neue Ziele kommen dazu, ohne dass sich `Log` ändert.
+% **Log auswerten:** Zeilen sind mit `|` getrennt. Gib pro Stufe die Anzahl aus (`Error 2`), nach Anzahl absteigend, und danach die **erste** Error-Meldung.
+```
+var zeilen = Console.ReadLine().Split('|');
+```
+```
+var zeilen = Console.ReadLine().Split('|');
+foreach (var g in zeilen.GroupBy(z => z.Split(' ')[0]).OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
+    Console.WriteLine(g.Key + " " + g.Count());
+var erste = zeilen.FirstOrDefault(z => z.StartsWith("Error "));
+if (erste != null) Console.WriteLine(erste[6..]);
+```
+< Info start|Error Karte fehlt|Error Absturz|Info ende|Info neu
+< Info alles gut
+! Der **erste** Fehler ist meistens die Ursache, alle weiteren sind nur Folgen.
+## integtest | Integration Testing: Spielen die Teile zusammen? | handwerk
+**Unit-Tests** prüfen ein Teil allein. Alle grün, und trotzdem geht das Programm nicht? Dann hakt es **zwischen** den Teilen. Das prüft ein **Integrationstest**: mit echter Datei, echter Datenbank, echtem Zusammenspiel.
+```
+var datei = "test_" + Guid.NewGuid() + ".txt";
+try
+{
+    new Speicher(datei).Schreibe(50);
+    int gelesen = new Speicher(datei).Lies();          // neues Objekt, wirklich von der Platte
+    Console.WriteLine(gelesen == 50 ? "ok" : "FEHLER");
+}
+finally { File.Delete(datei); }
+class Speicher
+{
+    string d; public Speicher(string d) => this.d = d;
+    public void Schreibe(int n) => File.WriteAllText(d, n.ToString());
+    public int Lies() => int.Parse(File.ReadAllText(d));
+}
+```
+---
+Die **Testpyramide**: unten viele schnelle Unit-Tests, in der Mitte einige Integrationstests, oben ganz wenige, die das komplette Programm bedienen (End-to-End).
+Jeder Test muss **allein** laufen können: eigene Datei anlegen, am Ende aufräumen. Sonst klappt er nur in einer bestimmten Reihenfolge.
+i Motor, Räder und Lenkrad sind einzeln geprüft. Ob das Auto fährt, weißt du erst nach der Probefahrt.
+x Gegen die echte Datenbank der Benutzer testen. Ein `DELETE` zu viel, und es ist passiert.
+k Unit prüft Teile, Integration prüft das Zusammenspiel, und jeder Test räumt hinter sich auf.
+```s
+string ordner = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+Directory.CreateDirectory(ordner);
+try { /* testen */ } finally { Directory.Delete(ordner, true); }
+```
+? Alle Unit-Tests sind grün, aber Speichern und Laden passt nicht zusammen. Was hat gefehlt?
++ Ein Integrationstest über beide zusammen
+- Mehr Unit-Tests für Speichern
+- Ein schnellerer PC
+! Beide Teile waren für sich richtig, nur das Format war verschieden.
+% Schreib den Integrationstest, der den Fehler findet: speichern, mit neuem Objekt laden, vergleichen. **Repariere** dann `Lade`, bis `ok` erscheint. Der Name enthält ein Semikolon!
+```
+Test("Kim", 5);
+Test("K;m", 7);
+void Test(string name, int level)
+{
+    Console.WriteLine("nicht getestet");
+}
+static class Stand
+{
+    public static void Speichere(string d, string name, int level) => File.WriteAllText(d, name + ";" + level);
+    public static (string, int) Lade(string d) { var t = File.ReadAllText(d).Split(';'); return (t[0], int.Parse(t[1])); }
+}
+```
+```
+Test("Kim", 5);
+Test("K;m", 7);
+void Test(string name, int level)
+{
+    string d = "t_" + Guid.NewGuid() + ".sav";
+    try
+    {
+        Stand.Speichere(d, name, level);
+        Console.WriteLine(Stand.Lade(d) == (name, level) ? "ok" : "FEHLER");
+    }
+    finally { File.Delete(d); }
+}
+static class Stand
+{
+    public static void Speichere(string d, string name, int level) => File.WriteAllText(d, name + ";" + level);
+    public static (string, int) Lade(string d)
+    {
+        string s = File.ReadAllText(d);
+        int i = s.LastIndexOf(';');
+        return (s[..i], int.Parse(s[(i + 1)..]));
+    }
+}
+```
+m Speichere\(d | Ruf im Test wirklich Speichere und Lade auf.
+m Delete | Räum die Testdatei am Ende weg.
+! Tests mit gemeinen Eingaben finden die echten Fehler. „Kim“ hätte nie etwas gezeigt.
+## mock | Mocking: Attrappen zum Testen | handwerk
+Wie testest du „Bei Fehler wird eine Mail verschickt“, ohne Mails zu verschicken? Mit einer Attrappe, einem **Mock**. Er erfüllt dasselbe Interface, **merkt sich** aber nur, was passiert ist.
+```
+var post = new FakePost();
+new Laden(post).Kaufe("Kim", 3);
+Console.WriteLine(post.Gesendet.Count == 1 && post.Gesendet[0] == "Kim: 3 Stück" ? "ok" : "FEHLER");
+interface IPost { void Sende(string t); }
+class FakePost : IPost { public List<string> Gesendet = new(); public void Sende(string t) => Gesendet.Add(t); }
+class Laden { IPost p; public Laden(IPost p) => this.p = p; public void Kaufe(string wer, int n) => p.Sende($"{wer}: {n} Stück"); }
+```
+---
+Drei Sorten: **Stub** gibt feste Antworten (`Uhr` steht immer auf 12:00). **Mock** prüft, ob und wie er aufgerufen wurde. **Fake** funktioniert wirklich, nur einfacher (Datenbank im Speicher).
+Mit Paketen wie **NSubstitute** oder Moq sparst du dir die Klasse:
+```text
+var post = Substitute.For<IPost>();
+new Laden(post).Kaufe("Kim", 3);
+post.Received(1).Sende("Kim: 3 Stück");
+```
+i Beim Feueralarm-Test ruft man nicht die echte Feuerwehr. Aber man prüft, dass der Anruf rausgegangen **wäre**.
+x Alles mocken, auch einfache Rechenklassen. Dann testest du nur noch deine Attrappen.
+k Ein Mock ersetzt Unberechenbares und merkt sich, was aufgerufen wurde.
+```s
+class FakePost : IPost { public List<string> Weg = new(); public void Sende(string t) => Weg.Add(t); }
+interface IPost { void Sende(string t); }
+class FesteUhr { public DateTime Jetzt = new(2027, 1, 1, 12, 0, 0); }
+```
+? Was ersetzt man im Test am ehesten durch eine Attrappe?
++ Uhrzeit, Zufall, Netzwerk, E-Mail
+- `List<T>` und `string`
+- Die Klasse, die man testen will
+! Alles, was man nicht kontrollieren kann oder was echte Folgen hat.
+% Teste `Bank`: Bei zu wenig Geld muss `Alarm` genau **einmal** ausgelöst werden, sonst gar nicht. Schreib `FakeAlarm` und repariere den Fehler in `Bank`, den dein Test findet. Ausgabe `ok` und `ok`.
+```
+interface IAlarm { void Aus(string t); }
+class Bank
+{
+    public int Stand = 50; IAlarm a;
+    public Bank(IAlarm a) => this.a = a;
+    public void Ab(int n) { if (n >= Stand) a.Aus("zu wenig"); else Stand -= n; }
+}
+```
+```
+var f1 = new FakeAlarm(); new Bank(f1).Ab(80);
+Console.WriteLine(f1.Mal == 1 ? "ok" : "FEHLER");
+var f2 = new FakeAlarm(); new Bank(f2).Ab(50);
+Console.WriteLine(f2.Mal == 0 ? "ok" : "FEHLER");
+interface IAlarm { void Aus(string t); }
+class FakeAlarm : IAlarm { public int Mal; public void Aus(string t) => Mal++; }
+class Bank
+{
+    public int Stand = 50; IAlarm a;
+    public Bank(IAlarm a) => this.a = a;
+    public void Ab(int n) { if (n > Stand) a.Aus("zu wenig"); else Stand -= n; }
+}
+```
+m class\s+FakeAlarm\s*:\s*IAlarm | Schreib FakeAlarm, die IAlarm erfüllt.
+m n\s*>\s*Stand|Stand\s*<\s*n | Genau 50 von 50 abheben muss gehen.
+! Teste immer die **Grenze**: genau 50. Dort wohnen die meisten Fehler (`>=` statt `>`).
+## profil | Profiling: Wo geht die Zeit hin? | handwerk
+Menschen raten fast immer falsch, welcher Code langsam ist. Ein **Profiler** misst es: Welche Methode wie oft lief und wie lange.
+```
+var p = new Profil();
+for (int i = 0; i < 3; i++) p.Miss("KI", () => { });
+p.Miss("Malen", () => { });
+Console.WriteLine(p.Mal["KI"] + " " + p.Mal["Malen"]);
+class Profil
+{
+    public Dictionary<string, int> Mal = new(); public Dictionary<string, double> Ms = new();
+    public void Miss(string n, Action a)
+    {
+        var u = System.Diagnostics.Stopwatch.StartNew();
+        a();
+        Mal[n] = Mal.GetValueOrDefault(n) + 1;
+        Ms[n] = Ms.GetValueOrDefault(n) + u.Elapsed.TotalMilliseconds;
+    }
+}
+```
+---
+Zwei Arten: **Sampling** schaut tausendmal pro Sekunde nach, wo das Programm gerade steht (kaum Bremse, etwas ungenau). **Instrumentierung** misst jeden Aufruf (genau, bremst aber).
+Wichtig ist der Unterschied zwischen **gesamt** (mit allem, was darin aufgerufen wird) und **selbst** (nur die eigene Zeit). `Main` hat gesamt immer 100 %.
+w In Visual Studio: **Debuggen → Leistungsprofiler → CPU-Auslastung**. In Unity: **Window → Analysis → Profiler**. Such die Methode mit der größten **Selbst**-Zeit.
+i Beim Arzt: erst Blutbild, dann Medizin. Nicht umgekehrt.
+x Im Debug-Modus messen. Erst auf **Release** umstellen.
+k Erst messen, dann den größten Posten ändern, dann nochmal messen.
+```s
+var u = System.Diagnostics.Stopwatch.StartNew();
+// … Arbeit …
+Console.WriteLine(u.Elapsed.TotalMilliseconds >= 0);
+```
+? `Update` gesamt 12 ms, selbst 0,1 ms. Was heißt das?
++ Die Zeit steckt in Methoden, die `Update` aufruft
+- `Update` ist die langsame Stelle
+- Der Profiler ist kaputt
+! Folge der gesamten Zeit nach unten, bis die Selbst-Zeit groß wird.
+% Rechne die **Selbst**-Zeit aus: Jede Zeile `Name=gesamt>Kind,Kind`. Selbst = gesamt minus Kinder. Gib die Methode mit der größten Selbst-Zeit aus.
+```
+var teile = Console.ReadLine().Split(' ').Select(z => z.Split('=', '>')).ToArray();
+```
+```
+var teile = Console.ReadLine().Split(' ').Select(z => z.Split('=', '>')).ToArray();
+var gesamt = teile.ToDictionary(t => t[0], t => int.Parse(t[1]));
+string best = null; int max = -1;
+foreach (var t in teile)
+{
+    int selbst = gesamt[t[0]] - (t.Length > 2 ? t[2].Split(',').Sum(k => gesamt[k]) : 0);
+    if (selbst > max) { max = selbst; best = t[0]; }
+}
+Console.WriteLine($"{best} {max}");
+```
+< Main=100>KI,Malen KI=30 Malen=65>Text Text=60
+< Main=10>A A=2
+! `Malen` sah mit 65 am teuersten aus, schuld ist aber `Text`.
+## benchmark | BenchmarkDotNet: Richtig messen | handwerk
+Eine Methode dauert 50 Nanosekunden. Mit einer Stoppuhr einmal messen? Unsinn: Der JIT übersetzt noch, der GC funkt dazwischen, Windows macht nebenbei Updates.
+Richtig geht es so: **aufwärmen**, sehr **oft** laufen lassen, **Median** nehmen (der mittlere Wert), Ausreißer erkennen.
+```
+double[] ms = { 5.1, 5.0, 48.0, 5.2, 5.1 };                // einmal kam der GC dazwischen
+Console.WriteLine($"Schnitt {ms.Average():0.0}");
+Console.WriteLine($"Median {ms.OrderBy(x => x).ElementAt(ms.Length / 2):0.0}");
+```
+Der Schnitt lügt, der Median nicht.
+---
+Am PC macht **BenchmarkDotNet** das alles für dich:
+```text
+[MemoryDiagnoser]
+public class Texte
+{
+    [Benchmark(Baseline = true)] public string Plus()  { var s = ""; for (int i = 0; i < 100; i++) s += i; return s; }
+    [Benchmark]                  public string Bauer() { var b = new StringBuilder(); for (int i = 0; i < 100; i++) b.Append(i); return b.ToString(); }
+}
+BenchmarkRunner.Run<Texte>();
+```
+Heraus kommt eine Tabelle mit Zeit, Abweichung und angelegtem Speicher.
+w Neues Konsolenprojekt, Paket `BenchmarkDotNet` dazu, Code oben hinein, starten mit `dotnet run -c Release`. Schau auf die Spalten `Mean`, `Ratio` und `Allocated`.
+i Beim 100-Meter-Lauf zählt nicht ein Zufallslauf bei Rückenwind, sondern viele Läufe unter gleichen Bedingungen.
+x Das Ergebnis der Methode wegwerfen. Der JIT merkt, dass es niemand braucht, und streicht die ganze Rechnung. Immer zurückgeben.
+k Aufwärmen, oft messen, Median nehmen, Release-Modus, Ergebnis benutzen.
+```s
+double[] z = { 5, 5, 48, 5, 6 };
+double median = z.OrderBy(x => x).ElementAt(z.Length / 2);
+Console.WriteLine(median);                       // 5
+```
+> Was wird ausgegeben?
+```
+var z = new[] { 9, 1, 100, 3, 5 };
+Console.WriteLine(z.OrderBy(x => x).ElementAt(z.Length / 2));
+```
+! Sortiert 1 3 5 9 100, in der Mitte steht die 5.
+% Bau einen Mini-Benchmark: `Miss(name, tu, mal)` wärmt 3-mal auf, misst dann `mal` Läufe und merkt den Median. `Vergleiche()` nennt den schnelleren. Die Uhr ist eine Attrappe, damit der Test immer gleich ist.
+```
+double jetzt = 0;
+var b = new Bank(() => jetzt);
+b.Miss("Plus", () => jetzt += 9, 5);
+b.Miss("Bauer", () => jetzt += 2, 5);
+Console.WriteLine(b.Vergleiche());
+class Bank
+{
+    readonly Func<double> uhr;
+    public Bank(Func<double> uhr) => this.uhr = uhr;
+    public void Miss(string name, Action tu, int mal) { }
+    public string Vergleiche() => "";
+}
+```
+```
+double jetzt = 0;
+var b = new Bank(() => jetzt);
+b.Miss("Plus", () => jetzt += 9, 5);
+b.Miss("Bauer", () => jetzt += 2, 5);
+Console.WriteLine(b.Vergleiche());
+class Bank
+{
+    readonly Func<double> uhr;
+    readonly Dictionary<string, double> median = new();
+    public Bank(Func<double> uhr) => this.uhr = uhr;
+    public void Miss(string name, Action tu, int mal)
+    {
+        for (int i = 0; i < 3; i++) tu();
+        var z = new List<double>();
+        for (int i = 0; i < mal; i++)
+        {
+            double start = uhr();
+            tu();
+            z.Add(uhr() - start);
+        }
+        z.Sort();
+        median[name] = z[z.Count / 2];
+    }
+    public string Vergleiche()
+    {
+        var s = median.OrderBy(x => x.Value).ToArray();
+        return $"{s[0].Key} ist {s[^1].Value / s[0].Value}x schneller";
+    }
+}
+```
+m Sort|OrderBy | Für den Median musst du sortieren.
+! Sogar die Uhr ist austauschbar. Darum lässt sich dein Messwerkzeug selbst testen.
+## github | GitHub: Gemeinsam an einem Projekt | handwerk
+**Git** ist das Werkzeug auf deinem PC, **GitHub** der Ort im Netz, an dem alle ihren Stand treffen. So arbeitet fast jedes Team:
+1. **Branch** anlegen (`git switch -c springen`), dort arbeiten und committen.
+2. **Push** und einen **Pull Request** (PR) öffnen: „Schaut mal, das möchte ich einbauen.“
+3. Tests laufen von selbst, jemand liest den Code, ihr besprecht.
+4. **Merge** in `main`.
+Genau so entsteht auch diese App.
+---
+**Issues** sind die Aufgabenliste: Fehler und Wünsche. Schreibst du `Fixes #12` in den PR, schließt sich Issue 12 beim Merge von allein.
+Beim Mergen von zwei Änderungen an derselben Zeile gibt es einen **Konflikt**. Git markiert beide Fassungen, und **du** entscheidest:
+```text
+<<<<<<< main
+int leben = 100;
+=======
+int leben = 80;
+>>>>>>> springen
+```
+w Leg auf github.com ein Repository an, lade ein kleines Projekt hoch, mach einen Branch und einen Pull Request an dich selbst.
+i Ein gemeinsames Kochbuch: Du schreibst dein Rezept erst auf einen eigenen Zettel. Erst wenn alle nicken, wird es eingeklebt.
+x Direkt auf `main` arbeiten. Geht etwas kaputt, haben es sofort alle.
+k Branch, Commit, Push, Pull Request, Review, Merge.
+```s
+// git switch -c mein-branch
+// git add . && git commit -m "Springen eingebaut"
+// git push -u origin mein-branch     → dann Pull Request öffnen
+Console.WriteLine("Branch → PR → Merge");
+```
+? Wozu dient ein Pull Request?
++ Andere sehen und besprechen deine Änderung, bevor sie zu `main` kommt
+- Er lädt das Projekt herunter
+- Er löscht alte Branches
+! Vier Augen sehen mehr als zwei, und die Tests laufen vorher.
+% Bau das **Drei-Wege-Merge** für Zeilen: Hat nur eine Seite geändert, gewinnt sie. Beide gleich: egal. Beide verschieden: `KONFLIKT`. Eingabe: Basis, meine, deine, Zeilen mit `|`.
+```
+var basis = Console.ReadLine().Split('|');
+var ich = Console.ReadLine().Split('|');
+var du = Console.ReadLine().Split('|');
+```
+```
+var basis = Console.ReadLine().Split('|');
+var ich = Console.ReadLine().Split('|');
+var du = Console.ReadLine().Split('|');
+for (int i = 0; i < basis.Length; i++)
+{
+    if (ich[i] == du[i] || du[i] == basis[i]) Console.WriteLine(ich[i]);
+    else if (ich[i] == basis[i]) Console.WriteLine(du[i]);
+    else Console.WriteLine("KONFLIKT");
+}
+```
+< a|b|c ; a|X|c ; a|b|Y
+< a|b ; a|1 ; a|2
+< a|b ; Z|b ; Z|b
+! Ohne die gemeinsame Basis wüsste Git nicht, **wer** geändert hat. Darum heißt es Drei-Wege.
+## doku | Dokumentation: Für dich in drei Monaten | handwerk
+Guter Code zeigt, **was** er tut. Dokumentation erklärt, **warum** und **wie man ihn benutzt**. Drei Orte:
+**README.md**: Was ist das, wie starte ich es? Lies-mich-zuerst, eine Seite reicht.
+**XML-Kommentare** über öffentlichen Methoden. Visual Studio zeigt sie beim Tippen an:
+```
+Console.WriteLine(Schaden(20, 5));
+
+/// <summary>Rechnet Schaden nach Abzug der Rüstung aus, mindestens 1.</summary>
+/// <param name="angriff">Angriffswert vor der Rüstung</param>
+/// <param name="ruestung">zieht direkt ab</param>
+/// <returns>Schaden, nie unter 1</returns>
+static int Schaden(int angriff, int ruestung) => Math.Max(1, angriff - ruestung);
+```
+**Kommentare im Code**: nur das Warum. `// Unity 6 ruft das zweimal auf, darum der Merker`
+---
+Eine gute README hat: ein Satz, worum es geht · ein Bild · so startest du es · so ist es aufgebaut · Lizenz.
+Veraltete Doku ist schlimmer als keine. Darum: kurz halten und beim Ändern mitändern.
+i Der Zettel am Schaltschrank: „Sicherung 7 = Küche UND Flur“. Drei Sekunden schreiben, Stunden sparen.
+x `i++; // erhöht i um 1`. Das sieht man. Schreib lieber, **warum**.
+k README erklärt das Projekt, XML-Kommentare die Methoden, normale Kommentare das Warum.
+```s
+/// <summary>Kurz: Was tut es?</summary>
+/// <param name="n">Was muss hinein?</param>
+/// <returns>Was kommt heraus?</returns>
+static int Doppelt(int n) => n * 2;
+```
+? Welcher Kommentar ist nützlich?
++ `// Steam meldet sich erst nach dem 2. Bild, darum warten`
+- `// Schleife`
+- `// setzt x auf 5`
+! Das Warum steht nirgends sonst.
+% Dokumentiere `Teile` mit `summary`, `param` und `returns` (`///`). Der Code darunter bleibt. Zusätzlich soll bei `b == 0` eine `ArgumentException` mit `b darf nicht 0 sein` kommen, so wie es deine Doku verspricht.
+```
+Console.WriteLine(Teile(7, 2));
+try { Teile(1, 0); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+static double Teile(double a, double b) => a / b;
+```
+```
+Console.WriteLine(Teile(7, 2));
+try { Teile(1, 0); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+
+/// <summary>Teilt a durch b.</summary>
+/// <param name="a">wird geteilt</param>
+/// <param name="b">Teiler, nicht 0</param>
+/// <returns>das Ergebnis als Kommazahl</returns>
+/// <exception cref="ArgumentException">wenn b gleich 0 ist</exception>
+static double Teile(double a, double b)
+{
+    if (b == 0) throw new ArgumentException("b darf nicht 0 sein");
+    return a / b;
+}
+```
+m ///\s*<summary> | Es fehlt /// <summary>.
+m ///\s*<returns> | Es fehlt /// <returns>.
+m ///\s*<param | Beschreib die Parameter mit /// <param name="…">.
+! Doku ist ein Versprechen. Der Code muss es halten.
+% Bau einen **Doku-Prüfer**: Gib alle öffentlichen Methoden aus, über denen keine `///`-Zeile steht. Die Zeilen sind mit `|` getrennt.
+```
+var z = Console.ReadLine().Split('|');
+```
+```
+var z = Console.ReadLine().Split('|');
+int fehlt = 0;
+for (int i = 0; i < z.Length; i++)
+{
+    if (!z[i].StartsWith("public ")) continue;
+    if (i > 0 && z[i - 1].StartsWith("///")) continue;
+    Console.WriteLine(z[i].Split('(')[0].Split(' ')[^1]);
+    fehlt++;
+}
+if (fehlt == 0) Console.WriteLine("alles dokumentiert");
+```
+< public int Plus(int a)|/// Zieht ab|public int Minus(int a)|private void X()
+< /// Hallo|public void A()
+! Visual Studio kann das auch: Warnung CS1591 einschalten, und jede Lücke wird gemeldet.
+## review | Code Reviews: Vier Augen | handwerk
+Im **Review** liest jemand deine Änderung, bevor sie zu `main` kommt. Ziel ist nicht, Fehler anzukreiden, sondern gemeinsam besseren Code zu bekommen.
+Worauf schaut man, vom Wichtigsten zum Unwichtigsten?
+1. **Stimmt es?** Was ist mit 0, leer, `null`, sehr groß, zweimal hintereinander?
+2. **Ist es sicher?** Eingaben geprüft, keine Geheimnisse im Code?
+3. **Versteht man es?** Namen, Aufbau, Länge.
+4. **Gibt es Tests?**
+5. Kleinkram (Leerzeichen) erledigt ein Werkzeug, kein Mensch.
+---
+Und wie sagt man es? Über den **Code** reden, nicht über die Person. Fragen statt befehlen: „Was passiert, wenn die Liste leer ist?“ statt „Du hast vergessen …“.
+Als Autor: kleine Änderungen einreichen. 50 Zeilen werden gründlich gelesen, 2000 durchgewinkt.
+In dieser App prüft der **Code-Reviewer** (Dev-Schule, Labor) deinen Code nach festen Regeln. Das ersetzt keinen Menschen, findet aber viel.
+i Beim Aufsatz merkst du eigene Fehler kaum. Wer ihn zum ersten Mal liest, stolpert sofort darüber.
+x „Sieht gut aus“ schreiben, ohne gelesen zu haben. Dann war das ganze Review umsonst.
+k Erst richtig, dann sicher, dann verständlich. Freundlich über den Code reden.
+```s
+// Checkliste: leer? null? 0? negativ? riesig? zweimal? Fehler gefangen? Namen klar? Test da?
+int Schnitt(int[] a) => a.Length == 0 ? 0 : a.Sum() / a.Length;
+Console.WriteLine(Schnitt(new int[0]));
+```
+? Welche Frage stellt man im Review zuerst?
++ Stimmt das Ergebnis auch in Sonderfällen?
+- Stehen die Klammern in einer eigenen Zeile?
+- Ist der Kommentar lustig?
+! Schöner Code, der falsch rechnet, hilft niemandem.
+% **Du bist der Reviewer.** Der Code hat 3 Fehler: leere Liste, ganzzahlige Teilung, und er verändert die Liste des Aufrufers. Repariere alle. Erwartet: `2,5`, `0`, `3 1 4 2`.
+```
+var l = new List<int> { 3, 1, 4, 2 };
+Console.WriteLine(Median(l));
+Console.WriteLine(Median(new List<int>()));
+Console.WriteLine(string.Join(" ", l));
+double Median(List<int> z)
+{
+    z.Sort();
+    int m = z.Count / 2;
+    return z.Count % 2 == 1 ? z[m] : (z[m - 1] + z[m]) / 2;
+}
+```
+```
+var l = new List<int> { 3, 1, 4, 2 };
+Console.WriteLine(Median(l));
+Console.WriteLine(Median(new List<int>()));
+Console.WriteLine(string.Join(" ", l));
+double Median(List<int> z)
+{
+    if (z.Count == 0) return 0;
+    var s = z.OrderBy(x => x).ToList();
+    int m = s.Count / 2;
+    return s.Count % 2 == 1 ? s[m] : (s[m - 1] + s[m]) / 2.0;
+}
+```
+! Heimliche Änderungen an fremden Daten sind die gemeinsten: Der Fehler zeigt sich ganz woanders.
+% Schreib einen Review-Roboter: Er meldet je Zeile (mit `|` getrennt): `TODO` → `offen`, `catch { }` → `Fehler verschluckt`, `password =` mit Text → `Geheimnis`. Format `Zeile N: …`, nichts: `sauber`.
+```
+var z = Console.ReadLine().Split('|');
+Console.WriteLine("sauber");
+```
+```
+var z = Console.ReadLine().Split('|');
+var regeln = new (string muster, string meldung)[]
+{
+    ("TODO", "offen"),
+    (@"catch\s*\{\s*\}", "Fehler verschluckt"),
+    ("password\\s*=\\s*\"", "Geheimnis"),
+};
+int n = 0;
+for (int i = 0; i < z.Length; i++)
+    foreach (var (m, t) in regeln)
+        if (System.Text.RegularExpressions.Regex.IsMatch(z[i], m)) { Console.WriteLine($"Zeile {i + 1}: {t}"); n++; }
+if (n == 0) Console.WriteLine("sauber");
+```
+< int a = 1;|// TODO fertig machen|try { F(); } catch { }
+< var password = "1234";
+< int b = 2;
+! Solche Prüfungen laufen in echten Projekten automatisch bei jedem Pull Request.
+## cicd | CI/CD: Der Roboter baut und prüft | handwerk
+**CI** (Continuous Integration): Bei jedem Push baut ein Server das Projekt frisch und lässt alle Tests laufen. **CD** (Continuous Delivery): Ist alles grün, wird es automatisch veröffentlicht.
+Auf GitHub heißt das **Actions**. Eine Datei im Projekt genügt:
+```text
+# .github/workflows/test.yml
+name: Test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build -c Release
+      - run: dotnet test
+```
+---
+Der Gewinn: „Bei mir läuft es“ zählt nicht mehr. Der Server hat weder deine Einstellungen noch deine vergessene Datei.
+Jeder Schritt endet mit einem **Exit Code**. Ist einer nicht 0, bricht alles ab, und der PR bekommt ein rotes Kreuz.
+Geheimnisse (Schlüssel, Passwörter) gehören in die **Secrets** der Einstellungen, nie in die Datei.
+w Leg die Datei oben in dein GitHub-Projekt und mach absichtlich einen Test kaputt. Sieh zu, wie der Haken rot wird.
+i Die Qualitätskontrolle am Fließband: Jedes Teil läuft durch, egal wie eilig es ist und wer es gebaut hat.
+x Einen roten Build „später“ reparieren. Nach zwei Tagen weiß keiner mehr, welche Änderung schuld war.
+k Bei jedem Push: bauen, testen, und nur bei Grün weiter.
+```s
+// .github/workflows/test.yml → on: [push, pull_request] → dotnet test
+int code = 0;                      // 0 = grün, alles andere = rot
+Console.WriteLine(code == 0 ? "grün" : "rot");
+```
+? Der Build ist nur auf dem Server rot, bei dir läuft es. Was ist am wahrscheinlichsten?
++ Eine Datei liegt nur auf deinem PC und wurde nicht committet
+- Der Server kann kein C#
+- Der Test hat schlechte Laune
+! Genau dafür ist CI da: Es merkt, was nur bei dir funktioniert.
+% Bau eine Mini-Pipeline: Schritte laufen nacheinander. Schlägt einer fehl, wird der Rest **übersprungen**. Schritte mit `immer:` laufen trotzdem. Eingabe `bauen:0 testen:1 …` (Zahl = Exit Code).
+```
+bool rot = false;
+foreach (string s in Console.ReadLine().Split(' '))
+{
+}
+Console.WriteLine(rot ? "ROT" : "GRÜN");
+```
+```
+bool rot = false;
+foreach (string s in Console.ReadLine().Split(' '))
+{
+    bool immer = s.StartsWith("immer:");
+    var t = (immer ? s[6..] : s).Split(':');
+    if (rot && !immer) { Console.WriteLine("- " + t[0]); continue; }
+    bool ok = t[1] == "0";
+    Console.WriteLine((ok ? "✓ " : "✗ ") + t[0]);
+    if (!ok) rot = true;
+}
+Console.WriteLine(rot ? "ROT" : "GRÜN");
+```
+< bauen:0 testen:1 ausliefern:0 immer:aufräumen:0
+< bauen:0 testen:0 ausliefern:0
+! Veröffentlicht wird nur bei Grün, aufgeräumt immer. So arbeitet GitHub Actions auch (`if: always()`).
+## docker | Docker: Das Programm samt Zimmer | handwerk
+„Auf meinem PC läuft es!“ **Docker** löst das, indem es den halben PC gleich mitliefert: Betriebssystem-Teile, .NET, Einstellungen, dein Programm. Alles in einem **Image**. Ein laufendes Image heißt **Container**.
+```text
+# Dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS bau
+WORKDIR /app
+COPY *.csproj .
+RUN dotnet restore
+COPY . .
+RUN dotnet publish -c Release -o /fertig
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+COPY --from=bau /fertig .
+ENTRYPOINT ["dotnet", "MeinServer.dll"]
+```
+`docker build -t meinserver .` baut das Image, `docker run -p 8080:8080 meinserver` startet es.
+---
+Jede Zeile ist eine **Schicht** und wird gemerkt. Ändert sich eine, müssen sie und **alle danach** neu gebaut werden. Darum steht `COPY *.csproj` und `restore` **vor** dem restlichen Code: Pakete ändern sich selten, Code ständig.
+Zwei Stufen (`AS bau`): Das fertige Image enthält nur das Programm, nicht das riesige SDK.
+Ein Container ist **vergesslich**. Was bleiben soll, kommt in ein **Volume**.
+w Installiere Docker Desktop und starte `docker run -it mcr.microsoft.com/dotnet/sdk:10.0 dotnet --version`.
+i Ein Umzugscontainer: Egal ob Schiff, Zug oder Lkw, der Inhalt ist immer gleich gepackt.
+x Passwörter ins Dockerfile schreiben. Jede Schicht bleibt lesbar, auch wenn du sie später „löschst“.
+k Image = fertig gepacktes Programm samt Umgebung, Container = ein laufendes Image.
+```s
+// docker build -t name .          Image bauen
+// docker run -p 8080:8080 name    Container starten
+Console.WriteLine("Selten Geändertes zuerst, Code zuletzt");
+```
+? Warum kopiert man erst die `.csproj` und dann den Code?
++ Dann muss `restore` nicht bei jeder Codeänderung neu laufen
+- Docker verlangt diese Reihenfolge
+- Der Code ist sonst nicht sicher
+! Die Schicht mit den Paketen bleibt im Cache.
+% Baue den Schicht-Cache nach: Vergleiche die alte Bauanleitung mit der neuen. Ab der ersten Änderung wird **alles** neu gebaut. Gib je Schritt `cache` oder `bauen` aus.
+```
+var alt = Console.ReadLine().Split('|');
+var neu = Console.ReadLine().Split('|');
+```
+```
+var alt = Console.ReadLine().Split('|');
+var neu = Console.ReadLine().Split('|');
+bool gleich = true;
+for (int i = 0; i < neu.Length; i++)
+{
+    gleich = gleich && i < alt.Length && alt[i] == neu[i];
+    Console.WriteLine((gleich ? "cache " : "bauen ") + neu[i]);
+}
+```
+< sdk|csproj v1|restore|code v1|publish ; sdk|csproj v1|restore|code v2|publish
+< sdk|code v1|restore|publish ; sdk|code v2|restore|publish
+! Beim zweiten Beispiel steht der Code zu weit oben: Jede kleine Änderung lädt alle Pakete neu.
+% **Port-Zuordnung:** `8080:80` heißt außen 8080, innen 80. Starte Container; ist der äußere Port schon belegt, melde `Port N belegt`, sonst `NAME auf N`.
+```
+var belegt = new HashSet<int>();
+foreach (string s in Console.ReadLine().Split(' '))   // name=8080:80
+{
+}
+```
+```
+var belegt = new HashSet<int>();
+foreach (string s in Console.ReadLine().Split(' '))   // name=8080:80
+{
+    var t = s.Split('=', ':');
+    int aussen = int.Parse(t[1]);
+    Console.WriteLine(belegt.Add(aussen) ? $"{t[0]} auf {aussen}" : $"Port {aussen} belegt");
+}
+```
+< web=8080:80 api=8081:80 test=8080:80
+< a=1:1
+! Innen dürfen alle denselben Port haben, jeder Container ist ja seine eigene Welt.
+## p-notfall | Projekt: Produktionsnotfall | handwerk
+**Es ist Freitag, 17:40 Uhr.** Seit dem Update stürzt der Shop deines Spiels ab. Du hast das Log, den Code und 800 wütende Spieler.
+Dein Vorgehen, immer dasselbe: 1. **Log lesen**, 2. Fehler **nachstellen**, 3. Ursache finden, 4. **Test** schreiben, der rot ist, 5. reparieren, Test grün.
+```text
+17:31:02 [Info]  Shop gestartet, Version 2.4
+17:31:40 [Info]  Kim kauft Schwert, Gutschein: keiner
+17:31:40 [Error] NullReferenceException in Preis()
+17:32:11 [Info]  Ali kauft Helm, Gutschein: HALB
+17:32:11 [Info]  Preis 50
+17:33:05 [Info]  Mia kauft Trank x 0
+17:33:05 [Error] DivideByZeroException in Stueckpreis()
+```
+---
+Lies genau: Bei **wem** klappt es, bei wem nicht, und was ist der Unterschied? Ohne Gutschein stürzt es ab, mit nicht. Und wer kauft 0 Tränke?
+% **Etappe 1, nachstellen und reparieren:** `Preis` stürzt ohne Gutschein ab. Schreib den Test für Kim (ohne Gutschein, 100) und repariere. Ali muss weiter 50 zahlen.
+```
+Console.WriteLine(Preis(100, "HALB"));
+int Preis(int normal, string gutschein)
+{
+    return gutschein.ToUpper() == "HALB" ? normal / 2 : normal;
+}
+```
+```
+Console.WriteLine(Preis(100, "HALB"));
+Console.WriteLine(Preis(100, null));
+int Preis(int normal, string gutschein)
+{
+    return gutschein?.ToUpper() == "HALB" ? normal / 2 : normal;
+}
+```
+m Preis\(\s*100\s*,\s*null\s*\) | Stell Kims Kauf nach: Preis(100, null).
+! Ein Zeichen (`?`), 800 zufriedene Spieler. Aber erst der Test beweist es.
+% **Etappe 2:** Mias Kauf mit Menge 0. `Kaufe` soll bei Menge unter 1 die Meldung `Menge muss mindestens 1 sein` liefern und **nichts** vom Gold abziehen. Es gibt noch einen dritten Fehler, den niemand gemeldet hat: Was passiert bei Menge -5?
+```
+int gold = 100;
+foreach (int menge in new[] { 2, 0, -5 }) Console.WriteLine(Kaufe(30, menge) + " | Gold " + gold);
+string Kaufe(int gesamt, int menge)
+{
+    gold -= 10 * menge;
+    return "Stück " + gesamt / menge;
+}
+```
+```
+int gold = 100;
+foreach (int menge in new[] { 2, 0, -5 }) Console.WriteLine(Kaufe(30, menge) + " | Gold " + gold);
+string Kaufe(int gesamt, int menge)
+{
+    if (menge < 1) return "Menge muss mindestens 1 sein";
+    gold -= 10 * menge;
+    return "Stück " + gesamt / menge;
+}
+```
+! Mit Menge -5 hätte jeder Gold **bekommen**. Solche Lücken gab es wirklich schon in Online-Spielen.
+% **Abschlussprüfung, der Bericht:** Werte das Log aus (Zeilen mit `|`). Gib je Fehlerart die Anzahl aus, danach den **ersten** Benutzer, der betroffen war (der letzte Kauf vor dem ersten Error).
+```
+var log = Console.ReadLine().Split('|');
+```
+```
+var log = Console.ReadLine().Split('|');
+foreach (var g in log.Where(z => z.StartsWith("Error")).GroupBy(z => z.Split(' ')[1]).OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
+    Console.WriteLine(g.Key + " " + g.Count());
+int erster = Array.FindIndex(log, z => z.StartsWith("Error"));
+if (erster < 0) Console.WriteLine("kein Fehler");
+else Console.WriteLine("zuerst: " + log[..erster].Last(z => z.Contains(" kauft ")).Split(' ')[1]);
+```
+< Info Kim kauft Schwert|Error Null in Preis|Info Ali kauft Helm|Error Null in Preis|Error Teilen in Stück
+< Info Kim kauft Helm|Info ok
+! Nach jedem Notfall schreiben gute Teams einen kurzen Bericht: Was war los, warum, und wie verhindern wir es? Ohne Schuldige.

@@ -8,7 +8,8 @@ HIER = os.path.dirname(os.path.abspath(__file__)); ZIEL = os.path.join(HIER, '..
 FRAGE = re.compile(r'^(\?|>|_|=|\*[rl]?|%) (.*)')
 ART = {'?': 'wahl', '>': 'ausgabe', '_': 'luecke', '=': 'ordnen', '*': 'fehler', '*r': 'fehler', '*l': 'fehler', '%': 'code'}
 LUECKE = re.compile(r'\[\[(?!\[)(.+?)\]\]')
-fehler = []
+fehler, offen = [], []; SPICK = {}; TEIL = '--teil' in sys.argv   # --teil: Themenkarte darf Lücken haben
+NUR = next((a[6:].split(',') for a in sys.argv if a.startswith('--nur=')), None)   # --nur=20,21: nur diese Kapitel prüfen, nichts schreiben
 
 def karten(zeilen):
     """Text → Karten aus Teilen [art, inhalt]"""
@@ -18,20 +19,20 @@ def karten(zeilen):
     merk = None
     for z in zeilen:
         if z.startswith('```'):
-            if code is None: fertig(); code = []
-            else: teile.append(['c', '\n'.join(code)]); code = None
+            if code is None: fertig(); code = []; art = 't' if z[3:].strip() else 'c'   # ```text = Datei zum Anschauen (xml, yaml, Befehle), wird nicht übersetzt
+            else: teile.append([art, '\n'.join(code)]); code = None
         elif code is not None: code.append(z)
         elif z.strip() == '---': fertig(); out.append(teile); teile = []
-        elif re.match(r'^[ixk] \S', z):
+        elif re.match(r'^[ixkwu] \S', z):
             fertig()
             if z[0] == 'k': merk = z[2:]
             else: teile.append([z[0], z[2:]])
         elif z.strip(): absatz.append(z)
     fertig(); out.append(teile)
     # Vergleich gehört zur ersten Karte, der typische Fehler zur letzten
-    bild = [t for k in out for t in k if t[0] == 'i']
-    out = [[t for t in k if t[0] != 'i'] for k in out]
-    out[0] += bild
+    bild = [t for k in out for t in k if t[0] == 'i']; pc = [t for k in out for t in k if t[0] in 'wu']
+    out = [[t for t in k if t[0] not in 'iwu'] for k in out]
+    out[0] += bild; out[-1] += pc   # w = „Am PC“: Schritte für Visual Studio
     return [k for k in out if k], merk
 
 def lesen():
@@ -39,13 +40,34 @@ def lesen():
     for z in open(os.path.join(HIER, 'inhalt/plus.txt'), encoding='utf8').read().split('\n'):
         if z.startswith('@'): cur = plus.setdefault(z[1:], [])
         elif z: cur.append(z)
+    mehr, cur, inc = {}, None, False   # mehr.txt: zusätzliche Aufgaben für bestehende Lektionen, werden hinten angehängt
+    for z in open(os.path.join(HIER, 'inhalt/mehr.txt'), encoding='utf8').read().split('\n'):
+        m = None if inc else FRAGE.match(z)
+        if z.startswith('```'): inc = not inc
+        if z.startswith('@') and not inc: cur = mehr.setdefault(z[1:], [])
+        elif m: cur.append([m, []])
+        elif cur: cur[-1][1].append(z)
     kap = []
     for f in sorted(glob.glob(os.path.join(HIER, 'inhalt/[0-9]*.txt'))):
-        lek = None
+        lek = None; zaun = None   # zaun: in welchem Code-Block sind wir ('s' = Muster für den Spicker)
         for z in open(f, encoding='utf8').read().split('\n'):
-            if z.startswith('# '): a, b = z[2:].split(' | '); kap.append({'t': a, 'u': b, 'l': []})
-            elif z.startswith('## '): i, t = z[3:].split(' | '); lek = {'id': i, 't': t, '_': []}; kap[-1]['l'].append(lek)
-            elif lek: lek['_'].append(z)
+            if z.startswith('```'):
+                if zaun is None:
+                    zaun = z[3:].strip() or 'c'
+                    if zaun == 's': SPICK[lek['id']] = [1, []]; continue
+                else:
+                    alt, zaun = zaun, None
+                    if alt == 's': SPICK[lek['id']][1] = '\n'.join(SPICK[lek['id']][1]); continue
+            elif zaun == 's': SPICK[lek['id']][1].append(z); continue
+            elif zaun is None and z.startswith('# '):   # Titel | Untertitel | Pfad | braucht Kapitel (ab 1)
+                a, b, *m = z[2:].split(' | '); kap.append({'t': a, 'u': b, 'l': []}); lek = None
+                if m: kap[-1]['p'] = m[0]; kap[-1]['v'] = [int(x) - 1 for x in m[1].split(',')]
+                continue
+            elif zaun is None and z.startswith('## '):   # id | Titel | Schwäche
+                i, t, *w = z[3:].split(' | '); lek = {'id': i, 't': t, '_': []}; kap[-1]['l'].append(lek)
+                if w: themen.LEK[i] = w[0]
+                continue
+            if lek: lek['_'].append(z)
     for k in kap:
         for l in k['l']:
             zs = l.pop('_'); incode = False; kopf, fr = [], []
@@ -56,7 +78,9 @@ def lesen():
                 elif fr: fr[-1][1].append(z)
                 else: kopf.append(z)
             l['k'], l['m'] = karten(kopf + plus.pop(l['id'], []))
+            fr += mehr.pop(l['id'], [])
             l['q'] = [frage(l['id'], n, m, r) for n, (m, r) in enumerate(fr)]
+    if mehr: fehler.append(f'mehr.txt: unbekannt {list(mehr)}')
     if plus: fehler.append(f'plus.txt: unbekannt {list(plus)}')
     return kap
 
@@ -85,7 +109,7 @@ def spick():
     for z in open(os.path.join(HIER, 'inhalt/spick.txt'), encoding='utf8').read().split('\n'):
         if z.startswith('@'): i, *t = z[1:].split(' '); cur = out.setdefault(i, [0 if t else 1, []])
         elif cur: cur[1].append(z)
-    return {i: [a, '\n'.join(z).strip('\n')] for i, (a, z) in out.items()}
+    return {**{i: [a, '\n'.join(z).strip('\n')] for i, (a, z) in out.items()}, **SPICK}
 
 def prueflauf(auftraege):
     p = subprocess.run(['dotnet', 'run', '--project', os.path.join(HIER, 'pruefer'), '-c', 'Release'], input='\n'.join(json.dumps(a, ensure_ascii=False) for a in auftraege) + '\n', capture_output=True, text=True, encoding='utf8')
@@ -128,11 +152,12 @@ def main():
     def soll_ok(i, r):
         if not r['ok']: fehler.append(f"{i}: läuft nicht: {r['fehler'][:1] or r['absturz']}"); return False
         return True
+    if NUR: kap = [k for k in kap if str(kap.index(k) + 1) in NUR]; muster = {i: m for i, m in muster.items() if any(l['id'] == i for k in kap for l in k['l'])}
     for k in kap:
         for l in k['l']:
             if l['id'] in muster:
                 l['r'] = muster.pop(l['id'])
-                if l['r'][0]: lauf(l['id'] + '/spick', ('Console.Write("");\n' if re.match(r'(//|abstract|class|interface)', l['r'][1]) else '') + l['r'][1], ['7'] if 'ReadLine' in l['r'][1] else [], fn=soll_ok)
+                if l['r'][0]: lauf(l['id'] + '/spick', ('Console.Write("");\n' if re.match(r'(//|abstract|class|interface)', l['r'][1]) else '') + l['r'][1], ['7'] if 'ReadLine' in l['r'][1] else [], fn=lambda i, r: r['fehler'] and all(f[1] == 'CS5001' for f in r['fehler']) or soll_ok(i, r))
             elif not l['id'].startswith('p-'): fehler.append(l['id'] + ': fehlt in spick.txt')
             for a, karte in enumerate(l['k']):
                 for b, teil in enumerate(karte):
@@ -191,7 +216,7 @@ def main():
                             if not ein and r['ok'] and r['aus'] == ref['a'] and p not in q['x']: q['x'].append(p)
                         lauf(f'{i}#{n}', '\n'.join(p), ein, fn=f2)
                 elif art == 'code':
-                    st = {'start': True}
+                    st = {'start': all(re.search(rx, q['s']) for rx, _ in q.get('r', []))}   # Pflicht-Muster fehlt im Startcode: dann besteht er auch nicht
                     for rx, _ in q.get('r', []):
                         if not re.search(rx, q['l']): fehler.append(f'{i}: Lösung erfüllt {rx} nicht')
                     for n, t in enumerate(q['t']):
@@ -208,8 +233,17 @@ def main():
     ids = [l['id'] for k in kap for l in k['l']]
     for i in ids:
         if i not in themen.LEK: fehler.append(i + ': Schwäche in themen.py fehlt')
-    for i in [*themen.LEK, *themen.IMBUCH]:
+    for i in [] if NUR else [*themen.LEK, *themen.IMBUCH]:
         if i not in ids: fehler.append(f'themen.py: Lektion {i} gibt es nicht')
+    # Themenkarte: Jedes Thema braucht eine Lektion mit eigenem Programmieren
+    mitcode = {l['id'] for k in kap for l in k['l'] if any(q['a'] == 'code' for q in l['q'])}
+    for b, ts in [] if NUR else themen.KARTE.items():
+        for t, ls in ts:
+            if not ls or any(x not in ids for x in ls): (fehler if not TEIL else offen).append(f'Themenkarte {b}: {t} {[x for x in ls if x not in ids] or "ohne Lektion"}')
+            elif not any(x in mitcode for x in ls): (fehler if not TEIL else offen).append(f'Themenkarte {b}: {t} ohne Programmieren')
+    for i in ids:
+        if i not in mitcode: (fehler if not TEIL else offen).append(i + ': keine Programmieraufgabe')
+    if offen: print(f'{len(offen)} noch offen')
     if len(set(ids)) != len(ids): fehler.append('doppelte Lektion')
     erg, p = prueflauf([auftr[i] for i, _ in nach])
     if len(erg) != len(auftr): fehler.append(f'Prüfer: {len(erg)} von {len(auftr)}\n{p.stdout[-600:]}\n{p.stderr[-800:]}')
@@ -224,10 +258,14 @@ def main():
                 if isinstance(c, list): c = '\n'.join(c) if q['a'] == 'ordnen' else q['x'][0].join(c)
                 f = erg.get(q['id'], {}).get('fehler') or [[0, None, '']]
                 q['w'] = themen.arten(l['id'], q, c, f[0][1] if q['a'] == 'fehler' else None, f[0][2]) or ['handwerk']
-    if not fehler: kap_kaputt = kaputt(kap)
+    if not fehler and not NUR: kap_kaputt = kaputt(kap)
     if ohne: print('Ohne Schritt-Ansicht:', *ohne, sep='\n  ')
     if fehler: print(f'{len(fehler)} FEHLER:', *fehler, sep='\n  '); sys.exit(1)
+    if NUR:
+        for k in kap:
+            for l in k['l']: print(l['id'], [q['a'] for q in l['q']])
+        print('gut'); return
     os.makedirs(os.path.dirname(ZIEL), exist_ok=True)
-    json.dump({'v': 1, 'buch': themen.BUCH, 'kapitel': kap}, open(ZIEL, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'v': 1, 'buch': themen.BUCH, 'karte': [[b, [[t, ls] for t, ls in ts]] for b, ts in themen.KARTE.items()], 'kapitel': kap}, open(ZIEL, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     print(f"{len(kap)} Kapitel, {len(ids)} Lektionen, {sum(len(l['q']) for k in kap for l in k['l'])} Aufgaben, {len(auftr)} Programme geprüft, {kap_kaputt[0]} eingebaute Fehler (aus {kap_kaputt[1]} Läufen), {os.path.getsize(ZIEL)//1024} KB")
 main()

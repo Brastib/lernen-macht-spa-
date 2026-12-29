@@ -1,0 +1,846 @@
+# Engine-Werkstatt 2 | ECS, Physik, Partikel und Tempo | Engine | 22,15
+## ecs | Entity Component System | spiele
+Vererbung wird bei Spielen schnell zur Falle: Fliegender, schwimmender, zaubernder Gegner, von wem erbt der? **ECS** löst das anders:
+**Entity**: nur eine Nummer. **Component**: nur Daten (Position, Leben). **System**: nur Verhalten, läuft über alle, die passende Daten haben.
+```
+var pos = new Dictionary<int, double> { [1] = 0, [2] = 10, [3] = 5 };
+var tempo = new Dictionary<int, double> { [1] = 2, [3] = -1 };     // 2 ist ein Baum, der bewegt sich nicht
+Bewege(1);
+Console.WriteLine(string.Join(" ", pos.Select(p => $"{p.Key}:{p.Value}")));
+void Bewege(double dt)                                              // ein System
+{
+    foreach (var (e, v) in tempo) pos[e] += v * dt;
+}
+```
+Ein Wesen bekommt neues Verhalten, indem du ihm **Daten** gibst. Kein Umbau, keine neue Klasse.
+---
+Der zweite Gewinn ist Tempo: Gleiche Daten liegen dicht nebeneinander, der CPU-Cache freut sich. Unitys DOTS schafft so Zehntausende bewegte Dinge.
+Unitys normale GameObjects sind ein Mittelding: Komponenten ja, aber jede ist ein eigenes Objekt mit eigenem Verhalten.
+i Eine Tabelle in Excel: Zeilen sind Dinge, Spalten sind Eigenschaften. Ein System rechnet eine Spalte durch.
+x In eine Komponente Methoden mit Spiellogik schreiben. Dann ist es wieder eine Klasse, und die Vorteile sind weg.
+k Entity = Nummer, Component = Daten, System = Verhalten für alle mit passenden Daten.
+u Bau im Studio ein Ding nur durch Funktionen zusammen: erst „Schweben“, dann „Gefährlich“, dann „Laufen“ dazu. Das ist Komponenten-Denken.
+```s
+var leben = new Dictionary<int, int> { [1] = 10, [2] = 0 };       // Komponente
+foreach (var e in leben.Where(x => x.Value <= 0).ToList())          // System
+    leben.Remove(e.Key);
+```
+? Wie machst du aus einem Baum in ECS einen laufenden Baum?
++ Ihm eine Tempo-Komponente geben
+- Eine Klasse `LaufenderBaum : Baum` schreiben
+- Das Bewegungs-System ändern
+! Das System sieht: hat Position und Tempo, also bewegen.
+% Bau die `Welt`: `Neu()` gibt eine Nummer, `Gib<T>(e, daten)`, `Hat<T>(e)`, `Alle<A, B>()` liefert alle Entities mit **beiden** Komponenten. Dann läuft das System unten.
+```
+var w = new Welt();
+int held = w.Neu(), baum = w.Neu(), pfeil = w.Neu();
+w.Gib(held, new Ort { X = 1 }); w.Gib(held, new Tempo { V = 2 });
+w.Gib(baum, new Ort { X = 9 });
+w.Gib(pfeil, new Ort { X = 0 }); w.Gib(pfeil, new Tempo { V = 7 });
+foreach (var (o, t) in w.Alle<Ort, Tempo>()) o.X += t.V;
+foreach (int e in new[] { held, baum, pfeil }) Console.WriteLine(w.Hol<Ort>(e).X);
+class Ort { public int X; } class Tempo { public int V; }
+class Welt
+{
+    int naechste;
+    public int Neu() => naechste++;
+}
+```
+```
+var w = new Welt();
+int held = w.Neu(), baum = w.Neu(), pfeil = w.Neu();
+w.Gib(held, new Ort { X = 1 }); w.Gib(held, new Tempo { V = 2 });
+w.Gib(baum, new Ort { X = 9 });
+w.Gib(pfeil, new Ort { X = 0 }); w.Gib(pfeil, new Tempo { V = 7 });
+foreach (var (o, t) in w.Alle<Ort, Tempo>()) o.X += t.V;
+foreach (int e in new[] { held, baum, pfeil }) Console.WriteLine(w.Hol<Ort>(e).X);
+class Ort { public int X; } class Tempo { public int V; }
+class Welt
+{
+    int naechste;
+    Dictionary<Type, Dictionary<int, object>> lager = new();
+    Dictionary<int, object> Fach<T>() => lager.TryGetValue(typeof(T), out var f) ? f : lager[typeof(T)] = new();
+    public int Neu() => naechste++;
+    public void Gib<T>(int e, T daten) => Fach<T>()[e] = daten;
+    public bool Hat<T>(int e) => Fach<T>().ContainsKey(e);
+    public T Hol<T>(int e) => (T)Fach<T>()[e];
+    public IEnumerable<(A, B)> Alle<A, B>()
+    {
+        foreach (var (e, a) in Fach<A>())
+            if (Fach<B>().TryGetValue(e, out var b)) yield return ((A)a, (B)b);
+    }
+}
+```
+m Gib<T> | Es fehlt Gib<T>(int e, T daten).
+! 15 Zeilen, und du hast ein ECS. Der Rest sind Tempo-Tricks, und die kommen im Projekt.
+## physik | Physik: Stoßen und Abprallen | spiele
+Kollision **erkennen** kannst du. Jetzt **auflösen**: Die Dinge stecken ineinander und müssen wieder auseinander, und ihr Tempo ändert sich.
+Schritt 1: Wie tief stecken sie ineinander? Bei Kästen (AABB) schiebt man in die Richtung mit der **kleinsten** Überlappung:
+```
+var a = (x: 0.0, y: 0.0, b: 2.0, h: 2.0);
+var b = (x: 1.5, y: 0.5, b: 2.0, h: 2.0);
+double tx = (a.b + b.b) / 2 - Math.Abs(a.x - b.x);
+double ty = (a.h + b.h) / 2 - Math.Abs(a.y - b.y);
+Console.WriteLine($"x {tx} y {ty} → schieb in {(tx < ty ? "x" : "y")}");
+```
+---
+Schritt 2: der **Impuls**. Beim Stoß bleibt `Masse × Tempo` zusammen gleich. Beim elastischen Stoß gleicher Massen tauschen beide einfach ihr Tempo:
+```
+double m1 = 1, v1 = 6, m2 = 1, v2 = 0;
+double n1 = ((m1 - m2) * v1 + 2 * m2 * v2) / (m1 + m2);
+double n2 = ((m2 - m1) * v2 + 2 * m1 * v1) / (m1 + m2);
+Console.WriteLine(n1 + " " + n2);
+```
+Schnelle Kugeln springen manchmal durch dünne Wände (**Tunneling**). Dagegen hilft: kleinere Schritte oder den ganzen Weg prüfen (**Raycast**).
+i Billard: Die weiße Kugel trifft, bleibt liegen, und die andere rollt weiter. Genau dieser Tausch.
+x Nur das Tempo umdrehen, aber die Dinge ineinander stecken lassen. Im nächsten Bild prallen sie wieder „ab“ und zittern fest.
+k Erst auseinanderschieben (kleinste Überlappung), dann das Tempo ändern.
+u Lass im Studio eine Kiste fallen und bau das Abprallen selbst: in `OnCollisionEnter2D` das Tempo nach oben umdrehen, mal 0,6.
+```s
+double tx = 1.5, ty = 0.5;                    // Überlappung
+double schieb = Math.Min(tx, ty);             // kleinste gewinnt
+double v = 5; v = -v * 0.8;                   // abprallen mit Verlust
+```
+> Was wird ausgegeben?
+```
+double v1 = 4, v2 = -2;
+(v1, v2) = (v2, v1);
+Console.WriteLine(v1 + " " + v2);
+```
+! Elastischer Stoß bei gleicher Masse: Die Tempi werden getauscht.
+% Schreib `Loese`: Der Held (Kasten, Mitte x/y, 2×2) wird aus der Wand geschoben, in die Richtung mit der kleinsten Überlappung. Keine Berührung: unverändert.
+```
+foreach (var (x, y) in new[] { (1.5, 0.2), (0.3, 1.8), (9.0, 9.0) })
+{
+    var r = Loese(x, y);
+    Console.WriteLine($"{r.x} {r.y}");
+}
+(double x, double y) Loese(double hx, double hy)
+{
+    double wx = 0, wy = 0, groesse = 2;
+    return (hx, hy);
+}
+```
+```
+foreach (var (x, y) in new[] { (1.5, 0.2), (0.3, 1.8), (9.0, 9.0) })
+{
+    var r = Loese(x, y);
+    Console.WriteLine($"{r.x} {r.y}");
+}
+(double x, double y) Loese(double hx, double hy)
+{
+    double wx = 0, wy = 0, groesse = 2;
+    double tx = groesse - Math.Abs(hx - wx), ty = groesse - Math.Abs(hy - wy);
+    if (tx <= 0 || ty <= 0) return (hx, hy);
+    if (tx < ty) return (hx + Math.Sign(hx - wx) * tx, hy);
+    return (hx, hy + Math.Sign(hy - wy) * ty);
+}
+```
+! Der erste wird nach rechts, der zweite nach oben geschoben. So steht ein Held auf dem Boden, ohne seitlich wegzurutschen.
+% **Raycast:** Trifft ein Strahl von (0, y) nach rechts einen Kreis (Mitte 10/0, Radius 5)? Gib die Entfernung bis zum ersten Treffer aus oder `vorbei`.
+```
+foreach (double y in new[] { 0.0, 3.0, 6.0 }) Console.WriteLine(Strahl(y));
+string Strahl(double y) => "vorbei";
+```
+```
+foreach (double y in new[] { 0.0, 3.0, 6.0 }) Console.WriteLine(Strahl(y));
+string Strahl(double y)
+{
+    double mx = 10, my = 0, r = 5;
+    double dy = y - my;
+    if (Math.Abs(dy) > r) return "vorbei";
+    return (mx - Math.Sqrt(r * r - dy * dy)).ToString();
+}
+```
+! Pythagoras: Bei Höhe 3 ist der Kreis noch 4 breit, also Treffer bei 6. Schüsse, Sichtlinien und Mausklicks in 3D gehen alle so.
+## partikel | Partikel: Feuer, Rauch, Funken | spiele
+Eine Explosion ist kein Film, sondern Hunderte winzige Teilchen. Jedes hat Ort, Tempo und **Restzeit**. In jedem Bild: bewegen, altern, tote entfernen.
+```
+var l = new List<Funke>();
+for (int i = 0; i < 5; i++) l.Add(new Funke { X = 0, V = i - 2, Rest = 0.3 + i * 0.2 });
+for (int bild = 0; bild < 5; bild++)
+{
+    foreach (var f in l) { f.X += f.V * 0.2; f.Rest -= 0.2; }
+    l.RemoveAll(f => f.Rest <= 0);
+    Console.Write(l.Count + " ");
+}
+Console.WriteLine();
+class Funke { public double X, V, Rest; }
+```
+---
+Die Schönheit kommt aus **Zufall** und **Verlauf**: Richtung, Tempo und Lebensdauer leicht verschieden, Farbe von Weiß über Orange zu Dunkelrot, am Ende durchsichtig.
+Und es muss schnell sein. Darum kein `new` und kein `RemoveAt` in der Mitte. Der Trick: **Swap Remove**. Das letzte Teilchen auf den Platz des toten setzen, Anzahl minus 1.
+i Eine Wunderkerze: Kein Funke ist besonders. Alle zusammen sind großartig.
+x Zum Löschen vorwärts durch die Liste laufen und `RemoveAt` benutzen. Dabei wird jedes Mal eins übersprungen.
+k Bewegen, altern, tote durch das letzte ersetzen. Zufall und Farbverlauf machen es schön.
+u Bau im Studio ein Skript, das beim Einsammeln einer Münze 8 kleine Dinge mit zufälligem Tempo erzeugt und nach 0,5 Sekunden mit `Destroy(o, 0.5f)` löscht.
+```s
+int anzahl = 4; int[] rest = { 5, 0, 3, 0 };
+for (int i = anzahl - 1; i >= 0; i--)          // rückwärts!
+    if (rest[i] <= 0) rest[i] = rest[--anzahl]; // Swap Remove
+Console.WriteLine(anzahl);
+```
+? Warum läuft man beim Löschen **rückwärts** durch die Liste?
++ Sonst überspringt man das Element, das nachrückt
+- Rückwärts ist die CPU schneller
+- Damit die Reihenfolge erhalten bleibt
+! Nach dem Löschen von Platz 3 steht das alte 4. auf Platz 3, und `i` ist schon bei 4.
+% Bau `Partikel` mit festen Arrays für höchstens 4 Stück und **Swap Remove**. `Neu` ignoriert, wenn voll ist. Kein `List`, kein `new` in `Schritt`.
+```
+var p = new Partikel();
+foreach (int r in new[] { 1, 3, 1, 2, 9 }) p.Neu(r);
+for (int i = 0; i < 3; i++) { p.Schritt(); Console.WriteLine(p.Anzahl); }
+class Partikel
+{
+    public int Anzahl;
+    int[] rest = new int[4];
+    public void Neu(int r) { }
+    public void Schritt() { }
+}
+```
+```
+var p = new Partikel();
+foreach (int r in new[] { 1, 3, 1, 2, 9 }) p.Neu(r);
+for (int i = 0; i < 3; i++) { p.Schritt(); Console.WriteLine(p.Anzahl); }
+class Partikel
+{
+    public int Anzahl;
+    int[] rest = new int[4];
+    public void Neu(int r) { if (Anzahl < rest.Length) rest[Anzahl++] = r; }
+    public void Schritt()
+    {
+        for (int i = Anzahl - 1; i >= 0; i--)
+            if (--rest[i] <= 0) rest[i] = rest[--Anzahl];
+    }
+}
+```
+m --Anzahl | Hol das letzte auf den freien Platz: rest[--Anzahl].
+! Kein einziges Byte Müll, egal wie viele Explosionen.
+% **Farbverlauf:** `Farbe(t)` mit t von 0 (neu) bis 1 (tot): bis 0,5 von 255 auf 128 Grün, danach von 128 auf 0. Gib für 5 Werte ganze Zahlen aus.
+```
+foreach (double t in new[] { 0, 0.25, 0.5, 0.75, 1 }) Console.Write(Farbe(t) + " ");
+Console.WriteLine();
+int Farbe(double t) => 0;
+```
+```
+foreach (double t in new[] { 0, 0.25, 0.5, 0.75, 1 }) Console.Write(Farbe(t) + " ");
+Console.WriteLine();
+int Farbe(double t) => (int)(t < 0.5 ? Lerp(255, 128, t * 2) : Lerp(128, 0, (t - 0.5) * 2));
+double Lerp(double a, double b, double t) => a + (b - a) * t;
+```
+! Zwei Lerps hintereinander, und du hast den „Gradient“ aus Unitys Partikelsystem.
+## culling | Culling: Nur malen, was man sieht | spiele
+Das Schnellste ist, was du **nicht** tust. **Culling** wirft alles weg, was nicht im Bild ist, bevor es gezeichnet wird.
+```
+double kameraX = 50, halb = 10;
+double[] dinge = { 12, 45, 58, 61, 300 };
+int gemalt = 0;
+foreach (double x in dinge) if (Math.Abs(x - kameraX) <= halb + 1) gemalt++;     // +1 = halbe Breite
+Console.WriteLine(gemalt + " von " + dinge.Length);
+```
+Vergiss die Größe des Dings nicht! Sonst verschwindet es am Rand schlagartig, obwohl es noch halb zu sehen ist.
+---
+Aber: Bei 100.000 Dingen ist schon das **Prüfen** teuer. Darum sortiert man sie in ein **Gitter** (Spatial Hash) ein und schaut nur in die Felder unter der Kamera.
+Dasselbe Gitter hilft bei Kollisionen: Statt jeder gegen jeden (O(n²)) nur gegen die Nachbarn im selben und in den angrenzenden Feldern.
+In 3D gibt es noch **Occlusion Culling**: Was hinter einer Wand steht, wird auch nicht gemalt.
+i Taschenlampe im dunklen Museum: Du beleuchtest nur, was vor dir steht. Der Rest darf dunkel bleiben.
+x Dinge außerhalb des Bildes auch nicht mehr **aktualisieren**. Dann bleibt der Gegner stehen, sobald du wegschaust.
+k Prüf zuerst, ob es im Bild ist, und nimm bei vielen Dingen ein Gitter.
+u Setz im Studio 300 Kacheln weit nach rechts. Die Engine dort zeichnet auch nur den sichtbaren Teil, darum bleibt es flüssig.
+```s
+(int, int) Feld(double x, double y) => ((int)Math.Floor(x / 10), (int)Math.Floor(y / 10));
+var gitter = new Dictionary<(int, int), List<string>> { [Feld(5, 5)] = new() { "Baum" } };
+Console.WriteLine(gitter[Feld(7, 2)][0]);      // gleiches Feld
+```
+? Ein Baum ist 4 breit, seine Mitte liegt 1 außerhalb des Bildes. Malen?
++ Ja, eine Hälfte ist noch zu sehen
+- Nein, die Mitte ist draußen
+- Nur wenn er sich bewegt
+! Immer mit den Rändern rechnen, nicht mit der Mitte.
+% Bau das Gitter (Feldgröße 10): `Rein(name, x)` und `Sichtbar(von, bis)` schaut **nur** in die passenden Felder. `Geprueft` zählt mit und muss klein bleiben.
+```
+var g = new Gitter();
+for (int i = 0; i < 1000; i++) g.Rein("D" + i, i);
+Console.WriteLine(string.Join(" ", g.Sichtbar(498, 502)));
+Console.WriteLine(g.Geprueft);
+class Gitter
+{
+    public int Geprueft;
+    List<(string n, double x)> alle = new();
+    public void Rein(string n, double x) => alle.Add((n, x));
+    public List<string> Sichtbar(double von, double bis)
+    {
+        var r = new List<string>();
+        foreach (var d in alle) { Geprueft++; if (d.x >= von && d.x <= bis) r.Add(d.n); }
+        return r;
+    }
+}
+```
+```
+var g = new Gitter();
+for (int i = 0; i < 1000; i++) g.Rein("D" + i, i);
+Console.WriteLine(string.Join(" ", g.Sichtbar(498, 502)));
+Console.WriteLine(g.Geprueft);
+class Gitter
+{
+    public int Geprueft;
+    Dictionary<int, List<(string n, double x)>> felder = new();
+    int Feld(double x) => (int)Math.Floor(x / 10);
+    public void Rein(string n, double x)
+    {
+        if (!felder.TryGetValue(Feld(x), out var l)) felder[Feld(x)] = l = new();
+        l.Add((n, x));
+    }
+    public List<string> Sichtbar(double von, double bis)
+    {
+        var r = new List<string>();
+        for (int f = Feld(von); f <= Feld(bis); f++)
+            if (felder.TryGetValue(f, out var l))
+                foreach (var d in l) { Geprueft++; if (d.x >= von && d.x <= bis) r.Add(d.n); }
+        return r;
+    }
+}
+```
+! 20 statt 1000 Prüfungen, und bei einer Million wären es immer noch 20.
+## ressourcen | Ressourcen: Laden, teilen, freigeben | spiele
+Hundert Schleime brauchen **ein** Bild, nicht hundert. Ein **Ressourcen-Manager** lädt jedes Bild einmal und gibt dann immer dasselbe heraus:
+```
+var r = new Bilder();
+var a = r.Hole("schleim"); var b = r.Hole("schleim");
+Console.WriteLine(ReferenceEquals(a, b));
+class Bild { public string Name; }
+class Bilder
+{
+    Dictionary<string, Bild> da = new();
+    public Bild Hole(string n)
+    {
+        if (da.TryGetValue(n, out var b)) return b;
+        Console.WriteLine("lade " + n);
+        return da[n] = new Bild { Name = n };
+    }
+}
+```
+Dieses Muster heißt **Flyweight**: das Schwere teilen, nur das Leichte (Position) hat jeder selbst.
+---
+Und wann freigeben? **Referenzen zählen**: Jedes `Hole` +1, jedes `Zurueck` -1. Bei 0 kann es weg.
+Große Dinge lädt man **im Hintergrund**, während der Ladebildschirm läuft. Bis dahin zeigt man einen Platzhalter. In Unity heißt das Addressables.
+i Die Schulbibliothek: ein Atlas für alle, nicht 30. Erst wenn ihn keiner mehr ausgeliehen hat, darf er ins Archiv.
+x Im `Update` immer wieder `Resources.Load` aufrufen. Laden gehört an den Anfang.
+k Einmal laden, alle teilen, mitzählen, bei 0 freigeben.
+u Benutz im Studio dasselbe Bild für fünf Dinge und ändere es dann. Alle fünf ändern sich, weil sie es teilen.
+```s
+var zahl = new Dictionary<string, int>();
+void Hole(string n) => zahl[n] = zahl.GetValueOrDefault(n) + 1;
+void Zurueck(string n) { if (--zahl[n] == 0) zahl.Remove(n); }
+```
+? 200 Bäume, jeder lädt selbst ein 2-MB-Bild. Was ist das Problem?
++ 400 MB statt 2 MB Speicher
+- Die Bäume sehen alle gleich aus
+- Es gibt zu wenig Farben
+! Mit einem gemeinsamen Bild bleibt nur die Position pro Baum.
+% Ergänze das Zählen: `Zurueck(name)` senkt den Zähler. Bei 0 kommt `entlade NAME`. Danach muss `Hole` wieder laden.
+```
+var r = new Bilder();
+r.Hole("held"); r.Hole("held"); r.Zurueck("held"); r.Zurueck("held"); r.Hole("held");
+class Bilder
+{
+    Dictionary<string, int> zahl = new();
+    public void Hole(string n) => Console.WriteLine("lade " + n);
+    public void Zurueck(string n) { }
+}
+```
+```
+var r = new Bilder();
+r.Hole("held"); r.Hole("held"); r.Zurueck("held"); r.Zurueck("held"); r.Hole("held");
+class Bilder
+{
+    Dictionary<string, int> zahl = new();
+    public void Hole(string n)
+    {
+        if (!zahl.ContainsKey(n)) { Console.WriteLine("lade " + n); zahl[n] = 0; }
+        zahl[n]++;
+    }
+    public void Zurueck(string n)
+    {
+        if (--zahl[n] > 0) return;
+        zahl.Remove(n);
+        Console.WriteLine("entlade " + n);
+    }
+}
+```
+! Genau so räumt Unity Addressables auf. Vergisst jemand `Zurueck`, hast du ein Speicherleck.
+% **Laden im Hintergrund:** Bis das Bild da ist, soll `Zeig()` den Platzhalter liefern, danach das echte. Lade mit `async`, ohne das Spiel anzuhalten.
+```
+var b = new Bild();
+Console.WriteLine(b.Zeig());
+await Task.Delay(100);
+Console.WriteLine(b.Zeig());
+class Bild
+{
+    public string Zeig() => "?";
+}
+```
+```
+var b = new Bild();
+Console.WriteLine(b.Zeig());
+await Task.Delay(100);
+Console.WriteLine(b.Zeig());
+class Bild
+{
+    readonly Task<string> laden;
+    public Bild() => laden = Lade();
+    async Task<string> Lade()
+    {
+        await Task.Delay(20);
+        return "drache.png";
+    }
+    public string Zeig() => laden.IsCompletedSuccessfully ? laden.Result : "Platzhalter";
+}
+```
+m IsCompleted | Frag den Task mit IsCompletedSuccessfully, ob er fertig ist.
+! `Result` blockiert nur, wenn der Task noch läuft. Hier wurde vorher gefragt, also ist es sicher.
+## assets | Asset Pipeline: Von der Datei ins Spiel | spiele
+Der Künstler liefert eine PNG mit 2048×2048. Ins Spiel kommt etwas anderes: verkleinert, gepackt, in einem Format, das die Grafikkarte direkt versteht. Diesen Weg nennt man **Asset Pipeline**.
+```text
+held.png  →  prüfen  →  verkleinern  →  komprimieren  →  in den Atlas packen  →  held.asset
+```
+Das passiert **beim Bauen**, nicht beim Spielen. Unity macht es, sobald du eine Datei in den Ordner legst, und merkt sich das Ergebnis im Ordner `Library`.
+---
+Damit nicht jedes Mal alles neu gebaut wird, vergleicht man einen **Hash** des Inhalts: Nur was sich geändert hat, wird neu verarbeitet.
+Die einfachste Kompression heißt **RLE**: `aaaab` wird zu `4a1b`. Bei Pixelbildern mit großen Flächen ist sie erstaunlich gut:
+```
+string s = "aaaabbbcc"; var sb = new System.Text.StringBuilder();
+for (int i = 0; i < s.Length;)
+{
+    int j = i;
+    while (j < s.Length && s[j] == s[i]) j++;
+    sb.Append(j - i).Append(s[i]);
+    i = j;
+}
+Console.WriteLine(sb);
+```
+i Die Großküche: Gemüse wird morgens geputzt und geschnitten. Abends beim Kochen geht es dann schnell.
+x Fertige Dateien mit der Hand ändern. Beim nächsten Bauen sind sie überschrieben. Ändere immer die **Quelle**.
+k Assets werden beim Bauen vorbereitet, und ein Hash entscheidet, was neu gebaut werden muss.
+```s
+var alt = new Dictionary<string, int>();
+bool Neu(string name, string inhalt) { int h = inhalt.Length * 31 + inhalt[0]; bool n = alt.GetValueOrDefault(name, -1) != h; alt[name] = h; return n; }
+Console.WriteLine(Neu("a", "xyz") + " " + Neu("a", "xyz"));   // True False
+```
+? Warum packt man Bilder beim Bauen und nicht beim Start?
++ Damit der Spieler nicht warten muss
+- Weil es dann schöner aussieht
+- Weil C# keine PNG lesen kann
+! Rechenarbeit, die nur einmal nötig ist, macht der Entwickler-PC.
+% Schreib das **Entpacken** von RLE: `4a3b2c` → `aaaabbbcc`. Zahlen können mehrstellig sein.
+```
+Console.WriteLine(Entpacke("4a3b2c"));
+Console.WriteLine(Entpacke("12x1y"));
+string Entpacke(string s) => s;
+```
+```
+Console.WriteLine(Entpacke("4a3b2c"));
+Console.WriteLine(Entpacke("12x1y"));
+string Entpacke(string s)
+{
+    var sb = new System.Text.StringBuilder();
+    int n = 0;
+    foreach (char c in s)
+    {
+        if (char.IsDigit(c)) n = n * 10 + (c - '0');
+        else { sb.Append(c, n); n = 0; }
+    }
+    return sb.ToString();
+}
+```
+! `sb.Append(c, n)` hängt das Zeichen gleich n-mal an.
+% Bau die **inkrementelle Pipeline**: `Baue(dateien)` verarbeitet nur Neues und Geändertes (`baue NAME`) und meldet am Ende `N übersprungen`. Vergleiche den Inhalt vom letzten Mal.
+```
+var p = new Pipeline();
+p.Baue(new() { ["held"] = "v1", ["gras"] = "v1" });
+p.Baue(new() { ["held"] = "v2", ["gras"] = "v1" });
+class Pipeline
+{
+    public void Baue(Dictionary<string, string> d) { foreach (var n in d.Keys) Console.WriteLine("baue " + n); }
+}
+```
+```
+var p = new Pipeline();
+p.Baue(new() { ["held"] = "v1", ["gras"] = "v1" });
+p.Baue(new() { ["held"] = "v2", ["gras"] = "v1" });
+class Pipeline
+{
+    Dictionary<string, string> alt = new();
+    public void Baue(Dictionary<string, string> d)
+    {
+        int egal = 0;
+        foreach (var (n, inhalt) in d)
+        {
+            if (alt.TryGetValue(n, out var a) && a == inhalt) { egal++; continue; }
+            alt[n] = inhalt;
+            Console.WriteLine("baue " + n);
+        }
+        Console.WriteLine(egal + " übersprungen");
+    }
+}
+```
+! Bei 20.000 Dateien ist das der Unterschied zwischen 2 Sekunden und 2 Stunden.
+## leveledit | Level-Editor: Werkzeuge für dich selbst | spiele
+Level im Code zu bauen, macht irgendwann keinen Spaß mehr. Ein **Editor** ist ein Werkzeug, das Daten erzeugt, die dein Spiel lädt. Drei Dinge braucht jeder:
+**Malen**: Kachel an eine Stelle setzen. **Rückgängig**: jeder Schritt lässt sich zurücknehmen. **Speichern**: als Text oder JSON.
+```
+var karte = new char[3, 6];
+for (int y = 0; y < 3; y++) for (int x = 0; x < 6; x++) karte[y, x] = '.';
+karte[2, 0] = karte[2, 1] = '#'; karte[1, 4] = 'o';
+for (int y = 0; y < 3; y++) { for (int x = 0; x < 6; x++) Console.Write(karte[y, x]); Console.WriteLine(); }
+```
+---
+Rückgängig baut man mit dem **Command**-Muster: Merk dir vor jeder Änderung, was vorher da war. Zwei Stapel: einer für Zurück, einer für Vor. Ein neuer Schritt leert den Vor-Stapel.
+Der Eimer (**Flood Fill**) ist die Tiefensuche aus dem Graphen-Kapitel.
+i Lego-Bauplatte: Du steckst um, statt für jeden Versuch neue Steine zu gießen.
+x Die Bildschirm-Koordinate direkt als Kachel nehmen. Erst Kamera dazurechnen, dann durch die Kachelgröße teilen, dann abrunden.
+k Ein Editor malt Daten, merkt sich jeden Schritt und speichert als Text.
+u Der Level-Editor im Studio ist genau so ein Werkzeug. Bau damit ein Level mit einer geheimen Ecke.
+```s
+var zurueck = new Stack<(int x, int y, char alt)>();
+var feld = new char[2, 2];
+void Male(int x, int y, char c) { zurueck.Push((x, y, feld[y, x])); feld[y, x] = c; }
+void Rueck() { var (x, y, a) = zurueck.Pop(); feld[y, x] = a; }
+```
+? Du machst 3 Schritte, gehst 2 zurück und malst dann etwas Neues. Was passiert mit den 2?
++ Sie sind weg, der Vor-Stapel wird geleert
+- Sie kommen automatisch wieder
+- Der Editor stürzt ab
+! Sonst gäbe es zwei Zukünfte gleichzeitig.
+% Bau Zurück **und** Vor. Befehle: `mXC` malt Zeichen C an Stelle X (0–4), `z` zurück, `v` vor. Am Ende die Karte ausgeben.
+```
+var k = ".....".ToCharArray();
+foreach (string b in Console.ReadLine().Split(' '))
+{
+}
+Console.WriteLine(new string(k));
+```
+```
+var k = ".....".ToCharArray();
+var zurueck = new Stack<(int x, char c)>(); var vor = new Stack<(int x, char c)>();
+foreach (string b in Console.ReadLine().Split(' '))
+{
+    if (b[0] == 'm')
+    {
+        int x = b[1] - '0';
+        zurueck.Push((x, k[x]));
+        k[x] = b[2];
+        vor.Clear();
+    }
+    else
+    {
+        var (von, nach) = b == "z" ? (zurueck, vor) : (vor, zurueck);
+        if (von.Count == 0) continue;
+        var s = von.Pop();
+        nach.Push((s.x, k[s.x]));
+        k[s.x] = s.c;
+    }
+}
+Console.WriteLine(new string(k));
+```
+< m0A m1B m2C z z v
+< m0A z m1B v
+< z z m4X
+! Zurück und Vor sind dasselbe, nur mit vertauschten Stapeln. Darum reicht ein Stück Code.
+% **Farbeimer:** `Fuelle(x, y, neu)` färbt die zusammenhängende Fläche gleicher Zeichen. Achtung: Ist die neue Farbe die alte, sofort aufhören!
+```
+var k = new[] { "aab", "abb", "aba" }.Select(z => z.ToCharArray()).ToArray();
+Fuelle(0, 0, 'X');
+Fuelle(2, 0, 'b');
+foreach (var z in k) Console.WriteLine(new string(z));
+void Fuelle(int x, int y, char neu) { }
+```
+```
+var k = new[] { "aab", "abb", "aba" }.Select(z => z.ToCharArray()).ToArray();
+Fuelle(0, 0, 'X');
+Fuelle(2, 0, 'b');
+foreach (var z in k) Console.WriteLine(new string(z));
+void Fuelle(int x, int y, char neu)
+{
+    char alt = k[y][x];
+    if (alt != neu) Rein(x, y);
+    void Rein(int a, int b)
+    {
+        if (b < 0 || b >= k.Length || a < 0 || a >= k[b].Length || k[b][a] != alt) return;
+        k[b][a] = neu;
+        Rein(a + 1, b); Rein(a - 1, b); Rein(a, b + 1); Rein(a, b - 1);
+    }
+}
+```
+! Ohne die Prüfung `alt != neu` würde er endlos dieselben Felder „umfärben“.
+## shader | Shader: Ein Programm pro Pixel | spiele
+Ein **Shader** ist ein kleines Programm auf der Grafikkarte. Der **Fragment-Shader** läuft für **jeden Pixel einzeln**, Tausende gleichzeitig. Hinein kommt die Stelle, heraus kommt eine Farbe. Von den Nachbarn weiß er nichts.
+Die Stelle gibt man als **UV** an: x und y von 0 bis 1. So passt der Shader auf jede Bildgröße.
+```
+string[] f = { "⬛", "🟫", "🟧", "🟨", "⬜" };
+for (int y = 0; y < 5; y++)
+{
+    for (int x = 0; x < 9; x++) Console.Write(f[(int)Math.Min(4, Shader(x / 8.0, y / 4.0) * 5)]);
+    Console.WriteLine();
+}
+double Shader(double u, double v)                  // Helligkeit: hell in der Mitte
+{
+    double dx = u - 0.5, dy = v - 0.5;
+    return Math.Max(0, 1 - Math.Sqrt(dx * dx + dy * dy) * 2);
+}
+```
+---
+Echte Shader schreibt man in **HLSL** (Unity, DirectX) oder GLSL (Web). Es sieht aus wie C#:
+```text
+float4 frag(v2f i) : SV_Target
+{
+    float d = distance(i.uv, float2(0.5, 0.5));
+    return float4(1, 0.5, 0, 1) * (1 - d * 2);
+}
+```
+Vorher läuft der **Vertex-Shader**: Er bestimmt, wo die Ecken landen. Mit einer Sinuswelle darin wehen Fahnen und Gras.
+`if` mag die Grafikkarte nicht, sie rechnet lieber mit `step`, `lerp` und `smoothstep`.
+i Tausend Maler, jeder hat genau ein Kästchen und denselben Zettel mit einer Formel. Niemand redet mit dem Nachbarn.
+x In einem Pixel-Shader „merk dir, was der letzte Pixel hatte“ versuchen. Es gibt keinen letzten, alle laufen gleichzeitig.
+k Ein Shader rechnet für jeden Pixel einzeln: Stelle rein, Farbe raus.
+u Im Studio kannst du mit `SpriteRenderer.color` einfärben. Das ist der einfachste „Shader“: Bildfarbe mal Farbe.
+```s
+double Shader(double u, double v) => (u + v) / 2;          // Verlauf
+double Lerp(double a, double b, double t) => a + (b - a) * t;
+Console.WriteLine(Shader(0.5, 1) + " " + Lerp(0, 10, 0.3));
+```
+? Warum ist die Grafikkarte bei Bildern so viel schneller als die CPU?
++ Sie rechnet Tausende Pixel gleichzeitig mit demselben Programm
+- Sie hat höhere GHz
+- Sie braucht keinen Speicher
+! Viele einfache Rechenwerke statt weniger kluger.
+% Schreib den **Schachbrett-Shader**: 4×2 Felder. Helligkeit 1, wenn `floor(u*4) + floor(v*2)` gerade ist, sonst 0. Kein Zugriff auf x und y, nur u und v!
+```
+for (int y = 0; y < 4; y++)
+{
+    for (int x = 0; x < 8; x++) Console.Write(Shader((x + 0.5) / 8, (y + 0.5) / 4) > 0.5 ? "⬜" : "⬛");
+    Console.WriteLine();
+}
+double Shader(double u, double v) => u;
+```
+```
+for (int y = 0; y < 4; y++)
+{
+    for (int x = 0; x < 8; x++) Console.Write(Shader((x + 0.5) / 8, (y + 0.5) / 4) > 0.5 ? "⬜" : "⬛");
+    Console.WriteLine();
+}
+double Shader(double u, double v) => (Math.Floor(u * 4) + Math.Floor(v * 2)) % 2 == 0 ? 1 : 0;
+```
+m Math\.Floor | Runde mit Math.Floor ab.
+! Verdoppelst du die Auflösung, bleibt es bei 4×2 Feldern. Das ist der Sinn von UV.
+% **Auflöse-Effekt** (Dissolve): Ein Gegner zerfällt. Ist das Rauschen an einer Stelle kleiner als `t`, ist der Pixel weg (`⬛`), knapp darüber (bis `t + 0.15`) glüht er (`🟧`), sonst normal (`🟩`).
+```
+double[,] rauschen = { { 0.1, 0.5, 0.9, 0.3 }, { 0.6, 0.2, 0.4, 0.8 } };
+Zeig(0); Zeig(0.35);
+void Zeig(double t)
+{
+    for (int y = 0; y < 2; y++) { for (int x = 0; x < 4; x++) Console.Write(Pixel(rauschen[y, x], t)); Console.WriteLine(); }
+}
+string Pixel(double r, double t) => "🟩";
+```
+```
+double[,] rauschen = { { 0.1, 0.5, 0.9, 0.3 }, { 0.6, 0.2, 0.4, 0.8 } };
+Zeig(0); Zeig(0.35);
+void Zeig(double t)
+{
+    for (int y = 0; y < 2; y++) { for (int x = 0; x < 4; x++) Console.Write(Pixel(rauschen[y, x], t)); Console.WriteLine(); }
+}
+string Pixel(double r, double t) => r < t ? "⬛" : t > 0 && r < t + 0.15 ? "🟧" : "🟩";
+```
+! Lass `t` von 0 auf 1 laufen, und der Gegner verglüht. Einer der beliebtesten Effekte überhaupt.
+## tempo | Performance: Das 16-Millisekunden-Budget | spiele
+60 Bilder pro Sekunde heißt: **16,6 Millisekunden** pro Bild, für alles zusammen. Bei 120 Hz (dein iPad Pro) sind es nur 8,3.
+```
+foreach (int fps in new[] { 30, 60, 120 }) Console.WriteLine($"{fps} FPS = {1000.0 / fps:0.0} ms");
+```
+Erste Regel: **Messen, nicht raten.** Zweite Regel: Der **schlimmste** Wert zählt, nicht der Durchschnitt. 59 schnelle Bilder und ein langsames ergeben einen sichtbaren Ruckler.
+---
+Die übliche Reihenfolge:
+1. Messen (Unity Profiler), den **größten** Posten finden.
+2. Weglassen: Muss das jedes Bild passieren? Gegner-KI reicht 5-mal pro Sekunde.
+3. Besserer Algorithmus (Gitter statt jeder gegen jeden).
+4. Weniger Müll für den GC.
+5. Erst dann Kleinkram.
+**Verteilen** hilft enorm: 100 Gegner, jedes Bild denken nur 10.
+i Beim Reisegepäck: Den schweren Föhn zu Hause lassen bringt mehr, als von der Zahnbürste den Stiel abzusägen.
+x Eine Stunde an einer Methode feilen, die 1 % der Zeit braucht. Mehr als 1 % kannst du damit nicht gewinnen.
+k Messen, den größten Posten zuerst, und der langsamste Moment zählt.
+u Bau im Studio einen FPS-Zähler: `1 / Time.deltaTime`, geglättet, als Text in der Ecke.
+```s
+var uhr = System.Diagnostics.Stopwatch.StartNew();
+// … Arbeit …
+double ms = uhr.Elapsed.TotalMilliseconds;
+Console.WriteLine(ms < 16.6 ? "passt ins Bild" : "ruckelt");
+```
+? Zeichnen braucht 9 ms, KI 5 ms, Ton 1 ms. Was machst du zuerst schneller?
++ Das Zeichnen
+- Den Ton
+- Alles gleichzeitig
+! Halbierst du den größten Posten, gewinnst du 4,5 ms. Beim Ton wäre es eine halbe.
+% **Verteilen:** 10 Gegner, pro Bild dürfen höchstens 4 denken, reihum. Gib für 3 Bilder aus, wer dran ist.
+```
+int n = 10, naechster = 0;
+for (int bild = 0; bild < 3; bild++)
+{
+    var dran = new List<int>();
+    Console.WriteLine(string.Join(" ", dran));
+}
+```
+```
+int n = 10, naechster = 0;
+for (int bild = 0; bild < 3; bild++)
+{
+    var dran = new List<int>();
+    for (int i = 0; i < 4; i++)
+    {
+        dran.Add(naechster);
+        naechster = (naechster + 1) % n;
+    }
+    Console.WriteLine(string.Join(" ", dran));
+}
+```
+m % | Fang am Ende wieder von vorn an, mit % n.
+! Jeder Gegner denkt etwa 24-mal pro Sekunde statt 60-mal. Das merkt niemand.
+% **Auswerten:** Aus gemessenen Bildzeiten: Durchschnitt, schlechtestes Bild und wie viele über 16,6 ms lagen. Format `Schnitt 14,0 | schlimmstes 40 | Ruckler 1`.
+```
+double[] ms = { 10, 11, 9, 40, 10, 12, 6 };
+Console.WriteLine("Schnitt ?");
+```
+```
+double[] ms = { 10, 11, 9, 40, 10, 12, 6 };
+Console.WriteLine($"Schnitt {ms.Average():0.0} | schlimmstes {ms.Max()} | Ruckler {ms.Count(m => m > 16.6)}");
+```
+! Der Durchschnitt sieht prima aus. Trotzdem hat es sichtbar geruckelt.
+## p-physik | Projekt: Eigene Physikbibliothek | spiele
+**Dein Auftrag:** eine kleine Physik-Bibliothek, die andere benutzen können: Körper, Schwerkraft, Boden, Stoß.
+Etappen: 1. Vektor und Körper, 2. Stoß mit Impuls, Abschluss: eine Welt mit Test.
+---
+Technische Hürde: **Energieerhaltung**. Nach einem Stoß darf nicht mehr Schwung da sein als vorher, sonst explodiert deine Welt.
+% **Etappe 1:** `Welt.Schritt(dt)` lässt alle Körper fallen (g = -10), erst Tempo, dann Ort. Unter 0 geht es nicht: `Y = 0`, Tempo umdrehen mal `Prall`.
+```
+var w = new Welt();
+var ball = new Koerper { Y = 5, Prall = 0.5 };
+w.Alle.Add(ball);
+for (int i = 0; i < 3; i++) { w.Schritt(0.5); Console.WriteLine($"{ball.Y:0.00} {ball.V:0.00}"); }
+class Koerper { public double Y, V, Prall; }
+class Welt { public List<Koerper> Alle = new(); public void Schritt(double dt) { } }
+```
+```
+var w = new Welt();
+var ball = new Koerper { Y = 5, Prall = 0.5 };
+w.Alle.Add(ball);
+for (int i = 0; i < 3; i++) { w.Schritt(0.5); Console.WriteLine($"{ball.Y:0.00} {ball.V:0.00}"); }
+class Koerper { public double Y, V, Prall; }
+class Welt
+{
+    public List<Koerper> Alle = new();
+    public void Schritt(double dt)
+    {
+        foreach (var k in Alle)
+        {
+            k.V += -10 * dt;
+            k.Y += k.V * dt;
+            if (k.Y < 0) { k.Y = 0; k.V = -k.V * k.Prall; }
+        }
+    }
+}
+```
+! Schreib dir auf, was die Bibliothek verspricht: „Nach jedem Schritt ist Y nie unter 0.“ Das kann man testen.
+% **Abschlussprüfung:** Stoß zweier Körper mit Masse. Prüfe selbst: Impuls (m·v zusammen) bleibt gleich. Lies `m1 v1 m2 v2`, gib neue Tempi und `ok` oder `falsch` für den Impuls aus.
+```
+var t = Console.ReadLine().Split(' ').Select(double.Parse).ToArray();
+double m1 = t[0], v1 = t[1], m2 = t[2], v2 = t[3];
+```
+```
+var t = Console.ReadLine().Split(' ').Select(double.Parse).ToArray();
+double m1 = t[0], v1 = t[1], m2 = t[2], v2 = t[3];
+double n1 = ((m1 - m2) * v1 + 2 * m2 * v2) / (m1 + m2);
+double n2 = ((m2 - m1) * v2 + 2 * m1 * v1) / (m1 + m2);
+Console.WriteLine($"{n1:0.0} {n2:0.0}");
+Console.WriteLine(Math.Abs(m1 * v1 + m2 * v2 - (m1 * n1 + m2 * n2)) < 0.0001 ? "ok" : "falsch");
+```
+< 1 6 1 0
+< 3 2 1 -2
+< 100 1 1 0
+! Eine Bibliothek, die ihre eigenen Naturgesetze prüft. So testen Profis Physik.
+## p-ecs | Projekt: Schnelles ECS | spiele
+**Dein Auftrag:** ein ECS wie die großen: Komponenten liegen in **dichten Arrays**, und trotzdem findet man jede sofort. Der Trick heißt **Sparse Set**.
+Etappen: 1. Sparse Set, Abschluss: System darüber mit `ref`.
+---
+Zwei Arrays: `dicht` enthält die Daten lückenlos, `wo[entity]` sagt, an welchem Platz sie liegen. Beim Löschen kommt das letzte auf den freien Platz.
+Technische Hürde: Nach dem Umziehen muss `wo` für das umgezogene Element stimmen.
+% **Etappe 1:** `Gib`, `Hat`, `Weg`. Danach müssen die Daten lückenlos sein.
+```
+var s = new Satz();
+s.Gib(5, "Held"); s.Gib(2, "Baum"); s.Gib(9, "Pfeil");
+s.Weg(5);
+Console.WriteLine(string.Join(" ", s.Alle()) + " | " + s.Hat(5) + " " + s.Hat(9) + " " + s.Hol(9));
+class Satz
+{
+    string[] daten = new string[100]; int[] wer = new int[100]; int[] wo = new int[100]; int n;
+    public Satz() => Array.Fill(wo, -1);
+    public IEnumerable<string> Alle() => daten.Take(n);
+    public void Gib(int e, string d) { }
+    public bool Hat(int e) => false;
+    public string Hol(int e) => "";
+    public void Weg(int e) { }
+}
+```
+```
+var s = new Satz();
+s.Gib(5, "Held"); s.Gib(2, "Baum"); s.Gib(9, "Pfeil");
+s.Weg(5);
+Console.WriteLine(string.Join(" ", s.Alle()) + " | " + s.Hat(5) + " " + s.Hat(9) + " " + s.Hol(9));
+class Satz
+{
+    string[] daten = new string[100]; int[] wer = new int[100]; int[] wo = new int[100]; int n;
+    public Satz() => Array.Fill(wo, -1);
+    public IEnumerable<string> Alle() => daten.Take(n);
+    public void Gib(int e, string d) { daten[n] = d; wer[n] = e; wo[e] = n++; }
+    public bool Hat(int e) => wo[e] >= 0;
+    public string Hol(int e) => daten[wo[e]];
+    public void Weg(int e)
+    {
+        int p = wo[e]; n--;
+        daten[p] = daten[n]; wer[p] = wer[n];
+        wo[wer[p]] = p;
+        wo[e] = -1;
+    }
+}
+```
+! Einfügen, Suchen, Löschen: alles O(1), und trotzdem liegt alles dicht. So arbeitet zum Beispiel die Bibliothek EnTT.
+% **Abschlussprüfung:** Generisch und mit `ref`, damit Systeme structs **direkt** ändern. `Hol(e)` gibt `ref T` zurück. Das System bewegt alle.
+```
+var orte = new Satz<Ort>();
+for (int e = 0; e < 3; e++) orte.Gib(e * 10, new Ort { X = e, Tempo = e + 1 });
+Bewege(orte.Alle());
+Console.WriteLine(orte.Hol(0).X + " " + orte.Hol(10).X + " " + orte.Hol(20).X);
+void Bewege(Span<Ort> alle) { }
+struct Ort { public int X, Tempo; }
+```
+```
+var orte = new Satz<Ort>();
+for (int e = 0; e < 3; e++) orte.Gib(e * 10, new Ort { X = e, Tempo = e + 1 });
+Bewege(orte.Alle());
+Console.WriteLine(orte.Hol(0).X + " " + orte.Hol(10).X + " " + orte.Hol(20).X);
+void Bewege(Span<Ort> alle)
+{
+    foreach (ref var o in alle) o.X += o.Tempo;
+}
+struct Ort { public int X, Tempo; }
+class Satz<T> where T : struct
+{
+    T[] daten = new T[100]; int[] wo = new int[1000]; int n;
+    public Satz() => Array.Fill(wo, -1);
+    public void Gib(int e, T d) { daten[n] = d; wo[e] = n++; }
+    public ref T Hol(int e) => ref daten[wo[e]];
+    public Span<T> Alle() => daten.AsSpan(0, n);
+}
+```
+m foreach\s*\(\s*ref|ref\s+var|alle\[i\] | Ohne ref änderst du nur Kopien. Nimm foreach (ref var o in alle).
+! Structs, Span, ref, Cache: Hier kommt alles aus dem Speicher-Pfad zusammen.

@@ -112,7 +112,7 @@ export function editor(start, { ohneStart = false } = {}) {
 }
 
 // Programm laufen lassen. eingaben = null: es wird gefragt. Ergebnis: { aus, fehler: [Text], ok, zeit }
-export function laufen(code, eingaben, ziel, zeile, zeitlimit = 0) {
+export function laufen(code, eingaben, ziel, zeile, zeitlimit = 0, stelle = null) {
   return new Promise((fertig) => {
     let aus = '', ok = true, uhr = null, zeit = false, lade = null; const fehler = [];
     const anf = () => { if (zeitlimit && !uhr) uhr = setTimeout(() => { zeit = true; ok = false; stopCsharp(); }, zeitlimit); };
@@ -125,9 +125,9 @@ export function laufen(code, eingaben, ziel, zeile, zeitlimit = 0) {
         if (n === null) { lade?.remove(); lade = null; anf(); return; }
         if (!ziel) return;
         if (!lade) { lade = h('p.csload'); ziel.prepend(lade); }
-        lade.textContent = von ? `C# wird geladen … ${n} von ${von} Teilen` : 'C# wird geladen (nur beim ersten Mal, ca. 26 MB) …';
+        lade.textContent = von ? `C# wird geladen … ${n} von ${von} Teilen` : 'C# wird geladen (nur beim ersten Mal, ca. 27 MB) …';
       },
-      stelle: (z, sp, k) => { if (pre && z) pre.append(h('button.csline.' + k, { text: 'Zeile ' + z, on: { click: () => zeile?.(z, sp) } }), ' '); },
+      stelle: (z, sp, k) => { if (k === 'err') stelle?.(z); if (pre && z) pre.append(h('button.csline.' + k, { text: 'Zeile ' + z, on: { click: () => zeile?.(z, sp) } }), ' '); },
       frage: () => new Promise((los) => {
         const f = h('input.field.ioin', { type: 'text', autocomplete: 'off', autocapitalize: 'off', placeholder: 'Eingabe, dann Enter' });
         const weg = () => { r.remove(); pre?.append(h('span.in', { text: f.value + '\n' })); los(f.value); };
@@ -229,7 +229,7 @@ function code(q, { bereit }) {
     // Erst muss es laufen, dann zählt, ob der verlangte Weg benutzt wurde
     if (!arten.length || arten[0] !== 'zeichen') for (const [rx, was] of q.r || []) if (!new RegExp(rx).test(src)) { if (ok) arten = q.w.slice(0, 1); ok = false; reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, ...inline(was)))); }
     erg.replaceChildren(...reihen);
-    return { ok, offen: !ok, gezeigt, versuche, arten };
+    return { ok, offen: !ok, gezeigt, versuche, arten, src };
   }
   return { el: h('div', null, zeigEin, ed.el, erg, h('div.dvbleiste', null, tipp, loes), mehr), pruefen, sperren: () => { ed.ta.readOnly = true; } };
 }

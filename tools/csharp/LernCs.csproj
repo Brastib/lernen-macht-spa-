@@ -18,12 +18,12 @@
     <CompressionEnabled>false</CompressionEnabled>
     <WasmEmitSymbolMap>false</WasmEmitSymbolMap>
     <!-- Liste der Bibliotheken, die eigene Programme benutzen dürfen -->
-    <Erlaubt>System.Private.CoreLib;System.Runtime;System.Console;System.Collections;System.Collections.Concurrent;System.Collections.Immutable;System.Collections.Specialized;System.Linq;System.Linq.Expressions;System.ObjectModel;System.Memory;System.Numerics.Vectors;System.Runtime.Extensions;System.Runtime.Numerics;System.Runtime.InteropServices;System.Text.RegularExpressions;System.Text.Json;System.Text.Encoding.Extensions;System.Text.Encodings.Web;System.Threading;System.Threading.Tasks;System.Threading.Thread;System.Threading.Timer;System.Diagnostics.Debug;System.Diagnostics.StackTrace;System.Runtime.Extensions;System.ComponentModel;System.ComponentModel.Primitives;System.Globalization;System.IO;System.Resources.ResourceManager;System.Reflection;System.Security.Cryptography;Microsoft.CSharp;netstandard</Erlaubt>
+    <Erlaubt>System.Private.CoreLib;System.Runtime;System.Console;System.Collections;System.Collections.Concurrent;System.Collections.Immutable;System.Collections.Specialized;System.Linq;System.Linq.Expressions;System.ObjectModel;System.Memory;System.Numerics.Vectors;System.Runtime.Extensions;System.Runtime.Numerics;System.Runtime.InteropServices;System.Text.RegularExpressions;System.Text.Json;System.Text.Encoding.Extensions;System.Text.Encodings.Web;System.Threading;System.Threading.Tasks;System.Threading.Thread;System.Threading.ThreadPool;System.Threading.Timer;System.Diagnostics.Debug;System.Diagnostics.StackTrace;System.Runtime.Extensions;System.ComponentModel;System.ComponentModel.Primitives;System.Globalization;System.IO;System.Resources.ResourceManager;System.Reflection;System.Security.Cryptography;System.Threading.Channels;System.Linq.Parallel;System.Threading.Tasks.Parallel;System.Reflection.Primitives;System.Reflection.Emit;System.Reflection.Emit.Lightweight;System.Reflection.Emit.ILGeneration;System.Reflection.Metadata;System.Runtime.CompilerServices.Unsafe;System.Runtime.Loader;System.Xml.ReaderWriter;System.Xml.XDocument;System.Numerics.Vectors;Microsoft.CSharp;netstandard</Erlaubt>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <TrimmerRootAssembly Include="$(Erlaubt)" />
-    <TrimmerRootAssembly Include="LernCs;Microsoft.CodeAnalysis;Microsoft.CodeAnalysis.CSharp;System.Reflection.Metadata" />
+    <TrimmerRootAssembly Include="LernCs;System.Private.Xml.Linq;Microsoft.CodeAnalysis;Microsoft.CodeAnalysis.CSharp;System.Reflection.Metadata" />
     <EmbeddedResource Include="obj/refs.zip" LogicalName="refs.zip" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,884 @@
+# Algorithmen für Profis | Graphen, Haufen und clevere Abkürzungen | Algorithmen | 15
+## kette | Linked Lists: Kette statt Reihe | denken
+Ein Array liegt am Stück. Eine **verkettete Liste** besteht aus einzelnen Knoten, und jeder kennt nur den **nächsten**.
+```
+var a = new Knoten("rot"); a.Weiter = new Knoten("grün"); a.Weiter.Weiter = new Knoten("blau");
+var neu = new Knoten("gelb") { Weiter = a.Weiter };   // nach „rot“ einfügen
+a.Weiter = neu;
+for (var k = a; k != null; k = k.Weiter) Console.Write(k.Wert + " ");
+Console.WriteLine();
+class Knoten { public string Wert; public Knoten Weiter; public Knoten(string w) => Wert = w; }
+```
+Einfügen kostet nur zwei Verweise, egal wie lang die Liste ist: O(1). Dafür dauert „gib mir Platz 500“ O(n), denn du musst dich durchhangeln.
+---
+In der Praxis gewinnt fast immer `List<T>`. Warum? Die Knoten liegen überall verstreut, und die CPU muss ständig auf den Speicher warten.
+Trotzdem musst du das Prinzip kennen: Es steckt in Hash-Tabellen, in `LinkedList<T>`, in Undo-Verläufen und in jedem Vorstellungsgespräch.
+i Eine Schnitzeljagd: Jeder Zettel verrät nur, wo der nächste liegt. Den zehnten findest du nur über die neun davor.
+x Beim Einfügen zuerst `a.Weiter = neu` setzen. Dann ist der Rest der Kette verloren. Erst den neuen anhängen, dann umbiegen.
+k Kette: Einfügen billig, Suchen teuer. In der Praxis meistens List nehmen.
+```s
+var k = new Knoten(1) { Weiter = new Knoten(2) };
+for (var x = k; x != null; x = x.Weiter) Console.WriteLine(x.Wert);
+class Knoten { public int Wert; public Knoten Weiter; public Knoten(int w) => Wert = w; }
+```
+? Wann ist eine verkettete Liste im Vorteil?
++ Beim Einfügen an einer Stelle, die du schon in der Hand hast
+- Beim Zugriff auf Platz 1000
+- Beim Sortieren
+! Sonst gewinnt das Array, schon wegen des CPU-Caches.
+% Der Klassiker: **Dreh die Kette um.** Du brauchst drei Verweise: vorher, jetzt, nächster.
+```
+var k = Bau(1, 2, 3, 4);
+k = Umdrehen(k);
+for (var x = k; x != null; x = x.Weiter) Console.Write(x.Wert + " ");
+Console.WriteLine();
+Knoten Umdrehen(Knoten k) => k;
+Knoten Bau(params int[] w) { Knoten k = null; for (int i = w.Length - 1; i >= 0; i--) k = new Knoten { Wert = w[i], Weiter = k }; return k; }
+class Knoten { public int Wert; public Knoten Weiter; }
+```
+```
+var k = Bau(1, 2, 3, 4);
+k = Umdrehen(k);
+for (var x = k; x != null; x = x.Weiter) Console.Write(x.Wert + " ");
+Console.WriteLine();
+Knoten Umdrehen(Knoten k)
+{
+    Knoten vorher = null;
+    while (k != null)
+    {
+        var naechster = k.Weiter;
+        k.Weiter = vorher;
+        vorher = k;
+        k = naechster;
+    }
+    return vorher;
+}
+Knoten Bau(params int[] w) { Knoten k = null; for (int i = w.Length - 1; i >= 0; i--) k = new Knoten { Wert = w[i], Weiter = k }; return k; }
+class Knoten { public int Wert; public Knoten Weiter; }
+```
+! Die häufigste Übung im Vorstellungsgespräch überhaupt. Mal es dir einmal mit Pfeilen auf.
+% **Hase und Igel:** Hat die Kette einen Kreis? Ein Läufer geht einen Schritt, einer zwei. Treffen sie sich, gibt es einen Kreis. Kein `HashSet`!
+```
+var a = new Knoten(); var b = new Knoten(); var c = new Knoten();
+a.Weiter = b; b.Weiter = c;
+Console.WriteLine(Kreis(a));
+c.Weiter = b;
+Console.WriteLine(Kreis(a));
+bool Kreis(Knoten k) => false;
+class Knoten { public Knoten Weiter; }
+```
+```
+var a = new Knoten(); var b = new Knoten(); var c = new Knoten();
+a.Weiter = b; b.Weiter = c;
+Console.WriteLine(Kreis(a));
+c.Weiter = b;
+Console.WriteLine(Kreis(a));
+bool Kreis(Knoten k)
+{
+    Knoten igel = k, hase = k;
+    while (hase?.Weiter != null)
+    {
+        igel = igel.Weiter;
+        hase = hase.Weiter.Weiter;
+        if (igel == hase) return true;
+    }
+    return false;
+}
+class Knoten { public Knoten Weiter; }
+```
+m ^(?![\s\S]*HashSet) | Diesmal ohne HashSet, nur mit zwei Verweisen.
+! Auf einer Rundstrecke holt der Schnelle den Langsamen immer ein. Auf einer Geraden nie.
+## hashtab | Hash Tables: Wie ein Dictionary wirklich sucht | denken
+Ein `Dictionary` findet unter einer Million Einträgen den richtigen **sofort**. Trick: Aus dem Schlüssel wird eine Zahl gerechnet (**Hash**), und die sagt, in welchem **Fach** er liegt.
+```
+int faecher = 8;
+foreach (string s in new[] { "Kim", "Ali", "Mia" })
+    Console.WriteLine($"{s} → Fach {Hash(s) % faecher}");
+int Hash(string s)
+{
+    int h = 0;
+    foreach (char c in s) h = h * 31 + c;
+    return Math.Abs(h);
+}
+```
+---
+Landen zwei im selben Fach, ist das eine **Kollision**. Das ist normal. Im Fach liegt dann eine kleine Liste, und dort wird verglichen.
+Wird es zu voll, verdoppelt das Dictionary die Fächer und sortiert alles neu ein (**Rehash**).
+Darum die Regel für eigene Schlüssel: Überschreibst du `Equals`, **musst** du auch `GetHashCode` überschreiben. Gleiche Dinge brauchen denselben Hash! Mit `record` bekommst du beides geschenkt.
+i Die Garderobe im Theater: Deine Nummer sagt sofort, welcher Haken. Niemand geht alle Mäntel durch.
+x Einen Schlüssel **verändern**, nachdem er im Dictionary steckt. Sein Hash ändert sich, und er liegt im falschen Fach, für immer unauffindbar.
+k Hash rechnen, Fach finden, im Fach vergleichen: im Schnitt O(1).
+```s
+int fach = Math.Abs("Kim".Length * 31) % 8;   // Schlüssel → Zahl → Fach
+// eigener Schlüssel: am besten record, dann passen Equals und GetHashCode
+var d = new Dictionary<Ort, string> { [new(1, 2)] = "Truhe" };
+Console.WriteLine(d[new(1, 2)]);
+record Ort(int X, int Y);
+```
+> Was wird ausgegeben?
+```
+var d = new Dictionary<Ort, int>();
+d[new Ort(1)] = 5;
+Console.WriteLine(d.ContainsKey(new Ort(1)));
+class Ort { int x; public Ort(int x) => this.x = x; }
+```
+! Eine normale Klasse vergleicht nach Objekt. Das zweite `new Ort(1)` ist ein anderes und hat einen anderen Hash. Mit `record` stünde da `True`.
+% Bau dein eigenes Dictionary mit 4 Fächern: `Setze` (überschreibt vorhandene) und `Hole` (sonst -1).
+```
+var t = new Tabelle();
+t.Setze("a", 1); t.Setze("e", 2); t.Setze("i", 3); t.Setze("a", 9);
+Console.WriteLine(t.Hole("a") + " " + t.Hole("e") + " " + t.Hole("i") + " " + t.Hole("x"));
+class Tabelle
+{
+    List<(string k, int w)>[] fach = new List<(string, int)>[4];
+    int Platz(string k) => k[0] % 4;
+    public void Setze(string k, int w) { }
+    public int Hole(string k) => -1;
+}
+```
+```
+var t = new Tabelle();
+t.Setze("a", 1); t.Setze("e", 2); t.Setze("i", 3); t.Setze("a", 9);
+Console.WriteLine(t.Hole("a") + " " + t.Hole("e") + " " + t.Hole("i") + " " + t.Hole("x"));
+class Tabelle
+{
+    List<(string k, int w)>[] fach = new List<(string, int)>[4];
+    int Platz(string k) => k[0] % 4;
+    public void Setze(string k, int w)
+    {
+        var f = fach[Platz(k)] ??= new();
+        int i = f.FindIndex(x => x.k == k);
+        if (i >= 0) f[i] = (k, w); else f.Add((k, w));
+    }
+    public int Hole(string k)
+    {
+        var f = fach[Platz(k)];
+        if (f != null) foreach (var x in f) if (x.k == k) return x.w;
+        return -1;
+    }
+}
+```
+! `a`, `e` und `i` landen alle im selben Fach. Trotzdem findet deine Tabelle jeden.
+% Mach `Ort` als Schlüssel brauchbar, ohne `record`: Überschreib `Equals` und `GetHashCode` (`HashCode.Combine`).
+```
+var d = new Dictionary<Ort, string> { [new Ort(2, 3)] = "Truhe" };
+Console.WriteLine(d.TryGetValue(new Ort(2, 3), out var s) ? s : "nichts");
+class Ort
+{
+    public int X, Y;
+    public Ort(int x, int y) { X = x; Y = y; }
+}
+```
+```
+var d = new Dictionary<Ort, string> { [new Ort(2, 3)] = "Truhe" };
+Console.WriteLine(d.TryGetValue(new Ort(2, 3), out var s) ? s : "nichts");
+class Ort
+{
+    public int X, Y;
+    public Ort(int x, int y) { X = x; Y = y; }
+    public override bool Equals(object o) => o is Ort a && a.X == X && a.Y == Y;
+    public override int GetHashCode() => HashCode.Combine(X, Y);
+}
+```
+m override\s+int\s+GetHashCode | Es fehlt GetHashCode.
+m override\s+bool\s+Equals | Es fehlt Equals.
+! Nur `Equals` reicht nicht: Ohne passenden Hash wird schon im falschen Fach gesucht.
+## bst | Binary Search Trees | denken
+Ein **binärer Suchbaum** hat eine Regel: **Links steht Kleineres, rechts Größeres.** Bei jedem Schritt fällt die Hälfte weg, wie beim Zahlenraten.
+```
+Knoten w = null;
+foreach (int n in new[] { 50, 30, 70, 20, 40 }) w = Rein(w, n);
+Sortiert(w);
+Console.WriteLine();
+Knoten Rein(Knoten k, int n)
+{
+    if (k == null) return new Knoten { N = n };
+    if (n < k.N) k.L = Rein(k.L, n); else if (n > k.N) k.R = Rein(k.R, n);
+    return k;
+}
+void Sortiert(Knoten k) { if (k == null) return; Sortiert(k.L); Console.Write(k.N + " "); Sortiert(k.R); }
+class Knoten { public int N; public Knoten L, R; }
+```
+Links, ich, rechts: Der Durchlauf (**In-Order**) gibt alles sortiert aus.
+---
+Suchen, Einfügen und Löschen kosten O(log n), **wenn der Baum schön breit ist**. Fügst du schon Sortiertes ein, wird er zur Kette: O(n).
+Darum balancieren echte Bäume sich selbst, zum Beispiel der **Rot-Schwarz-Baum** in `SortedDictionary` und `SortedSet`.
+i Zahlenraten: „höher“, „tiefer“. Jede Antwort wirft die Hälfte weg.
+x Sortierte Daten in einen einfachen BST einfügen und sich wundern, dass er langsam ist.
+k Links kleiner, rechts größer. Schnell, solange der Baum breit bleibt.
+```s
+var s = new SortedSet<int> { 5, 1, 3 };        // balancierter Baum
+Console.WriteLine(string.Join(" ", s));         // 1 3 5
+Console.WriteLine(s.Min + " " + s.Max);
+```
+? Du fügst 1, 2, 3, 4, 5 der Reihe nach ein. Wie sieht der Baum aus?
++ Eine Kette nach rechts
+- Schön gleichmäßig
+- Alles hängt links
+! Jede Zahl ist größer als die vorige, also immer rechts.
+% Schreib `Enthaelt` und `Hoehe` (leer = 0).
+```
+Knoten w = null;
+foreach (int n in new[] { 8, 3, 10, 1, 6, 7 }) w = Rein(w, n);
+Console.WriteLine(Enthaelt(w, 7) + " " + Enthaelt(w, 9) + " " + Hoehe(w));
+bool Enthaelt(Knoten k, int n) => false;
+int Hoehe(Knoten k) => 0;
+Knoten Rein(Knoten k, int n) { if (k == null) return new Knoten { N = n }; if (n < k.N) k.L = Rein(k.L, n); else k.R = Rein(k.R, n); return k; }
+class Knoten { public int N; public Knoten L, R; }
+```
+```
+Knoten w = null;
+foreach (int n in new[] { 8, 3, 10, 1, 6, 7 }) w = Rein(w, n);
+Console.WriteLine(Enthaelt(w, 7) + " " + Enthaelt(w, 9) + " " + Hoehe(w));
+bool Enthaelt(Knoten k, int n)
+{
+    while (k != null && k.N != n) k = n < k.N ? k.L : k.R;
+    return k != null;
+}
+int Hoehe(Knoten k) => k == null ? 0 : 1 + Math.Max(Hoehe(k.L), Hoehe(k.R));
+Knoten Rein(Knoten k, int n) { if (k == null) return new Knoten { N = n }; if (n < k.N) k.L = Rein(k.L, n); else k.R = Rein(k.R, n); return k; }
+class Knoten { public int N; public Knoten L, R; }
+```
+! Suchen braucht keine Rekursion: einfach immer in die richtige Richtung absteigen.
+% Prüf, ob ein Baum **wirklich** ein Suchbaum ist. Achtung Falle: Es reicht nicht, nur Vater und Kind zu vergleichen. Gib jedem Ast mit, zwischen welchen Grenzen er liegen muss.
+```
+var gut = new Knoten(5, new Knoten(3, null, null), new Knoten(8, null, null));
+var falle = new Knoten(5, new Knoten(3, null, new Knoten(9, null, null)), null);
+Console.WriteLine(Gueltig(gut) + " " + Gueltig(falle));
+bool Gueltig(Knoten k) => k == null || (k.L == null || k.L.N < k.N) && (k.R == null || k.R.N > k.N) && Gueltig(k.L) && Gueltig(k.R);
+record Knoten(int N, Knoten L, Knoten R);
+```
+```
+var gut = new Knoten(5, new Knoten(3, null, null), new Knoten(8, null, null));
+var falle = new Knoten(5, new Knoten(3, null, new Knoten(9, null, null)), null);
+Console.WriteLine(Gueltig(gut) + " " + Gueltig(falle));
+bool Gueltig(Knoten k, int von = int.MinValue, int bis = int.MaxValue)
+    => k == null || k.N > von && k.N < bis && Gueltig(k.L, von, k.N) && Gueltig(k.R, k.N, bis);
+record Knoten(int N, Knoten L, Knoten R);
+```
+! Die 9 ist zwar größer als ihr Vater 3, liegt aber links von der 5. Erst die Grenzen decken das auf.
+## heap | Heaps: Der Wichtigste steht immer oben | denken
+Oft brauchst du nicht alles sortiert, sondern nur **immer wieder das Kleinste**: das nächste Ereignis, den nächsten Gegner am Zug. Dafür gibt es den **Heap** (Haufen).
+Regel: Jeder Vater ist kleiner als seine Kinder. Mehr nicht. Er steckt in einem **einfachen Array**: Kinder von Platz `i` stehen auf `2i+1` und `2i+2`.
+```
+var h = new PriorityQueue<string, int>();
+h.Enqueue("Hausaufgaben", 3); h.Enqueue("Feuer löschen", 1); h.Enqueue("Zocken", 9);
+while (h.Count > 0) Console.WriteLine(h.Dequeue());
+```
+`PriorityQueue` ist der fertige Heap: kleinste Zahl zuerst. Rein und raus kosten O(log n).
+---
+**Einfügen:** hinten anhängen, dann hochtauschen, solange der Vater größer ist.
+**Herausnehmen:** oben weg, das letzte Element nach oben, dann mit dem kleineren Kind heruntertauschen.
+Nicht verwechseln: Der **Speicher**-Heap heißt nur zufällig genauso.
+i Notaufnahme: Es geht nicht der Reihe nach, sondern nach Dringlichkeit. Wer als 7. kommt, muss niemand vorher wissen.
+x Nach jedem Einfügen die ganze Liste sortieren. Das kostet O(n log n) statt O(log n).
+k Heap: Das Kleinste liegt oben, Einfügen und Herausnehmen kosten O(log n).
+```s
+var pq = new PriorityQueue<string, int>();
+pq.Enqueue("spät", 9); pq.Enqueue("zuerst", 1);
+Console.WriteLine(pq.Dequeue());               // zuerst
+```
+> Was wird ausgegeben?
+```
+var p = new PriorityQueue<string, int>();
+p.Enqueue("a", -5); p.Enqueue("b", -9); p.Enqueue("c", 0);
+Console.WriteLine(p.Dequeue());
+```
+! -9 ist die kleinste Zahl. Für „größte zuerst“ dreht man einfach das Vorzeichen um.
+% Bau den Heap selbst: `Rein` (hochtauschen) und `Raus` (heruntertauschen).
+```
+var h = new Haufen();
+foreach (int n in new[] { 5, 3, 8, 1, 9, 2 }) h.Rein(n);
+while (h.Anzahl > 0) Console.Write(h.Raus() + " ");
+Console.WriteLine();
+class Haufen
+{
+    List<int> a = new();
+    public int Anzahl => a.Count;
+    public void Rein(int n) => a.Add(n);
+    public int Raus() { int r = a[0]; a.RemoveAt(0); return r; }
+}
+```
+```
+var h = new Haufen();
+foreach (int n in new[] { 5, 3, 8, 1, 9, 2 }) h.Rein(n);
+while (h.Anzahl > 0) Console.Write(h.Raus() + " ");
+Console.WriteLine();
+class Haufen
+{
+    List<int> a = new();
+    public int Anzahl => a.Count;
+    public void Rein(int n)
+    {
+        a.Add(n);
+        for (int i = a.Count - 1; i > 0 && a[i] < a[(i - 1) / 2]; i = (i - 1) / 2)
+            (a[i], a[(i - 1) / 2]) = (a[(i - 1) / 2], a[i]);
+    }
+    public int Raus()
+    {
+        int r = a[0], i = 0;
+        a[0] = a[^1]; a.RemoveAt(a.Count - 1);
+        while (true)
+        {
+            int k = 2 * i + 1;
+            if (k + 1 < a.Count && a[k + 1] < a[k]) k++;
+            if (k >= a.Count || a[i] <= a[k]) return r;
+            (a[i], a[k]) = (a[k], a[i]);
+            i = k;
+        }
+    }
+}
+```
+m \(i - 1\)\s*/\s*2 | Der Vater von Platz i steht auf (i - 1) / 2.
+! Alles herausnehmen ergibt eine sortierte Folge. Das ist Heapsort.
+% **Top 3** aus vielen Punkten, ohne alles zu sortieren: Halte einen Heap mit höchstens 3 Einträgen. Kommt ein vierter, fliegt der kleinste raus. Ausgabe aufsteigend.
+```
+int[] punkte = { 40, 95, 12, 77, 63, 88, 5 };
+var top = new PriorityQueue<int, int>();
+```
+```
+int[] punkte = { 40, 95, 12, 77, 63, 88, 5 };
+var top = new PriorityQueue<int, int>();
+foreach (int p in punkte)
+{
+    top.Enqueue(p, p);
+    if (top.Count > 3) top.Dequeue();
+}
+while (top.Count > 0) Console.WriteLine(top.Dequeue());
+```
+m Count\s*>\s*3|Count\s*==\s*4 | Wirf den kleinsten raus, sobald es mehr als 3 sind.
+! Bei einer Milliarde Werten passt trotzdem alles in drei Plätze.
+## graph | Graphen: Alles hängt zusammen | denken
+Ein **Graph** besteht aus **Knoten** und **Kanten**: Orte und Straßen, Freunde und Freundschaften, Aufgaben und Abhängigkeiten.
+Gespeichert wird er meist als **Nachbarliste**:
+```
+var g = new Dictionary<string, List<string>>();
+Kante("König", "Erbach"); Kante("Erbach", "Michelstadt"); Kante("König", "Höchst");
+Console.WriteLine(string.Join(", ", g["König"]));
+void Kante(string a, string b)
+{
+    (g.TryGetValue(a, out var x) ? x : g[a] = new()).Add(b);
+    (g.TryGetValue(b, out var y) ? y : g[b] = new()).Add(a);
+}
+```
+Kanten können eine **Richtung** haben (folgt auf Instagram) und ein **Gewicht** (Kilometer).
+---
+Zwei Arten, ihn abzulaufen:
+**Breitensuche (BFS)** mit einer Queue: erst alle Nachbarn, dann deren Nachbarn. Findet den Weg mit den wenigsten Schritten.
+**Tiefensuche (DFS)** mit Rekursion: erst einen Weg bis ans Ende. Gut für „Was gehört zusammen?“ und „Gibt es einen Kreis?“.
+Beide brauchen ein `HashSet` mit dem, was schon besucht ist. Sonst läufst du ewig im Kreis.
+i Der U-Bahn-Plan: Es ist egal, wie krumm die Strecke wirklich ist. Nur wer mit wem verbunden ist, zählt.
+x Das Merken der besuchten Knoten vergessen. Bei einem Kreis hängt sich das Programm auf.
+k Graph = Knoten und Kanten. BFS findet kurze Wege, DFS findet Zusammenhänge.
+```s
+var g = new Dictionary<string, string[]> { ["a"] = new[] { "b" }, ["b"] = new string[0] };
+var da = new HashSet<string>();
+void Tief(string k) { if (!da.Add(k)) return; foreach (var n in g[k]) Tief(n); }
+Tief("a");
+Console.WriteLine(da.Count);
+```
+? Wer kennt wen über möglichst wenige Ecken? Was nimmst du?
++ Breitensuche mit einer Queue
+- Tiefensuche mit Rekursion
+- Sortieren
+! Sie geht Ring für Ring nach außen, der erste Treffer ist der kürzeste.
+% Zähl die **Inseln** auf der Karte: `#` ist Land, `.` Wasser. Land hängt waagerecht und senkrecht zusammen.
+```
+string[] karte = { "##..#", "#...#", "..#..", "...##" };
+```
+```
+string[] karte = { "##..#", "#...#", "..#..", "...##" };
+var da = new HashSet<(int, int)>();
+int inseln = 0;
+for (int y = 0; y < karte.Length; y++)
+    for (int x = 0; x < karte[y].Length; x++)
+        if (karte[y][x] == '#' && !da.Contains((x, y))) { inseln++; Flute(x, y); }
+Console.WriteLine(inseln);
+void Flute(int x, int y)
+{
+    if (y < 0 || y >= karte.Length || x < 0 || x >= karte[y].Length || karte[y][x] != '#' || !da.Add((x, y))) return;
+    Flute(x + 1, y); Flute(x - 1, y); Flute(x, y + 1); Flute(x, y - 1);
+}
+```
+! Das ist auch der Farbeimer in jedem Malprogramm.
+% **Reihenfolge finden** (Topologisches Sortieren): Welche Aufgabe kommt wann? Nimm immer alphabetisch die erste, deren Vorgänger alle fertig sind. Geht nichts mehr: `Kreis!`.
+```
+var braucht = new Dictionary<string, List<string>>();
+foreach (string z in Console.ReadLine().Split(' '))   // "Dach<Wand" = Dach braucht Wand
+{
+    var t = z.Split('<');
+    if (!braucht.ContainsKey(t[0])) braucht[t[0]] = new();
+    if (t.Length > 1) { braucht[t[0]].Add(t[1]); if (!braucht.ContainsKey(t[1])) braucht[t[1]] = new(); }
+}
+```
+```
+var braucht = new Dictionary<string, List<string>>();
+foreach (string z in Console.ReadLine().Split(' '))   // "Dach<Wand" = Dach braucht Wand
+{
+    var t = z.Split('<');
+    if (!braucht.ContainsKey(t[0])) braucht[t[0]] = new();
+    if (t.Length > 1) { braucht[t[0]].Add(t[1]); if (!braucht.ContainsKey(t[1])) braucht[t[1]] = new(); }
+}
+var fertig = new List<string>();
+while (fertig.Count < braucht.Count)
+{
+    var k = braucht.Keys.Where(x => !fertig.Contains(x) && braucht[x].All(fertig.Contains)).OrderBy(x => x).FirstOrDefault();
+    if (k == null) { fertig = new() { "Kreis!" }; break; }
+    fertig.Add(k);
+}
+Console.WriteLine(string.Join(" ", fertig));
+```
+< Dach<Wand Wand<Boden Tür<Wand
+< A<B B<C C<A
+! So entscheidet auch der Compiler, welches Projekt zuerst gebaut wird. Kreis = Fehlermeldung.
+## dijkstra | Dijkstra: Der wirklich kürzeste Weg | denken
+Breitensuche zählt Schritte. Aber drei kurze Straßen können schneller sein als eine lange. **Dijkstra** rechnet mit Kosten.
+Idee: Nimm immer den Ort, der bisher am **billigsten** erreichbar ist, und schau, ob es über ihn zu den Nachbarn günstiger wird.
+```
+var g = new Dictionary<string, (string nach, int km)[]>
+{
+    ["A"] = new[] { ("B", 1), ("C", 10) }, ["B"] = new[] { ("C", 2) }, ["C"] = new (string, int)[0],
+};
+var d = new Dictionary<string, int> { ["A"] = 0 };
+var q = new PriorityQueue<string, int>();
+q.Enqueue("A", 0);
+while (q.TryDequeue(out var o, out int bisher))
+{
+    if (bisher > d[o]) continue;                       // veraltet
+    foreach (var (n, km) in g[o])
+        if (!d.TryGetValue(n, out int alt) || bisher + km < alt) { d[n] = bisher + km; q.Enqueue(n, d[n]); }
+}
+Console.WriteLine(d["C"]);
+```
+Direkt wären es 10, über B nur 3.
+---
+Willst du auch den **Weg** wissen, merk dir zu jedem Ort, **woher** du kamst, und geh am Ende rückwärts.
+Einzige Bedingung: keine negativen Kosten. Sonst könnte ein schon fertiger Ort plötzlich billiger werden.
+i Wasser, das vom Start aus in alle Richtungen läuft: Es erreicht zuerst, was am nächsten ist.
+x Veraltete Einträge in der Queue nicht überspringen. Es stimmt dann zwar, wird aber viel langsamer.
+k Immer den billigsten offenen Ort nehmen und die Nachbarn verbessern.
+```s
+var d = new Dictionary<string, int> { ["Start"] = 0 };     // bisher billigste Kosten
+var q = new PriorityQueue<string, int>();
+q.Enqueue("Start", 0);                                     // billigster zuerst
+// herausnehmen → Nachbarn verbessern → wieder hinein
+```
+? Wann liefert Dijkstra falsche Ergebnisse?
++ Bei negativen Kosten
+- Bei Kreisen
+- Bei mehr als 1000 Orten
+! Kreise machen nichts aus, sie werden nie billiger.
+% Gib auch den Weg aus: `A > B > D (4)`. Merk dir in `von`, woher jeder Ort kam.
+```
+var g = new Dictionary<string, (string n, int km)[]>
+{
+    ["A"] = new[] { ("B", 1), ("C", 5) }, ["B"] = new[] { ("C", 3), ("D", 3) }, ["C"] = new[] { ("D", 1) }, ["D"] = new (string, int)[0],
+};
+var d = new Dictionary<string, int> { ["A"] = 0 };
+var von = new Dictionary<string, string>();
+Console.WriteLine("A > D (?)");
+```
+```
+var g = new Dictionary<string, (string n, int km)[]>
+{
+    ["A"] = new[] { ("B", 1), ("C", 5) }, ["B"] = new[] { ("C", 3), ("D", 3) }, ["C"] = new[] { ("D", 1) }, ["D"] = new (string, int)[0],
+};
+var d = new Dictionary<string, int> { ["A"] = 0 };
+var von = new Dictionary<string, string>();
+var q = new PriorityQueue<string, int>();
+q.Enqueue("A", 0);
+while (q.TryDequeue(out var o, out int k))
+{
+    if (k > d[o]) continue;
+    foreach (var (n, km) in g[o])
+        if (!d.ContainsKey(n) || k + km < d[n]) { d[n] = k + km; von[n] = o; q.Enqueue(n, d[n]); }
+}
+var weg = new List<string> { "D" };
+while (von.TryGetValue(weg[0], out var v)) weg.Insert(0, v);
+Console.WriteLine($"{string.Join(" > ", weg)} ({d["D"]})");
+```
+m von\[ | Merk dir in von[…], woher du kamst.
+! Das ist das Herz jedes Navis.
+% Auf dem Raster: Jede Ziffer ist, wie viel ein Feld kostet. Finde die niedrigsten Gesamtkosten von oben links nach unten rechts (Startfeld zählt nicht).
+```
+string[] feld = { "1911", "1191", "9111" };
+```
+```
+string[] feld = { "1911", "1191", "9111" };
+int h = feld.Length, b = feld[0].Length;
+var d = new Dictionary<(int x, int y), int> { [(0, 0)] = 0 };
+var q = new PriorityQueue<(int x, int y), int>();
+q.Enqueue((0, 0), 0);
+while (q.TryDequeue(out var p, out int k))
+{
+    if (k > d[p]) continue;
+    foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+    {
+        var n = (x: p.x + dx, y: p.y + dy);
+        if (n.x < 0 || n.y < 0 || n.x >= b || n.y >= h) continue;
+        int neu = k + (feld[n.y][n.x] - '0');
+        if (!d.TryGetValue(n, out int alt) || neu < alt) { d[n] = neu; q.Enqueue(n, neu); }
+    }
+}
+Console.WriteLine(d[(b - 1, h - 1)]);
+```
+m PriorityQueue | Nimm eine PriorityQueue.
+! Sumpf kostet 9, Straße kostet 1: So laufen Einheiten im Strategiespiel klug außen herum.
+## astern | A*: Dijkstra mit Kompass | spiele
+Dijkstra sucht in **alle** Richtungen gleich, auch weg vom Ziel. **A\*** (sprich: A-Stern) schätzt zusätzlich, wie weit es noch ist: `Kosten bisher + Schätzung bis zum Ziel`. Damit läuft die Suche fast geradeaus.
+Die Schätzung heißt **Heuristik**. Auf einem Raster ohne Diagonalen nimmt man die **Manhattan-Entfernung**:
+```
+int Schaetze((int x, int y) a, (int x, int y) b) => Math.Abs(a.x - b.x) + Math.Abs(a.y - b.y);
+Console.WriteLine(Schaetze((1, 1), (4, 5)));
+```
+---
+Eine Bedingung: Die Schätzung darf **nie zu hoch** sein. Sonst ist der gefundene Weg vielleicht nicht der kürzeste. Schätzt du immer 0, hast du wieder Dijkstra.
+Der Code ist fast derselbe, nur die Priorität ändert sich:
+```text
+q.Enqueue(nachbar, neueKosten + Schaetze(nachbar, ziel));
+```
+i Du suchst den Bahnhof in einer fremden Stadt. Dijkstra läuft alle Straßen im Kreis ab. A* sieht den Turm und geht erst mal in seine Richtung.
+x Die Schätzung zu groß machen, damit es schneller wird. Dann findet A* zwar einen Weg, aber manchmal einen Umweg. In Spielen macht man das trotzdem oft mit Absicht.
+k A* = bisherige Kosten + Schätzung bis zum Ziel, und die Schätzung darf nie zu hoch sein.
+u Gib im Studio einem Gegner ein Skript, das den Spieler verfolgt. Erst geradeaus, dann um Wände herum mit deinem A*.
+```s
+int Schaetze(int x, int y, int zx, int zy) => Math.Abs(x - zx) + Math.Abs(y - zy);
+int prioritaet = 5 + Schaetze(1, 1, 4, 1);     // Kosten bisher + Rest geschätzt
+```
+? Was passiert, wenn die Schätzung immer 0 ist?
++ A* verhält sich genau wie Dijkstra
+- A* findet keinen Weg
+- A* wird schneller
+! Ohne Kompass sucht er wieder in alle Richtungen.
+% Schreib A* auf dem Raster: `S` Start, `Z` Ziel, `#` Wand. Gib die Länge des kürzesten Weges aus, oder `kein Weg`.
+```
+string[] k = Console.ReadLine().Split('/');
+```
+```
+string[] k = Console.ReadLine().Split('/');
+(int x, int y) start = Finde('S'), ziel = Finde('Z');
+var d = new Dictionary<(int x, int y), int> { [start] = 0 };
+var q = new PriorityQueue<(int x, int y), int>();
+q.Enqueue(start, 0);
+while (q.TryDequeue(out var p, out _))
+{
+    if (p == ziel) break;
+    foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+    {
+        var n = (x: p.x + dx, y: p.y + dy);
+        if (n.y < 0 || n.y >= k.Length || n.x < 0 || n.x >= k[n.y].Length || k[n.y][n.x] == '#') continue;
+        int neu = d[p] + 1;
+        if (d.TryGetValue(n, out int alt) && alt <= neu) continue;
+        d[n] = neu;
+        q.Enqueue(n, neu + Math.Abs(n.x - ziel.x) + Math.Abs(n.y - ziel.y));
+    }
+}
+Console.WriteLine(d.TryGetValue(ziel, out int l) ? l.ToString() : "kein Weg");
+(int, int) Finde(char c)
+{
+    for (int y = 0; y < k.Length; y++) { int x = k[y].IndexOf(c); if (x >= 0) return (x, y); }
+    return (0, 0);
+}
+```
+< S..#./.#.#./.#..Z
+< S#Z
+< S.Z
+m Math\.Abs | Schätz den Rest mit Math.Abs für x und y.
+! Dieser Code steckt in fast jedem Strategiespiel der Welt.
+## dynprog | Dynamic Programming: Nie zweimal rechnen | denken
+Fibonacci rekursiv rechnet dieselben Zahlen immer wieder aus. Für `F(40)` sind das über 300 Millionen Aufrufe. **Dynamic Programming** heißt: **Teilergebnisse merken.**
+```
+int aufrufe = 0;
+var merk = new Dictionary<int, long>();
+long F(int n)
+{
+    aufrufe++;
+    if (n < 2) return n;
+    if (merk.TryGetValue(n, out long w)) return w;
+    return merk[n] = F(n - 1) + F(n - 2);
+}
+Console.WriteLine(F(40));
+Console.WriteLine(aufrufe);
+```
+---
+Zwei Wege: **von oben** mit Rekursion und Merken (Memoization), oder **von unten** mit einer Tabelle, die du von klein nach groß füllst.
+So erkennst du passende Aufgaben: Die große Lösung besteht aus kleineren **derselben Art**, und die kleinen kommen mehrfach vor.
+Frag dich immer: „Wenn ich alle kleineren Fälle schon wüsste, wie käme ich zum nächsten?“
+i Beim Puzzle legst du fertige Ecken zur Seite, statt sie jedes Mal neu zu bauen.
+x Sofort Code schreiben. Schreib zuerst die Regel in einem Satz auf: „Münzen(12) = 1 + die beste von Münzen(11), Münzen(10), Münzen(7)“.
+k Teile das Problem, löse jedes Teil nur einmal und merk dir das Ergebnis.
+```s
+int[] t = new int[11]; t[1] = 1;               // Tabelle von unten
+for (int i = 2; i <= 10; i++) t[i] = t[i - 1] + t[i - 2];
+Console.WriteLine(t[10]);                       // 55
+```
+> Wie viele Wege führen eine Treppe mit 5 Stufen hinauf, wenn du 1 oder 2 Stufen nimmst?
+```
+int[] w = new int[6];
+w[0] = 1; w[1] = 1;
+for (int i = 2; i <= 5; i++) w[i] = w[i - 1] + w[i - 2];
+Console.WriteLine(w[5]);
+```
+! Der letzte Schritt war 1 oder 2 Stufen hoch. Darum: Wege(5) = Wege(4) + Wege(3).
+% **Wechselgeld:** Mit den Münzen 1, 4 und 5 soll ein Betrag aus möglichst **wenigen** Münzen gelegt werden. „Immer die größte zuerst“ geht hier schief (8 = 4+4).
+```
+int betrag = int.Parse(Console.ReadLine());
+int[] muenzen = { 1, 4, 5 };
+int n = 0;
+foreach (int m in muenzen.Reverse()) while (betrag >= m) { betrag -= m; n++; }
+Console.WriteLine(n);
+```
+```
+int betrag = int.Parse(Console.ReadLine());
+int[] muenzen = { 1, 4, 5 };
+var best = new int[betrag + 1];
+for (int b = 1; b <= betrag; b++)
+{
+    best[b] = int.MaxValue;
+    foreach (int m in muenzen)
+        if (b >= m) best[b] = Math.Min(best[b], best[b - m] + 1);
+}
+Console.WriteLine(best[betrag]);
+```
+< 8
+< 13
+< 0
+! Für jeden Betrag weißt du schon die beste Lösung aller kleineren. Eine Münze dazu, fertig.
+% **Rucksack:** Jedes Ding hat Gewicht und Wert, jedes gibt es einmal. Was ist der höchste Wert bei Tragkraft 7?
+```
+var dinge = new (int gewicht, int wert)[] { (3, 40), (4, 50), (5, 70), (2, 25) };
+int kraft = 7;
+Console.WriteLine(dinge.Sum(d => d.wert));
+```
+```
+var dinge = new (int gewicht, int wert)[] { (3, 40), (4, 50), (5, 70), (2, 25) };
+int kraft = 7;
+var best = new int[kraft + 1];
+foreach (var d in dinge)
+    for (int k = kraft; k >= d.gewicht; k--)
+        best[k] = Math.Max(best[k], best[k - d.gewicht] + d.wert);
+Console.WriteLine(best[kraft]);
+```
+! Die Tragkraft läuft **rückwärts**. Vorwärts könnte dasselbe Ding zweimal hineinkommen.
+## backtrack | Backtracking: Probieren und zurück | denken
+Manche Rätsel löst man durch systematisches Probieren: Wähl etwas, geh weiter. Klappt es nicht, **nimm es zurück** und versuch das Nächste.
+```
+var weg = new List<int>();
+Suche(5);
+void Suche(int rest)                          // alle Summen aus 1, 2, 3 (aufsteigend)
+{
+    if (rest == 0) { Console.WriteLine(string.Join("+", weg)); return; }
+    for (int n = weg.Count > 0 ? weg[^1] : 1; n <= Math.Min(3, rest); n++)
+    {
+        weg.Add(n);                           // wählen
+        Suche(rest - n);                      // weiter
+        weg.RemoveAt(weg.Count - 1);          // zurücknehmen
+    }
+}
+```
+---
+Das Muster ist immer dasselbe: **wählen → weiter → zurücknehmen**.
+Schnell wird es durch **Abschneiden** (Pruning): So früh wie möglich merken, dass ein Weg nicht mehr klappen kann.
+Sudoku, Schachprobleme, Labyrinthe, Stundenpläne: alles Backtracking.
+i Im Labyrinth: Sackgasse? Zurück zur letzten Kreuzung, andere Abzweigung. Mit Kreide markieren, wo du schon warst.
+x Das Zurücknehmen vergessen. Dann schleppst du alte Entscheidungen mit, und nichts stimmt mehr.
+k Wählen, weitersuchen, zurücknehmen, und Aussichtsloses früh abschneiden.
+```s
+// if (fertig) { Lösung! return; }
+// foreach (Möglichkeit) {
+//     if (geht nicht) continue;      // abschneiden
+//     wählen; Suche(weiter); zurücknehmen;
+// }
+Console.WriteLine("wählen, weiter, zurück");
+```
+? Was macht Backtracking schnell?
++ Aussichtslose Wege früh abbrechen
+- Mehr Variablen
+- Alle Lösungen speichern
+! Wer bei Zug 2 merkt, dass es nicht klappt, spart Millionen weitere.
+% **Damenproblem:** Wie viele Möglichkeiten gibt es, n Damen auf ein n×n-Brett zu stellen, ohne dass sie sich schlagen? Eine pro Zeile; `spalte[z]` merkt sich, wo sie steht.
+```
+int n = int.Parse(Console.ReadLine());
+var spalte = new int[n];
+Console.WriteLine(Setze(0));
+int Setze(int zeile) => 0;
+```
+```
+int n = int.Parse(Console.ReadLine());
+var spalte = new int[n];
+Console.WriteLine(Setze(0));
+int Setze(int zeile)
+{
+    if (zeile == n) return 1;
+    int anzahl = 0;
+    for (int s = 0; s < n; s++)
+    {
+        bool geht = true;
+        for (int z = 0; z < zeile; z++)
+            if (spalte[z] == s || Math.Abs(spalte[z] - s) == zeile - z) geht = false;
+        if (!geht) continue;
+        spalte[zeile] = s;
+        anzahl += Setze(zeile + 1);
+    }
+    return anzahl;
+}
+```
+< 4
+< 6
+< 1
+! Ein Rätsel von 1848, und dein Programm löst es in Millisekunden. Zurücknehmen ist hier nicht nötig, weil `spalte[zeile]` einfach überschrieben wird.
+% **Sudoku** (klein, 4×4, Ziffern 1–4, Blöcke 2×2): Fülle die Punkte. Es gibt genau eine Lösung.
+```
+var f = "1..4/.4../..4./4..1".Split('/').Select(z => z.ToCharArray()).ToArray();
+Loese();
+foreach (var z in f) Console.WriteLine(new string(z));
+bool Loese() => true;
+```
+```
+var f = "1..4/.4../..4./4..1".Split('/').Select(z => z.ToCharArray()).ToArray();
+Loese();
+foreach (var z in f) Console.WriteLine(new string(z));
+bool Loese()
+{
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 4; x++)
+        {
+            if (f[y][x] != '.') continue;
+            for (char c = '1'; c <= '4'; c++)
+            {
+                if (!Geht(x, y, c)) continue;
+                f[y][x] = c;
+                if (Loese()) return true;
+                f[y][x] = '.';
+            }
+            return false;
+        }
+    return true;
+}
+bool Geht(int x, int y, char c)
+{
+    for (int i = 0; i < 4; i++)
+        if (f[y][i] == c || f[i][x] == c || f[y / 2 * 2 + i / 2][x / 2 * 2 + i % 2] == c) return false;
+    return true;
+}
+```
+! Mach aus 4 eine 9 und aus 2 eine 3, und du löst echte Sudokus.
+## p-datenbank | Projekt: Kleine Datenbank | daten
+**Dein Auftrag:** eine Datenbank, die Zeilen speichert, abfragt und mit einem **Index** blitzschnell findet.
+Etappen: 1. Befehle, 2. Index, Abschluss: Speichern und Wiederherstellen nach einem Absturz.
+---
+Technische Hürde: Der Index ist nur eine Abkürzung. Bei jedem Einfügen und Löschen muss er **mitgepflegt** werden.
+Das Protokoll (**Write-Ahead Log**) schreibt jeden Befehl **zuerst** auf. Nach einem Absturz spielt man es einfach nochmal ab.
+% **Etappe 1:** Befehle mit `;` getrennt: `rein NAME ALTER`, `weg NAME`, `wo ALTER>N` (Namen sortiert, mit Leerzeichen; nichts: `leer`).
+```
+var db = new Dictionary<string, int>();
+foreach (string b in Console.ReadLine().Split(';'))
+{
+}
+```
+```
+var db = new Dictionary<string, int>();
+foreach (string b in Console.ReadLine().Split(';'))
+{
+    var t = b.Split(' ');
+    if (t[0] == "rein") db[t[1]] = int.Parse(t[2]);
+    if (t[0] == "weg") db.Remove(t[1]);
+    if (t[0] == "wo")
+    {
+        int n = int.Parse(t[1].Split('>')[1]);
+        var l = db.Where(x => x.Value > n).Select(x => x.Key).OrderBy(x => x).ToList();
+        Console.WriteLine(l.Count == 0 ? "leer" : string.Join(" ", l));
+    }
+}
+```
+< rein Kim 16;rein Ali 12;rein Mia 20;wo ALTER>15
+< rein Kim 16;weg Kim;wo ALTER>1
+! Das ist `SELECT name FROM db WHERE alter > 15 ORDER BY name`.
+% **Etappe 2, Index:** `Nach(alter)` soll nicht alle Zeilen durchgehen. Pflege ein Dictionary von Alter zu Namen mit. `geprueft` zählt angeschaute Zeilen und muss 2 sein.
+```
+var t = new Tabelle();
+for (int i = 0; i < 1000; i++) t.Rein("N" + i, i % 500);
+Console.WriteLine(string.Join(" ", t.Nach(7)));
+Console.WriteLine(t.Geprueft);
+class Tabelle
+{
+    public int Geprueft;
+    List<(string name, int alter)> zeilen = new();
+    public void Rein(string n, int a) => zeilen.Add((n, a));
+    public List<string> Nach(int a)
+    {
+        var l = new List<string>();
+        foreach (var z in zeilen) { Geprueft++; if (z.alter == a) l.Add(z.name); }
+        return l;
+    }
+}
+```
+```
+var t = new Tabelle();
+for (int i = 0; i < 1000; i++) t.Rein("N" + i, i % 500);
+Console.WriteLine(string.Join(" ", t.Nach(7)));
+Console.WriteLine(t.Geprueft);
+class Tabelle
+{
+    public int Geprueft;
+    List<(string name, int alter)> zeilen = new();
+    Dictionary<int, List<int>> index = new();
+    public void Rein(string n, int a)
+    {
+        zeilen.Add((n, a));
+        if (!index.TryGetValue(a, out var l)) index[a] = l = new();
+        l.Add(zeilen.Count - 1);
+    }
+    public List<string> Nach(int a)
+    {
+        var l = new List<string>();
+        if (index.TryGetValue(a, out var plaetze))
+            foreach (int p in plaetze) { Geprueft++; l.Add(zeilen[p].name); }
+        return l;
+    }
+}
+```
+! 2 statt 1000 Zeilen. Bei einer Million Nutzern ist das der Unterschied zwischen sofort und Kaffeepause.
+% **Abschlussprüfung, Absturz:** Jeder Befehl wird in `log.txt` angehängt, **bevor** er wirkt. Eine neue `Db` liest das Log und stellt alles her. Eine halbe letzte Zeile (ohne `.` am Ende) wird ignoriert.
+```
+File.Delete("log.txt");
+var a = new Db(); a.Setze("gold", 50); a.Setze("level", 3); a.Setze("gold", 70);
+File.AppendAllText("log.txt", "gold=9");          // Absturz mitten im Schreiben!
+var b = new Db();
+Console.WriteLine(b.Hole("gold") + " " + b.Hole("level"));
+class Db
+{
+    Dictionary<string, int> d = new();
+    public void Setze(string k, int w) => d[k] = w;
+    public int Hole(string k) => d.GetValueOrDefault(k, -1);
+}
+```
+```
+File.Delete("log.txt");
+var a = new Db(); a.Setze("gold", 50); a.Setze("level", 3); a.Setze("gold", 70);
+File.AppendAllText("log.txt", "gold=9");          // Absturz mitten im Schreiben!
+var b = new Db();
+Console.WriteLine(b.Hole("gold") + " " + b.Hole("level"));
+class Db
+{
+    Dictionary<string, int> d = new();
+    public Db()
+    {
+        if (!File.Exists("log.txt")) return;
+        foreach (string z in File.ReadAllLines("log.txt"))
+        {
+            if (!z.EndsWith('.')) continue;
+            var t = z.TrimEnd('.').Split('=');
+            d[t[0]] = int.Parse(t[1]);
+        }
+    }
+    public void Setze(string k, int w)
+    {
+        File.AppendAllText("log.txt", $"{k}={w}.\n");
+        d[k] = w;
+    }
+    public int Hole(string k) => d.GetValueOrDefault(k, -1);
+}
+```
+m AppendAllText\(\s*"log.txt"\s*,\s*\$ | Schreib jeden Befehl in Setze zuerst ins Log.
+! Genau so überleben PostgreSQL und SQLite einen Stromausfall.

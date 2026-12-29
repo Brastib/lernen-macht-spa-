@@ -8,7 +8,8 @@ python3 - "$REF" <<'P'
 import re, sys, os, zipfile
 n = set(re.search(r'<Erlaubt>(.*?)</Erlaubt>', open('LernCs.csproj').read()).group(1).split(';')) - {'System.Private.CoreLib'}
 with zipfile.ZipFile('obj/refs.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for a in sorted(n): z.write(os.path.join(sys.argv[1], a + '.dll'), a + '.dll')
+    for a in sorted(n):
+        z.write(os.path.join(sys.argv[1], a + '.dll'), a + '.dll')
 P
 rm -rf obj/raus
 dotnet publish LernCs.csproj -c Release -o obj/raus

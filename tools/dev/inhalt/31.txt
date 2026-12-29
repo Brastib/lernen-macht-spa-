@@ -1,0 +1,901 @@
+# Netzwerk und Sicherheit | Rechner verbinden und schützen | Netzwerk | 16,14
+## paket | Netzwerkkommunikation: Alles sind Bytes | daten
+Übers Netz gehen keine Objekte, nur **Bytes**. Beide Seiten müssen sich auf ein **Protokoll** einigen: Was bedeutet welches Byte?
+Aus Dingen Bytes machen heißt **Serialisieren**, zurück **Deserialisieren**:
+```
+var ms = new MemoryStream();
+var w = new BinaryWriter(ms);
+w.Write((byte)1); w.Write(120); w.Write("Kim");          // Art, X, Name
+byte[] paket = ms.ToArray();
+Console.WriteLine(paket.Length + " Bytes");
+var r = new BinaryReader(new MemoryStream(paket));
+Console.WriteLine(r.ReadByte() + " " + r.ReadInt32() + " " + r.ReadString());
+```
+Lesen in **genau derselben Reihenfolge** wie Schreiben!
+---
+Text oder binär? **JSON** kann jeder lesen und leicht erweitern, ist aber groß. **Binär** ist klein und schnell, ideal für Spiele mit 60 Paketen pro Sekunde.
+**Endianness**: Manche Geräte schreiben das große Byte zuerst, manche das kleine. Im Netz gilt „groß zuerst“ (Big Endian). `BinaryPrimitives` hilft dabei.
+Und das Wichtigste: **Trau keinem Paket.** Länge und Werte prüfen, es könnte kaputt oder bösartig sein.
+i Ein Morse-Funkspruch: Beide brauchen dieselbe Tabelle, sonst ist es nur Piepen.
+x Das Feld „Länge“ aus dem Paket ungeprüft glauben und so viel Speicher anlegen. Ein Angreifer schreibt 2 Milliarden hinein.
+k Protokoll = Absprache über Bytes. Gleiche Reihenfolge beim Schreiben und Lesen, und nichts ungeprüft glauben.
+```s
+var ms = new MemoryStream(); var w = new BinaryWriter(ms);
+w.Write((byte)1); w.Write(120);
+var r = new BinaryReader(new MemoryStream(ms.ToArray()));
+Console.WriteLine(r.ReadByte() + " " + r.ReadInt32());
+```
+? Du schreibst erst `int`, dann `string`, liest aber erst `string`. Was passiert?
++ Unsinn oder ein Absturz, denn die Bytes werden falsch gedeutet
+- C# merkt es und dreht um
+- Nur der Text ist leer
+! In den Bytes steht nicht, was sie bedeuten. Das weiß nur das Protokoll.
+% Schreib `Packe` und `Entpacke` für `(byte art, short x, short y, bool springt)`. Das Paket muss genau **6 Bytes** haben. Ist es kürzer, wirf `InvalidDataException`.
+```
+var p = Packe(2, -5, 300, true);
+Console.WriteLine(p.Length);
+Console.WriteLine(Entpacke(p));
+try { Entpacke(new byte[3]); } catch (InvalidDataException) { Console.WriteLine("kaputtes Paket"); }
+byte[] Packe(byte art, short x, short y, bool s) => new byte[0];
+(byte, short, short, bool) Entpacke(byte[] b) => (0, 0, 0, false);
+```
+```
+var p = Packe(2, -5, 300, true);
+Console.WriteLine(p.Length);
+Console.WriteLine(Entpacke(p));
+try { Entpacke(new byte[3]); } catch (InvalidDataException) { Console.WriteLine("kaputtes Paket"); }
+byte[] Packe(byte art, short x, short y, bool s)
+{
+    var ms = new MemoryStream(); var w = new BinaryWriter(ms);
+    w.Write(art); w.Write(x); w.Write(y); w.Write(s);
+    return ms.ToArray();
+}
+(byte, short, short, bool) Entpacke(byte[] b)
+{
+    if (b.Length != 6) throw new InvalidDataException();
+    var r = new BinaryReader(new MemoryStream(b));
+    return (r.ReadByte(), r.ReadInt16(), r.ReadInt16(), r.ReadBoolean());
+}
+```
+! Als JSON wären es über 40 Bytes. Bei 100 Spielern mal 60 Bildern macht das viel aus.
+% Pack vier Ja/Nein (oben, unten, links, rechts) in **ein** Byte und wieder aus.
+```
+byte b = Packe(true, false, true, true);
+Console.WriteLine(b);
+Console.WriteLine(Ist(b, 0) + " " + Ist(b, 1) + " " + Ist(b, 2) + " " + Ist(b, 3));
+byte Packe(params bool[] t) => 0;
+bool Ist(byte b, int n) => false;
+```
+```
+byte b = Packe(true, false, true, true);
+Console.WriteLine(b);
+Console.WriteLine(Ist(b, 0) + " " + Ist(b, 1) + " " + Ist(b, 2) + " " + Ist(b, 3));
+byte Packe(params bool[] t)
+{
+    int r = 0;
+    for (int i = 0; i < t.Length; i++) if (t[i]) r |= 1 << i;
+    return (byte)r;
+}
+bool Ist(byte b, int n) => (b >> n & 1) == 1;
+```
+! 1 + 4 + 8 = 13. Die Tasten jedes Online-Shooters reisen so durchs Netz.
+## clientserver | Client und Server | daten
+Der **Server** wartet und antwortet, der **Client** fragt. Ein Server bedient viele Clients gleichzeitig.
+```
+var s = new Server();
+Console.WriteLine(s.Frage("hallo Kim"));
+Console.WriteLine(s.Frage("zeit"));
+Console.WriteLine(s.Frage("tanz"));
+class Server                                    // Simulation ohne echtes Netz
+{
+    public string Frage(string a) => a.Split(' ') switch
+    {
+        ["hallo", var name] => $"Hallo {name}!",
+        ["zeit"] => "12:00",
+        _ => "Kenne ich nicht",
+    };
+}
+```
+---
+Die wichtigste Regel in Online-Spielen: **Der Server hat recht.** Der Client sagt nicht „Ich habe jetzt 999 Gold“, sondern „Ich möchte das Schwert kaufen“. Der Server prüft und entscheidet.
+Denn den Client kann jeder verändern: Er läuft auf dem PC des Schummlers.
+Alternative: **Peer-to-Peer**, alle reden direkt miteinander. Billiger, aber schwer gegen Schummeln zu schützen.
+i Im Restaurant kochst du nicht selbst und schreibst auch nicht deine eigene Rechnung.
+x Preise vom Client schicken lassen. `kaufe schwert preis=0` wäre dann ein tolles Angebot.
+k Der Client bittet, der Server prüft und entscheidet. Glaub dem Client nichts.
+```s
+string Antwort(string a) => a switch { "ping" => "pong", _ => "Kenne ich nicht" };
+Console.WriteLine(Antwort("ping"));
+```
+? Der Client schickt „Ich bin an Position 5000“. Letztes Bild war er bei 10. Was tut ein guter Server?
++ Ablehnen, so schnell kann niemand laufen
+- Übernehmen, der Client weiß es am besten
+- Den Client löschen
+! Der Server rechnet nach, was überhaupt möglich ist.
+% Bau einen Shop-Server, der sich **nichts** vormachen lässt: `kauf NAME ITEM`. Er kennt Preise und Gold. Antworten: `ok, noch N`, `zu wenig Gold`, `gibt es nicht`. Ein mitgeschickter Preis wird ignoriert.
+```
+var s = new Server();
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(s.Frage(z));
+class Server
+{
+    Dictionary<string, int> preis = new() { ["helm"] = 30, ["schwert"] = 80 };
+    Dictionary<string, int> gold = new() { ["kim"] = 100 };
+    public string Frage(string a) => "?";
+}
+```
+```
+var s = new Server();
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(s.Frage(z));
+class Server
+{
+    Dictionary<string, int> preis = new() { ["helm"] = 30, ["schwert"] = 80 };
+    Dictionary<string, int> gold = new() { ["kim"] = 100 };
+    public string Frage(string a)
+    {
+        var t = a.Split(' ');
+        if (t.Length < 3 || t[0] != "kauf" || !gold.ContainsKey(t[1]) || !preis.TryGetValue(t[2], out int p)) return "gibt es nicht";
+        if (gold[t[1]] < p) return "zu wenig Gold";
+        gold[t[1]] -= p;
+        return "ok, noch " + gold[t[1]];
+    }
+}
+```
+< kauf kim helm;kauf kim schwert;kauf kim krone
+< kauf kim schwert preis=0;kauf hacker helm
+! `preis=0` steht zwar in der Nachricht, aber der Server schaut einfach nicht hin.
+## tcp | TCP: Alles kommt an, in der richtigen Reihenfolge | daten
+Das Internet verliert Pakete, verdoppelt sie und bringt sie durcheinander. **TCP** baut darauf eine zuverlässige Leitung: Jedes Paket hat eine **Nummer**, der Empfänger **bestätigt**, Fehlendes wird nochmal geschickt.
+Am Anfang steht der **Handschlag**: SYN → SYN-ACK → ACK („Hörst du mich?“ „Ja, du mich auch?“ „Ja.“).
+```text
+// Server                                        // Client
+var l = new TcpListener(IPAddress.Any, 5000);    var c = new TcpClient();
+l.Start();                                       await c.ConnectAsync("192.168.178.20", 5000);
+var c = await l.AcceptTcpClientAsync();          var s = c.GetStream();
+```
+---
+Die größte Falle: TCP ist ein **Strom**, keine Pakete! Zweimal `Write` kann als **ein** `Read` ankommen, oder in drei Stücken. Du musst selbst sagen, wo eine Nachricht endet. Üblich: **erst die Länge**, dann der Inhalt.
+Echte Verbindungen gehen im Browser nicht. Hier baust du die Logik, am PC steckst du das Kabel an.
+w Zwei Konsolenprogramme: eins mit `TcpListener`, eins mit `TcpClient`. Schick „Hallo“ hinüber, erst auf demselben PC (`127.0.0.1`), dann vom PC zum Laptop.
+i Ein Einschreiben mit Rückschein: Kommt keine Bestätigung, schickst du es nochmal.
+x Denken, ein `Read` liefert genau eine Nachricht. Auf dem eigenen PC klappt das oft, im echten Netz nicht.
+k TCP ist zuverlässig und geordnet, aber ein Strom: Nachrichten musst du selbst abgrenzen.
+```s
+// senden: erst Länge (4 Bytes), dann Inhalt
+// lesen:  4 Bytes sammeln → Länge → so viele Bytes sammeln → fertig
+var puffer = new List<byte> { 2, 72, 105 };
+int laenge = puffer[0];
+Console.WriteLine(puffer.Count - 1 >= laenge);     // vollständig?
+```
+? Du schickst zweimal „Hi“, und der Empfänger liest „HiHi“. Ist das ein Fehler von TCP?
++ Nein, TCP kennt keine Nachrichten, nur einen Strom
+- Ja, ein Paket wurde verdoppelt
+- Ja, die Reihenfolge ist falsch
+! Darum schickt man die Länge vorweg.
+% Setz Nachrichten wieder zusammen: Es kommen **Stücke** beliebiger Größe. Format: eine Ziffer = Länge, dann so viele Zeichen. Gib jede Nachricht aus, sobald sie vollständig ist.
+```
+var e = new Empfaenger();
+foreach (string stueck in Console.ReadLine().Split('|')) e.Rein(stueck);
+class Empfaenger
+{
+    public void Rein(string s) => Console.WriteLine(s);
+}
+```
+```
+var e = new Empfaenger();
+foreach (string stueck in Console.ReadLine().Split('|')) e.Rein(stueck);
+class Empfaenger
+{
+    string puffer = "";
+    public void Rein(string s)
+    {
+        puffer += s;
+        while (puffer.Length > 0)
+        {
+            int n = puffer[0] - '0';
+            if (puffer.Length < 1 + n) return;
+            Console.WriteLine(puffer.Substring(1, n));
+            puffer = puffer[(1 + n)..];
+        }
+    }
+}
+```
+< 5Hal|lo2|Hi
+< 2Hi3du!1x
+< 3a
+! Diese Schleife steckt in jedem Netzwerkprogramm, das je geschrieben wurde.
+% **Baue TCP nach:** Pakete kommen als `NR:TEXT`, durcheinander und doppelt. Gib den Text geordnet aus und bestätige nach jedem Paket die **nächste erwartete** Nummer (`ACK N`).
+```
+int erwartet = 0; var warte = new Dictionary<int, string>(); string text = "";
+foreach (string p in Console.ReadLine().Split(' '))
+{
+    var t = p.Split(':');
+}
+Console.WriteLine(text);
+```
+```
+int erwartet = 0; var warte = new Dictionary<int, string>(); string text = "";
+foreach (string p in Console.ReadLine().Split(' '))
+{
+    var t = p.Split(':');
+    int nr = int.Parse(t[0]);
+    if (nr >= erwartet) warte[nr] = t[1];
+    while (warte.Remove(erwartet, out var s)) { text += s; erwartet++; }
+    Console.WriteLine("ACK " + erwartet);
+}
+Console.WriteLine(text);
+```
+< 0:Ha 2:o! 1:ll
+< 0:a 0:a 1:b
+< 1:x 2:y
+! `ACK 1` zweimal hintereinander sagt dem Sender: Paket 1 ist verloren, schick es nochmal.
+## udp | UDP: Schnell, aber ohne Garantie | daten
+**UDP** schickt einfach los. Kein Handschlag, keine Bestätigung, keine Reihenfolge. Klingt schlecht, ist aber für Spiele perfekt: Die Position von vor 200 Millisekunden nochmal zu schicken, wäre sinnlos. Die nächste ist ja schon unterwegs.
+```text
+using var u = new UdpClient(5000);
+await u.SendAsync(bytes, "192.168.178.20", 5000);
+var r = await u.ReceiveAsync();        // r.Buffer, r.RemoteEndPoint
+```
+Bei UDP bleibt ein Paket ein Paket. Es kommt ganz an oder gar nicht.
+---
+Darum hängt man eine **laufende Nummer** an und wirft Altes weg:
+```
+int letzte = -1;
+foreach (int nr in new[] { 1, 2, 5, 3, 6 })
+{
+    if (nr <= letzte) { Console.WriteLine(nr + " zu alt"); continue; }
+    letzte = nr;
+    Console.WriteLine(nr + " benutzt");
+}
+```
+Wichtiges („Tür ist offen“, „Tor!“) muss trotzdem ankommen. Dafür baut man eine kleine Bestätigung selbst dazu. Moderne Lösungen: QUIC (HTTP/3), in Unity das Paket „Unity Transport“.
+i Ein Live-Radio: Rauscht es kurz, hört man einfach weiter. Niemand spult zurück.
+x Einen Spielstand per UDP hochladen und nichts prüfen. Fehlt ein Stück, ist er kaputt.
+k TCP für alles, was ankommen muss, UDP für alles, was schnell veraltet.
+```s
+int letzte = 4, nr = 3;
+bool benutzen = nr > letzte;                 // Altes wegwerfen
+Console.WriteLine(benutzen);
+```
+? Was schickst du über UDP?
++ Die Position des Spielers, 30-mal pro Sekunde
+- Den Kauf im Shop
+- Die Chat-Nachricht
+! Kauf und Chat müssen ankommen, eine verlorene Position ist nach 33 ms egal.
+% **Dead Reckoning:** Fehlt ein Paket, rechne mit dem letzten Tempo weiter. Eingabe pro Bild: Position oder `-`. Gib jede Position aus. Tempo = Unterschied der letzten beiden echten.
+```
+double x = 0, tempo = 0;
+foreach (string p in Console.ReadLine().Split(' '))
+{
+    Console.WriteLine(p);
+}
+```
+```
+double x = 0, tempo = 0;
+double letzt = 0; int seit = 0; bool erste = true;
+foreach (string p in Console.ReadLine().Split(' '))
+{
+    seit++;
+    if (p == "-") x += tempo;
+    else
+    {
+        double neu = double.Parse(p);
+        if (!erste) tempo = (neu - letzt) / seit;
+        x = letzt = neu; seit = 0; erste = false;
+    }
+    Console.WriteLine(x);
+}
+```
+< 0 2 - 6
+< 10 - 14 -
+! Der Spieler merkt vom verlorenen Paket nichts. Erst bei vielen hintereinander „teleportieren“ andere.
+% **Wichtig über UDP:** Schick eine Nachricht so oft, bis eine Bestätigung kommt, höchstens 5-mal. `netz` sagt, welcher Versuch durchkommt (`x` = verloren). Der Empfänger darf sie nur **einmal** verarbeiten, auch wenn nur die Bestätigung (`a`) verloren ging.
+```
+string netz = Console.ReadLine();       // je Versuch: x = Nachricht weg, a = nur Bestätigung weg, o = alles gut
+int verarbeitet = 0, versuche = 0;
+bool bestaetigt = false;
+Console.WriteLine($"{verarbeitet} {versuche} {bestaetigt}");
+```
+```
+string netz = Console.ReadLine();       // je Versuch: x = Nachricht weg, a = nur Bestätigung weg, o = alles gut
+int verarbeitet = 0, versuche = 0;
+bool bestaetigt = false;
+var gesehen = new HashSet<int>();
+while (!bestaetigt && versuche < 5 && versuche < netz.Length)
+{
+    char c = netz[versuche++];
+    if (c == 'x') continue;
+    if (gesehen.Add(1)) verarbeitet++;
+    if (c == 'o') bestaetigt = true;
+}
+Console.WriteLine($"{verarbeitet} {versuche} {bestaetigt}");
+```
+< xxo
+< aao
+< xxxxxx
+! „Doppelt ankommen darf nichts doppelt tun“ heißt **Idempotenz**. Sonst wird dir ein Kauf zweimal berechnet.
+## websocket | WebSockets: Die offene Leitung im Web | daten
+HTTP ist wie ein Brief: fragen, Antwort, fertig. Für Chat und Browser-Spiele muss aber auch der **Server** von sich aus etwas sagen können. Ein **WebSocket** bleibt offen, und beide dürfen jederzeit senden.
+Er fängt als normale HTTP-Anfrage an („Upgrade: websocket“) und wird dann umgeschaltet. Intern läuft er über TCP.
+```text
+var ws = new ClientWebSocket();
+await ws.ConnectAsync(new Uri("wss://spiel.example/chat"), CancellationToken.None);
+await ws.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None);
+```
+`wss://` ist verschlüsselt, so wie `https://`.
+---
+Zwei Dinge baut man immer dazu: **Herzschlag** (alle paar Sekunden ein Ping, sonst merkt man tote Verbindungen nicht) und **Wiederverbinden** mit wachsender Pause.
+In .NET nimmt dir **SignalR** fast alles ab: Räume, Wiederverbinden, Methoden beim anderen aufrufen.
+i Telefonieren statt Briefe schreiben: Einmal wählen, dann können beide reden, wann sie wollen.
+x Jede Sekunde per HTTP fragen „Gibt es was Neues?“ (**Polling**). Tausend Leute fragen, tausendmal nein.
+k WebSocket = dauerhafte Leitung, beide Seiten dürfen senden. Herzschlag und Wiederverbinden gehören dazu.
+```s
+int seitAntwort = 0;
+void Takt() { seitAntwort++; if (seitAntwort > 2) Console.WriteLine("Verbindung tot"); }
+void Pong() => seitAntwort = 0;
+Takt(); Pong(); Takt();
+```
+? Warum schickt man regelmäßig ein Ping, obwohl nichts passiert?
++ Um zu merken, ob die Leitung noch lebt
+- Um die Leitung schneller zu machen
+- Weil HTTP es verlangt
+! Zieht jemand den Stecker, kommt keine Abschiedsnachricht.
+% Baue einen Chat-Server mit **Räumen** (Simulation): `rein(raum, name, empfang)`, `sag(raum, name, text)` geht an alle im Raum **außer** dem Absender, `raus(name)`.
+```
+var s = new Chat();
+s.Rein("lobby", "Kim", t => Console.WriteLine("Kim liest: " + t));
+s.Rein("lobby", "Ali", t => Console.WriteLine("Ali liest: " + t));
+s.Rein("team", "Mia", t => Console.WriteLine("Mia liest: " + t));
+s.Sag("lobby", "Kim", "Hallo!");
+s.Raus("Ali");
+s.Sag("lobby", "Kim", "Noch da?");
+class Chat
+{
+    public void Rein(string raum, string name, Action<string> empfang) { }
+    public void Sag(string raum, string von, string text) { }
+    public void Raus(string name) { }
+}
+```
+```
+var s = new Chat();
+s.Rein("lobby", "Kim", t => Console.WriteLine("Kim liest: " + t));
+s.Rein("lobby", "Ali", t => Console.WriteLine("Ali liest: " + t));
+s.Rein("team", "Mia", t => Console.WriteLine("Mia liest: " + t));
+s.Sag("lobby", "Kim", "Hallo!");
+s.Raus("Ali");
+s.Sag("lobby", "Kim", "Noch da?");
+class Chat
+{
+    readonly List<(string raum, string name, Action<string> empfang)> da = new();
+    public void Rein(string raum, string name, Action<string> empfang) => da.Add((raum, name, empfang));
+    public void Sag(string raum, string von, string text)
+    {
+        foreach (var x in da.Where(x => x.raum == raum && x.name != von).ToList()) x.empfang($"{von}: {text}");
+    }
+    public void Raus(string name) => da.RemoveAll(x => x.name == name);
+}
+```
+m ToList\(\)|ToArray\(\)|RemoveAll | Achtung: Während des Sendens könnte jemand gehen.
+! Genau so sind Discord-Kanäle aufgebaut, nur auf Tausenden Servern.
+% **Herzschlag:** Pro Takt kommt `p` (Pong) oder `-`. Nach 3 Takten ohne Pong ist die Verbindung tot (`getrennt`), danach Pausen vor jedem neuen Versuch: 1, 2, 4 … höchstens 8, bis wieder ein `p` kommt (`verbunden`).
+```
+int ohne = 0, pause = 0;
+foreach (char c in Console.ReadLine())
+{
+}
+```
+```
+int ohne = 0, pause = 0;
+foreach (char c in Console.ReadLine())
+{
+    if (c == 'p') { if (pause > 0) Console.WriteLine("verbunden"); ohne = 0; pause = 0; }
+    else if (pause > 0) { Console.WriteLine("warte " + pause); pause = Math.Min(8, pause * 2); }
+    else if (++ohne == 3) { Console.WriteLine("getrennt"); pause = 1; }
+}
+```
+< pp--p---
+< ---------p
+! Die wachsende Pause schützt den Server: Sonst rennen nach einem Ausfall alle gleichzeitig die Tür ein.
+## mehrspieler | Multiplayer-Grundlagen: Gegen die Verzögerung | spiele
+Bis eine Nachricht beim Server ist und zurück, vergehen 20 bis 100 Millisekunden (**Ping**). Würdest du auf die Antwort warten, fühlt sich jeder Tastendruck zäh an. Drei Tricks machen Online-Spiele flüssig:
+**1. Client Prediction**: Dein Held läuft **sofort** los, ohne zu warten.
+**2. Reconciliation**: Kommt die Antwort des Servers, vergleichst du. Weicht sie ab, korrigierst du und spielst deine letzten Eingaben nochmal ab.
+**3. Interpolation**: Andere Spieler zeigst du 100 ms **in der Vergangenheit**. Dann hast du immer zwei Positionen, zwischen denen du weich gleiten kannst.
+---
+```
+double Zeig(double jetzt, (double t, double x) a, (double t, double x) b)
+{
+    double anteil = (jetzt - a.t) / (b.t - a.t);
+    return a.x + (b.x - a.x) * anteil;
+}
+Console.WriteLine(Zeig(130, (100, 0), (200, 10)));
+```
+Und die **Lag Compensation**: Schießt du, spult der Server die Welt um deinen Ping zurück und prüft, ob du **auf deinem Bildschirm** getroffen hast.
+i Beim Telefonieren mit Echo redest du trotzdem flüssig weiter, statt nach jedem Wort zu warten.
+x Bei Abweichung hart auf die Server-Position springen. Kleine Fehler gleicht man über ein paar Bilder weich aus.
+k Eigene Figur vorhersagen und korrigieren, andere leicht verzögert und weich zeigen.
+u Bau im Studio zwei Dinge mit demselben Lauf-Skript. Das zweite soll dem ersten mit 0,1 Sekunden Verzögerung weich folgen (`Vector3.Lerp`).
+```s
+double Lerp(double a, double b, double t) => a + (b - a) * t;
+double x = Lerp(0, 10, 0.3);                  // andere Spieler: zwischen zwei Paketen
+Console.WriteLine(x);
+```
+? Warum zeigt man Mitspieler 100 ms in der Vergangenheit?
++ Damit zwischen zwei Paketen weich gezeichnet werden kann
+- Damit der Server weniger zu tun hat
+- Um Schummler zu bremsen
+! Ohne den Puffer müsste man raten, und sie würden zucken.
+% **Reconciliation:** Der Client hat Eingaben mit Nummer geschickt (je Bewegung). Der Server meldet: „Bis Nummer N verarbeitet, du bist bei X.“ Rechne die **aktuelle** Position: Server-Position plus alle Eingaben **nach** N.
+```
+var eingaben = new List<(int nr, int dx)> { (1, 1), (2, 1), (3, 1), (4, -1), (5, 1) };
+Console.WriteLine(Korrigiere(2, 2));
+Console.WriteLine(Korrigiere(3, 0));
+int Korrigiere(int bisNr, int serverX) => serverX;
+```
+```
+var eingaben = new List<(int nr, int dx)> { (1, 1), (2, 1), (3, 1), (4, -1), (5, 1) };
+Console.WriteLine(Korrigiere(2, 2));
+Console.WriteLine(Korrigiere(3, 0));
+int Korrigiere(int bisNr, int serverX)
+{
+    eingaben.RemoveAll(e => e.nr <= bisNr);
+    return serverX + eingaben.Sum(e => e.dx);
+}
+```
+! Beim zweiten Mal stand da eine Wand, der Server ließ dich nicht durch. Deine neueren Eingaben gelten trotzdem.
+% **Interpolation:** Pakete kommen mit Zeitstempel. Gib für die Zeiten 100, 150 und 250 die gezeigte Position aus. Zwischen zwei Paketen gleiten, nach dem letzten stehen bleiben.
+```
+var p = new List<(double t, double x)> { (100, 0), (200, 10), (240, 30) };
+foreach (double t in new[] { 100.0, 150, 250 }) Console.WriteLine(Wo(t));
+double Wo(double t) => p[^1].x;
+```
+```
+var p = new List<(double t, double x)> { (100, 0), (200, 10), (240, 30) };
+foreach (double t in new[] { 100.0, 150, 250 }) Console.WriteLine(Wo(t));
+double Wo(double t)
+{
+    for (int i = 1; i < p.Count; i++)
+        if (t <= p[i].t)
+            return p[i - 1].x + (p[i].x - p[i - 1].x) * (t - p[i - 1].t) / (p[i].t - p[i - 1].t);
+    return p[^1].x;
+}
+```
+! Dieser Code läuft in jedem Online-Shooter für jeden Mitspieler, jedes Bild.
+## hash | Hashing: Der Fingerabdruck | daten
+Ein **kryptografischer Hash** macht aus beliebigen Daten einen festen Fingerabdruck. **SHA-256** liefert immer 256 Bits, und schon ein Buchstabe Unterschied ändert alles:
+```
+using System.Security.Cryptography;
+using System.Text;
+string H(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)))[..16];
+Console.WriteLine(H("Hallo"));
+Console.WriteLine(H("hallo"));
+Console.WriteLine(H("Hallo") == H("Hallo"));
+```
+Zurückrechnen geht **nicht**. Das ist der Unterschied zur Verschlüsselung!
+---
+Wofür: prüfen, ob eine Datei heil ist, gleiche Dateien finden, und **Passwörter**.
+Passwörter speichert man **nie** im Klartext und auch nicht mit SHA-256, das ist zu **schnell**: Eine Grafikkarte probiert Milliarden pro Sekunde. Man nimmt ein absichtlich **langsames** Verfahren (PBKDF2, bcrypt, Argon2) und ein **Salt**, eine zufällige Zugabe pro Benutzer. Dann haben zwei gleiche Passwörter verschiedene Hashes, und fertige Listen nützen nichts.
+i Aus einem Apfelsaft wird kein Apfel mehr. Aber du kannst prüfen, ob zwei Säfte vom selben Apfel sind.
+x `MD5` oder `SHA1` für Sicherheit nehmen. Beide sind geknackt.
+k Hash = Fingerabdruck ohne Rückweg. Für Passwörter langsam und mit Salt.
+```s
+using System.Security.Cryptography;
+byte[] salt = RandomNumberGenerator.GetBytes(16);
+byte[] h = Rfc2898DeriveBytes.Pbkdf2("geheim", salt, 1000, HashAlgorithmName.SHA256, 32);
+Console.WriteLine(h.Length);
+```
+? Warum bekommt jedes Passwort ein eigenes Salt?
++ Damit gleiche Passwörter verschiedene Hashes haben
+- Damit man es wieder entschlüsseln kann
+- Damit der Login schneller geht
+! Wer die Datenbank stiehlt, muss jedes Passwort einzeln knacken.
+% Bau `Konten` richtig: `Neu(name, passwort)` speichert Salt und PBKDF2-Hash, `Login` rechnet nach und vergleicht mit `CryptographicOperations.FixedTimeEquals`. Kein Klartext!
+```
+using System.Security.Cryptography;
+var k = new Konten();
+k.Neu("Kim", "drache7"); k.Neu("Ali", "drache7");
+Console.WriteLine(k.Login("Kim", "drache7") + " " + k.Login("Kim", "drache8") + " " + k.Login("Zoe", "x"));
+Console.WriteLine(k.Verschieden());
+class Konten
+{
+    Dictionary<string, (byte[] salt, byte[] hash)> d = new();
+    public void Neu(string n, string p) { }
+    public bool Login(string n, string p) => false;
+    public bool Verschieden() => d.Count == 2 && !d["Kim"].hash.SequenceEqual(d["Ali"].hash);
+}
+```
+```
+using System.Security.Cryptography;
+var k = new Konten();
+k.Neu("Kim", "drache7"); k.Neu("Ali", "drache7");
+Console.WriteLine(k.Login("Kim", "drache7") + " " + k.Login("Kim", "drache8") + " " + k.Login("Zoe", "x"));
+Console.WriteLine(k.Verschieden());
+class Konten
+{
+    Dictionary<string, (byte[] salt, byte[] hash)> d = new();
+    static byte[] Hash(string p, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(p, salt, 1000, HashAlgorithmName.SHA256, 32);
+    public void Neu(string n, string p)
+    {
+        byte[] salt = RandomNumberGenerator.GetBytes(16);
+        d[n] = (salt, Hash(p, salt));
+    }
+    public bool Login(string n, string p)
+        => d.TryGetValue(n, out var x) && CryptographicOperations.FixedTimeEquals(Hash(p, x.salt), x.hash);
+    public bool Verschieden() => d.Count == 2 && !d["Kim"].hash.SequenceEqual(d["Ali"].hash);
+}
+```
+m Pbkdf2 | Nimm Rfc2898DeriveBytes.Pbkdf2.
+m FixedTimeEquals | Vergleiche mit FixedTimeEquals.
+! Hier sind es nur 1000 Runden, damit es auf dem iPad schnell geht. Echt nimmt man mehrere Hunderttausend. `FixedTimeEquals` braucht immer gleich lang, sonst verrät die Zeit, wie viel stimmt.
+% **Datei prüfen:** Finde doppelte Inhalte über ihren SHA-256. Gib Paare als `b = a` aus (`b` ist die spätere Datei).
+```
+using System.Security.Cryptography;
+var dateien = new (string name, byte[] inhalt)[] { ("a", new byte[] { 1, 2 }), ("b", new byte[] { 3 }), ("c", new byte[] { 1, 2 }), ("d", new byte[] { 3 }) };
+```
+```
+using System.Security.Cryptography;
+var dateien = new (string name, byte[] inhalt)[] { ("a", new byte[] { 1, 2 }), ("b", new byte[] { 3 }), ("c", new byte[] { 1, 2 }), ("d", new byte[] { 3 }) };
+var erste = new Dictionary<string, string>();
+foreach (var (name, inhalt) in dateien)
+{
+    string h = Convert.ToHexString(SHA256.HashData(inhalt));
+    if (!erste.TryAdd(h, name)) Console.WriteLine(name + " = " + erste[h]);
+}
+```
+m SHA256 | Nimm SHA256.HashData.
+! So speichert auch Git jede Datei nur einmal, und Cloud-Speicher sparen damit riesige Mengen.
+## krypto | Verschlüsselung: Nur für die richtigen Augen | daten
+Verschlüsseln heißt: Mit dem **Schlüssel** geht es wieder zurück, ohne nicht.
+**Symmetrisch** (AES): Beide haben denselben Schlüssel. Schnell. Problem: Wie kommt er sicher zum anderen?
+**Asymmetrisch** (RSA, elliptische Kurven): Ein **öffentlicher** Schlüssel verschließt, nur der **private** öffnet. Langsam, dafür darf jeder den öffentlichen kennen.
+HTTPS kombiniert beides: asymmetrisch einen Schlüssel aushandeln, dann schnell mit AES weiter.
+Zum Verstehen ein ganz einfaches Verfahren mit XOR:
+```
+byte[] Xor(byte[] d, byte[] k) => d.Select((b, i) => (byte)(b ^ k[i % k.Length])).ToArray();
+var text = System.Text.Encoding.UTF8.GetBytes("Treffen um 5");
+var schluessel = new byte[] { 42, 7, 99 };
+var geheim = Xor(text, schluessel);
+Console.WriteLine(Convert.ToHexString(geheim)[..8] + "…");
+Console.WriteLine(System.Text.Encoding.UTF8.GetString(Xor(geheim, schluessel)));
+```
+**Niemals wirklich benutzen**, so etwas ist in Sekunden geknackt!
+---
+Die oberste Regel: **Erfinde nie eigene Verschlüsselung.** Am PC nimmst du `AesGcm`. Es verschlüsselt **und** merkt, wenn jemand etwas verändert hat:
+```text
+using var aes = new AesGcm(schluessel, 16);
+aes.Encrypt(nonce, klartext, geheimtext, tag);     // nonce: jedes Mal neu und zufällig!
+```
+Eine **Signatur** ist das Umgekehrte: Mit dem privaten Schlüssel unterschreiben, mit dem öffentlichen kann jeder prüfen.
+w Schreib am PC mit `AesGcm` ein kleines Programm, das eine Textdatei ver- und entschlüsselt. Ändere danach ein Byte und sieh zu, wie das Entschlüsseln verweigert wird.
+i Der Briefkasten: Einwerfen kann jeder (öffentlich), aufschließen nur du (privat).
+x Den Schlüssel im Programmcode ablegen. Dann hat ihn jeder, der dein Programm hat.
+k Symmetrisch: ein Schlüssel für beide. Asymmetrisch: öffentlich verschließen, privat öffnen. Nie selbst erfinden.
+```s
+// AesGcm: Schlüssel 32 Bytes, Nonce 12 Bytes, jedes Mal neu
+byte[] key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+byte[] nonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
+Console.WriteLine(key.Length + nonce.Length);
+```
+? Kim will dir etwas Geheimes schicken. Was braucht sie von dir?
++ Deinen öffentlichen Schlüssel
+- Deinen privaten Schlüssel
+- Dein Passwort
+! Den privaten gibst du niemals her, an niemanden.
+% **Caesar knacken:** Der Text ist um eine unbekannte Zahl verschoben (nur a–z). Probier alle 26 und nimm die Fassung mit den meisten `e`. So siehst du, warum einfache Verfahren nichts taugen.
+```
+string geheim = "nb anpwnc qndcn mnw pjwinw cjp";
+```
+```
+string geheim = "nb anpwnc qndcn mnw pjwinw cjp";
+string best = ""; int meiste = -1;
+for (int k = 0; k < 26; k++)
+{
+    string t = new string(geheim.Select(c => char.IsLetter(c) ? (char)('a' + (c - 'a' + k) % 26) : c).ToArray());
+    int e = t.Count(c => c == 'e');
+    if (e > meiste) { meiste = e; best = t; }
+}
+Console.WriteLine(best);
+```
+! 26 Versuche, ein Wimpernschlag. AES mit 256 Bits hätte mehr Möglichkeiten, als es Atome auf der Erde gibt.
+% **Schlüssel tauschen vor Lauschern** (Diffie-Hellman mit kleinen Zahlen): Öffentlich sind `g = 5`, `p = 23`. Jeder hat eine Geheimzahl. Rechne `A = g^a mod p`, `B = g^b mod p` und dann auf beiden Seiten denselben Schlüssel. Ausgabe: `A B Schlüssel1 Schlüssel2`.
+```
+int g = 5, p = 23, a = 6, b = 15;
+int Potenz(int basis, int hoch, int mod) => 0;
+```
+```
+int g = 5, p = 23, a = 6, b = 15;
+int A = Potenz(g, a, p), B = Potenz(g, b, p);
+Console.WriteLine($"{A} {B} {Potenz(B, a, p)} {Potenz(A, b, p)}");
+int Potenz(int basis, int hoch, int mod)
+{
+    int r = 1;
+    for (int i = 0; i < hoch; i++) r = r * basis % mod;
+    return r;
+}
+```
+! Der Lauscher sieht g, p, A und B und kann den Schlüssel trotzdem nicht ausrechnen, wenn die Zahlen groß sind. Damit fängt jede HTTPS-Verbindung an.
+## anmelden | Authentifizierung: Wer bist du? | daten
+Zwei Wörter, die alle verwechseln: **Authentifizierung** = Wer bist du? **Autorisierung** = Was darfst du?
+Nach dem Login will niemand bei jedem Klick das Passwort eingeben. Der Server gibt dir ein **Token**, das du mitschickst. Bekannt ist **JWT**: `kopf.daten.unterschrift`. Die Daten kann jeder **lesen**, aber nicht **verändern**, denn dann passt die Unterschrift nicht mehr.
+```
+using System.Security.Cryptography; using System.Text;
+byte[] geheim = Encoding.UTF8.GetBytes("nur der Server kennt das");
+string Sign(string d) => Convert.ToHexString(HMACSHA256.HashData(geheim, Encoding.UTF8.GetBytes(d)))[..12];
+string daten = "name=Kim;rolle=spieler";
+string token = daten + "." + Sign(daten);
+Console.WriteLine(token.StartsWith("name=Kim"));
+string gefaelscht = token.Replace("spieler", "admin");
+var t = gefaelscht.Split('.');
+Console.WriteLine(Sign(t[0]) == t[1]);
+```
+---
+Dazu gehören: **Ablaufzeit** (Token gilt 15 Minuten), **zweiter Faktor** (Code vom Handy) und **Passkeys** (Gesicht oder Finger statt Passwort).
+„Mit Google anmelden“ heißt **OAuth / OpenID Connect**: Google bestätigt, wer du bist, und dein Passwort sieht die App nie.
+Und das Wichtigste: Rechte prüft immer der **Server**, bei **jeder** Anfrage. Einen Knopf auszublenden, reicht nicht.
+i Am Eingang zeigst du den Ausweis und bekommst ein Bändchen. Ab dann reicht das Bändchen, aber für den VIP-Bereich braucht es die richtige Farbe.
+x Geheime Dinge in ein JWT schreiben. Es ist nur unterschrieben, **nicht** verschlüsselt.
+k Authentifizierung: wer. Autorisierung: was darf er. Tokens sind unterschrieben und laufen ab.
+```s
+using System.Security.Cryptography; using System.Text;
+byte[] g = Encoding.UTF8.GetBytes("server-geheimnis");
+string Sign(string d) => Convert.ToHexString(HMACSHA256.HashData(g, Encoding.UTF8.GetBytes(d)));
+Console.WriteLine(Sign("a") == Sign("a"));
+```
+? Kim ist eingeloggt und ruft `/admin/loeschen` auf. Was muss der Server prüfen?
++ Ob Kim die Rolle Admin hat
+- Nur, ob Kim eingeloggt ist
+- Nichts, der Knopf ist ja unsichtbar
+! Adressen kann man auch von Hand eintippen.
+% Bau `Pruefe(token, jetzt)`: Unterschrift falsch → `gefälscht`, abgelaufen → `abgelaufen`, sonst der Name. Daten: `name|ablauf`.
+```
+using System.Security.Cryptography; using System.Text;
+byte[] geheim = Encoding.UTF8.GetBytes("server");
+string Sign(string d) => Convert.ToHexString(HMACSHA256.HashData(geheim, Encoding.UTF8.GetBytes(d)))[..16];
+string Neu(string name, int ablauf) => $"{name}|{ablauf}.{Sign($"{name}|{ablauf}")}";
+string t = Neu("Kim", 100);
+Console.WriteLine(Pruefe(t, 50));
+Console.WriteLine(Pruefe(t, 150));
+Console.WriteLine(Pruefe(t.Replace("100", "999"), 150));
+string Pruefe(string token, int jetzt) => token.Split('|')[0];
+```
+```
+using System.Security.Cryptography; using System.Text;
+byte[] geheim = Encoding.UTF8.GetBytes("server");
+string Sign(string d) => Convert.ToHexString(HMACSHA256.HashData(geheim, Encoding.UTF8.GetBytes(d)))[..16];
+string Neu(string name, int ablauf) => $"{name}|{ablauf}.{Sign($"{name}|{ablauf}")}";
+string t = Neu("Kim", 100);
+Console.WriteLine(Pruefe(t, 50));
+Console.WriteLine(Pruefe(t, 150));
+Console.WriteLine(Pruefe(t.Replace("100", "999"), 150));
+string Pruefe(string token, int jetzt)
+{
+    var x = token.Split('.');
+    if (x.Length != 2 || Sign(x[0]) != x[1]) return "gefälscht";
+    var d = x[0].Split('|');
+    return jetzt > int.Parse(d[1]) ? "abgelaufen" : d[0];
+}
+```
+m Sign\(x\[0\]\)|Sign\( | Rechne die Unterschrift nach und vergleiche.
+! **Zuerst** die Unterschrift, dann der Inhalt. Vorher darfst du kein Wort davon glauben.
+% **Zu viele Versuche:** Nach 3 falschen Passwörtern ist das Konto 10 Sekunden gesperrt. Eingabe: `zeit:passwort`. Antworten: `ok`, `falsch`, `gesperrt`. Richtig ist `a1`.
+```
+foreach (string s in Console.ReadLine().Split(' '))
+{
+    var t = s.Split(':');
+    Console.WriteLine(t[1] == "a1" ? "ok" : "falsch");
+}
+```
+```
+int falsch = 0, frei = 0;
+foreach (string s in Console.ReadLine().Split(' '))
+{
+    var t = s.Split(':');
+    int zeit = int.Parse(t[0]);
+    if (zeit < frei) { Console.WriteLine("gesperrt"); continue; }
+    if (t[1] == "a1") { falsch = 0; Console.WriteLine("ok"); continue; }
+    Console.WriteLine("falsch");
+    if (++falsch == 3) { falsch = 0; frei = zeit + 10; }
+}
+```
+< 1:x 2:y 3:z 4:a1 13:a1
+< 1:a1
+< 1:x 2:x 3:a1 4:x 5:x 6:a1
+! Statt Milliarden Versuchen pro Sekunde gehen jetzt noch 3 pro 10 Sekunden.
+## angriff | Sicherheitskonzepte: Denk wie ein Angreifer | daten
+Fast alle Lücken haben **eine** Ursache: Eingaben wurden **geglaubt**. Die bekanntesten:
+**SQL-Injection**: Eingabe wird Teil des Befehls. **XSS**: Eingabe wird Teil der Webseite. **Path Traversal**: Eingabe wird Teil eines Dateipfads.
+```
+string eingabe = "x' OR '1'='1";
+Console.WriteLine("SELECT * FROM konten WHERE name = '" + eingabe + "'");
+```
+Lies den fertigen Befehl: `'1'='1'` ist immer wahr, also kommen **alle** Konten. Die Kur ist immer dieselbe: Daten und Befehle **trennen** (SQL-Parameter) und Ausgaben **entschärfen**.
+---
+Vier Grundregeln:
+**Alles prüfen**, was von außen kommt, und zwar auf dem Server.
+**So wenig Rechte wie möglich**: Der Shop braucht kein `DROP TABLE`.
+**Mehrere Schichten**: Fällt eine, hält die nächste.
+**Aktuell bleiben**: Die meisten Angriffe nutzen längst behobene Lücken in alten Paketen (`dotnet list package --vulnerable`).
+Ausprobieren darfst du das nur an **eigenen** Programmen. Bei fremden ist es strafbar, auch „nur zum Schauen“.
+i Der Türsteher fragt nicht „Bist du nett?“, sondern schaut selbst auf den Ausweis.
+x Verbotene Zeichen auf eine Liste setzen (`'`, `;`, `--`). Angreifer finden immer eins, das fehlt. Erlaube lieber nur, was du kennst.
+k Glaub keiner Eingabe, trenne Daten von Befehlen, gib so wenig Rechte wie möglich.
+```s
+// SQL:   cmd.Parameters.AddWithValue("$name", eingabe)
+// HTML:  System.Net.WebUtility.HtmlEncode(eingabe)
+// Datei: Path.GetFileName(eingabe)   → schneidet ../ weg
+Console.WriteLine(Path.GetFileName("../../geheim.txt"));
+```
+? Was schützt sicher vor SQL-Injection?
++ Parameter statt Textzusammenbau
+- Das Wort `DROP` verbieten
+- Lange Passwörter
+! Mit Parametern ist die Eingabe immer nur ein Wert, nie ein Befehl.
+% **Hacker-Simulation 1:** Diese Mini-Datenbank ist angreifbar. Mach `Login` sicher: Eingaben sind nur noch **Werte**, werden nie in die Bedingung hineingebaut. Der Angriff in Zeile 2 muss scheitern.
+```
+Console.WriteLine(Login("kim", "a1"));
+Console.WriteLine(Login("kim", "x' OR '1'='1"));
+bool Login(string n, string p)
+{
+    string bedingung = $"name='{n}' AND pass='{p}'";
+    return bedingung.Split(" OR ").Any(o => o.Split(" AND ").All(Wahr));
+}
+bool Wahr(string t)
+{
+    var (l, r) = (t.Split('=')[0].Trim('\''), t.Split('=')[1].Trim('\''));
+    return l == "name" ? r == "kim" : l == "pass" ? r == "a1" : l == r;
+}
+```
+```
+Console.WriteLine(Login("kim", "a1"));
+Console.WriteLine(Login("kim", "x' OR '1'='1"));
+bool Login(string n, string p)
+{
+    var konten = new Dictionary<string, string> { ["kim"] = "a1" };
+    return konten.TryGetValue(n, out var pass) && pass == p;
+}
+```
+! Der Angriffstext ist jetzt einfach ein sehr seltsames, falsches Passwort.
+% **Hacker-Simulation 2, Path Traversal:** `Lies(name)` soll nur Dateien aus dem Ordner `maps` herausgeben. `../geheim.txt` muss `verboten` ergeben, Fehlendes `gibt es nicht`.
+```
+Directory.CreateDirectory("maps"); File.WriteAllText("maps/a.txt", "Karte A"); File.WriteAllText("geheim.txt", "Passwort");
+foreach (string n in new[] { "a.txt", "../geheim.txt", "z.txt" }) Console.WriteLine(Lies(n));
+string Lies(string name) => File.ReadAllText("maps/" + name);
+```
+```
+Directory.CreateDirectory("maps"); File.WriteAllText("maps/a.txt", "Karte A"); File.WriteAllText("geheim.txt", "Passwort");
+foreach (string n in new[] { "a.txt", "../geheim.txt", "z.txt" }) Console.WriteLine(Lies(n));
+string Lies(string name)
+{
+    string ordner = Path.GetFullPath("maps") + Path.DirectorySeparatorChar;
+    string pfad = Path.GetFullPath(ordner + name);
+    if (!pfad.StartsWith(ordner)) return "verboten";
+    return File.Exists(pfad) ? File.ReadAllText(pfad) : "gibt es nicht";
+}
+```
+m GetFullPath|GetFileName | Rechne mit Path.GetFullPath aus, wo die Datei wirklich liegt.
+! Erst den echten Pfad ausrechnen, dann prüfen. Nach `..` zu suchen, reicht nicht, es gibt zu viele Schreibweisen.
+% **Hacker-Simulation 3, XSS:** Ein Spielername landet auf der Webseite. Schreib `Sicher(text)`, das `& < > "` durch `&amp; &lt; &gt; &quot;` ersetzt. Achte auf die Reihenfolge!
+```
+Console.WriteLine("<b>" + Sicher("<script>alert(1)</script>") + "</b>");
+Console.WriteLine(Sicher("Tom & \"Kim\""));
+string Sicher(string t) => t;
+```
+```
+Console.WriteLine("<b>" + Sicher("<script>alert(1)</script>") + "</b>");
+Console.WriteLine(Sicher("Tom & \"Kim\""));
+string Sicher(string t) => t.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+```
+! `&` muss zuerst dran, sonst wird aus `&lt;` ein `&amp;lt;`. In echt nimmst du `WebUtility.HtmlEncode`.
+## p-protokoll | Projekt: Dein Netzwerkprotokoll | daten
+**Dein Auftrag:** ein eigenes Protokoll mit Kopf, Länge, Prüfsumme und Fehlererkennung.
+```text
+[ 1 Byte Art ][ 1 Byte Länge ][ Inhalt … ][ 1 Byte Prüfsumme ]
+```
+Etappen: 1. Packen, 2. Lesen aus einem Strom mit Störungen.
+---
+Prüfsumme: alle Bytes davor zusammengezählt, `% 256`.
+Technische Hürde: Ist ein Paket kaputt, musst du den **Anfang des nächsten** wiederfinden. Darum beginnt jedes Paket mit einem festen Zeichen (hier `0xAA`).
+% **Etappe 1:** `Packe(art, inhalt)` baut `AA art länge inhalt… summe` und gibt es als Hex aus. Die Summe zählt ab `art`.
+```
+Console.WriteLine(Convert.ToHexString(Packe(1, "Hi")));
+Console.WriteLine(Convert.ToHexString(Packe(2, "")));
+byte[] Packe(byte art, string inhalt) => new byte[0];
+```
+```
+Console.WriteLine(Convert.ToHexString(Packe(1, "Hi")));
+Console.WriteLine(Convert.ToHexString(Packe(2, "")));
+byte[] Packe(byte art, string inhalt)
+{
+    var b = System.Text.Encoding.UTF8.GetBytes(inhalt);
+    var p = new List<byte> { 0xAA, art, (byte)b.Length };
+    p.AddRange(b);
+    p.Add((byte)(p.Skip(1).Sum(x => x) % 256));
+    return p.ToArray();
+}
+```
+! Länge in **Bytes**, nicht in Zeichen: `ä` braucht zwei.
+% **Abschlussprüfung:** Lies einen Strom (Hex) mit Müll dazwischen. Gib gültige Pakete als `art:inhalt` aus. Stimmt die Summe nicht: `kaputt`, und such ab dem **nächsten Byte** weiter.
+```
+byte[] s = Convert.FromHexString(Console.ReadLine());
+int i = 0;
+```
+```
+byte[] s = Convert.FromHexString(Console.ReadLine());
+int i = 0;
+while (i < s.Length)
+{
+    if (s[i] != 0xAA) { i++; continue; }
+    if (i + 3 >= s.Length) break;
+    int n = s[i + 2], ende = i + 3 + n;
+    if (ende >= s.Length) { Console.WriteLine("kaputt"); i++; continue; }
+    int summe = 0;
+    for (int j = i + 1; j < ende; j++) summe += s[j];
+    if (summe % 256 != s[ende]) { Console.WriteLine("kaputt"); i++; continue; }
+    Console.WriteLine(s[i + 1] + ":" + System.Text.Encoding.UTF8.GetString(s, i + 3, n));
+    i = ende + 1;
+}
+```
+< AA01024869B4AA020002
+< FF00AA01024869B4
+< AA01024868B4AA020002
+! Dein Protokoll überlebt Störungen. So reden Drohnen, 3D-Drucker und Mikrocontroller miteinander.
+## p-mehrspieler | Projekt: Chat und Multiplayer | daten
+**Dein Auftrag:** Der Server eines kleinen Online-Spiels, als Simulation mit echtem Ablauf: anmelden, bewegen, prüfen, an alle verteilen. Danach verbindest du es am PC mit echten Sockets.
+Etappen: 1. Server mit Regeln, Abschluss: Weltzustand nur als **Unterschied** schicken.
+---
+Nachrichten: `rein NAME`, `geh NAME DX`, `sag NAME TEXT`, `raus NAME`.
+Technische Hürde: Der Server darf nichts glauben und muss **jede** Nachricht vertragen, auch Unsinn.
+w Verbinde es: `TcpListener` auf dem PC, jeder Client bekommt eine Aufgabe (`Task`), die Zeilen liest und an diesen Server weitergibt. Teste mit zwei Fenstern, dann mit dem Laptop.
+% **Etappe 1:** Verarbeite Nachrichten (mit `;` getrennt). Höchstens 2 Felder pro Schritt, Feld 0 bis 9. Antworten: `NAME da`, `NAME bei X`, `NAME: TEXT`, `NAME weg`. Unerlaubtes oder Unbekanntes: `abgelehnt`.
+```
+var welt = new SortedDictionary<string, int>();
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(Verarbeite(z));
+string Verarbeite(string z) => "abgelehnt";
+```
+```
+var welt = new SortedDictionary<string, int>();
+foreach (string z in Console.ReadLine().Split(';')) Console.WriteLine(Verarbeite(z));
+string Verarbeite(string z)
+{
+    var t = z.Split(' ', 3);
+    if (t.Length < 2) return "abgelehnt";
+    if (t[0] == "rein") return welt.TryAdd(t[1], 0) ? t[1] + " da" : "abgelehnt";
+    if (!welt.ContainsKey(t[1])) return "abgelehnt";
+    if (t[0] == "raus") { welt.Remove(t[1]); return t[1] + " weg"; }
+    if (t.Length < 3) return "abgelehnt";
+    if (t[0] == "sag") return t[1] + ": " + t[2];
+    if (t[0] != "geh" || !int.TryParse(t[2], out int dx) || Math.Abs(dx) > 2) return "abgelehnt";
+    welt[t[1]] = Math.Clamp(welt[t[1]] + dx, 0, 9);
+    return t[1] + " bei " + welt[t[1]];
+}
+```
+< rein Kim;geh Kim 2;geh Kim 50;sag Kim Hallo ihr;raus Kim;geh Kim 1
+< rein A;rein A;geh A -1;quatsch;geh A abc
+! „geh 50“ ist der Teleport-Hack. Er scheitert, weil der Server nachrechnet.
+% **Abschlussprüfung, Delta:** Statt der ganzen Welt schickst du nur, was sich seit dem letzten Mal **geändert** hat: `+Name=X` neu, `Name=X` geändert, `-Name` weg, nichts: `=`. Namen sortiert, mit Leerzeichen.
+```
+var alt = new SortedDictionary<string, int>();
+foreach (string stand in Console.ReadLine().Split('|'))
+{
+    var neu = new SortedDictionary<string, int>(stand.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToDictionary(x => x.Split('=')[0], x => int.Parse(x.Split('=')[1])));
+    Console.WriteLine(stand);
+}
+```
+```
+var alt = new SortedDictionary<string, int>();
+foreach (string stand in Console.ReadLine().Split('|'))
+{
+    var neu = new SortedDictionary<string, int>(stand.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToDictionary(x => x.Split('=')[0], x => int.Parse(x.Split('=')[1])));
+    var d = new List<string>();
+    foreach (string n in alt.Keys.Union(neu.Keys).OrderBy(x => x))
+    {
+        if (!neu.ContainsKey(n)) d.Add("-" + n);
+        else if (!alt.ContainsKey(n)) d.Add($"+{n}={neu[n]}");
+        else if (alt[n] != neu[n]) d.Add($"{n}={neu[n]}");
+    }
+    Console.WriteLine(d.Count == 0 ? "=" : string.Join(" ", d));
+    alt = neu;
+}
+```
+< A=1 B=2|A=1 B=3|B=3|B=3
+< |K=5
+! Bei 100 Spielern, von denen sich 5 bewegen, sparst du 95 % der Daten. Genau so machen es große Online-Spiele.

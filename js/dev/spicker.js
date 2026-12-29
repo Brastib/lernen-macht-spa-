@@ -14,9 +14,9 @@ const ZEICHEN = [['for', /\bfor\s*\(/], ['foreach', /\bforeach\b/], ['while', /\
   ['trycatch', /\b(try|catch|finally)\b/], ['throw', /\bthrow\b/], ['async', /\b(async|await)\b/], ['whenall', /WhenA/], ['datei', /\bFile\./], ['json', /Json/], ['return', /\breturn\b/], ['methode', /\bvoid\b/], ['schreiben', /Console\.Write/], ['typen', /\b(int|double|decimal|bool|char|string)\b/]];
 
 // Muster an die richtige Stelle setzen: using nach oben, Klassen ans Ende, der Rest zur Schreibmarke
-const TYP = /^(?:(?:public|internal|static|abstract|sealed|readonly|partial)\s+)*(?:class|record|struct|enum|interface|namespace)\b/;
+const TYP = /^(?:\[\w.*\]\s*)?(?:(?:public|internal|static|abstract|sealed|readonly|partial|unsafe|file)\s+)*(?:class|record|struct|enum|interface|namespace|delegate)\b|^\[\w.*\]\s*$/;   // auch mit [Attribut] davor
 export function einbauen(alt, pos, muster) {
-  const zs = muster.split('\n'), us = zs.filter((z) => /^using [\w.]+;$/.test(z)), rest = zs.filter((z) => !us.includes(z));
+  const zs = muster.split('\n'), us = zs.filter((z) => /^(?:using [\w. =<>,]+;\s*)+(\/\/.*)?$/.test(z) && !/^using var /.test(z)), rest = zs.filter((z) => !us.includes(z));
   const t = rest.findIndex((z) => TYP.test(z)), befehle = (t < 0 ? rest : rest.slice(0, t)).join('\n').trim(), typen = t < 0 ? '' : rest.slice(t).join('\n').trim();
   let text = alt, p = Math.max(0, Math.min(alt.length, pos));
   if (befehle) {

@@ -31,7 +31,7 @@ ggggggggggg..ggggggggggggggggggg..ggggggggggggg
 eeeeeeeeeee..eeeeeeeeeeeeeeeeeee..eeeeeeeeeeeee
 eeeeeeeeeee..eeeeeeeeeeeeeeeeeee..eeeeeeeeeeeee
 eeeeeeeeeee..eeeeeeeeeeeeeeeeeee..eeeeeeeeeeeee`, { H: 'held', g: 'gras', e: 'erde', k: 'kiste', m: 'muenze', S: 'schleim', '^': 'stachel', Z: 'ziel' }, -8, 5),
-    ['baum', -3, -0.5], ['baum', 9, -0.5], ['baum', 28, -0.5], ['wolke', -5, 3], ['wolke', 6, 3.6], ['wolke', 16, 2.8], ['wolke', 27, 3.5], ['punkte', -5.6, 4.3]]) },
+    ['baum', -3, -1.5], ['baum', 9, -1.5], ['baum', 28, -1.5], ['wolke', -5, 3], ['wolke', 6, 3.6], ['wolke', 16, 2.8], ['wolke', 27, 3.5], ['punkte', -5.6, 4.3]]) },
   { id: 'all', titel: 'Weltraum-Abwehr', info: 'Fliegen, schießen, Brocken zerstören', bild: 'schiff', neu: () => spiel('Mein Weltraumspiel', '#12131c', ['schiff', 'schuss', 'brocken', 'stern'], [
     ding('schiff', 'Raumschiff', 'schiff', { tag: 'Player', koerper: 2, schwer: 0, schicht: 5, fn: [f('Laufen', { tempo: 7, auchHoch: true }), f('Schiessen', { vorlage: 'schuss', tempo: 12, pause: 0.25, nachOben: true }), f('ImBild'), f('Leben', { leben: 3 })] }),
     ding('schuss', 'Schuss', 'schuss', { tag: 'Schuss', koerper: 2, schwer: 0, schicht: 4 }),

@@ -7,9 +7,10 @@ import { editor, zeilen } from './aufgaben.js';
 import { FARBEN, ZEICHEN, leer, leinwand, zeigeBild, BILDER } from './pixel.js';
 import { BAUSTEINE, baustein, felder, lesbar, NEUES_SKRIPT } from './bausteine.js';
 import { VORLAGEN, KISTE, ausKiste } from './spielvorlagen.js';
+import { AUFTRAEGE, auftrag, neuesProjekt, pruefe } from './auftraege.js';
 import { starte, skriptVon, SICHT, TASTE } from './studiolauf.js';
 
-let alle = null, onFehler = null;
+let alle = null, onFehler = null, onGeschafft = null;
 const neuId = () => Math.random().toString(36).slice(2, 9);
 async function laden() { if (!alle) alle = (await db.getMeta('devstudio'))?.projekte || []; if (!document.getElementById('studiocss')) document.head.append(h('link', { id: 'studiocss', rel: 'stylesheet', href: new URL('./studio.css', import.meta.url).href })); }
 const sichern = () => db.putItems('meta', { id: 'devstudio', projekte: alle, updated: Date.now() }).catch(() => toast('Konnte nicht gespeichert werden. Ist der Speicher voll?', 5000));
@@ -19,15 +20,21 @@ const voll = (...k) => k.filter((x) => x != null && x !== false);   // null wär
 const thumb = (p, d, px) => { const b = bildVon(p, d); return b ? zeigeBild(b, px) : h('span.stleer', { style: { width: px + 'px', height: px + 'px' } }, icon(d.text != null ? 'text' : 'sliders')); };
 
 // ---------- Übersicht: deine Spiele ----------
+// auftrag: gleich diesen Studio-Auftrag öffnen (Lektions-id) · fertig: {id: Tag} · gelernt: Set der Lektionen · geschafft(id)
 // fehler(liste): meldet Schreibfehler und Abstürze an die Dev-Schule, damit sie genau das üben kann
-export async function oeffneStudio({ fehler = null, zu = null } = {}) {
-  onFehler = fehler; await laden(); let taste = null;
+export async function oeffneStudio({ fehler = null, zu = null, auftrag: gleich = null, fertig = {}, gelernt = new Set(), geschafft = null } = {}) {
+  onFehler = fehler; onGeschafft = geschafft; await laden(); let taste = null;
   const inhalt = h('div.stliste'), el = h('section.studio', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Spiele-Studio' }, h('header.stkopf', null, h('button.btn.quiet', { on: { click: raus } }, icon('left'), h('span', { text: 'Dev-Schule' })), h('b.sttitel', { text: 'Spiele-Studio' })), inhalt);
-  function raus() { el.remove(); document.body.classList.remove('dvoffen'); removeEventListener('keydown', taste); zu?.(); }
+  function raus() { el.remove(); if (!document.querySelector('.dvlauf')) document.body.classList.remove('dvoffen'); removeEventListener('keydown', taste); zu?.(); }
   taste = (e) => { if (e.key === 'Escape' && !document.querySelector('.dlgscrim, .stedit')) raus(); }; addEventListener('keydown', taste);
   const auf = (p) => bearbeite(p, () => zeig());
+  const aufA = async (id) => { let p = alle.find((x) => x.auftrag === id); if (!p) { p = { ...neuesProjekt(id), id: neuId(), zeit: Date.now() }; alle.push(p); await sichern(); } auf(p); };
+  function auftraege() {
+    const da = AUFTRAEGE.filter((a) => gelernt.has(a.id) || fertig[a.id] || a.id === gleich), rest = AUFTRAEGE.length - da.length; if (!da.length) return [];
+    return [h('h2.section', { text: 'Aufträge aus der Dev-Schule' }), h('div.stauftraege', null, ...da.map((a) => h('button' + (fertig[a.id] ? '.ok' : ''), { on: { click: () => aufA(a.id) } }, h('i', null, icon(fertig[a.id] ? 'check' : 'target')), h('span', null, h('b', { text: a.t }), h('small', { text: a.text })), icon('right')))), rest ? h('p.calm', { text: `${plural(rest, 'weiterer Auftrag kommt', 'weitere Aufträge kommen')} mit der Engine-Werkstatt.` }) : null].filter(Boolean);
+  }
   function zeig() {
-    inhalt.replaceChildren(h('div.stinnen', null,
+    inhalt.replaceChildren(h('div.stinnen', null, ...auftraege(),
       alle.length ? h('h2.section', { text: 'Deine Spiele' }) : null,
       alle.length ? h('div.stkacheln', null, ...alle.slice().sort((a, b) => b.zeit - a.zeit).map((p) => h('div.stkachel', null, h('button.stauf', { on: { click: () => auf(p) } }, vorschau(p), h('b', { text: p.titel }), h('small', { text: `${plural(p.dinge.length, 'Ding', 'Dinge')}, ${plural(p.skripte.length, 'eigenes Skript', 'eigene Skripte')}` })), h('button.icbtn', { 'aria-label': `${p.titel}: mehr`, on: { click: () => mehr(p) } }, icon('more'))))) : null,
       h('h2.section', { text: alle.length ? 'Neues Spiel' : 'Womit willst du anfangen?' }),
@@ -42,7 +49,7 @@ export async function oeffneStudio({ fehler = null, zu = null } = {}) {
     if (w === 'weg' && (await confirmSheet('Spiel löschen?', `„${p.titel}“ mit allen Bildern und Skripten wird gelöscht. Das geht nicht rückgängig.`))) alle = alle.filter((x) => x !== p);
     if (w) { await sichern(); zeig(); }
   }
-  document.body.append(el); document.body.classList.add('dvoffen'); zeig();
+  document.body.append(el); document.body.classList.add('dvoffen'); zeig(); if (gleich) aufA(gleich);
 }
 function vorschau(p) {
   const c = h('canvas', { width: 224, height: 140, 'aria-hidden': 'true' }), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = p.himmel; x.fillRect(0, 0, 224, 140);
@@ -66,12 +73,19 @@ function bearbeite(p, danach) {
   let stand = JSON.stringify([p.bilder, p.dinge, p.orte, p.skripte, p.himmel]);
   const speichern = () => { clearTimeout(uhr); uhr = setTimeout(() => { p.zeit = Date.now(); sichern(); }, 500); };
   // Nach jeder Änderung: merken für Rückgängig, speichern
-  const geaendert = () => { const n = JSON.stringify([p.bilder, p.dinge, p.orte, p.skripte, p.himmel]); if (n === stand) return; zurueck.push(stand); if (zurueck.length > 60) zurueck.shift(); vor.length = 0; stand = n; speichern(); knoepfe(); };
-  const springe = (a, b) => { if (!a.length) return; b.push(stand); stand = a.pop(); [p.bilder, p.dinge, p.orte, p.skripte, p.himmel] = JSON.parse(stand); if (!p.dinge.some((d) => d.id === ding)) ding = p.dinge[0]?.id || null; ort = -1; speichern(); zeig(); };
+  const geaendert = () => { const n = JSON.stringify([p.bilder, p.dinge, p.orte, p.skripte, p.himmel]); if (n === stand) return; p.lief = false; zurueck.push(stand); if (zurueck.length > 60) zurueck.shift(); vor.length = 0; stand = n; speichern(); knoepfe(); akNeu(); };
+  const springe = (a, b) => { if (!a.length) return; b.push(stand); stand = a.pop(); [p.bilder, p.dinge, p.orte, p.skripte, p.himmel] = JSON.parse(stand); p.lief = false; if (!p.dinge.some((d) => d.id === ding)) ding = p.dinge[0]?.id || null; ort = -1; speichern(); zeig(); };
   const zb = h('button.icbtn', { 'aria-label': 'Rückgängig', on: { click: () => springe(zurueck, vor) } }, icon('undo')), vb = h('button.icbtn', { 'aria-label': 'Wiederholen', on: { click: () => springe(vor, zurueck) } }, icon('redo')); const knoepfe = () => { zb.disabled = !zurueck.length; vb.disabled = !vor.length; };
   const koerper = h('div.stkoerper'), tabs = seg([['szene', 'Szene'], ['malen', 'Malen'], ['code', 'Code']], seite, (w) => { seite = w; zeig(); }, 'Bereich');
   const el = h('section.studio.stedit', { role: 'dialog', 'aria-modal': 'true', 'aria-label': p.titel }, h('header.stkopf', null, h('button.btn.quiet.stfertig', { on: { click: zu } }, icon('left'), h('span', { text: 'Fertig' })), h('b.sttitel', { text: p.titel }), tabs, zb, vb, h('button.btn.primary.stplay', { on: { click: () => spielen() } }, icon('play'), h('span', { text: 'Spielen' }))), koerper);
   const Dv = () => p.dinge.find((d) => d.id === ding);
+  // Auftrag der Dev-Schule: Liste zum Abhaken, die App prüft selbst
+  const ak = p.auftrag ? h('button.btn.stauftrag', { 'aria-label': 'Auftrag ansehen', on: { click: () => zeigAuftrag() } }) : null; if (ak) el.querySelector('.sttitel').replaceWith(ak);
+  const akNeu = () => { if (!ak) return; const l = pruefe(p), n = l.filter((x) => x[1]).length; ak.replaceChildren(icon(n === l.length ? 'check' : 'target'), h('span', { text: `Auftrag ${n}/${l.length}` })); ak.classList.toggle('ok', n === l.length); };
+  async function zeigAuftrag(fertig = false) {
+    const a = auftrag(p.auftrag), l = pruefe(p), alleDa = l.every((x) => x[1]);
+    await sheet(alleDa ? 'Auftrag geschafft!' : a.t, (b, close) => b.append(...voll(h('p', { text: a.text }), h('ul.sthaken', null, ...l.map(([t, ok]) => h('li' + (ok ? '.ok' : ''), null, icon(ok ? 'check' : 'more'), h('span', { text: t }), h('small', { text: ok ? 'erledigt' : 'fehlt noch' })))), alleDa ? h('p.calm', { text: fertig ? 'Das zählt als selbst programmiert. Du kannst das Spiel behalten und weiterbauen.' : 'Schon geschafft. Bau ruhig weiter.' }) : null, h('div.dvwahl', null, h('button.btn.primary', { on: { click: () => close() } }, h('span', { text: alleDa ? 'Super' : 'Weiterbauen' }))))));
+  }
   let szeneNeu = () => {}, zuMalen = null, zuSkript = null, aufr = [];
   function weg() { aufr.forEach((f) => f()); aufr = []; }
   async function zu() { weg(); clearTimeout(uhr); p.zeit = Date.now(); await sichern(); el.remove(); removeEventListener('keydown', taste); danach(); }
@@ -81,7 +95,7 @@ function bearbeite(p, danach) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && seite === 'szene' && ort >= 0) { p.orte.splice(ort, 1); ort = -1; geaendert(); szeneNeu(); }
   }
   addEventListener('keydown', taste);
-  function zeig() { weg(); knoepfe(); [...tabs.children].forEach((b, i) => { const an = ['szene', 'malen', 'code'][i] === seite; b.classList.toggle('on', an); b.setAttribute('aria-pressed', String(an)); }); koerper.className = 'stkoerper st-' + seite; koerper.replaceChildren(...({ szene, malen, code }[seite])()); }
+  function zeig() { weg(); knoepfe(); akNeu(); [...tabs.children].forEach((b, i) => { const an = ['szene', 'malen', 'code'][i] === seite; b.classList.toggle('on', an); b.setAttribute('aria-pressed', String(an)); }); koerper.className = 'stkoerper st-' + seite; koerper.replaceChildren(...({ szene, malen, code }[seite])()); }
   const geh = (s) => { seite = s; zeig(); };
 
   // ---- Szene ----
@@ -262,14 +276,14 @@ function bearbeite(p, danach) {
   async function spielen() {
     weg(); clearTimeout(uhr); sichern(); document.activeElement?.blur?.(); let lauf = null, da = false;
     const c = h('canvas.stspiel'), kons = h('div.stkons', { hidden: true }), nach = h('div.stnach', { 'aria-live': 'polite' }), lade = h('p.stlade', { text: 'Dein Spiel wird gebaut …' }), knopf = h('div.stknopf'), logb = h('button.icbtn', { 'aria-label': 'Konsole', on: { click: () => { kons.hidden = !kons.hidden; } } }, icon('list'));
-    const box = h('div.stlauf', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Spiel läuft' }, c, nach, lade, h('div.stoben', null, h('button.btn', { on: { click: aus } }, icon('stop'), h('span', { text: 'Stopp' })), h('button.icbtn', { 'aria-label': 'Von vorn', on: { click: () => { aus(); spielen(); } } }, icon('rotate')), logb), knopf, kons); el.append(box);
+    const box = h('div.stlauf', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Spiel läuft' }, c, nach, lade, h('div.stoben', null, h('button.btn', { on: { click: aus } }, icon('stop'), h('span', { text: 'Stopp' })), h('button.icbtn', { 'aria-label': 'Von vorn', on: { click: () => { aus(); spielen(); } } }, icon('rotate')), logb), knopf, kons); el.append(box); let start = 0;
     const kd = (e) => { if (e.key === 'Escape') { aus(); return; } const t = TASTE(e); if (t && lauf && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); lauf.taste(t, true); } }, ku = (e) => { const t = TASTE(e); if (t) lauf?.taste(t, false); };
     addEventListener('keydown', kd); addEventListener('keyup', ku); let nt = 0;
-    function aus() { if (da) return; da = true; lauf?.stopp(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); box.remove(); if (el.isConnected) zeig(); }
+    function aus() { if (da) return; da = true; const gut = start && performance.now() - start > 2000; lauf?.stopp(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); box.remove(); if (!el.isConnected) return; if (gut) p.lief = true; zeig(); if (gut && p.auftrag && !p.geschafft && pruefe(p).every((x) => x[1])) { p.geschafft = true; speichern(); onGeschafft?.(p.auftrag); zeigAuftrag(true); } }
     const zeile = (t, k) => { kons.append(h('span.' + (k || 'cs7'), { text: t })); while (kons.childNodes.length > 400) kons.firstChild.remove(); kons.scrollTop = kons.scrollHeight; };
-    lauf = await starte(p, { canvas: c, log: (t, k) => { logb.classList.add('on'); zeile(t, k); }, laden: (n, von) => { lade.textContent = n === null ? 'Dein Spiel wird gebaut …' : von ? `C# wird geladen … ${n} von ${von} Teilen` : 'C# wird geladen (nur beim ersten Mal, ca. 26 MB) …'; }, los: () => lade.remove(),
+    lauf = await starte(p, { canvas: c, log: (t, k) => { logb.classList.add('on'); zeile(t, k); }, laden: (n, von) => { lade.textContent = n === null ? 'Dein Spiel wird gebaut …' : von ? `C# wird geladen … ${n} von ${von} Teilen` : 'C# wird geladen (nur beim ersten Mal, ca. 27 MB) …'; }, los: () => { lade.remove(); start = performance.now(); },
       nachricht: (t) => { nach.replaceChildren(h('b', { text: t })); clearTimeout(nt); nt = setTimeout(() => nach.replaceChildren(), 3500); }, merk: (k, w) => { (p.merk ||= {})[k] = w; speichern(); },
-      ende: (r) => { if (da) return; if (r.probleme || r.fehler?.length || r.art === 'schleife') { da = true; removeEventListener('keydown', kd); removeEventListener('keyup', ku); box.remove(); zeig(); problem(r); } else aus(); } }).catch((e) => { aus(); toast(e.message, 5000); return null; });
+      ende: (r) => { if (da) return; start = 0; if (r.probleme || r.fehler?.length || r.art === 'schleife') { da = true; removeEventListener('keydown', kd); removeEventListener('keyup', ku); box.remove(); zeig(); problem(r); } else aus(); } }).catch((e) => { aus(); toast(e.message, 5000); return null; });
     if (!lauf || da) return;
     const K = { 276: ['left', 'Links'], 275: ['right', 'Rechts'], 273: ['wind', 'Hoch'], 274: ['down', 'Runter'], 32: [null, 'Leertaste', '␣'], 13: [null, 'Enter', '⏎'] }, tb = (t) => { const [ic, l, z] = K[t] || [null, String.fromCharCode(t).toUpperCase(), String.fromCharCode(t).toUpperCase()]; const b = h('button.sttaste.t' + t, { 'aria-label': l }, ic && ic !== 'wind' ? icon(ic) : ic === 'wind' ? h('span.sthoch', null, icon('down')) : h('span', { text: z })); const an = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('an'); lauf.taste(t, true); }, ab = () => { b.classList.remove('an'); lauf.taste(t, false); }; b.addEventListener('pointerdown', an); b.addEventListener('pointerup', ab); b.addEventListener('pointercancel', ab); b.addEventListener('contextmenu', (e) => e.preventDefault()); return b; };
     const tt = [...lauf.tasten].filter((t) => t !== 304 && t !== 27), kreuz = [276, 273, 274, 275].filter((t) => tt.includes(t)); knopf.append(h('div.stkreuz', null, ...kreuz.map(tb)), h('div.stak', null, ...tt.filter((t) => !kreuz.includes(t) && ![97, 100, 119, 115].includes(t)).slice(0, 4).map(tb)));

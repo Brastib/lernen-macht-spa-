@@ -1,0 +1,863 @@
+# Speicher von innen | Wo deine Daten wirklich liegen | Speicher | 11,13
+## alloc | Allokationen: Wer legt hier ständig etwas an? | verweis
+Jedes `new` einer Klasse, jedes Array und jeder zusammengesetzte Text ist eine **Allokation**: ein Stück Platz auf dem Heap. Eine einzelne kostet fast nichts. Tausende pro Bild wecken den Garbage Collector.
+Du kannst messen, wie viel dein Code anlegt:
+```
+long vorher = GC.GetAllocatedBytesForCurrentThread();
+string s = "";
+for (int i = 0; i < 200; i++) s += "x";
+long plus = GC.GetAllocatedBytesForCurrentThread() - vorher;
+
+vorher = GC.GetAllocatedBytesForCurrentThread();
+var sb = new System.Text.StringBuilder();
+for (int i = 0; i < 200; i++) sb.Append('x');
+long bauer = GC.GetAllocatedBytesForCurrentThread() - vorher;
+Console.WriteLine(plus > bauer * 10);
+```
+Das `+=` legt bei jedem Durchgang einen **neuen** Text an und wirft den alten weg.
+---
+Versteckte Allokationen, die Profis kennen:
+Texte zusammensetzen mit `+` und `$"…"` · LINQ (`Where`, `ToList`) · Lambdas, die Variablen von außen benutzen · Boxing (nächste Lektion) · `params`-Arrays.
+Kein Grund zur Panik: Im Menü ist das egal. In `Update()` nicht.
+i Jedes Mal ein neuer Pappbecher statt einer Tasse. Bei einem Kaffee egal, bei 10.000 kommt ständig die Müllabfuhr.
+x Überall Allokationen jagen, bevor man gemessen hat. Meistens liegt es an ein oder zwei Stellen.
+k Jedes new, jeder neue Text und jedes LINQ legt etwas an. In heißen Schleifen vermeiden.
+```s
+long vorher = GC.GetAllocatedBytesForCurrentThread();
+var a = new int[100];
+long neu = GC.GetAllocatedBytesForCurrentThread() - vorher;
+Console.WriteLine(neu >= 400);
+```
+? Was legt **nichts** auf dem Heap an?
++ `int summe = a + b;`
+- `string s = "a" + name;`
+- `var l = zahlen.ToList();`
+! Ein `int` in einer Methode ist nur ein Platz auf dem Stack.
+% `ImBild` läuft 60-mal pro Sekunde und legt jedes Mal ein Array an. Bau sie so um, dass nur **ein** Array für alle Aufrufe entsteht. Unten wird gemessen.
+```
+var w = new Welt();
+w.ImBild();
+long vorher = GC.GetAllocatedBytesForCurrentThread();
+int summe = 0;
+for (int i = 0; i < 1000; i++) summe += w.ImBild();
+long neu = GC.GetAllocatedBytesForCurrentThread() - vorher;
+Console.WriteLine(summe);
+Console.WriteLine(neu < 1000 ? "sparsam" : "verschwenderisch");
+class Welt
+{
+    public int ImBild()
+    {
+        var treffer = new int[100];
+        treffer[0] = 1;
+        return treffer[0];
+    }
+}
+```
+```
+var w = new Welt();
+w.ImBild();
+long vorher = GC.GetAllocatedBytesForCurrentThread();
+int summe = 0;
+for (int i = 0; i < 1000; i++) summe += w.ImBild();
+long neu = GC.GetAllocatedBytesForCurrentThread() - vorher;
+Console.WriteLine(summe);
+Console.WriteLine(neu < 1000 ? "sparsam" : "verschwenderisch");
+class Welt
+{
+    readonly int[] treffer = new int[100];
+    public int ImBild()
+    {
+        Array.Clear(treffer);
+        treffer[0] = 1;
+        return treffer[0];
+    }
+}
+```
+! Einmal anlegen, oft benutzen. Unity-Methoden wie `OverlapCircle` mit einer Liste als Parameter machen genau das.
+% Zähl die Allokationen durch LINQ weg: Ersetze die Zeile mit `Where(...).Sum()` durch eine einfache Schleife. Das Ergebnis bleibt gleich.
+```
+var leben = new int[] { 5, -2, 8, 0, 3 };
+Console.WriteLine(leben.Where(l => l > 0).Sum());
+```
+```
+var leben = new int[] { 5, -2, 8, 0, 3 };
+int summe = 0;
+foreach (int l in leben)
+    if (l > 0) summe += l;
+Console.WriteLine(summe);
+```
+m foreach|for\s*\( | Schreib die Schleife selbst.
+! LINQ ist wunderbar lesbar. Nur in Code, der tausendfach pro Sekunde läuft, lohnt sich die Schleife.
+## boxing | Boxing: Zahl in der Schachtel | verweis
+`int` ist ein Wert, `object` ein Verweis auf den Heap. Steckst du eine Zahl in ein `object`, baut C# heimlich eine **Schachtel** auf dem Heap und legt eine **Kopie** hinein. Das ist **Boxing**, das Auspacken heißt **Unboxing**.
+```
+int n = 5;
+object schachtel = n;        // Boxing: Kopie auf den Heap
+n = 99;
+Console.WriteLine(schachtel);
+int raus = (int)schachtel;   // Unboxing
+Console.WriteLine(raus);
+```
+---
+Beim Auspacken muss der Typ **genau** stimmen: `(long)schachtel` stürzt ab, obwohl die Zahl passen würde.
+Boxing versteckt sich gern: `ArrayList`, `object`-Parameter, ein `struct` als Interface. Die Lösung heißt **Generics**: `List<int>` speichert echte Zahlen, ganz ohne Schachteln.
+i Ein Apfel in Geschenkpapier: Du brauchst einen Karton, Zeit zum Einpacken, und zum Essen musst du alles wieder aufreißen.
+x Ein `struct` in einem `object` ändern wollen. Du änderst nur eine Kopie, das Original in der Schachtel bleibt.
+k Boxing packt einen Wert als Kopie auf den Heap. Generics vermeiden das.
+```s
+object o = 5;              // Boxing
+int zahl = (int)o;         // Unboxing, Typ muss genau stimmen
+var liste = new List<int> { 1, 2 };   // kein Boxing
+```
+> Was wird ausgegeben?
+```
+int a = 1;
+object x = a, y = a;
+Console.WriteLine(x == y);
+Console.WriteLine(x.Equals(y));
+```
+! `==` vergleicht hier die Schachteln, und das sind zwei verschiedene. `Equals` schaut hinein.
+*r In welcher Zeile stürzt es ab?
+```
+object o = 7;
+Console.WriteLine(o);
+long g = (long)o; //!
+Console.WriteLine(g);
+```
+! In der Schachtel liegt ein `int`. Erst `(int)o`, dann nach `long`.
+% `Summe` nimmt `object[]` und boxt alles. Schreib sie generisch mit `int[]`, sodass bei 1000 Aufrufen kaum etwas angelegt wird.
+```
+long vorher = GC.GetAllocatedBytesForCurrentThread();
+int s = 0;
+for (int i = 0; i < 1000; i++) s = Summe(1, 2, 3);
+Console.WriteLine(s);
+Console.WriteLine(GC.GetAllocatedBytesForCurrentThread() - vorher < 2000 ? "gut" : "zu viele Schachteln");
+int Summe(object a, object b, object c) => (int)a + (int)b + (int)c;
+```
+```
+long vorher = GC.GetAllocatedBytesForCurrentThread();
+int s = 0;
+for (int i = 0; i < 1000; i++) s = Summe(1, 2, 3);
+Console.WriteLine(s);
+Console.WriteLine(GC.GetAllocatedBytesForCurrentThread() - vorher < 2000 ? "gut" : "zu viele Schachteln");
+int Summe(int a, int b, int c) => a + b + c;
+```
+m Summe\(int | Nimm int statt object als Parameter.
+! 3000 Schachteln gespart, und der Compiler passt jetzt auch auf den Typ auf.
+% `Kiste` speichert `object`. Mach daraus `Kiste<T>`, damit kein Umwandeln mehr nötig ist.
+```
+var k = new Kiste();
+k.Leg(42);
+int n = (int)k.Hol();
+Console.WriteLine(n + 1);
+class Kiste
+{
+    object inhalt;
+    public void Leg(object o) => inhalt = o;
+    public object Hol() => inhalt;
+}
+```
+```
+var k = new Kiste<int>();
+k.Leg(42);
+int n = k.Hol();
+Console.WriteLine(n + 1);
+class Kiste<T>
+{
+    T inhalt;
+    public void Leg(T o) => inhalt = o;
+    public T Hol() => inhalt;
+}
+```
+m class\s+Kiste<T> | Mach die Klasse generisch: class Kiste<T>.
+! Darum gibt es `List<T>`. Die alte `ArrayList` war genau diese `object`-Kiste.
+## gen | GC-Generationen: Jung stirbt schnell | verweis
+Der Garbage Collector nutzt eine Beobachtung: **Die meisten Objekte sterben jung.** Darum sortiert er sie in Altersgruppen:
+**Generation 0**: alles Neue. Wird oft und sehr schnell aufgeräumt.
+**Generation 1**: hat einmal überlebt, eine Pufferzone.
+**Generation 2**: lebt lange. Aufräumen hier ist teuer und kann ruckeln.
+Große Dinge ab 85.000 Bytes kommen direkt in einen eigenen Bereich (**Large Object Heap**).
+---
+```
+var o = new object();
+int jung = GC.GetGeneration(o);
+GC.Collect();
+int alt = GC.GetGeneration(o);
+Console.WriteLine(jung == 0);
+Console.WriteLine(alt >= jung);
+GC.KeepAlive(o);
+```
+Wie er arbeitet: Er startet bei den **Wurzeln** (Variablen, statische Felder), markiert alles Erreichbare und schiebt den Rest zusammen. **Mark, Sweep, Compact.**
+Hier im Browser läuft eine kleinere Laufzeit mit weniger Generationen. Am PC sind es drei.
+i Post auf dem Schreibtisch: Das meiste wirfst du am selben Tag weg. Nur was bleibt, wandert in den Ordner. Den Ordner sortierst du einmal im Jahr.
+x Mittelalte Objekte: gerade so lange leben lassen, dass sie in Generation 2 landen, und dann wegwerfen. Das ist der teuerste Fall.
+k Neues wird oft und billig aufgeräumt, Altes selten und teuer.
+```s
+var o = new object();
+Console.WriteLine(GC.GetGeneration(o));   // 0 = ganz jung
+Console.WriteLine(GC.CollectionCount(0)); // so oft wurde schon aufgeräumt
+```
+? Warum räumt der GC Generation 0 so oft auf?
++ Weil dort fast alles schon Müll ist und es schnell geht
+- Weil sie am größten ist
+- Weil alte Objekte schneller kaputtgehen
+! Wenig Lebendes heißt wenig zu tun.
+% Spiel selbst GC: Objekte zeigen aufeinander. `Lebt(start)` markiert von den Wurzeln aus alles Erreichbare. Gib die Namen aus, die **weggeräumt** werden, sortiert.
+```
+var zeigt = new Dictionary<string, string[]>
+{
+    ["Held"] = new[] { "Waffe" }, ["Waffe"] = new string[0],
+    ["AltA"] = new[] { "AltB" }, ["AltB"] = new[] { "AltA" }, ["Musik"] = new string[0],
+};
+var wurzeln = new[] { "Held", "Musik" };
+var lebt = new HashSet<string>();
+```
+```
+var zeigt = new Dictionary<string, string[]>
+{
+    ["Held"] = new[] { "Waffe" }, ["Waffe"] = new string[0],
+    ["AltA"] = new[] { "AltB" }, ["AltB"] = new[] { "AltA" }, ["Musik"] = new string[0],
+};
+var wurzeln = new[] { "Held", "Musik" };
+var lebt = new HashSet<string>();
+foreach (var w in wurzeln) Markiere(w);
+foreach (var n in zeigt.Keys.Where(k => !lebt.Contains(k)).OrderBy(k => k)) Console.WriteLine(n);
+void Markiere(string n)
+{
+    if (!lebt.Add(n)) return;
+    foreach (var z in zeigt[n]) Markiere(z);
+}
+```
+m lebt\.(Add|Contains) | Markiere Erreichtes im HashSet lebt.
+! `AltA` und `AltB` halten sich gegenseitig fest, aber niemand sonst. Der GC räumt sie trotzdem weg, weil keine Wurzel hinführt.
+% Und jetzt die Generationen: Was ein Aufräumen überlebt, wird älter (höchstens 2). Werte die Zeichen aus: `n` = neues Objekt, `g` = GC räumt auf (alle überleben). Gib am Ende das Alter aller Objekte mit Leerzeichen aus.
+```
+string ablauf = Console.ReadLine();
+var alter = new List<int>();
+Console.WriteLine(string.Join(" ", alter));
+```
+```
+string ablauf = Console.ReadLine();
+var alter = new List<int>();
+foreach (char c in ablauf)
+{
+    if (c == 'n') alter.Add(0);
+    else for (int i = 0; i < alter.Count; i++) alter[i] = Math.Min(2, alter[i] + 1);
+}
+Console.WriteLine(string.Join(" ", alter));
+```
+< ngng
+< ngggn
+! So wandern Objekte nach oben. Deine Aufgabe als Profi: Dinge entweder ganz kurz oder ganz lange leben lassen.
+## finalizer | Finalizer: das letzte Netz | verweis
+Ein **Finalizer** (`~Klasse`) ist eine Methode, die der GC aufruft, bevor er ein Objekt wegwirft. Wann das ist, weiß **niemand**, vielleicht nie.
+Darum ist er nur ein Notnetz für fremde Dinge wie Dateigriffe, falls jemand `Dispose` vergessen hat:
+```
+using (var d = new Griff("A")) { }
+Console.WriteLine("fertig");
+class Griff : IDisposable
+{
+    string n; bool zu;
+    public Griff(string n) => this.n = n;
+    ~Griff() => Zu(false);                    // nur, wenn Dispose vergessen wurde
+    public void Dispose() { Zu(true); GC.SuppressFinalize(this); }
+    void Zu(bool vonHand) { if (zu) return; zu = true; Console.WriteLine(n + " geschlossen"); }
+}
+```
+---
+Warum so wenig benutzen? Objekte mit Finalizer überleben **einen Aufräumlauf mehr**: Erst wird der Finalizer aufgerufen, erst beim nächsten Mal sind sie weg.
+`GC.SuppressFinalize(this)` sagt: „Schon erledigt, spar dir das.“
+Im Finalizer darfst du andere Objekte **nicht** anfassen. Vielleicht sind sie schon weg.
+i Der Notausgang im Kino. Gut, dass er da ist. Aber wenn alle ihn jeden Tag benutzen, läuft etwas falsch.
+x Punkte speichern oder Dateien schreiben im Finalizer. Beim Programmende läuft er meistens gar nicht mehr.
+k Dispose ist der normale Weg, der Finalizer nur das Netz für den Notfall.
+```s
+class Griff : IDisposable
+{
+    ~Griff() => Frei();
+    public void Dispose() { Frei(); GC.SuppressFinalize(this); }
+    void Frei() { }
+}
+```
+? Wann läuft ein Finalizer?
++ Irgendwann nach dem Tod des Objekts, vielleicht nie
+- Sofort, wenn die Methode endet
+- Genau beim Aufruf von `Dispose`
+! Verlass dich deshalb niemals darauf.
+% `Dispose` wird zweimal aufgerufen und schließt doppelt. Bau das vollständige Muster: ein Merker, sodass nur einmal geschlossen wird, und `SuppressFinalize`.
+```
+var g = new Griff();
+g.Dispose();
+g.Dispose();
+class Griff : IDisposable
+{
+    public void Dispose()
+    {
+        Console.WriteLine("zu");
+    }
+}
+```
+```
+var g = new Griff();
+g.Dispose();
+g.Dispose();
+class Griff : IDisposable
+{
+    bool zu;
+    ~Griff() => Schliesse();
+    public void Dispose()
+    {
+        Schliesse();
+        GC.SuppressFinalize(this);
+    }
+    void Schliesse()
+    {
+        if (zu) return;
+        zu = true;
+        Console.WriteLine("zu");
+    }
+}
+```
+m ~Griff | Ein Finalizer heißt wie die Klasse, mit ~ davor.
+m SuppressFinalize | Sag dem GC mit GC.SuppressFinalize(this), dass alles erledigt ist.
+! Regel: `Dispose` muss man beliebig oft aufrufen dürfen.
+## leck | Memory Leaks: Wer lässt nicht los? | verweis
+„C# hat einen Garbage Collector, also gibt es keine Speicherlecks.“ Falsch! Der GC räumt nur weg, was **niemand mehr erreicht**. Hält etwas fest, bleibt es für immer.
+Die drei häufigsten Täter: **Events** ohne Abmelden, **statische Listen** und **Caches** ohne Grenze.
+```
+var s = new Spiel();
+for (int i = 0; i < 3; i++) { var g = new Gegner(s); }
+Console.WriteLine(s.Zuhoerer);
+class Spiel { public event Action Tick; public int Zuhoerer => Tick?.GetInvocationList().Length ?? 0; }
+class Gegner { public Gegner(Spiel s) => s.Tick += Denke; void Denke() { } }
+```
+Die Gegner sind „weg“, aber `Tick` hält alle drei fest. Und schlimmer: Sie denken weiter mit!
+---
+**Finden:** In Visual Studio zwei Speicher-Schnappschüsse machen (Diagnosetools), dazwischen spielen, vergleichen. Was nur wächst, ist verdächtig.
+**Beheben:** abmelden, begrenzen oder nur lose merken mit `WeakReference`. Sie zeigt auf ein Objekt, hält es aber nicht fest.
+i Du ziehst aus, aber dein Name steht noch auf der Klingel. Der Postbote bringt weiter Pakete, und die Wohnung läuft voll.
+x Einen Cache als `static Dictionary` ohne Grenze bauen. Das ist ein Speicherleck mit einem schönen Namen.
+k Ein Leck entsteht, wenn etwas Langlebiges auf etwas zeigt, das längst weg sein sollte.
+```s
+var liste = new List<byte[]>();          // wächst nur? Leck!
+while (liste.Count > 10) liste.RemoveAt(0);
+var lose = new WeakReference(new object());  // hält nicht fest
+```
+? Ein Fenster meldet sich bei `Einstellungen.Geaendert` an (statisch) und wird geschlossen. Was passiert?
++ Das Fenster bleibt im Speicher, bis es sich abmeldet
+- Der GC räumt es sofort weg
+- Das Event wird gelöscht
+! Das Statische lebt ewig, und es zeigt auf das Fenster.
+% Dichte das Leck ab: Gib `Gegner` ein `Stirb()`, das ihn vom Event abmeldet. Danach soll 0 herauskommen.
+```
+var s = new Spiel();
+for (int i = 0; i < 3; i++) { var g = new Gegner(s); g.Stirb(); }
+Console.WriteLine(s.Zuhoerer);
+class Spiel { public event Action Tick; public int Zuhoerer => Tick?.GetInvocationList().Length ?? 0; }
+class Gegner
+{
+    public Gegner(Spiel s) => s.Tick += Denke;
+    void Denke() { }
+    public void Stirb() { }
+}
+```
+```
+var s = new Spiel();
+for (int i = 0; i < 3; i++) { var g = new Gegner(s); g.Stirb(); }
+Console.WriteLine(s.Zuhoerer);
+class Spiel { public event Action Tick; public int Zuhoerer => Tick?.GetInvocationList().Length ?? 0; }
+class Gegner
+{
+    readonly Spiel spiel;
+    public Gegner(Spiel s) { spiel = s; s.Tick += Denke; }
+    void Denke() { }
+    public void Stirb() => spiel.Tick -= Denke;
+}
+```
+m -=\s*Denke | Abmelden geht mit -=.
+! In Unity: anmelden in `OnEnable`, abmelden in `OnDisable`. Immer als Paar.
+% Bau einen Cache mit Grenze: Höchstens 3 Einträge, der **am längsten nicht benutzte** fliegt raus (LRU). Auch `Hole` zählt als Benutzen.
+```
+var c = new Cache();
+c.Setze("a", 1); c.Setze("b", 2); c.Setze("c", 3);
+c.Hole("a");
+c.Setze("d", 4);
+Console.WriteLine(c.Hole("a") + " " + c.Hole("b") + " " + c.Hole("d"));
+class Cache
+{
+    Dictionary<string, int> d = new();
+    public void Setze(string k, int w) => d[k] = w;
+    public int Hole(string k) => d.TryGetValue(k, out int w) ? w : -1;
+}
+```
+```
+var c = new Cache();
+c.Setze("a", 1); c.Setze("b", 2); c.Setze("c", 3);
+c.Hole("a");
+c.Setze("d", 4);
+Console.WriteLine(c.Hole("a") + " " + c.Hole("b") + " " + c.Hole("d"));
+class Cache
+{
+    Dictionary<string, int> d = new();
+    List<string> alt = new();               // vorn = am längsten nicht benutzt
+    void Benutzt(string k) { alt.Remove(k); alt.Add(k); }
+    public void Setze(string k, int w)
+    {
+        d[k] = w; Benutzt(k);
+        if (alt.Count > 3) { d.Remove(alt[0]); alt.RemoveAt(0); }
+    }
+    public int Hole(string k)
+    {
+        if (!d.TryGetValue(k, out int w)) return -1;
+        Benutzt(k);
+        return w;
+    }
+}
+```
+! LRU ist eine der beliebtesten Fragen im Vorstellungsgespräch. Du hast sie gerade gelöst.
+## pool | Object Pooling: Ausleihen statt wegwerfen | verweis
+Ein Maschinengewehr mit 20 Schüssen pro Sekunde: 20-mal `new`, 20-mal Müll. Ein **Object Pool** hält fertige Objekte bereit. Du leihst eins aus und gibst es zurück.
+```
+var pool = new Pool();
+var a = pool.Hole(); pool.Zurueck(a);
+var b = pool.Hole();
+Console.WriteLine(ReferenceEquals(a, b));
+Console.WriteLine(Schuss.Gebaut);
+class Schuss { public static int Gebaut; public int X; public Schuss() => Gebaut++; }
+class Pool
+{
+    Stack<Schuss> frei = new();
+    public Schuss Hole() => frei.Count > 0 ? frei.Pop() : new Schuss();
+    public void Zurueck(Schuss s) { s.X = 0; frei.Push(s); }
+}
+```
+---
+Das Wichtigste ist das **Zurücksetzen**: Ein geliehenes Objekt darf keine Reste vom letzten Mal haben.
+Fertige Pools gibt es auch: `ArrayPool<T>.Shared` für Arrays und in Unity `ObjectPool<T>`.
+i Bowlingschuhe: ausleihen, spielen, zurückgeben, desinfizieren. Niemand kauft für jede Runde neue.
+x Ein Objekt zurückgeben und trotzdem weiter benutzen. Zwei Leute haben dann dieselben Schuhe an.
+k Pool: holen, benutzen, zurücksetzen, zurückgeben.
+```s
+var pool = System.Buffers.ArrayPool<int>.Shared;
+int[] a = pool.Rent(100);     // mindestens 100 lang
+a[0] = 5;
+pool.Return(a);               // danach nicht mehr anfassen
+```
+? Ein Schuss aus dem Pool startet mit halber Energie. Woran liegt es?
++ Beim Zurückgeben wurde er nicht zurückgesetzt
+- Der Pool ist zu klein
+- Der GC war schneller
+! Alle Felder müssen wieder auf Anfang.
+% Mach den Pool generisch: `Pool<T>` bekommt im Konstruktor eine `Func<T>` zum Bauen und eine `Action<T>` zum Zurücksetzen.
+```
+var p = new Pool<List<int>>(() => new List<int>(), l => l.Clear());
+var a = p.Hole(); a.Add(7);
+p.Zurueck(a);
+var b = p.Hole();
+Console.WriteLine(b.Count + " " + ReferenceEquals(a, b));
+```
+```
+var p = new Pool<List<int>>(() => new List<int>(), l => l.Clear());
+var a = p.Hole(); a.Add(7);
+p.Zurueck(a);
+var b = p.Hole();
+Console.WriteLine(b.Count + " " + ReferenceEquals(a, b));
+class Pool<T>
+{
+    readonly Stack<T> frei = new();
+    readonly Func<T> bau; readonly Action<T> neu;
+    public Pool(Func<T> bau, Action<T> neu) { this.bau = bau; this.neu = neu; }
+    public T Hole() => frei.Count > 0 ? frei.Pop() : bau();
+    public void Zurueck(T t) { neu(t); frei.Push(t); }
+}
+```
+m class\s+Pool<T> | Der Pool soll generisch sein: class Pool<T>.
+! Fast genau so sieht Unitys `ObjectPool<T>` aus.
+## span | Span: Ein Fenster auf den Speicher | verweis
+`"2026-12-24".Substring(0, 4)` legt einen neuen Text an, nur um 4 Zeichen zu zeigen. Ein **Span** kopiert nichts. Er ist ein **Fenster**: „ab hier, so lang“.
+```
+ReadOnlySpan<char> datum = "2026-12-24";
+int jahr = int.Parse(datum[..4]);
+int tag = int.Parse(datum[8..]);
+Console.WriteLine(jahr + tag);
+```
+Kein einziger neuer Text, und `int.Parse` versteht Spans.
+---
+Bei Arrays kannst du durch das Fenster auch **schreiben**, und das Original ändert sich:
+```
+int[] a = { 1, 2, 3, 4, 5 };
+Span<int> mitte = a.AsSpan(1, 3);
+mitte[0] = 99;
+mitte.Reverse();
+Console.WriteLine(string.Join(" ", a));
+```
+Ein `Span` lebt nur auf dem Stack: nicht in Klassen-Feldern, nicht über ein `await` hinweg. Dafür gibt es `Memory<T>`, das ist etwas langsamer, darf aber überall liegen. Mit `.Span` machst du daraus wieder ein Fenster.
+i Ein Bilderrahmen auf der Landkarte: Du schneidest nichts aus, du schaust nur auf einen Ausschnitt.
+x Einen Span auf eine `List<T>` holen und danach der Liste etwas hinzufügen. Das Fenster zeigt dann auf alten Speicher.
+k Span = Fenster auf vorhandenen Speicher, ohne Kopie. Für Felder und async nimm Memory.
+```s
+int[] a = { 1, 2, 3, 4 };
+Span<int> teil = a.AsSpan(1, 2);      // {2, 3}, keine Kopie
+teil[0] = 9;                          // ändert auch a
+ReadOnlySpan<char> s = "Hallo".AsSpan(1);
+```
+> Was wird ausgegeben?
+```
+int[] a = { 1, 2, 3 };
+Span<int> s = a.AsSpan(1);
+s[0] = 7;
+Console.WriteLine(a[1] + " " + s.Length);
+```
+! Das Fenster beginnt bei Platz 1 und zeigt auf dasselbe Array.
+% Zähl die Wörter eines Textes, **ohne** neue Texte anzulegen: Geh mit `IndexOf(' ')` durch ein `ReadOnlySpan<char>` und schneide vorne ab.
+```
+Console.WriteLine(Woerter("Heute lerne ich Span"));
+Console.WriteLine(Woerter("Eins"));
+int Woerter(string s) => s.Split(' ').Length;
+```
+```
+Console.WriteLine(Woerter("Heute lerne ich Span"));
+Console.WriteLine(Woerter("Eins"));
+int Woerter(string s)
+{
+    ReadOnlySpan<char> rest = s;
+    int n = 1;
+    while (true)
+    {
+        int i = rest.IndexOf(' ');
+        if (i < 0) return n;
+        n++;
+        rest = rest[(i + 1)..];
+    }
+}
+```
+m ReadOnlySpan<char> | Nimm ein ReadOnlySpan<char>.
+m ^(?![\s\S]*Split) | Ohne Split, denn das legt für jedes Wort einen Text an.
+! `rest = rest[(i + 1)..]` verschiebt nur das Fenster. Darum sind schnelle Parser voller Spans.
+% `Memory<int>` in einem Feld: `Haelfte` merkt sich nur die zweite Hälfte des Arrays und verdoppelt sie bei `Mach()`.
+```
+int[] a = { 1, 2, 3, 4 };
+var h = new Haelfte(a);
+h.Mach();
+Console.WriteLine(string.Join(" ", a));
+class Haelfte
+{
+    public Haelfte(int[] a) { }
+    public void Mach() { }
+}
+```
+```
+int[] a = { 1, 2, 3, 4 };
+var h = new Haelfte(a);
+h.Mach();
+Console.WriteLine(string.Join(" ", a));
+class Haelfte
+{
+    readonly Memory<int> teil;
+    public Haelfte(int[] a) => teil = a.AsMemory(a.Length / 2);
+    public void Mach()
+    {
+        var s = teil.Span;
+        for (int i = 0; i < s.Length; i++) s[i] *= 2;
+    }
+}
+```
+m Memory<int> | Ein Span darf nicht in ein Feld, Memory<int> schon.
+! Merken mit `Memory`, arbeiten mit `Span`.
+## stackalloc | stackalloc: Platz auf dem Stack | verweis
+Ein kleines Array für einen Moment? `stackalloc` legt es auf den **Stack**. Kein Heap, kein GC, am Ende der Methode von selbst weg.
+```
+Span<int> wuerfe = stackalloc int[6];
+foreach (int w in new[] { 3, 6, 6, 1 }) wuerfe[w - 1]++;
+Console.WriteLine(string.Join(" ", wuerfe.ToArray()));
+```
+---
+Der Stack ist klein, am PC etwa 1 MB für **alles**. Darum: nur kleine, feste Größen (Faustregel: unter 1 KB), nie eine Zahl, die der Benutzer eingibt.
+Das übliche Muster: klein auf den Stack, groß auf den Heap:
+```
+int n = 50;
+Span<char> platz = n <= 128 ? stackalloc char[n] : new char[n];
+platz.Fill('-');
+Console.WriteLine(platz.Length);
+```
+Zurückgeben darfst du so einen Span nicht. Der Platz ist nach der Methode ungültig, und der Compiler verbietet es dir.
+i Ein Notizzettel neben der Tastatur: sofort da, sofort weg. Für ein ganzes Buch ist er nichts.
+x `stackalloc` in einer Schleife. Der Platz wird erst am Ende der **Methode** frei, nicht am Ende des Durchgangs. Irgendwann läuft der Stack über.
+k stackalloc: klein, kurz, schnell, und nie in Schleifen.
+```s
+Span<int> z = stackalloc int[4];       // klein und kurz
+z.Clear();
+Span<byte> p = 5000 <= 512 ? stackalloc byte[512] : new byte[5000];
+```
+* Welche Zeile ist falsch?
+```
+Console.WriteLine(Drei()[0]);
+Span<int> Drei()
+{
+    Span<int> s = stackalloc int[3];
+    return s; //!
+}
+```
+! Der Platz stirbt mit der Methode. Der Compiler rettet dich vor einem Verweis ins Nichts.
+% Wandle eine Zahl von 0 bis 255 in Binärziffern um, ohne ein Array auf dem Heap: `stackalloc char[8]`, von hinten füllen, dann `new string(…)`.
+```
+Console.WriteLine(Binaer(5));
+Console.WriteLine(Binaer(200));
+string Binaer(int n) => "";
+```
+```
+Console.WriteLine(Binaer(5));
+Console.WriteLine(Binaer(200));
+string Binaer(int n)
+{
+    Span<char> z = stackalloc char[8];
+    for (int i = 7; i >= 0; i--)
+    {
+        z[i] = (char)('0' + n % 2);
+        n /= 2;
+    }
+    return new string(z);
+}
+```
+m stackalloc | Leg die 8 Zeichen mit stackalloc an.
+! Nur der fertige Text landet auf dem Heap, alles davor war gratis.
+## layout | Struct-Layout: Lücken im Speicher | verweis
+Ein `struct` liegt am Stück im Speicher. Aber nicht so eng, wie du denkst: Ein `int` will an einer Adresse stehen, die durch 4 teilbar ist. Dafür lässt C# **Lücken** (Padding).
+```
+using System.Runtime.InteropServices;
+Console.WriteLine(Marshal.SizeOf<Schlecht>());
+Console.WriteLine(Marshal.SizeOf<Gut>());
+struct Schlecht { public byte A; public int B; public byte C; }
+struct Gut { public int B; public byte A; public byte C; }
+```
+Dieselben Daten, 12 statt 8 Bytes! Bei `A` und `C` sind je 3 Bytes Luft.
+---
+Regel: **Große Felder zuerst**, dann kleine.
+Mit `[StructLayout]` bestimmst du es selbst. `Pack = 1` erlaubt keine Lücken (gut für Dateiformate, langsamer beim Rechnen), `Explicit` legt jedes Feld auf eine feste Stelle, sogar übereinander.
+Bei 100.000 Partikeln sind 4 Bytes mehr als 400 KB und schlechtere Cache-Nutzung.
+i Koffer packen: erst die großen Sachen, dann Socken in die Ritzen. Andersherum bleibt überall Luft.
+x `Pack = 1` aus Sparsamkeit überall setzen. Schief liegende Zahlen liest die CPU auf manchen Geräten langsamer.
+k Felder werden ausgerichtet, dazwischen entstehen Lücken. Große zuerst spart Platz.
+```s
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, Pack = 1)]
+struct Kopf { public byte Art; public int Laenge; }   // genau 5 Bytes
+```
+> Was wird ausgegeben?
+```
+using System.Runtime.InteropServices;
+Console.WriteLine(Marshal.SizeOf<A>());
+struct A { public byte X; public short Y; public byte Z; }
+```
+! `short` will auf eine gerade Adresse: 1 + Lücke 1 + 2 + 1 + Lücke 1 am Ende.
+% Ordne die Felder von `Partikel` um, sodass es statt 24 nur noch 16 Bytes sind. Kein Feld darf fehlen.
+```
+using System.Runtime.InteropServices;
+Console.WriteLine(Marshal.SizeOf<Partikel>());
+struct Partikel
+{
+    public byte Art;
+    public double X;
+    public byte Farbe;
+    public float Alter;
+}
+```
+```
+using System.Runtime.InteropServices;
+Console.WriteLine(Marshal.SizeOf<Partikel>());
+struct Partikel
+{
+    public double X;
+    public float Alter;
+    public byte Art;
+    public byte Farbe;
+}
+```
+m byte\s+Art | Das Feld Art darf nicht fehlen.
+m byte\s+Farbe | Das Feld Farbe darf nicht fehlen.
+! Ein Drittel gespart, nur durch Umsortieren.
+% Lege ein `int` und vier `byte` **übereinander** (`LayoutKind.Explicit`, `FieldOffset`), sodass du aus der Farbe 0x00FF8040 die Teile R, G, B lesen kannst.
+```
+using System.Runtime.InteropServices;
+var f = new Farbe { Alles = 0x00FF8040 };
+Console.WriteLine(f.R + " " + f.G + " " + f.B);
+struct Farbe
+{
+    public int Alles;
+    public byte B, G, R, A;
+}
+```
+```
+using System.Runtime.InteropServices;
+var f = new Farbe { Alles = 0x00FF8040 };
+Console.WriteLine(f.R + " " + f.G + " " + f.B);
+[StructLayout(LayoutKind.Explicit)]
+struct Farbe
+{
+    [FieldOffset(0)] public int Alles;
+    [FieldOffset(0)] public byte B;
+    [FieldOffset(1)] public byte G;
+    [FieldOffset(2)] public byte R;
+    [FieldOffset(3)] public byte A;
+}
+```
+m Explicit | Nimm LayoutKind.Explicit.
+! Das kleinste Byte liegt vorn (Little Endian). Darum steht B an Stelle 0.
+## zeiger | Unsafe Code und Pointer | verweis
+Ein **Pointer** ist eine nackte Speicheradresse. C# versteckt sie normalerweise vor dir, weil Fehler damit böse sind. In einem `unsafe`-Block bekommst du sie:
+```
+unsafe
+{
+    int x = 5;
+    int* p = &x;          // & = Adresse von
+    *p = 42;              // * = das, worauf p zeigt
+    Console.WriteLine(x);
+}
+```
+`int*` ist der Typ „Zeiger auf int“, `&x` holt die Adresse, `*p` geht hin.
+---
+Rechnen mit Zeigern: `p + 1` springt ein **ganzes int** weiter, also 4 Bytes. Bei Arrays muss `fixed` dabei sein, damit der GC sie nicht mittendrin verschiebt:
+```
+int[] a = { 10, 20, 30 };
+unsafe
+{
+    fixed (int* p = a)
+    {
+        Console.WriteLine(*(p + 2));
+        p[1] = 99;
+    }
+}
+Console.WriteLine(a[1]);
+```
+Prüft niemand mehr die Grenzen, liest du bei `p[1000]` irgendwelchen fremden Speicher. Heute nimmt man meist `Span<T>`: fast so schnell, aber sicher.
+w In Visual Studio musst du es erlauben: Projekt-Eigenschaften → Build → „Unsicherer Code“, oder in der `.csproj` `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>`.
+i Statt „bring das zu Kim“ sagst du „Hauptstraße 12, dritter Stock links“. Schnell, aber wehe, Kim ist umgezogen.
+x Einen Zeiger aus dem `fixed`-Block herausschmuggeln und später benutzen. Der GC hat das Array vielleicht längst verschoben.
+k & holt die Adresse, * geht zur Adresse, fixed hält Arrays fest. Ohne Netz und doppelten Boden.
+```s
+unsafe
+{
+    int x = 1; int* p = &x; *p += 1;
+    int[] a = { 1, 2 };
+    fixed (int* q = a) { q[0] = 5; }
+}
+```
+> Was wird ausgegeben?
+```
+unsafe
+{
+    int a = 3, b = 4;
+    int* p = &a, q = &b;
+    int merk = *p; *p = *q; *q = merk;
+    Console.WriteLine(a + " " + b);
+}
+```
+! Getauscht wird, was an den Adressen steht, nicht die Zeiger selbst.
+% Schreib `Tausche` mit zwei Zeigern als Parameter.
+```
+unsafe
+{
+    int links = 1, rechts = 2;
+    Tausche(&links, &rechts);
+    Console.WriteLine(links + " " + rechts);
+}
+unsafe void Tausche(int* a, int* b) { }
+```
+```
+unsafe
+{
+    int links = 1, rechts = 2;
+    Tausche(&links, &rechts);
+    Console.WriteLine(links + " " + rechts);
+}
+unsafe void Tausche(int* a, int* b)
+{
+    int merk = *a;
+    *a = *b;
+    *b = merk;
+}
+```
+! Genau das macht `ref` für dich, nur ohne Sterne und ohne Risiko.
+% Summiere ein Array nur mit einem Zeiger: `p` läuft mit `p++` von vorn bis zum Ende, ohne `[ ]`.
+```
+int[] a = { 4, 8, 15, 16, 23, 42 };
+int summe = 0;
+unsafe
+{
+}
+Console.WriteLine(summe);
+```
+```
+int[] a = { 4, 8, 15, 16, 23, 42 };
+int summe = 0;
+unsafe
+{
+    fixed (int* start = a)
+    {
+        int* p = start, ende = start + a.Length;
+        while (p < ende)
+        {
+            summe += *p;
+            p++;
+        }
+    }
+}
+Console.WriteLine(summe);
+```
+m fixed\s*\( | Halt das Array mit fixed fest.
+m p\+\+ | Lauf mit p++ weiter.
+! So sieht jede Schleife aus, wenn der Compiler fertig ist. Jetzt weißt du, was `a[i]` wirklich tut.
+## p-verwalter | Projekt: Dein eigener Speicherverwalter | verweis
+**Dein Auftrag:** Bau nach, was `new` hinter den Kulissen tut. Ein Block aus 16 Feldern, daraus vergibst du Stücke und nimmst sie zurück.
+Etappen: 1. Platz vergeben (First Fit), 2. freigeben, 3. Zerstückelung messen.
+---
+Technische Hürde: **Fragmentierung**. 8 Felder frei, aber kein Stück von 4 am Stück: Die Bitte wird abgelehnt, obwohl genug da ist.
+% **Etappe 1:** `Nimm(name, groesse)` sucht die **erste** passende Lücke im Feld und schreibt den Buchstaben hinein. Kein Platz: gib `voll` aus.
+```
+char[] s = new string('.', 16).ToCharArray();
+Nimm('A', 6); Nimm('B', 4); Nimm('C', 9); Nimm('D', 6);
+Console.WriteLine(new string(s));
+void Nimm(char n, int g) { }
+```
+```
+char[] s = new string('.', 16).ToCharArray();
+Nimm('A', 6); Nimm('B', 4); Nimm('C', 9); Nimm('D', 6);
+Console.WriteLine(new string(s));
+void Nimm(char n, int g)
+{
+    int frei = 0;
+    for (int i = 0; i < s.Length; i++)
+    {
+        frei = s[i] == '.' ? frei + 1 : 0;
+        if (frei < g) continue;
+        for (int j = i - g + 1; j <= i; j++) s[j] = n;
+        return;
+    }
+    Console.WriteLine("voll");
+}
+```
+! „First Fit“ ist schnell. „Best Fit“ sucht die kleinste passende Lücke und verschwendet weniger.
+% **Etappe 2 und 3:** Lies Befehle: `+A5` nimmt 5 Felder für A, `-A` gibt frei, `?` gibt den Speicher aus. Bei `+` ohne passende Lücke, obwohl insgesamt genug frei wäre: `zerstückelt`. Sonst `voll`.
+```
+char[] s = new string('.', 16).ToCharArray();
+foreach (string b in Console.ReadLine().Split(' '))
+{
+}
+```
+```
+char[] s = new string('.', 16).ToCharArray();
+foreach (string b in Console.ReadLine().Split(' '))
+{
+    if (b == "?") Console.WriteLine(new string(s));
+    else if (b[0] == '-') { for (int i = 0; i < s.Length; i++) if (s[i] == b[1]) s[i] = '.'; }
+    else
+    {
+        int g = int.Parse(b[2..]), start = new string(s).IndexOf(new string('.', g));
+        if (start >= 0) for (int i = 0; i < g; i++) s[start + i] = b[1];
+        else Console.WriteLine(s.Count(c => c == '.') >= g ? "zerstückelt" : "voll");
+    }
+}
+```
+< +A4 +B4 +C4 +D4 -A -C ? +E6
+< +A10 +B8 ?
+< +A3 +B3 -A +C2 ?
+! Der .NET-GC löst Zerstückelung durch **Zusammenschieben**. Darum muss `fixed` Zeiger festhalten.
