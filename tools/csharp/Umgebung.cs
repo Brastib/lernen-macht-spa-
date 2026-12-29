@@ -55,6 +55,18 @@ public static partial class Umgebung
         refs = l;
     }
 
+    // Der Compiler selbst als Bibliothek (Thema Roslyn): kommt nur dazu, wenn das Programm ihn benutzt
+    static List<MetadataReference> mitRoslyn;
+    static unsafe List<MetadataReference> Verweise(string code)
+    {
+        if (!code.Contains("Microsoft.CodeAnalysis")) return refs;
+        if (mitRoslyn != null) return mitRoslyn;
+        var l = new List<MetadataReference>(refs);
+        foreach (var a in new[] { typeof(SyntaxNode).Assembly, typeof(CSharpSyntaxTree).Assembly })
+            if (a.TryGetRawMetadata(out byte* b, out int n)) l.Add(AssemblyMetadata.Create(ModuleMetadata.CreateFromMetadata((IntPtr)b, n)).GetReference());
+        return mitRoslyn = l;
+    }
+
     static string Json(string art, IEnumerable<object> meldungen, long ms) => JsonSerializer.Serialize(new { art, meldungen, ms });
 
     /// art: "ok" | "schreibfehler" | "absturz"
@@ -70,8 +82,8 @@ public static partial class Umgebung
         Vorbereiten();
         var baum = CSharpSyntaxTree.ParseText(code, PARSE, DATEI, Encoding.UTF8);
         var opt = new CSharpCompilationOptions(OutputKind.ConsoleApplication, optimizationLevel: OptimizationLevel.Debug,
-            nullableContextOptions: NullableContextOptions.Annotations, concurrentBuild: false);
-        var c = CSharpCompilation.Create("Programm" + ++nr, [usings, baum], refs, opt);
+            nullableContextOptions: NullableContextOptions.Annotations, concurrentBuild: false, allowUnsafe: true);
+        var c = CSharpCompilation.Create("Programm" + ++nr, [usings, baum], Verweise(code), opt);
         using var dll = new MemoryStream(); using var pdb = new MemoryStream();
         var erg = c.Emit(dll, pdb, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
         var meld = erg.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error || (d.Severity == DiagnosticSeverity.Warning && d.Location.IsInSource && d.Location.SourceTree == baum))

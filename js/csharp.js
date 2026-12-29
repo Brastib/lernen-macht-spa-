@@ -57,7 +57,8 @@ function neuerWorker() {
   w.addEventListener('message', (e) => empfang(e.data));
   w.addEventListener('error', (e) => { e.preventDefault(); empfang({ kaputt: bereit ? 'lauf' : 'laden', text: e.message || '' }); });
 }
-function weg() { if (w) w.terminate(); w = null; bereit = false; }
+const labore = new Map(); let laborNr = 0;
+function weg() { if (w) w.terminate(); w = null; bereit = false; for (const f of labore.values()) f({ art: 'geht nicht', text: 'Das Programm wurde nicht fertig. Läuft irgendwo eine Schleife endlos?' }); labore.clear(); }
 function ende() {
   const j = jetzt; if (j) j.ui.raus(); jetzt = null; antworten.clear(); wartende.clear();
   if (j) j.los();
@@ -70,6 +71,7 @@ export function stopCsharp() { if (!jetzt) return; weg(); ende(); }
 const komma = (ms) => (ms / 1000).toFixed(1).replace('.', ',');
 
 function empfang(d) {
+  if (d.labor !== undefined) { const f = labore.get(d.labor); labore.delete(d.labor); f?.(JSON.parse(d.erg)); return; }
   if (d.bereit) { bereit = true; if (jetzt) jetzt.ui.laden(null); return; }
   if (!jetzt) { if (d.kaputt) weg(); return; }
   const { ui } = jetzt;
@@ -121,5 +123,14 @@ export function runCsharp(code, ui, eingaben = null, live = null) {
     if (!w) neuerWorker();
     if (!bereit) jetzt.ui.laden(0, 0);
     w.postMessage({ code, eingaben, live });
+  });
+}
+// Labor: art = 'Schritte' (eigener Code mit Schritt-Ansicht), 'Zerlegen' (Wörter, Baum, Zwischencode), 'Durchsehen' (Code-Reviewer). Siehe tools/csharp/Labor.cs
+export function laborCsharp(art, code, ms = 20000) {
+  if (jetzt) stopCsharp();
+  return new Promise((los) => {
+    const nr = ++laborNr; if (!w) neuerWorker(); const da = bereit;
+    const t = setTimeout(() => { if (labore.has(nr)) weg(); }, da ? ms : ms + 60000);
+    labore.set(nr, (x) => { clearTimeout(t); los(x); }); w.postMessage({ labor: art, nr, code });
   });
 }
