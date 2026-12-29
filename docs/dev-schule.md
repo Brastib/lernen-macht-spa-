@@ -15,6 +15,15 @@ C#-Ausbildung von null bis fortgeschritten: 19 Kapitel, 104 Lektionen, 468 Aufga
 - Kapitel endet mit Test (ab 70 %). Überspringen per Test (ab 80 %), Übersprungenes wird später nachgeprüft.
 - Lektions-ids nie ändern, daran hängt der Fortschritt. Aufgaben nur hinten anhängen.
 
+## Fehler gezielt üben (`js/dev/fehler.js`, Test `tests/dev/test_fehler.mjs`, `test_gezielt.py`)
+- 22 Schwächen (ARTEN). Erkannt aus Compiler-Nummer, Absturz, Endlosschleife oder dem Vergleich der Ausgabe, sonst aus dem Thema der Aufgabe (`w` in kurs.json, vergeben in `tools/dev/themen.py`).
+- Ab 2 Fehlern einer Art in einer Runde (auch Fehlversuche in einer Programmier-Aufgabe) übt die nächste Aufgabe genau das. Ab 3 kommt davor eine kurze Erklärung. Höchstens 3 je Art, 6 je Runde.
+- Quelle: passende Aufgabe der Runde vorziehen → ungesehene aus gelernten Lektionen → frisch erzeugte (NEU, 30 Erzeuger mit Zufallswerten).
+- Über Runden hinweg: `st.w`, Punkte halbieren sich in 10 Tagen. Ab 2 „Stolperstein“ auf der Startseite, ab 3 Aufwärm-Aufgabe vor der nächsten Lektion; Werkstatt bevorzugt passende Aufgaben.
+
+## Buch
+„Schrödinger programmiert C#“, 4. Auflage (Regler oben rechts → „Ich habe das Buch“, `st.buch`). In `themen.py` stehen nur Kapitel- und Seitenzahlen und eigene Kurznamen, keine Texte aus dem Buch.
+
 ## Format der Inhalte
 `# Kapitel | Untertitel` · `## id | Lektion` (Projekte: id mit `p-`) · `---` neue Karte · ``` Code · `i ` Stell dir vor · `x ` Typischer Fehler · `k ` Merksatz
 - `? ` Auswahl: `+ ` richtig, zweimal `- ` falsch

@@ -1,6 +1,7 @@
 // Dev-Schule: Lernstand, Wiederholungs-Plan und Wochenziele. Reine Rechnung ohne Oberfläche (Test: tests/dev/test_stand.mjs).
 // Stand: { v, ziel: {tage, min}, lek: {id: Tag}, test: {kapitelNr: Tag}, k: {lektionsId: {s: Stufe 0–6, f: fällig am}},
-//          q: {frageId: [richtig, falsch, Tag, zuletzt richtig?]}, tage: {Tag: {r, f, min}}, plan: Wochenplan, wochen: [{id, erf}] }
+//          q: {frageId: [richtig, falsch, Tag, zuletzt richtig?]}, tage: {Tag: {r, f, min}}, plan: Wochenplan, wochen: [{id, erf}],
+//          w: {Schwäche: [Punkte, Tag]} (js/dev/fehler.js), buch: true, wenn man das Buch hat }
 export const ABSTAND = [1, 2, 5, 12, 25, 50, 90];   // Tage bis zur nächsten Wiederholung je Stufe
 export const TEST_OK = 0.7, ABK_OK = 0.8;
 
@@ -11,7 +12,7 @@ export const plusTage = (tag, n) => tagVon(alsDatum(tag, n));
 export const wochentag = (tag) => (alsDatum(tag).getDay() + 6) % 7;   // 0 = Montag
 export const montag = (tag) => plusTage(tag, -wochentag(tag));
 
-export const neuerStand = () => ({ v: 1, ziel: null, lek: {}, test: {}, k: {}, q: {}, tage: {}, plan: null, wochen: [] });
+export const neuerStand = () => ({ v: 1, ziel: null, lek: {}, test: {}, k: {}, q: {}, tage: {}, plan: null, wochen: [], w: {}, buch: false });
 
 // ---------- Weg ----------
 export const alleLektionen = (kurs) => kurs.kapitel.flatMap((k, n) => k.l.map((l) => ({ ...l, kap: n })));
@@ -157,8 +158,9 @@ export function vorschlag(st, kurs, tag) {
   return n || { art: 'code' };
 }
 // Programmier-Aufgaben aus gelernten Lektionen: ungelöste zuerst, dann die ältesten
-export const werkstatt = (st, kurs) => alleLektionen(kurs).filter((l) => st.lek[l.id]).flatMap((l) => l.q.filter((q) => q.a === 'code').map((q) => ({ q, l })))
-  .sort((a, b) => { const x = st.q[a.q.id], y = st.q[b.q.id]; return (x?.[0] ? 1 : 0) - (y?.[0] ? 1 : 0) || (x?.[2] || '').localeCompare(y?.[2] || ''); });
+// arten: Schwächen, die zuerst drankommen sollen
+export const werkstatt = (st, kurs, arten = []) => alleLektionen(kurs).filter((l) => st.lek[l.id]).flatMap((l) => l.q.filter((q) => q.a === 'code').map((q) => ({ q, l })))
+  .sort((a, b) => { const x = st.q[a.q.id], y = st.q[b.q.id]; const s = (z) => (z.w.some((w) => arten.includes(w)) ? 0 : 1); return (x?.[0] ? 1 : 0) - (y?.[0] ? 1 : 0) || s(a.q) - s(b.q) || (x?.[2] || '').localeCompare(y?.[2] || ''); });
 // Kapitel überspringen (Abkürzung oder Einstufung): gilt als gelernt, wird aber in den nächsten Wochen nachgeprüft
 export function ueberspringen(st, kurs, n, tag) {
   kurs.kapitel[n].l.forEach((l, i) => {

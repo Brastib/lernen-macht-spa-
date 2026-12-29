@@ -47,7 +47,7 @@ const FILES = [
   './js/mathfn.js',
   './js/ocr.js',
   './js/code.js',
-  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/dev.css',
+  './js/code-examples.js', './js/csharp.js', './js/csharp-worker.js', './js/dev/schule.js', './js/dev/stand.js', './js/dev/fehler.js', './js/dev/aufgaben.js', './js/dev/kurs.json', './js/dev/dev.css',
   './js/reminders.js',
   './js/game.js',
   './js/play.js',

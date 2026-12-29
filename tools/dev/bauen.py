@@ -3,6 +3,7 @@
 # Jedes Beispiel und jede Aufgabe läuft durch den echten C#-Compiler (pruefer/). Stimmt etwas nicht, bricht der Bau ab.
 # Format steht in docs/dev-schule.md. Braucht das .NET 10 SDK (dotnet im PATH).
 import glob, itertools, json, os, re, subprocess, sys
+import themen
 HIER = os.path.dirname(os.path.abspath(__file__)); ZIEL = os.path.join(HIER, '../../js/dev/kurs.json')
 FRAGE = re.compile(r'^(\?|>|_|=|\*[rl]?|%) (.*)')
 ART = {'?': 'wahl', '>': 'ausgabe', '_': 'luecke', '=': 'ordnen', '*': 'fehler', '*r': 'fehler', '*l': 'fehler', '%': 'code'}
@@ -157,6 +158,10 @@ def main():
                 elif art == 'wahl':
                     if len(q.get('o', [])) != 3: fehler.append(i + ': drei Antworten bitte')
     ids = [l['id'] for k in kap for l in k['l']]
+    for i in ids:
+        if i not in themen.LEK: fehler.append(i + ': Schwäche in themen.py fehlt')
+    for i in [*themen.LEK, *themen.IMBUCH]:
+        if i not in ids: fehler.append(f'themen.py: Lektion {i} gibt es nicht')
     if len(set(ids)) != len(ids): fehler.append('doppelte Lektion')
     p = subprocess.run(['dotnet', 'run', '--project', os.path.join(HIER, 'pruefer'), '-c', 'Release'], input='\n'.join(json.dumps(auftr[i], ensure_ascii=False) for i, _ in nach) + '\n', capture_output=True, text=True, encoding='utf8')
     erg = {}
@@ -166,9 +171,17 @@ def main():
     ohne = [f"{i}: {r['spurFehler']}" for i, r in erg.items() if r.get('spurFehler')]
     for i, fn in nach:
         if fn and i in erg: fn(i, erg[i])
+    for k in kap:
+        for l in k['l']:
+            if l['id'] in themen.IMBUCH: l['b'] = themen.IMBUCH[l['id']]
+            for q in l['q']:
+                c = q.get('l') or q.get('c') or ''
+                if isinstance(c, list): c = '\n'.join(c) if q['a'] == 'ordnen' else q['x'][0].join(c)
+                f = erg.get(q['id'], {}).get('fehler') or [[0, None]]
+                q['w'] = themen.arten(l['id'], q, c, f[0][1] if q['a'] == 'fehler' else None) or ['handwerk']
     if ohne: print('Ohne Schritt-Ansicht:', *ohne, sep='\n  ')
     if fehler: print(f'{len(fehler)} FEHLER:', *fehler, sep='\n  '); sys.exit(1)
     os.makedirs(os.path.dirname(ZIEL), exist_ok=True)
-    json.dump({'v': 1, 'kapitel': kap}, open(ZIEL, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'v': 1, 'buch': themen.BUCH, 'kapitel': kap}, open(ZIEL, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     print(f"{len(kap)} Kapitel, {len(ids)} Lektionen, {sum(len(l['q']) for k in kap for l in k['l'])} Aufgaben, {len(auftr)} Programme geprüft, {os.path.getsize(ZIEL)//1024} KB")
 main()

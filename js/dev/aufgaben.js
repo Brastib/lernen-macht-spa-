@@ -1,5 +1,6 @@
 // Dev-Schule: Bausteine der Oberfläche – Text, Code mit Farben, Schritt-Ansicht, Editor und die sechs Aufgaben-Arten.
 import { h, icon } from '../ui.js';
+import { vergleiche, ausCode } from './fehler.js';
 import { runCsharp, stopCsharp, csharpBereit } from '../csharp.js';
 
 // ---------- Text: **fett** und `code` ----------
@@ -164,7 +165,7 @@ function ausgabe(q, { bereit, weiter }) {
   // Anführungszeichen, Leerzeichen am Rand und True/true sind keine echten Fehler; der Unterschied wird aber gezeigt
   const locker = (s) => eng(glatt(s).replace(/\n/g, ' ⏎ ')).replace(/^(true|false)$/i, (x) => x[0].toUpperCase() + x.slice(1).toLowerCase());
   return { el: h('div', null, zeilen(q.c), f), fokus: () => f.focus(),
-    pruefen: () => { const a = locker(f.value), b = locker(q.x); return { ok: a === b, genau: glatt(f.value) === q.x, loesung: q.x }; },
+    pruefen: () => { const a = locker(f.value), b = locker(q.x); return { ok: a === b, genau: glatt(f.value) === q.x, loesung: q.x, arten: a === b ? [] : vergleiche(q.x, f.value, q.c, q.w) }; },
     sperren: (ok) => { f.disabled = true; f.classList.add(ok ? 'gut' : 'schlecht'); } };
 }
 function luecke(q, { hilfe, bereit, weiter }) {
@@ -181,7 +182,7 @@ function luecke(q, { hilfe, bereit, weiter }) {
   f.addEventListener('input', () => { f.size = Math.max(5, f.value.length + 1); bereit(!!f.value.trim()); });
   f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && f.value.trim()) { e.preventDefault(); weiter(); } });
   pre.append(...farbig(v), f, ...farbig(n));
-  return { el: pre, fokus: () => f.focus(), pruefen: () => ({ ok: richtig(f.value), loesung: q.x[0] }), sperren: (ok) => { f.disabled = true; f.classList.add(ok ? 'gut' : 'schlecht'); } };
+  return { el: pre, fokus: () => f.focus(), pruefen: () => ({ ok: richtig(f.value), loesung: q.x[0], arten: f.value.trim().toLowerCase() === q.x[0].toLowerCase() ? ['namen'] : null }), sperren: (ok) => { f.disabled = true; f.classList.add(ok ? 'gut' : 'schlecht'); } };
 }
 function ordnen(q, { bereit }) {
   let da = []; const oben = h('div.dvziel'), unten = h('div.dvquelle'); let m = mischen(q.c);
@@ -209,8 +210,7 @@ function code(q, { bereit }) {
     erg.replaceChildren(h('p.csload', { text: 'Dein Programm wird getestet …' })); ed.out.hidden = true; ed.out.textContent = '';
     const src = ed.ta.value; versuche++;
     if (versuche >= 2) loes.hidden = false;
-    for (const [rx, was] of q.r || []) if (!new RegExp(rx).test(src)) { erg.replaceChildren(h('div.dvtest.schlecht', null, icon('close'), h('span', null, ...inline(was)))); return { ok: false, offen: true }; }
-    const reihen = []; let ok = true;
+    const reihen = []; let ok = true, arten = [];
     for (const [i, t] of q.t.entries()) {
       const ziel = i ? null : h('div'); if (ziel) erg.append(ziel);
       const r = await laufen(src, t.ein, ziel, ed.zeile, 8000); ziel?.remove();
@@ -218,13 +218,16 @@ function code(q, { bereit }) {
       const gut = r.ok && glatt(r.aus) === glatt(t.aus); ok = ok && gut;
       if (gut) { reihen.push(h('div.dvtest.gut', null, icon('check'), h('span', { text: q.t.length > 1 ? `Test ${i + 1} passt` : 'Die Ausgabe stimmt' }))); continue; }
       const ein = t.ein.length ? `Eingabe: ${t.ein.map((x) => x || '(leer)').join(' ⏎ ')}` : '';
+      arten = r.zeit ? ['schleife'] : r.ok ? vergleiche(t.aus, r.aus, src, q.w) : ausCode(r.fehler, src, q.w);
       if (r.zeit) reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm hört nicht auf.' }), h('small', { text: 'Wird die Bedingung deiner Schleife irgendwann falsch? ' + ein }))));
       else if (!r.ok) { const k = h('div.dvkons'); reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: 'Das Programm läuft noch nicht.' }), ein ? h('small', { text: ein }) : null, k))); await laufen(src, t.ein, k, ed.zeile, 8000); }
       else reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, h('b', { text: `Test ${i + 1} passt noch nicht` }), ein ? h('small', { text: ein }) : null, h('div.dvbsp', null, h('div', null, h('h4', { text: 'Soll' }), h('pre.dvout', { text: t.aus || '(nichts)' })), h('div', null, h('h4', { text: 'Deine Ausgabe' }), h('pre.dvout', { text: r.aus || '(nichts)' }))))));
       break;   // ein Problem nach dem anderen
     }
+    // Erst muss es laufen, dann zählt, ob der verlangte Weg benutzt wurde
+    if (!arten.length || arten[0] !== 'zeichen') for (const [rx, was] of q.r || []) if (!new RegExp(rx).test(src)) { if (ok) arten = q.w.slice(0, 1); ok = false; reihen.push(h('div.dvtest.schlecht', null, icon('close'), h('span', null, ...inline(was)))); }
     erg.replaceChildren(...reihen);
-    return { ok, offen: !ok, gezeigt, versuche };
+    return { ok, offen: !ok, gezeigt, versuche, arten };
   }
   return { el: h('div', null, zeigEin, ed.el, erg, h('div.dvbleiste', null, tipp, loes), mehr), pruefen, sperren: () => { ed.ta.readOnly = true; } };
 }
