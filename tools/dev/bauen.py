@@ -177,8 +177,8 @@ def main():
             for q in l['q']:
                 c = q.get('l') or q.get('c') or ''
                 if isinstance(c, list): c = '\n'.join(c) if q['a'] == 'ordnen' else q['x'][0].join(c)
-                f = erg.get(q['id'], {}).get('fehler') or [[0, None]]
-                q['w'] = themen.arten(l['id'], q, c, f[0][1] if q['a'] == 'fehler' else None) or ['handwerk']
+                f = erg.get(q['id'], {}).get('fehler') or [[0, None, '']]
+                q['w'] = themen.arten(l['id'], q, c, f[0][1] if q['a'] == 'fehler' else None, f[0][2]) or ['handwerk']
     if ohne: print('Ohne Schritt-Ansicht:', *ohne, sep='\n  ')
     if fehler: print(f'{len(fehler)} FEHLER:', *fehler, sep='\n  '); sys.exit(1)
     os.makedirs(os.path.dirname(ZIEL), exist_ok=True)

@@ -19,9 +19,11 @@ CSART = {'CS' + n: a for a, ns in CS.items() for n in ns.split()}
 # Was im Code vorkommt, wird mitgeübt (zweitrangig)
 NEBEN = [('schleife', r'\b(for|while)\s*\('), ('index', r'\w\[[\w^]|\.(Add|RemoveAt|Count|Length)\b'), ('rechnen', r'\w\s*[%/]\s*\w'), ('bedingung', r'\bif\s*\(|\?.+:'), ('text', r'\.(Split|Substring|Replace|Trim|ToUpper|ToLower)\('), ('linq', r'=>.*\)|\.(Where|Select|OrderBy)\('), ('typen', r'\.Parse\(|TryParse|\((int|double)\)'), ('klasse', r'\bclass \w'), ('erben', r'class \w+[^{]*: \w|override')]
 
-def arten(lid, q, code, csid=None):
+def arten(lid, q, code, csid=None, meldung=''):
     w = []
-    if csid in CSART: w.append(CSART[csid])
+    n = re.search(r'["„\'](\w+)["“\'”]', meldung or '')
+    if csid == 'CS0103' and n and re.search(r'\b(int|string|double|bool|char|var)\s+' + n[1] + r'\b', code): w.append('scope')   # gibt es, aber nicht hier
+    elif csid in CSART: w.append(CSART[csid])
     if lid in LEK and LEK[lid] not in w: w.append(LEK[lid])
     if q['a'] in ('ausgabe', 'code', 'luecke'):
         c = re.sub(r'//[^\n]*|"(?:\\.|[^"\\\n])*"', '""', code)

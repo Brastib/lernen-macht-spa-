@@ -41,8 +41,13 @@ async def main():
             await haupt.click(); await pg.locator('.dvurteil').wait_for()
         await heim(); check('Ohne Fehler keine Stolpersteine', await pg.locator('.dvsteine').count() == 0)
         await pg.evaluate("[...document.querySelectorAll('.dvkap')][4].open = true"); await pg.get_by_text('for: zählen').click(); await pg.get_by_text('Nur üben').click()
-        await falsch(); check('Ein Fehler: noch normal weiter', await pg.locator('.dvurteil .dvwarum').count() == 0); await haupt.click()
-        await falsch(); t = await pg.locator('.dvurteil').inner_text(); check('Zwei Fehler: nächste Aufgabe wird angekündigt', 'übt genau das' in t, t); await shot('ansage'); await haupt.click()
+        m = 0
+        while m < 4:   # die Fragen kommen gemischt: spätestens der dritte Fehler ist der zweite bei „Schleifen“
+            m += 1; await falsch(); da = await pg.locator('.dvurteil .dvwarum').count()
+            if m == 1: check('Ein Fehler: noch normal weiter', da == 0)
+            if da: break
+            await haupt.click()
+        t = await pg.locator('.dvurteil').inner_text(); check('Zwei Fehler einer Art: nächste Aufgabe wird angekündigt', m in (2, 3) and 'übt genau das' in t, [m, t]); await shot('ansage'); await haupt.click()
         g = pg.locator('.dvgz'); check('Nächste Aufgabe ist gezielt', await g.count() == 1 and 'Schleifen' in await g.inner_text(), await pg.locator('.dvart').inner_text()); await shot('gezielt')
         await falsch(); await haupt.click(); await pg.wait_for_timeout(100); t = await pg.locator('.dvinnen').inner_text(); check('Drei Fehler: kurze Erklärung davor', 'Kurz durchatmen' in t and 'Typischer Fehler' in t, t); await shot('erklaert'); await haupt.click(); check('Danach wieder gezielt', await g.count() == 1)
         n = 0
