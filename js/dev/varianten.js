@@ -38,6 +38,15 @@ function werte(q, art, z) {
   const f = fragen(q.p); if (f.length < 3 || f.length > 10 || q.p.length > 34 || !f.every(([, , w]) => einfach(w))) return null;
   return { a: 'werte', f: 'Sei der Computer: Was steht nach jeder Zeile in den Variablen?', c: q.c, p: q.p, x: q.x, w: q.w, e: q.e };
 }
+// ---------- Vorhersage: Was gibt dieses Programm aus? ----------
+// Aus Beispielen der Lektion und aus schon gelösten Programmier-Aufgaben (sonst wäre die Lösung verraten). Die Ausgabe hat der Compiler beim Bauen berechnet.
+const LAUNE = /Random|Zufall|\.Now|UtcNow|Ticks|Stopwatch|GetTotal|GetHashCode|NewGuid|ProcessorCount|Environment|Collect\(|Thread|Parallel|Task\.Run|WhenAny|DateTime/;
+export function vorhersagen(st, l) {
+  const out = [], dazu = (id, c, aus, ein, w) => { const x = String(aus ?? '').replace(/\s+$/, ''); if (!x || c.split('\n').length > 30 || x.split('\n').length > 6 || x.length > 110) return; out.push({ a: 'ausgabe', f: ein.length ? `Eingegeben wird ${ein.map((e) => '`' + e + '`').join(', ')}. Was gibt das Programm genau aus?` : 'Was gibt das Programm genau aus?', c, x, w, e: 'Geh das Programm Zeile für Zeile durch, so wie der Computer.', id: `var.vor.${id}`, lek: l.id, erzeugt: true }); };
+  l.k.flat().forEach((t, i) => { if (t[0] === 'c' && typeof t[2] === 'string' && !LAUNE.test(t[1])) dazu(`${l.id}.k${i}`, t[1], t[2], [], l.q[0].w); });
+  for (const q of l.q) if (q.a === 'code' && st.q[q.id]?.[0]) q.t.forEach((t, i) => dazu(`${q.id}.${i}`, q.l, t.aus, t.ein, q.w));
+  return out;
+}
 // Frisch erzeugt, mit eigener Schritt-Liste
 const NEU = {
   schleife(z) {

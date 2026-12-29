@@ -1,4 +1,4 @@
-# Engine-Werkstatt 2 | ECS, Physik, Partikel und Tempo | Engine | 22,15
+# Engine-Werkstatt 2 | ECS, Physik, Partikel und Tempo | Engine | 22,18
 ## ecs | Entity Component System | spiele
 Vererbung wird bei Spielen schnell zur Falle: Fliegender, schwimmender, zaubernder Gegner, von wem erbt der? **ECS** löst das anders:
 **Entity**: nur eine Nummer. **Component**: nur Daten (Position, Leben). **System**: nur Verhalten, läuft über alle, die passende Daten haben.

@@ -1,6 +1,6 @@
 // Test der Buch-Aufgaben: node tests/dev/test_buch.mjs
 import fs from 'fs';
-const lade = (p) => import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(new URL(p, import.meta.url), 'utf8')).toString('base64'));
+const lade = (p) => import(p);
 const B = await lade('../../js/dev/buch.js'), S = await lade('../../js/dev/stand.js'), kurs = JSON.parse(fs.readFileSync(new URL('../../js/dev/kurs.json', import.meta.url), 'utf8'));
 let ok = 0, fail = 0; const check = (n, c, i = '') => { c ? ok++ : fail++; console.log(c ? '  ok   ' : '  FEHLT', n, c ? '' : JSON.stringify(i)); };
 const neu = (min = 45) => ({ ...S.neuerStand(), ziel: { tage: 3, min }, buch: true });
