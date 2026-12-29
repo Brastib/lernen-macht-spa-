@@ -24,6 +24,9 @@ C#-Ausbildung von null bis fortgeschritten: 19 Kapitel, 104 Lektionen, 468 Aufga
 ## Buch
 „Schrödinger programmiert C#“, 4. Auflage (Regler oben rechts → „Ich habe das Buch“, `st.buch`). Buch-Aufgaben (`js/dev/buch.js`, Test `tests/dev/test_buch.mjs`): lesen, dann Fragen zum Abschnitt. Die Stufe (`st.b.stufe`, 0–6) bestimmt 2 bis 12 Seiten und 3 bis 10 Fragen: ab 80 % richtig eine Stufe länger, unter 60 % kürzer, unter 40 % dieselbe Stelle einmal nochmal. Obergrenze nach eingestellter Zeit. Sie wechseln sich mit den Lektionen ab und sind ein Wochenziel. Knopf „15 Min. keine Buch-Aufgaben“: solange kommen keine von selbst, danach automatisch wieder. In `themen.py` stehen nur Kapitel- und Seitenzahlen und eigene Kurznamen, keine Texte aus dem Buch.
 
+## Sandbox und Spicker (`js/dev/spicker.js`)
+Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spicker“ steht in jedem C#-Projekt des freien Editors, nie in Aufgaben oder Tests. Er zeigt nur gelernte Lektionen, oben „Passt gerade“ (letzter Fehler, aktuelle Zeile). Muster in `tools/dev/inhalt/spick.txt`: `@lektion`, dann Code (wird geprüft) oder `@lektion !` für reinen Text. „Einfügen“ setzt using nach oben und Klassen ans Ende.
+
 ## Format der Inhalte
 `# Kapitel | Untertitel` · `## id | Lektion` (Projekte: id mit `p-`) · `---` neue Karte · ``` Code · `i ` Stell dir vor · `x ` Typischer Fehler · `k ` Merksatz
 - `? ` Auswahl: `+ ` richtig, zweimal `- ` falsch

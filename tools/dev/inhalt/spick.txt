@@ -1,0 +1,519 @@
+@start
+Console.WriteLine("Hallo Welt!");
+@schreiben
+Console.Write("bleibt in der Zeile ");
+Console.WriteLine("und jetzt Umbruch");
+Console.WriteLine("Eins\nZwei\t\"zitiert\"");
+@kommentar
+// eine Zeile
+/* mehrere
+   Zeilen */
+@fehler !
+1. Welche Zeile?  2. Was sagt der Text?
+3. Zeile darüber prüfen  4. Beim ersten Fehler anfangen
+@var1
+int punkte = 10;       // anlegen
+punkte = 25;           // ändern, ohne Typ
+@typen
+int ganz = 42;
+double komma = 3.5;
+decimal geld = 9.99m;
+bool an = true;
+char zeichen = 'A';
+string text = "Hallo";
+@namen
+var held = "Kim";          // C# findet den Typ selbst
+const int MaxLeben = 3;    // ändert sich nie
+@rechnen
+int x = 10;
+x += 5;    // auch -=  *=  /=
+x++;       // plus 1, x-- minus 1
+int y = (x + 2) * 3;
+@teilen
+int ganz = 7 / 2;          // 3
+double genau = 7 / 2.0;    // 3,5
+int rest = 7 % 2;          // 1
+bool gerade = 8 % 2 == 0;
+@interpol
+double wert = 3.14159;
+Console.WriteLine($"Wert: {wert:F2}");   // 3,14
+Console.WriteLine($"{7:D3} {0.5:P0} {12345:N0}");
+@readline
+Console.Write("Name? ");
+string name = Console.ReadLine();
+@parse
+int zahl = int.Parse("42");
+double kommazahl = double.Parse("3,5");
+string zurueck = zahl.ToString();
+@tryparse
+if (int.TryParse(Console.ReadLine(), out int zahl))
+    Console.WriteLine($"Zahl: {zahl}");
+else
+    Console.WriteLine("Das war keine Zahl.");
+@cast
+int abgeschnitten = (int)7.9;            // 7
+double gerundet = Math.Round(7.9);       // 8
+double hoch = Math.Ceiling(7.1);         // 8
+int groesser = Math.Max(3, 8);
+@if
+int leben = 3;
+if (leben == 0)
+{
+    Console.WriteLine("Game Over");
+}
+else
+{
+    Console.WriteLine("Weiter");
+}
+@elseif
+int punkte = 75;
+if (punkte >= 90) Console.WriteLine("Gold");
+else if (punkte >= 70) Console.WriteLine("Silber");
+else Console.WriteLine("Nochmal");
+@logik
+int alter = 16;
+bool ticket = true;
+bool beides = alter >= 12 && ticket;    // und
+bool eins = alter >= 18 || ticket;      // oder
+bool umgedreht = !ticket;               // nicht
+@switch
+int note = 2;
+string text = note switch
+{
+    1 => "sehr gut",
+    2 => "gut",
+    _ => "naja"
+};
+string kurz = note < 3 ? "super" : "ok";
+@while
+int n = 3;
+while (n > 0)
+{
+    Console.WriteLine(n);
+    n--;
+}
+do { n++; } while (n < 3);    // läuft mindestens einmal
+@for
+for (int i = 0; i < 5; i++)
+{
+    Console.WriteLine(i);
+}
+@break
+for (int i = 0; i < 10; i++)
+{
+    if (i == 3) continue;    // diese Runde auslassen
+    if (i == 6) break;       // ganz aufhören
+    Console.WriteLine(i);
+}
+@verschachtelt
+for (int y = 0; y < 3; y++)
+{
+    for (int x = 0; x < 5; x++) Console.Write("#");
+    Console.WriteLine();
+}
+@zufall
+int wuerfel = Random.Shared.Next(1, 7);          // 1 bis 6
+bool treffer = Random.Shared.Next(100) < 25;     // 25 % Chance
+@array
+int[] punkte = { 10, 20, 30 };
+int[] leer = new int[5];
+int erster = punkte[0];
+int letzter = punkte[^1];
+int laenge = punkte.Length;
+@foreach
+string[] team = { "Mia", "Tom" };
+foreach (string name in team)
+{
+    Console.WriteLine(name);
+}
+@list
+var liste = new List<string> { "Holz", "Erz" };
+liste.Add("Gold");
+liste.Remove("Erz");
+liste.Sort();
+bool da = liste.Contains("Gold");
+int anzahl = liste.Count;
+@dict
+var preis = new Dictionary<string, int>();
+preis["Trank"] = 25;
+if (preis.TryGetValue("Trank", out int wert)) Console.WriteLine(wert);
+foreach (var (name, gold) in preis) Console.WriteLine($"{name}: {gold}");
+@grid
+char[,] feld = new char[3, 4];    // Zeilen, Spalten
+feld[1, 2] = 'X';
+int zeilen = feld.GetLength(0), spalten = feld.GetLength(1);
+@methode
+void Gruss()
+{
+    Console.WriteLine("Hallo!");
+}
+Gruss();
+@parameter
+void Schaden(string wer, int wert)
+{
+    Console.WriteLine($"{wer} verliert {wert} HP");
+}
+Schaden("Slime", 5);
+@return
+int Quadrat(int x)
+{
+    return x * x;
+}
+int Doppelt(int x) => x * 2;    // kurze Form
+Console.WriteLine(Quadrat(4) + Doppelt(3));
+@scope
+int summe = 0;    // vor der Schleife, dann lebt sie weiter
+for (int i = 1; i <= 3; i++) summe += i;
+Console.WriteLine(summe);
+@mehr-param
+void Spawn(string typ, int anzahl = 1, bool boss = false)
+    => Console.WriteLine($"{anzahl} x {typ} {boss}");
+Spawn("Slime");
+Spawn("Drache", boss: true);
+@refout
+void Heile(ref int hp) => hp += 10;
+int leben = 50;
+Heile(ref leben);
+(int min, int max) Grenzen() => (1, 9);    // zwei Werte zurück
+var (klein, gross) = Grenzen();
+@rekursion
+int Fakultaet(int n)
+{
+    if (n <= 1) return 1;           // Abbruch
+    return n * Fakultaet(n - 1);    // kleineres Problem
+}
+Console.WriteLine(Fakultaet(5));
+@stringm
+string s = "  Hallo Welt ";
+s = s.Trim();                       // Ergebnis auffangen!
+string gross = s.ToUpper();
+string neu = s.Replace("Welt", "Mia");
+string teil = s[..5];               // die ersten 5
+int wo = s.IndexOf('W');
+@split
+string[] teile = "Mia;15;Ort".Split(';');
+string wieder = string.Join(", ", teile);
+@sbuilder
+var sb = new System.Text.StringBuilder();
+for (int i = 0; i < 5; i++) sb.Append(i).Append(' ');
+Console.WriteLine(sb.ToString());
+int ziffer = '7' - '0';
+@datum
+DateTime jetzt = DateTime.Now;
+Console.WriteLine(jetzt.ToString("dd.MM.yyyy HH:mm"));
+DateTime morgen = jetzt.AddDays(1);
+TimeSpan dauer = morgen - jetzt;
+@klasse
+var s = new Slime();
+s.Treffer(3);
+Console.WriteLine(s.Hp);
+
+class Slime
+{
+    public int Hp = 10;
+    public void Treffer(int n) { Hp -= n; }
+}
+@ctor
+var klinge = new Schwert("Eisen", 12);
+
+class Schwert
+{
+    public string Name;
+    public int Schaden;
+    public Schwert(string name, int schaden)
+    {
+        Name = name;
+        Schaden = schaden;
+    }
+}
+@props
+class Konto
+{
+    public int Stand { get; private set; }
+    public bool Leer => Stand == 0;
+    public void Einzahlen(int betrag)
+    {
+        if (betrag > 0) Stand += betrag;
+    }
+}
+@static
+Console.WriteLine(Helfer.InMeter(5));
+
+static class Helfer
+{
+    public static double InMeter(double km) => km * 1000;
+}
+@tostring
+Console.WriteLine(new Item("Trank", 25));
+
+class Item(string name, int preis)
+{
+    public override string ToString() => $"{name} ({preis} Gold)";
+}
+@erben
+class Tier
+{
+    public string Name;
+    public void Friss() => Console.WriteLine($"{Name} frisst");
+}
+class Hund : Tier
+{
+    public void Belle() => Console.WriteLine($"{Name} bellt");
+}
+@poly
+class Tier { public virtual string Laut() => "..."; }
+class Hund : Tier { public override string Laut() => "Wuff"; }
+@abstrakt
+abstract class Gegner
+{
+    public abstract void Angriff();    // Kinder müssen sie schreiben
+}
+class Bombe : Gegner
+{
+    public override void Angriff() => Console.WriteLine("BUMM");
+}
+@interface
+interface ISchaden { void Treffer(int n); }
+class Fass : ISchaden
+{
+    public void Treffer(int n) => Console.WriteLine("Explosion");
+}
+@komposition
+interface IWaffe { int Schaden { get; } }
+class Axt : IWaffe { public int Schaden => 9; }
+class Held { public IWaffe Waffe = new Axt(); }    // hat eine Waffe
+@wertref
+var a = new List<int> { 1 };
+var gleiche = a;                    // dieselbe Liste
+var kopie = new List<int>(a);       // echte Kopie
+@null
+string name = null;
+int laenge = name?.Length ?? 0;     // vorsichtig, mit Ersatz
+name ??= "Unbekannt";
+int? vielleicht = null;
+@enum
+var s = Status.Pause;
+if (s == Status.Pause) Console.WriteLine("Pause!");
+
+enum Status { Menue, Spiel, Pause }
+@struct
+var trank = new Item("Trank", 25);
+var teurer = trank with { Preis = 30 };
+
+record Item(string Name, int Preis);
+struct Punkt { public int X, Y; }
+@generics
+var k = new Kiste<int>(5);
+T Erstes<T>(List<T> l) => l[0];
+
+class Kiste<T>(T inhalt) { public T Inhalt => inhalt; }
+@trycatch
+try
+{
+    int zahl = int.Parse("abc");
+}
+catch (FormatException e)
+{
+    Console.WriteLine(e.Message);
+}
+finally
+{
+    Console.WriteLine("läuft immer");
+}
+@throw
+void SetzeAlter(int a)
+{
+    if (a < 0) throw new ArgumentException($"Alter darf nicht negativ sein: {a}");
+}
+SetzeAlter(15);
+@using
+using var schreiber = new StringWriter();    // wird am Ende aufgeräumt
+schreiber.Write("Text");
+@debug !
+Nachmachen → eingrenzen → vermuten → prüfen → beheben → nochmal testen
+F9 Haltepunkt · F10 nächste Zeile · F11 hinein
+@lambda
+Func<int, int> doppelt = x => x * 2;            // gibt etwas zurück
+Action<string> sag = t => Console.WriteLine(t);  // gibt nichts zurück
+sag($"{doppelt(21)}");
+@events
+var g = new Gegner();
+g.Besiegt += () => Console.WriteLine("+10 Punkte");
+g.Treffer();
+
+class Gegner
+{
+    public event Action Besiegt;
+    public void Treffer() => Besiegt?.Invoke();
+}
+@linq1
+int[] zahlen = { 5, 12, 8, 20 };
+var gross = zahlen.Where(x => x > 7).Select(x => x * 2).ToList();
+Console.WriteLine(string.Join(" ", gross));
+@linq2
+string[] w = { "Ei", "Apfel", "Tee" };
+var sortiert = w.OrderBy(x => x.Length).ThenBy(x => x);
+int summe = w.Sum(x => x.Length);
+bool gibtEs = w.Any(x => x.StartsWith("A"));
+string erstes = w.FirstOrDefault(x => x.Length > 9);
+foreach (var g in w.GroupBy(x => x.Length)) Console.WriteLine($"{g.Key}: {g.Count()}");
+@pattern
+object o = 15;
+if (o is int n && n is >= 10 and <= 20) Console.WriteLine("passt");
+string art = o switch { null => "nichts", int => "Zahl", string => "Text", _ => "?" };
+@extend
+Console.WriteLine("hallo".Gross());
+
+static class TextHelfer
+{
+    public static string Gross(this string s) => char.ToUpper(s[0]) + s[1..];
+}
+@async
+async Task<string> Laden()
+{
+    await Task.Delay(200);
+    return "Fertig";
+}
+Console.WriteLine(await Laden());
+@whenall
+async Task<int> Lade(int n) { await Task.Delay(100); return n * 10; }
+int[] alle = await Task.WhenAll(Lade(1), Lade(2), Lade(3));
+@threads
+var tuer = new object();
+int zaehler = 0;
+lock (tuer) { zaehler++; }    // immer nur einer hinein
+@bigo !
+dict[key]           O(1)
+halbieren           O(log n)
+eine Schleife       O(n)
+gutes Sortieren     O(n log n)
+Schleife in Schleife O(n²)
+@suche
+int[] a = { 2, 5, 8, 12, 16 };    // muss sortiert sein
+int links = 0, rechts = a.Length - 1, ziel = 12;
+while (links <= rechts)
+{
+    int mitte = (links + rechts) / 2;
+    if (a[mitte] == ziel) { Console.WriteLine(mitte); break; }
+    if (a[mitte] < ziel) links = mitte + 1; else rechts = mitte - 1;
+}
+@sortieren
+var l = new List<string> { "Birne", "Ei" };
+l.Sort((x, y) => x.Length.CompareTo(y.Length));
+int p = 1, q = 2;
+(p, q) = (q, p);    // tauschen
+@stackqueue
+var stapel = new Stack<int>();
+stapel.Push(1);
+int oben = stapel.Pop();          // zuletzt rein, zuerst raus
+var schlange = new Queue<int>();
+schlange.Enqueue(1);
+int vorne = schlange.Dequeue();   // zuerst rein, zuerst raus
+var menge = new HashSet<int>();
+bool neu = menge.Add(5);          // false, wenn schon da
+@baum
+int Zaehle(Knoten k) => 1 + k.Kinder.Sum(Zaehle);
+Console.WriteLine(Zaehle(new Knoten("Haus", [new("Bad", [])])));
+
+record Knoten(string Name, List<Knoten> Kinder);
+@wege
+var weit = new Dictionary<int, int> { [0] = 0 };
+var q = new Queue<int>([0]);
+while (q.Count > 0)
+{
+    int feld = q.Dequeue();
+    foreach (int n in new[] { feld - 1, feld + 1 })
+    {
+        if (n < 0 || n > 9 || weit.ContainsKey(n)) continue;
+        weit[n] = weit[feld] + 1;
+        q.Enqueue(n);
+    }
+}
+@datei
+File.WriteAllText("notiz.txt", "Hallo");      // ersetzt
+File.AppendAllText("notiz.txt", "\nNeu");     // hängt an
+if (File.Exists("notiz.txt"))
+    foreach (string zeile in File.ReadAllLines("notiz.txt")) Console.WriteLine(zeile);
+@json
+using System.Text.Json;
+string json = JsonSerializer.Serialize(new Stand("Mia", 7));
+Stand zurueck = JsonSerializer.Deserialize<Stand>(json);
+
+record Stand(string Name, int Level);
+@sql !
+SELECT name FROM spieler WHERE level > 5 ORDER BY level DESC
+INSERT INTO spieler (name) VALUES (@name)
+UPDATE spieler SET level = 6 WHERE id = 1
+@web !
+GET holen · POST anlegen · PUT ersetzen · DELETE löschen
+200 gut · 401 nicht angemeldet · 404 gibt es nicht · 500 Serverfehler
+@clean !
+Gute Namen · eine Methode, eine Aufgabe · früh raus mit return
+keine magischen Zahlen · nichts doppelt
+@git !
+git switch -c idee      neue Spur
+git add .               vormerken
+git commit -m "Text"    speichern
+git push                hochladen
+git pull                holen
+@tests !
+[Fact] public void Schaden_nie_negativ()
+    => Assert.Equal(0, Schaden(2, 9));
+Immer auch testen: 0, 1, leer, negativ, null
+@solid
+class Shop(ISpeicher speicher)    // Bauteil von außen hineingeben
+{
+    public void Kauf() => speicher.Sichern("1 Trank");
+}
+interface ISpeicher { void Sichern(string s); }
+@muster
+var zurueck = new Stack<Action>();    // Rückgängig (Command)
+int gold = 0;
+gold += 50; zurueck.Push(() => gold -= 50);
+zurueck.Pop()();
+@projekt !
+dotnet new console -o MeinProjekt
+dotnet run · dotnet test · dotnet add package NAME
+@loop
+double x = 0, tempo = 10, dt = 0.016;    // dt = Zeit seit dem letzten Bild
+x += tempo * dt;
+@vektor
+double dx = 4 - 1, dy = 5 - 1;            // Ziel minus Start
+double laenge = Math.Sqrt(dx * dx + dy * dy);
+double rx = dx / laenge, ry = dy / laenge;    // nur die Richtung
+@kollision
+bool Kreise(double dx, double dy, double r1, double r2) => dx * dx + dy * dy < (r1 + r2) * (r1 + r2);
+bool Kisten(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh)
+    => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+Console.WriteLine(Kreise(3, 0, 2, 2));
+@zustand
+var z = Zustand.Patrouille;
+double abstand = 8;
+z = z switch
+{
+    Zustand.Patrouille when abstand < 10 => Zustand.Verfolgt,
+    Zustand.Verfolgt when abstand > 15 => Zustand.Patrouille,
+    _ => z
+};
+
+enum Zustand { Patrouille, Verfolgt }
+@unity !
+Awake/Start einmal · Update jedes Bild · FixedUpdate Physik
+transform.position += richtung * tempo * Time.deltaTime;
+[SerializeField] float tempo = 5f;
+@speicher
+var puffer = new List<int>();
+for (int bild = 0; bild < 3; bild++)
+{
+    puffer.Clear();    // wiederverwenden statt new
+    puffer.Add(bild);
+}
+@zahlen
+bool gleich = Math.Abs(0.1 + 0.2 - 0.3) < 1e-9;    // nie == bei Kommazahlen
+long gross = 3_000_000_000;                        // int geht bis 2,1 Milliarden
+int schalter = 1 << 2;                             // Bit 2 an
+bool an = (schalter & 4) != 0;
+@compiler !
+C# → Compiler → IL (.dll) → JIT → Maschinencode
+@weiter !
+Klein anfangen · fertig machen · zeigen · erweitern

@@ -8,6 +8,7 @@ import { stopCsharp } from '../csharp.js';
 import * as S from './stand.js';
 import * as X from './fehler.js';
 import * as B from './buch.js';
+import { openCoder } from '../code.js';
 import { text, inline, beispiel, schritte, aufgabe, TITEL } from './aufgaben.js';
 
 let kurs = null, st = null, ctx = null;
@@ -45,7 +46,7 @@ function zeichne(view = document.getElementById('view')) {
   const alle = S.alleLektionen(kurs), n = alle.filter((l) => st.lek[l.id]).length, ser = S.serie(st);
   ctx.setHeader({ back: { label: 'Lernen', go: () => ctx.go({ view: 'library' }) }, title: 'Dev-Schule', meta: `${n} von ${alle.length} Lektionen${ser > 1 ? ` · ${ser} Wochen in Folge` : ''}`,
     actions: [ctx.btn('Merkzettel', 'memo', merkzettel), ctx.iconBtn('sliders', 'Ziel einstellen', () => zielSheet())] });
-  view.replaceChildren(h('div.dv', null, wocheKarte(), ...steine(), ...(st.buch ? buchKarte() : []), h('h2.section', { text: 'Dein Weg' }), weg()));
+  view.replaceChildren(h('div.dv', null, wocheKarte(), ...steine(), ...(st.buch ? buchKarte() : []), sandKarte(), h('h2.section', { text: 'Dein Weg' }), weg()));
 }
 
 const ZIEL = {
@@ -75,6 +76,15 @@ function wocheKarte() {
 function steine() {
   const s = X.stolpersteine(st, heute()).slice(0, 3); if (!s.length) return [];
   return [h('h2.section', { text: 'Deine Stolpersteine' }), h('div.dvsteine', null, ...s.map((x) => h('button', { on: { click: () => ueben(x.art) } }, h('span', null, h('b', { text: x.name }), h('span.dvkraft', { 'aria-hidden': 'true' }, h('i', { style: { width: Math.min(100, Math.round(x.p * 10)) + '%' } }))), h('small', { text: 'Gezielt üben' }), icon('right'))))];
+}
+// Sandbox: freier Editor mit Spicker (alle gelernten Regeln). Ein eigenes Projekt im Code-Bereich, dort liegt es auch später.
+function sandKarte() {
+  return h('button.dvsand', { on: { click: sandbox } }, icon('code'), h('span', null, h('b', { text: 'Sandbox' }), h('small', { text: 'Frei ausprobieren, mit Spicker zu allem, was du schon gelernt hast' })), icon('right'));
+}
+async function sandbox() {
+  let p = (await db.listCode()).find((x) => x.sandbox && x.lang === 'csharp');
+  if (!p) [p] = await db.putItems('code', [{ title: 'Sandbox', lang: 'csharp', sandbox: true, code: '// Hier kannst du alles ausprobieren. Der Spicker oben hilft dir.\nConsole.WriteLine("Los geht\'s!");\n', updated: Date.now() }]);
+  openCoder(p, { onClose: () => zeichne() });
 }
 // ---------- Das Buch dazu ----------
 const buchOrt = (l) => (l?.b ? `Kapitel ${l.b[0]}${l.b[1] ? `, ab Seite ${l.b[1]}` : ''}` : '');

@@ -79,14 +79,26 @@ def frage(lid, n, m, zeilen):
     if 'e' not in q: fehler.append(q['id'] + ': Erklärung fehlt')
     return q
 
+def spick():
+    """spick.txt: kurze Muster für den Spicker. '@id !' = Text, kein Code"""
+    out, cur = {}, None
+    for z in open(os.path.join(HIER, 'inhalt/spick.txt'), encoding='utf8').read().split('\n'):
+        if z.startswith('@'): i, *t = z[1:].split(' '); cur = out.setdefault(i, [0 if t else 1, []])
+        elif cur: cur[1].append(z)
+    return {i: [a, '\n'.join(z).strip('\n')] for i, (a, z) in out.items()}
+
 def main():
-    kap = lesen(); auftr = {}; nach = []
+    kap = lesen(); auftr = {}; nach = []; muster = spick()
     def lauf(i, code, ein=(), spur=False, fn=None): auftr[i] = {'id': i, 'code': code, 'ein': list(ein), 'spur': spur}; nach.append((i, fn))
     def soll_ok(i, r):
         if not r['ok']: fehler.append(f"{i}: läuft nicht: {r['fehler'][:1] or r['absturz']}"); return False
         return True
     for k in kap:
         for l in k['l']:
+            if l['id'] in muster:
+                l['r'] = muster.pop(l['id'])
+                if l['r'][0]: lauf(l['id'] + '/spick', ('Console.Write("");\n' if re.match(r'(//|abstract|class|interface)', l['r'][1]) else '') + l['r'][1], ['7'] if 'ReadLine' in l['r'][1] else [], fn=soll_ok)
+            elif not l['id'].startswith('p-'): fehler.append(l['id'] + ': fehlt in spick.txt')
             for a, karte in enumerate(l['k']):
                 for b, teil in enumerate(karte):
                     if teil[0] != 'c': continue
@@ -157,6 +169,7 @@ def main():
                         lauf(f'{i}s{n}', q['s'], t['ein'], fn=fs)
                 elif art == 'wahl':
                     if len(q.get('o', [])) != 3: fehler.append(i + ': drei Antworten bitte')
+    if muster: fehler.append(f'spick.txt: unbekannt {list(muster)}')
     ids = [l['id'] for k in kap for l in k['l']]
     for i in ids:
         if i not in themen.LEK: fehler.append(i + ': Schwäche in themen.py fehlt')
