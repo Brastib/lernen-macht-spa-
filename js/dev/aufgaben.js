@@ -1,6 +1,7 @@
-// Dev-Schule: Bausteine der Oberfläche – Text, Code mit Farben, Schritt-Ansicht, Editor und die sechs Aufgaben-Arten.
+// Dev-Schule: Bausteine der Oberfläche – Text, Code mit Farben, Schritt-Ansicht, Editor und die neun Aufgaben-Arten.
 import { h, icon } from '../ui.js';
 import { vergleiche, ausCode } from './fehler.js';
+import { fragen } from './varianten.js';
 import { runCsharp, stopCsharp, csharpBereit } from '../csharp.js';
 
 // ---------- Text: **fett** und `code` ----------
@@ -142,12 +143,13 @@ export function laufen(code, eingaben, ziel, zeile, zeitlimit = 0) {
 const mischen = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const glatt = (s) => String(s).replace(/\r/g, '').split('\n').map((z) => z.trimEnd()).join('\n').replace(/\n+$/, '');
 const eng = (s) => s.replace(/[„“”]/g, '"').replace(/[‚‘’]/g, "'").replace(/\s+/g, ' ').trim();
-export const TITEL = { wahl: 'Wähle aus', ausgabe: 'Lies den Code', luecke: 'Füll die Lücke', ordnen: 'Sortiere', fehler: 'Finde den Fehler', code: 'Programmiere' };
+export const TITEL = { wahl: 'Wähle aus', ausgabe: 'Lies den Code', luecke: 'Füll die Lücke', ordnen: 'Sortiere', fehler: 'Finde den Fehler', code: 'Programmiere', puzzle: 'Code-Puzzle', werte: 'Sei der Computer', detektiv: 'Fehler-Detektiv' };
+export const istCode = (q) => q.a === 'code' || q.a === 'detektiv';   // wird mit dem Compiler getestet, beliebig viele Versuche
 
 // Jede Aufgabe: { el, pruefen() → { ok, loesung? } | null (noch nichts gewählt), sperren(), zeigen() }. bereit(b) schaltet den Prüfen-Knopf.
 export function aufgabe(q, { hilfe = true, bereit = () => {}, weiter = () => {} } = {}) {
   const kopf = h('div.dvfrage', null, ...text(q.f));
-  const F = { wahl, ausgabe, luecke, ordnen, fehler, code }[q.a](q, { hilfe, bereit, weiter });
+  const F = { wahl, ausgabe, luecke, ordnen, fehler, code, puzzle, werte, detektiv: code }[q.a](q, { hilfe, bereit, weiter });
   return { ...F, el: h('div.dvaufgabe', null, kopf, F.el) };
 }
 function wahl(q, { bereit }) {
@@ -201,7 +203,7 @@ function fehler(q, { bereit }) {
 }
 function code(q, { bereit }) {
   const ed = editor(q.s), erg = h('div.dvtests'), mehr = h('div'); let versuche = 0;
-  const t0 = q.t[0], zeigEin = t0.ein.length ? h('div.dvbsp', null, h('div', null, h('h4', { text: 'Eingabe zum Beispiel' }), h('pre.dvout', { text: t0.ein.map((x) => x || '(leere Zeile)').join('\n') })), h('div', null, h('h4', { text: 'Erwartete Ausgabe' }), h('pre.dvout', { text: t0.aus || '(nichts)' }))) : null;
+  const t0 = q.t[0], zeigEin = q.a === 'detektiv' ? h('div.dvauftrag', null, h('small', { text: 'So sollte es sein' }), q.soll.startsWith('Dieses') ? null : h('p', null, ...inline(q.soll)), t0.ein.length ? h('p', null, 'Eingabe zum Beispiel: ', h('code', { text: t0.ein.map((x) => x || '(leer)').join(' ⏎ ') })) : null, h('pre.dvout', { text: t0.aus || '(nichts)' })) : t0.ein.length ? h('div.dvbsp', null, h('div', null, h('h4', { text: 'Eingabe zum Beispiel' }), h('pre.dvout', { text: t0.ein.map((x) => x || '(leere Zeile)').join('\n') })), h('div', null, h('h4', { text: 'Erwartete Ausgabe' }), h('pre.dvout', { text: t0.aus || '(nichts)' }))) : null;
   bereit(true);
   const tipp = h('button.btn.small.quiet', { on: { click: () => mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'Tipp' }), ...text(q.e))) } }, icon('bolt'), h('span', { text: 'Tipp' }));
   const loes = h('button.btn.small.quiet', { hidden: true, on: { click: () => { gezeigt = true; mehr.replaceChildren(h('div.dvhinweis', null, h('b', { text: 'So kann man es lösen' }), zeilen(q.l), h('p', { text: 'Lies sie Zeile für Zeile. Schreib sie danach selbst, ohne zu kopieren. Es gibt auch andere richtige Wege.' }))); } } }, icon('eye'), h('span', { text: 'Lösung ansehen' }));
@@ -230,4 +232,35 @@ function code(q, { bereit }) {
     return { ok, offen: !ok, gezeigt, versuche, arten };
   }
   return { el: h('div', null, zeigEin, ed.el, erg, h('div.dvbleiste', null, tipp, loes), mehr), pruefen, sperren: () => { ed.ta.readOnly = true; } };
+}
+// Code-Puzzle: Zeilen in die richtige Reihenfolge bringen, falsche Zeilen bleiben übrig. Andere richtige Reihenfolgen zählen auch, dafür läuft das Programm wirklich.
+function puzzle(q, { bereit }) {
+  let da = []; const oben = h('div.dvziel.dvpuzzle'), unten = h('div.dvquelle'), m = mischen([...q.c, ...q.d]);
+  const zeig = () => { oben.replaceChildren(...da); unten.replaceChildren(...teile.filter((t) => !da.includes(t))); bereit(da.length >= q.c.length); };
+  const teile = m.map((t) => { const b = h('button.dvzeile', { on: { click: () => { da = da.includes(b) ? da.filter((x) => x !== b) : [...da, b]; zeig(); } } }, h('code', null, ...farbig(t))); b.dataset.t = t; return b; }); zeig();
+  return { el: h('div', null, q.zeig != null ? h('pre.dvout', { text: q.zeig }) : null, h('small.dvtipp', { text: q.d.length ? `Tipp die Zeilen der Reihe nach an. Achtung: ${q.d.length === 1 ? 'Eine Zeile ist' : q.d.length + ' Zeilen sind'} falsch und bleib${q.d.length === 1 ? 't' : 'en'} übrig.` : 'Tipp die Zeilen der Reihe nach an. Nochmal tippen legt sie zurück.' }), oben, unten),
+    pruefen: async () => {
+      const s = da.map((b) => b.dataset.t), loesung = q.c.join('\n'); if (s.join('\n') === loesung) return { ok: true };
+      if (s.length !== q.c.length) return { ok: false, loesung, arten: q.w.slice(0, 1) };
+      let ok = true, arten = q.w.slice(0, 1); for (const t of q.t) { const r = await laufen(s.join('\n'), t.ein, null, null, 8000); if (!r.ok || glatt(r.aus) !== glatt(t.aus)) { ok = false; arten = r.zeit ? ['schleife'] : r.ok ? vergleiche(t.aus, r.aus, loesung, q.w) : ausCode(r.fehler, loesung, q.w); break; } }
+      if (ok) for (const [rx] of q.r || []) if (!new RegExp(rx).test(s.join('\n'))) ok = false;
+      return { ok, loesung, arten: ok ? [] : arten };
+    }, sperren: (ok) => { teile.forEach((t) => { t.disabled = true; if (!q.c.includes(t.dataset.t) && da.includes(t)) t.classList.add('schlecht'); }); oben.classList.add(ok ? 'gut' : 'schlecht'); } };
+}
+// Sei der Computer: Zeile für Zeile, der Lernende trägt jeden neuen Wert selbst ein
+function werte(q, { bereit, weiter }) {
+  const fr = fragen(q.p), c = zeilen(q.c), tab = h('div.dvvars'), zeile = h('div.dvwfrage'), info = h('p.dvsinfo', { 'aria-live': 'polite' }), out = h('pre.dvout'), punkte = h('div.dvwpunkte', { 'aria-hidden': 'true' }, ...fr.map(() => h('i'))); let n = 0, falsch = 0, feld = null;
+  const gleich = (a, b) => { const g = (s) => eng(String(s)).replace(/^"|"$/g, '').replace('.', ',').toLowerCase(); return g(a) === g(b); };
+  const zeig = () => {
+    const f = fr[n], [schritt] = f || [q.p.length - 1], lief = q.p[schritt - 1][0], stand = f ? q.p[schritt - 1][1].map(([a, w]) => [a, w]) : q.p[schritt][1];
+    if (f) for (const g of fr.slice(0, n)) if (g[0] === schritt) { const x = stand.find((s) => s[0] === g[1]); x ? (x[1] = g[2]) : stand.push([g[1], g[2]]); }   // in diesem Schritt schon beantwortet
+    [...c.children].forEach((e, i) => { e.classList.toggle('jetzt', !!f && i === lief - 1); }); if (f) c.children[lief - 1]?.scrollIntoView({ block: 'nearest' });
+    tab.replaceChildren(...(stand.length ? stand.map(([a, w]) => h('div.dvvar', null, h('b', { text: a }), h('span', { text: w }))) : [h('small', { text: 'Noch keine Variablen' })])); out.textContent = q.x.slice(0, q.p[f ? schritt - 1 : schritt][2]) || ' ';
+    if (!f) { zeile.replaceChildren(h('b', { text: falsch ? `Fertig, mit ${falsch} ${falsch === 1 ? 'Fehler' : 'Fehlern'}.` : 'Fertig, alles richtig!' })); info.textContent = `Das Programm gibt aus: ${q.x.replace(/\n/g, ' ⏎ ')}`; bereit(true); weiter(); return; }
+    info.textContent = `Zeile ${lief} läuft jetzt.`; feld = h('input.field.dvein', { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: false, 'aria-label': `Wert von ${f[1]}` }); const ok = h('button.btn.primary', { on: { click: pruef } }, h('span', { text: 'OK' }));
+    feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); pruef(); } }); zeile.replaceChildren(h('label', null, 'Danach ist ', h('code', { text: f[1] }), ' ='), feld, ok); if (n || matchMedia('(hover: hover)').matches) feld.focus({ preventScroll: true });
+  };
+  function pruef() { if (!feld.value.trim()) return; const f = fr[n], ok = gleich(feld.value, f[2]); punkte.children[n].className = ok ? 'gut' : 'schlecht'; if (!ok) { falsch++; const w = feld.value; n++; zeig(); info.textContent = `Nicht ganz: ${f[1]} ist ${f[2]}, nicht ${w}. ` + info.textContent; info.classList.add('fast'); return; } info.classList.remove('fast'); n++; zeig(); }
+  zeig();
+  return { el: h('div', null, info, c, zeile, punkte, h('div.dvsreihe', null, h('div', null, h('h4', { text: 'Variablen bis hier' }), tab), h('div', null, h('h4', { text: 'Ausgabe bis hier' }), out))), fokus: () => feld?.focus({ preventScroll: true }), pruefen: () => ({ ok: falsch === 0, arten: falsch ? q.w.slice(0, 1) : [] }), sperren() {} };
 }

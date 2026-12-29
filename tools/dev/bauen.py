@@ -3,7 +3,7 @@
 # Jedes Beispiel und jede Aufgabe läuft durch den echten C#-Compiler (pruefer/). Stimmt etwas nicht, bricht der Bau ab.
 # Format steht in docs/dev-schule.md. Braucht das .NET 10 SDK (dotnet im PATH).
 import glob, itertools, json, os, re, subprocess, sys
-import themen
+import mutanten, themen
 HIER = os.path.dirname(os.path.abspath(__file__)); ZIEL = os.path.join(HIER, '../../js/dev/kurs.json')
 FRAGE = re.compile(r'^(\?|>|_|=|\*[rl]?|%) (.*)')
 ART = {'?': 'wahl', '>': 'ausgabe', '_': 'luecke', '=': 'ordnen', '*': 'fehler', '*r': 'fehler', '*l': 'fehler', '%': 'code'}
@@ -86,6 +86,41 @@ def spick():
         if z.startswith('@'): i, *t = z[1:].split(' '); cur = out.setdefault(i, [0 if t else 1, []])
         elif cur: cur[1].append(z)
     return {i: [a, '\n'.join(z).strip('\n')] for i, (a, z) in out.items()}
+
+def prueflauf(auftraege):
+    p = subprocess.run(['dotnet', 'run', '--project', os.path.join(HIER, 'pruefer'), '-c', 'Release'], input='\n'.join(json.dumps(a, ensure_ascii=False) for a in auftraege) + '\n', capture_output=True, text=True, encoding='utf8')
+    erg = {}
+    for z in p.stdout.split('\n'):
+        if z.startswith('{'): r = json.loads(z); erg[r['id']] = r
+    return erg, p
+
+def kaputt(kap):
+    """Fehler in richtige Programme einbauen (mutanten.py) und prüfen, ob sie wirklich etwas kaputt machen"""
+    auftr, zu = [], {}
+    for k in kap:
+        for l in k['l']:
+            for q in l['q']:
+                code = q.get('l') if q['a'] == 'code' else q.get('c') if q['a'] == 'ausgabe' else None
+                if not code: continue
+                tests = q['t'] if q['a'] == 'code' else [{'ein': [], 'aus': q['x']}]; zs = code.split('\n')
+                for n, m in enumerate(mutanten.kandidaten(q, code)):
+                    for t, test in enumerate(tests): auftr.append({'id': f"{q['id']}~{n}~{t}", 'code': '\n'.join([*zs[:m[2]], m[3], *zs[m[2] + 1:]]), 'ein': test['ein'], 'spur': False})
+                    zu.setdefault(q['id'], (q, tests, []))[2].append(m)
+    # Manche eingebauten Fehler reißen den Prüfer mit (endlose Rekursion): dann hinter dieser Stelle weitermachen
+    erg, rest, anz = {}, auftr, 0
+    while rest:
+        e, _ = prueflauf(rest); erg.update(e); n = next((i for i, a in enumerate(rest) if a['id'] not in e), len(rest)); rest = rest[n + 1:]
+    for i, (q, tests, ms) in zu.items():
+        gut = []
+        for n, m in enumerate(ms):
+            rs = [erg.get(f'{i}~{n}~{t}') for t in range(len(tests))]
+            if None in rs or any(r['absturz'] == 'ZEITLIMIT' for r in rs): continue
+            sym = 'c' if rs[0]['fehler'] else 'a' if any(r['absturz'] for r in rs) else 'x' if any(r['aus'].rstrip('\n') != t['aus'] for r, t in zip(rs, tests)) else None
+            if sym == 'c' and m[2] + 1 not in [f[0] for f in rs[0]['fehler']] and m[0] in ('zeichen', 'namen'): continue
+            if sym: gut.append([*m, sym])
+        b = mutanten.waehle(q, gut)
+        if b: q['b'] = b; anz += len(b)
+    return anz, len(auftr)
 
 def main():
     kap = lesen(); auftr = {}; nach = []; muster = spick()
@@ -176,10 +211,7 @@ def main():
     for i in [*themen.LEK, *themen.IMBUCH]:
         if i not in ids: fehler.append(f'themen.py: Lektion {i} gibt es nicht')
     if len(set(ids)) != len(ids): fehler.append('doppelte Lektion')
-    p = subprocess.run(['dotnet', 'run', '--project', os.path.join(HIER, 'pruefer'), '-c', 'Release'], input='\n'.join(json.dumps(auftr[i], ensure_ascii=False) for i, _ in nach) + '\n', capture_output=True, text=True, encoding='utf8')
-    erg = {}
-    for z in p.stdout.split('\n'):
-        if z.startswith('{'): r = json.loads(z); erg[r['id']] = r
+    erg, p = prueflauf([auftr[i] for i, _ in nach])
     if len(erg) != len(auftr): fehler.append(f'Prüfer: {len(erg)} von {len(auftr)}\n{p.stdout[-600:]}\n{p.stderr[-800:]}')
     ohne = [f"{i}: {r['spurFehler']}" for i, r in erg.items() if r.get('spurFehler')]
     for i, fn in nach:
@@ -192,9 +224,10 @@ def main():
                 if isinstance(c, list): c = '\n'.join(c) if q['a'] == 'ordnen' else q['x'][0].join(c)
                 f = erg.get(q['id'], {}).get('fehler') or [[0, None, '']]
                 q['w'] = themen.arten(l['id'], q, c, f[0][1] if q['a'] == 'fehler' else None, f[0][2]) or ['handwerk']
+    if not fehler: kap_kaputt = kaputt(kap)
     if ohne: print('Ohne Schritt-Ansicht:', *ohne, sep='\n  ')
     if fehler: print(f'{len(fehler)} FEHLER:', *fehler, sep='\n  '); sys.exit(1)
     os.makedirs(os.path.dirname(ZIEL), exist_ok=True)
     json.dump({'v': 1, 'buch': themen.BUCH, 'kapitel': kap}, open(ZIEL, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-    print(f"{len(kap)} Kapitel, {len(ids)} Lektionen, {sum(len(l['q']) for k in kap for l in k['l'])} Aufgaben, {len(auftr)} Programme geprüft, {os.path.getsize(ZIEL)//1024} KB")
+    print(f"{len(kap)} Kapitel, {len(ids)} Lektionen, {sum(len(l['q']) for k in kap for l in k['l'])} Aufgaben, {len(auftr)} Programme geprüft, {kap_kaputt[0]} eingebaute Fehler (aus {kap_kaputt[1]} Läufen), {os.path.getsize(ZIEL)//1024} KB")
 main()

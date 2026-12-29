@@ -74,7 +74,7 @@ function empfang(d) {
   if (!jetzt) { if (d.kaputt) weg(); return; }
   const { ui } = jetzt;
   if (d.lade !== undefined) ui.laden(d.lade, d.von);
-  else if (d.farbe === 99) ui.roh?.(d.text);   // Daten statt Text: Roboter und Spiele-Studio
+  else if (d.farbe === 99) { ui.raus(); ui.roh?.(d.text); }   // Daten statt Text: Roboter und Spiele-Studio
   else if (d.text !== undefined && !d.kaputt) ui.aus(d.text, 'cs' + d.farbe);
   else if (d.leeren) ui.leeren();
   else if (d.lesen) {
