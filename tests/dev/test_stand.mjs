@@ -1,7 +1,6 @@
 // Test der Lern-Rechnung: node tests/dev/test_stand.mjs
 import fs from 'fs';
-const quelle = fs.readFileSync(new URL('../../js/dev/stand.js', import.meta.url), 'utf8');
-const S = await import('data:text/javascript;base64,' + Buffer.from(quelle).toString('base64'));
+const S = await import('../../js/dev/stand.js');
 const kurs = JSON.parse(fs.readFileSync(new URL('../../js/dev/kurs.json', import.meta.url), 'utf8'));
 let ok = 0, fail = 0; const check = (n, c, i = '') => { c ? ok++ : fail++; console.log(c ? '  ok   ' : '  FEHLT', n, c ? '' : JSON.stringify(i)); };
 check('Montag über Jahreswechsel', S.montag('2027-01-03') === '2026-12-28' && S.montag('2026-12-28') === '2026-12-28');

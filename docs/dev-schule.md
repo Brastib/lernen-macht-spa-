@@ -9,7 +9,7 @@ C#-Ausbildung von null bis zum Profi: 32 Kapitel, 245 Lektionen, 907 Aufgaben, d
 - Lernstand: Datenbank `meta`, id `devschule` (steht in der Sicherung).
 
 ## Vertiefungen, Themenkarte, Labor (seit v758)
-- **193 Themen** stehen in `tools/dev/themen.py` (`KARTE`). `bauen.py` bricht ab, wenn ein Thema keine Lektion mit eigenem Programmieren hat. In der App: Themenkarte (Startseite), Stufen kommt noch → gelernt → selbst programmiert → sitzt.
+- **193 Themen** stehen in `tools/dev/themen.py` (`KARTE`). `bauen.py` bricht ab, wenn ein Thema keine Lektion mit eigenem Programmieren hat. In der App: Themenkarte (Startseite), Stufen: kommt noch → gelernt → Wissen → Verständnis → Anwendung → Meisterschaft.
 - Kapitelkopf `# Titel | Untertitel | Pfad | 11,13` = braucht Kapitel 11 und 13 (`k.p`, `k.v` in kurs.json, dort ab 0 gezählt). „Hier weitermachen“ setzt `st.kap`.
 - **Meistern**: Ohne eigenes Programm bleibt eine Lektion höchstens „gut“ (`OHNE_CODE`, Vermerk `st.g`), auf dem Weg steht dann „Code offen“.
 - **Weniger Ankreuzen**: höchstens eine Ankreuz-Frage je Lektion, in der Wiederholung zuletzt. Jede Wiederholung endet mit einem Programm, jeder Kapitel-Test enthält eins (Vertiefungen zwei, je 3 Versuche).
@@ -24,6 +24,14 @@ C#-Ausbildung von null bis zum Profi: 32 Kapitel, 245 Lektionen, 907 Aufgaben, d
 - **Start- und Standortprüfung**: 12 Aufgaben, die Hälfte Programme, alle 28 Tage. Aufgaben nur in `tools/dev/inhalt/pruefung.txt` → `python3 tools/dev/pruefung.py` → `js/dev/pruefung.json`. Sie kommen nie zum Üben, zeigen keine Lösung und ändern weder Stufen noch Stolpersteine. Jede hat 3 Fassungen.
 - Format `pruefung.txt`: `@lektion`, dann `> ` (Ausgabe eintippen) oder `% ` (Programmieren), Platzhalter `§name§`, `m ` Pflicht, `< ` Eingaben, danach drei Zeilen `= a=… ; b=…`.
 - **Seite „Mein Wissen“** `js/dev/diagnose.js`, erreichbar über die Startseite.
+
+## Planer, Gedächtnis, vier Stufen (seit v760, Phase 2 des Lerntrainers)
+- **Voraussetzungen**: `tools/dev/voraus.py` sagt für jede Lektion, worauf sie direkt aufbaut (`l.v` in kurs.json). `bauen.py` bricht ab, wenn eine Voraussetzung fehlt oder auf dem Weg noch nicht sicher dran war. Neue Lektion = neue Zeile dort.
+- **Planer** `js/dev/planer.js`: Nutzen je Aufgabe = Vergessen + zuletzt falsch + fehlender Nachweis + Stolperstein + Bedeutung für die nächsten Lektionen (`GEWICHT`), minus Eintönigkeit. Baut Wiederholung (`runde`, `themen`), die Fragen in neuen Lektionen (`vorLektion`) und den Vorschlag auf der Startseite (`naechster`). Jede Aufgabe trägt ihren Grund (`grund`), „Andere Aufgabe“ tauscht sie, „Etwas anderes“ zeigt alle Möglichkeiten.
+- Wackelt eine Voraussetzung, kommt sie vor der neuen Lektion (`voraus`). Höchstens einmal am Tag, „Trotzdem weiter“ geht immer (`st.vorab`).
+- **Gedächtnis** `js/dev/gedaechtnis.js` (`st.gd`): Haltbarkeit je Lektion. Die feste Tabelle plant, das eigene Modell rechnet mit. Es übernimmt ab 40 Abrufen mit Pause, wenn es klar besser vorhersagt (3 Standardfehler, mindestens 2 %), und gibt wieder ab, wenn nicht mehr. In der Simulation spart es kaum Wiederholungen, es ist also eine Feinheit, kein Wundermittel.
+- **Vier Stufen** (`stufe` in wissen.js): 1 Wissen (3-mal richtig, 2 Tage, einmal ohne Vorgaben), 2 Verständnis (2 Lese-Aufgaben ohne Hilfe), 3 Anwendung (2 Programme ohne Hilfe, 7 Tage Abstand; gibt es nur eins, dann dasselbe nochmal), 4 Meisterschaft (Standortprüfung, fremder Fehler, 21 Tage, Begründung; das Letzte kommt mit Phase 5, bis dahin ist 3 das Höchste). Ein Fehler senkt keine Stufe, 3 von 4 falsch schon. Grenzwerte sind ein Vorschlag, keine Studie.
+- **Vorhersage-Aufgaben** (`vorhersagen` in varianten.js): „Was gibt das Programm aus?“ aus Beispielen und aus schon gelösten Aufgaben. Die Ausgabe hat der Compiler beim Bauen berechnet. Ungelöste Aufgaben werden nie verraten.
 
 ## Regeln
 - Falsch beantwortete Aufgaben kommen am Ende der Runde nochmal. Jede Lektion mischt bis zu 3 ältere Fragen ein.
@@ -68,6 +76,7 @@ Sandbox = freies C#-Projekt im Code-Bereich (`sandbox: true`). Der Knopf „Spic
 ## Tests
 `python3 tests/dev/test_academy.py` (Vertiefungen, Themenkarte, Labor, Tests mit Programmieren) · `test_auftraege.py` (Lösung zu jedem Studio-Auftrag) · `test_inhalt_app.py` (jedes Beispiel und jede Lösung in der App, ca. 10 Min.). Einzeln laufen lassen, gleichzeitig werden sie zu langsam.
 `python3 tests/dev/test_varianten.py` (Knobel-Aufgaben, Bosse, Extra-Lektion) · `test_roboter.py` (jede Musterlösung in jedem Stollen) · `test_studio.py` (Engine und Oberfläche)
+`node tests/dev/test_planer.mjs` (Gedächtnis, Voraussetzungen, Stufen, Planer, Simulationen) · `python3 tests/dev/test_planer.py` (in der App)
 `node tests/dev/test_wissen.mjs` (Protokoll, Profil, Prüfungswahl) · `python3 tests/dev/test_diagnose.py` (Mein Wissen, Startprüfung, Sicherheits-Frage)
 `node tests/dev/test_stand.mjs` (simuliert Lernende über 60 Wochen) · `python3 tests/dev/test_dev.py` (Browser)
 

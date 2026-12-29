@@ -3,7 +3,7 @@
 # Jedes Beispiel und jede Aufgabe läuft durch den echten C#-Compiler (pruefer/). Stimmt etwas nicht, bricht der Bau ab.
 # Format steht in docs/dev-schule.md. Braucht das .NET 10 SDK (dotnet im PATH).
 import glob, itertools, json, os, re, subprocess, sys
-import mutanten, themen
+import mutanten, themen, voraus
 HIER = os.path.dirname(os.path.abspath(__file__)); ZIEL = os.path.join(HIER, '../../js/dev/kurs.json')
 FRAGE = re.compile(r'^(\?|>|_|=|\*[rl]?|%) (.*)')
 ART = {'?': 'wahl', '>': 'ausgabe', '_': 'luecke', '=': 'ordnen', '*': 'fehler', '*r': 'fehler', '*l': 'fehler', '%': 'code'}
@@ -243,6 +243,7 @@ def main():
             elif not any(x in mitcode for x in ls): (fehler if not TEIL else offen).append(f'Themenkarte {b}: {t} ohne Programmieren')
     for i in ids:
         if i not in mitcode: (fehler if not TEIL else offen).append(i + ': keine Programmieraufgabe')
+    if not NUR and not TEIL: fehler.extend(voraus.pruefe(kap))
     if offen: print(f'{len(offen)} noch offen')
     if len(set(ids)) != len(ids): fehler.append('doppelte Lektion')
     erg, p = prueflauf([auftr[i] for i, _ in nach])
@@ -253,6 +254,7 @@ def main():
     for k in kap:
         for l in k['l']:
             if l['id'] in themen.IMBUCH: l['b'] = themen.IMBUCH[l['id']]
+            if voraus.VOR.get(l['id']): l['v'] = voraus.VOR[l['id']]
             for q in l['q']:
                 c = q.get('l') or q.get('c') or ''
                 if isinstance(c, list): c = '\n'.join(c) if q['a'] == 'ordnen' else q['x'][0].join(c)

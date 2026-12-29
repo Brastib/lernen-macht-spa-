@@ -1,4 +1,4 @@
-# Informatik | Wie der Computer wirklich arbeitet | Informatik | 13
+# Informatik | Wie der Computer wirklich arbeitet | Informatik | 15
 ## binaer | Binärsystem: Zählen mit zwei Ziffern | rechnen
 Ein Computer kennt nur „Strom an“ und „Strom aus“, also 1 und 0. Jede Stelle ist **doppelt** so viel wert wie die rechts daneben:
 ```text

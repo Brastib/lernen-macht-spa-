@@ -1,4 +1,4 @@
-# Speicher von innen | Wo deine Daten wirklich liegen | Speicher | 11,13
+# Speicher von innen | Wo deine Daten wirklich liegen | Speicher | 11,13,15
 ## alloc | Allokationen: Wer legt hier ständig etwas an? | verweis
 Jedes `new` einer Klasse, jedes Array und jeder zusammengesetzte Text ist eine **Allokation**: ein Stück Platz auf dem Heap. Eine einzelne kostet fast nichts. Tausende pro Bild wecken den Garbage Collector.
 Du kannst messen, wie viel dein Code anlegt:

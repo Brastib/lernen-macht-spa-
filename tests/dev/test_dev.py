@@ -36,7 +36,7 @@ async def main():
             code = await pg.evaluate("() => [...document.querySelectorAll('.dvaufgabe .dvcode .dvz > span, .dvaufgabe .dvfrei')].map(e => e.textContent).join('')")
             kand = [q for q in Q.values() if q['a'] == a and glatt(q['f'].replace('`', '').replace('*', '')) == glatt(f)]
             if a in ('ausgabe', 'fehler'): kand = [q for q in kand if glatt(q['c']) == glatt(code)] or kand
-            if a == 'luecke': kand = [q for q in kand if glatt(code).startswith(glatt(q['c'][0]))] or kand
+            if a == 'luecke': kand = [q for q in kand if glatt(code).startswith(glatt(q['c'][0])) and glatt(code).endswith(glatt(q['c'][1]))] or kand
             q = kand[0]
             if a not in bilder: bilder[a] = 1; await shot('art-' + a)
             if a == 'wahl':

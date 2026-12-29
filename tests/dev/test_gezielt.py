@@ -48,7 +48,7 @@ async def main():
             else: await pg.locator('.dvz').last.click() if FEHL.get(await pg.evaluate("[...document.querySelectorAll('.dvz > span')].map(e => e.textContent).join('')")) == 0 else await pg.locator('.dvz').first.click()
             await haupt.click(); await pg.locator('.dvurteil').wait_for()
         await heim(); check('Ohne Fehler keine Stolpersteine', await pg.locator('.dvsteine').count() == 0)
-        await pg.evaluate("[...document.querySelectorAll('.dvkap')][4].open = true"); await pg.get_by_text('for: zählen').click(); await pg.get_by_text('Nur üben').click()
+        await pg.evaluate("[...document.querySelectorAll('.dvkap')][4].open = true"); await pg.get_by_text('for: zählen', exact=True).click(); await pg.get_by_text('Nur üben').click()
         m = 0
         while m < 4:   # die Fragen kommen gemischt: spätestens der dritte Fehler ist der zweite bei „Schleifen“
             m += 1; await falsch(); da = await pg.locator('.dvurteil .dvwarum').count()

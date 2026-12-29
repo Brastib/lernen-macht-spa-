@@ -1,4 +1,4 @@
-# Oberflächen und Web | Fenster, Webseiten und APIs mit .NET | UI und Web | 21,14
+# Oberflächen und Web | Fenster, Webseiten und APIs mit .NET | UI und Web | 21,17
 ## solution | Projektstrukturen: Solution und Projekte | handwerk
 In Visual Studio ist eine **Solution** (`.sln` oder `.slnx`) die Mappe, darin liegen **Projekte** (`.csproj`). Jedes Projekt wird eine eigene DLL oder EXE.
 ```text

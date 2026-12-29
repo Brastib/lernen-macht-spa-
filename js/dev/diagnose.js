@@ -1,8 +1,10 @@
 // Dev-Schule: Seite „Mein Wissen“. Zeigt Gemessenes und Einschätzungen getrennt. Rechnung: wissen.js, Aufruf: schule.js
-//   umfeld: { st, kurs, A (Profil), P (Protokoll), pr (Prüfaufgaben), heute, name(id), lektion(l), blatt(l), pruefung(), schalter(an), zu() }
+//   umfeld: { st, kurs, A (Profil), P (Protokoll), pr (Prüfaufgaben), heute, name(id), lektion(l), blatt(l), pruefung(), schalter(an), ueben(thema, lektionen), zu() }
 import { h, icon, sheet, plural } from '../ui.js';
 import * as W from './wissen.js';
 import * as S from './stand.js';
+import * as G from './gedaechtnis.js';
+import * as P2 from './planer.js';
 import { ARTEN } from './fehler.js';
 import { TITEL } from './aufgaben.js';
 
@@ -13,6 +15,10 @@ const marke = (w) => h('span.wsmarke.w' + (wortKl[w] || 0), { text: w || 'zu wen
 const zelle = (a, k) => { const s = a.s[k], n = s ? s[0] + s[1] : 0, w = W.schaetze(s); return h('span.wszelle.w' + (w || 0), null, h('small', { text: W.FAEH[k] }), h('b', { text: n ? `${proz(s[0], n)} %` : '–' })); };
 const vier = (a) => h('span.wsvier', null, ...Object.keys(W.FAEH).map((k) => zelle(a, k)));
 
+// Die vier Stufen mit Nachweisen: Was ist da, was fehlt noch?
+export function stufenListe(s) {
+  return h('div.wsstufen', null, h('p', { text: s.stufe ? `Stufe ${s.stufe} von 4: ${W.STUFEN[s.stufe]}` : 'Gelernt, aber noch keine Stufe geschafft' }), s.stufe < 4 ? h('small.calm', { text: 'Eine Stufe zählt erst, wenn es auch nach einer Pause klappt.' }) : null, ...s.teile.map((t, i) => h('div' + (t.ok && s.stufe > i ? '.da' : ''), null, h('b', { text: `${i + 1} ${W.STUFEN[i + 1]}` }), h('ul', null, ...t.punkte.map(([ok, x]) => h('li' + (ok ? '.ok' : ''), null, icon(ok ? 'check' : 'right'), h('span', { text: x }))), t.wackelt ? h('li', null, icon('redo'), h('span', { text: 'zuletzt 3 von 4 falsch, darum erst auffrischen' })) : null))));
+}
 export function oeffne(u) {
   const { st, kurs, A, P, pr, heute } = u, alle = kurs.karte.flatMap((b) => b[1]);
   const body = h('div.dvinnen'), el = h('section.dvlauf.wsseite', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mein Wissen' }, h('div.dvrkopf', null, h('button.icbtn', { 'aria-label': 'Schließen', on: { click: () => zu() } }, icon('close')), h('b.lbtitel', { text: 'Mein Wissen' })), h('div.dvrbody', null, body));
@@ -21,16 +27,35 @@ export function oeffne(u) {
   const n = Object.values(A).reduce((a, x) => a + x.n, 0), seit = [...Object.values(A).map((x) => x.e), ...Object.keys(st.tage).filter((t) => st.tage[t].r + st.tage[t].f)].filter(Boolean).sort()[0], si = W.selbst(Object.values(A).reduce((a, x) => a.map((y, i) => y + x.si[i]), [0, 0, 0, 0, 0, 0]));
   const themaKnopf = (t, leks, extra) => h('button.wsthema', { on: { click: () => akte(t, leks) } }, h('span', null, h('b', { text: t }), extra ? h('small', { text: extra }) : null), icon('right'));
 
+  const name = (id) => S.alleLektionen(kurs).find((l) => l.id === id)?.t || id;
+  // Geschätzt aus dem Gedächtnis-Modell: Haltbarkeit und wie gut es heute noch da ist. Es zählt die schwächste Lektion
+  function gedaechtnisTeil(da) {
+    const l = da.filter((x) => st.k[x.id]).map((x) => ({ p: G.abrufbar(st, x.id, heute), h: G.haltbar(st, x.id), d: G.seit(st, x.id, heute), t: x.t })).sort((a, b) => a.p - b.p)[0]; if (!l) return [];
+    return [h('h4', { text: 'Gedächtnis' }), h('p', { text: `Heute noch zu etwa ${Math.round(l.p * 100)} % da (geschätzt), ${l.d ? `zuletzt geübt vor ${plural(l.d, 'Tag', 'Tagen')}` : 'heute geübt'}. ${da.length > 1 ? `Es zählt die schwächste Lektion: „${l.t}“.` : ''}` })];
+  }
+  // Worauf es aufbaut und wofür man es braucht (tools/dev/voraus.py)
+  function netz(leks) {
+    const vor = [...new Set(leks.flatMap((id) => S.alleLektionen(kurs).find((l) => l.id === id)?.v || []))].filter((id) => !leks.includes(id)), nach = [...new Set(leks.flatMap((id) => P2.gebrauchtFuer(kurs, id)))].filter((id) => !leks.includes(id));
+    const z = (t, ids) => (ids.length ? h('p.wsnetz', null, h('b', { text: t }), ...ids.slice(0, 8).map((id) => h('span' + (st.lek[id] ? (P2.wackelt(st, id, heute) ? '.wackelt' : '.da') : ''), { text: name(id) })), ids.length > 8 ? h('small', { text: `und ${ids.length - 8} weitere` }) : null) : null); const x = [z('Baut auf', vor), z('Gebraucht für', nach)].filter(Boolean); return x.length ? [h('h4', { text: 'Zusammenhang' }), ...x] : [];
+  }
+  function gedaechtnis() {
+    const b = G.bericht(st); if (!Object.keys(st.k).length) return null; const v = `${Math.abs(b.besser * 100).toFixed(1).replace('.', ',')} %`;
+    return h('section', null, h('h2', { text: 'Gedächtnis' }), h('p', { text: b.an ? `Dein eigenes Modell plant die Wiederholungen. Es sagt dein Vergessen um ${v} genauer voraus als die feste Tabelle (gemessen an ${b.n} Abrufen).` : b.fehlt ? `Zurzeit plant die feste Tabelle: 1, 2, 5, 12, 25, 50, 90 Tage. Dein eigenes Modell lernt mit. Für einen Vergleich fehlen noch ${b.fehlt} Abrufe nach mindestens einem Tag Pause.` : `Die feste Tabelle plant weiter. Dein eigenes Modell war bei ${b.n} Abrufen ${b.besser > 0 ? `um ${v} genauer, das reicht noch nicht als Beweis` : 'nicht genauer'}.` }));
+  }
+
   // ---- Akte eines Themas ----
   async function akte(t, leks) {
     const a = W.zusammen(A, leks), ls = leks.map((id) => S.alleLektionen(kurs).find((l) => l.id === id)), da = ls.filter((l) => st.lek[l.id]), ev = P.e.filter((e) => leks.includes(e[1])).slice(-12).reverse(), z = (k, v) => (v ? h('div', null, h('dt', { text: k }), h('dd', { text: v })) : null);
     const faellig = da.map((l) => st.k[l.id]?.f).filter(Boolean).sort()[0], arten = Object.entries(a.fa).filter(([x]) => ARTEN[x]).sort((x, y) => y[1] - x[1]).slice(0, 3), dz = Object.entries(a.d).map(([k, d]) => `${k === 'chips' ? 'Lücke mit Auswahl' : k === 'luecke' ? 'Lücke' : TITEL[k] || k}: ${dauer(W.mitte(d))}`), s = W.selbst(a.si);
     const w = await sheet(t, (b, close) => b.append(...[
+      da.length ? stufenListe(W.stufe(a, P2.programme(kurs, leks))) : null, da.length ? h('button.btn.primary.wsueben', { on: { click: () => close('ueben') } }, icon('target'), h('span', { text: 'Dieses Thema üben' })) : null,
       h('h4', { text: 'Einschätzung' }), h('p.calm', { text: a.n ? 'Geschätzt aus deinen letzten Antworten. Die Prozente sind gemessen.' : 'Hier hast du noch nichts beantwortet.' }), h('div.wsliste', null, ...Object.keys(W.FAEH).map((k) => { const x = a.s[k], m = x ? x[0] + x[1] : 0; return h('div', null, h('span', null, h('b', { text: W.FAEH[k] }), h('small', { text: m ? `${x[0]} von ${m} richtig (${proz(x[0], m)} %)` : k === 'transfer' ? 'wird noch nicht geprüft' : 'noch keine Antwort' })), m ? marke(W.WORT[W.schaetze(x)]) : null); })),
+      ...gedaechtnisTeil(da), ...netz(leks),
       a.n ? h('h4', { text: 'Gemessen' }) : null, a.n ? h('dl.wsdaten', null, ...[z('Erstkontakt', datum(a.e)), z('Zuletzt', datum(a.z)), z('Nächste Wiederholung', faellig ? (faellig <= heute ? 'jetzt dran' : datum(faellig)) : ''), ...Object.entries(W.FORMEN).map(([k, x]) => (a.fo[k] ? z(x[0].toUpperCase() + x.slice(1), `${a.fo[k][0]} von ${a.fo[k][0] + a.fo[k][1]} richtig`) : null)),
         z('Hilfen', [a.h[0] && plural(a.h[0], 'Tipp', 'Tipps'), a.h[1] && `${a.h[1]}-mal Lösung angesehen`, a.h[2] && plural(a.h[2], 'zusätzlicher Versuch', 'zusätzliche Versuche'), a.h[3] && `${a.h[3]}-mal übersprungen`].filter(Boolean).join(', ')), z('Übliche Dauer', dz.join(', ')), z('Sicher gewesen', s.sicher[0] + s.sicher[1] ? `${s.sicher[0] + s.sicher[1]}-mal, davon ${s.sicher[0]} richtig` : ''), z('Häufigste Fehler', arten.map(([x, m]) => `${ARTEN[x][0]} (${m})`).join(', '))].filter(Boolean)) : null,
       ev.length ? h('details.wsprot', null, h('summary', { text: `Protokoll: die letzten ${ev.length} Antworten` }), ...ev.map((e) => h('div', null, h('small', { text: datum(W.tagAus(e[0])) }), h('span', { text: e[2] === 'auftrag' ? 'Studio-Auftrag' : e[2] === 'chips' ? 'Lücke mit Auswahl' : TITEL[e[2]] || e[2] }), h('b.' + (e[3] === 1 ? 'gut' : e[3] === 0 ? 'schlecht' : 'egal'), { text: e[3] === 1 ? 'richtig' : e[3] === 0 ? 'falsch' : 'übersprungen' }), h('small', { text: [e[4] > 1 && `${e[4]} Versuche`, e[5] === 1 && 'mit Tipp', e[5] === 2 && 'Lösung gesehen', e[6] && dauer(e[6]), e[7] !== null && ['geraten', 'unsicher', 'sicher'][e[7]], e[8] === 'n' && 'gleich nochmal, zählt nicht'].filter(Boolean).join(', ') })))) : null,
       h('h4', { text: 'Lektionen' }), h('div.dvbliste', null, ...ls.map((l) => { const g = !!st.lek[l.id], jetzt = !g && S.kapOffen(st, kurs, l.kap) && S.schrittIn(st, kurs, l.kap)?.l?.id === l.id; return h('button' + (g ? '.fertig' : ''), { disabled: !g && !jetzt, on: { click: () => close(l) } }, h('i', null, g ? icon('check') : '·'), h('span', null, h('b', { text: l.t }), h('small', { text: `Kapitel ${l.kap + 1}` })), h('small', { text: g ? '' : jetzt ? 'jetzt offen' : 'kommt noch' })); }))].filter(Boolean)), { wide: true });
+    if (w === 'ueben') { zu(() => { u.zu(); u.ueben(t, leks); }); return; }
     if (w) zu(() => { u.zu(); st.lek[w.id] ? u.blatt(w) : u.lektion(w); });
   }
   async function bereich([name, ts]) { const w = await sheet(name, (b, close) => b.append(h('div.wsthemen', null, ...ts.map(([t, leks]) => { const a = W.zusammen(A, leks); return h('button.wsbereich', { on: { click: () => close([t, leks]) } }, h('span.wsbkopf', null, h('b', { text: t }), a.n ? null : h('small', { text: leks.some((x) => st.lek[x]) ? 'noch keine Antwort' : 'kommt noch' })), a.n ? vier(a) : null); }))), { wide: true }); if (w) { await akte(...w); if (el.isConnected) bereich([name, ts]); } }
@@ -55,6 +80,7 @@ export function oeffne(u) {
     lu.length ? h('section', null, h('h2', { text: 'Deine größten Lücken' }), ...lu.map((x) => themaKnopf(x.t, x.leks, `${W.FAEH[x.wo]}: ${W.WORT[W.schaetze(W.zusammen(A, x.leks).s[x.wo])]}`))) : null,
     h('section', null, h('h2', { text: 'Bereiche' }), ...kurs.karte.map((b) => { const da = b[1].filter((t) => t[1].some((x) => st.lek[x])), a = W.zusammen(A, b[1].flatMap((t) => t[1])); return h('button.wsbereich', { on: { click: () => bereich(b) } }, h('span.wsbkopf', null, h('b', { text: b[0] }), h('small', { text: `${da.length} von ${b[1].length} Themen gelernt` }), a.n ? marke(W.niveau(da.map((t) => W.zusammen(A, t[1])))) : null), a.n ? vier(a) : null); })),
     sicherheit(),
+    gedaechtnis(),
     h('section', null, h('h2', { text: 'Letzte 8 Wochen' }), h('div.wswochen', { role: 'img', 'aria-label': ver.map((x) => `Woche ab ${datum(x.m)}: ${x.r + x.f} Antworten${x.r + x.f ? `, ${proz(x.r, x.r + x.f)} % richtig` : ''}`).join('; ') }, ...ver.map((x) => { const m = x.r + x.f; return h('div', null, h('b', { text: m ? `${proz(x.r, m)} %` : '' }), h('span', { style: { height: `${Math.round((m / max) * 90) + (m ? 6 : 2)}px`, background: m ? null : 'var(--line, #d5dae6)' } }, h('i', { style: { height: m ? proz(x.r, m) + '%' : '0' } })), h('small', { text: `${Number(x.m.slice(8))}.${Number(x.m.slice(5, 7))}.` })); })), h('p.calm', { text: 'Höhe: Zahl der Antworten. Grün: davon richtig.' })),
   ].filter(Boolean));
   document.body.append(el); document.body.classList.add('dvoffen');

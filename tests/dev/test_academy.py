@@ -30,6 +30,7 @@ async def main():
             if art in ('Code-Puzzle', 'Sei der Computer', 'Fehler-Detektiv'): 
                 from loeser import KNOBEL
                 await pg.evaluate(KNOBEL); await pg.locator('.dvurteil').wait_for(timeout=60000); return art
+            if art == 'Lies den Code' and await pg.evaluate(__import__('loeser').KNOBEL): await pg.locator('.dvurteil').wait_for(timeout=60000); return art   # Vorhersage aus einem Programm
             alle = await pg.evaluate("async () => (await import('./js/dev/aufgaben.js')).TITEL"); a = [k for k, v in alle.items() if v == art][0]
             code = glatt(await pg.evaluate("() => [...document.querySelectorAll('.dvaufgabe .dvcode .dvz > span, .dvaufgabe .dvfrei')].map(e => e.textContent).join('')"))
             kand = [q for q in Q.values() if q['a'] == a and glatt(q['f'].replace('`', '').replace('*', '')) == glatt(tx)]
@@ -55,7 +56,7 @@ async def main():
             while await pg.locator('.dvende').count() == 0 and n: n -= 1; a = await schritt(); a and arten.append(a)
             return arten
         # Weg: Kapitel 20 bis 32 sind da, offen nach Voraussetzung
-        await auf(10); check('32 Kapitel auf dem Weg', await pg.locator('.dvkap').count() == 32); await kap(22).locator('summary').click(); check('Engine-Werkstatt 1 ist nach Kapitel 10 offen', await kap(22).locator('li.jetzt').count() == 1); check('Teil 2 nennt, was fehlt', 'Braucht Kapitel 15 und 22' in await kap(27).inner_text(), await kap(27).inner_text()); await kap(27).locator('summary').click(); check('… und ist zu', await kap(27).locator('li button:enabled').count() == 0)
+        await auf(10); check('32 Kapitel auf dem Weg', await pg.locator('.dvkap').count() == 32); await kap(22).locator('summary').click(); check('Engine-Werkstatt 1 ist nach Kapitel 10 offen', await kap(22).locator('li.jetzt').count() == 1); check('Teil 2 nennt, was fehlt', 'Braucht Kapitel 18 und 22' in await kap(27).inner_text(), await kap(27).inner_text()); await kap(27).locator('summary').click(); check('… und ist zu', await kap(27).locator('li button:enabled').count() == 0)
         await kap(22).get_by_text('Hier weitermachen').click(); await pg.wait_for_timeout(500); check('„Hier weitermachen“ gilt für die Woche', L['render']['t'] in await pg.locator('.dvwoche').inner_text(), await pg.locator('.dvwoche').inner_text())
         # Lektion mit Studio-Kasten durchspielen, gelöstes Programm ansehen und durchsehen
         await kap(22).locator('li.jetzt button').first.click(); await pg.locator('.dvlauf').wait_for(); studio = arten = 0; arten = []
@@ -77,7 +78,7 @@ async def main():
         # Eigene Lösung liegt in der Lektion
         await kap(22).locator('li.done button').first.click(); await pg.locator('.dvarchiv').first.click(); check('Eigene Lösung ist aufgehoben', await pg.locator('.dvarchiv .dvz').count() > 3); await shot('archiv'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         # Themenkarte
-        await pg.locator('.dvtk', has_text='Themenkarte').click(); await pg.wait_for_timeout(300); check('Themenkarte zeigt 193 Themen', await pg.locator('.tkbereich button').count() == 193); await pg.locator('.tkbereich button.tk2').first.click(); await pg.locator('.dvbliste button').first.wait_for(); check('Thema führt zur Lektion', await pg.locator('.dvbliste button:enabled').count() >= 1); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.locator('.dvtk', has_text='Themenkarte').click(); await pg.wait_for_timeout(300); check('Themenkarte zeigt 193 Themen', await pg.locator('.tkbereich button').count() == 193); await pg.locator('.tkbereich button:not(.tk0)').first.click(); await pg.locator('.dvbliste button').first.wait_for(); check('Thema führt zur Lektion', await pg.locator('.dvbliste button:enabled').count() >= 1); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         if await pg.locator('.dlgscrim').count(): await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         # Kapitel-Test einer Vertiefung: zwei Programme, höchstens drei Versuche
         await auf(17, [l['id'] for l in K['kapitel'][28]['l']]); await kap(29).locator('summary').click(); await kap(29).locator('li.test button').click(); await pg.locator('.dvlauf').wait_for(); arten = await durch(); check('Test mit zwei Programmen', arten.count('code') == 2, arten); check('Test bestanden', 'Kapitel 29 geschafft' in await pg.locator('.dvende').inner_text(), await pg.locator('.dvende').inner_text()); await haupt.click(); await pg.wait_for_timeout(300)
